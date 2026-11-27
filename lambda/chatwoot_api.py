@@ -517,7 +517,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         reply, metrics, reason = answer_text(part, text, history, context, tenant_id, deps.runtime, explain)
         if reason:  # the department's own hand-over sentence; its team takes the conversation
             reply = part["handover_text"]
-        metrics.update(department=department["id"], route_layer=picked["layer"], department_version=live, team_id=department["team_id"], media_pool=part.get("media") or [],
+        metrics.update(department=department["id"], route_layer=picked["layer"], department_version=live, team_id=department["team_id"], media_pool=part.get("media") or [], media_agent=department["agent"],
                        tokens=metrics.get("tokens", 0) + spent["tokens"], cost_micro=metrics.get("cost_micro", 0) + spent["cost_micro"])
         return reply, metrics, reason
     try:
@@ -564,9 +564,12 @@ def compose(event, agent, tenant, deps, now, history):
     spend(deps, key, metrics, now)
     metrics.update(version=live, channel=context_of(event)["channel"], _tenant=tenant["tenant_id"], _text=reply_text)  # the worker takes the underscored ones out again: they are for the trace only
     pool = metrics.pop("media_pool", None)  # an orchestrator's department: the files of the department that answered, not the orchestrator's own
+    owner = metrics.pop("media_agent", None)  # ... and the department agent that owns them (its files are stored under its own name)
     if metrics.get("media"):  # the items the model chose, for the worker to send after the text (a dry run only describes them)
         by_id = {i["id"]: i for i in (pool if pool is not None else config.get("media")) or []}
         metrics["media_items"] = [by_id[i] for i in metrics["media"] if i in by_id]  # in the order the model chose
+        if owner:
+            metrics["media_owner"] = owner
     return reply_text, metrics, reason
 
 
@@ -585,6 +588,7 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
     if metrics.get("route_layer"):  # an orchestrator: which department answered and which rule chose it
         out.update(department=metrics.get("department"), route_layer=metrics["route_layer"])
     pool = metrics.pop("media_pool", None)
+    metrics.pop("media_agent", None)
     out["media"] = media.describe([i for i in (pool if pool is not None else config.get("media")) or [] if i["id"] in (metrics.get("media") or [])])
     if reason:
         out.update(route="handover", reason=reason, failure=False, note=handover.note_text(reason, history, text))
@@ -1073,12 +1077,18 @@ def prepare(event, deps):
     return {"base": base, "agent": agent, "tenant": tenant, "credentials": credentials}
 
 
-def send_media(event, deps, ready, items):
+def files_prefix(event, ready, owner=None):
+    """Where the files of the agent that answered are kept: chatwoot-media/<business>/<agent>/. That agent is the one the message came to or, for an orchestrator, the department that
+    answered (the orchestrator names it; the business is part of the prefix, so it is always an agent of the same business)."""
+    return f"{media.PREFIX}{ready['tenant']['tenant_id']}/{owner or event['agent_id']}/"
+
+
+def send_media(event, deps, ready, items, owner=None):
     """Post the chosen media after the text answer: [[id, outcome]] with outcome attached (a real attachment), link (the address or a short-lived link instead), failed, or unknown (the
     call timed out, so it may have arrived: nothing is sent twice). Never raises and never changes the answer that was already sent."""
     base, token = ready["base"], ready["credentials"]["api_token"]
     ids = (event["account_id"], event["conversation_id"])
-    prefix = f"{media.PREFIX}{ready['tenant']['tenant_id']}/{event['agent_id']}/"
+    prefix = files_prefix(event, ready, owner)
     limits = media.limits_of(ready["tenant"])
 
     def text_message(text):
@@ -1120,11 +1130,11 @@ def send_media(event, deps, ready, items):
     return sent
 
 
-def combined_message(event, deps, ready, text, items):
+def combined_message(event, deps, ready, text, items, owner=None):
     """The answer and the first file in ONE Chatwoot message (the text is the file's caption; links and places are added to the text), or None when that cannot be done: no file,
     no file store, a file of another agent or that is not what its name says, or a text too long for a caption. Nothing is sent here."""
     first = next((i for i in items if i["kind"] in media.FILE_KINDS), None)
-    prefix = f"{media.PREFIX}{ready['tenant']['tenant_id']}/{event['agent_id']}/"
+    prefix = files_prefix(event, ready, owner)
     if first is None or deps.files is None or not first["key"].startswith(prefix):
         return None
     inline = [i for i in items if i["kind"] in ("link", "location")]
@@ -1156,12 +1166,13 @@ def answer(event, deps, now=None):
         sentence = (refusal.config or {}).get("handover_text")  # an answer that could not be made: the customer must not be left in silence
         return hand_over_outcome(event, deps, ready, refusal.reason, sentence, history, refusal.metrics, now)
     items = metrics.pop("media_items", None) or []
+    owner = metrics.pop("media_owner", None)  # an orchestrator's department answered: its files are stored under its own name
     if reason:
         return hand_over_outcome(event, deps, ready, reason, text, history, metrics, now)
     combo = None
     if items:  # the answer and the first file as ONE message: the customer gets both at once, not the text and then, much later, the file
         try:
-            combo = combined_message(event, deps, ready, text, items)
+            combo = combined_message(event, deps, ready, text, items, owner)
         except Exception as error:  # a file that cannot be read: the text-first way below handles it
             log("media_error", agent=event["agent_id"], error=type(error).__name__)
     if combo:
@@ -1177,7 +1188,7 @@ def answer(event, deps, now=None):
             remember(event, deps, text, metrics, now)
             rest = [i for i in items if i is not combo["first"] and i not in combo["inline"]]
             sent = [[combo["first"]["id"], "attached"]] + [[i["id"], "link"] for i in combo["inline"]]
-            metrics = {**metrics, "media": sent + (send_media(event, deps, ready, rest) if rest else []), "media_ms": int((time.monotonic() - started) * 1000), "media_together": 1}
+            metrics = {**metrics, "media": sent + (send_media(event, deps, ready, rest, owner) if rest else []), "media_ms": int((time.monotonic() - started) * 1000), "media_together": 1}
             return {"status": "replied", "reply_id": detail, "metrics": metrics}
         log("media_together_refused", agent=event["agent_id"], reason=detail)  # Chatwoot refused it (a definite answer): the text-first way below
     linked = []
@@ -1199,7 +1210,7 @@ def answer(event, deps, now=None):
         metrics = {**metrics, "media": linked}
     if items:
         started = time.monotonic()
-        metrics = {**metrics, "media": send_media(event, deps, ready, items), "media_ms": int((time.monotonic() - started) * 1000)}
+        metrics = {**metrics, "media": send_media(event, deps, ready, items, owner), "media_ms": int((time.monotonic() - started) * 1000)}
     return {"status": "replied", "reply_id": detail, "metrics": metrics}
 
 

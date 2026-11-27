@@ -391,6 +391,48 @@ out, item = send(f, "aap kahan ho?")  # not a greeting: a greeting gets the menu
 assert out == {"replied": True} and item["route"] == "menu" and item["route_layer"] == "ask", "no general shelf yet: the menu, not a hand-over"
 print("  ok  a department's own files are sent with its answer (and shown in the test chat); an orchestrator whose general shelf does not exist yet shows the menu instead of handing over")
 
+# ---- found live on 27 Nov: "library mein kuch offer hai?" sent the words "Yeh lijiye price list aur offer poster" but not the poster. A department's FILES are stored under the department's
+# own name (chatwoot-media/<business>/lib/...), and the worker only sent files under the name of the agent the message came to (the orchestrator, "front"): every department file failed.
+import chatwoot_media as cmedia  # noqa: E402
+PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 64
+POSTER = {"id": "poster", "name": "Price list and offer poster", "kind": "image", "description": "price list and offers; send it when the customer asks about fees or offers",
+          "key": "chatwoot-media/acme/lib/" + "a" * 32 + ".png", "size": len(PNG)}
+posts = []
+
+
+def with_files(f, stored, department_media):
+    f.files = cmedia.MemoryFiles()
+    for key in stored:
+        f.files.put(key, PNG)
+    f.deps.files = f.files
+    f.store.items[reg.version_key("lib", 1)]["config"] = {**LIB, "media": department_media}
+    posts.clear()
+    f.deps.http = lambda url, headers, body, timeout: (posts.append((url, headers, body)), (200, b'{"id": 78}'))[1]
+
+
+f = Fakes()
+with_files(f, [POSTER["key"]], [POSTER])
+f.answer = "Yeh rahi jankari.\nMEDIA: poster"
+out, item = send(f, "library ki fees?")
+assert item["department"] == "library" and item.get("media") == [["poster", "attached"]], item.get("media")
+assert len(posts) == 1 and b"multipart" in json.dumps({k: str(v) for k, v in posts[0][1].items()}).encode() and PNG in posts[0][2] and b"Yeh rahi jankari." in posts[0][2], "the text and the poster went as ONE message with the file attached"
+# a second file of the same department follows the text (the first goes with the answer)
+second = {**POSTER, "id": "plan", "key": "chatwoot-media/acme/lib/" + "b" * 32 + ".png"}
+f = Fakes()
+with_files(f, [POSTER["key"], second["key"]], [POSTER, second])
+f.answer = "Yeh rahi jankari.\nMEDIA: poster, plan"
+out, item = send(f, "library ki fees?")
+assert item.get("media") == [["poster", "attached"], ["plan", "attached"]] and len(posts) == 2, (item.get("media"), len(posts))
+# the files of another agent or another business are still never sent: the department's own name decides, not whatever the key says
+for stranger in ("chatwoot-media/acme/cls/" + "c" * 32 + ".png", "chatwoot-media/other/lib/" + "d" * 32 + ".png", "chatwoot-media/acme/front/" + "e" * 32 + ".png"):
+    f = Fakes()
+    bad = {**POSTER, "key": stranger}
+    with_files(f, [stranger], [bad])
+    f.answer = "Yeh rahi jankari.\nMEDIA: poster"
+    out, item = send(f, "library ki fees?")
+    assert item.get("media") == [["poster", "failed"]] and not any(PNG in body for _, _, body in posts), (stranger, item.get("media"))
+print("  ok  a department's file (its own folder) is sent with the answer, a second one follows, and a file of another department, another business or the orchestrator itself is still refused")
+
 # ---- traces: an orchestrator's answer has a routing step (labels and numbers only)
 import chatwoot_trace as ctrace  # noqa: E402
 spans = ctrace.build_spans({"text": "x"}, {"status": "replied", "metrics": {"route": "rag", "route_layer": "keyword", "department": "library", "department_version": 2, "team_id": 4, "llm_ms": 5}}, {"text": "a"}, 0)
