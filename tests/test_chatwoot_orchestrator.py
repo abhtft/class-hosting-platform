@@ -584,3 +584,78 @@ out, item = send(f, "2", NOW + 10)
 assert item["route_layer"] == "menu_number" and item["department"] == "classes"
 print("  ok  0 goes to the main menu, a typed question is answered as usual, an old list is not read as digits, a not-sure topic shows no list, and a desk without topics is unchanged")
 
+
+# ---- quick topics, part 2: the answer of a books topic is reused, a fresh one never, a topic's own files are always sent
+import chatwoot_topics as topics  # noqa: E402
+OFFER = {"id": "offer", "name": "Offer", "kind": "image", "description": "the offer", "key": "chatwoot-media/acme/lib/" + "a" * 32 + ".jpg", "size": 100}
+MAP = {"id": "map", "name": "Map", "kind": "link", "description": "the map", "url": "https://maps.example.com/x"}
+FEES_TOPIC = {"id": "fees", "label": "Fees kitni hai?", "mode": "books", "ask": "library ki fees kitni hai"}
+cache_key = topics.cache_key("lib", 1, "fees")
+
+f = with_topics()
+send(f, "Hi")
+send(f, "1", NOW + 5)
+out, item = send(f, "1", NOW + 10)  # the first tap asks the books and keeps the answer
+assert item["route_layer"] == "topic_books" and len(f.llm_calls) == 1 and f.store.items[cache_key]["text"] == "Library 8 baje khulti hai." and f.store.items[cache_key]["ttl"] == NOW + 10 + topics.CACHE_SECONDS
+assert "Common sawal" not in f.store.items[cache_key]["text"], "the list is added when it is shown, never kept"
+f.answer = "A different answer."  # whatever the model would say now, the kept one is shown
+out, item = send(f, "1", NOW + 20)
+assert item["route"] == "menu" and item["route_layer"] == "topic_cached" and item["topic"] == "fees" and item["tokens"] == 0 and item["cost_micro"] == 0 and item["offered"] == "library"
+assert len(f.llm_calls) == 1 and len(f.searches) == 1 and last_text(f).startswith("Library 8 baje khulti hai.") and "Common sawal" in last_text(f), "the second tap: no model, no search, the same words, the list again"
+LATER = NOW + 30 + topics.CACHE_SECONDS  # a day later the customer comes back and picks the desk again (the old list is no longer on offer)
+send(f, "Hi", LATER)
+send(f, "1", LATER + 5)
+out, item = send(f, "1", LATER + 10)  # after the cache life it is asked again
+assert item["route_layer"] == "topic_books" and len(f.llm_calls) == 2 and last_text(f).startswith("A different answer.") and f.store.items[cache_key]["text"] == "A different answer."
+f.store.items[reg.agent_key("lib")]["live_version"] = 2  # a new live version starts again: its own key
+f.store.items[reg.version_key("lib", 2)] = {"agent_id": "lib", "tenant_id": "acme", "version": 2, "config": TOPICS_LIB}
+out, item = send(f, "1", LATER + 20)
+assert item["route_layer"] == "topic_books" and len(f.llm_calls) == 3 and topics.cache_key("lib", 2, "fees") in f.store.items and item["department_version"] == 2
+print("  ok  a books topic is asked once and its answer is reused with no model call and no search until the cache life ends or a new version goes live; the list is never kept in it")
+
+f = with_topics()
+f.store.items[reg.version_key("lib", 1)]["config"] = {**LIB, "topics": [{**FEES_TOPIC, "fresh": True}]}
+send(f, "Hi")
+send(f, "1", NOW + 5)
+send(f, "1", NOW + 10)
+out, item = send(f, "1", NOW + 20)
+assert len(f.llm_calls) == 2 and item["route_layer"] == "topic_books" and cache_key not in f.store.items, "a fresh topic is asked every time and nothing is kept"
+f = with_topics()
+real_put = f.store.put
+f.store.put = lambda key, value: (_ for _ in ()).throw(RuntimeError("table down")) if key.startswith("tcache#") else real_put(key, value)
+send(f, "Hi")
+send(f, "1", NOW + 5)
+out, item = send(f, "1", NOW + 10)
+assert out == {"replied": True} and item["route"] == "rag" and last_text(f).startswith("Library 8 baje khulti hai."), "a cache that cannot be written never stops the answer"
+cfg = rt.clean_config(ORCH)
+ctx = {"channel": "whatsapp", "dry": True}
+history = [{"c": "1", "b": "welcome", "d": "library", "o": "library", "t": NOW}]
+f = with_topics()
+reply, metrics, reason = api.orchestrate(cfg, "1", history, ctx, "acme", f.deps, NOW + 5)
+assert metrics["route_layer"] == "topic_books" and not [k for k in f.store.items if k.startswith("tcache#")], "a dry run (Studio's test chat) keeps nothing for the next customer"
+print("  ok  a fresh topic is never kept, a cache that cannot be written does not stop the answer, and a dry run keeps nothing")
+
+# a topic's own files: always sent with it, first, even when the customer already has them; the model's own choice follows; nothing with a not-sure answer
+FILES_LIB = {**LIB, "media": [OFFER, MAP], "topics": [{"id": "offer", "label": "Offer dikhao", "mode": "fixed", "text": "Ye raha offer.", "media": ["offer"]},
+                                                       {**FEES_TOPIC, "media": ["offer"]}]}
+f = with_topics()
+f.store.items[reg.version_key("lib", 1)]["config"] = FILES_LIB
+reply, metrics, reason = api.orchestrate(cfg, "1", history, {"channel": "whatsapp", "sent_media": {"lib:offer": NOW - 5}, "media_per_reply": 3}, "acme", f.deps, NOW + 5)
+assert reply.startswith("Ye raha offer.") and metrics["media"] == ["offer"] and metrics["media_agent"] == "lib" and [i["id"] for i in metrics["media_pool"]] == ["offer", "map"] and metrics["tokens"] == 0
+f.answer = "Library 8 baje khulti hai." + chr(10) + "MEDIA: map"
+reply, metrics, reason = api.orchestrate(cfg, "2", history, {"channel": "whatsapp", "sent_media": {"lib:offer": NOW - 5}, "media_per_reply": 3}, "acme", f.deps, NOW + 6)
+assert metrics["route_layer"] == "topic_books" and metrics["media"] == ["offer", "map"], metrics.get("media")
+later = NOW + 60 + topics.CACHE_SECONDS
+reply, metrics, reason = api.orchestrate(cfg, "2", [{**history[0], "t": later - 1}], {"channel": "whatsapp", "media_per_reply": 1}, "acme", f.deps, later)
+assert metrics["route_layer"] == "topic_books" and metrics["media"] == ["offer"], "at most the business's limit per reply, the topic's own file first"
+f.confident["library"] = False
+reply, metrics, reason = api.orchestrate(cfg, "2", history, {"channel": "whatsapp", "dry": True}, "acme", f.deps, NOW + 70)
+assert metrics["route"] == "fallback" and "media" not in metrics and "offered" not in metrics, "a not-sure answer sends no file and no list"
+for bad in ([{"id": "x", "label": "A", "mode": "fixed", "text": "t", "media": ["ghost"]}], [{"id": "x", "label": "A", "mode": "fixed", "text": "t", "media": []}], [{"id": "x", "label": "A", "mode": "fixed", "text": "t", "media": ["offer", "offer"]}]):
+    try:
+        rt.clean_config({**LIB, "media": [OFFER], "topics": bad})
+        raise AssertionError(bad)
+    except rt.ConfigError:
+        pass
+print("  ok  a topic's own files are sent first and always, the model's choice follows within the limit, a not-sure answer sends nothing, and a topic may only name its own version's media")
+

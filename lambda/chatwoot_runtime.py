@@ -146,7 +146,7 @@ def clean_config(config):
     if config.get("topics") and "departments" in config:
         raise ConfigError("Quick topics belong to a department's own version, not to the orchestrator (the one with departments).")
     try:
-        quick = topics.clean(config.get("topics"))
+        quick = topics.clean(config.get("topics"), {i["id"] for i in items})
     except topics.Invalid as error:
         raise ConfigError(str(error)) from None
     followup = config.get("followup_fallback_text")

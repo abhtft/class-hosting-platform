@@ -2675,6 +2675,21 @@
       ]
     },
     {
+      "key": "chatwoot.topicCacheHours",
+      "group": "chatwoot",
+      "title": "How long a quick topic's answer is reused",
+      "help": "A quick topic whose answer comes from the books is asked once; the answer is kept this long and shown to the next customers who pick the topic, with no model call. A new live version starts again. 0 switches it off (every tap asks the books).",
+      "unit": "hours",
+      "default": 24,
+      "min": 0,
+      "max": 168,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_topics.CACHE_SECONDS"
+      ]
+    },
+    {
       "key": "chatwoot.mediaSendTimeoutSeconds",
       "group": "chatwoot",
       "title": "Time to send one media file",

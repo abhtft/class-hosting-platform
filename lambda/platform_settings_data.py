@@ -167,6 +167,7 @@ SETTINGS = {
     "chatwoot.topicLabelChars": {"type": "int", "default": 40, "min": 10, "max": 60, "env": None},
     "chatwoot.topicTextChars": {"type": "int", "default": 1000, "min": 100, "max": 3000, "env": None},
     "chatwoot.topicsAfterAnswer": {"type": "int", "default": 1, "min": 0, "max": 1, "env": None},
+    "chatwoot.topicCacheHours": {"type": "int", "default": 24, "min": 0, "max": 168, "env": None},
     "chatwoot.mediaSendTimeoutSeconds": {"type": "int", "default": 30, "min": 5, "max": 60, "env": None},
     "chatwoot.mediaTotalMB": {"type": "int", "default": 200, "min": 1, "max": 5000, "env": None},
     "chatwoot.mediaTotalFiles": {"type": "int", "default": 100, "min": 1, "max": 1000, "env": None},

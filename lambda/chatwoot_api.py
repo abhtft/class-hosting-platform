@@ -522,27 +522,58 @@ def route_run(event, deps, now):
     return {"result": {"rows": out, "passed": sum(1 for r in out if r["ok"]), "spent_micro": int(cost)}}
 
 
-def topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, explain=False):
-    """What a customer gets for choosing from a desk's quick topics (chatwoot_topics): (reply, metrics, hand-over reason or None). The main menu and "something else" and a fixed topic are
-    canned (no model, no search: 0 tokens); a books topic puts its question through the desk's normal answer. The list is offered again after an answer (setting topicsAfterAnswer)
-    unless the answer was a hand-over or a not-sure fallback. `offered` in the metrics is what the memory turn keeps so that the next digit is read as a topic."""
+def topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, now, explain=False):
+    """What a customer gets for choosing from a desk's quick topics (chatwoot_topics): (reply, metrics, hand-over reason or None). The main menu, "something else" and a fixed topic are
+    canned (no model, no search: 0 tokens); a books topic puts its question through the desk's normal answer, and a confident answer is kept for chatwoot.topicCacheHours so the next
+    customers who pick the topic get it with no model call (never for a `fresh` topic, never in a dry run, and a cache that cannot be read or written is simply not used). A topic's own
+    files are always sent with it (choosing a topic is asking for them: the no-repeat memory does not hold them back). The list is offered again after an answer (setting
+    topicsAfterAnswer) unless it was a hand-over or a not-sure fallback. `offered` in the metrics is what the memory turn keeps so that the next digit is read as a topic."""
     kind, topic = chosen
     if kind == "menu":
         return orchestrator.menu_text(config), {"route": "menu", "route_layer": "topic_menu", "tokens": 0, "cost_micro": 0}, None
     where = {"department": department["id"], "department_version": live, "team_id": department["team_id"]}
     if kind == "other":
         return topics.other_reply(part), {"route": "menu", "route_layer": "topic_other", "tokens": 0, "cost_micro": 0, **where}, None
+    files = {"media_pool": part.get("media") or [], "media_agent": department["agent"]}  # an orchestrator's department: its own files, stored under its own name
+    most = (context or {}).get("media_per_reply")
+
+    def canned(reply, layer, ids):
+        shown, listed = topics.with_list(reply, part)
+        return shown, {"route": "menu", "route_layer": layer, "topic": topic["id"], "tokens": 0, "cost_micro": 0, **where, **({"offered": department["id"]} if listed else {}),
+                       **({"media": ids, **files} if ids else {})}, None
+
     if topic["mode"] == "fixed":
-        reply, listed = topics.with_list(topic["text"], part)
-        return reply, {"route": "menu", "route_layer": "topic", "topic": topic["id"], "tokens": 0, "cost_micro": 0, **where, **({"offered": department["id"]} if listed else {})}, None
+        return canned(topic["text"], "topic", topics.reply_media(topic, [], most))
+    dry = bool((context or {}).get("dry"))
+    key = topics.cache_key(department["agent"], live, topic["id"])
+    if not dry and not topic.get("fresh"):
+        try:
+            cached = topics.cache_read(deps.store, key, now)
+        except Exception as error:
+            log("topic_cache_unavailable", error=type(error).__name__)
+            cached = None
+        if cached:
+            return canned(cached["text"], "topic_cached", topics.reply_media(topic, cached["media"], most))
     reply, metrics, reason = answer_text(part, topic["ask"], history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)
+    metrics.update(route_layer="topic_books", topic=topic["id"], **files, **where)
     if reason:  # the desk's own hand-over sentence; its team takes the conversation
-        reply = part["handover_text"]
-    elif metrics.get("route") in ("rag", "agent"):  # a real answer: the list again under it (not after a not-sure fallback)
-        reply, listed = topics.with_list(reply, part)
-        if listed:
-            metrics["offered"] = department["id"]
-    metrics.update(route_layer="topic_books", topic=topic["id"], media_pool=part.get("media") or [], media_agent=department["agent"], **where)
+        metrics.pop("media", None)
+        return part["handover_text"], metrics, reason
+    if metrics.get("route") not in ("rag", "agent"):  # not sure: the desk's fallback, no list and no files
+        metrics.pop("media", None)
+        return reply, metrics, reason
+    chosen_ids = list(metrics.get("media") or [])
+    if metrics["route"] == "rag" and not dry and not topic.get("fresh"):
+        try:
+            topics.cache_write(deps.store, key, reply, chosen_ids, now)
+        except Exception as error:
+            log("topic_cache_unavailable", error=type(error).__name__)
+    reply, listed = topics.with_list(reply, part)
+    ids = topics.reply_media(topic, chosen_ids, most)
+    if ids:
+        metrics["media"] = ids
+    if listed:
+        metrics["offered"] = department["id"]
     return reply, metrics, reason
 
 
@@ -562,7 +593,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         part, live = department_config(department, tenant_id, deps)
         chosen = topics.pick(text, part)
         if chosen:
-            return topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, explain)
+            return topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, now, explain)
     picked, spent = route_message(config, text, history, now, deps)
     if picked["kind"] == "menu" or (picked["kind"] == "none" and not str(text or "").strip()):
         # a greeting or the word menu gets the version's welcome menu; a message the rules could not place (two desks tie) is a question and gets the plain ask text
@@ -649,7 +680,7 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
     """One message answered the way the worker would, but only described: {"route", "text", "used"?, "confident", "explain", "tokens", "spent_micro", "retrieval_ms", "llm_ms"} plus, for a
     hand-over (a reason or a failure of the answer), {"reason", "failure", "note"}. What it spends is counted against the business's month. Shared by the test chat (test) and the suite run."""
     try:
-        reply_text, metrics, reason = answer_any(config, text, history, context, tenant_id, deps, now, explain=True)
+        reply_text, metrics, reason = answer_any(config, text, history, {**(context or {}), "dry": True}, tenant_id, deps, now, explain=True)  # dry: nothing is kept for the next customer (topic cache)
     except engine.RuntimeFailure as failure:  # in real life this customer would be handed to a person: say so
         spend(deps, key, failure.metrics, now)
         return {"route": "handover", "reason": failure.reason, "failure": True, "text": config["handover_text"], "note": handover.note_text(failure.reason, history, text),
