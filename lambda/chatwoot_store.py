@@ -76,7 +76,9 @@ class DynamoStore:
         """Record the outcome (replied or failed) with a few more plain fields (the reply's id, a reason code)."""
         names, values, sets = {"#s": "status", "#t": "finished_at"}, {":status": status, ":now": now}, ["#s = :status", "#t = :now"]
         for number, (name, value) in enumerate(sorted((extra or {}).items())):
-            names[f"#x{number}"], values[f":x{number}"] = name, value
+            # DynamoDB refuses Python floats (the meaning scores of the routing are lists of them): without this the reply was sent but the item never left `processing`, and the sweeper
+            # later handed a perfectly answered conversation to a person as `stuck_item`.
+            names[f"#x{number}"], values[f":x{number}"] = name, storable(value)
             sets.append(f"#x{number} = :x{number}")
         self._conditional(kind=self.table.update_item, Key={"pk": key}, UpdateExpression="SET " + ", ".join(sets), ConditionExpression="attribute_exists(pk)",
                           ExpressionAttributeNames=names, ExpressionAttributeValues=values)

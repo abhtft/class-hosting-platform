@@ -1106,6 +1106,11 @@ store.finish("msg#a#7", "replied", NOW + 7, {"reply_id": 9001})
 assert table.items["msg#a#7"]["status"] == "replied" and table.items["msg#a#7"]["finished_at"] == NOW + 7 and table.items["msg#a#7"]["reply_id"] == 9001
 store.finish("msg#a#7", "failed", NOW + 8, {"reason": "http_401"})
 assert table.items["msg#a#7"]["status"] == "failed" and table.items["msg#a#7"]["reason"] == "http_401"
+from boto3.dynamodb.types import TypeSerializer  # noqa: E402 - what boto3 really does with the values of an update (it refuses a float)
+store.finish("msg#a#7", "replied", NOW + 8, {"meaning": [["library", 0.512], ["digital", 0.401]], "router": {"choice": "unsure", "ms": 12}})
+for value in table.items["msg#a#7"].values():
+    TypeSerializer().serialize(value)  # a float anywhere would raise "Float types are not supported" here, as it did live after the reply was already sent
+assert table.items["msg#a#7"]["meaning"][0][0] == "library", "the routing's meaning scores are kept in the message item, as numbers DynamoDB accepts"
 store.finish("msg#a#7", "processed", NOW + 9)
 store.finish("msg#a#gone", "replied", NOW, {"reply_id": 1})
 store.forget("msg#a#7")
