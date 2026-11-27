@@ -219,7 +219,7 @@ print("  ok  the answer and the first file go as ONE message (the text is the ca
 f = Fakes("We are in Delhi.\nMEDIA: offer")
 clean = rt.clean_config({**BASE_CONFIG, "media": [OFFER]})
 turn = api.dry_turn(clean, "show offer", [], {"channel": "whatsapp", "inbox_id": 3, "attachments": []}, "acme", f.deps, "usage#acme#x", NOW)
-assert turn["media"] == [{"id": "offer", "name": "Diwali offer", "kind": "image"}] and turn["text"] == "We are in Delhi." and f.requests == [], "a test sends nothing to Chatwoot"
+assert turn["media"] == [{"id": "offer", "name": "Diwali offer", "kind": "image", "key": OFFER["key"], "size": OFFER["size"]}] and turn["text"] == "We are in Delhi." and f.requests == [], "a test sends nothing to Chatwoot"
 none = api.dry_turn(clean, "hi", [], {"channel": "whatsapp", "inbox_id": 3, "attachments": []}, "acme", Fakes("Hello there.").deps, "usage#acme#x", NOW)
 assert none["media"] == []
 check = suite.clean_case({"id": "office", "turns": ["where are you"], "checks": {"media_ids": ["offer"]}}, 1)
@@ -296,6 +296,30 @@ for bad_items in ([{**OFFER, "key": KEY_PDF}], [{**OFFER, "key": "chatwoot-media
 status, second = upload("Other.png", 2000)
 assert "was not uploaded" in refused(lambda: publish(2, [{**OFFER, "key": second["key"], "size": 2000}])), "a form was given but the file never arrived"
 print("  ok  Studio gets an upload form only for an allowed type and size, the file counts at once, and a version needs files that were uploaded for this agent, exist, and fit the type")
+
+# ---- Studio's test chat: view and download a file the agent would send
+def owner_link(body, agent="shop", who=tenant, method="POST"):
+    return admin.route(store, who, method, f"/admin/agents/{agent}/media/link", {"body": json.dumps(body)}, NOW, files=files)
+
+
+status, got = owner_link({"key": form["key"], "name": "Diwali offer!"})
+assert status == 200 and got["kind"] == "image" and got["mime"] == "image/jpeg" and got["size"] == len(JPEG) and got["name"] == "Diwali_offer.jpg", got
+assert got["expires_in"] == media.VIEW_SECONDS and "disposition=inline" in got["view_url"] and "disposition=attachment" in got["download_url"] and got["view_url"] != got["download_url"]
+assert owner_link({"key": form["key"]})[1]["name"] == "file.jpg", "without a name the browser is offered a plain one"
+assert owner_link({"key": form["key"], "name": "../../etc/passwd\r\nX: y"})[1]["name"] == "etc_passwd_X_y.jpg", "the offered name can never carry a path or a header line"
+assert owner_link({"key": form["key"]}, agent="ghost")[0] == 404 and owner_link({"key": form["key"]}, who={**tenant, "tenant_id": "other"})[0] == 404 and owner_link({}, method="GET")[0] == 405
+for bad in ({}, {"key": 5}, {"key": "chatwoot-media/other/shop/" + "a" * 32 + ".jpg"}, {"key": "chatwoot-media/acme/shop/../../x.jpg"}, {"key": "chatwoot-media/acme/shop/" + "b" * 32 + ".jpg"}, {"key": form["key"], "extra": 1}):
+    refused(lambda bad=bad: owner_link(bad))
+files.delete(form["key"])
+assert "no longer stored" in refused(lambda: owner_link({"key": form["key"]})), "a file that is gone is said to be gone"
+files.put(form["key"], JPEG)
+described = media.describe([{**OFFER, "key": form["key"], "size": len(JPEG)}, OFFICE])
+assert described[0] == {"id": OFFER["id"], "name": OFFER["name"], "kind": "image", "key": form["key"], "size": len(JPEG)} and described[1]["url"] == OFFICE["url"] and "key" not in described[1]
+fake = type("S3", (), {"generate_presigned_url": lambda self, op, Params, ExpiresIn: (op, Params, ExpiresIn)})()
+signed = media.S3Files(bucket="b", client=fake).link(form["key"], 300, filename="a.jpg", mime="image/jpeg", download=True)
+assert signed[1]["ResponseContentDisposition"] == 'attachment; filename="a.jpg"' and signed[1]["ResponseContentType"] == "image/jpeg" and signed[2] == 300
+assert "ResponseContentDisposition" not in media.S3Files(bucket="b", client=fake).link(form["key"], 300)[1], "a plain link (the customer's fallback) is unchanged"
+print("  ok  the owner can get a short view and download link for a file of this business only: made-up, foreign, deleted keys refused, the offered name is safe, nothing is changed")
 
 # ---- over the business's total
 small = {**tenant, "limits": {"total_files": 2, "total_mb": 1, "image_kb": 600, "media_items": 1}}

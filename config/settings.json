@@ -2586,6 +2586,21 @@
       ]
     },
     {
+      "key": "chatwoot.mediaViewSeconds",
+      "group": "chatwoot",
+      "title": "Life of a Studio view or download link",
+      "help": "When the owner opens or downloads a photo, video or file an agent would send (in Studio's test chat), the link works for this long. A new link is made at every click.",
+      "unit": "seconds",
+      "default": 300,
+      "min": 60,
+      "max": 3600,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_media.VIEW_SECONDS"
+      ]
+    },
+    {
       "key": "chatwoot.mediaSendTimeoutSeconds",
       "group": "chatwoot",
       "title": "Time to send one media file",

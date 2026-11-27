@@ -56,6 +56,7 @@ VERSION = re.compile(rf"/admin/agents/({_NAME})/versions/([0-9]{{1,6}})")
 LIVE = re.compile(rf"/admin/agents/({_NAME})/live")
 TEST = re.compile(rf"/admin/agents/({_NAME})/test")
 MEDIA_UPLOAD = re.compile(rf"/admin/agents/({_NAME})/media/upload-url")
+MEDIA_LINK = re.compile(rf"/admin/agents/({_NAME})/media/link")
 SUITE = re.compile(rf"/admin/agents/({_NAME})/suite")
 REPEAT = re.compile(rf"/admin/agents/({_NAME})/repeat")
 REPEAT_ONE = re.compile(rf"/admin/agents/({_NAME})/repeat/([0-9]{{1,6}})")
@@ -269,6 +270,18 @@ def media_upload(store, tenant, name, body, files, now):
         return 200, media.upload_form(store, files, tenant, name, body, now)
     except media.Invalid as error:
         raise reg.Invalid(str(error)) from None
+
+
+def media_link(store, tenant, name, body, files, now):
+    """Short-lived view and download addresses for one file of this business, for Studio's test chat (the owner opens what the agent would send). Nothing is changed or counted."""
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    try:
+        link = media.owner_link(store, files, tenant, body, now)
+    except media.Invalid as error:
+        raise reg.Invalid(str(error)) from None
+    log("media_link", tenant=tenant["tenant_id"], agent=name, kind=link["kind"])  # never the key or the address
+    return 200, link
 
 
 def retire_version(store, tenant, name, number):
@@ -1362,6 +1375,11 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
         if method != "POST":
             return problem(405, "method_not_allowed", "Use POST.")
         return media_upload(store, tenant, found.group(1), parse_body(event), files or media.S3Files(), now)
+    found = MEDIA_LINK.fullmatch(path)
+    if found:
+        if method != "POST":
+            return problem(405, "method_not_allowed", "Use POST.")
+        return media_link(store, tenant, found.group(1), parse_body(event), files or media.S3Files(), now)
     found = TEST.fullmatch(path)
     if found:
         if method != "POST":

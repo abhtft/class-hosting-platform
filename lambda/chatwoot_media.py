@@ -28,6 +28,7 @@ TOTAL_FILES = platform_settings.value("chatwoot.mediaTotalFiles")
 PENDING_HOURS = platform_settings.value("chatwoot.mediaPendingHours")
 UPLOAD_SECONDS = platform_settings.value("chatwoot.mediaUploadSeconds")
 LINK_SECONDS = platform_settings.value("chatwoot.mediaLinkSeconds")
+VIEW_SECONDS = platform_settings.value("chatwoot.mediaViewSeconds")
 
 PREFIX = "chatwoot-media/"
 FILE_KINDS = ("image", "video", "document")
@@ -205,8 +206,39 @@ def split_answer(text, items, per_reply=None):
 
 
 def describe(items):
-    """What a dry run or a test shows about the media a reply would send: ids, names and kinds only."""
-    return [{"id": i["id"], "name": i["name"], "kind": i["kind"]} for i in items or []]
+    """What a dry run or a test shows about the media a reply would send: ids, names and kinds, plus the owner's own pointer to it (a file's key, or the address of a link or a place) so Studio can
+    offer View and Download. Never the bytes and never a link that expires: a key alone opens nothing (see owner_link)."""
+    out = []
+    for i in items or []:
+        row = {"id": i["id"], "name": i["name"], "kind": i["kind"]}
+        if i["kind"] in FILE_KINDS:
+            row.update(key=i["key"], size=i["size"])
+        else:
+            row["url"] = i["url"]
+        out.append(row)
+    return out
+
+
+def owner_link(store, files, tenant, body, now=None):
+    """Short-lived addresses for the OWNER (Studio's test chat) to view or download one file an agent would send: {"name", "kind", "mime", "size", "view_url", "download_url", "expires_in"}, or Invalid.
+    The key must be a file of this business that the media ledger knows (so a made-up key, another business's file or a deleted one is refused) and that still exists. `name` is only the
+    file name the browser offers (made safe here); the type comes from the key, never from the caller."""
+    if not isinstance(body, dict) or set(body) - {"key", "name"} or not isinstance(body.get("key"), str):
+        raise Invalid('Send {"key": "chatwoot-media/...", "name": "Offer"}.')
+    key, tenant_id = body["key"], tenant["tenant_id"]
+    if not _KEY.fullmatch(key) or not key.startswith(f"{PREFIX}{tenant_id}/"):
+        raise Invalid("That is not one of this business's files.")
+    entry = ((store.get(ledger_key(tenant_id)) or {}).get("files") or {}).get(key)
+    size = files.size(key) if entry else None
+    if entry is None or size is None:
+        raise Invalid("That file is no longer stored. Upload it again.")
+    wanted = body.get("name")
+    base = _UNSAFE_NAME.sub("_", wanted).strip("_.")[:NAME_CHARS] if isinstance(wanted, str) else ""
+    filename = (base or "file") + "." + extension(key)
+    mime = mime_of(key)
+    return {"name": filename, "kind": TYPES[extension(key)][0], "mime": mime, "size": size,
+            "view_url": files.link(key, VIEW_SECONDS, filename=filename, mime=mime, download=False),
+            "download_url": files.link(key, VIEW_SECONDS, filename=filename, mime=mime, download=True), "expires_in": VIEW_SECONDS}
 
 
 def link_text(item, url=None):
@@ -333,8 +365,8 @@ class MemoryFiles:
     def size(self, key):
         return len(self.objects[key]) if key in self.objects else None
 
-    def link(self, key, seconds):
-        return f"https://files.example/{key}?expires={int(seconds)}"
+    def link(self, key, seconds, filename=None, mime=None, download=False):
+        return f"https://files.example/{key}?expires={int(seconds)}" + (f"&disposition={'attachment' if download else 'inline'}&filename={filename}" if filename else "")
 
     def presigned_post(self, key, max_bytes, expires):
         return {"url": "memory://upload", "fields": {"key": key}, "max_bytes": max_bytes, "expires_in": expires}
@@ -368,8 +400,14 @@ class S3Files:
     def delete(self, key):
         self.s3.delete_object(Bucket=self.bucket, Key=key)
 
-    def link(self, key, seconds):
-        return self.s3.generate_presigned_url("get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=int(seconds))
+    def link(self, key, seconds, filename=None, mime=None, download=False):
+        """A short-lived address of the file. With a file name the address also tells the browser to show the file (inline) or save it (attachment) under that name, with its real type."""
+        params = {"Bucket": self.bucket, "Key": key}
+        if filename:
+            params["ResponseContentDisposition"] = f'{"attachment" if download else "inline"}; filename="{filename}"'  # the name was made safe by owner_link: letters, digits . _ -
+            if mime:
+                params["ResponseContentType"] = mime
+        return self.s3.generate_presigned_url("get_object", Params=params, ExpiresIn=int(seconds))
 
     def presigned_post(self, key, max_bytes, expires):
         post = self.s3.generate_presigned_post(Bucket=self.bucket, Key=key, Fields={}, Conditions=[["content-length-range", 1, max_bytes]], ExpiresIn=expires)
