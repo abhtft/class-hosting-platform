@@ -64,3 +64,13 @@ A model answer costs about a tenth of a cent and takes about one to three second
 3. Cache life 24 hours? Recommended: yes for the pilot.
 4. Start with Q0 (the live WhatsApp test of buttons and list on a **test inbox**), then Q1 and Q2? Recommended: yes.
 5. The first 5 topics per desk (Library, Digital Classes, Courses): proposed from the books by Studio, then edited by the owner.
+
+## 9. Q0 result (2026-11-27, conversation 220, inbox 16)
+
+Two `input_select` messages were sent through Create New Message (3 items, then 6 items; Chatwoot answered 200 and marked both `sent`). The owner's phone showed **plain text only**: no buttons and no list button. So **this inbox cannot show tappable options**. Which WhatsApp provider the inbox uses was not read (a bot token cannot read inboxes); the owner can see it in Chatwoot, Settings, Inboxes, inbox 16.
+
+What it changes in the plan:
+- **Q1 and Q2 are built for numbered text only.** The "options message" and the `menu_style: buttons` switch are not built now. The row limits (3 buttons, 10 rows, 20 and 24 characters) do not apply: a topic label may be up to 40 characters.
+- **A bare digit means a topic when the last bot turn offered topics**, otherwise it keeps its meaning (a department of the top menu). One flag on the conversation memory turn (`o`: the bot offered the topics of this desk), valid for the same time as the follow-up window and the sticky desk. The typed label (normalised, exact) of a topic also picks it. "0" or the word "menu" goes to the main menu; the "Kuch aur poochna hai" line has the next number after the topics.
+- **What the customer sees after choosing a desk:** the welcome line, then `Popular questions:` and the numbered topics, `Kuch aur poochna hai`, `0. Main menu`. After a topic's answer the same list is added (setting `topicsAfterAnswer`, default on). A hand-over and a fallback "not sure" do not repeat it.
+- **Nothing is lost if buttons become possible later** (another provider, WhatsApp Cloud): a tap arrives as the row's title, and the typed-label rule above already picks a topic by its title. A second renderer can then be added without touching the routing.
