@@ -44,6 +44,9 @@ def build_spans(event, outcome, data, started_ms):
     if metrics.get("route_layer"):  # an orchestrator: which department the message went to and which rule chose it (labels and numbers only)
         spans.append(("routing", "chain", 0, "ok", {"department": str(metrics.get("department") or ""), "layer": str(metrics["route_layer"]), "department_version": int(metrics.get("department_version") or 0),
                                                      "team_id": int(metrics.get("team_id") or 0)}))
+    router = metrics.get("router")
+    if isinstance(router, dict):  # the small routing model, as its own step: what it chose, its tokens, cost and time (labels and numbers only)
+        spans.append(("router", "llm", int(router.get("ms") or 0), "ok", {"choice": str(router.get("choice") or ""), "tokens": int(router.get("tokens") or 0), "cost_micro": int(router.get("cost_micro") or 0)}))
     spans += [("retrieval", "retriever", int(metrics.get("retrieval_ms") or 0), "ok",
               {"query": event.get("text") or "", "shelves": metrics.get("shelves") or [], "hit_count": int(metrics.get("hits") or 0), "confident": bool(metrics.get("confident")),
                "corrections_used": int(metrics.get("updates") or 0), "hits": passages})]

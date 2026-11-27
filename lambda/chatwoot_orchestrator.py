@@ -22,6 +22,8 @@ TEST_MAX_ROWS = platform_settings.value("chatwoot.routingTestMaxRows")
 ROUTER_MAX_TOKENS = platform_settings.value("chatwoot.orchestratorRouterMaxTokens")
 MENU_WORDS = ("menu", "main menu", "options", "start", "मेनू")
 DEFAULT_MENU_PROMPT = "Aap kis baare mein poochh rahe hain? Number likh kar bhejiye:"
+DEFAULT_ASK_PROMPT = "Aap kis baare mein poochh rahe hain? Number likh kar bhejiye:"  # shown when a real question could not be placed: no welcome, the customer is already talking
+_CLOSINGS = ("ok", "okay", "k", "haan", "han", "ha", "ji", "thanks", "thank you", "thx", "shukriya", "dhanyawad", "theek hai", "thik hai", "accha", "acha", "hmm", "bye", "ठीक है", "धन्यवाद", "शुक्रिया", "हाँ", "हां", "अच्छा")
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,29}")
 _WORDS = re.compile(r"[^\wऀ-ॿ]+")
 
@@ -47,7 +49,7 @@ def _list(value, name, most, each):
 
 
 def clean(config):
-    """The orchestrator part of a version, checked: {"departments", "menu_prompt", "sticky_minutes"}, or Invalid. Called only when the version has `departments`."""
+    """The orchestrator part of a version, checked: {"departments", "menu_prompt", "ask_prompt", "sticky_minutes"}, or Invalid. Called only when the version has `departments`."""
     found = config.get("departments")
     if not isinstance(found, list) or not 2 <= len(found) <= MAX_DEPARTMENTS:
         raise Invalid(f"departments must list 2 to {MAX_DEPARTMENTS} departments.")
@@ -72,7 +74,8 @@ def clean(config):
     if not isinstance(sticky, int) or isinstance(sticky, bool) or not 0 <= sticky <= 24 * 60:
         raise Invalid("sticky_minutes must be a whole number from 0 (never stay) to 1440.")
     prompt = _text(config.get("menu_prompt"), "menu_prompt", 300, required=False) or DEFAULT_MENU_PROMPT
-    return {"departments": out, "menu_prompt": prompt, "sticky_minutes": sticky}
+    ask = _text(config.get("ask_prompt"), "ask_prompt", 300, required=False) or DEFAULT_ASK_PROMPT
+    return {"departments": out, "menu_prompt": prompt, "ask_prompt": ask, "sticky_minutes": sticky}
 
 
 def welcome_text(department):
@@ -80,9 +83,35 @@ def welcome_text(department):
     return department.get("welcome") or f"{department['label']} mein aapka swagat hai. Aap kya jaanna chahte hain?"
 
 
+def _numbered(config):
+    return "\n".join(f"{n}. {d['label']}" for n, d in enumerate(config["departments"], 1))
+
+
 def menu_text(config):
-    """The menu the customer gets: the prompt and one numbered line per department."""
-    return config["menu_prompt"] + "\n" + "\n".join(f"{n}. {d['label']}" for n, d in enumerate(config["departments"], 1))
+    """The menu the customer gets when they greet the business or ask for the menu: the version's menu prompt (usually a welcome) and one numbered line per department."""
+    return config["menu_prompt"] + "\n" + _numbered(config)
+
+
+def ask_text(config):
+    """What the customer gets when they asked something real and no department could be chosen: a plain question (no welcome, they are already talking) and the numbered departments."""
+    return config.get("ask_prompt", DEFAULT_ASK_PROMPT) + "\n" + _numbered(config)
+
+
+def pending_question(history, config, now, window, keep):
+    """The question the customer asked just before the ask text was shown, or None: the last turn is the ask text answering a real question that is recent enough (`window` seconds;
+    with no `now` the time is not checked). A greeting, the word menu and a closing word ("ok", "thanks") are not questions. `keep` is how the
+    memory keeps a text (chatwoot_memory.cut), so the stored copy of the ask text can be recognised. Used when the customer then picks a department by number or name: that desk answers it."""
+    last = history[-1] if history else None
+    if not last or last.get("d") or last.get("h") or not last.get("c") or last.get("b") != keep(ask_text(config)):
+        return None
+    if now is not None:
+        when = last.get("t")
+        if not window or not isinstance(when, int) or not 0 <= now - when <= window:
+            return None
+    said = normalise(last["c"])
+    if not said or said in MENU_WORDS or said in _CLOSINGS or is_greeting(said) or said.isdigit():
+        return None
+    return last["c"]
 
 
 def normalise(text):

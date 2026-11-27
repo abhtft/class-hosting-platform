@@ -163,9 +163,10 @@ assert item["department"] == "classes" and f.searches[-1] == ["classes"], "a cle
 out, item = send(f, "menu", NOW + 70)
 assert item["route"] == "menu"
 f.confident["general"] = True
+f.router = '{"department": "general"}'  # the small model says this is about the whole business
 f.answer = "Hum Darbhanga mein hain."
 out, item = send(f, "aap kahan ho?", NOW + 3000)
-assert item["department"] == "general" and item["route_layer"] == "general" and f.searches[-1] == ["general"], "what belongs to the whole business: the orchestrator's own books"
+assert item["department"] == "general" and item["route_layer"] == "router_general" and f.searches[-1] == ["general"], "what belongs to the whole business: the orchestrator's own books"
 print("  ok  the worker: the menu for a greeting, a department by number, a follow-up stays, a keyword moves, 'menu' brings it back, the general books answer the rest")
 
 # the real case of 26 Nov: "Hi" about 20 hours after "fees kya hai" was searched together with the old question and answered from the general books; now it gets the menu
@@ -177,6 +178,7 @@ assert item["route"] == "menu" and item["route_layer"] == "greeting" and not f.s
 f = Fakes()
 f.confident["general"] = True
 f.mem.put(mem.key("front", 7), {"turns": [{"c": "address kya hai", "b": "Darbhanga.", "t": NOW - 20 * 3600}], "ttl": NOW + 3600})
+f.router = '{"department": "general"}'
 f.answer = "Office 10 baje khulta hai."
 out, item = send(f, "timing?")
 assert item["department"] == "general" and f.searches[-1] == ["general"] and f.queries[-1] == "timing?", "a short question a day later is searched as it is, not stitched to the old one"
@@ -387,6 +389,7 @@ got = api.worker({"kind": "test", "tenant_id": "acme", "agent_id": "front", "tex
 assert [m["id"] for m in got["media"]] == ["brochure"], "the test chat describes the department's files too"
 f = Fakes()
 f.missing = ("general",)
+f.router = '{"department": "general"}'
 out, item = send(f, "aap kahan ho?")  # not a greeting: a greeting gets the menu before any shelf is looked at
 assert out == {"replied": True} and item["route"] == "menu" and item["route_layer"] == "ask", "no general shelf yet: the menu, not a hand-over"
 print("  ok  a department's own files are sent with its answer (and shown in the test chat); an orchestrator whose general shelf does not exist yet shows the menu instead of handing over")
@@ -448,3 +451,71 @@ assert suite_engine.evaluate({**case, "checks": {"route": "fallback"}}, {"route"
 assert [c["check"] for c in suite_engine.evaluate(case, {"route": "rag", "text": "free!"}, {"max_answer_chars": 300})] == ["route_in"], "an answer is still not a refusal"
 assert api.SUITE_PARALLEL_ORCHESTRATOR >= api.SUITE_PARALLEL
 print("  ok  for the suite's route checks an orchestrator's menu counts as its fallback; an answer still does not; an orchestrator's runs use more parallel cases")
+
+
+# ---- 27 Nov, found live: "Fee structure ka photo bhejo" (fees exist on every desk) got "Namaste! ... swagat hai" again, cost 1,368 tokens, and after "3" the question was forgotten
+WELCOME = "Namaste! Aapka swagat hai."
+ORCH_WELCOME = {**ORCH, "menu_prompt": WELCOME}
+cfg_w = rt.clean_config(ORCH_WELCOME)
+assert cfg_w["ask_prompt"] == orch.DEFAULT_ASK_PROMPT and orch.ask_text(cfg_w).endswith("1. Library\n2. Digital classes") and WELCOME not in orch.ask_text(cfg_w), "the ask text is its own text, never the welcome"
+assert rt.clean_config({**ORCH, "ask_prompt": " Kis ke liye? "})["ask_prompt"] == "Kis ke liye?"
+for bad in ("x" * 301, 5, ["a"]):
+    try:
+        rt.clean_config({**ORCH, "ask_prompt": bad})
+        raise AssertionError(bad)
+    except rt.ConfigError:
+        pass
+
+
+def with_welcome(f):
+    f.store.items[reg.version_key("front", 1)]["config"] = ORCH_WELCOME
+    return f
+
+
+f = with_welcome(Fakes())
+f.confident["general"] = True  # the general books would have been "confident": they are not searched for a question the model could not place
+out, item = send(f, "Fee structure ka photo bhejo")
+shown = f.requests[-1][1]["content"]
+assert item["route"] == "menu" and item["route_layer"] == "ask" and shown == orch.ask_text(cfg_w) and WELCOME not in shown, shown
+assert f.router_calls == 1 and not f.searches and not f.llm_calls and item["cost_micro"] <= 6 and 30 <= item["tokens"] <= 40, "one small routing call; no second model call and no search of the general books"
+f2 = with_welcome(Fakes())
+out, item = send(f2, "Hi")
+assert f2.requests[-1][1]["content"].startswith(WELCOME) and item["route_layer"] == "greeting", "a greeting still gets the welcome menu"
+f3 = with_welcome(Fakes())
+out, item = send(f3, "library aur class ki fees?")
+assert item["route_layer"] == "keyword_tie" and f3.requests[-1][1]["content"] == orch.ask_text(cfg_w), "two desks named: the plain question, not a welcome"
+print("  ok  a question no desk could be chosen for gets the plain ask text (no Namaste, no welcome), one routing call and no book search; a greeting keeps the welcome menu")
+
+# the question is not lost: the desk chosen from the menu answers it
+f = with_welcome(Fakes())
+out, item = send(f, "Fee structure ka photo bhejo")
+f.answer = "Library fees 500 rupaye hain."
+before = len(f.llm_calls)
+out, item = send(f, "1", NOW + 12)
+assert item["route"] == "rag" and item["department"] == "library" and item["route_layer"] == "menu_number_pending", item
+assert f.requests[-1][1]["content"] == "Library fees 500 rupaye hain." and len(f.llm_calls) == before + 1 and f.queries[-1] == "Fee structure ka photo bhejo", "answered from the library's books with the ORIGINAL question, not \"1\" and not stitched twice"
+assert "Fee structure ka photo bhejo" in f.llm_calls[-1][-1]["content"] and "Aap kis baare mein" not in json.dumps(f.llm_calls[-1]), "the desk sees the question, not the ask turn"
+out, item = send(f, "aur timing?", NOW + 40)
+assert item["department"] == "library" and item["route_layer"] == "sticky", "the conversation stays with the desk afterwards"
+f = with_welcome(Fakes())
+send(f, "Fee structure ka photo bhejo")
+out, item = send(f, "digital classes", NOW + 20)
+assert item["department"] == "classes" and item["route_layer"] == "menu_label_pending" and f.queries[-1] == "Fee structure ka photo bhejo", "a department name works like its number"
+print("  ok  the question the ask text was shown for is answered by the desk the customer then chooses (number or name), with the original words, and the desk then holds the conversation")
+
+# ... and only a real, recent question is carried
+for first, later in (("Hi", NOW + 5), ("menu", NOW + 5), ("ok", NOW + 5), ("Fee structure ka photo bhejo", NOW + 3600)):
+    f = with_welcome(Fakes())
+    send(f, first)
+    out, item = send(f, "1", later)
+    assert item["route"] == "menu" and item["route_layer"] == "menu_number" and f.requests[-1][1]["content"] == "Library mein aapka swagat hai. Aap kya jaanna chahte hain?" and not f.queries, (first, later)
+print("  ok  a greeting, the word menu, a closing word and a question asked an hour ago are not carried: the chosen desk only welcomes")
+assert orch.pending_question([], cfg_w, NOW, 600, mem.cut) is None and orch.pending_question([{"c": "fees?", "b": orch.ask_text(cfg_w), "d": "library", "t": NOW}], cfg_w, NOW, 600, mem.cut) is None
+assert orch.pending_question([{"c": "fees?", "b": orch.ask_text(cfg_w), "t": NOW}], cfg_w, None, 600, mem.cut) == "fees?", "the test chat has no clock: the time is not checked"
+
+# the router is its own step in the trace
+import chatwoot_trace as trace  # noqa: E402
+spans = trace.build_spans({"text": "x"}, {"status": "replied", "metrics": {"route": "menu", "route_layer": "ask", "router": {"choice": "unsure", "tokens": 30, "cost_micro": 4, "ms": 310}}}, {"text": "m"}, 1)
+assert [sp[0] for sp in spans][:2] == ["routing", "router"] and spans[1][4] == {"choice": "unsure", "tokens": 30, "cost_micro": 4} and spans[1][2] == 310, spans
+assert "router" not in [sp[0] for sp in trace.build_spans({"text": "x"}, {"status": "replied", "metrics": {"route": "menu", "route_layer": "greeting"}}, {"text": "m"}, 1)], "no router call, no router span"
+print("  ok  the trace shows the routing model as its own step (choice, tokens, cost, time) and nothing when it was not asked")

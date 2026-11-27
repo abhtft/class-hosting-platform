@@ -442,19 +442,22 @@ def route_message(config, text, history, now, deps):
             return {"kind": "department", "department": next(d for d in config["departments"] if d["id"] == chosen), "layer": "meaning_switch" if stay else "meaning"}, spent
     if stay:
         return picked, spent
+    started = time.monotonic()
     try:  # nothing decided and there is no department to stay in: one short call to the cheapest model
         answer = deps.runtime.llm(orchestrator.router_messages(config, history, text), orchestrator.ROUTER_MAX_TOKENS)
-        spent["tokens"] += int(answer.get("tokens") or 0)
-        spent["cost_micro"] += int(answer.get("cost_micro") or 0)
+        used_tokens, used_cost = int(answer.get("tokens") or 0), int(answer.get("cost_micro") or 0)
+        spent["tokens"] += used_tokens
+        spent["cost_micro"] += used_cost
         chosen = orchestrator.parse_router(answer.get("text"), config)
     except Exception as error:
         log("routing_model_failed", error=type(error).__name__)
         return picked, spent
+    spent["router"] = {"choice": chosen or "unsure", "tokens": used_tokens, "cost_micro": used_cost, "ms": int((time.monotonic() - started) * 1000)}  # for the trace: the router call is its own step
     if chosen == "general":
         return {"kind": "none", "department": None, "layer": "router_general"}, spent
     if chosen:
         return {"kind": "department", "department": next(d for d in config["departments"] if d["id"] == chosen), "layer": "router"}, spent
-    return picked, spent
+    return {"kind": "none", "department": None, "layer": "router_unsure"}, spent  # the model could not tell either: ask the customer, do not search the books for a guess
 
 
 def route_run(event, deps, now):
@@ -506,29 +509,40 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         return config["handover_text"], {"route": "handover", "route_layer": "guard", "department": stay, "team_id": team}, reason
     picked, spent = route_message(config, text, history, now, deps)
     if picked["kind"] == "menu" or (picked["kind"] == "none" and not str(text or "").strip()):
-        return orchestrator.menu_text(config), {"route": "menu", "route_layer": picked["layer"], **spent}, None
-    if picked["kind"] == "department" and picked["layer"] in ("menu_number", "menu_label"):  # the customer only chose a desk: welcome them and ask the question, do not search the books for "1"
-        department = picked["department"]
-        department_config(department, tenant_id, deps)  # a desk that is off or not set up is found out now, not after the customer has typed a question
-        return orchestrator.welcome_text(department), {"route": "menu", "route_layer": picked["layer"], "department": department["id"], "team_id": department["team_id"], **spent}, None
+        # a greeting or the word menu gets the version's welcome menu; a message the rules could not place (two desks tie) is a question and gets the plain ask text
+        shown = orchestrator.menu_text(config) if picked["layer"] in ("menu_word", "greeting") or not str(text or "").strip() else orchestrator.ask_text(config)
+        return shown, {"route": "menu", "route_layer": picked["layer"], **spent}, None
+    pending = None
+    if picked["kind"] == "department" and picked["layer"] in ("menu_number", "menu_label"):
+        pending = orchestrator.pending_question(history, config, now, engine.FOLLOWUP_SECONDS, memory.cut)  # a question the ask text was shown for: the chosen desk answers it now
+        if pending is None:  # the customer only chose a desk: welcome them and ask the question, do not search the books for "1"
+            department = picked["department"]
+            department_config(department, tenant_id, deps)  # a desk that is off or not set up is found out now, not after the customer has typed a question
+            return orchestrator.welcome_text(department), {"route": "menu", "route_layer": picked["layer"], "department": department["id"], "team_id": department["team_id"], **spent}, None
+    if picked["kind"] == "none" and picked["layer"] == "router_unsure":  # the small model could not tell which desk: ask (no second model call, no search of the books)
+        return orchestrator.ask_text(config), {"route": "menu", "route_layer": "ask", **spent}, None
     if picked["kind"] == "department":
         department = picked["department"]
         part, live = department_config(department, tenant_id, deps)
-        reply, metrics, reason = answer_text(part, text, history, context, tenant_id, deps.runtime, explain)
+        if pending:  # the earlier question, answered by the desk the customer chose; the ask turn itself is left out of what the desk sees
+            reply, metrics, reason = answer_text(part, pending, history[:-1], context, tenant_id, deps.runtime, explain)
+            picked = {**picked, "layer": picked["layer"] + "_pending"}
+        else:
+            reply, metrics, reason = answer_text(part, text, history, context, tenant_id, deps.runtime, explain)
         if reason:  # the department's own hand-over sentence; its team takes the conversation
             reply = part["handover_text"]
         metrics.update(department=department["id"], route_layer=picked["layer"], department_version=live, team_id=department["team_id"], media_pool=part.get("media") or [], media_agent=department["agent"],
-                       tokens=metrics.get("tokens", 0) + spent["tokens"], cost_micro=metrics.get("cost_micro", 0) + spent["cost_micro"])
+                       tokens=metrics.get("tokens", 0) + spent["tokens"], cost_micro=metrics.get("cost_micro", 0) + spent["cost_micro"], **({"router": spent["router"]} if spent.get("router") else {}))
         return reply, metrics, reason
     try:
         made = engine.respond(config, text, tenant_id, deps.runtime, history, context, explain)  # the orchestrator's own books: what belongs to the business as a whole
     except engine.RuntimeFailure as failure:
         if failure.reason != "no_shelf":
             raise
-        return orchestrator.menu_text(config), {**failure.metrics, "route": "menu", "route_layer": "ask", **spent}, None  # no general shelf (yet): a greeting gets the menu, not a hand-over
-    made["metrics"].update(tokens=made["metrics"].get("tokens", 0) + spent["tokens"], cost_micro=made["metrics"].get("cost_micro", 0) + spent["cost_micro"])
+        return orchestrator.ask_text(config), {**failure.metrics, "route": "menu", "route_layer": "ask", **spent}, None  # no general shelf (yet): the customer is asked which desk, not handed over
+    made["metrics"].update(tokens=made["metrics"].get("tokens", 0) + spent["tokens"], cost_micro=made["metrics"].get("cost_micro", 0) + spent["cost_micro"], **({"router": spent["router"]} if spent.get("router") else {}))
     if made["route"] == "fallback":  # they are not sure: ask, never guess
-        return orchestrator.menu_text(config), {**made["metrics"], "route": "menu", "route_layer": "ask"}, None
+        return orchestrator.ask_text(config), {**made["metrics"], "route": "menu", "route_layer": "ask"}, None
     made["metrics"].update(department="general", route_layer="router_general" if picked["layer"] == "router_general" else "general")
     return made["text"], made["metrics"], None
 
