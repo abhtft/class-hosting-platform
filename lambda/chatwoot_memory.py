@@ -48,6 +48,8 @@ def clean(turns):
             extra = {}
             if isinstance(turn.get("d"), str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,29}", turn["d"]):  # the department of an orchestrator that answered
                 extra["d"] = turn["d"]
+            if isinstance(turn.get("o"), str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,29}", turn["o"]):  # the desk whose quick topics this bot message offered (a digit that follows picks one)
+                extra["o"] = turn["o"]
             if isinstance(turn.get("t"), (int, float)) and not isinstance(turn.get("t"), bool) or type(turn.get("t")).__name__ == "Decimal":  # DynamoDB gives numbers back as Decimal
                 extra["t"] = int(turn["t"])
             if isinstance(turn.get("m"), list):  # the media keys this turn sent (a test chat passes them back so a test knows what the customer already has)
@@ -83,14 +85,14 @@ def live_item(store, agent_id, conversation_id, now):
     return item if isinstance(item, dict) and isinstance(item.get("ttl"), int) and item["ttl"] > now else None
 
 
-def remember(store, agent_id, conversation_id, customer, bot, fallback, now, handover=False, department=None):
+def remember(store, agent_id, conversation_id, customer, bot, fallback, now, handover=False, department=None, offered=None):
     """Add one turn and keep the last TURNS. Re-reads just before writing, so a turn written by a message answered at the same moment is not thrown away. The media already sent are kept."""
     if not enabled():
         return
     item = live_item(store, agent_id, conversation_id, now)
     turns = clean(item.get("turns")) if item else []
     # t: when the turn happened (for how long a department stays, and whether a short message follows it); d: the department that answered, if any
-    turns.append({"c": cut(customer), "b": cut(bot), **({"f": 1} if fallback else {}), **({"h": 1} if handover else {}), **({"d": department} if department else {}), "t": int(now)})
+    turns.append({"c": cut(customer), "b": cut(bot), **({"f": 1} if fallback else {}), **({"h": 1} if handover else {}), **({"d": department} if department else {}), **({"o": offered} if offered else {}), "t": int(now)})
     store.put(key(agent_id, conversation_id), {"turns": turns[-TURNS:], "ttl": now + HOURS_SECONDS, "sent": clean_sent(item.get("sent")) if item else {}})
 
 

@@ -519,3 +519,68 @@ spans = trace.build_spans({"text": "x"}, {"status": "replied", "metrics": {"rout
 assert [sp[0] for sp in spans][:2] == ["routing", "router"] and spans[1][4] == {"choice": "unsure", "tokens": 30, "cost_micro": 4} and spans[1][2] == 310, spans
 assert "router" not in [sp[0] for sp in trace.build_spans({"text": "x"}, {"status": "replied", "metrics": {"route": "menu", "route_layer": "greeting"}}, {"text": "m"}, 1)], "no router call, no router span"
 print("  ok  the trace shows the routing model as its own step (choice, tokens, cost, time) and nothing when it was not asked")
+
+# ---- quick topics: the desk's common questions after it is chosen (chatwoot_topics): a digit picks one only while the list is on offer
+TOPICS_LIB = {**LIB, "topics": [{"id": "fees", "label": "Fees kitni hai?", "mode": "books", "ask": "library ki fees kitni hai"},
+                                 {"id": "timing", "label": "Timing kya hai?", "mode": "fixed", "text": "Library subah 8 se raat 8 baje tak khulti hai."}]}
+
+
+def with_topics():
+    t = Fakes()
+    t.store.items[reg.version_key("lib", 1)]["config"] = TOPICS_LIB
+    return t
+
+
+def last_text(t):
+    return t.requests[-1][1]["content"]
+
+
+f = with_topics()
+send(f, "Hi")
+out, item = send(f, "1", NOW + 5)
+assert item["route_layer"] == "menu_number" and item["department"] == "library" and item["offered"] == "library" and not f.llm_calls and not f.searches and not f.router_calls
+assert last_text(f).startswith("Library mein aapka swagat hai.") and "1. Fees kitni hai?\n2. Timing kya hai?\n3. Kuch aur poochna hai\n0. Main menu" in last_text(f), last_text(f)
+spent = (len(f.searches), len(f.llm_calls), f.router_calls)
+out, item = send(f, "2", NOW + 10)  # a fixed topic: the owner's own words, no model, no search, 0 tokens, and the list again
+assert item["route"] == "menu" and item["route_layer"] == "topic" and item["topic"] == "timing" and item["department"] == "library" and item["offered"] == "library" and item["tokens"] == 0 and item["cost_micro"] == 0
+assert last_text(f).startswith("Library subah 8 se raat 8 baje tak khulti hai.\n\nCommon sawal") and (len(f.searches), len(f.llm_calls), f.router_calls) == spent
+out, item = send(f, "1", NOW + 15)  # a books topic: the desk answers the topic's own question, from its own shelf, and the list is offered again
+assert item["route"] == "rag" and item["route_layer"] == "topic_books" and item["topic"] == "fees" and item["offered"] == "library" and f.searches[-1] == ["library"] and len(f.llm_calls) == spent[1] + 1
+assert last_text(f).startswith("Library 8 baje khulti hai.\n\nCommon sawal") and "library ki fees kitni hai" in f.llm_calls[-1][-1]["content"], "the model was asked the topic's question, not the digit"
+out, item = send(f, "Timing kya hai?", NOW + 20)  # the topic's own words pick it as well
+assert item["route_layer"] == "topic" and item["topic"] == "timing"
+out, item = send(f, "3", NOW + 25)  # something else: one canned line, the desk stays, and the list is NOT on offer any more
+assert item["route_layer"] == "topic_other" and item["department"] == "library" and "offered" not in item and last_text(f) == "Apna sawal likhiye." and item["tokens"] == 0
+out, item = send(f, "2", NOW + 30)  # so this digit is a department of the top menu again
+assert item["route_layer"] == "menu_number" and item["department"] == "classes"
+print("  ok  a desk with topics: the list after the welcome, a fixed topic costs nothing, a books topic asks the desk's books with the topic's own question, the words pick a topic, 'something else' stops the list")
+
+f = with_topics()
+send(f, "Hi")
+send(f, "1", NOW + 5)
+out, item = send(f, "0", NOW + 10)  # 0 is the main menu
+assert item["route"] == "menu" and item["route_layer"] == "topic_menu" and "department" not in item and last_text(f).endswith("2. Digital classes")
+send(f, "1", NOW + 15)
+before = (len(f.llm_calls), len(f.searches))
+out, item = send(f, "seat milegi kya?", NOW + 20)  # a typed question while the list is on offer is routed and answered as usual
+assert item["route"] == "rag" and item["department"] == "library" and item["route_layer"] in ("keyword", "sticky") and "topic" not in item and (len(f.llm_calls), len(f.searches)) == (before[0] + 1, before[1] + 1)
+assert "Common sawal" not in last_text(f), "the list is offered after a topic, not after every answer"
+f = with_topics()
+send(f, "Hi")
+send(f, "1", NOW + 5)
+out, item = send(f, "2", NOW + 5 + rt.FOLLOWUP_SECONDS + 60)  # the list was offered long ago: a digit is a department again
+assert item["route_layer"] == "menu_number" and item["department"] == "classes"
+f = with_topics()
+f.confident["library"] = False  # the books are not sure about the topic's question: the desk's fallback, and the list is not offered again
+send(f, "Hi")
+send(f, "1", NOW + 5)
+out, item = send(f, "1", NOW + 10)
+assert item["route"] == "fallback" and item["route_layer"] == "topic_books" and "offered" not in item and "Common sawal" not in last_text(f)
+f = Fakes()  # a desk without topics behaves exactly as before
+send(f, "Hi")
+out, item = send(f, "1", NOW + 5)
+assert last_text(f) == "Library mein aapka swagat hai. Aap kya jaanna chahte hain?" and "offered" not in item
+out, item = send(f, "2", NOW + 10)
+assert item["route_layer"] == "menu_number" and item["department"] == "classes"
+print("  ok  0 goes to the main menu, a typed question is answered as usual, an old list is not read as digits, a not-sure topic shows no list, and a desk without topics is unchanged")
+

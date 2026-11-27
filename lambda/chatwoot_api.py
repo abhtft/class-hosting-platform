@@ -42,6 +42,7 @@ import chatwoot_orchestrator as orchestrator
 import chatwoot_registry as registry
 import chatwoot_runtime as engine
 import chatwoot_suggest as suggest_rows
+import chatwoot_topics as topics
 import chatwoot_trace
 import gemini
 import chatwoot_suite as suite
@@ -366,7 +367,7 @@ def remember(event, deps, text, metrics, now):
         return
     try:
         memory.remember(deps.memory, event["agent_id"], event["conversation_id"], event.get("text") or "", text, metrics.get("route") == "fallback", now, handover="handover" in metrics,
-                        department=metrics.get("department") if metrics.get("department") != "general" else None)
+                        department=metrics.get("department") if metrics.get("department") != "general" else None, offered=metrics.get("offered"))
     except Exception as error:
         log("memory_unavailable", error=type(error).__name__)
 
@@ -521,6 +522,30 @@ def route_run(event, deps, now):
     return {"result": {"rows": out, "passed": sum(1 for r in out if r["ok"]), "spent_micro": int(cost)}}
 
 
+def topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, explain=False):
+    """What a customer gets for choosing from a desk's quick topics (chatwoot_topics): (reply, metrics, hand-over reason or None). The main menu and "something else" and a fixed topic are
+    canned (no model, no search: 0 tokens); a books topic puts its question through the desk's normal answer. The list is offered again after an answer (setting topicsAfterAnswer)
+    unless the answer was a hand-over or a not-sure fallback. `offered` in the metrics is what the memory turn keeps so that the next digit is read as a topic."""
+    kind, topic = chosen
+    if kind == "menu":
+        return orchestrator.menu_text(config), {"route": "menu", "route_layer": "topic_menu", "tokens": 0, "cost_micro": 0}, None
+    where = {"department": department["id"], "department_version": live, "team_id": department["team_id"]}
+    if kind == "other":
+        return topics.other_reply(part), {"route": "menu", "route_layer": "topic_other", "tokens": 0, "cost_micro": 0, **where}, None
+    if topic["mode"] == "fixed":
+        reply, listed = topics.with_list(topic["text"], part)
+        return reply, {"route": "menu", "route_layer": "topic", "topic": topic["id"], "tokens": 0, "cost_micro": 0, **where, **({"offered": department["id"]} if listed else {})}, None
+    reply, metrics, reason = answer_text(part, topic["ask"], history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)
+    if reason:  # the desk's own hand-over sentence; its team takes the conversation
+        reply = part["handover_text"]
+    elif metrics.get("route") in ("rag", "agent"):  # a real answer: the list again under it (not after a not-sure fallback)
+        reply, listed = topics.with_list(reply, part)
+        if listed:
+            metrics["offered"] = department["id"]
+    metrics.update(route_layer="topic_books", topic=topic["id"], media_pool=part.get("media") or [], media_agent=department["agent"], **where)
+    return reply, metrics, reason
+
+
 def orchestrate(config, text, history, context, tenant_id, deps, now, explain=False):
     """One message to an orchestrator: (reply, metrics, hand-over reason or None), like answer_text. The guard first (the hand-over rules, for the whole number), then the rules
     (menu, a reply to the menu, a keyword, the department the conversation is in), then the orchestrator's own books; when they are not sure, the menu. A chosen department answers
@@ -531,6 +556,13 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
     if reason:
         team = by_id[stay]["team_id"] if stay in by_id else None
         return config["handover_text"], {"route": "handover", "route_layer": "guard", "department": stay, "team_id": team}, reason
+    offered = topics.offered_desk(history, now, engine.FOLLOWUP_SECONDS)
+    if offered in by_id:  # the last bot message listed this desk's quick topics: a digit, or a topic's own words, picks one (anything else is a question and is routed as usual)
+        department = by_id[offered]
+        part, live = department_config(department, tenant_id, deps)
+        chosen = topics.pick(text, part)
+        if chosen:
+            return topic_turn(chosen, department, part, live, config, history, context, tenant_id, deps, explain)
     picked, spent = route_message(config, text, history, now, deps)
     if picked["kind"] == "menu" or (picked["kind"] == "none" and not str(text or "").strip()):
         # a greeting or the word menu gets the version's welcome menu; a message the rules could not place (two desks tie) is a question and gets the plain ask text
@@ -541,8 +573,9 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         pending = orchestrator.pending_question(history, config, now, engine.FOLLOWUP_SECONDS, memory.cut)  # a question the ask text was shown for: the chosen desk answers it now
         if pending is None:  # the customer only chose a desk: welcome them and ask the question, do not search the books for "1"
             department = picked["department"]
-            department_config(department, tenant_id, deps)  # a desk that is off or not set up is found out now, not after the customer has typed a question
-            return orchestrator.welcome_text(department), {"route": "menu", "route_layer": picked["layer"], "department": department["id"], "team_id": department["team_id"], **spent}, None
+            part, _live = department_config(department, tenant_id, deps)  # a desk that is off or not set up is found out now, not after the customer has typed a question
+            welcome, listed = topics.welcome(orchestrator.welcome_text(department), part)  # the desk's common questions, when it has any
+            return welcome, {"route": "menu", "route_layer": picked["layer"], "department": department["id"], "team_id": department["team_id"], **({"offered": department["id"]} if listed else {}), **spent}, None
     if picked["kind"] == "none" and picked["layer"] == "router_unsure":  # the small model could not tell which desk: ask (no second model call, no search of the books)
         return orchestrator.ask_text(config), {"route": "menu", "route_layer": "ask", **spent}, None
     if picked["kind"] == "department":
@@ -626,6 +659,10 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
            "spent_micro": int(metrics.get("cost_micro") or 0), "via": metrics.get("via"), "retrieval_ms": int(metrics.get("retrieval_ms") or 0), "llm_ms": int(metrics.get("llm_ms") or 0)}
     if metrics.get("route_layer"):  # an orchestrator: which department answered and which rule chose it
         out.update(department=metrics.get("department"), route_layer=metrics["route_layer"])
+    if metrics.get("offered"):  # the desk whose quick topics the answer listed: a test chat passes it back with the history so that the next digit is read as a topic
+        out["offered"] = metrics["offered"]
+    if metrics.get("topic"):
+        out["topic"] = metrics["topic"]
     pool = metrics.pop("media_pool", None)
     owner = metrics.pop("media_agent", None) or (context or {}).get("media_owner")
     everything = (pool if pool is not None else config.get("media")) or []

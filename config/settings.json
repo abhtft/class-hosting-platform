@@ -2616,6 +2616,65 @@
       ]
     },
     {
+      "key": "chatwoot.topicsMax",
+      "group": "chatwoot",
+      "title": "Most quick topics of one agent version",
+      "help": "How many quick topics (common questions offered after a customer chooses a desk) one agent version may list. The customer sees them as a numbered list, so fewer is easier to read.",
+      "unit": "topics",
+      "default": 8,
+      "min": 2,
+      "max": 10,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_topics.MAX_TOPICS"
+      ]
+    },
+    {
+      "key": "chatwoot.topicLabelChars",
+      "group": "chatwoot",
+      "title": "Longest quick topic label",
+      "help": "The text of one quick topic in the numbered list the customer reads (for example Fees kitni hai?).",
+      "unit": "characters",
+      "default": 40,
+      "min": 10,
+      "max": 60,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_topics.LABEL_CHARS"
+      ]
+    },
+    {
+      "key": "chatwoot.topicTextChars",
+      "group": "chatwoot",
+      "title": "Longest fixed answer of a quick topic",
+      "help": "A quick topic can have a fixed answer written by the owner (no model is asked). WhatsApp takes about 4,000 characters in one message, and the list is added after the answer.",
+      "unit": "characters",
+      "default": 1000,
+      "min": 100,
+      "max": 3000,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_topics.TEXT_CHARS"
+      ]
+    },
+    {
+      "key": "chatwoot.topicsAfterAnswer",
+      "group": "chatwoot",
+      "title": "Show the quick topics again after an answer",
+      "help": "1 shows the list of quick topics again under the answer to a topic, so the customer can pick the next one; 0 shows it only after the desk's welcome. Never shown after a hand-over or a not-sure answer.",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_topics.AFTER_ANSWER"
+      ]
+    },
+    {
       "key": "chatwoot.mediaSendTimeoutSeconds",
       "group": "chatwoot",
       "title": "Time to send one media file",

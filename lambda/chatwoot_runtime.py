@@ -20,6 +20,7 @@ import embeddings as em
 import bedrock
 import chatwoot_media as media
 import chatwoot_orchestrator as orchestrator
+import chatwoot_topics as topics
 import gemini
 import knowledge_core as kc
 import knowledge_store as ks
@@ -142,6 +143,12 @@ def clean_config(config):
         items = media.clean_items(config.get("media"), limits=media.ceilings())
     except media.Invalid as error:
         raise ConfigError(str(error)) from None
+    if config.get("topics") and "departments" in config:
+        raise ConfigError("Quick topics belong to a department's own version, not to the orchestrator (the one with departments).")
+    try:
+        quick = topics.clean(config.get("topics"))
+    except topics.Invalid as error:
+        raise ConfigError(str(error)) from None
     followup = config.get("followup_fallback_text")
     if followup is not None and (not isinstance(followup, str) or not followup.strip() or len(followup) > FALLBACK_MAX_CHARS):
         raise ConfigError(f"followup_fallback_text, when given, must be text of at most {FALLBACK_MAX_CHARS} characters (what the customer gets when the books are not sure in a conversation that has already started).")
@@ -157,6 +164,8 @@ def clean_config(config):
         out["extras"] = records
     if items:
         out["media"] = items
+    if quick:
+        out["topics"] = quick
     if provider is not None:
         out["provider"] = provider
     if model is not None:

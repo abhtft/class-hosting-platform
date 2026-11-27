@@ -259,6 +259,16 @@ The owner's side is read only and scoped by the key: the partition is built from
 - A department's hand-over uses its own hand-over sentence, assigns the conversation to its `team_id` (`POST .../conversations/{id}/assignments`, team only) and starts the private note with `Department: <id>.`
 - Publishing an orchestrator's version checks that each `agent` is a department agent of the same business.
 
+### Quick topics: a desk's common questions as a numbered list (plan QUICK-TOPICS-BUILD-PLAN, phase Q1a)
+
+A department agent's version may carry `topics` (up to `chatwoot.topicsMax`, default 8; none on an orchestrator): `{id, label (up to `chatwoot.topicLabelChars`), mode, text | ask, fresh?, checked_at?}`. `mode` is `fixed` (the owner's own answer `text`, up to `chatwoot.topicTextChars`, no model and no search) or `books` (`ask` is put through the desk's normal answer). Labels must differ from each other, from a number and from the word menu. A live test on 27 Nov showed that inbox 16 displays WhatsApp buttons and lists as plain text, so the choices are a **numbered text list** in the language of the desk (`en`, `hi`, `hinglish`): the title, `1.` to `n.` for the topics, `n+1.` "something else", `0.` main menu.
+
+- **Offered:** after the desk's welcome (a customer chose the desk by number or name with no question pending) and, when `chatwoot.topicsAfterAnswer` is 1, under the answer to a topic (never after a hand-over or a not-sure fallback). The reply's metrics carry `offered` (the desk id) and the memory turn keeps it as `o`.
+- **Picked:** only when the last turn has `o` and is no older than `chatwoot.followupMinutes`: a bare digit (1 to n a topic, n+1 something else, 0 the main menu) or the topic's own words (normalised, exact). Any other message is a question and is routed as before; a digit with no list on offer keeps meaning a department of the top menu. This check runs after the guard (a hand-over reason still wins) and before routing; it costs one read of the desk's live version, and only while a list is on offer.
+- **Answered:** a fixed topic gives its text plus the list: route `menu`, layer `topic`, `tokens` 0. A books topic asks the desk's answer with the topic's question (never the digit): layer `topic_books`, the desk's route (`rag`, `agent`, `fallback`, `handover`) and its files. "Something else" gives one canned line (layer `topic_other`, the desk stays); 0 the orchestrator's menu (layer `topic_menu`).
+- **Dry run:** the result carries `offered` and `topic`; a test chat passes `offered` back in the history turn (`o`) so the next digit is read as a topic. Studio's side is phase Q2.
+- Not yet (phase Q1b): the cache of a books topic's answer, files attached to a topic, `fresh` doing anything (it is stored and checked now).
+
 ### Consistency check of a version
 
 `POST /admin/agents/{name}/consistency` takes `{"version": n}` or `{"config": {...}}`. The worker numbers the version's editable texts (`instructions`, `fallback_text`, `followup_fallback_text`, `handover_text`, `inbox_note:<id>`, `media:<id>`), adds the corrections (newest first) and asks the model once for contradictions. Answer: `{"conflicts": [{field, quote, fix, fact, why}], "checked": n, "spent_micro": n}`. The books are not checked. Plan: `docs/notes/CONSISTENCY-PLAN.md`.
