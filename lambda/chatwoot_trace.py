@@ -56,8 +56,8 @@ def build_spans(event, outcome, data, started_ms):
     spans.append(("answer", "guard", 0, "ok" if outcome.get("status") == "replied" else "error",
                   {"route": metrics.get("route") or "none", "handover_reason": metrics.get("handover") or "", "status": outcome.get("status") or "", "reason_code": outcome.get("reason") or "",
                    **({} if used_llm(metrics) else {"text": data.get("text") or ""})}))
-    if metrics.get("media"):
-        spans.append(("media", "tool", int(metrics.get("media_ms") or 0), "ok", {"count": len(metrics["media"]), "together": bool(metrics.get("media_together"))}))
+    if metrics.get("media") or metrics.get("media_skipped"):  # skipped: the model named files the customer already had in this conversation, so none was sent again
+        spans.append(("media", "tool", int(metrics.get("media_ms") or 0), "ok", {"count": len(metrics.get("media") or []), "together": bool(metrics.get("media_together")), "skipped": len(metrics.get("media_skipped") or [])}))
     return spans
 
 

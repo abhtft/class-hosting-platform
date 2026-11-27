@@ -18,6 +18,7 @@ import chatwoot_memory as mem  # noqa: E402
 import chatwoot_registry as reg  # noqa: E402
 import chatwoot_runtime as rt  # noqa: E402
 import chatwoot_suite as suite  # noqa: E402
+import chatwoot_trace as ctrace  # noqa: E402
 
 LOGS = []
 api.log = lambda what, **details: LOGS.append(json.dumps({"chatwoot": what, **details}))
@@ -120,7 +121,7 @@ print("  ok  the attachment request is a multipart Create New Message with the s
 class Fakes:
     def __init__(self, llm_text, files=None, media_items=(OFFER, PRICES, OFFICE), limits=None):
         self.store = api.MemoryStore()
-        self.requests, self.answers = [], []
+        self.requests, self.answers, self.prompts = [], [], []
         self.llm_text = llm_text
         self.files = media.MemoryFiles()
         self.files.put(KEY_IMG, JPEG)
@@ -131,7 +132,7 @@ class Fakes:
         self.store.claim(reg.agent_key("shop"), {"tenant_id": "acme", "agent_id": "shop", "account_id": 1, "inbox_ids": [3], "enabled": True, "live_version": 1, "versions": 1, "rev": 1})
         self.store.claim(reg.version_key("shop", 1), {"agent_id": "shop", "tenant_id": "acme", "version": 1, "config": {**BASE_CONFIG, "media": list(media_items)}, "published_at": 1})
         self.runtime = rt.make_runtime(lambda t, c, q: {"hits": [HIT], "confident": True, "tokens": 5, "cost_micro": 1, "missing": []},
-                                       lambda messages, max_tokens, **kw: {"text": self.llm_text, "model": "m", "tokens": 10, "cost_micro": 2})
+                                       lambda messages, max_tokens, **kw: (self.prompts.append(messages), {"text": self.llm_text, "model": "m", "tokens": 10, "cost_micro": 2})[1])
         secrets = api.Secrets(lambda name: json.dumps({"bot_secret": "s", "api_token": TOKEN, "account_id": 1}), api.credentials_of)
         self.deps = api.Deps(self.store, secrets, http=self.post, registry=reg.Registry(self.store, ttl=0), runtime=self.runtime, memory=mem.MemoryOnly(), files=self.files)
 
@@ -213,6 +214,79 @@ assert out["status"] == "replied" and out["metrics"]["handover"] == "customer_me
 assert json.loads(f.requests[1][2])["private"] is True and "photo, voice note, file or location" in sent_text(f.requests[1]) and f.requests[2][0].endswith("/toggle_status")
 assert api.context_of({"attachments": ["image", "Bad!", 5], "channel": "web_widget"})["attachments"] == ["image"] and api.context_of({})["attachments"] == []
 assert not any("https://maps" in line or KEY_IMG in line for line in LOGS), "addresses and file names never reach the log"
+
+# ---- the same file is not sent again in one conversation (plan MEDIA-NO-REPEAT-PLAN)
+def reply_to(f, text, at):
+    f.requests.clear()
+    f.prompts.clear()
+    return api.answer(asked(text), f.deps, at)
+
+
+def system_of(f):
+    return f.prompts[-1][0]["content"]
+
+
+f = Fakes("Here is the offer.\nMEDIA: offer")
+one = reply_to(f, "offer dikhao", NOW)
+assert one["metrics"]["media"] == [["offer", "attached"]] and "<already_sent>" not in system_of(f) and "[offer] Diwali offer:" in system_of(f)
+assert f.deps.memory.items["mem#shop#12"]["sent"] == {"shop:offer": NOW}, "what really reached the customer is remembered, with the time"
+two = reply_to(f, "offer kya hai", NOW + 60)
+assert "media" not in two["metrics"] and two["metrics"]["media_skipped"] == ["offer"] and len(f.requests) == 1 and b"MEDIA" not in f.requests[0][2], "the model asked for it again: the code does not send it"
+assert "<already_sent>\n[offer] Diwali offer (sent just now)\n</already_sent>" in system_of(f) and "[offer] Diwali offer:" not in system_of(f) and "[price_list]" in system_of(f), "the model is told, and cannot choose it"
+assert "please see the file sent above" in system_of(f)
+assert reply_to(f, "offer kya hai", NOW + 4000)["metrics"]["media_skipped"] == ["offer"] and "sent 1 hour ago" in system_of(f), "the time is worked out in code, in words"
+for again in ("offer ka photo dobara bhejo", "send the offer again", "फिर से भेजिए offer"):
+    three = reply_to(f, again, NOW + 5000)
+    assert three["metrics"]["media"] == [["offer", "attached"]] and "<already_sent>" not in system_of(f) and "media_skipped" not in three["metrics"], again
+f.llm_text = "Prices here.\nMEDIA: price_list"
+assert reply_to(f, "price list", NOW + 6000)["metrics"]["media"] == [["price_list", "attached"]], "another file is still sent"
+f.llm_text = "Here is the offer.\nMEDIA: offer"
+assert reply_to(f, "offer?", NOW + 6100)["metrics"]["media_skipped"] == ["offer"], "an earlier file is still counted after a newer one"
+late = reply_to(f, "offer?", NOW + media.NO_REPEAT_SECONDS + 7000)
+assert late["metrics"]["media"] == [["offer", "attached"]], "after the memory time it is a new conversation: the file may be sent again"
+
+f = Fakes("Here is the offer.\nMEDIA: offer", files={KEY_IMG: b"MZ a program renamed"})
+assert reply_to(f, "offer", NOW)["metrics"]["media"] == [["offer", "failed"]] and not f.deps.memory.items["mem#shop#12"].get("sent")
+assert reply_to(f, "offer", NOW + 30)["metrics"]["media"] == [["offer", "failed"]], "a file that did not reach the customer is tried again, not counted as sent"
+
+f = Fakes("Where we are.\nMEDIA: office_map")
+assert reply_to(f, "address", NOW)["metrics"]["media"] == [["office_map", "link"]]
+assert reply_to(f, "address", NOW + 30)["metrics"]["media_skipped"] == ["office_map"] and sent_text(f.requests[0]) == "Where we are.", "a place or link is not repeated either"
+
+mem.HOURS_SECONDS, saved_hours = 0, mem.HOURS_SECONDS
+f = Fakes("Here is the offer.\nMEDIA: offer")
+reply_to(f, "offer", NOW)
+assert reply_to(f, "offer", NOW + 30)["metrics"]["media"] == [["offer", "attached"]], "with memory switched off nothing is remembered: the old behaviour"
+mem.HOURS_SECONDS = saved_hours
+
+# two departments of one number can both have an item called offer
+assert media.split_pool([OFFER, PRICES], "library", {"digital:offer": 1}, "offer") == ([OFFER, PRICES], []) and media.split_pool([OFFER, PRICES], "digital", {"digital:offer": 1}, "offer") == ([PRICES], [OFFER])
+assert media.split_pool([OFFER], "digital", {"digital:offer": 1}, "offer dobara") == ([OFFER], []) and media.split_pool([OFFER], None, {"x:offer": 1}, "offer") == ([OFFER], [])
+assert media.mentioned("Here.\nMEDIA: offer, ghost, offer", [OFFER, PRICES]) == ["offer"]
+
+# the memory item keeps what was sent when a turn is added, drops bad keys, and expires with the conversation
+m = mem.MemoryOnly()
+mem.note_sent(m, "shop", 7, ["shop:offer", "BAD KEY", 5], NOW)
+mem.remember(m, "shop", 7, "hi", "hello", False, NOW + 5)
+assert m.items["mem#shop#7"]["sent"] == {"shop:offer": NOW} and mem.load_sent(m, "shop", 7, NOW + 10, 3600) == {"shop:offer": NOW}
+assert mem.load_sent(m, "shop", 7, NOW + 3601, 3600) == {} and mem.load_sent(m, "shop", 7, NOW + mem.HOURS_SECONDS + 10, 10 ** 9) == {} and mem.load_sent(m, "shop", 8, NOW, 3600) == {}
+assert mem.clean([{"c": "a", "b": "b", "m": ["shop:offer", "x y", 3]}, {"c": "a", "b": "b", "m": "no"}])[0]["m"] == ["shop:offer"] and "m" not in mem.clean([{"c": "a", "b": "b", "m": ["x y"]}])[0]
+assert mem.sent_from_history([{"c": "a", "b": "b", "m": ["shop:offer"], "t": 5}, {"c": "a", "b": "b"}]) == {"shop:offer": 5}
+
+# Studio's test chat: the earlier turns say what was sent, and the result says what the next answer would send or skip
+f = Fakes("Here is the offer.\nMEDIA: offer")
+event = {"kind": "test", "tenant_id": "acme", "agent_id": "shop", "text": "offer dikhao", "version": 1, "history": []}
+first = api.test(event, f.deps, NOW)["result"]
+assert first["media"] == [{"id": "offer", "name": "Diwali offer", "kind": "image", "sent_key": "shop:offer", "key": KEY_IMG, "size": len(JPEG)}] and "media_skipped" not in first, first
+second = api.test({**event, "history": [{"c": "offer dikhao", "b": first["text"], "m": [first["media"][0]["sent_key"]]}]}, f.deps, NOW)["result"]
+assert second["media"] == [] and [m["id"] for m in second["media_skipped"]] == ["offer"], second
+assert api.test({**event, "text": "offer phir se dikhao", "history": [{"c": "a", "b": "b", "m": ["shop:offer"]}]}, f.deps, NOW)["result"]["media"][0]["id"] == "offer", "the customer asks again: it is sent again"
+assert api.test({**event, "history": [{"c": "a", "b": "b", "m": ["other:offer"]}]}, f.deps, NOW)["result"]["media"][0]["id"] == "offer", "another agent's file of the same name does not count"
+
+# a trace says how many were skipped
+spans = ctrace.build_spans({"text": "x"}, {"status": "replied", "metrics": two["metrics"]}, {"text": "x"}, 0)
+assert [s for s in spans if s[0] == "media"][0][4] == {"count": 0, "together": False, "skipped": 1}
+print("  ok  a photo, file, link or place is sent once in a conversation: the model is told and cannot choose it, the code drops it if it does, 'again' in Hindi, Hinglish or English sends it again, a failed one is not counted, memory off keeps the old behaviour, a test chat shows the same")
 print("  ok  the answer and the first file go as ONE message (the text is the caption, places and links are added to it); Chatwoot refusing it falls back to text first; a timeout is not repeated; nothing that is not a real file is sent; a customer's photo goes to a person")
 
 # ---- a dry run says what it would send

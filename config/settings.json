@@ -2586,6 +2586,21 @@
       ]
     },
     {
+      "key": "chatwoot.mediaNoRepeatHours",
+      "group": "chatwoot",
+      "title": "How long a sent photo or file counts as already sent",
+      "help": "Inside one conversation the agent does not send the same photo, video, file or link again for this long; it points to the one it sent earlier. The customer can still ask for it again. It cannot be longer than the memory of the conversation, and does nothing when memory is switched off.",
+      "unit": "hours",
+      "default": 24,
+      "min": 1,
+      "max": 72,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_media.NO_REPEAT_SECONDS"
+      ]
+    },
+    {
       "key": "chatwoot.mediaViewSeconds",
       "group": "chatwoot",
       "title": "Life of a Studio view or download link",
@@ -4561,6 +4576,10 @@
     }
   ],
   "fixed": [
+    {
+      "code": "chatwoot_memory.MAX_SENT",
+      "reason": "How many sent media keys one conversation remembers (60): a business has at most 100 items and a conversation never sends this many, so it only keeps the record small; not a limit anyone tunes."
+    },
     {
       "code": "chatwoot_registry.MAX_DISPLAY_NAME",
       "reason": "The longest name people see for an agent (60 characters): what fits a heading and a list line, not a limit anyone tunes."

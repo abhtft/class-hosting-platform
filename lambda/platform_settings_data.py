@@ -161,6 +161,7 @@ SETTINGS = {
     "chatwoot.mediaDocumentMaxKB": {"type": "int", "default": 20480, "min": 64, "max": 102400, "env": None},
     "chatwoot.mediaUploadSeconds": {"type": "int", "default": 300, "min": 60, "max": 3600, "env": None},
     "chatwoot.mediaLinkSeconds": {"type": "int", "default": 3600, "min": 300, "max": 86400, "env": None},
+    "chatwoot.mediaNoRepeatHours": {"type": "int", "default": 24, "min": 1, "max": 72, "env": None},
     "chatwoot.mediaViewSeconds": {"type": "int", "default": 300, "min": 60, "max": 3600, "env": None},
     "chatwoot.mediaSendTimeoutSeconds": {"type": "int", "default": 30, "min": 5, "max": 60, "env": None},
     "chatwoot.mediaTotalMB": {"type": "int", "default": 200, "min": 1, "max": 5000, "env": None},

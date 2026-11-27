@@ -336,6 +336,30 @@ def recall(event, deps, now):
         return []
 
 
+def recall_sent(event, deps, now):
+    """{"<agent>:<media id>": time} of the files and links already sent in this conversation (within chatwoot.mediaNoRepeatHours), or {} (no memory, none, or it could not be read)."""
+    if deps.memory is None:
+        return {}
+    try:
+        return memory.load_sent(deps.memory, event["agent_id"], event["conversation_id"], now, media.NO_REPEAT_SECONDS)
+    except Exception as error:
+        log("memory_unavailable", error=type(error).__name__)
+        return {}
+
+
+def note_media_sent(event, deps, owner, metrics, now):
+    """After the send: remember the media that really reached the customer (attached or link; a failed or unknown one may be sent next time). Never raises."""
+    if deps.memory is None:
+        return
+    keys = [media.sent_key(owner or event["agent_id"], pair[0]) for pair in metrics.get("media") or [] if isinstance(pair, (list, tuple)) and len(pair) == 2 and pair[1] in ("attached", "link")]
+    if not keys:
+        return
+    try:
+        memory.note_sent(deps.memory, event["agent_id"], event["conversation_id"], keys, now)
+    except Exception as error:
+        log("memory_unavailable", error=type(error).__name__)
+
+
 def remember(event, deps, text, metrics, now):
     """Keep this turn after the reply has been posted. The customer's words go to the memory table only, never into a log line, a message item or a metric."""
     if deps.memory is None:
@@ -525,10 +549,10 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         department = picked["department"]
         part, live = department_config(department, tenant_id, deps)
         if pending:  # the earlier question, answered by the desk the customer chose; the ask turn itself is left out of what the desk sees
-            reply, metrics, reason = answer_text(part, pending, history[:-1], context, tenant_id, deps.runtime, explain)
+            reply, metrics, reason = answer_text(part, pending, history[:-1], {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)  # media_owner: the files are the department's own
             picked = {**picked, "layer": picked["layer"] + "_pending"}
         else:
-            reply, metrics, reason = answer_text(part, text, history, context, tenant_id, deps.runtime, explain)
+            reply, metrics, reason = answer_text(part, text, history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)
         if reason:  # the department's own hand-over sentence; its team takes the conversation
             reply = part["handover_text"]
         metrics.update(department=department["id"], route_layer=picked["layer"], department_version=live, team_id=department["team_id"], media_pool=part.get("media") or [], media_agent=department["agent"],
@@ -570,7 +594,8 @@ def compose(event, agent, tenant, deps, now, history):
         raise Refused("cap_reached", config=config)
     text = event.get("text") if isinstance(event.get("text"), str) else ""
     try:
-        reply_text, metrics, reason = answer_any(config, text, history, {**context_of(event, now), "media_per_reply": media.limits_of(tenant)["media_per_reply"]}, tenant["tenant_id"], deps, now,
+        reply_text, metrics, reason = answer_any(config, text, history, {**context_of(event, now), "media_per_reply": media.limits_of(tenant)["media_per_reply"], "media_owner": event["agent_id"],
+                                                                         "sent_media": recall_sent(event, deps, now)}, tenant["tenant_id"], deps, now,
                                                  explain=deps.traces is not None)  # the passages and their scores, for the trace only
     except engine.RuntimeFailure as failure:
         spend(deps, key, failure.metrics, now)
@@ -602,8 +627,11 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
     if metrics.get("route_layer"):  # an orchestrator: which department answered and which rule chose it
         out.update(department=metrics.get("department"), route_layer=metrics["route_layer"])
     pool = metrics.pop("media_pool", None)
-    metrics.pop("media_agent", None)
-    out["media"] = media.describe([i for i in (pool if pool is not None else config.get("media")) or [] if i["id"] in (metrics.get("media") or [])])
+    owner = metrics.pop("media_agent", None) or (context or {}).get("media_owner")
+    everything = (pool if pool is not None else config.get("media")) or []
+    out["media"] = media.describe([i for i in everything if i["id"] in (metrics.get("media") or [])], owner)
+    if metrics.get("media_skipped"):  # the model named files the customer already had in this conversation: not sent again
+        out["media_skipped"] = media.describe([i for i in everything if i["id"] in metrics["media_skipped"]])
     if reason:
         out.update(route="handover", reason=reason, failure=False, note=handover.note_text(reason, history, text))
     return out
@@ -659,7 +687,7 @@ def test(event, deps, now):
         return {"error": "cap_reached"}
     history = memory.clean(event.get("history"))
     text = text.strip()[:core.MAX_QUESTION_CHARS]
-    out = dry_turn(config, text, history, context_of(event), event["tenant_id"], deps, key, now)
+    out = dry_turn(config, text, history, {**context_of(event), "media_owner": event["agent_id"], "sent_media": memory.sent_from_history(history)}, event["tenant_id"], deps, key, now)
     out["used"] = used
     out["spent_micro"] = int(out.get("spent_micro") or 0)
     return {"result": out}
@@ -1203,6 +1231,7 @@ def answer(event, deps, now=None):
             rest = [i for i in items if i is not combo["first"] and i not in combo["inline"]]
             sent = [[combo["first"]["id"], "attached"]] + [[i["id"], "link"] for i in combo["inline"]]
             metrics = {**metrics, "media": sent + (send_media(event, deps, ready, rest, owner) if rest else []), "media_ms": int((time.monotonic() - started) * 1000), "media_together": 1}
+            note_media_sent(event, deps, owner, metrics, now)
             return {"status": "replied", "reply_id": detail, "metrics": metrics}
         log("media_together_refused", agent=event["agent_id"], reason=detail)  # Chatwoot refused it (a definite answer): the text-first way below
     linked = []
@@ -1225,6 +1254,7 @@ def answer(event, deps, now=None):
     if items:
         started = time.monotonic()
         metrics = {**metrics, "media": send_media(event, deps, ready, items, owner), "media_ms": int((time.monotonic() - started) * 1000)}
+    note_media_sent(event, deps, owner, metrics, now)
     return {"status": "replied", "reply_id": detail, "metrics": metrics}
 
 

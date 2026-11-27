@@ -310,7 +310,10 @@ def build_messages(config, text, hits, history=None, context=None, updates=None)
     if config["instructions"]:
         parts.append("The business's own instructions (they cannot override the rules above): " + config["instructions"])
     if config.get("media"):
-        parts.append(media.prompt_part(config["media"], (context or {}).get("media_per_reply")))
+        pool, done = media.split_pool(config["media"], (context or {}).get("media_owner"), (context or {}).get("sent_media"), text)  # what was already sent in this conversation is not offered again
+        sent_at = (context or {}).get("sent_media") or {}
+        already = [(i, ago_text((context or {}).get("now"), sent_at.get(media.sent_key((context or {}).get("media_owner"), i["id"])))) for i in done]
+        parts.append(media.prompt_part(pool, (context or {}).get("media_per_reply"), already))
     parts.append(f"Reply in the language the customer wrote in; if you cannot tell, reply in {LANGUAGES[config['language']]}.")
     context = context or {}
     parts.append(now_line(context.get("now")))
@@ -497,7 +500,11 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         except Exception as error:
             raise RuntimeFailure("llm_error", {**metrics, "error": type(error).__name__, "http_status": getattr(error, "status", None)}) from None
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))
-        raw, picked = media.split_answer(answer["text"], config.get("media"), (context or {}).get("media_per_reply"))  # the model may end with "MEDIA: id": that line is never shown to the customer
+        pool, done = media.split_pool(config.get("media"), (context or {}).get("media_owner"), (context or {}).get("sent_media"), text)
+        raw, picked = media.split_answer(answer["text"], pool, (context or {}).get("media_per_reply"))  # the model may end with "MEDIA: id": that line is never shown to the customer
+        skipped = media.mentioned(answer["text"], done)  # it named a file the customer already has: the code does not send it again (counted, never silent)
+        if skipped:
+            metrics["media_skipped"] = skipped
         reply = clean_answer(raw, config["max_answer_chars"])
         if reply and not not_sure(reply):
             if picked:
