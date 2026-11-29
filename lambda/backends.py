@@ -39,7 +39,7 @@ LOG_RETENTION_DAYS = platform_settings.value("backend.logRetentionDays")
 DEFAULT_RUNS = platform_settings.default("backend.runs")
 MAX_RUNS = platform_settings.maximum("backend.runs")
 PERIODS = ("day", "month", "total")
-ENV_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+ENV_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,63}\Z")  # Lambda itself needs 2+ characters
 ENV_RESERVED = ("AWS_", "LAMBDA_", "_")
 ENV_RESERVED_NAMES = {"TZ"}
 MAX_ENV_VARS = platform_settings.value("backend.maxEnvVars")
@@ -327,7 +327,8 @@ def _current_env(name):
 def set_env(item, var, value, now):
     _require_can_deploy(item, now)
     name = _require_ready(item)
-    var, value = str(var or ""), str(value if value is not None else "")
+    # Strip the name: a space or newline picked up when pasting is invisible in the box but fails the check.
+    var, value = str(var or "").strip(), str(value if value is not None else "")
     import ai
     import knowledge
     import storage

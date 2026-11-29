@@ -168,7 +168,7 @@ function envSection(b, ctx, errorBox) {
   const save = h('button', { class: 'small primary', onclick: async () => {
     errorBox.textContent = '';
     try {
-      const { token } = await ctx.call('/api/student/backend/env', { method: 'PUT', body: { name: name.value, value: value.value } });
+      const { token } = await ctx.call('/api/student/backend/env', { method: 'PUT', body: { name: name.value.trim(), value: value.value } });
       toast('Saved');
       ctx.setToken(token);
     } catch (e) {

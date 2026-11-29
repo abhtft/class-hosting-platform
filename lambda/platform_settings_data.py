@@ -13,7 +13,7 @@ SETTINGS = {
     "backend.timeoutSeconds": {"type": "int", "default": 27, "min": 1, "max": 29, "env": None},
     "backend.logRetentionDays": {"type": "int", "default": 7, "min": 1, "max": 365, "env": None},
     "backend.runs": {"type": "int", "default": 5000, "min": 0, "max": 1000000, "env": None},
-    "backend.maxEnvVars": {"type": "int", "default": 20, "min": 1, "max": 50, "env": None},
+    "backend.maxEnvVars": {"type": "int", "default": 50, "min": 1, "max": 50, "env": None},
     "backend.maxEnvBytes": {"type": "int", "default": 4096, "min": 256, "max": 4096, "env": None},
     "backend.logLines": {"type": "int", "default": 50, "min": 1, "max": 100, "env": None},
     "backend.logMinutes": {"type": "int", "default": 60, "min": 1, "max": 180, "env": None},
