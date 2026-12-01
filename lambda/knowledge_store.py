@@ -272,6 +272,146 @@ class Store:
             if number < version - 1:  # keep the previous one: a reader may still be loading it
                 self.bucket.delete_prefix(f"{base}/index/{directory}/")
 
+    # -- migrating a collection to new embedding settings (model, dims or task_types)
+    #
+    # A document's own vectors.f16 carry no model tag: they are only as good as meta["embedding"] at the moment
+    # they were made, and rebuild() refuses a mismatch (StoreError "corrupt"). So a collection is moved to new
+    # settings all at once, never document by document: every document is re-embedded into a vectors.pending.f16
+    # placed BESIDE the live vectors.f16 (never over it), the live index keeps answering with the OLD settings
+    # for as long as even one document is not yet done, and only once every document is done does one atomic
+    # write flip meta["embedding"] and meta["index"] together. Only after that swap is confirmed are the old
+    # per-document vectors overwritten by the new ones (needed so the NEXT rebuild, from a later upload or
+    # delete, compares like with like) — a step split into its own "promoting" status so a crash part-way
+    # through can resume exactly where it left off, without ever reading a mixed-model index in between.
+
+    def start_migration(self, base, model, dims, task_types):
+        try:
+            em.check_settings(model, dims)
+        except em.EmbeddingError as e:
+            raise StoreError(400, "bad_settings", str(e))
+        meta = self.meta(base)
+        if not meta:
+            raise StoreError(404, "no_collection", "That collection does not exist.")
+        if meta.get("migration"):
+            raise StoreError(409, "busy", "A migration is already running on this collection.")
+        target = {"model": model, "dims": int(dims), "task_types": bool(task_types)}
+        if target == meta["embedding"]:
+            raise StoreError(400, "same_settings", "The collection already uses these embedding settings.")
+        fresh = {**meta, "migration": {"target": target, "started": int(self.now()), "docs_total": len(self._doc_ids(base)),
+                 "docs_done": [], "status": "running", "tokens": 0, "cost_micro": 0, "error": None}}
+        self._write_meta(base, fresh)
+        return fresh
+
+    def migrate_step(self, base, limit=10, cache=None):
+        """Re-embeds up to `limit` not-yet-done documents with the migration's target settings. Call it again until
+        meta["migration"]["docs_done"] covers every current document, then call finish_migration. Resumable: safe to
+        call again after a timeout or a crash, picking up only the documents still missing their pending vectors."""
+        meta = self.meta(base)
+        if not meta:
+            raise StoreError(404, "no_collection", "That collection does not exist.")
+        migration = meta.get("migration")
+        if not migration or migration["status"] != "running":
+            raise StoreError(409, "no_migration", "No migration is running on this collection.")
+        target = migration["target"]
+        ids = self._doc_ids(base)
+        remaining = [doc_id for doc_id in ids if doc_id not in migration["docs_done"]]
+        if not remaining:
+            return meta  # every current document is done; the caller calls finish_migration next
+        docs_done, tokens, cost_micro = list(migration["docs_done"]), 0, 0
+        for doc_id in remaining[:max(1, int(limit))]:
+            folder = f"{base}/docs/{doc_id}"
+            raw = self.bucket.get(f"{folder}/passages.json.gz")
+            if raw is None:
+                continue  # removed since we listed ids; it will simply not be in the next ids list either
+            items = _ungz(raw)
+            try:
+                done = em.embed([kc.embed_text(p) for p in items], model=target["model"], dims=target["dims"], task="document",
+                                task_types=target["task_types"], cache=cache)
+            except em.EmbeddingError as e:
+                self._write_meta(base, {**meta, "migration": {**migration, "status": "failed", "error": str(e)}})
+                raise StoreError(502, "embed_failed", str(e))
+            self.bucket.put(f"{folder}/vectors.pending.f16", kc.pack_vectors(done["vectors"]))
+            docs_done.append(doc_id)
+            tokens += done["tokens"]
+            cost_micro += done["cost_micro"]
+        fresh = {**meta, "migration": {**migration, "docs_total": len(ids), "docs_done": docs_done,
+                 "tokens": migration["tokens"] + tokens, "cost_micro": migration["cost_micro"] + cost_micro}}
+        self._write_meta(base, fresh)
+        return fresh
+
+    def finish_migration(self, base):
+        """Only once every current document is re-embedded: builds one new index generation from the pending vectors
+        and swaps meta["embedding"]/meta["index"] to it atomically (old data untouched until this succeeds), then
+        promotes each document's pending vectors over its old ones so the next rebuild compares like with like."""
+        for _ in range(REBUILD_TRIES):
+            meta = self.meta(base)
+            if not meta:
+                raise StoreError(404, "no_collection", "That collection does not exist.")
+            migration = meta.get("migration")
+            if not migration or migration["status"] not in ("running", "promoting"):
+                raise StoreError(409, "no_migration", "No migration is running on this collection.")
+            ids = self._doc_ids(base)
+            if migration["status"] == "running":
+                if not set(ids) <= set(migration["docs_done"]):
+                    raise StoreError(409, "incomplete", "Not every document has been re-embedded yet.")
+                target = migration["target"]
+                passages, parts, docs = [], [], []
+                for doc_id in ids:
+                    folder = f"{base}/docs/{doc_id}"
+                    record = json.loads(self.bucket.get(f"{folder}/doc.json"))
+                    items = _ungz(self.bucket.get(f"{folder}/passages.json.gz"))
+                    vectors = self.bucket.get(f"{folder}/vectors.pending.f16")
+                    if vectors is None or len(vectors) != len(items) * target["dims"] * 2:
+                        raise StoreError(500, "corrupt", f"The re-embedded vectors of document {doc_id} do not match its passages.")
+                    passages += [{**p, "doc": doc_id, "title": record.get("title", doc_id)} for p in items]
+                    parts.append(vectors)
+                    docs.append({k: record[k] for k in ("id", "title", "type", "pages", "passages", "tokens", "added", "needs_ocr", "source") if k in record})
+                version = meta["version"] + 1
+                directory = f"{version}-{uuid.uuid4().hex[:8]}"
+                vectors_all = b"".join(parts)
+                index_base = f"{base}/index/{directory}"
+                self.bucket.put(f"{index_base}/passages.json.gz", _gz(passages))
+                self.bucket.put(f"{index_base}/vectors.f16", vectors_all)
+                self.bucket.put(f"{index_base}/bm25.json.gz", _gz(kc.build_bm25([kc.tokenize(kc.embed_text(p)) for p in passages])))
+                fresh = {**meta, "version": version, "index": directory if passages else "", "embedding": target, "docs": docs,
+                         "passages": len(passages), "bytes": len(vectors_all), "updated": int(self.now()),
+                         "migration": {**migration, "status": "promoting"}}
+                self._write_meta(base, fresh)
+                if not (self._doc_ids(base) == ids and (self.meta(base) or {}).get("index") == fresh["index"]):
+                    continue  # a document arrived or left underneath us: retry the swap, like rebuild() does
+                self._drop_old_indexes(base, version)
+                _cache.pop(base, None)
+                ids = self._doc_ids(base)
+            # status is now "promoting": copy each document's re-embedded vectors over its old ones (idempotent,
+            # so a crash here is simply resumed by calling finish_migration again) and drop the staging copy
+            for doc_id in ids:
+                folder = f"{base}/docs/{doc_id}"
+                pending = self.bucket.get(f"{folder}/vectors.pending.f16")
+                if pending is not None:
+                    self.bucket.put(f"{folder}/vectors.f16", pending)
+                    self.bucket.delete_prefix(f"{folder}/vectors.pending.f16")
+            final = self.meta(base)
+            final.pop("migration", None)
+            self._write_meta(base, final)
+            return final
+        raise StoreError(409, "busy", "The collection is being changed by another upload. Try again in a moment.")
+
+    def cancel_migration(self, base):
+        meta = self.meta(base)
+        if not meta:
+            raise StoreError(404, "no_collection", "That collection does not exist.")
+        migration = meta.get("migration")
+        if not migration:
+            raise StoreError(409, "no_migration", "No migration is running on this collection.")
+        if migration["status"] == "promoting":
+            raise StoreError(409, "too_late", "The new settings are already live; call finish_migration again to complete the cleanup.")
+        for doc_id in self._doc_ids(base):
+            self.bucket.delete_prefix(f"{base}/docs/{doc_id}/vectors.pending.f16")
+        fresh = dict(meta)
+        fresh.pop("migration", None)
+        self._write_meta(base, fresh)
+        return fresh
+
     def load(self, base):
         meta = self.meta(base)
         if not meta:
