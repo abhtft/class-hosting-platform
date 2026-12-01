@@ -132,6 +132,34 @@ library = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"]
 assert len(library["books"]) == 1, "a changed file replaces the older book of the same name"
 print("  ok  the same file again is free and not doubled; a changed file replaces the older one of the same name")
 
+# ---- "Update with a new version": an explicit replace, which works whatever the new file is named (own shelf, cleaned up after)
+old_price = ("Course fees. A basic course costs Rs 1000. " * 20).encode()
+new_price = ("Course fees, updated. A basic course now costs Rs 1500. " * 20).encode()
+add("updates", "fees-2025.txt", old_price)
+old_doc = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "updates")["books"][0]["id"]
+assert call("POST", "/admin/books/upload-url", {"shelf": "updates", "filename": "anything.txt", "size": len(new_price), "replace": "dnotthere0000000000"})[0] == 400, \
+    "replace must name a book already on that shelf"
+status, form = call("POST", "/admin/books/upload-url", {"shelf": "updates", "filename": "fees-new-name.txt", "size": len(new_price), "replace": old_doc})
+assert status == 200, form
+raw.files[form["key"]] = new_price
+assert call("POST", f"/admin/books/{form['book_id']}/start")[0] == 202
+updates = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "updates")
+new_doc = updates["books"][0]["id"]
+assert len(updates["books"]) == 1 and updates["books"][0]["name"] == "fees-new-name.txt" and new_doc != old_doc, "the old book is gone, whatever the new file is named, not kept alongside it"
+status, shown = call("GET", f"/admin/books/updates/{new_doc}/passages")
+assert status == 200 and "1500" in shown["passages"][0]["text"] and "1000" not in shown["passages"][0]["text"], "the shelf answers from the new content only"
+# a replace whose content happens to match something already stored (the dedup branch) must not crash or delete the wrong book
+add("updates", "dup.txt", old_price)
+dup_doc = next(d["id"] for d in next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "updates")["books"] if d["id"] != new_doc)
+status, form = call("POST", "/admin/books/upload-url", {"shelf": "updates", "filename": "dup-again.txt", "size": len(old_price), "replace": dup_doc})
+assert status == 200, form
+raw.files[form["key"]] = old_price  # byte-identical to dup_doc's content: the dedup branch, where the "new" doc id is dup_doc itself
+assert call("POST", f"/admin/books/{form['book_id']}/start")[0] == 202
+updates = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "updates")
+assert len(updates["books"]) == 2, "replacing a book with itself (by content) is a no-op, not a crash or a deletion"
+assert call("DELETE", "/admin/books/shelves/updates")[0] == 200  # done with this shelf: the rest of the file counts shelves (faq, library) exactly
+print("  ok  \"Update with a new version\" replaces a book under any file name; a replace target not on the shelf is refused; replacing with already-stored content does not crash")
+
 # ---- a book that cannot be read
 bad_id = add("library", "empty.txt", b"   \n  ")
 seen = call("GET", "/admin/books")[1]

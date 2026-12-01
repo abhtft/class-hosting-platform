@@ -99,28 +99,35 @@ def count_books(index, now):
 
 def upload_form(store, files, tenant, body, now):
     """Where the owner's browser may send one book: {"book_id", "upload": {url, fields...}, "max_bytes"}, or Invalid. The book is recorded as `uploading` first (so it is counted and
-    shown), the form is limited to the size announced."""
+    shown), the form is limited to the size announced. With "replace" (an existing book's id on that shelf), this is an update: the shelf and book limits are not checked (the count does
+    not grow) and, once the new file is read, that book is removed regardless of its file name."""
     tenant_id = tenant["tenant_id"]
-    if not isinstance(body, dict) or set(body) - {"shelf", "filename", "size"}:
-        raise Invalid('Send {"shelf": "library", "filename": "fees.pdf", "size": bytes}.')
+    if not isinstance(body, dict) or set(body) - {"shelf", "filename", "size", "replace"}:
+        raise Invalid('Send {"shelf": "library", "filename": "fees.pdf", "size": bytes} and, to update an existing book, "replace": its id.')
     shelf = clean_shelf(body.get("shelf"))
-    filename, size = body.get("filename"), body.get("size")
+    filename, size, replace = body.get("filename"), body.get("size"), body.get("replace")
     ext = filename.rsplit(".", 1)[-1].lower() if isinstance(filename, str) and "." in filename else ""
     if ext not in EXTENSIONS:
         raise Invalid("Only PDF, text, Markdown and HTML files can be added.")
     limit = max_file_mb() * 1024 * 1024
     if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= limit:
         raise Invalid(f"A book may be at most {max_file_mb()} MB.")
+    if replace is not None and (not isinstance(replace, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", replace)):
+        raise Invalid("replace must be the id of a book already on that shelf.")
     book_id = uuid.uuid4().hex[:12]
     key = f"{PREFIX}{tenant_id}/{book_id}/{safe_filename(filename)}"
 
     def record(index):
-        known = set(index["shelves"]) | {p["shelf"] for p in live_pending(index["pending"], now).values()}
-        if shelf not in known and len(known) >= MAX_SHELVES:
-            raise Invalid(f"A business may have at most {MAX_SHELVES} shelves.")
-        if count_books(index, now) >= MAX_BOOKS:
-            raise Invalid(f"A business may keep at most {MAX_BOOKS} books. Remove one first.")
-        index["pending"][book_id] = {"shelf": shelf, "name": str(filename)[:120], "key": key, "size": size, "status": "uploading", "at": now}
+        if replace is not None:
+            if replace not in {d["id"] for d in index["shelves"].get(shelf, {}).get("docs", [])}:
+                raise Invalid("That book is no longer on this shelf. Refresh and try again.")
+        else:
+            known = set(index["shelves"]) | {p["shelf"] for p in live_pending(index["pending"], now).values()}
+            if shelf not in known and len(known) >= MAX_SHELVES:
+                raise Invalid(f"A business may have at most {MAX_SHELVES} shelves.")
+            if count_books(index, now) >= MAX_BOOKS:
+                raise Invalid(f"A business may keep at most {MAX_BOOKS} books. Remove one first.")
+        index["pending"][book_id] = {"shelf": shelf, "name": str(filename)[:120], "key": key, "size": size, "status": "uploading", "at": now, **({"replace": replace} if replace else {})}
     change_index(store, tenant_id, record, now)
     return {"book_id": book_id, "key": key, "upload": files.presigned_post(key, size, UPLOAD_SECONDS)}
 
@@ -199,8 +206,9 @@ def ingest(event, deps, now):
         if meta is None:
             model, dims = embedding_choice()
             meta = deps.shelves.create_collection(base, shelf, model=model, dims=dims)
+        existing = {d["id"]: d for d in meta.get("docs", [])}
         doc_id = "d" + hashlib.sha256(data).hexdigest()[:20]
-        if doc_id in {d["id"] for d in meta.get("docs", [])}:
+        if doc_id in existing:
             result_meta, cost = meta, 0  # the same content is already on the shelf: nothing to read or pay
         else:
             embed = deps.embed or ki.embed_prepared
@@ -208,9 +216,13 @@ def ingest(event, deps, now):
             done = embed(prepared, meta["embedding"])
             result_meta = deps.shelves.put_document(base, {**done["doc"], "id": doc_id}, done["passages"], done["vectors"])
             cost = int(done.get("cost_micro") or 0)
-            older = next((d["id"] for d in meta.get("docs", []) if d.get("source") and d.get("source") == done["doc"].get("source") and d["id"] != doc_id), None)
-            if older:  # a changed file with the same name replaces the older one
-                result_meta = deps.shelves.delete_document(base, older)
+        # a book this one updates is removed once the new content is read: a changed file with the same name (the quiet case), or the
+        # book the owner chose to replace (works whatever the new file is named, so the two most likely give the same target).
+        source_name = os.path.basename(str(name))[:120]
+        same_name = next((d["id"] for d in existing.values() if d.get("source") == source_name and d["id"] != doc_id), None)
+        chosen = pending.get("replace") if isinstance(pending.get("replace"), str) and pending["replace"] in existing and pending["replace"] != doc_id else None
+        for target in {t for t in (same_name, chosen) if t}:
+            result_meta = deps.shelves.delete_document(base, target)
         if cost:
             deps.store.usage_add(usage_key, cost, now)
         summary = shelf_summary(result_meta)
