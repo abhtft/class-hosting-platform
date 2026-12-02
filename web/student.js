@@ -1,5 +1,5 @@
 import { analyze, LIMITS, skippedFolders } from './check.js';
-import { api, ApiError, ask, date, duration, expiryBar, fill, h, now, session, statusPill, toast } from './common.js';
+import { api, ApiError, ask, copyText, date, duration, expiryBar, fill, h, now, session, statusPill, toast } from './common.js';
 import { renderBackend, stopBackend } from './backend.js';
 import { renderGithub, stopGithub } from './github.js';
 import { buildZip } from './zip.js';
@@ -74,9 +74,12 @@ function banner() {
 function renderStatus() {
   const t = token;
   fill($('status'),
-    h('div', {}, h('div', { class: 'small muted' }, 'Your site'),
-      h('a', { class: 'big-url', href: t.url, target: '_blank', rel: 'noopener' }, t.url.replace('https://', '').replace(/\/$/, ''))),
-    h('div', {}, statusPill(t), ' ', h('span', { class: 'small muted' }, t.last_deploy_at ? `Last upload ${date(t.last_deploy_at)}` : 'Nothing uploaded yet')),
+    h('div', { class: 'url-row' },
+      h('div', { style: 'min-width:0' },
+        h('div', { class: 'small muted' }, 'Your site address'),
+        h('a', { class: 'big-url', href: t.url, target: '_blank', rel: 'noopener' }, t.url.replace('https://', '').replace(/\/$/, ''))),
+      h('button', { class: 'small', type: 'button', onclick: () => copyText(t.url) }, 'Copy link')),
+    h('div', { class: 'status-line' }, statusPill(t), h('span', { class: 'small muted' }, t.last_deploy_at ? `Last upload ${date(t.last_deploy_at)}` : 'Nothing uploaded yet')),
     expiryBar(t),
     banner(),
     t.can_request_regen ? h('div', {}, h('button', { class: 'primary', onclick: requestRegen }, 'Request regeneration')) : null,
@@ -119,7 +122,9 @@ function renderDeploy() {
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('over'));
   drop.addEventListener('dragover', (e) => e.preventDefault());
   drop.addEventListener('drop', onDrop);
-  fill(box, h('h2', {}, 'Upload your site'), drop, h('div', { id: 'picked' }), h('div', { id: 'result' }));
+  fill(box,
+    h('div', { class: 'card-head' }, h('h2', {}, 'Upload your site'), h('span', { class: 'muted' }, 'Choose the build folder, check it, then publish.')),
+    drop, h('div', { id: 'picked' }), h('div', { id: 'result' }));
   showPicked();
 }
 

@@ -3,45 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Publish your site to your own web address. Sign in with your token or with Google.">
+<meta name="color-scheme" content="light dark">
 <title>Student · Student Deploy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232d5bd8'/%3E%3Cpath d='M16 8l8 5v6l-8 5-8-5v-6z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="shared.css">
 </head>
-<body>
+<body class="student-page">
 <main>
-  <section id="login" class="hidden" style="max-width:420px;margin:60px auto 0">
-    <div class="card">
-      <h1>Student sign in</h1>
-      <p class="muted">Paste the token your teacher gave you.</p>
+  <section id="login" class="hidden auth">
+    <div class="card stack auth-card">
+      <div class="brand-mark" aria-hidden="true">SD</div>
+      <div class="stack" style="gap:4px">
+        <h1>Student sign in</h1>
+        <p class="muted" style="margin:0">Paste the access token your teacher gave you. It starts with <code>mds_</code>.</p>
+      </div>
       <form id="login-form" class="stack">
-        <label>Token <input name="token" placeholder="mds_…" autocomplete="off" spellcheck="false" required></label>
+        <label>Access token <input name="token" placeholder="mds_…" autocomplete="off" spellcheck="false" required></label>
         <div id="login-error" class="error" role="alert"></div>
-        <button class="primary" type="submit">Sign in</button>
+        <button class="primary big-button" type="submit">Sign in</button>
       </form>
-      <div id="google-signin" class="hidden stack" style="margin-top:14px">
-        <div class="muted small" style="text-align:center">or</div>
-        <button id="google-button" type="button">Sign in with Google</button>
+      <div id="google-signin" class="hidden stack">
+        <div class="divider"><span>or</span></div>
+        <button id="google-button" class="big-button" type="button">Sign in with Google</button>
         <div id="google-error" class="error" role="alert"></div>
       </div>
-      <p class="small muted" style="margin-bottom:0"><a href="index.html">← Back</a></p>
+      <p class="small muted" style="margin:0;text-align:center"><a href="index.html">← Back to the start page</a></p>
     </div>
   </section>
 
   <section id="google-account" class="hidden"></section>
 
   <section id="app" class="hidden">
-    <div class="topbar">
-      <h1 id="title">Your site</h1>
-      <div class="actions"><button id="logout">Sign out</button></div>
-    </div>
-    <div class="stack">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SD</div>
+        <div class="stack" style="gap:0;min-width:0">
+          <span class="small muted">Student Deploy</span>
+          <h1 id="title">Your site</h1>
+        </div>
+      </div>
+      <div class="actions"><button id="logout" type="button">Sign out</button></div>
+    </header>
+
+    <div class="stack page-stack">
       <div id="status" class="card stack"></div>
+
       <div id="deploy" class="card stack"></div>
-      <div id="domain" class="card stack hidden"></div>
-      <div id="backend" class="card stack hidden"></div>
-      <div id="github" class="card stack hidden"></div>
+
       <details id="guide" class="card">
-        <summary>Upload guidelines</summary>
-        <ul>
+        <summary>How to prepare your upload</summary>
+        <ul class="guide-list">
           <li>Upload your <strong>build folder</strong> (usually <code>dist</code> or <code>build</code>), made with <code>npm run build</code>. If you drop the whole project, the build folder is found automatically.</li>
           <li>The folder must contain <code>index.html</code> at its top level.</li>
           <li>File names: use letters, digits, <code>-</code>, <code>_</code> and <code>.</code> only. No spaces. Prefer lowercase: <code>Logo.png</code> and <code>logo.png</code> are different files online.</li>
@@ -51,6 +63,10 @@
           <li>You can upload again at any time while your token is active. Each upload replaces the previous version.</li>
         </ul>
       </details>
+
+      <div id="domain" class="card stack hidden"></div>
+      <div id="backend" class="card stack hidden"></div>
+      <div id="github" class="card stack hidden"></div>
     </div>
   </section>
 </main>
