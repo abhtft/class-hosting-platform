@@ -132,6 +132,7 @@ SETTINGS = {
     "chatwoot.registryCacheSeconds": {"type": "int", "default": 15, "min": 0, "max": 300, "env": None},
     "chatwoot.maxVersionKB": {"type": "int", "default": 100, "min": 1, "max": 300, "env": None},
     "chatwoot.maxVersions": {"type": "int", "default": 50, "min": 1, "max": 500, "env": None},
+    "chatwoot.mediaDescribeMaxTokens": {"type": "int", "default": 120, "min": 40, "max": 400, "env": None},
     "chatwoot.maxAgentsPerTenant": {"type": "int", "default": 20, "min": 1, "max": 100, "env": None},
     "chatwoot.maxInboxesPerAgent": {"type": "int", "default": 10, "min": 1, "max": 50, "env": None},
     "chatwoot.searchK": {"type": "int", "default": 4, "min": 1, "max": 10, "env": None},

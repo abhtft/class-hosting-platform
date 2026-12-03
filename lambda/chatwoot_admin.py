@@ -38,6 +38,7 @@ import chatwoot_core as core
 import chatwoot_media as media
 import chatwoot_memory as memory
 import chatwoot_orchestrator as orchestrator
+import chatwoot_projects as projects
 import chatwoot_registry as reg
 import chatwoot_repeat as repeat
 import chatwoot_suggest as suggest_rows
@@ -57,6 +58,7 @@ LIVE = re.compile(rf"/admin/agents/({_NAME})/live")
 TEST = re.compile(rf"/admin/agents/({_NAME})/test")
 MEDIA_UPLOAD = re.compile(rf"/admin/agents/({_NAME})/media/upload-url")
 MEDIA_LINK = re.compile(rf"/admin/agents/({_NAME})/media/link")
+MEDIA_DESCRIBE = re.compile(rf"/admin/agents/({_NAME})/media/describe")
 SUITE = re.compile(rf"/admin/agents/({_NAME})/suite")
 REPEAT = re.compile(rf"/admin/agents/({_NAME})/repeat")
 REPEAT_ONE = re.compile(rf"/admin/agents/({_NAME})/repeat/([0-9]{{1,6}})")
@@ -75,8 +77,11 @@ BOOKS = re.compile(r"/admin/books")
 BOOKS_REFRESH = re.compile(r"/admin/books/refresh")
 BOOKS_UPLOAD = re.compile(r"/admin/books/upload-url")
 BOOKS_SEARCH = re.compile(r"/admin/books/search")
+BOOKS_MODELS = re.compile(r"/admin/books/models")
 BOOKS_START = re.compile(r"/admin/books/([0-9a-f]{12})/start")
 BOOKS_SHELF = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})")
+BOOKS_MIGRATE_ESTIMATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})/migrate/estimate")
+BOOKS_MIGRATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})/migrate")
 BOOKS_DOC = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})")
 BOOKS_PASSAGES = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/passages")
 ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
@@ -426,7 +431,9 @@ def test_error(code):
     """(HTTP status, plain message) for a worker's dry-run error code; anything unknown is a 502."""
     known = {"bad_config": (400, "The configuration cannot be used."), "version_not_found": (404, "No such version."), "not_found": (404, "No such agent."),
              "cap_reached": (429, "This business has used its spend limit for the month."), "bad_event": (400, "Send some text."), "registry_unavailable": (503, "Try again in a moment."),
-             "no_books": (409, "This agent has no books to write questions from."), "not_orchestrator": (409, "This version is not an orchestrator: it lists no departments."), "bad_event": (400, "Check the shelves and the question."), "model_unavailable": (502, "The model could not be reached. Try again."), "bad_answer": (502, "The model did not give usable rows. Try again.")}
+             "no_books": (409, "This agent has no books to write questions from."), "not_orchestrator": (409, "This version is not an orchestrator: it lists no departments."), "bad_event": (400, "Check the shelves and the question."), "model_unavailable": (502, "The model could not be reached. Try again."), "bad_answer": (502, "The model did not give usable rows. Try again."),
+             "not_an_image": (400, "Only a photo (jpg, png or webp) can be described this way."), "file_not_found": (404, "That file was not found. Upload it again."),
+             "bedrock_not_supported": (409, "Photo descriptions need the Gemini provider for now; switch this agent to Gemini, or write the description yourself.")}
     return known.get(code, (502, "The test could not be run. Try again."))
 
 
@@ -660,7 +667,8 @@ def books_call(tenant, payload, wait=True):
         log("books_unavailable", error=type(error).__name__)
         return problem(502, "books_unavailable", "The books could not be reached. Try again in a moment."), None
     if isinstance(answer, dict) and answer.get("error"):
-        status = {"not_found": 404, "bad_event": 400}.get(answer["error"], 502)
+        status = {"not_found": 404, "bad_event": 400, "no_collection": 404, "bad_settings": 400, "same_settings": 400,
+                  "busy": 409, "no_migration": 409, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
         return problem(status, str(answer["error"]), str(answer.get("message") or "The books could not do that.")), None
     return None, answer
 
@@ -754,6 +762,11 @@ def books_route(store, tenant, method, path, event, now, invoke, files):
         return books_upload(store, tenant, parse_body(event), files or media.S3Files(), now) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     if BOOKS_SEARCH.fullmatch(path):
         return books_search(tenant, parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    if BOOKS_MODELS.fullmatch(path):
+        if method != "GET":
+            return problem(405, "method_not_allowed", "Use GET.")
+        import embeddings as em
+        return 200, {"models": sorted(em.prices()), "default": {"model": em.DEFAULT_MODEL, "dims": em.DEFAULT_DIMS}, "max_dims": em.MAX_DIMS}
     found = BOOKS_START.fullmatch(path)
     if found:
         return books_start(store, tenant, found.group(1), files or media.S3Files(), now) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
@@ -766,6 +779,21 @@ def books_route(store, tenant, method, path, event, now, invoke, files):
             return problem(409, "shelf_in_use", "The live version of " + ", ".join(users) + " reads this shelf. Make another version live or change its shelves first.", agents=users)
         failed, _ = books_call(tenant, {"kind": "delete_shelf", "shelf": found.group(1)})
         return failed or (200, {"deleted": True})
+    found = BOOKS_MIGRATE_ESTIMATE.fullmatch(path)
+    if found:
+        if method != "POST":
+            return problem(405, "method_not_allowed", "Use POST.")
+        failed, answer = books_call(tenant, {"kind": "migrate_estimate", "shelf": found.group(1), "target": parse_body(event)})
+        return failed or (200, answer)
+    found = BOOKS_MIGRATE.fullmatch(path)
+    if found:
+        if method == "POST":
+            failed, answer = books_call(tenant, {"kind": "migrate_start", "shelf": found.group(1), "target": parse_body(event)})
+            return failed or (200, answer)
+        if method == "DELETE":
+            failed, answer = books_call(tenant, {"kind": "migrate_cancel", "shelf": found.group(1)})
+            return failed or (200, answer)
+        return problem(405, "method_not_allowed", "Use POST or DELETE.")
     found = BOOKS_PASSAGES.fullmatch(path)
     if found:
         if method != "GET":
@@ -881,6 +909,42 @@ def check_consistency(store, tenant, name, body, invoke):
     status, message = test_error(answer.get("error"))
     code = answer.get("error") if status != 502 or answer.get("error") in ("model_unavailable", "bad_answer") else "test_failed"
     return problem(status, str(code), answer.get("message") if code == "bad_config" and isinstance(answer.get("message"), str) else message)
+
+
+def describe_media(store, tenant, name, body, invoke):
+    """Ask the worker to write a description from the photo itself (plan: docs/BULK-IMPORT-PLAN.md Phase 3 of the Studio repo). One model call; nothing is saved here - Studio shows
+    the owner the suggested text and the owner accepts, edits or ignores it before it is ever added to the media list."""
+    unknown = sorted(set(body) - {"key", "version", "config"})
+    if unknown:
+        raise reg.Invalid(f"Unknown field: {unknown[0]}.")
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    if not isinstance(body.get("key"), str):
+        raise reg.Invalid("key is required: the file's key from media/upload-url.")
+    if ("version" in body) == ("config" in body):
+        raise reg.Invalid("Send either version (a published version) or config (a draft), not both and not neither.")
+    payload = {"kind": "media_describe", "tenant_id": tenant["tenant_id"], "agent_id": name, "key": body["key"]}
+    if "config" in body:
+        if not isinstance(body["config"], dict) or len(json.dumps(body["config"]).encode("utf8")) > reg.MAX_VERSION_BYTES:
+            raise reg.Invalid(f"config must be a JSON object of at most {reg.MAX_VERSION_BYTES // 1024} KB.")
+        payload["config"] = body["config"]
+    else:
+        number = body["version"]
+        if not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= reg.MAX_VERSIONS:
+            raise reg.Invalid("version must be a published version number.")
+        payload["version"] = number
+    try:
+        answer = (invoke or invoke_worker)(payload)
+    except Exception as error:
+        log("media_describe_unavailable", error=type(error).__name__)
+        return problem(502, "test_failed", "The description could not be written. Try again.")
+    if not isinstance(answer, dict):
+        return problem(502, "test_failed", "The description could not be written. Try again.")
+    if isinstance(answer.get("result"), dict):
+        return 200, answer["result"]
+    status, message = test_error(answer.get("error"))
+    code = answer.get("error") if status != 502 or answer.get("error") in ("model_unavailable", "bad_answer") else "test_failed"
+    return problem(status, str(code), message)
 
 
 def get_suite(store, tenant, name):
@@ -1248,6 +1312,10 @@ def save_teach_test(store, tenant, name, sid, number, now):
 
 
 def route(store, tenant, method, path, event, now, invoke=None, files=None, trace_store=None, vault=None):
+    if path == "/admin/usage":  # this month's spend against the cap (any key of the business)
+        return projects.usage_view(store, tenant, now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
+    if path == "/admin/audit":  # the recent changes made through Studio
+        return projects.audit_view(store, tenant["tenant_id"], now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     if path == "/admin/books" or path.startswith("/admin/books/"):
         done = books_route(store, tenant, method, path, event, now, invoke, files)
         if done is not None:
@@ -1380,12 +1448,42 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
         if method != "POST":
             return problem(405, "method_not_allowed", "Use POST.")
         return media_link(store, tenant, found.group(1), parse_body(event), files or media.S3Files(), now)
+    found = MEDIA_DESCRIBE.fullmatch(path)
+    if found:
+        if method != "POST":
+            return problem(405, "method_not_allowed", "Use POST.")
+        return describe_media(store, tenant, found.group(1), parse_body(event), invoke)
     found = TEST.fullmatch(path)
     if found:
         if method != "POST":
             return problem(405, "method_not_allowed", "Use POST.")
         return run_test(store, tenant, found.group(1), parse_body(event), invoke)
     return problem(404, "not_found", "No such route.")
+
+
+def dispatch(store, tenant, acting, headers, method, path, event, now, invoke, files, trace_store, vault):
+    """Studio's gateway key first (the people routes, then the membership wall for the project the call names), then the tenant's own routes; a change made through Studio is recorded."""
+    role = None
+    if tenant.get("gateway") is True:  # the one key Studio holds: it must say who is asking and, for a project's routes, which project
+        if acting is None:
+            return problem(400, "bad_request", "Send X-Studio-User: the signed-in person's e-mail.")
+        done = projects.route(store, acting, method, path, lambda: parse_body(event), now)
+        if done is not None:
+            return done
+        target_id = (headers.get("x-studio-project") or "").strip().lower()
+        target = store.get(reg.tenant_key(target_id)) if reg.TENANT_ID.fullmatch(target_id) else None
+        found = projects.access(target, acting) if isinstance(target, dict) and target.get("tenant_id") == target_id else None
+        if found is None:  # the same answer for a project that does not exist and one the person is not in
+            return problem(404, "not_found", "No such project.")
+        tenant, role = target, found[0]
+    if path == "/admin/audit" and role is not None and role != "owner":
+        return problem(403, "not_allowed", "Only an owner of this project may read its changes.")
+    status, payload = route(store, tenant, method, path, event, now, invoke, files, trace_store, vault)
+    if acting is not None and status < 300:  # Studio said who made the change (the project's own key or the gateway): keep the trail
+        changed = projects.classify(method, path)
+        if changed:
+            projects.record(store, tenant["tenant_id"], acting, role, changed[0], changed[1], now)
+    return status, payload
 
 
 def handler(event, context=None, now=None, store=None, invoke=None, files=None, trace_store=None, vault=None):
@@ -1400,7 +1498,7 @@ def handler(event, context=None, now=None, store=None, invoke=None, files=None, 
     if tenant is None:
         return reply(401, {"error": "unauthorized", "message": "Send the business's service key as: Authorization: Bearer cs_..."})
     try:
-        status, payload = route(store, tenant, event["requestContext"]["http"]["method"], (event.get("rawPath") or "").rstrip("/"), event, now, invoke, files, trace_store if trace_store is not None else chatwoot_trace.default_store(), vault)
+        status, payload = dispatch(store, tenant, projects.actor_from(headers), headers, event["requestContext"]["http"]["method"], (event.get("rawPath") or "").rstrip("/"), event, now, invoke, files, trace_store if trace_store is not None else chatwoot_trace.default_store(), vault)
     except reg.Invalid as error:
         return reply(400, {"error": "bad_request", "message": str(error)})
     except OverflowError:

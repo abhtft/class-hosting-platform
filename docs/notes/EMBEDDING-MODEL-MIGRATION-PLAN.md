@@ -67,11 +67,13 @@ No change to `docs/<id>/passages.json.gz`: re-embedding reuses the text that is 
 3. **Done when:** tests green, nothing else in the repo changed, nothing deployed.
 4. **STOP — owner reviews before Phase 2.**
 
-### Phase 2 — admin routes
-1. Wire the three routes above into `chatwoot_books.py`, reusing the existing per-business service-key scoping (no new auth model).
-2. Tests in `tests/test_chatwoot_books.py` following the existing route-test style.
-3. **Done when:** tests green, `cfn-lint`/`checkov` run if the template changed (new function timeout/memory only if `migrate_step` needs its own function — open question for Phase 2, likely it can reuse `ChatwootBooksFunction`).
-4. **STOP — owner reviews and runs the deploy (if any) themselves.**
+### Phase 2 — admin routes (done, 2026-12-01, not deployed)
+1. Wired into `chatwoot_books.py`/`chatwoot_admin.py`, reusing the existing per-business service-key scoping (no new auth model, no template change): `GET /admin/books/models` (the priced models and the platform default — not in the original list, added because Phase 4's picker needs something to populate it from), `POST /admin/books/shelves/{shelf}/migrate/estimate`, `POST` (start) and `DELETE` (cancel) on `/admin/books/shelves/{shelf}/migrate`. `shelf_summary`/`view()` now carry `embedding` and, while one runs, `migration` (target, docs_total, a **count** of docs_done, status, cost_micro, error) — Studio's existing `GET /admin/books` poll picks this up with no new polling code, as planned.
+2. Tests added to `tests/test_chatwoot_books.py` (bad bodies, an unpriced model, 404 on a missing shelf, 409 on a second start or an empty cancel, the shelf unaffected while a migration is only started, and the view reflecting the new settings once `finish_migration` + `refresh_shelf` complete).
+3. **Decided, not asked separately (reasonable-default, flagged here for review):** migrating a shelf is **not** blocked by `shelves_in_use` (unlike deleting a shelf) — the whole design point of the all-or-nothing swap is that a live agent's search is never degraded or mixed mid-migration, so there is nothing to protect it from.
+4. **Scoping note:** the "class library vs. tenant shelf wording" open question from section 7 does not apply here — `chatwoot_books.py` only ever touches `tenant` scope (a business's own shelves); the class library is a different code path (the teacher's own portal/`knowledge-sync`) that was never planned to get a migrate route in this plan.
+5. **Done when:** tests green (`test_chatwoot_books.py`, `test_chatwoot_admin.py`, `test_chatwoot_api.py`, `test_chatwoot_runtime.py`, `test_chatwoot_ctl.py`, `test_template_chatwoot.py` — all re-run, no regressions). No template change, so no `cfn-lint`/`checkov` run.
+6. **STOP — owner reviews and runs the deploy (if any) themselves.**
 
 ### Phase 3 — background driver for `migrate_step`
 1. Hook `migrate_step` into whatever already re-invokes itself for long shelf operations on this platform (check the existing async-worker pattern before inventing a new one).

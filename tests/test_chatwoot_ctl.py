@@ -63,6 +63,22 @@ for bad in ("Acme", "a" * 31, "-a", "a b", ""):
     assert code == 2 and not KEY.search(text) and store.get(f"tenant#{bad}") is None, repr(bad)
 print("  ok  create-tenant prints the service key once, stores only its hash, the key opens the admin API, and a repeat or a bad id changes nothing")
 
+# ---- the gateway: Studio's one key for every project it makes ----
+code, text = run("create-gateway", "studio-gw")
+assert code == 0 and len(KEY.findall(text)) == 1 and "STUDIO_GATEWAY_KEY" in text
+gate_key = KEY.findall(text)[0]
+gateway = store.get("tenant#studio-gw")
+assert gateway["gateway"] is True and gateway["agents"] == [] and gateway["key_hash"] == reg.hash_secret(gate_key.split(".", 1)[1]) and gate_key.split(".", 1)[1] not in json.dumps(store.items)
+code, text = run("create-gateway", "studio-gw")
+assert code == 1 and "already exists" in text and not KEY.search(text)
+code, text = run("create-gateway", "Bad Id")
+assert code == 2 and not KEY.search(text)
+event = {"rawPath": "/admin/projects", "requestContext": {"http": {"method": "GET"}}, "headers": {"authorization": "Bearer " + gate_key, "x-studio-user": "a" + chr(64) + "b.test"}, "body": ""}
+assert json.loads(admin.handler(event, None, now=NOW, store=store)["body"]) == {"projects": []}, "the printed gateway key opens the project routes"
+code, text = run("list")
+assert "[gateway]" in text and gate_key not in text
+print("  ok  create-gateway prints the key once, stores only its hash, a repeat or a bad id changes nothing, and the key opens the project routes")
+
 # ---- rotate: the old key dies ----
 code, text = run("rotate-key", "acme")
 new_key = KEY.findall(text)[0]

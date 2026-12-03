@@ -2146,6 +2146,21 @@
       ]
     },
     {
+      "key": "chatwoot.mediaDescribeMaxTokens",
+      "group": "chatwoot",
+      "title": "Words of an AI-drafted photo description",
+      "help": "The most the model may answer when it drafts a description from a photo: one short sentence.",
+      "unit": "tokens",
+      "default": 120,
+      "min": 40,
+      "max": 400,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_media_describe.MAX_TOKENS"
+      ]
+    },
+    {
       "key": "chatwoot.maxAgentsPerTenant",
       "group": "chatwoot",
       "title": "Most agents of one business",
@@ -4650,6 +4665,42 @@
     }
   ],
   "fixed": [
+    {
+      "code": "chatwoot_projects.NOTIFY_PER_DAY",
+      "reason": "The most request e-mails the operators get in a day (20): a brake so a flood of new accounts cannot flood a mailbox; the requests themselves still show in Studio."
+    },
+    {
+      "code": "chatwoot_projects.MAX_MEMBERS",
+      "reason": "The most people one project can have (50): what a screen of people can show and a person can review, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.MAX_NAME",
+      "reason": "The longest project name (60 characters), the same as an agent's display name: what fits a heading, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.CHANGES_PER_HOUR",
+      "reason": "How many times the people of a project can be changed in an hour (20): a brake against a loop or a stolen owner session, far above what a person does by hand; not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.MAX_EVENTS",
+      "reason": "How many changes one project's audit item keeps per month (200): it keeps the item far below DynamoDB's item size and the trail readable, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.AUDIT_DAYS",
+      "reason": "How long an audit item lives (400 days): a little more than a year so a yearly review sees all of it; not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.WARN_PERCENT",
+      "reason": "The percent of the monthly cap at which Studio warns an owner (80): a convention shown in the screens and the runbook, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_projects.LIST_LIMIT",
+      "reason": "How many projects one list answer returns (100): a bound on one request, far above what one person belongs to."
+    },
+    {
+      "code": "chatwoot_projects.INDEX_MAX",
+      "reason": "How many ids one project index item keeps (500): a bound so an index item stays small; far above the projects of one Studio."
+    },
     {
       "code": "chatwoot_memory.MAX_SENT",
       "reason": "How many sent media keys one conversation remembers (60): a business has at most 100 items and a conversation never sends this many, so it only keeps the record small; not a limit anyone tunes."

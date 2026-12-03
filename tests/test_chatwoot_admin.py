@@ -628,3 +628,24 @@ for code, http in (("model_unavailable", 502), ("bad_answer", 502), ("cap_reache
     status, body = teach_call("POST", CONSISTENCY_PATH, {"version": 1}, invoke=lambda payload, code=code: {"error": code})
     assert status == http and body["error"] == code, (code, status, body)
 print("  ok  consistency check: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses")
+
+# ---- a description drafted from the photo itself (Studio's "Describe with AI" toggle) ----
+def described(payload):
+    asked.append(payload)
+    return {"result": {"description": "A Diwali offer poster.", "spent_micro": 7}}
+
+
+DESCRIBE_PATH = "/admin/agents/shop/media/describe"
+PHOTO_KEY = "chatwoot-media/acme/shop/" + "a" * 32 + ".jpg"
+status, out = teach_call("POST", DESCRIBE_PATH, {"version": 1, "key": PHOTO_KEY}, invoke=described)
+assert status == 200 and out["description"] == "A Diwali offer poster." and asked[-1] == {"kind": "media_describe", "tenant_id": "acme", "agent_id": "shop", "key": PHOTO_KEY, "version": 1}
+status, _ = teach_call("POST", DESCRIBE_PATH, {"config": {"collections": ["faq"]}, "key": PHOTO_KEY}, invoke=described)
+assert status == 200 and asked[-1]["config"] == {"collections": ["faq"]} and "version" not in asked[-1]
+for bad in ({"version": 1}, {"version": 1, "key": PHOTO_KEY, "config": {}}, {"key": PHOTO_KEY}, {"version": 1, "key": 5}, {"version": 0, "key": PHOTO_KEY}, {"version": True, "key": PHOTO_KEY}, {"config": "text", "key": PHOTO_KEY}, {"version": 1, "key": PHOTO_KEY, "tenant_id": "x"}):
+    assert teach_call("POST", DESCRIBE_PATH, bad, invoke=described)[0] == 400, bad
+assert teach_call("POST", "/admin/agents/nope/media/describe", {"version": 1, "key": PHOTO_KEY}, invoke=described)[0] == 404
+assert teach_call("GET", DESCRIBE_PATH)[0] == 405
+for code, http in (("not_an_image", 400), ("file_not_found", 404), ("bedrock_not_supported", 409), ("model_unavailable", 502), ("bad_answer", 502), ("cap_reached", 429)):
+    status, body = teach_call("POST", DESCRIBE_PATH, {"version": 1, "key": PHOTO_KEY}, invoke=lambda payload, code=code: {"error": code})
+    assert status == http and body["error"] == code, (code, status, body)
+print("  ok  media describe: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses including the Bedrock refusal")

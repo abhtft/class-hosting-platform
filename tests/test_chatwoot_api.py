@@ -45,6 +45,17 @@ def register(store, agent="shop", tenant="acme", account=1, inboxes=(3,), enable
     store.claim(reg.version_key(agent, 1), {"agent_id": agent, "tenant_id": tenant, "version": 1, "config": dict(LIVE_CONFIG), "published_at": 1})
 
 
+class FakeFiles:
+    """A stand-in for chatwoot_media.S3Files: key -> bytes, the same `get(key, limit)` shape (None when missing or over the limit)."""
+
+    def __init__(self, objects=None):
+        self.objects = objects or {}
+
+    def get(self, key, limit):
+        data = self.objects.get(key)
+        return data if data is not None and len(data) <= limit else None
+
+
 class Fakes:
     """In-memory stand-ins: the table, Secrets Manager (a bot secret, the bot's token and the account id per agent), the worker invoke and the call to Chatwoot."""
 
@@ -63,10 +74,11 @@ class Fakes:
         self.search_error = self.llm_error = None
         self.runtime = rt.make_runtime(self.search_shelves, self.ask)
         self.mem = mem.MemoryOnly()  # the conversation memory's own table
+        self.files = FakeFiles()  # the agents' uploaded media, read only (media_describe, and later a real attachment send)
         if registered:
             register(self.store)
         self.deps = api.Deps(self.store, api.Secrets(self.read), self.invoke, registry=reg.Registry(self.store, ttl=0))
-        self.wdeps = api.Deps(self.store, api.Secrets(self.read, api.credentials_of), http=self.post, registry=reg.Registry(self.store, ttl=0), runtime=self.runtime, memory=self.mem)
+        self.wdeps = api.Deps(self.store, api.Secrets(self.read, api.credentials_of), http=self.post, registry=reg.Registry(self.store, ttl=0), runtime=self.runtime, memory=self.mem, files=self.files)
 
     def read(self, name):
         self.secret_reads.append(name)
@@ -1280,6 +1292,28 @@ assert api.worker({**CONSIST, "version": 9, "config": None}, None, now=NOW + 46,
 f.store.items[MONTH] = {"micro": 10 ** 9}
 assert api.worker(CONSIST, None, now=NOW + 47, deps=f.wdeps) == {"error": "cap_reached"}
 print("  ok  the worker lists the places of a version that disagree with a correction or each other, asks the model once, keeps only real quotes, counts the cost, and reports a model that fails, a business at its cap and odd events")
+
+# ---- media_describe: a short description drafted from the photo itself (Studio's "Describe with AI" toggle) ----
+f = Fakes()
+PHOTO_KEY = "chatwoot-media/acme/shop/" + "a" * 32 + ".jpg"
+f.files.objects[PHOTO_KEY] = b"fake-jpeg-bytes"
+DESCRIBE = {"kind": "media_describe", "tenant_id": "acme", "agent_id": "shop", "config": LIVE_CONFIG, "key": PHOTO_KEY}
+f.llm_answer = {"text": '  "A Diwali offer poster."  ', "tokens": 5, "cost_micro": 12}
+out = api.worker(DESCRIBE, None, now=NOW + 60, deps=f.wdeps)
+assert out == {"result": {"description": "A Diwali offer poster.", "spent_micro": 12}}, out
+assert f.llm_calls[-1][1] == api.mcaption.MAX_TOKENS and f.store.usage(MONTH) == 12, "one short call, using the describe module's own token cap, counted against the business's month"
+assert api.worker({**DESCRIBE, "key": PHOTO_KEY.replace(".jpg", ".mp4")}, None, now=NOW + 61, deps=f.wdeps) == {"error": "not_an_image"}
+assert api.worker({**DESCRIBE, "key": "chatwoot-media/other/shop/" + "a" * 32 + ".jpg"}, None, now=NOW + 62, deps=f.wdeps) == {"error": "bad_event"}, "another tenant's key is refused, not fetched"
+assert api.worker({**DESCRIBE, "key": "chatwoot-media/acme/shop/" + "b" * 32 + ".jpg"}, None, now=NOW + 63, deps=f.wdeps) == {"error": "file_not_found"}
+assert api.worker({**DESCRIBE, "config": {**LIVE_CONFIG, "provider": "bedrock"}}, None, now=NOW + 64, deps=f.wdeps) == {"error": "bedrock_not_supported"}, "Bedrock cannot see the photo yet: refused plainly, never a caption written blind"
+f.llm_answer = {"text": "   ", "tokens": 1, "cost_micro": 1}
+assert api.worker(DESCRIBE, None, now=NOW + 65, deps=f.wdeps) == {"error": "bad_answer"}
+f.llm_error = RuntimeError("down")
+assert api.worker(DESCRIBE, None, now=NOW + 66, deps=f.wdeps) == {"error": "model_unavailable"}
+f.llm_error = None
+f.store.items[MONTH] = {"micro": 10 ** 9}
+assert api.worker(DESCRIBE, None, now=NOW + 67, deps=f.wdeps) == {"error": "cap_reached"}
+print("  ok  media_describe: one model call drafts a description from the photo itself (Gemini only; Bedrock is refused plainly), counts the cost, and reports a bad answer, a failed model, a business at its cap and a key of another tenant or file")
 
 # ---- T-C: the worker distils a session's notes and compares two versions ----
 f = Fakes()

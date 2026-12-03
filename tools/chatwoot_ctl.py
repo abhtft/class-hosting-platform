@@ -3,6 +3,7 @@
 or a book), writes the adapter's table and a business's book shelves directly, and reuses the same validation as the admin API.
 
   python tools/chatwoot_ctl.py --table <ChatwootTableName> create-tenant acme --name "Acme Shop"     prints the tenant's service key ONCE
+  python tools/chatwoot_ctl.py --table <...> create-gateway studio                                    Studio's ONE key for every project made in Studio; prints it ONCE (set it as STUDIO_GATEWAY_KEY)
   python tools/chatwoot_ctl.py --table <...> rotate-key acme                                          a new key; the old one stops working at once
   python tools/chatwoot_ctl.py --table <...> disable-tenant acme    |  enable-tenant acme
   python tools/chatwoot_ctl.py --table <...> set-cap acme 25                                          this business may spend 25 US dollars a month on answers
@@ -90,6 +91,21 @@ def create_tenant(store, args, out, now, shelves=None):
     return 0
 
 
+def create_gateway(store, args, out, now, shelves=None):
+    """Studio's gateway: a tenant item that serves no agents and holds no books, whose key reaches any project of Studio (see lambda/chatwoot_projects.py). One is enough."""
+    if not reg.TENANT_ID.fullmatch(args.id):
+        out("A gateway id is 1 to 30 lowercase letters, digits or '-', starting with a letter or a digit.")
+        return 2
+    key, key_hash = reg.new_service_key(args.id)
+    item = {"tenant_id": args.id, "name": (args.name or "Studio gateway")[:80], "key_hash": key_hash, "enabled": True, "gateway": True, "agents": [], "rev": 1, "created_at": now}
+    if not store.claim(reg.tenant_key(args.id), item):
+        out(f"The tenant {args.id} already exists. Use rotate-key for a new key.")
+        return 1
+    show_key(out, args.id, key)
+    out("This key opens every project made in Studio. Keep it only in Studio's portal variable STUDIO_GATEWAY_KEY.")
+    return 0
+
+
 def rotate_key(store, args, out, now, shelves=None):
     tenant = tenant_or_none(store, args.id)
     if not tenant:
@@ -173,7 +189,8 @@ def list_all(store, args, out, now, shelves=None):
     for tenant in tenants:
         cap = tenant.get("monthly_cap_micro")
         out(f"{tenant['tenant_id']}  {'enabled' if tenant.get('enabled') else 'DISABLED'}  agents: {', '.join(tenant.get('agents') or []) or '-'}"
-            + (f"  cap: {cap / 1000000:g} USD/month" if isinstance(cap, int) else ""))
+            + (f"  cap: {cap / 1000000:g} USD/month" if isinstance(cap, int) else "")
+            + ("  [gateway]" if tenant.get("gateway") else "") + (f"  people: {len(tenant.get('members') or [])}" if tenant.get("managed") else ""))
     return 0
 
 
@@ -685,6 +702,9 @@ def parser():
     s = sub.add_parser("create-tenant", help="create a business and print its service key once")
     s.add_argument("id")
     s.add_argument("--name")
+    s = sub.add_parser("create-gateway", help="create Studio's one gateway key (reaches every project made in Studio) and print it once")
+    s.add_argument("id")
+    s.add_argument("--name")
     for name in ("rotate-key", "disable-tenant", "enable-tenant"):
         sub.add_parser(name).add_argument("id")
     s = sub.add_parser("set-cap", help="the most a business may spend a month, in US dollars")
@@ -762,7 +782,7 @@ def parser():
     return p
 
 
-NEEDS_TABLE = {"create-tenant", "rotate-key", "disable-tenant", "enable-tenant", "set-cap", "set-limits", "list", "agent-set", "show-agent", "publish", "set-live", "knowledge-sync", "suite-load", "suite-show", "suite-run", "suite-repeat", "central-load", "central-show"}
+NEEDS_TABLE = {"create-tenant", "create-gateway", "rotate-key", "disable-tenant", "enable-tenant", "set-cap", "set-limits", "list", "agent-set", "show-agent", "publish", "set-live", "knowledge-sync", "suite-load", "suite-show", "suite-run", "suite-repeat", "central-load", "central-show"}
 
 
 def delete_traces(store, args, out, now, shelves):
@@ -792,7 +812,7 @@ def main(argv=None, store=None, out=print, now=None, shelves=None, invoke=None, 
         store = real_store(args.table)
     if shelves is None and args.command in ("knowledge-sync", "eval"):
         shelves = real_shelves(args)
-    commands = {"create-tenant": create_tenant, "rotate-key": rotate_key, "disable-tenant": lambda *a: set_enabled(*a[:4], False), "enable-tenant": lambda *a: set_enabled(*a[:4], True),
+    commands = {"create-tenant": create_tenant, "create-gateway": create_gateway, "rotate-key": rotate_key, "disable-tenant": lambda *a: set_enabled(*a[:4], False), "enable-tenant": lambda *a: set_enabled(*a[:4], True),
                 "set-cap": set_cap, "set-limits": set_limits, "list": list_all, "agent-set": agent_set, "show-agent": show_agent, "publish": publish, "set-live": set_live, "knowledge-sync": knowledge_sync, "eval": eval_cases, "suite-load": suite_load, "suite-show": suite_show, "suite-run": suite_run, "suite-repeat": suite_repeat, "central-load": central_load, "central-show": central_show, "delete-traces": delete_traces}
     code = commands[args.command](store, args, out, now, shelves)
     if args.command == "knowledge-sync" and args.then_suite and not args.dry_run and code == 0:  # a new book can change an answer: ask the suite

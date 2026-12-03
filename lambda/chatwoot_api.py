@@ -37,6 +37,7 @@ import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
 import chatwoot_media as media
+import chatwoot_media_describe as mcaption
 import chatwoot_memory as memory
 import chatwoot_orchestrator as orchestrator
 import chatwoot_registry as registry
@@ -873,6 +874,47 @@ def suggest(event, deps, now):
     return {"result": {"rows": rows, "passages": len(chosen), "spent_micro": int(answer.get("cost_micro") or 0)}} if rows else {"error": "bad_answer"}
 
 
+def media_describe(event, deps, now):
+    """One short description drafted from a photo the owner just uploaded (started by the admin function and nobody else: Studio's opt-in "Describe with AI" toggle in the bulk-upload
+    table). One model call, using the version's or draft's own provider/model - whatever the business already has configured. Only Gemini can look at the photo for now (Bedrock's
+    Converse request does not carry an image through yet): a business on Bedrock gets a plain refusal rather than a caption written blind. The owner reviews and can edit the text
+    in Studio before anything is saved - nothing here writes the media list. The cost counts against the business's month like any other admin AI action. Returns
+    {"result": {"description", "spent_micro"}} or {"error": code}."""
+    pair, problem = owned_pair(event, deps)
+    if problem:
+        return problem
+    agent, tenant = pair
+    config, used = dry_target(event["agent_id"], tenant, event, deps)
+    if used is None:
+        return config
+    key = event.get("key")
+    prefix = f"{media.PREFIX}{event['tenant_id']}/{event['agent_id']}/"
+    if not isinstance(key, str) or not key.startswith(prefix):
+        return {"error": "bad_event"}
+    if not mcaption.describable(key):
+        return {"error": "not_an_image"}
+    chosen = config.get("provider") if config.get("provider") in engine.PROVIDERS else engine.DEFAULT_PROVIDER
+    if chosen == "bedrock":
+        return {"error": "bedrock_not_supported"}
+    if deps.files is None:
+        return {"error": "model_unavailable"}
+    usage = usage_key(event["tenant_id"], now)
+    if deps.store.usage(usage) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    data = deps.files.get(key, media.IMAGE_MAX_BYTES)
+    if data is None:
+        return {"error": "file_not_found"}
+    try:
+        answer = deps.runtime.llm(mcaption.messages(data, media.extension(key), engine.LANGUAGES[config["language"]]), mcaption.MAX_TOKENS,
+                                   **{k: config[k] for k in ("provider", "model") if config.get(k)})
+    except Exception as error:
+        log("media_describe_failed", error=type(error).__name__)
+        return {"error": "model_unavailable"}
+    spend(deps, usage, {"cost_micro": answer.get("cost_micro")}, now)
+    text = mcaption.parse(answer.get("text"), media.DESCRIPTION_CHARS)
+    return {"result": {"description": text, "spent_micro": int(answer.get("cost_micro") or 0)}} if text else {"error": "bad_answer"}
+
+
 def consistency_check(event, deps, now):
     """Look for places of a version that disagree (started by the admin function and nobody else): the instructions, the fixed texts, the inbox notes and the media descriptions against the
     corrections a client taught and against each other. One model call; nothing is stored or changed (the owner reviews each suggested change in Studio); the cost counts against the business's
@@ -1374,6 +1416,8 @@ def worker(event, context=None, now=None, deps=None):
         return route_run(event, deps, now)
     if event.get("kind") == "consistency":  # from the admin function: the places of a version that disagree, for the owner to review
         return consistency_check(event, deps, now)
+    if event.get("kind") == "media_describe":  # from the admin function: a description drafted from the photo itself, for the owner to review
+        return media_describe(event, deps, now)
     if event.get("kind") == "suggest":  # from the admin function: test rows written from the agent's books for the owner to review
         return suggest(event, deps, now)
     if event.get("kind") == "repeat":  # from the admin function: a repeatability check, asynchronous

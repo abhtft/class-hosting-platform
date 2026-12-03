@@ -76,13 +76,23 @@ def shelf_summary(meta):
     """What the index keeps of one shelf, from its meta.json."""
     docs = [{"id": d["id"], "name": d.get("source") or d.get("title") or d["id"], "title": d.get("title") or d["id"], "type": d.get("type"), "pages": d.get("pages"), "passages": d.get("passages"), "added": d.get("added")}
             for d in meta.get("docs", []) if isinstance(d, dict) and d.get("id")]
-    return {"title": meta.get("title") or "", "passages": int(meta.get("passages") or 0), "docs": docs, "updated": int(meta.get("updated") or 0)}
+    summary = {"title": meta.get("title") or "", "passages": int(meta.get("passages") or 0), "docs": docs, "updated": int(meta.get("updated") or 0), "embedding": meta.get("embedding")}
+    migration = meta.get("migration")
+    if migration:
+        summary["migration"] = {"target": migration["target"], "docs_total": migration["docs_total"], "docs_done": len(migration["docs_done"]),
+                                 "status": migration["status"], "cost_micro": migration["cost_micro"], "error": migration.get("error")}
+    return summary
 
 
 def view(item, now):
-    """What Studio gets: {"shelves": [{"name", "title", "passages", "books": [...]}], "pending": [{"id", "shelf", "name", "status", "error"?}], "limits": {...}} (nothing but names and numbers)."""
+    """What Studio gets: {"shelves": [{"name", "title", "passages", "books": [...], "embedding", "migration"?}], "pending": [...], "limits": {...}} (nothing but names and numbers)."""
     item = item or {}
-    shelves = [{"name": name, "title": s.get("title", ""), "passages": s.get("passages", 0), "books": s.get("docs", [])} for name, s in sorted((item.get("shelves") or {}).items())]
+    shelves = []
+    for name, s in sorted((item.get("shelves") or {}).items()):
+        shelf = {"name": name, "title": s.get("title", ""), "passages": s.get("passages", 0), "books": s.get("docs", []), "embedding": s.get("embedding")}
+        if s.get("migration"):
+            shelf["migration"] = s["migration"]
+        shelves.append(shelf)
     pending = [{"id": bid, **{k: p[k] for k in ("shelf", "name", "status", "error", "size", "at") if k in p}} for bid, p in sorted(live_pending(item.get("pending") or {}, now).items(), key=lambda kv: kv[1].get("at", 0))]
     return {"shelves": shelves, "pending": pending, "limits": {"max_books": MAX_BOOKS, "max_shelves": MAX_SHELVES, "max_file_mb": max_file_mb(), "types": ["pdf", "txt", "md", "html"]}}
 
@@ -305,6 +315,77 @@ def rebuild_search(event, deps, now):
     return {"status": "done" if not failed else "partial", "shelves": done, "failed": failed}
 
 
+def migrate_target(body):
+    """The body of a migrate request: {"model", "dims", "task_types"?}. Shape only: whether the model is priced and dims is in range is
+    checked deeper, by knowledge_store.start_migration (so there is one place that knows what settings are valid)."""
+    if not isinstance(body, dict) or set(body) - {"model", "dims", "task_types"}:
+        raise Invalid('Send {"model": "...", "dims": 768} and, optionally, "task_types": true or false.')
+    model, dims, task_types = body.get("model"), body.get("dims"), body.get("task_types", False)
+    if not isinstance(model, str) or not model or len(model) > 80:
+        raise Invalid("model is required.")
+    if not isinstance(dims, int) or isinstance(dims, bool):
+        raise Invalid("dims is required and must be a whole number.")
+    if not isinstance(task_types, bool):
+        raise Invalid("task_types must be true or false.")
+    return model, dims, task_types
+
+
+def migrate_estimate(event, deps, now):
+    """What re-embedding this shelf with new settings would cost: the tokens already on it, counted from the stored passages. No
+    embedding call is made and nothing is written."""
+    import embeddings as em
+    import knowledge_core as kc
+    import knowledge_store as ks
+    tenant_id, shelf = event.get("tenant_id"), clean_shelf(event.get("shelf"))
+    model, dims, task_types = migrate_target(event.get("target") or {})
+    try:
+        em.check_settings(model, dims)
+    except em.EmbeddingError as error:
+        return {"error": "bad_settings", "message": str(error)}
+    base = ks.base_of("tenant", tenant_id, shelf)
+    meta = deps.shelves.meta(base)
+    if not meta:
+        return {"error": "no_collection", "message": "That shelf does not exist."}
+    tokens = 0
+    for doc in meta.get("docs", []):
+        raw = deps.shelves.bucket.get(f"{base}/docs/{doc['id']}/passages.json.gz")
+        if raw is None:
+            continue  # removed between listing and reading: counted as 0, the next estimate will see the current state
+        tokens += sum(kc.estimate_tokens(kc.embed_text(p)) for p in ks._ungz(raw))
+    return {"tokens": tokens, "cost_micro": em.cost_micro(model, tokens), "docs": len(meta.get("docs", [])), "task_types": task_types}
+
+
+def migrate_start(event, deps, now):
+    """Starts moving this shelf to new embedding settings. Nothing it is searched with changes yet: migrate_step (the background
+    driver) and finish_migration do the actual work and the atomic swap."""
+    import knowledge_store as ks
+    tenant_id, shelf = event.get("tenant_id"), clean_shelf(event.get("shelf"))
+    model, dims, task_types = migrate_target(event.get("target") or {})
+    base = ks.base_of("tenant", tenant_id, shelf)
+    try:
+        deps.shelves.start_migration(base, model, dims, task_types)
+    except ks.StoreError as error:
+        return {"error": error.code, "message": str(error)}
+    refresh_shelf(deps, tenant_id, shelf, now)
+    log("migration_started", tenant=tenant_id, shelf=shelf, model=model, dims=dims)
+    return {"status": "started"}
+
+
+def migrate_cancel(event, deps, now):
+    """Cancels a migration that has not yet reached its atomic swap. Once it has (status "promoting"), this is refused: the new
+    settings are already live, and the owner should let finish_migration complete the clean-up instead."""
+    import knowledge_store as ks
+    tenant_id, shelf = event.get("tenant_id"), clean_shelf(event.get("shelf"))
+    base = ks.base_of("tenant", tenant_id, shelf)
+    try:
+        deps.shelves.cancel_migration(base)
+    except ks.StoreError as error:
+        return {"error": error.code, "message": str(error)}
+    refresh_shelf(deps, tenant_id, shelf, now)
+    log("migration_cancelled", tenant=tenant_id, shelf=shelf)
+    return {"status": "cancelled"}
+
+
 def passages(event, deps, now):
     """The first passages of one book (cut), to show the owner what the agent actually reads."""
     import knowledge_store as ks
@@ -318,7 +399,8 @@ def passages(event, deps, now):
     return {"total": len(items), "passages": [{"page": p.get("page"), "section": str(p.get("section") or "")[:80], "text": str(p.get("text") or "")[:700]} for p in items[:PREVIEW]]}
 
 
-KINDS = {"ingest": ingest, "delete_book": delete_book, "delete_shelf": delete_shelf, "reindex": reindex, "rebuild_search": rebuild_search, "passages": passages}
+KINDS = {"ingest": ingest, "delete_book": delete_book, "delete_shelf": delete_shelf, "reindex": reindex, "rebuild_search": rebuild_search, "passages": passages,
+         "migrate_estimate": migrate_estimate, "migrate_start": migrate_start, "migrate_cancel": migrate_cancel}
 
 
 def handler(event, context=None, now=None, deps=None):

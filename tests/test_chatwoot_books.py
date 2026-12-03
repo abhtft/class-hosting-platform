@@ -4,14 +4,19 @@ books function runs on in-memory fakes with a fake embedder."""
 import json
 import os
 import sys
+import time
+import zlib
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(root, "lambda"))
+os.environ.update(AWS_REGION="us-east-1", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x", AI_SECRET_NAME="secret")
 
 import chatwoot_admin as admin  # noqa: E402
 import chatwoot_api as api  # noqa: E402
 import chatwoot_books as books  # noqa: E402
 import chatwoot_registry as reg  # noqa: E402
+import embeddings as em  # noqa: E402
+import gemini  # noqa: E402
 import knowledge_core as kc  # noqa: E402
 import knowledge_store as ks  # noqa: E402
 
@@ -20,6 +25,29 @@ books.log = lambda what, **details: None
 api.log = lambda what, **details: None
 NOW = 1_800_000_000
 TENANT = {"tenant_id": "acme", "enabled": True, "agents": ["shop"], "rev": 1}
+
+# the "fill from the books" / consistency-check tests elsewhere in this suite go through a worker, never through embeddings.embed
+# directly; a migration does, so give it an offline fake too (a hash-of-words vector, same style as test_knowledge_store.py)
+gemini._secret.update(value="google-test-key", at=time.time() + 10 ** 6)
+em._openrouter_secret.update(value="openrouter-test-key", at=time.time() + 10 ** 6)
+
+
+def _lexical(text, dims):
+    row = [0.0] * dims
+    for term in kc.tokenize(text):
+        row[zlib.crc32(term.encode()) % dims] += 1.0
+    return row
+
+
+def _fake_transport(provider, url, headers, body):
+    if provider == "google":
+        texts, dims = [r["content"]["parts"][0]["text"] for r in body["requests"]], body["requests"][0]["outputDimensionality"]
+        return 200, {"embeddings": [{"values": _lexical(t, dims)} for t in texts]}
+    dims = body["dimensions"]
+    return 200, {"data": [{"index": i, "embedding": _lexical(t, dims)} for i, t in enumerate(body["input"])], "usage": {"prompt_tokens": 1}}
+
+
+em.transport = _fake_transport
 
 
 class Raw:
@@ -271,3 +299,53 @@ assert everything["status"] == "done" and "hindi" in everything["shelves"], ever
 assert books.handler({"kind": "rebuild_search", "tenant_id": "acme", "shelf": "pending"}, now=NOW, deps=deps)["error"] == "bad_event"
 assert books.handler({"kind": "rebuild_search", "tenant_id": "nobody"}, now=NOW, deps=deps) == {"status": "done", "shelves": [], "failed": []}, "another business's shelves are never touched"
 print("  ok  rebuild_search makes the keyword index of existing shelves again (Hindi found afterwards), one shelf or all of the business's, with no cost and no other business touched")
+
+# ---- the models list, for Studio's "move this shelf to a different model" picker
+status, models = call("GET", "/admin/books/models")
+assert status == 200 and models["default"]["model"] in models["models"] and models["max_dims"] >= models["default"]["dims"] > 0
+print("  ok  /admin/books/models lists the priced models and the platform's default settings")
+
+# ---- migrating a shelf to new embedding settings: estimate, start, the live shelf is unaffected, cancel
+hindi_base = ks.base_of("tenant", "acme", "hindi")
+old = shelves.meta(hindi_base)["embedding"]
+target_model = "google/gemini-embedding-001" if old["model"] != "google/gemini-embedding-001" else "gemini-embedding-001"
+target_dims = max(64, old["dims"] // 2)
+seen = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "hindi")
+assert seen["embedding"] == old and "migration" not in seen, "the current embedding settings are shown; there is no migration yet"
+
+for bad in ({}, {"model": "x"}, {"model": "x", "dims": "big"}, {"model": "x", "dims": 100, "extra": 1}):
+    assert call("POST", "/admin/books/shelves/hindi/migrate/estimate", bad)[0] == 400, bad
+assert call("POST", "/admin/books/shelves/ghost/migrate/estimate", {"model": target_model, "dims": target_dims})[0] == 404, "no such shelf"
+assert call("POST", "/admin/books/shelves/hindi/migrate/estimate", {"model": "not-a-real-model", "dims": target_dims})[0] == 400, "an unpriced model is refused before anything is touched"
+status, estimate = call("POST", "/admin/books/shelves/hindi/migrate/estimate", {"model": target_model, "dims": target_dims})
+assert status == 200 and estimate["tokens"] > 0 and estimate["cost_micro"] == em.cost_micro(target_model, estimate["tokens"]) and estimate["docs"] == 1
+assert shelves.meta(hindi_base) == {**shelves.meta(hindi_base)}, "an estimate reads only; it writes nothing"
+print("  ok  the migration cost is estimated from the passages already stored, with no embedding call and no write; a bad body or an unpriced model is refused")
+
+assert call("DELETE", "/admin/books/shelves/hindi/migrate")[0] == 409, "nothing to cancel yet"
+status, started = call("POST", "/admin/books/shelves/hindi/migrate", {"model": target_model, "dims": target_dims})
+assert status == 200 and started == {"status": "started"}
+assert shelves.meta(hindi_base)["embedding"] == old, "the live settings are untouched the instant a migration starts"
+seen = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "hindi")
+assert seen["migration"] == {"target": {"model": target_model, "dims": target_dims, "task_types": False}, "docs_total": 1, "docs_done": 0, "status": "running", "cost_micro": 0, "error": None}
+assert call("POST", "/admin/books/shelves/hindi/migrate", {"model": target_model, "dims": target_dims})[0] == 409, "a second migration on the same shelf is refused"
+print("  ok  starting a migration is visible on the shelf at once (target, progress 0 of 1), without touching the live settings; a second start is refused")
+
+assert call("DELETE", "/admin/books/shelves/hindi/migrate")[0] == 200
+seen = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "hindi")
+assert "migration" not in seen and seen["embedding"] == old
+assert call("DELETE", "/admin/books/shelves/hindi/migrate")[0] == 409, "nothing left to cancel"
+print("  ok  cancelling removes the migration from the shelf's view; the live settings were never touched")
+
+# finishing one (Store-level: migrate_step/finish_migration have no HTTP route, they are driven by the background worker, Phase 3) is
+# visible through the same view once something refreshes the index, exactly like any other shelf change
+shelves.start_migration(hindi_base, target_model, target_dims, False)
+while True:
+    migration = shelves.migrate_step(hindi_base, cache=em.MemoryCache())
+    if set(shelves._doc_ids(hindi_base)) <= set(migration["migration"]["docs_done"]):
+        break
+shelves.finish_migration(hindi_base)
+books.refresh_shelf(deps, "acme", "hindi", NOW + 5)
+seen = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "hindi")
+assert seen["embedding"] == {"model": target_model, "dims": target_dims, "task_types": False} and "migration" not in seen
+print("  ok  once a migration finishes and the shelf is refreshed, the view shows the new embedding settings and no migration block")

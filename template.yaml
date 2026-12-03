@@ -1548,6 +1548,7 @@ Resources:
           CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction
           CHATWOOT_BOOKS_FUNCTION: !Ref ChatwootBooksFunction
           CHATWOOT_PROVIDER: !Ref ChatwootProvider
+          ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']
       Policies:
         - Statement:
             - Effect: Allow # the registry only (tenant#..., agent#...): single items, never a scan or a query, never a message item
@@ -1555,7 +1556,19 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*']
+            - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
+              - UseChatwootAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+            - Effect: Allow # Studio's spending view: read what a business has spent this month (the usage#... counter the bot writes); read only
+              Action: dynamodb:GetItem
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['usage#*']
             - Effect: Allow # read the platform's central safety suite (suitecentral#...): every business may read it, no business can change it (only the teacher's command writes it)
               Action: dynamodb:GetItem
               Resource: !GetAtt ChatwootTable.Arn
