@@ -506,7 +506,7 @@ sequenceDiagram
 - **Preconditions:** the teacher turned **Backend on**, the token is active (`403 Owner not enabled for you. Please contact site owner.` otherwise).
 - **Package rules:** zip at most 5 MB, 50 MB unzipped, 500 files; exactly one entry file at the top: `index.mjs` or `index.js` (Node 22, handler `index.handler`) or `app.py` (Python 3.12, handler `app.handler`); no `.env*` file, no symlink, no unsafe path; a runtime switch requires removing the backend first.
 - **Function:** name `sd-<slug>`, role `StudentSandboxRole` (may only write its own logs, bounded by `StudentSandboxBoundary`), 3,008 MB, **27 s** (the same while AI is on), log group with **7-day** retention, tags `managed-by` and `slug`. Never deleted automatically.
-- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 20 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `AI_MODEL` are reserved.
+- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 50 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `AI_MODEL` are reserved.
 - **Logs:** `GET /api/student/backend/logs` returns up to 50 lines of the last hour from the function's log group.
 - **Removal:** `DELETE /api/student/backend` deletes the function and its log group and keeps the teacher's settings.
 - **Teacher switch** `POST /api/admin/tokens/{id}/backend {enabled?, runs_limit?, runs_period?}`: OFF makes the gateway answer `503 backend_off` within about 10 seconds and, as a second safeguard, sets the function's reserved concurrency to 0 (best effort); the first time ON sets the allowance to 5,000 per month.
@@ -1144,7 +1144,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
 ```json spec-facts
 {
   "frontend": { "maxZipMB": 50, "maxUnzippedMB": 200, "maxFiles": 2000 },
-  "backend": { "maxZipMB": 50, "maxUnzippedMB": 250, "maxFiles": 500, "memoryMB": 3008, "timeoutSeconds": 27, "logRetentionDays": 7, "maxEnvVars": 20, "maxEnvBytes": 4096 },
+  "backend": { "maxZipMB": 50, "maxUnzippedMB": 250, "maxFiles": 500, "memoryMB": 3008, "timeoutSeconds": 27, "logRetentionDays": 7, "maxEnvVars": 50, "maxEnvBytes": 4096 },
   "gateway": { "maxBodyBytes": 1048576, "maxResponseBytes": 1048576, "perIpPerMinute": 120, "inflightGlobal": 3, "inflightPerStudent": 2, "leakSeconds": 60 },
   "sessions": { "teacherHours": 8, "studentHours": 12, "maxFailedLogins": 5, "lockoutMinutes": 15 },
   "tokens": { "maxDays": 365, "graceDays": 3, "warnDays": 3 },
