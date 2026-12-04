@@ -52,3 +52,9 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - A sign-in with `mdp_...` makes a student session `<site id>.<cred id>`; every request checks the `cred#` item, the account and the membership.
 - Web: `web/google.js` draws the home after Google sign-in (one card per project: Open, the token, New token; requests closed at the bottom). **Open** stores a student session and reloads into the token page (`web/student.js`), where **My projects** or a refused session returns to the home. The teacher's side is `web/people.js` inside `web/teacher.js`.
 
+## Student settings table and requests (My settings)
+- `lambda/student_limits.py` builds the read-only table (`rows`) from the same token-item fields the feature modules read (`backends`, `jobs`, `ai`, `storage`, `knowledge`, `traces`, `domains`), so the table cannot disagree with them. Ranges come from the registry (`platform_settings`), never from a number in this file.
+- A student's request is kept on the token item as `limit_requests`. Approval calls the feature's own save function (`_setter`), not a copy of it.
+- Web: `web/limits.js` draws the **My settings** card and the table (`renderLimits`, `shown`). `web/student.js` mounts it; `web/teacher.js` lists the waiting requests in the **Requests** tab and approves or declines them.
+- Privacy: rows hold numbers, switches, dates and the student's own requests only. Keys, file names and stored content never enter the rows.
+

@@ -4,6 +4,7 @@ import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
+import { shown } from './limits.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -13,6 +14,7 @@ const mb = (bytes) => (bytes === 0 ? '0 MB' : bytes < MB / 10 ? `${Math.max(Math
 
 let tokens = [];
 let requests = [];
+let limitRequests = []; // students' requests to change a setting (student_limits.py), listed in the requests tab too
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let tab = 'students';
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
@@ -53,7 +55,7 @@ async function loadOverview() {
 async function load() {
   $('error').textContent = '';
   try {
-    [{ tokens }, { requests }] = await Promise.all([call('/api/admin/tokens'), call('/api/admin/requests'), googleTab.count()]);
+    [{ tokens }, { requests, limit_requests: limitRequests }] = await Promise.all([call('/api/admin/tokens'), call('/api/admin/requests'), googleTab.count()]);
     if (tab === 'storage' || (openId && tokens.find((t) => t.id === openId)?.storage?.enabled)) await loadOverview();
   } catch (e) {
     $('error').textContent = e.message;
@@ -92,7 +94,7 @@ function switchControl(title, on, disabled, onToggle) {
 
 // ---------- main page ----------
 function render() {
-  const pending = requests.length;
+  const pending = requests.length + limitRequests.length;
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
   $('google-badge').textContent = googleTab.openRequests();
@@ -106,7 +108,8 @@ function render() {
     rows = [newProjectCard(), ...shown.map(projectCard)];
     if (!shown.length) rows.push(h('div', { class: 'empty', style: 'grid-column:1/-1' }, tokens.length ? 'No project matches your search.' : 'No projects yet. Click “New project” to create one.'));
   } else if (tab === 'requests') {
-    rows = requests.length ? requests.map(requestRow) : [h('div', { class: 'empty' }, 'No pending requests.')];
+    const waiting = [...requests.map(requestRow), ...limitRequests.map(limitRow)];
+    rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
   } else if (tab === 'usage') {
     rows = usageTab();
   } else if (tab === 'library') {
@@ -135,7 +138,7 @@ function stats() {
   return [
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
-    tile('Requests', requests.length, requests.length ? 'waiting for you' : 'all clear'),
+    tile('Requests', requests.length + limitRequests.length, requests.length + limitRequests.length ? 'waiting for you' : 'all clear'),
     tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
 }
@@ -1078,6 +1081,39 @@ async function deny(t) {
   if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Denied');
 }
 
+// ---------- a student's request to change one setting (student_limits.py) ----------
+function limitRow(w) {
+  const r = w.request;
+  const change = w.kind === 'switch'
+    ? `Switch on (now off)`
+    : `${shown({ kind: w.kind, value: w.current, unit: w.unit })} → asked ${shown({ kind: w.kind, value: r.value, unit: w.unit })}`;
+  return h('div', { class: 'request' },
+    avatar(w),
+    h('div', { class: 'student-main' }, h('span', { class: 'title' }, w.student_name || w.slug),
+      h('span', { class: 'small muted' }, `${w.slug} · ${w.label} · asked ${date(r.created_at)}`),
+      r.note ? h('span', { class: 'quote' }, `“${r.note}”`) : null),
+    h('div', { class: 'student-state' }, h('span', { class: 'small' }, change)),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small primary', onclick: () => approveLimit(w) }, 'Approve…'),
+      h('button', { class: 'small danger', onclick: () => denyLimit(w) }, 'Decline')));
+}
+
+async function approveLimit(w) {
+  const range = (value) => shown({ kind: w.kind, value, unit: w.unit });
+  const fields = w.kind === 'switch' ? [] : [{ name: 'value', label: `Value (from ${range(w.minimum)} to ${range(w.maximum)})`, type: 'number',
+    min: w.minimum, max: w.maximum, step: w.integer ? '1' : '0.01', value: w.request.value, required: true }];
+  const text = w.kind === 'switch' ? `This switches ${w.label} on. It may add cost, so check it first.` : 'The value you confirm is saved the same way as your own button for this setting. It may add cost.';
+  const r = await ask({ title: `Approve for ${w.slug}`, text, fields, confirm: 'Approve' });
+  if (!r) return;
+  const body = w.kind === 'switch' ? {} : { value: Number(r.value) };
+  act(`/api/admin/tokens/${w.token_id}/limit-requests/${w.request.id}/approve`, body, 'Request approved');
+}
+
+async function denyLimit(w) {
+  const r = await ask({ title: `Decline for ${w.slug}`, text: `${w.label}: nothing changes.`, fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  if (r) act(`/api/admin/tokens/${w.token_id}/limit-requests/${w.request.id}/deny`, { reason: r.reason }, 'Request declined');
+}
+
 async function newToken() {
   const options = [...DURATIONS, ['custom', 'Custom…']];
   const r = await ask({ title: 'New project', fields: [
@@ -1136,7 +1172,7 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('teacher', null); tokens = requests = []; overview = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
+$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = []; overview = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
 $('search').addEventListener('input', (e) => { query = e.target.value; render(); });

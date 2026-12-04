@@ -4,6 +4,7 @@ import { renderBackend, stopBackend } from './backend.js';
 import { renderGithub, stopGithub } from './github.js';
 import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
+import { renderLimits } from './limits.js';
 
 const $ = (id) => document.getElementById(id);
 let token = null; // the latest token view from the server
@@ -60,6 +61,7 @@ async function refresh() {
 function render() {
   $('title').textContent = token.student_name || token.slug;
   renderStatus();
+  renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
   renderDeploy();
   renderDomain();
   renderBackend($('backend'), token, { call, setToken: (next) => { token = next; render(); } });

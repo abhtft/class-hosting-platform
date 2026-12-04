@@ -357,6 +357,7 @@ def view(item, now, site_url):
         "storage": storage_view(item, now),
         "knowledge": knowledge_view(item, now),
         "traces": traces_view(item),
+        "settings": student_settings_view(item, now),
     }
 
 
@@ -378,6 +379,12 @@ def storage_view(item, now):
 def traces_view(item):
     import traces
     return traces.view_settings(item)
+
+
+def student_settings_view(item, now):
+    """The read-only table of the teacher's settings and the student's own requests (student_limits.py)."""
+    import student_limits
+    return student_limits.view(item, now)
 
 
 def knowledge_view(item, now):
@@ -490,6 +497,10 @@ def dispatch(method, path, body, event, now, site_url):
         return reply(routed[0], **routed[1])
     if (method, path) == ("POST", "/api/student/regen-request"):
         return regen_request(student_token(event, now), body, now, site_url)
+    if (method, path) == ("POST", "/api/student/limit-requests"):  # ask the teacher to change a setting; nothing changes until approved (student_limits.py)
+        import student_limits
+        item = student_limits.request(student_token(event, now), body, now)
+        return reply(200, token=view(item, now, site_url))
     if (method, path) == ("GET", "/api/student/me"):
         return reply(200, token=view(student_token(event, now), now, site_url))
     if path == "/api/student/backend" or path.startswith("/api/student/backend/"):
@@ -567,7 +578,9 @@ def dispatch(method, path, body, event, now, site_url):
         if (method, path) == ("GET", "/api/admin/requests"):
             pending = [i for i in db().list_prefix("tok#") if (i.get("regen") or {}).get("state") == "pending" and not i.get("revoked")]
             pending.sort(key=lambda i: i["regen"]["requested_at"])
-            return reply(200, requests=[view(i, now, site_url) for i in pending])
+            import student_limits
+            waiting = student_limits.teacher_pending(db().list_prefix("tok#"), now)  # setting requests (student_limits.py)
+            return reply(200, requests=[view(i, now, site_url) for i in pending], limit_requests=waiting)
         people = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/people(/remove)?", path)  # who is on a project (access.py)
         if people:
             import access
@@ -681,6 +694,12 @@ def dispatch(method, path, body, event, now, site_url):
         match = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(revoke|extend|offline|online|approve|deny)", path)
         if method == "POST" and match:
             return token_action(get_token(match.group(1)), match.group(2), body, now, site_url)
+        limit_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/limit-requests/([0-9a-f]{16})/(approve|deny)", path)
+        if method == "POST" and limit_answer:  # the teacher answers a setting request (student_limits.py)
+            import student_limits
+            answer = student_limits.approve if limit_answer.group(3) == "approve" else student_limits.deny
+            item = answer(get_token(limit_answer.group(1)), limit_answer.group(2), body, now)
+            return reply(200, token=view(item, now, site_url))
     return reply(404, error="Unknown route.")
 
 

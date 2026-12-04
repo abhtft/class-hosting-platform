@@ -46,7 +46,13 @@ Archives the site now (moved to `archive/<slug>/`). → `200 { "token": <view> }
 Restores an archived site from `archive/<slug>/` and leaves the expiry unchanged. → `200 { "token": <view> }`. `409` if the token is revoked, the site is already online, or the token has expired (extend it instead).
 
 ### `GET /api/admin/requests`
-Pending regeneration requests, oldest first → `200 { "requests": [ <view>, ... ] }`.
+Pending regeneration requests, oldest first → `200 { "requests": [ <view>, ... ], "limit_requests": [ ... ] }`. Each `limit_requests` entry is `{ token_id, slug, student_name, request: {id, setting, value, note, created_at}, label, kind, unit, integer, current, minimum, maximum }`, oldest first.
+
+### `POST /api/admin/tokens/{id}/limit-requests/{request}/approve`
+Body `{ "value": <number>? }` (for a switch, no value). Applies the requested value (or the one the teacher typed) through the setting's own save function, then marks the request `approved`. → `200 { "token": <view> }`. `404` no such request; `409` already answered or the project is revoked; the setting's own error otherwise (for example `503` when the connector is not set up). A request that fails stays pending.
+
+### `POST /api/admin/tokens/{id}/limit-requests/{request}/deny`
+Body `{ "reason": "..." }` (optional, ≤ 300). Marks the request `declined`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
 
 ### `POST /api/admin/tokens/{id}/approve`
 Body `{ "days": 1..365 }`: new duration counted from now; restores an archived site. → `200 { "token": <view> }`. `409` if nothing is pending.
@@ -118,6 +124,11 @@ Body `{ "token": "mds_…" }` → `200 { "session": "...", "token": <view> }`. A
 
 ### `POST /api/student/regen-request`
 Body `{ "note": "..." }` (optional, ≤ 300). Allowed in the last 3 days before expiry and after it. → `200 { "token": <view> }`. `403` too early; `409` a request is already pending.
+
+### `POST /api/student/limit-requests`
+Ask the teacher to change one setting shown in `token.settings.rows` (see `lambda/student_limits.py`). Body `{ "setting": "<key>", "value": <number>, "note": "..." }`; for a switch (`feature.*`) only `setting` and `note`, the value is always "on". Nothing changes until the teacher approves. → `200 { "token": <view> }`. `400` the setting cannot be requested, the value is outside the registry range, not a number, the same as now, or the note is over 300 characters; `409` a request for this setting is already waiting, or the project is revoked.
+
+The token view now has a `settings` block: `rows` (each with `key`, `group`, `label`, `kind` (`switch`, `number`, `info`, `date`), `value`, `minimum`, `maximum`, `requestable`, `pending`) and `requests` (the student's own requests with `state` `pending`, `approved` or `declined`, and the teacher's `reason`). It never holds a key, a secret, a file name or stored content.
 
 ### Publishing the frontend
 

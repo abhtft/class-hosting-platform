@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-04: Students see the teacher's settings and ask for changes; they never change them
+- **Decision.** The student page shows a read-only table of the settings the teacher set for the project. A row can be asked for (a higher number, or a feature switched on); the request waits on the token item until the teacher approves or declines it. Approval calls the feature's own save function (`set_backend`, `set_ai`, `set_storage`, `set_knowledge`, `set_settings` for traces, `set_access` for the domain), so range checks and side effects are the same as the teacher's buttons. Only the teacher's own values are listed, not platform-wide limits.
+- **Why.** The teacher stays the one who decides about cost and capacity, and a student sees what they have and how to ask, without a second place where the numbers live (`lambda/student_limits.py` builds the rows from the same item fields the features read).
+- **Cost/limits.** No caps on how many requests a student may send (owner's choice); one waiting request per setting, so a repeat is refused, not stacked. Requests and answers are kept for `identity.requestTtlDays`. Values are stored as whole numbers (AI spend in micro-dollars) because DynamoDB does not take floats. Approval may raise cost; the teacher sees the range before approving. Still to come with the teacher preview (`docs/notes/TEACHER-STUDENT-VIEW-PLAN.md`): hide the Request button there.
+
 ## 2026-12-04: The pages lead with the token; pairing leaves the student page (phase 2: web)
 - **Decision.** The student home is the project cards, each with Open and the member's token. Pair a computer, Your computers and Link a token are no longer on the page; the pairing routes stay until phase 4. **Copy invite message** gives the teacher the address and the steps, never a token.
 - **Why.** One way to explain: sign in with Google, copy the token, paste it into `npm run login`.

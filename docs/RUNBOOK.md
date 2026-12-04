@@ -127,3 +127,13 @@ Set up: create each department agent with type `department` (no inbox), publish 
 - Run it on an agent: `python tools/chatwoot_ctl.py --table <...> --worker <...> suite-run shop --tenant poc --central --wait` (add `--version N` or `--config file.json`; `--all-live --central` runs it on every live agent).
 - A failed `must` case is a real problem: read the answer in the run record, fix the instructions or the books (or, if the case is wrong for this business, tell the teacher), and run again. A flaky pass means the model answered differently on a retry.
 - Every real wrong answer found in the live conversations becomes a new case in the file (and a new version number).
+
+## Student setting requests (My settings)
+
+- Test without AWS: `python tests/test_student_limits.py`. Local page: `python tests/dev_server.py 8777`, sign in with a demo token, press **View settings**.
+- The student's request is a `limit_requests` entry on the token item (`tok#...`), with `state` `pending`, `approved` or `declined`. The teacher sees it in **Requests** (`GET /api/admin/requests`, field `limit_requests`).
+- "The request does not show" for the teacher: it is older than `identity.requestTtlDays`, the project is revoked, or the entry was already answered. Check the item in the table.
+- "I cannot ask for this": the row says `requestable: false`. A switch that is on cannot be asked to go off; the teacher does that. Use the table's `value` and `maximum` to see what the server will accept.
+- Approve answers `400`, `409` or `503` with the same message the teacher's own button for that setting would show (for example the connector is not set up). The request stays pending in that case.
+- Logs: `{"student_limits": "requested"|"approved"|"declined", "token_id", "setting", "request_id"}`. The note text and any stored value are never logged.
+- A new setting that can be requested: add its registry key to `_setter` and to `rows()` in `lambda/student_limits.py`, add a test, and document it in `docs/API_REFERENCE.md`.
