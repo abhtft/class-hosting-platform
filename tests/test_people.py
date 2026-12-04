@@ -68,7 +68,7 @@ def computer(secret):
 status, made = call("POST", "/api/admin/tokens", {"days": 30, "student_name": "Robot Lab"}, admin)
 assert status == 201
 pid, universal = made["item"]["id"], made["token"]
-assert call("GET", f"/api/admin/tokens/{pid}/people", session=admin)[1] == {"members": [], "invites": [], "limit": access.PEOPLE_PER_PROJECT}
+assert call("GET", f"/api/admin/tokens/{pid}/people", session=admin)[1] == {"members": [], "invites": [], "limit": access.PEOPLE_PER_PROJECT, "signin": "request"}
 assert call("GET", f"/api/admin/tokens/{pid}/people")[0] == 401 and call("GET", f"/api/admin/tokens/{pid}/people", session=ann)[0] == 401, "teacher only"
 print("  ok  a project starts with nobody on it, and only the teacher may see or change who is on it")
 

@@ -111,7 +111,7 @@ export function createGoogleTab({ call, render }) {
 
   async function userAct(user, what) {
     if (what === 'erase') {
-      const a = await ask({ title: `Erase ${user.email}`, text: 'This removes the account, its requests and its paired computers. Its sites are not deleted: they are unlinked (sites made for the account are switched off). It cannot be undone.',
+      const a = await ask({ title: `Erase ${user.email}`, text: 'This removes the account, its requests and its tokens. Its sites are not deleted: they are unlinked (sites made for the account are switched off). It cannot be undone.',
         fields: [{ name: 'confirm', label: `Type the account id to confirm: ${user.sub}`, required: true, maxlength: 128 }], confirm: 'Erase', danger: true });
       if (a) await act(`/api/admin/identity/users/${encodeURIComponent(user.sub)}/erase`, { confirm: a.confirm.trim() }, 'Erased');
       return;
@@ -153,7 +153,7 @@ export function createGoogleTab({ call, render }) {
     const waiting = inbox.requests.filter((x) => x.state === 'pending');
     const done = inbox.requests.filter((x) => x.state !== 'pending');
     return [
-      h('p', { class: 'privacy small muted' }, 'Students can sign in with their Google account, see their sites, ask for a new site with the settings they expect, and ask to join a class project. You answer each request: accept, change it, or reject. Their e-mail address and name are stored on your platform only. A site made this way has no token to hand out: the student pairs each computer with a code (npm run login -- --google).'),
+      h('p', { class: 'privacy small muted' }, 'Students can sign in with their Google account, see their sites, ask for a new site with the settings they expect, and ask to join a class project. You answer each request: accept, change it, or reject. Their e-mail address and name are stored on your platform only. A person on a project copies their own token from their home page, or presses Open to upload there.'),
       h('div', { class: 'btns', style: 'padding:0 16px 12px' }, h('button', { class: 'primary small', onclick: editRules }, 'Who may sign in…'), busy ? h('span', { class: 'small muted' }, busy) : null),
       h('div', { class: 'student', style: 'display:block' }, h('div', { class: 'title' }, 'Right now'),
         h('div', { class: 'small' }, modeText), r.domains.length ? h('div', { class: 'small muted' }, `Domains: ${r.domains.join(', ')}`) : null,

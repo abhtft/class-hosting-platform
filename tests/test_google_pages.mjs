@@ -60,11 +60,17 @@ say('the project cards: filter, order, and waiting requests on top');
 
 for (const id of ['filter', 'sort', 'search', 'new-token']) assert.ok(teacher.includes(`id="${id}"`), `teacher.html needs #${id}`);
 assert.ok(read('web/teacher.js').includes("class: 'pcard new'"), 'the first teacher card makes a new project');
-assert.ok(read('web/google.js').includes("'＋ Request a new project'"), 'the first student card asks for a new project');
+const home = read('web/google.js');
+assert.ok(home.includes("'＋ Request a new project'"), 'a student can still ask for a new project');
+for (const part of ['/token`', '/token/new`', '/open`', "'Open'", "'Show'", "'Copy'", "'New token'"]) assert.ok(home.includes(part), `the project card needs ${part}`);
+for (const gone of ['Pair a computer', 'Your computers', 'Link a token', '/google/pair', '/google/devices']) assert.ok(!home.includes(gone), `the student home no longer has: ${gone}`);
+assert.ok(student.includes('id="my-projects"') && read('web/student.js').includes("$('my-projects')"), 'an opened project has a way back');
 assert.ok(read('web/index.html').includes('Log in as a student') && read('web/index.html').includes('Log in as a teacher'), 'the first page offers both roles');
-say('both homes start with the new-project card, and the first page offers the two roles');
+say('a project card gives Open and the token, the pairing parts are gone, and the first page offers the two roles');
 // the People section (web/people.js): what the teacher reads after adding addresses, and text only
-const { addedText } = await import('../web/people.js');
+const { addedText, inviteText } = await import('../web/people.js');
+const invite = inviteText('Robot Lab', 'https://deploy.example.edu/student.html');
+assert.ok(invite.includes('Robot Lab') && invite.includes('https://deploy.example.edu/student.html') && !/md[sp]_/.test(invite), 'the invite names the project and the address and holds no token');
 assert.equal(addedText({ added: ['a'], invited: ['b', 'c'], already: [], refused: [] }), '1 added · 2 invited (they join when they first sign in)');
 assert.equal(addedText({ added: [], invited: [], already: ['a'], refused: [{ email: 'x', reason: 'The project is full (5 people).' }] }), '1 already there · 1 not added: The project is full (5 people).');
 assert.equal(addedText({ added: [], invited: [], already: [], refused: [] }), 'Nothing to add');

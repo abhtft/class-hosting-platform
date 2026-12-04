@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-04: The pages lead with the token; pairing leaves the student page (phase 2: web)
+- **Decision.** The student home is the project cards, each with Open and the member's token. Pair a computer, Your computers and Link a token are no longer on the page; the pairing routes stay until phase 4. **Copy invite message** gives the teacher the address and the steps, never a token.
+- **Why.** One way to explain: sign in with Google, copy the token, paste it into `npm run login`.
+- **Cost.** `npm run login -- --google` cannot be finished from the page any more, although the kit still offers it until phase 4.
+
 ## 2026-12-03: A person copies their project token from the card (platform, phase 1: backend)
 - **Decision.** A signed-in member of a project can show, replace and use their own `mdp_` token from the project card, and open the upload page without pasting anything. The token is derived (`HMAC(signing secret, site, account, nonce)`); the table keeps its hash (`cred#`, `kind: card`) and which one is current (`card#`). It has no lifetime of its own. Plan: [notes/SIMPLE-PEOPLE-TOKEN-PLAN.md](notes/SIMPLE-PEOPLE-TOKEN-PLAN.md).
 - **Why.** The owner added a person by e-mail and that person saw no token and no way to upload without pairing a computer with a code. Pairing is to be removed (phase 4).

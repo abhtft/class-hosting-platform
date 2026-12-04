@@ -47,7 +47,10 @@ python tools/chatwoot_ctl.py --table <ChatwootTableName> --worker <ChatwootWorke
 ## A person's project token (card tokens)
 - Logs of the portal function, one JSON line per event with key `access`: `card_token_made`, `card_token_shown`, `card_token_replaced`, `project_opened`, `card_refused` (not a member), `card_token_unshowable` (the signing secret changed), `card_token_busy`. Each has `site_id` and `user_id` (the account id, not an address); no line holds a token.
 - "My token stopped working": the person was removed, pressed New token or Sign out everywhere, was turned off, Google sign-in was turned off, or the project is revoked. They sign in with Google and copy the current one.
-- Check locally: `python tests/test_people.py`.
+- What the person does: sign in with Google, on the project card press **Copy** (or **Open** to upload in the browser), then `npm run login` in the project folder and paste.
+- "I added them and they see nothing": the teacher's **People** section warns when Google sign-in is off; otherwise compare the address letter by letter with the one they signed in with (the home shows it).
+- `npm run login -- --google` asks for a code the page no longer takes (until the kit drops it in phase 4). Use the token.
+- Check locally: `python tests/test_people.py` and `node tests/test_google_pages.mjs`.
 
 ## Bedrock Knowledge Base trial (track B, step B0)
 

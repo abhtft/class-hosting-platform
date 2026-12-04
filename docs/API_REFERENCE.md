@@ -466,7 +466,7 @@ A personal token (paired computer or card) is used like any other: `POST /api/st
 
 | Route | Body | Does |
 |---|---|---|
-| `GET /api/admin/tokens/{id}/people` | | `{members: [{sub, email, name, status, owner, since}], invites: [address], limit}` |
+| `GET /api/admin/tokens/{id}/people` | | `{members: [{sub, email, name, status, owner, since}], invites: [address], limit, signin}` (`signin` is the Google sign-in mode; `token-only` means nobody added can sign in yet) |
 | `POST /api/admin/tokens/{id}/people` | `{emails: [..]}` (or one text with spaces or commas) | Put people on the project. `result` says per address: `added` (had signed in: member now, and let in), `invited` (becomes a member at the first sign-in with a verified address), `already`, `refused` (`{email, reason}`: turned off, or the project is full). Returns the list too. |
 | `POST /api/admin/tokens/{id}/people/remove` | `{sub}` or `{email}` | Take a person or a waiting invitation off. Their paired computers are deleted and their open sessions stop at the next request. Their other projects are not touched. |
 

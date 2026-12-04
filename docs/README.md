@@ -82,7 +82,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [PROJECT_SYNC.md](PROJECT_SYNC.md) | Project sync: source files on the platform (second computer, team projects) without GitHub accounts |
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages the AI can add; the safety rules; how a teacher adds one |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build: the teacher's one-time setup, the student's switch, what a visitor sees |
-| [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, pairing computers, the teacher's modes (2.11.0) |
+| [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status of sign in for student apps (built; remaining items in FUTURE) |
 | [INSTALLABLE_PLAN.md](INSTALLABLE_PLAN.md) | Design and status of installable sites (built; remaining items in FUTURE) |

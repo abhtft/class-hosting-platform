@@ -3,7 +3,7 @@ import { api, ApiError, ask, copyText, date, duration, expiryBar, h, lifeText, n
 import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
-import { addedText, peopleSection } from './people.js';
+import { addedText, inviteText, peopleSection } from './people.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -755,7 +755,7 @@ async function addPeople(t) {
 }
 
 async function removePerson(t, who, label) {
-  const r = await ask({ title: `Remove ${label}?`, text: 'Their computers stop working for this project at once. Their other projects are not affected.', confirm: 'Remove', danger: true });
+  const r = await ask({ title: `Remove ${label}?`, text: 'Their token for this project stops working at once. Their other projects are not affected.', confirm: 'Remove', danger: true });
   if (!r) return;
   try {
     peopleBy[t.id] = await call(`/api/admin/tokens/${t.id}/people/remove`, { method: 'POST', body: who });
@@ -844,16 +844,17 @@ function drawerContent(t) {
       h('button', { class: 'icon-button', onclick: closeDrawer, 'aria-label': 'Close' }, '×')),
     h('div', { class: 'drawer-status' }, statusPill(t), t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
     h('section', { class: 'feature on' },
-      h('h3', {}, 'Token'),
+      h('h3', {}, 'Project token'),
       expiryBar(t),
       h('dl', { class: 'facts' },
-        h('dt', {}, 'Token'), h('dd', {}, `…${t.hint}`),
+        h('dt', {}, 'Token'), h('dd', {}, t.kind === 'personal' ? 'none: each person has their own' : `…${t.hint} (yours to hand out)`),
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
         h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never')),
       live ? h('div', { class: 'btns' }, btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
-    peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label) }),
+    peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
+      onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),
     ...(features.length ? features : [h('p', { class: 'small muted', style: 'margin:0' }, 'No optional features are switched on for this platform yet. Switch them on in your terminal with:  plan --enable backend,ai,gemini,storage  and then  apply <id>  (see the teacher guide). Each one stays off for every student until you switch it on here.')]));
 }
@@ -1101,8 +1102,13 @@ async function newToken() {
   }
 }
 
+/** The address students open, next to this page. */
+function studentPortal() {
+  return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
+}
+
 function showCreated(token, item) {
-  const portal = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
+  const portal = studentPortal();
   const message = `Your deploy token: ${token}\nSign in at ${portal}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
   $('created').classList.remove('hidden');
   $('created').replaceChildren(

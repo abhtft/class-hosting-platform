@@ -16,10 +16,10 @@
       <div class="brand-mark" aria-hidden="true">SD</div>
       <div class="stack" style="gap:4px">
         <h1>Student sign in</h1>
-        <p class="muted" style="margin:0">Paste the access token your teacher gave you. It starts with <code>mds_</code>.</p>
+        <p class="muted" style="margin:0">Sign in with Google to find your projects, or paste a project token (<code>mds_</code> or <code>mdp_</code>).</p>
       </div>
       <form id="login-form" class="stack">
-        <label>Access token <input name="token" placeholder="mds_…" autocomplete="off" spellcheck="false" required></label>
+        <label>Access token <input name="token" placeholder="mds_… or mdp_…" autocomplete="off" spellcheck="false" required></label>
         <div id="login-error" class="error" role="alert"></div>
         <button class="primary big-button" type="submit">Sign in</button>
       </form>
@@ -43,7 +43,7 @@
           <h1 id="title">Your site</h1>
         </div>
       </div>
-      <div class="actions"><button id="logout" type="button">Sign out</button></div>
+      <div class="actions"><button id="my-projects" type="button" class="hidden">← My projects</button><button id="logout" type="button">Sign out</button></div>
     </header>
 
     <div class="stack page-stack">

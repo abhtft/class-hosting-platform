@@ -12,15 +12,24 @@ export function addedText(result) {
   return parts.join(' · ') || 'Nothing to add';
 }
 
+/** The message a teacher sends to the people they added (the platform sends no e-mail). It holds no token. */
+export function inviteText(title, portal) {
+  return `You have been added to the project "${title}".\nOpen ${portal} and choose "Sign in with Google", using the e-mail address I added.\nYour project and your own token are on your home page.`;
+}
+
 /** The section. `data` is null while it loads; `locked` is true for a revoked project (nobody can be added). */
-export function peopleSection({ data, locked, onAdd, onRemove }) {
+export function peopleSection({ data, locked, onAdd, onRemove, onSettings, onInvite }) {
   const body = [];
   if (!data) {
     body.push(h('p', { class: 'small muted', style: 'margin:0' }, 'Loading…'));
   } else {
     const count = data.members.length + data.invites.length;
+    if (data.signin === 'token-only') {
+      body.push(h('div', { class: 'notice warn' }, 'Sign in with Google is off, so nobody here can sign in yet. ',
+        h('button', { class: 'small', onclick: onSettings }, 'Google settings')));
+    }
     body.push(h('p', { class: 'small muted', style: 'margin:0' },
-      count ? `${data.members.length} on this project${data.invites.length ? `, ${data.invites.length} invited` : ''} (up to ${data.limit}).` : 'Nobody has been added yet. The old token still works for whoever has it.'));
+      count ? `${data.members.length} on this project${data.invites.length ? `, ${data.invites.length} invited` : ''} (up to ${data.limit}).` : 'Nobody has been added yet.'));
     for (const p of data.members) {
       body.push(h('div', { class: 'btns', style: 'align-items:center;justify-content:space-between' },
         h('span', { style: 'min-width:0' }, h('strong', {}, p.name || p.email || p.sub), ' ', h('span', { class: 'small muted' }, p.email),
@@ -34,8 +43,10 @@ export function peopleSection({ data, locked, onAdd, onRemove }) {
         h('button', { class: 'small', onclick: () => onRemove({ email }, email) }, 'Withdraw')));
     }
   }
-  body.push(h('div', { class: 'btns' }, h('button', { class: 'small primary', disabled: locked ? true : null, onclick: onAdd }, 'Add people…')));
+  const anyone = Boolean(data && data.members.length + data.invites.length);
+  body.push(h('div', { class: 'btns' }, h('button', { class: 'small primary', disabled: locked ? true : null, onclick: onAdd }, 'Add people…'),
+    anyone && !locked ? h('button', { class: 'small', onclick: onInvite }, 'Copy invite message') : null));
   return h('section', { class: 'feature on' }, h('h3', {}, 'People'),
-    h('div', { class: 'small muted' }, 'Each person signs in with Google and gets their own token for this project. Taking someone off stops their computers at once.'),
+    h('div', { class: 'small muted' }, 'Each person signs in with Google, finds this project on their home and copies their own token. Taking someone off stops their token at once.'),
     ...body);
 }

@@ -17,6 +17,13 @@ let deployMode = null; // what the deploy card currently shows, so a refresh doe
 function show(signedIn) {
   $('login').classList.toggle('hidden', signedIn);
   $('app').classList.toggle('hidden', !signedIn);
+  $('my-projects').classList.toggle('hidden', !session('user'));
+}
+
+/** Back to the Google home from a project that was opened there. */
+function leaveProject() {
+  session('student', null);
+  location.reload();
 }
 
 function signOut(message = '') {
@@ -34,7 +41,8 @@ async function call(path, options) {
   try {
     return await api(path, { role: 'student', ...options });
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) signOut(e.message);
+    if (e instanceof ApiError && e.status === 401 && session('user')) leaveProject(); // opened from the Google home: go back there
+    else if (e instanceof ApiError && e.status === 401) signOut(e.message);
     throw e;
   }
 }
@@ -368,7 +376,8 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => signOut();
+$('logout').onclick = () => { session('user', null); signOut(); };
+$('my-projects').onclick = leaveProject;
 setInterval(() => { if (session('student') && !busy && !document.hidden) refresh(); }, 60000);
 if (session('student')) { show(true); refresh(); } else show(false);
 initGoogle(Boolean(session('student'))); // the optional sign-in with Google (google.js); the token sign-in above is unchanged

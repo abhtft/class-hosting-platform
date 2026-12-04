@@ -50,4 +50,5 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - `lambda/identity.py` decides who may sign in with Google; `lambda/access.py` holds who is on a project (a project is a site) and every personal token.
 - Tokens table: `tok#` a site and the teacher's own token; `cred#` one personal token (hash only), either a paired computer or `kind: card`; `card#` which `cred#` is a person's card token for a site, with the nonce it is derived from.
 - A sign-in with `mdp_...` makes a student session `<site id>.<cred id>`; every request checks the `cred#` item, the account and the membership.
+- Web: `web/google.js` draws the home after Google sign-in (one card per project: Open, the token, New token; requests closed at the bottom). **Open** stores a student session and reloads into the token page (`web/student.js`), where **My projects** or a refused session returns to the home. The teacher's side is `web/people.js` inside `web/teacher.js`.
 

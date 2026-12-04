@@ -718,7 +718,8 @@ def people_view(site):
         user = db().get(identity.USER_PREFIX + sub) or {}
         people.append({"sub": sub, "email": user.get("email", ""), "name": user.get("name", ""), "status": user.get("status", "active"),
                        "owner": sub == site.get("owner_sub"), "since": (members.get(sub) or {}).get("at") or site.get("linked_at")})
-    return {"members": people, "invites": sorted(site.get("invites") or []), "limit": PEOPLE_PER_PROJECT}
+    return {"members": people, "invites": sorted(site.get("invites") or []), "limit": PEOPLE_PER_PROJECT,
+            "signin": identity.get_rules()["mode"]}  # the page warns when sign-in is off: added people could not get in
 
 
 def add_people(site, emails, now):

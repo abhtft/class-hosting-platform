@@ -1,12 +1,12 @@
 # Project homes and people on a project (version 2.11.0)
 
-The teacher and the student each have a **home** made of project cards. A project can have several **people**, put there by e-mail, and each person has their own computers and their own sign-in to it. This document is the final record of that feature. The sign-in itself (Google, requests, pairing) is in [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md); the routes are in [API_REFERENCE.md](API_REFERENCE.md).
+The teacher and the student each have a **home** made of project cards. A project can have several **people**, put there by e-mail, and each person has their own sign-in and their own token for it. This document is the final record of that feature. The sign-in itself (Google, requests) is in [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md); the routes are in [API_REFERENCE.md](API_REFERENCE.md).
 
 ## The idea in four lines
 
 - A **project is a site**: one web address, one backend, one AI budget, shared by its people.
 - A **student** is a person with a Google account. The teacher keeps the username and password login.
-- A person is put on a project by **e-mail**. They need no token from the teacher.
+- A person is put on a project by **e-mail**. The teacher hands out no token: they copy their own from the card.
 - Taking one person off stops **only that person**; the others and the teacher's own token are unaffected.
 
 ## The two homes
@@ -16,7 +16,7 @@ The teacher and the student each have a **home** made of project cards. A projec
 | First card | **New project** | **Request new project** |
 | Then | One card per project with status, expiry, last publish, features | The student's projects as cards; waiting and earlier requests below |
 | Tools | Search, filter (all, active, ending soon, expired, no activity, waiting), sort | The same cards, without teacher controls |
-| Detail | Click a card for the panel: **People**, **Features**, token controls | Click a card for its link, computers and the project's people count |
+| Detail | Click a card for the panel: **People**, **Features**, token controls | On the card itself: the link, the people count, **Open** (the upload page) and the person's token (**Show**, **Copy**, **New token**) |
 
 The card logic is in `web/cards.js` (filter, sort, activity) and is covered by `tests/test_google_pages.mjs`.
 
@@ -35,8 +35,8 @@ Rules:
 
 - The address is matched **exactly, in lower case**. Only a **verified** Google e-mail counts. There is no guessing about dots or plus signs, so a look-alike address does not match.
 - An invited address is let in **even if it is on no list** (in Invite mode you do not list it twice). The invitation is one record per address (`inv#…`) holding the projects it was invited to.
-- **Remove** takes a member off, deletes that person's paired computers for the project and revokes them on their next request. **Withdraw** removes a waiting invitation.
-- The limit is **50 people per project** (`identity.peoplePerProject`). Computers are limited **per person and project** (5), so one person's computers never use up another's.
+- **Remove** takes a member off: that person's token (and any paired computer) for the project stops on the next request. **Withdraw** removes a waiting invitation.
+- The limit is **50 people per project** (`identity.peoplePerProject`). Each person has one token per project; **New token** replaces it. While Google sign-in is off the **People** section says so, because nobody added could sign in. **Copy invite message** gives the portal address and the steps (no token).
 - When one member's account is turned off, the project keeps working for the others. When an account is erased it is taken off every project.
 - Only the teacher can see or change who is on a project (routes below). A project nobody was added to behaves as it always did.
 
@@ -54,7 +54,7 @@ Nothing is rewritten. A site made before this feature is a project with nobody a
 
 ## Where it lives
 
-`lambda/access.py` (members, invites, routes), `lambda/identity.py` (invitation at sign-in), `lambda/portal.py` (dispatch, `check_owner`), `web/cards.js`, `web/people.js`, `web/teacher.js`, `web/google.js`. Tests: `tests/test_people.py` (and the cards and People checks in `tests/test_google_pages.mjs`).
+`lambda/access.py` (members, invites, routes), `lambda/identity.py` (invitation at sign-in), `lambda/portal.py` (dispatch, `check_owner`), `web/cards.js`, `web/people.js`, `web/teacher.js`, `web/google.js`, `web/student.js`. Tests: `tests/test_people.py` (and the cards and People checks in `tests/test_google_pages.mjs`).
 
 ## How it was checked
 

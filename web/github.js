@@ -86,7 +86,7 @@ export function renderGithub(box, token) {
     const link = (href, text) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener noreferrer' }, text);
     fill(links, h('div', { class: 'actions', style: 'display:flex;gap:8px;flex-wrap:wrap' },
       link(l.secret, '1. Add the PORTAL_TOKEN secret'), link(l.actions, '2. Watch your deployments')),
-    h('p', { class: 'small muted', style: 'margin:0' }, 'On the first page: name ', h('code', {}, 'PORTAL_TOKEN'), ' and paste the token you signed in with. Never put the token in a file or in your code.'));
+    h('p', { class: 'small muted', style: 'margin:0' }, 'On the first page: name ', h('code', {}, 'PORTAL_TOKEN'), ' and paste your project token. Never put the token in a file or in your code.'));
   };
   input.addEventListener('input', showLinks);
   showLinks();
@@ -119,7 +119,7 @@ export function renderGithub(box, token) {
       h('div', { class: 'actions' },
         h('button', { class: 'primary small', onclick: () => copyText(command) }, 'Copy the command'), vscodeLink, copyAg),
       h('ol', {},
-        h('li', {}, 'Run the command in a terminal and paste your token when asked (you will see ', h('code', {}, 'mds_'), ' and stars).'),
+        h('li', {}, 'Run the command in a terminal and paste your token when asked (you will see its first 4 characters and stars).'),
         h('li', {}, 'Restart your editor, or press Refresh in its MCP list. (Antigravity without the command: ', h('em', {}, 'Manage MCP servers, View raw config'), ', paste the copied config, save.)'),
         h('li', {}, 'Open an ', h('strong', {}, 'empty folder'), ' and tell the AI: ', h('code', {}, 'set up my class project'), '. Then describe your app, and say ', h('code', {}, 'publish my site'), ' when you are happy.'))));
 
