@@ -441,6 +441,9 @@ Google ("user") session:
 
 | Route | Body | Does |
 |---|---|---|
+| `POST /api/student/google/sites/{id}/token` | | The caller's own token for a project they are on: `{token: "mdp_...", site}`. Made on first use; the same one each time. `member` only (403); a project they are not on answers 404; a revoked one 409. 409 "Press New token" if the platform's signing secret changed since it was made. |
+| `POST /api/student/google/sites/{id}/token/new` | | Replace it. The old token and its open sessions stop at once. |
+| `POST /api/student/google/sites/{id}/open` | | `{session, expires_at, token}`: a student session for that project (the upload page needs nothing pasted) |
 | `GET /api/student/google/home` | | `{user, level, sites, projects, requests, limits}`; `projects[].state` is `member`, `pending` or `none` (a member only) |
 | `POST /api/student/google/requests` | `{kind: new_site, days, slug?, note?, features?}` or `{kind: join_project, project, site?}` | Ask. Only known features and keys, plain values; limits per student and for the class. |
 | `POST /api/student/google/requests/{id}/withdraw` | | Withdraw a waiting request (the owner only) |
@@ -457,7 +460,7 @@ No session (a computer asking for a code):
 | `POST /api/student/pair/start` | `{hash, device?}` | `hash` is the SHA-256 of a token the computer made. Returns `{code, expires_at, minutes}`. Limited per network address per minute. |
 | `POST /api/student/pair/poll` | `{code, hash}` | `pending`, `approved`, `denied`, `expired` or `unknown` (the same answer for a wrong code and a wrong hash) |
 
-A personal token is used like any other: `POST /api/student/login {token: "mdp_..."}`. The session names the paired computer, so signing it out stops it at once.
+A personal token (paired computer or card) is used like any other: `POST /api/student/login {token: "mdp_..."}`. The session names that token, so ending it stops the session at once. A card token has no expiry of its own; a paired computer's ends after `identity.personalTokenDays`.
 
 ### People on a project (teacher session)
 

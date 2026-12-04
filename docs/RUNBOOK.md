@@ -44,6 +44,11 @@ python tools/chatwoot_ctl.py --table <ChatwootTableName> --worker <ChatwootWorke
 - A bad version: `set-live` an earlier version number (versions never change). Retire a version only when it is not live and not the last one.
 - A stuck message: the sweeper hands it to a person every 10 minutes.
 
+## A person's project token (card tokens)
+- Logs of the portal function, one JSON line per event with key `access`: `card_token_made`, `card_token_shown`, `card_token_replaced`, `project_opened`, `card_refused` (not a member), `card_token_unshowable` (the signing secret changed), `card_token_busy`. Each has `site_id` and `user_id` (the account id, not an address); no line holds a token.
+- "My token stopped working": the person was removed, pressed New token or Sign out everywhere, was turned off, Google sign-in was turned off, or the project is revoked. They sign in with Google and copy the current one.
+- Check locally: `python tests/test_people.py`.
+
 ## Bedrock Knowledge Base trial (track B, step B0)
 
 Off by default. Not used to answer customers: it exists to compare the books on S3 Vectors with the current search.

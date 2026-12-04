@@ -45,3 +45,9 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - Only the worker reads the bot token and the Google/Bedrock access; the receiver and the admin function cannot.
 - The admin function may only write registry, suite, teach and media-ledger items and sign upload forms for `chatwoot-media/`; the janitor may only delete there.
 - A customer's words are never stored or logged outside the short conversation memory.
+
+## Student platform: how a person signs in to a project
+- `lambda/identity.py` decides who may sign in with Google; `lambda/access.py` holds who is on a project (a project is a site) and every personal token.
+- Tokens table: `tok#` a site and the teacher's own token; `cred#` one personal token (hash only), either a paired computer or `kind: card`; `card#` which `cred#` is a person's card token for a site, with the nonce it is derived from.
+- A sign-in with `mdp_...` makes a student session `<site id>.<cred id>`; every request checks the `cred#` item, the account and the membership.
+

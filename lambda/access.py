@@ -9,17 +9,22 @@ Records in the one tokens table (all plain items; nothing here needs a new table
   req#<id>     one request: kind (new_site | join_project), requester (account id), state, requested, granted, notes.
                States: pending -> approving -> approved | rejected | withdrawn. A failed approval goes back to pending with the reason, and the
                site it had already made is kept (site_id), so asking again never makes a second site.
-  cred#<sha>   one paired computer: the SHA-256 of its personal token (the platform never sees the token), the site, the owner, when it expires.
+  cred#<sha>   one personal token that can sign in: its SHA-256, the site, the owner. Two kinds: a paired computer (the platform never sees the token;
+               it has expires_at) and, with kind "card", the token a person copies from their project card (no expiry of its own).
+  card#<sha>   which cred is a person's card token for a site (site + account), with the nonce the token is derived from. The token itself is not
+               stored: it is recomputed from the platform's signing secret, so the card can show it again. It is alive only while its cred exists.
   pair#<CODE>  a pairing in progress: the SHA-256 the computer chose, a label, and whether the student approved it. Short-lived.
   inv#<sha>    an e-mail invitation: the address (lower case) and the sites (projects) it was invited to. Applied at that address's first sign-in.
 
 A project is a site: one address, one backend, one AI budget. Several people can work on it. The site item holds `members` ({account id: {at, by}}),
-`invites` (addresses still waiting) and `owner_sub` (the account that asked for it, or linked its old token). Every member pairs their own computers
-and gets their own personal token, so signing one person out never touches the others. The teacher's own token for a site is unchanged.
+`invites` (addresses still waiting) and `owner_sub` (the account that asked for it, or linked its old token). Every member has their own personal
+tokens (on the card, or per paired computer), so signing one person out never touches the others. The teacher's own token for a site is unchanged.
 
 The grants use the teacher's own functions (backends, ai, storage, knowledge, traces, domains), so every limit the teacher has is the limit here.
 """
 import hashlib
+import hmac
+import json
 import re
 import secrets
 
@@ -45,6 +50,8 @@ INVITE = "inv#"
 
 REQ = "req#"
 CRED = "cred#"
+CARD = "card#"
+CARD_KIND = "card"  # the `kind` of a cred that is the token on a person's project card
 PAIR = "pair#"
 OPEN_STATES = ("pending", "approving")
 
@@ -414,7 +421,7 @@ def approve_pair(user, level, body, now):
         raise PortalError(400, "Say which of your sites this computer is for (site).")
     if portal.status_of(site, now) == "revoked" or site.get("revoked"):
         raise PortalError(409, "That site is revoked.")
-    live = [c for c in db().list_prefix(CRED) if c["site_id"] == site["id"] and c["owner"] == user["sub"] and c["expires_at"] > now]
+    live = [c for c in paired_computers(user["sub"]) if c["site_id"] == site["id"] and not expired(c, now)]
     if len(live) >= DEVICES_PER_SITE:
         raise PortalError(409, f"You already have {DEVICES_PER_SITE} computers paired with this project. Sign one out first.")
     cred = {"pk": CRED + item["hash"][:32], "hash": item["hash"], "cid": item["hash"][:32], "site_id": site["id"], "owner": user["sub"], "device": item["device"],
@@ -434,12 +441,21 @@ def deny_pair(body, now):
     return {"state": "denied"}
 
 
+def expired(cred, now):
+    """A paired computer has an end date; a card token has none (it ends with the membership or the project)."""
+    return cred.get("expires_at") is not None and now >= cred["expires_at"]
+
+
+def paired_computers(sub):
+    return [c for c in db().list_prefix(CRED) if c["owner"] == sub and c.get("kind") != CARD_KIND]
+
+
 def devices(user, now):
     sites = {s["id"]: s for s in member_sites(user["sub"])}
-    rows = [c for c in db().list_prefix(CRED) if c["owner"] == user["sub"]]
+    rows = paired_computers(user["sub"])
     rows.sort(key=lambda c: -c["created_at"])
     return [{"id": c["cid"], "device": c["device"], "site": sites[c["site_id"]]["slug"] if c["site_id"] in sites else "", "created_at": c["created_at"],
-             "expires_at": c["expires_at"], "last_used": c.get("last_used") or None, "expired": c["expires_at"] <= now} for c in rows]
+             "expires_at": c["expires_at"], "last_used": c.get("last_used") or None, "expired": expired(c, now)} for c in rows]
 
 
 def revoke_device(user, cid):
@@ -465,10 +481,10 @@ def credential_login(digest, now):
     if not cred or cred["hash"] != digest:
         return None
     site = db().get("tok#" + cred["site_id"])
-    if now >= cred["expires_at"]:
+    if expired(cred, now):
         raise PortalError(401, "This computer's sign-in has expired. Run  npm run login  to pair it again.")
     if not site or site.get("revoked") or not identity.owner_allowed(cred["owner"]) or not is_member(site, cred["owner"]):
-        raise PortalError(401, "This sign-in is no longer valid. Run  npm run login  to pair this computer again.")
+        raise PortalError(401, "This token no longer works. Sign in with Google to get your current one, or ask your teacher.")
     if now - cred.get("last_used", 0) > 3600:
         db().update(cred["pk"], {"last_used": now})
     return cred, site
@@ -477,15 +493,103 @@ def credential_login(digest, now):
 def credential_ok(cid, site_id, now):
     """Checked on every request of a session that came from a personal token: signing a computer out takes effect at once."""
     cred = db().get(CRED + cid) if re.fullmatch(r"[0-9a-f]{32}", str(cid)) else None
-    if not cred or cred["site_id"] != site_id or now >= cred["expires_at"] or not identity.owner_allowed(cred["owner"]):
+    if not cred or cred["site_id"] != site_id or expired(cred, now) or not identity.owner_allowed(cred["owner"]):
         return False
     site = db().get("tok#" + site_id)
     return bool(site and is_member(site, cred["owner"]))  # taking a person off the project ends their computers' sessions at the next request
 
 
+# ---------- the token on a person's project card ----------
+def log(what, **details):
+    """One structured line per event. Never pass a token, a nonce or an e-mail address."""
+    print(json.dumps({"access": what, **details}))
+
+
+def card_key(site_id, sub):
+    return CARD + sha256_hex(f"{site_id}|{sub}")[:32]
+
+
+def derive_card_token(site_id, sub, nonce):
+    """The same inputs always give the same token. The signing secret never leaves the platform, so neither the table nor the nonce gives it away."""
+    mac = hmac.new(portal.signing_key("member-token"), f"{site_id}|{sub}|{nonce}".encode(), hashlib.sha256).digest()
+    return PERSONAL_PREFIX + portal.b64(mac)
+
+
+def _issue_card(site_id, sub, previous, now):
+    """Make a new card token. `previous` is the card record being replaced (None for the first). Returns (card, cred), or None when another
+    request made one in the same moment; the caller then reads that one."""
+    nonce = secrets.token_hex(16)
+    digest = sha256_hex(derive_card_token(site_id, sub, nonce))
+    cid = digest[:32]
+    cred = {"pk": CRED + cid, "hash": digest, "cid": cid, "site_id": site_id, "owner": sub, "kind": CARD_KIND, "device": "Token on the card",
+            "created_at": now, "last_used": 0}
+    db().put(cred)  # before the card record, so whoever reads that record always finds its cred
+    card = {"pk": card_key(site_id, sub), "site_id": site_id, "owner": sub, "nonce": nonce, "cid": cid}
+    won = db().put(card, if_absent=True) if previous is None else db().replace_if(card, "cid", previous["cid"])
+    if not won:
+        db().delete(cred["pk"])
+        return None
+    return card, cred
+
+
+def card_credential(site_id, sub, now, replace=False, request_id=None):
+    """The live card token of one person on one site, as (card, cred); made on first use. `replace` ends the current one and makes another.
+    A card whose cred is gone (the person was removed, signed out everywhere, or erased) never comes back: a new token is made."""
+    for _ in range(3):
+        card = db().get(card_key(site_id, sub))
+        cred = db().get(CRED + card["cid"]) if card else None
+        if cred and not replace:
+            return card, cred
+        if cred:
+            db().delete(cred["pk"])  # first, so the old token is dead even if what follows fails
+        made = _issue_card(site_id, sub, card, now)
+        if made:
+            log("card_token_replaced" if card else "card_token_made", request_id=request_id, user_id=sub, site_id=site_id)
+            return made
+        replace = False  # another request just made the new one
+    log("card_token_busy", level="warning", request_id=request_id, user_id=sub, site_id=site_id)
+    raise PortalError(503, "Your token could not be made just now. Try again.")
+
+
+def card_secret(card, cred):
+    token = derive_card_token(card["site_id"], card["owner"], card["nonce"])
+    if sha256_hex(token) != cred["hash"]:  # the platform's signing secret changed since this token was made
+        log("card_token_unshowable", level="warning", user_id=card["owner"], site_id=card["site_id"])
+        raise PortalError(409, "This token can no longer be shown. Press New token.")
+    return token
+
+
+def _card_site(user, level, site_id, request_id):
+    if level != "member":
+        raise PortalError(403, "Your teacher has not given this account access yet.")
+    site = db().get("tok#" + site_id)
+    if not site or not is_member(site, user["sub"]):
+        log("card_refused", level="warning", request_id=request_id, user_id=user["sub"], site_id=site_id, reason="not_a_member")
+        raise PortalError(404, "No such project.")  # another project is not confirmed to exist
+    if site.get("revoked"):
+        raise PortalError(409, "This project is revoked.")
+    return site
+
+
+def card_route(user, level, site_id, action, now, site_url, request_id=None):
+    """action: "token" (show my token), "token/new" (replace it) or "open" (a session for the upload page, nothing to paste)."""
+    site = _card_site(user, level, site_id, request_id)
+    card, cred = card_credential(site_id, user["sub"], now, replace=action == "token/new", request_id=request_id)
+    if action == "open":
+        session = portal.sign_session("student", f"{site_id}.{cred['cid']}", portal.STUDENT_SESSION_SECONDS, now)
+        log("project_opened", request_id=request_id, user_id=user["sub"], site_id=site_id)
+        return 200, {"session": session, "expires_at": now + portal.STUDENT_SESSION_SECONDS, "token": portal.view(site, now, site_url)}
+    token = card_secret(card, cred)
+    log("card_token_shown", request_id=request_id, user_id=user["sub"], site_id=site_id)
+    return 200, {"token": token, "site": site["slug"]}
+
+
 # ---------- the routes ----------
-def student_route(method, path, body, user, level, now, site_url):
+def student_route(method, path, body, user, level, now, site_url, request_id=None):
     """Returns (status, data) or None. `user` and `level` come from a checked Google session."""
+    found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)
+    if found and method == "POST":
+        return card_route(user, level, found.group(1), found.group(2), now, site_url, request_id)
     if (method, path) == ("GET", "/api/student/google/home"):
         return 200, home(user, level, now, site_url)
     if (method, path) == ("POST", "/api/student/google/requests"):
@@ -547,6 +651,9 @@ def erase_identity(sub):
         if c["owner"] == sub:
             db().delete(c["pk"])
             counts["computers"] += 1
+    for card in db().list_prefix(CARD):
+        if card["owner"] == sub:
+            db().delete(card["pk"])
     for t in identity.tokens_of(sub):
         db().update(t["pk"], {"owner_sub": None, "revoked": True} if t.get("kind") == "personal" else {"owner_sub": None})
         counts["sites_unlinked"] += 1
@@ -703,6 +810,7 @@ def remove_person(site, body, now):
         for c in db().list_prefix(CRED):
             if c["owner"] == sub and c["site_id"] == site["id"]:
                 db().delete(c["pk"])
+        db().delete(card_key(site["id"], sub))
     else:
         db().update(site["pk"], {"invites": invites})
     return {"removed": removed or bool(address)}

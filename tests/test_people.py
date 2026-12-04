@@ -1,6 +1,8 @@
 """People on a project (docs/STUDENT_IDENTITY_PLAN.md, project home phase 2): the teacher puts e-mail addresses on a project's card, each person pairs
 their own computers, and taking one person off stops only that person. Uses the same in-memory stand-ins as test_access.py."""
+import contextlib
 import hashlib
+import io
 import json
 import os
 import sys
@@ -153,4 +155,99 @@ assert status == 200
 assert "sub-ann" not in (db().get("tok#" + pid2).get("members") or {}) and "sub-ann" not in (db().get("tok#" + pid).get("members") or {})
 print("  ok  erasing an account takes it off every project it was on")
 
-print("test_people.py: people on a project, invitations, own computers, removal pass")
+# ---------------------------------------------------------------- the token on a person's project card
+bea_mail, cal_mail = addr("bea", "school.edu"), addr("cal", "school.edu")
+bea, cal = student("sub-bea", bea_mail, "Bea"), student("sub-cal", cal_mail, "Cal")
+pat = student("sub-pat", addr("pat", "elsewhere.org"), "Pat")  # on no list and on no project: may only ask
+status, made3 = call("POST", "/api/admin/tokens", {"days": 90, "student_name": "Cards"}, admin)
+pid3, universal3 = made3["item"]["id"], made3["token"]
+call("POST", f"/api/admin/tokens/{pid3}/people", {"emails": [bea_mail, cal_mail]}, admin)
+route = lambda action, site=pid3: f"/api/student/google/sites/{site}/{action}"  # noqa: E731
+
+log_lines = io.StringIO()
+with contextlib.redirect_stdout(log_lines):
+    status, data = call("POST", route("token"), session=bea)
+    assert status == 200 and data["site"] == made3["item"]["slug"] and data["token"].startswith("mdp_"), (status, data)
+    bea_token = data["token"]
+    assert call("POST", route("token"), session=bea)[1]["token"] == bea_token, "the card shows the same token every time"
+    cal_token = call("POST", route("token"), session=cal)[1]["token"]
+    status, opened = call("POST", route("open"), session=bea)
+assert cal_token != bea_token, "every person has their own"
+assert bea_token not in json.dumps(db().list_prefix("")), "the token itself is stored nowhere"
+logged = log_lines.getvalue()
+assert "card_token_made" in logged and "card_token_shown" in logged and "project_opened" in logged
+assert bea_token not in logged and cal_token not in logged and bea_mail not in logged, "no token and no address in the logs"
+print("  ok  a member's card gives them their own token, the same each time; it is neither stored nor logged")
+
+status, bea_session = computer(bea_token)
+assert status == 200
+assert call("GET", "/api/student/me", session=bea_session)[1]["token"]["slug"] == made3["item"]["slug"]
+assert status == 200 and opened["token"]["slug"] == made3["item"]["slug"]
+assert call("GET", "/api/student/me", session=opened["session"])[0] == 200, "Open gives a session for the upload page with nothing to paste"
+later = T0 + (access.PERSONAL_DAYS + 20) * 86400
+assert call("POST", "/api/student/login", {"token": bea_token}, now=later)[0] == 200, "no pairing time limit: it lasts with the project"
+assert call("GET", "/api/student/google/devices", session=bea)[1]["devices"] == [], "a card token is not listed as a computer"
+for i in range(access.DEVICES_PER_SITE):
+    assert pair(bea, pid3, f"mdp_bea_pc_{i}", f"Bea {i}")[0] == 200, "and does not use up the computers a person may pair"
+print("  ok  the card token signs in and Open gives a session; it outlasts the pairing limit and is not counted as a computer")
+
+for action in ("token", "token/new", "open"):
+    assert call("POST", route(action, pid2), session=bea)[0] == 404, "not on that project: it is not even confirmed to exist"
+    assert call("POST", route(action, "0" * 64), session=bea)[0] == 404
+    assert call("POST", route(action), session=pat)[0] == 403
+    assert call("POST", route(action))[0] == 401 and call("POST", route(action), session=admin)[0] == 401
+    assert call("POST", route(action), session=bea_session)[0] == 401, "a token's own session cannot ask for card tokens"
+print("  ok  only a signed-in member of that project gets a token or a session for it")
+
+status, data = call("POST", route("token/new"), session=bea)
+new_token = data["token"]
+assert status == 200 and new_token != bea_token
+assert computer(bea_token)[0] == 401, "the old token is dead at once"
+assert call("GET", "/api/student/me", session=bea_session)[0] == 401 and call("GET", "/api/student/me", session=opened["session"])[0] == 401
+assert computer(new_token)[0] == 200 and computer(cal_token)[0] == 200 and call("POST", "/api/student/login", {"token": universal3})[0] == 200
+assert len([c for c in db().list_prefix("cred#") if c.get("kind") == "card" and c["owner"] == "sub-bea"]) == 1, "nothing left over"
+# two requests in the same moment: the second one to finish keeps nothing of its own
+current = db().get(access.card_key(pid3, "sub-bea"))
+before = len(db().list_prefix("cred#"))
+assert access._issue_card(pid3, "sub-bea", None, T0) is None and access._issue_card(pid3, "sub-bea", {**current, "cid": "0" * 32}, T0) is None
+assert len(db().list_prefix("cred#")) == before and db().get(access.card_key(pid3, "sub-bea")) == current and computer(new_token)[0] == 200
+print("  ok  New token ends the old one and its sessions at once, leaves everybody else alone, and a collision leaves nothing behind")
+
+call("POST", "/api/student/google/sign-out-everywhere", session=bea)
+assert computer(new_token)[0] == 401
+after_signout = call("POST", route("token"), session=bea)[1]["token"]
+assert after_signout != new_token and computer(new_token)[0] == 401 and computer(after_signout)[0] == 200
+identity.set_user_status("sub-bea", "disabled", T0)
+assert computer(after_signout)[0] == 401 and call("POST", route("token"), session=bea)[0] == 401
+identity.set_user_status("sub-bea", "active", T0)
+identity.set_rules({"mode": "token-only"}, T0)
+assert computer(after_signout)[0] == 401 and call("POST", route("token"), session=bea)[0] == 403
+assert call("POST", "/api/student/login", {"token": universal3})[0] == 200, "the teacher's own token does not depend on Google"
+identity.set_rules({"mode": "request"}, T0)
+assert computer(after_signout)[0] == 200
+status, held = computer(after_signout)
+call("POST", f"/api/admin/tokens/{pid3}/people/remove", {"sub": "sub-bea"}, admin)
+assert computer(after_signout)[0] == 401 and call("GET", "/api/student/me", session=held)[0] == 401
+assert call("POST", route("token"), session=bea)[0] == 404 and db().get(access.card_key(pid3, "sub-bea")) is None
+call("POST", f"/api/admin/tokens/{pid3}/people", {"emails": [bea_mail]}, admin)
+back = call("POST", route("token"), session=bea)[1]["token"]
+assert back != after_signout and computer(after_signout)[0] == 401, "being put back does not revive an old token"
+print("  ok  sign-out everywhere, account off, sign-in off and removal each stop the card token at once, and no old token comes back")
+
+# the platform's signing secret changes: the old token still signs in, but it can no longer be shown
+old_teacher = dict(portal._teacher["value"])
+portal._teacher["value"] = {**old_teacher, "secret": portal.b64(b"1" * 32)}
+bea_again = portal.sign_session("user", "sub-bea", 12 * 3600, T0)
+status, data = call("POST", route("token"), session=bea_again)
+assert status == 409 and "New token" in data["error"], data
+assert computer(back)[0] == 200 and call("POST", route("open"), session=bea_again)[0] == 200
+fresh = call("POST", route("token/new"), session=bea_again)[1]["token"]
+assert computer(fresh)[0] == 200 and computer(back)[0] == 401
+portal._teacher["value"] = old_teacher
+call("POST", "/api/admin/identity/users/sub-bea/erase", {"confirm": "sub-bea"}, admin)
+assert computer(fresh)[0] == 401 and not [c for c in db().list_prefix("card#") if c["owner"] == "sub-bea"]
+call("POST", f"/api/admin/tokens/{pid3}/revoke", {}, admin)
+assert call("POST", route("token"), session=cal)[0] == 409 and computer(cal_token)[0] == 401
+print("  ok  a changed signing secret asks for a new token; erasing removes the card record; a revoked project gives nothing")
+
+print("test_people.py: people on a project, invitations, own computers, card tokens, removal pass")

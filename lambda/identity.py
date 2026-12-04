@@ -335,8 +335,8 @@ def student_route(method, path, body, event, now, site_url, post=None, fetch=Non
         user, level = current_user(event, now)
         item = link_token(user, level, body, now)
         return 200, {"token": portal.view(item, now, site_url)}
-    if path.startswith("/api/student/google/"):  # home, requests, pairing, computers (access.py)
+    if path.startswith("/api/student/google/"):  # home, card tokens, requests, pairing, computers (access.py)
         import access
         user, level = current_user(event, now)
-        return access.student_route(method, path, body, user, level, now, site_url)
+        return access.student_route(method, path, body, user, level, now, site_url, (event.get("requestContext") or {}).get("requestId"))
     return None

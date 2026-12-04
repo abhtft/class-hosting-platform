@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-03: A person copies their project token from the card (platform, phase 1: backend)
+- **Decision.** A signed-in member of a project can show, replace and use their own `mdp_` token from the project card, and open the upload page without pasting anything. The token is derived (`HMAC(signing secret, site, account, nonce)`); the table keeps its hash (`cred#`, `kind: card`) and which one is current (`card#`). It has no lifetime of its own. Plan: [notes/SIMPLE-PEOPLE-TOKEN-PLAN.md](notes/SIMPLE-PEOPLE-TOKEN-PLAN.md).
+- **Why.** The owner added a person by e-mail and that person saw no token and no way to upload without pairing a computer with a code. Pairing is to be removed (phase 4).
+- **Instead of** the KMS-encrypted storage of the 2026-11-18 plan: no new AWS resource, permission or monthly cost.
+- **Cost.** A copied token works for whoever has it until **New token** or removal. Whoever holds the signing secret could derive card tokens (that secret can already sign any session). If the secret changes, an existing token still signs in but cannot be shown; the person presses New token.
+- **Rule that keeps it safe.** A card token is alive only while its `cred#` item exists, so removal, sign-out everywhere and erase end it for good: the next request for it makes a new one.
+
 ## 2026-12-02: Student page UI rework (web/ only, no logic change)
 - **Decision.** `web/student.html`, `web/shared.css` and `web/student.js` (plus `web/github.js` for the "Start here" card) were reworked for layout and clarity. The sign-in screen has a brand mark, plain copy and no reserved gap under the form. The signed-in page has a header, a site card with a "Copy link" button, the upload card with its guidelines next to it, and "Start here" split into three collapsible paths (A editor, B starter kit, C GitHub) with the progress checklist at the top.
 - **Why.** The old page showed every path and every instruction at once, so a student could not tell where to start. Styles are scoped under `.student-page` so the teacher pages keep their spacing.

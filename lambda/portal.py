@@ -767,8 +767,10 @@ def student_login(body, now, site_url):
         raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
     check_owner(item)
     subject, ttl = item["id"], STUDENT_SESSION_SECONDS
-    if cred:  # the session names the paired computer, so signing it out stops the session at once; it never outlives the pairing
-        subject, ttl = f"{item['id']}.{cred['cid']}", max(1, min(ttl, cred["expires_at"] - now))
+    if cred:  # the session names the personal token, so ending that token stops the session at once; it never outlives a pairing
+        subject = f"{item['id']}.{cred['cid']}"
+        if cred.get("expires_at") is not None:
+            ttl = max(1, min(ttl, cred["expires_at"] - now))
     return reply(200, session=sign_session("student", subject, ttl, now), token=view(item, now, site_url))
 
 
@@ -790,7 +792,7 @@ def student_token(event, now):
     if computer:
         import access
         if not access.credential_ok(computer, site_id, now):
-            raise PortalError(401, "This computer was signed out or its pairing ended. Run  npm run login  to pair it again.")
+            raise PortalError(401, "This sign-in has ended: the token was replaced or signed out, or you are no longer on the project. Sign in again.")
     check_owner(item)
     return item
 
