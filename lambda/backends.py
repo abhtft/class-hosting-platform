@@ -2,7 +2,7 @@
 
 State lives on the token item (item["backend"]); nothing here ever stores or returns environment-variable values.
 
-  teacher:  enabled (on/off), runs_limit, runs_period (day | month | total)
+  teacher:  enabled (on/off), runs_limit, runs_period (day | month | total), inflight_per_student (requests at once; 0 = platform default)
   student:  state  none -> creating -> ready   (or failed),  runtime, function_name, env_names, error
 
 A student uploads a zip to uploads/<slug>-backend.zip, publishes it, and polls GET /api/student/backend while the function
@@ -38,6 +38,7 @@ TIMEOUT_SECONDS = platform_settings.value("backend.timeoutSeconds")
 LOG_RETENTION_DAYS = platform_settings.value("backend.logRetentionDays")
 DEFAULT_RUNS = platform_settings.default("backend.runs")
 MAX_RUNS = platform_settings.maximum("backend.runs")
+MAX_INFLIGHT_PER_STUDENT = platform_settings.maximum("backend.inflightPerStudent")
 PERIODS = ("day", "month", "total")
 ENV_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,63}\Z")  # Lambda itself needs 2+ characters
 ENV_RESERVED = ("AWS_", "LAMBDA_", "_")
@@ -82,6 +83,16 @@ def _save(item, **fields):
     return db().update(item["pk"], {"backend": {**settings(item), **fields}})
 
 
+# ---------- requests at once ----------
+def inflight_cap(b, default):
+    """How many requests may run at once for this student: the teacher's own value when it is set (1 to MAX_INFLIGHT_PER_STUDENT), else the platform's default."""
+    try:
+        own = int(b.get("inflight_per_student") or 0)  # DynamoDB numbers arrive as Decimal
+    except (TypeError, ValueError):
+        own = 0
+    return own if 0 < own <= MAX_INFLIGHT_PER_STUDENT else default
+
+
 # ---------- run allowance ----------
 def period_info(period, now):
     """(period id, resets_at) in UTC. total never resets."""
@@ -112,6 +123,7 @@ def view(item, now):
         "available": True, "enabled": bool(b.get("enabled")), "state": b.get("state", "none"), "runtime": b.get("runtime", ""),
         "deployed_at": b.get("deployed_at"), "env_names": b.get("env_names", []), "error": b.get("error", ""),
         "limits": {"memory_mb": MEMORY_MB, "timeout_seconds": TIMEOUT_SECONDS, "zip_mb": MAX_ZIP_BYTES // 1048576},
+        "inflight_per_student": int(b.get("inflight_per_student") or 0),  # 0: the platform's default
         "usage": usage(item, now) if b.get("enabled") or b.get("state", "none") != "none" else None,
     }
 
@@ -132,6 +144,11 @@ def set_backend(item, body, now):
         if body["runs_period"] not in PERIODS:
             raise PortalError(400, "runs_period must be day, month or total.")
         changes["runs_period"] = body["runs_period"]
+    if "inflight_per_student" in body:
+        value = body["inflight_per_student"]
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_INFLIGHT_PER_STUDENT:
+            raise PortalError(400, f"inflight_per_student must be a whole number from 0 to {MAX_INFLIGHT_PER_STUDENT} (0 uses the platform default).")
+        changes["inflight_per_student"] = value
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
             raise PortalError(400, "enabled must be true or false.")
@@ -450,5 +467,5 @@ def remove(item, now):
             client("logs").delete_log_group(logGroupName=f"/aws/lambda/{name}")
         except ClientError:
             pass
-    keep = {k: v for k, v in b.items() if k in ("enabled", "runs_limit", "runs_period", "jobs_enabled", "jobs_per_day", "jobs_concurrent", "jobs_minutes")}
+    keep = {k: v for k, v in b.items() if k in ("enabled", "runs_limit", "runs_period", "inflight_per_student", "jobs_enabled", "jobs_per_day", "jobs_concurrent", "jobs_minutes")}
     return db().update(item["pk"], {"backend": {**keep, "state": "none"}})

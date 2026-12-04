@@ -63,7 +63,7 @@ assert "userdata" not in block("SitesBucketPolicy"), "CloudFront never serves us
 
 # ---- its own API and throttle, so a student's loop cannot starve the portal ----
 api = block("StorageApi")
-assert re.search(r"ThrottlingBurstLimit: 40\n\s+ThrottlingRateLimit: 20", api)
+assert re.search(r"ThrottlingBurstLimit: 500\n\s+ThrottlingRateLimit: 250", api)
 assert "ApiId: !Ref StorageApi" in fn
 
 # ---- the alarm watches the right function ----

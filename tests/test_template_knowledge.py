@@ -33,7 +33,7 @@ api = block("KnowledgeFunction")
 assert "Handler: knowledge_api.handler" in api and "Timeout: 29" in api and "MemorySize: 1024" in api
 assert "KNOWLEDGE_WORKER_FUNCTION: !Ref KnowledgeWorkerFunction" in api
 assert re.search(r"Path: /\{proxy\+\}\n\s+Method: ANY", api) and "ApiId: !Ref KnowledgeApi" in api
-assert "ThrottlingRateLimit: 20" in block("KnowledgeApi"), "its own throttle"
+assert "ThrottlingRateLimit: 100" in block("KnowledgeApi") and "ThrottlingBurstLimit: 200" in block("KnowledgeApi"), "its own throttle"
 
 LEADING_UPDATE = "['kdoc#*', 'kpass#*', 'kbytes#*', 'ksearch#*', 'ktok#*', 'kspend#*', 'kwork#*']"
 LEADING_API = LEADING_UPDATE[:-1] + ", 'trd#*']"  # the API function also counts the daily traces of a student (traces.py)

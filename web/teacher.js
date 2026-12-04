@@ -1040,8 +1040,9 @@ async function editRuns(t) {
   const u = t.backend.usage || { limit: 5000, period: 'month', used: 0 };
   const r = await ask({ title: `Run allowance for ${t.slug}`, text: `Used so far: ${u.used.toLocaleString()}. A “run” is one call to the student's function.`,
     fields: [{ name: 'runs_limit', label: 'Runs allowed', type: 'number', value: u.limit, min: 0, max: 1000000, required: true },
-      { name: 'runs_period', label: 'Per', options: [['day', 'day'], ['month', 'month'], ['total', 'total (whole token life)']], value: u.period }], confirm: 'Save' });
-  if (r) act(`/api/admin/tokens/${t.id}/backend`, { runs_limit: Number(r.runs_limit), runs_period: r.runs_period }, 'Allowance saved');
+      { name: 'runs_period', label: 'Per', options: [['day', 'day'], ['month', 'month'], ['total', 'total (whole token life)']], value: u.period },
+      { name: 'inflight_per_student', label: 'Requests at once (0 = platform default)', type: 'number', value: t.backend.inflight_per_student || 0, min: 0, max: 500, required: true }], confirm: 'Save' });
+  if (r) act(`/api/admin/tokens/${t.id}/backend`, { runs_limit: Number(r.runs_limit), runs_period: r.runs_period, inflight_per_student: Number(r.inflight_per_student) }, 'Allowance saved');
 }
 
 async function addRuns(t) {

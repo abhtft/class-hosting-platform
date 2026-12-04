@@ -79,7 +79,7 @@ def handler(event, context=None, now=None):
     if rest == "/_jobs" or rest.startswith("/_jobs/"):  # background jobs (jobs.py): answered here, never passed to the student's web function
         return jobs.handle(item, event, rest, now)
 
-    slots = [("inflight#global", platform_settings.value("gateway.inflightGlobal")), (f"inflight#{slug}", platform_settings.value("gateway.inflightPerStudent"))]
+    slots = [("inflight#global", platform_settings.value("gateway.inflightGlobal")), (f"inflight#{slug}", backends.inflight_cap(b, platform_settings.value("gateway.inflightPerStudent")))]
     taken = []
     try:
         deadline = time.time() + platform_settings.value("gateway.waitMs") / 1000

@@ -322,6 +322,27 @@ started = _time.time()
 assert gw("/b/dave/x")[0] == 429 and _time.time() - started < 0.2, "with no wait configured it answers at once, as before"
 db().put({"pk": "inflight#global", "count": 0, "updated_at": now})
 
+# ===================== one student's own requests-at-once value (teacher override) =====================
+db().put({"pk": "inflight#dave", "count": 2, "updated_at": now})
+assert gw("/b/dave/x")[1]["error"] == "busy", "without a value of their own the platform's default (2 here) applies"
+status, _ = teacher(dave_id, inflight_per_student=5)
+assert status == 200
+gateway._cache.clear()  # the gateway remembers a student's settings for a few seconds
+db().put({"pk": "inflight#dave", "count": 4, "updated_at": now})
+assert gw("/b/dave/x")[0] == 200 and counter("inflight#dave") == 4, "the teacher's value of 5 allows a fifth request, and the slot is released"
+db().put({"pk": "inflight#dave", "count": 5, "updated_at": now})
+assert gw("/b/dave/x")[1]["error"] == "busy", "the teacher's value is still a cap"
+for bad in (-1, backends.MAX_INFLIGHT_PER_STUDENT + 1, True, "9", 1.5):
+    assert teacher(dave_id, inflight_per_student=bad)[0] == 400, bad
+assert backends.inflight_cap({"inflight_per_student": 0}, 7) == 7 and backends.inflight_cap({}, 7) == 7 and backends.inflight_cap({"inflight_per_student": "x"}, 7) == 7
+assert backends.inflight_cap({"inflight_per_student": backends.MAX_INFLIGHT_PER_STUDENT + 1}, 7) == 7, "a stored value outside the range is not used"
+assert call("POST", f"/api/admin/tokens/{dave_id}/backend", {"inflight_per_student": 50}, dave)[0] == 401, "a student cannot raise their own limit"
+assert teacher(dave_id, inflight_per_student=0)[0] == 200
+gateway._cache.clear()
+db().put({"pk": "inflight#dave", "count": 2, "updated_at": now})
+assert gw("/b/dave/x")[1]["error"] == "busy", "0 goes back to the platform's default"
+db().put({"pk": "inflight#dave", "count": 0, "updated_at": now})
+
 # per-visitor rate limit
 os.environ["PER_IP_PER_MINUTE"] = "2"
 assert [gw("/b/dave/x", ip="5.5.5.5", at=now)[0] for _ in range(3)] == [200, 200, 429]

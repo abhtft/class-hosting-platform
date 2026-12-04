@@ -105,9 +105,22 @@ def problem(status, code, message, **more):
     return status, {"error": code, "message": message, **more}
 
 
+_AWS = {}  # one AWS client or table per name for this function instance: making a new one on every call costs a fresh connection (cold requests were slow)
+
+
+def aws_client(service):
+    if service not in _AWS:
+        import boto3
+        _AWS[service] = boto3.client(service)
+    return _AWS[service]
+
+
 def default_store():
-    import boto3
-    return DynamoStore(boto3.resource("dynamodb").Table(os.environ["CHATWOOT_TABLE"]))
+    key = "table:" + os.environ["CHATWOOT_TABLE"]
+    if key not in _AWS:
+        import boto3
+        _AWS[key] = boto3.resource("dynamodb").Table(os.environ["CHATWOOT_TABLE"])
+    return DynamoStore(_AWS[key])
 
 
 # ---------- who is calling ----------
@@ -412,16 +425,14 @@ def parse_body(event):
 
 def invoke_worker_async(payload):
     """Start the worker on a suite run and do not wait (a run takes up to a minute and a half; the caller reads the run's item)."""
-    import boto3
-    response = boto3.client("lambda").invoke(FunctionName=os.environ["CHATWOOT_WORKER_FUNCTION"], InvocationType="Event", Payload=json.dumps(payload).encode("utf8"))
+    response = aws_client("lambda").invoke(FunctionName=os.environ["CHATWOOT_WORKER_FUNCTION"], InvocationType="Event", Payload=json.dumps(payload).encode("utf8"))
     if response.get("StatusCode") != 202:
         raise RuntimeError("the worker was not started")
 
 
 def invoke_worker(payload):
     """Ask the worker for a dry run and wait for its answer (a synchronous call: Studio's test chat shows it at once)."""
-    import boto3
-    response = boto3.client("lambda").invoke(FunctionName=os.environ["CHATWOOT_WORKER_FUNCTION"], InvocationType="RequestResponse", Payload=json.dumps(payload).encode("utf8"))
+    response = aws_client("lambda").invoke(FunctionName=os.environ["CHATWOOT_WORKER_FUNCTION"], InvocationType="RequestResponse", Payload=json.dumps(payload).encode("utf8"))
     if response.get("FunctionError"):
         raise RuntimeError("the worker failed")
     return json.loads(response["Payload"].read())
@@ -648,8 +659,7 @@ def trace_summary(tenant, name, event, store, trace_store, now):
 
 def invoke_books(payload, wait=True):
     """Ask the books function (the only writer of the shelves) to do one thing: wait for its answer, or only start it (a book is read in the background)."""
-    import boto3
-    response = boto3.client("lambda").invoke(FunctionName=os.environ["CHATWOOT_BOOKS_FUNCTION"], InvocationType="RequestResponse" if wait else "Event", Payload=json.dumps(payload).encode("utf8"))
+    response = aws_client("lambda").invoke(FunctionName=os.environ["CHATWOOT_BOOKS_FUNCTION"], InvocationType="RequestResponse" if wait else "Event", Payload=json.dumps(payload).encode("utf8"))
     if not wait:
         if response.get("StatusCode") != 202:
             raise RuntimeError("the books function was not started")

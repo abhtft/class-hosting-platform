@@ -236,6 +236,24 @@ Parameters:
     MinValue: 64
     MaxValue: 3072
     Description: The vector size new collections are created with. 768 keeps the search fast and the storage small.
+  GatewayReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 1000
+    Description: Executions kept only for the gateway function. 0 means none. Set it only after the account's Lambda concurrency limit has been raised (Service Quotas), or the account refuses it.
+  StorageReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 1000
+    Description: Executions kept only for the class storage function. 0 means none. Set it only after the account's Lambda concurrency limit has been raised (Service Quotas), or the account refuses it.
+  ChatwootAdminReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 1000
+    Description: Executions kept only for the Studio-facing admin function. 0 means none. Set it only after the account's Lambda concurrency limit has been raised (Service Quotas), or the account refuses it.
   AlertEmailParameter:
     Type: String
     Default: ''
@@ -272,6 +290,9 @@ Conditions:
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
+  UseGatewayReserved: !Not [!Equals [!Ref GatewayReservedConcurrency, '0']]
+  UseStorageReserved: !Not [!Equals [!Ref StorageReservedConcurrency, '0']]
+  UseChatwootAdminReserved: !Not [!Equals [!Ref ChatwootAdminReservedConcurrency, '0']]
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
@@ -300,7 +321,7 @@ Globals:
         INFLIGHT_GLOBAL: !Ref BackendInflightGlobal
         INFLIGHT_STUDENT: !Ref BackendInflightPerStudent
         INFLIGHT_WAIT_MS: !Ref BackendWaitMs
-        PER_IP_PER_MINUTE: '120'
+        PER_IP_PER_MINUTE: '1000'
         ORIGIN_SECRET: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
@@ -816,6 +837,7 @@ Resources:
               CustomOriginConfig:
                 OriginProtocolPolicy: https-only
                 OriginSSLProtocols: [TLSv1.2]
+                OriginKeepaliveTimeout: 60 # the default 5 s opens a new TLS connection after every quiet moment
               OriginCustomHeaders:
                 - HeaderName: x-origin-secret
                   HeaderValue: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
@@ -948,7 +970,8 @@ Resources:
       Handler: gateway.handler
       Runtime: python3.12
       Architectures: [arm64]
-      MemorySize: 256
+      MemorySize: 1024
+      ReservedConcurrentExecutions: !If [UseGatewayReserved, !Ref GatewayReservedConcurrency, !Ref 'AWS::NoValue']
       Timeout: 29 # a student function may run up to 25 s (AI-enabled ones), and the HTTP API gives up at 30
       Environment:
         Variables:
@@ -1018,8 +1041,8 @@ Resources:
     Condition: UseStorage
     Properties:
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 40
-        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 500
+        ThrottlingRateLimit: 250
 
   StorageFunction:
     Type: AWS::Serverless::Function
@@ -1029,7 +1052,8 @@ Resources:
       Handler: storage_api.handler
       Runtime: python3.12
       Architectures: [arm64]
-      MemorySize: 256
+      MemorySize: 1024
+      ReservedConcurrentExecutions: !If [UseStorageReserved, !Ref StorageReservedConcurrency, !Ref 'AWS::NoValue']
       Timeout: 10
       Environment:
         Variables:
@@ -1074,8 +1098,8 @@ Resources:
     Condition: UseKnowledge
     Properties:
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 40
-        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 200
+        ThrottlingRateLimit: 100
 
   KnowledgeFunction:
     Type: AWS::Serverless::Function
@@ -1189,8 +1213,8 @@ Resources:
     Condition: UseChatwoot
     Properties:
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 40
-        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 500
+        ThrottlingRateLimit: 250
 
   ChatwootReceiverFunction:
     Type: AWS::Serverless::Function
@@ -1540,7 +1564,8 @@ Resources:
       Handler: chatwoot_admin.handler
       Runtime: python3.12
       Architectures: [arm64]
-      MemorySize: 256
+      MemorySize: 1024
+      ReservedConcurrentExecutions: !If [UseChatwootAdminReserved, !Ref ChatwootAdminReservedConcurrency, !Ref 'AWS::NoValue']
       Timeout: 29 # Studio's test chat waits for the worker's answer (the API's own limit is 30 seconds)
       Environment:
         Variables:
@@ -1689,8 +1714,8 @@ Resources:
     Condition: UseGemini
     Properties:
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 20
-        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
 
   AiProxyFunction:
     Type: AWS::Serverless::Function

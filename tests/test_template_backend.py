@@ -78,4 +78,15 @@ assert "IncludeSubdomains: false" in policy, "the root domain may host other thi
 assert "FrameOptions" not in policy and "ContentSecurityPolicy" not in policy, "no frame restriction and no CSP: a student's site may be embedded and may load what it needs"
 assert distribution.count("ResponseHeadersPolicyId: !Ref StudentSitesHeadersPolicy") == 2, "the pages and the /api/* behaviour both carry the policy"
 
+# ---- speed of the front door (Studio's beta, docs/notes/PHASE-A-LATENCY.md) ----
+for name, condition, parameter in (("GatewayFunction", "UseGatewayReserved", "GatewayReservedConcurrency"),
+                                   ("StorageFunction", "UseStorageReserved", "StorageReservedConcurrency"),
+                                   ("ChatwootAdminFunction", "UseChatwootAdminReserved", "ChatwootAdminReservedConcurrency")):
+    fn = block(name)
+    assert "MemorySize: 1024" in fn, name
+    assert f"ReservedConcurrentExecutions: !If [{condition}, !Ref {parameter}, !Ref 'AWS::NoValue']" in fn, f"{name}: a reservation only when the parameter is set"
+    assert f"  {condition}: !Not [!Equals [!Ref {parameter}, '0']]" in template, "0 means no reservation: reserving 0 executions would switch the function off"
+    assert f"  {parameter}:\n    Type: Number\n    Default: 0\n" in template, f"{parameter} is off by default"
+assert "OriginKeepaliveTimeout: 60" in block("Distribution"), "the connection to the backend API is kept open between requests"
+
 print("test_template_backend.py: all passed")

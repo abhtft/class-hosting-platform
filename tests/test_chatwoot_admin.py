@@ -649,3 +649,44 @@ for code, http in (("not_an_image", 400), ("file_not_found", 404), ("bedrock_not
     status, body = teach_call("POST", DESCRIBE_PATH, {"version": 1, "key": PHOTO_KEY}, invoke=lambda payload, code=code: {"error": code})
     assert status == http and body["error"] == code, (code, status, body)
 print("  ok  media describe: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses including the Bedrock refusal")
+
+# ===================== one AWS client per function instance =====================
+import types  # noqa: E402
+
+made = []
+
+
+class _FakeBoto:
+    @staticmethod
+    def client(name):
+        made.append(("client", name))
+        return types.SimpleNamespace(name=name)
+
+    @staticmethod
+    def resource(name):
+        made.append(("resource", name))
+        return types.SimpleNamespace(Table=lambda table: types.SimpleNamespace(table=table))
+
+
+real_boto, previous_table = sys.modules.get("boto3"), os.environ.get("CHATWOOT_TABLE")
+sys.modules["boto3"] = _FakeBoto
+admin._AWS.clear()
+try:
+    os.environ["CHATWOOT_TABLE"] = "tbl-a"
+    first, second = admin.default_store(), admin.default_store()
+    assert first is not second and [m for m in made if m[0] == "resource"] == [("resource", "dynamodb")], made
+    os.environ["CHATWOOT_TABLE"] = "tbl-b"
+    admin.default_store()
+    assert len([m for m in made if m[0] == "resource"]) == 2, "another table name gets its own table object"
+    assert admin.aws_client("lambda") is admin.aws_client("lambda") and made.count(("client", "lambda")) == 1, made
+finally:
+    admin._AWS.clear()
+    if real_boto is None:
+        sys.modules.pop("boto3", None)
+    else:
+        sys.modules["boto3"] = real_boto
+    if previous_table is None:
+        os.environ.pop("CHATWOOT_TABLE", None)
+    else:
+        os.environ["CHATWOOT_TABLE"] = previous_table
+print("  ok  the admin function makes one AWS client per service and one table object per table name")

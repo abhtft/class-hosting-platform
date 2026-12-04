@@ -182,12 +182,12 @@ flowchart TB
 | Storage | `SitesBucket` (+ policy, origin access control `SitesOAC`) | `sites/`, `uploads/`, `archive/`, `portal/`; versioning on; lifecycle rules |
 | Token store | `TokensTable` | the single DynamoDB table (key `pk`), on demand, point-in-time recovery on |
 | Portal and CLI API | `DeployApi` + `DeployFunction` (`lambda/app.py`, 1024 MB, 29 s) | all `/api/...` portal routes, the legacy CLI routes, frontend publishing, backends control plane, AI control plane |
-| Backend API | `BackendApi` + `GatewayFunction` (`lambda/gateway.py`, 256 MB, 29 s) | the only door to student functions: `ANY /b/{slug}/{proxy+}` |
+| Backend API | `BackendApi` + `GatewayFunction` (`lambda/gateway.py`, 1024 MB, 29 s) | the only door to student functions: `ANY /b/{slug}/{proxy+}` |
 | Student functions | `sd-<slug>` (created at runtime) | the student's code; role `StudentSandboxRole` (logs only), 3,008 MB, 27 s (the same with AI) |
 | Daily job | `SweeperFunction` (`app.sweep`, 512 MB, 300 s) + `SweeperFunctionDaily` (cron 03:00 UTC) | archive expired sites, finish domain removals, sync AI keys |
 | Configuration | SSM parameters `StudentKeys`, `TeacherAccount`, `/student-deploy/alert-email` | legacy keys map, teacher account, alert address |
 | Secret | Secrets Manager `openrouter` (outside the stack) | the OpenRouter management key (JSON, `OPENROUTER_MANAGEMENT_KEY`) |
-| Class storage | `StorageApi` + `StorageFunction` (`lambda/storage_api.py`, 256 MB, 10 s), `StudentDataTable` (all only with `StorageEnabled=true`) | the capped data and file connector (section 4.14) |
+| Class storage | `StorageApi` + `StorageFunction` (`lambda/storage_api.py`, 1024 MB, 10 s), `StudentDataTable` (all only with `StorageEnabled=true`) | the capped data and file connector (section 4.14) |
 | Alerts | `AlertsTopic`, `AlertsEmail`, six alarms (seven with storage) | see section 11.2 |
 
 ### 2.4 Code layout
@@ -883,7 +883,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 
 ### 6.2 Lambda environment (set for every function through `Globals`)
 
-`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`120`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
+`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
 
 ### 6.3 Secrets and where they live
 
@@ -1145,18 +1145,18 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
 {
   "frontend": { "maxZipMB": 50, "maxUnzippedMB": 200, "maxFiles": 2000 },
   "backend": { "maxZipMB": 50, "maxUnzippedMB": 250, "maxFiles": 500, "memoryMB": 3008, "timeoutSeconds": 27, "logRetentionDays": 7, "maxEnvVars": 50, "maxEnvBytes": 4096 },
-  "gateway": { "maxBodyBytes": 1048576, "maxResponseBytes": 1048576, "perIpPerMinute": 120, "inflightGlobal": 3, "inflightPerStudent": 2, "leakSeconds": 60 },
+  "gateway": { "maxBodyBytes": 1048576, "maxResponseBytes": 1048576, "perIpPerMinute": 1000, "inflightGlobal": 3, "inflightPerStudent": 2, "leakSeconds": 60 },
   "sessions": { "teacherHours": 8, "studentHours": 12, "maxFailedLogins": 5, "lockoutMinutes": 15 },
   "tokens": { "maxDays": 365, "graceDays": 3, "warnDays": 3 },
   "ai": { "minUsd": 0.01, "maxUsd": 20, "defaultUsd": 0.25, "refreshSeconds": 20, "studentTimeoutSeconds": 27, "defaultModel": "anthropic/claude-haiku-5.5", "envNames": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL"] },
   "storage": { "maxValueKB": 64, "maxItems": 5000, "maxFileMB": 5, "maxFiles": 100, "maxCollections": 50, "defaultDataMB": 5, "maxDataMB": 100, "defaultFilesMB": 50, "maxFilesMB": 500, "defaultOps": 10000, "defaultPeriod": "day", "listPageItems": 100, "envNames": ["CLASS_STORAGE_URL", "CLASS_STORAGE_KEY"] },
   "lambdas": {
     "DeployFunction": { "memory": 1024, "timeout": 29 },
-    "GatewayFunction": { "memory": 256, "timeout": 29 },
-    "StorageFunction": { "memory": 256, "timeout": 10 },
+    "GatewayFunction": { "memory": 1024, "timeout": 29 },
+    "StorageFunction": { "memory": 1024, "timeout": 10 },
     "SweeperFunction": { "memory": 512, "timeout": 300 }
   },
-  "apiThrottles": { "BackendApi": { "rate": 10, "burst": 20 }, "DeployApi": { "rate": 20, "burst": 50 }, "StorageApi": { "rate": 20, "burst": 40 } },
+  "apiThrottles": { "BackendApi": { "rate": 10, "burst": 20 }, "DeployApi": { "rate": 20, "burst": 50 }, "StorageApi": { "rate": 250, "burst": 500 } },
   "templateParameterDefaults": { "BackendEnabled": "false", "AiEnabled": "false", "StorageEnabled": "false", "OfflineGraceDays": "3", "ConcurrencyAlarmThreshold": "8", "AiDefaultLimitUsd": "0.25", "AiDefaultModel": "anthropic/claude-haiku-5.5", "AiSecretName": "openrouter" },
   "deployedParameters": { "BackendEnabled": "true", "AiEnabled": "true", "StorageEnabled": "true", "PortalAlias": "true" },
   "sweeperCron": "cron(0 3 * * ? *)",

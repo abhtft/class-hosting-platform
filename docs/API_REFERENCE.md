@@ -71,6 +71,7 @@ Body, any of:
 | `enabled` | boolean | ON serves requests and allows deploys; OFF answers `503 backend_off` within about 10 s and pauses deploys. The first time it is switched on, the allowance defaults to 5,000 per month |
 | `runs_limit` | integer 0 to 1,000,000 | runs allowed per period; 0 means none |
 | `runs_period` | `"day"` \| `"month"` \| `"total"` | UTC periods; `total` never resets |
+| `inflight_per_student` | integer 0 to 500 | requests of this student's backend that may run at once. `0` (default) uses the platform's `gateway.inflightPerStudent`; takes effect within about 10 s. The platform-wide cap still applies |
 | `jobs_enabled` | boolean | switches background jobs on or off for this student (off by default). On creates (or updates) the second function `sd-<slug>_job`; off makes AWS refuse it |
 | `jobs_per_day` | integer 0 to 1,000 | jobs that may be started per UTC day (default 20) |
 | `jobs_concurrent` | integer 1 to 5 | jobs of this student running at the same time (default 1; the platform as a whole runs at most 2) |
