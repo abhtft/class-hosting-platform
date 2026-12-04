@@ -2,7 +2,7 @@
 
 Approved by the owner on 2026-12-03 with the recommendations of section 7, against version 2.14.0.
 
-**Status:** phases 1 (backend) and 2 (web) built and committed; the local suite passes. Phase 3 (live test) and phase 4 (remove pairing; the kit also has to recognise `mdp_` in its secret check and output masking) are open.
+**Status:** phases 1 (backend) and 2 (web) built, committed and deployed to the owner's live platform on 2026-12-04; the local suite passes, and live the new routes refuse a caller with no session. Phase 3 (live test) and phase 4 (remove pairing; the kit also has to recognise `mdp_` in its secret check and output masking) are open.
 
 ## 1. The wanted flow
 
