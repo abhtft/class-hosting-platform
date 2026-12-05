@@ -4930,6 +4930,22 @@
     {
       "code": "access.PAIR_CODE_LENGTH",
       "reason": "The length of the pairing code a student types (eight characters), a usability choice, not a limit."
+    },
+    {
+      "code": "google_sheets_auth.TIMEOUT_S",
+      "reason": "The longest wait for one Google call (4 seconds), so a schedule answer stays inside its 4 second tool budget (SHEETS-TOOL-BUILD-PLAN.md, Phase 2). A design budget, not a choice a class tunes."
+    },
+    {
+      "code": "google_sheets_auth.REFRESH_MARGIN_S",
+      "reason": "Renew the Google token five minutes before it expires, so a call never starts with a token about to die. A safety margin, not a choice."
+    },
+    {
+      "code": "sheets_tool.MANIFEST",
+      "reason": "The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per class."
+    },
+    {
+      "code": "sheets_tool.DAILY_READ_CAP",
+      "reason": "Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3)."
     }
   ]
 }

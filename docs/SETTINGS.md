@@ -524,3 +524,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `jwtcheck.JWKS_TIMEOUT_SECONDS` | How long to wait for Cognito's public keys before failing plainly, not a choice. |
 | `access.NOTE_MAX` | A sanity bound on the length of a note typed in a request, not a choice. |
 | `access.PAIR_CODE_LENGTH` | The length of the pairing code a student types (eight characters), a usability choice, not a limit. |
+| `google_sheets_auth.TIMEOUT_S` | The longest wait for one Google call (4 seconds), so a schedule answer stays inside its 4 second tool budget (SHEETS-TOOL-BUILD-PLAN.md, Phase 2). A design budget, not a choice a class tunes. |
+| `google_sheets_auth.REFRESH_MARGIN_S` | Renew the Google token five minutes before it expires, so a call never starts with a token about to die. A safety margin, not a choice. |
+| `sheets_tool.MANIFEST` | The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per class. |
+| `sheets_tool.DAILY_READ_CAP` | Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). |

@@ -9,7 +9,7 @@ import urllib.parse
 
 os.environ.update(GOOGLE_WIF_AUDIENCE="//iam.googleapis.com/projects/206432707829/locations/global/workloadIdentityPools/"
                                       "studio-aws-pool/providers/studio-aws-provider",
-                  GOOGLE_SA_EMAIL="studio-tools-reader@studio-tools-516718.iam.gserviceaccount.com")
+                  GOOGLE_SA_EMAIL="fake-reader@fake-project")  # a fake address: the repo keeps real addresses out of tracked files
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(here, "..", "lambda")]
 import google_sheets_auth as gauth  # noqa: E402
