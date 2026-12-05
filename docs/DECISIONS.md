@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: The AWS proof for Google carries its action in the address, signed for the regional STS host
+
+- **What.** `signed_caller_identity` signs `POST https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15` with an empty body, the form Google's own client library builds.
+- **Why.** The first version put the action in a form body. Google passes only the address, method and headers to AWS, so every sign-in was refused (HTTP 400 on the token exchange). The unit tests used a fake Google and could not see it; replaying the proof against AWS without a body shows it (403 before, 200 after).
+- **Rule.** A change to the proof is checked by that replay, not only by fakes.
+
 ## 2026-12-05: Sheet linking runs in the worker and keeps its records in the adapter's table
 
 - **What.** The admin API passes the three sheet actions to the worker; the worker reads and writes `sheetown#` and `sheetpend#` items with GetItem and PutItem only.

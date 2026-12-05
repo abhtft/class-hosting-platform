@@ -13,6 +13,7 @@ Configuration comes from two environment variables that are not secrets:
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -28,8 +29,11 @@ log = logging.getLogger("google_sheets_auth")
 SHEETS_READ_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
 STS_URL = "https://sts.googleapis.com/v1/token"
 IAM_URL = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{email}:generateAccessToken"
-AWS_STS_URL = "https://sts.amazonaws.com/"
-AWS_REGION = "us-east-1"  # the global STS endpoint signs with us-east-1
+AWS_REGION = "us-east-1"  # the region the proof is signed for; it must match the host below
+# Google sends only url, method and headers on to AWS, so the action has to be in the address, never in a body.
+AWS_STS_HOST = f"sts.{AWS_REGION}.amazonaws.com"
+AWS_STS_URL = f"https://{AWS_STS_HOST}?Action=GetCallerIdentity&Version=2011-06-15"
+STATUS_WORD = re.compile(r"[A-Za-z_]{1,40}")  # what may be copied from Google's refusal into the log
 TIMEOUT_S = 4  # a tool call has a 4 second budget (tools plan, phase N2)
 REFRESH_MARGIN_S = 300  # renew this long before the token expires
 
@@ -90,11 +94,14 @@ def _send(step, method, url, headers, body):
 
 
 def _google_status(raw):
-    """Google's own short status word (e.g. PERMISSION_DENIED). Never the message body."""
+    """Google's own short status word (PERMISSION_DENIED, or invalid_grant from the token exchange). Never the
+    message or description, which can quote the caller's identity."""
     try:
-        return json.loads(raw.decode("utf-8")).get("error", {}).get("status", "UNKNOWN")
+        error = json.loads(raw.decode("utf-8")).get("error")
     except (ValueError, AttributeError, UnicodeDecodeError):
         return "UNKNOWN"
+    word = error.get("status") if isinstance(error, dict) else error
+    return word if isinstance(word, str) and STATUS_WORD.fullmatch(word) else "UNKNOWN"
 
 
 def _credentials():
@@ -111,19 +118,13 @@ def signed_caller_identity(audience):
     The audience is signed in, so the proof cannot be reused for another Google provider.
     """
     creds = _credentials()
-    body = "Action=GetCallerIdentity&Version=2011-06-15"
-    headers = {
-        "Host": "sts.amazonaws.com",
-        "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-        "x-goog-cloud-target-resource": audience,
-    }
-    request = AWSRequest(method="POST", url=AWS_STS_URL, data=body, headers=headers)
+    headers = {"Host": AWS_STS_HOST, "x-goog-cloud-target-resource": audience}
+    request = AWSRequest(method="POST", url=AWS_STS_URL, headers=headers)
     SigV4Auth(creds, "sts", AWS_REGION).add_auth(request)
     return {
         "url": AWS_STS_URL,
         "method": "POST",
         "headers": [{"key": key, "value": value} for key, value in request.headers.items()],
-        "body": body,
     }
 
 
