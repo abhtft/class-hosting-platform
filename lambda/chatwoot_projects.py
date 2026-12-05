@@ -187,6 +187,8 @@ def classify(method, path):
             return {"PUT": ("version.publish", name), "DELETE": ("version.retire", name)}.get(method)
         table = {("POST", "live"): "version.make_live", ("PUT", "suite"): "tests.save", ("PUT", "routing-tests"): "routing.save", ("PUT", "connection"): "connection.change",
                  ("POST", "teach"): "teach.open"}
+        if rest == ["sheet", "confirm"] and method == "POST":
+            return "sheet.link", name
         if len(rest) == 1 and (method, rest[0]) in table:
             return table[(method, rest[0])], name
         if rest[0] == "media" and rest[1:] == ["upload-url"] and method == "POST":

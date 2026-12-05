@@ -1303,6 +1303,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*']
+            - Effect: Allow # linking a Google Sheet to a business (sheet_ownership.py): the one-time code (sheetpend#...) and who owns which sheet (sheetown#...); single items, never deleted
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['sheetown#*', 'sheetpend#*']
             - Effect: Allow # the conversation memory's own table: read the turns of a conversation and write them back (mem#...); no other table, no other action
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootMemoryTable.Arn

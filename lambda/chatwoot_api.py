@@ -51,6 +51,8 @@ import chatwoot_interview as interview_topics
 import chatwoot_repeat as repeat
 import chatwoot_teach as teach
 import platform_settings
+import sheet_actions
+import sheet_ownership
 from chatwoot_store import CONDITION_FAILED, DynamoStore, MemoryStore  # noqa: F401  (the table lives in chatwoot_store.py; these names stay importable from here)
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxBodyKB")
@@ -1406,6 +1408,9 @@ def write_trace(event, outcome, deps, now):
 def worker(event, context=None, now=None, deps=None):
     now = int(now if now is not None else time.time())
     deps = deps or default_worker_deps()
+    sheet_ownership.use_table(deps.store)  # which business may read which sheet is kept in the adapter's table
+    if event.get("kind") == "sheet":  # from the admin function: link a Google Sheet to a business, or try a read (sheet_actions.py)
+        return sheet_actions.run(event)
     if event.get("kind") == "sweep":  # from the sweeper: a stuck message item, not a customer message
         return sweep(event, deps, now)
     if event.get("kind") == "test":  # from the admin function: Studio's dry run, answered in the same invocation
