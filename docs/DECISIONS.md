@@ -2,6 +2,31 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: With the schedule tool on, what the books cannot answer goes on to the tool
+
+- **What.** In `auto` mode with the tool on, "the books are confident but the model says it is not sure" no longer ends at the fallback text: the agent runs, and may read the sheet once. When the books were already tried, the agent gets no book search again. The time budget starts at the beginning of the answer.
+- **Why.** Class timings are usually asked about courses the books describe, so the books are "confident" about the subject and have no time. The sheet was never read.
+- **Cost.** One more model round for such a message. Agents without the tool take the old path unchanged.
+- **Switching it off.** Versions never change, so it means publishing a version without the tool, or making an earlier version live.
+
+## 2026-12-05: Calls to outside services are tested against the exact published address
+
+- **What.** The Sheets test now compares the whole read address, not only that a call was made.
+- **Why.** The tool called `/v1/` of an API that is `/v4/`. Every test passed because the fake Google accepted any address; live, Google answered 400 and the platform blamed the owner's tab.
+- **Rule.** For an outside API, check the address and the request shape against the provider's own description before the first deploy.
+
+## 2026-12-05: The AWS proof for Google carries its action in the address, signed for the regional STS host
+
+- **What.** `signed_caller_identity` signs `POST https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15` with an empty body, the form Google's own client library builds.
+- **Why.** The first version put the action in a form body. Google passes only the address, method and headers to AWS, so every sign-in was refused (HTTP 400 on the token exchange). The unit tests used a fake Google and could not see it; replaying the proof against AWS without a body shows it (403 before, 200 after).
+- **Rule.** A change to the proof is checked by that replay, not only by fakes.
+
+## 2026-12-05: Sheet linking runs in the worker and keeps its records in the adapter's table
+
+- **What.** The admin API passes the three sheet actions to the worker; the worker reads and writes `sheetown#` and `sheetpend#` items with GetItem and PutItem only.
+- **Why.** Google's trust names the worker's role, so the admin function cannot read a sheet; giving it a second trust would widen who can read every shared sheet. A removed code is overwritten by an expiring marker, so no delete permission is needed.
+- **Limit.** There is no unlink yet: moving a sheet to another business needs the teacher to remove its `sheetown#` item.
+
 ## 2026-12-05: A teacher's student view is the real student page, in a new tab, with a one-hour session
 - **Decision.** The teacher asks the server for a student session for one project (`POST /api/admin/tokens/{id}/student-session`). The page opens in a new tab and receives the session by `postMessage`, never in a URL. The session is an ordinary student session with a marker `"p": "teacher"` inside the signed payload, valid one hour, not renewable. The entry points are the card, the drawer and a **Student view** tab.
 - **Why.** One copy of the student page means new student features show in the preview for free, and the teacher acts on exactly what a student sees. A new tab has its own `sessionStorage`, so ending a preview cannot touch the teacher's session. A session in the URL would end up in history and logs; a message to the same origin does not. The marker lives in the payload that only the server can sign, so a student cannot add it (a test forges it and sees a 401).

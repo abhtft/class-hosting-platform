@@ -525,3 +525,18 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `jwtcheck.JWKS_TIMEOUT_SECONDS` | How long to wait for Cognito's public keys before failing plainly, not a choice. |
 | `access.NOTE_MAX` | A sanity bound on the length of a note typed in a request, not a choice. |
 | `access.PAIR_CODE_LENGTH` | The length of the pairing code a student types (eight characters), a usability choice, not a limit. |
+| `google_sheets_auth.TIMEOUT_S` | The longest wait for one Google call (4 seconds), so a schedule answer stays inside its 4 second tool budget (SHEETS-TOOL-BUILD-PLAN.md, Phase 2). A design budget, not a choice a class tunes. |
+| `google_sheets_auth.REFRESH_MARGIN_S` | Renew the Google token five minutes before it expires, so a call never starts with a token about to die. A safety margin, not a choice. |
+| `sheets_tool.MANIFEST` | The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per class. |
+| `sheets_tool.DAILY_READ_CAP` | Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). |
+| `chatwoot_admin.MAX_SHEET_LINK_CHARS` | The longest pasted Google Sheet link the admin API reads (300): input shape at the boundary, not a limit anyone tunes. |
+| `chatwoot_admin.SHEET_STATUS` | The HTTP status of each refusal of sheet linking: part of the API contract, not a limit. |
+| `sheet_ownership.CODE_LENGTH` | The length of the one-time code the owner writes into the sheet (eight characters): a usability choice, not a limit. |
+| `sheet_ownership.CODE_TTL_S` | A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a class tunes. |
+| `sheet_ownership.MAX_ATTEMPTS` | Wrong codes allowed before the code is burned (five): a brake against guessing, not a limit anyone tunes. |
+| `chatwoot_agent.MODEL_MIN_S` | With less time than this left in a turn, no model call can finish, so the agent stops with its fallback text (four seconds; docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5). A design bound, not a choice a class tunes. |
+| `chatwoot_agent.TOOL_MIN_S` | With less time than this left, the schedule tool is not started: its worst case is a token, one attempt and one retry (ten seconds; Phase 5 of the plan). A design bound, not a choice a class tunes. |
+| `chatwoot_runtime.TRY_BUDGET_S` | The whole turn's time in Studio's test chat when the agent has the schedule tool (22 seconds, from docs/TOOLS-PLAN budgets). A latency budget, not a choice a class tunes. |
+| `chatwoot_runtime.CHANNEL_BUDGET_S` | The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a class tunes. |
+| `chatwoot_runtime.SHEET_ID_CHARS` | The longest sheet id the schedule tool may name (120 characters; Google's ids are 44). A sanity bound on a typed id, not a limit anyone tunes. |
+| `chatwoot_runtime.RANGE_CHARS` | The longest cell range the schedule tool may name (100 characters, for example Schedule!A1:F200). A sanity bound on a typed range, not a limit anyone tunes. |

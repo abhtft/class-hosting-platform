@@ -64,3 +64,10 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - `web/teacher.js`: `openStudentView(t)` opens `about:blank` inside the click (so popup blockers allow it), fetches the session, then sets the tab's location to `student.html?preview=1`. A window message `student-preview-ready` from that tab gets the session back by `postMessage`, to this origin only. `studentViewButton(t)` is used by the card, the drawer and the **Student view** tab (`previewTab()`).
 - `web/student.js`: `previewMode` (from `?preview=1`) changes only what is shown: the banner, no regeneration, a confirmed publish, **End preview**, no Google part (`initGoogle` is not started). `waitForTeacherSession()` does the receiving side. The server still checks every call.
 - Tests: `tests/test_portal.py` (the marker, the hour, revoked, a student cannot open or forge it, the write log) and `tests/test_student_view_pages.mjs` (the handoff and the no-session-in-URL rules, from the source text).
+
+## Google Sheets: linking a sheet and reading it
+
+- Order of an answer with the tool on (`chatwoot_runtime.respond`): hand-over rules, books, and when the books cannot answer, the agent loop (`chatwoot_agent.answer`) with `class_schedule`; a failed read hands the customer to a person (`tool_failed`).
+- `lambda/google_sheets_auth.py`: keyless access (the worker's role to Google through workload identity federation). `lambda/sheets_tool.py`: the read-only `class_schedule` tool.
+- `lambda/sheet_ownership.py`: a business may read a sheet only after it wrote a one-time code into cell A1 of its `Studio check` tab. The records are in `ChatwootTable`: `sheetpend#<business>` (code digest, expires) and `sheetown#<sheet digest>` (who owns it).
+- `lambda/sheet_actions.py`: runs in the worker (kind `sheet`), because Google trusts only the worker's role. The admin API only checks the caller and passes the request: `POST /admin/agents/{name}/sheet/code|confirm|test`.

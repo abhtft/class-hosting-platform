@@ -31,6 +31,36 @@ await step('lambda: zip validation, content types, warnings', () => {
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('sheets: keyless Google access (fake Google, AWS and clock)', () => {
+  const r = spawnSync(python, [join(here, 'test_google_sheets_auth.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('sheets tool: arguments, columns, caps, handover, cache, daily cap, logs', () => {
+  const r = spawnSync(python, [join(here, 'test_sheets_tool.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('sheets ownership: one-time code, binding, cross-business refusal, schedule refuses unbound sheets', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_ownership.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('chatwoot executor: the schedule tool in the budgeted agent loop (kill switch, one round, hand-over, budgets)', () => {
+  const r = spawnSync(python, [join(here, 'test_chatwoot_executor.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('sheet linking: a business proves it owns a Google Sheet through Studio’s admin API, the records are durable, another business is refused', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_linking.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('sheet wiring: unsure books go on to the schedule tool only when it is on, the test chat says what the tool did, tool test checks', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_wiring.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

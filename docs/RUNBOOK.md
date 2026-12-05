@@ -155,3 +155,14 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 - `student_preview_write`: a POST, PUT or DELETE made in a preview, with its path and the project slug. Use it to see what a preview changed.
 - To find who opened a project's preview: search for `student_preview_opened` with that slug.
 
+## Linking a Google Sheet to a business
+
+1. The owner shares the sheet (Viewer) with the service account shown in the code answer (`share_with`) and adds a tab named `Studio check`.
+2. `POST /admin/agents/<agent>/sheet/code` `{"sheet": "<link>"}` gives a code (30 minutes). The owner writes it into cell A1 of `Studio check`.
+3. `POST .../sheet/confirm` `{"sheet": "<link>"}` links it. `POST .../sheet/test` `{"sheet", "range": "Schedule!A1:F200", "course"}` tries a read.
+4. In Studio the same steps are the **Class schedule** card under Build. The agent reads the sheet only when the answering version has `mode: "auto"` and `tools.class_schedule.enabled`.
+- The test chat answer carries `tool: {name, status, reason, message}` when the agent tried the sheet; `status` is `ok`, `not_found` or `handover`.
+- "The sheet was not read" in a test: the books answered first (nothing to do), or the version is not in `auto` mode, or the tool is off. "Read, no matching row": the course words in the question must all be in the Course cell (words like class, batch, timing are ignored); course names in Hindi script do not match.
+- Debug: the worker's log lines `sheet_actions`, `sheet_ownership`, `sheets_tool` (action, business, status; never the sheet, code or cells). `sheet_unreadable` messages name the cause (not shared, tab missing, Google sign-in).
+- Test: `python tests/test_sheet_linking.py`.
+- Google sign-in fails: the worker logs `google_auth step=<sts_exchange|impersonate> refused status=<n> google_status=<word>`. `sts_exchange` is about the AWS proof or the Google provider (its audience, attribute mapping and condition); `impersonate` is about the right to act as the service account.

@@ -51,6 +51,8 @@ import chatwoot_interview as interview_topics
 import chatwoot_repeat as repeat
 import chatwoot_teach as teach
 import platform_settings
+import sheet_actions
+import sheet_ownership
 from chatwoot_store import CONDITION_FAILED, DynamoStore, MemoryStore  # noqa: F401  (the table lives in chatwoot_store.py; these names stay importable from here)
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxBodyKB")
@@ -677,18 +679,29 @@ def compose(event, agent, tenant, deps, now, history):
     return reply_text, metrics, reason
 
 
+def tool_used(metrics):
+    """{"tool": {"name", "status", "reason", "message"}} when this answer read the class schedule, else {}. Codes and plain words only: never rows or the sheet's id."""
+    if "schedule" not in metrics:
+        return {}
+    reason = metrics.get("schedule_reason", "")
+    return {"tool": {"name": engine.SCHEDULE_TOOL, "status": metrics["schedule"], "reason": reason, "message": sheet_actions.read_problem(reason) if reason else ""}}
+
+
 def dry_turn(config, text, history, context, tenant_id, deps, key, now):
     """One message answered the way the worker would, but only described: {"route", "text", "used"?, "confident", "explain", "tokens", "spent_micro", "retrieval_ms", "llm_ms"} plus, for a
-    hand-over (a reason or a failure of the answer), {"reason", "failure", "note"}. What it spends is counted against the business's month. Shared by the test chat (test) and the suite run."""
+    hand-over (a reason or a failure of the answer), {"reason", "failure", "note"}, and {"tool"} when the class schedule was read. What it spends is counted against the business's month.
+    Shared by the test chat (test) and the suite run."""
     try:
         reply_text, metrics, reason = answer_any(config, text, history, {**(context or {}), "dry": True}, tenant_id, deps, now, explain=True)  # dry: nothing is kept for the next customer (topic cache)
     except engine.RuntimeFailure as failure:  # in real life this customer would be handed to a person: say so
         spend(deps, key, failure.metrics, now)
         return {"route": "handover", "reason": failure.reason, "failure": True, "text": config["handover_text"], "note": handover.note_text(failure.reason, history, text),
-                "spent_micro": int(failure.metrics.get("cost_micro") or 0), "explain": failure.metrics.get("explain", []), "error": failure.metrics.get("error"), "http_status": failure.metrics.get("http_status")}
+                "spent_micro": int(failure.metrics.get("cost_micro") or 0), "explain": failure.metrics.get("explain", []), "error": failure.metrics.get("error"), "http_status": failure.metrics.get("http_status"),
+                **tool_used(failure.metrics)}
     spend(deps, key, metrics, now)
     out = {"route": metrics.get("route"), "text": reply_text, "confident": bool(metrics.get("confident")), "explain": metrics.get("explain", []), "tokens": int(metrics.get("tokens") or 0),
-           "spent_micro": int(metrics.get("cost_micro") or 0), "via": metrics.get("via"), "retrieval_ms": int(metrics.get("retrieval_ms") or 0), "llm_ms": int(metrics.get("llm_ms") or 0)}
+           "spent_micro": int(metrics.get("cost_micro") or 0), "via": metrics.get("via"), "retrieval_ms": int(metrics.get("retrieval_ms") or 0), "llm_ms": int(metrics.get("llm_ms") or 0),
+           **tool_used(metrics)}
     if metrics.get("route_layer"):  # an orchestrator: which department answered and which rule chose it
         out.update(department=metrics.get("department"), route_layer=metrics["route_layer"])
     if metrics.get("offered"):  # the desk whose quick topics the answer listed: a test chat passes it back with the history so that the next digit is read as a topic
@@ -1406,6 +1419,9 @@ def write_trace(event, outcome, deps, now):
 def worker(event, context=None, now=None, deps=None):
     now = int(now if now is not None else time.time())
     deps = deps or default_worker_deps()
+    sheet_ownership.use_table(deps.store)  # which business may read which sheet is kept in the adapter's table
+    if event.get("kind") == "sheet":  # from the admin function: link a Google Sheet to a business, or try a read (sheet_actions.py)
+        return sheet_actions.run(event)
     if event.get("kind") == "sweep":  # from the sweeper: a stuck message item, not a customer message
         return sweep(event, deps, now)
     if event.get("kind") == "test":  # from the admin function: Studio's dry run, answered in the same invocation

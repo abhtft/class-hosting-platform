@@ -1,0 +1,89 @@
+"""Sheet linking, run inside the worker: issue the ownership code, confirm it, and try a read.
+
+The admin function (Studio) asks for these through a synchronous call with kind "sheet". They run in the worker because
+Google trusts only the worker's AWS role (lambda/google_sheets_auth.py), and the worker alone writes the ownership
+records. The business is the tenant the admin function took from the caller's key, never a value from the browser.
+
+Answers are {"result": {...}} or {"error": code, "message": plain words}. Sheet ids, codes and cell contents are never
+logged.
+"""
+
+import logging
+import os
+
+import sheet_ownership
+import sheets_tool
+
+log = logging.getLogger("sheet_actions")
+
+ACTIONS = ("code", "confirm", "test")
+
+# why a read of the sheet failed (sheets_tool.ToolHandover reasons), in words the owner can act on
+READ_PROBLEMS = {
+    "sheet_not_shared": "The sheet cannot be opened. Share it with the service account as a viewer, then try again.",
+    "http_400": "The tab or range was not found. For linking, add a tab named 'Studio check' and write the code in cell A1.",
+    "google_auth": "Google sign-in from the platform failed. Ask the teacher to look at the worker's log.",
+    "network": "Google could not be reached. Try again in a moment.",
+    "retries_exhausted": "Google could not be reached. Try again in a moment.",
+    "sheet_not_bound": "This sheet is not linked to your business yet. Get a code and confirm it first.",
+    "sheet_format": "The first row of the range must hold the column names, one of them 'course'.",
+    "daily_cap": "Today's limit of sheet reads is used up. Try again tomorrow.",
+    "bad_arguments": "Give a course name of at most 60 characters.",
+}
+OTHER_READ_PROBLEM = "The sheet could not be read. Try again in a moment."
+
+
+def _failure(code, message):
+    return {"error": code, "message": message}
+
+
+def read_problem(reason):
+    """Why a read of the sheet failed, in words the owner can act on."""
+    return READ_PROBLEMS.get(reason, OTHER_READ_PROBLEM)
+
+
+def _code(business, sheet):
+    issued = sheet_ownership.start(business, sheet)
+    # the owner must share the sheet with this address, or confirming cannot read the cell
+    return {"result": {**issued, "sheet": sheet, "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}}
+
+
+def _confirm(business, sheet):
+    try:
+        confirmed = sheet_ownership.confirm(business, sheet, lambda: sheets_tool.read_code_cell(sheet))
+    except sheets_tool.ToolHandover as handover:  # nothing is counted against the code when the sheet cannot be read
+        log.error("sheet_actions action=confirm business=%s read_failed=%s", business, handover.reason)
+        return _failure("sheet_unreadable", read_problem(handover.reason))
+    return {"result": {**confirmed, "sheet": sheet}}
+
+
+def _test(business, sheet, event):
+    cell_range = event.get("range")
+    course = event.get("course")
+    outcome = sheets_tool.run({"business": business, "sheet": sheet, "range": cell_range}, {"course": course})
+    message = read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
+    return {"result": {**outcome, "sheet": sheet, "message": message}}
+
+
+def run(event):
+    """Handle one {"kind": "sheet", "action": ..., "tenant_id": ..., "sheet": ...} event."""
+    action, business = event.get("action"), event.get("tenant_id")
+    if action not in ACTIONS or not isinstance(business, str) or not business:
+        log.error("sheet_actions status=bad_event")
+        return _failure("bad_event", "The request was not understood.")
+    log.info("sheet_actions action=%s business=%s step=start", action, business)
+    try:
+        sheet = sheet_ownership.sheet_id(event.get("sheet"))
+        if action == "code":
+            answer = _code(business, sheet)
+        elif action == "confirm":
+            answer = _confirm(business, sheet)
+        else:
+            answer = _test(business, sheet, event)
+    except sheet_ownership.OwnershipError as refused:
+        answer = _failure(refused.kind, refused.message)
+    except Exception as error:  # the table or an unexpected bug: name the type only, never the sheet or the code
+        log.error("sheet_actions action=%s business=%s failed=%s", action, business, type(error).__name__)
+        answer = _failure("sheet_failed", "That did not work. Try again in a moment.")
+    log.info("sheet_actions action=%s business=%s step=end ok=%s", action, business, "result" in answer)
+    return answer
