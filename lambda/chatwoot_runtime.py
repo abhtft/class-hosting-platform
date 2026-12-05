@@ -48,6 +48,11 @@ INBOX_NOTE_CHARS = platform_settings.value("chatwoot.inboxNoteMaxChars")
 MAX_INBOX_NOTES = platform_settings.value("chatwoot.maxInboxesPerAgent")
 TIMEZONE_OFFSET_MINUTES = platform_settings.value("chatwoot.timezoneOffsetMinutes")  # the agents' "now" is told in this time zone (330 = India)
 FOLLOWUP_SECONDS = platform_settings.minutes("chatwoot.followupMinutes")  # a short message is searched with the one before it only when that one is this recent (0 = never)
+SCHEDULE_TOOL = "class_schedule"  # the one tool an agent can be given (chatwoot_agent.schedule_tool)
+TRY_BUDGET_S = 22  # the whole turn's time in Studio's test chat when the agent has a tool (docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5)
+CHANNEL_BUDGET_S = 45  # the whole turn's time on WhatsApp and other channels when the agent has a tool
+SHEET_ID_CHARS = 120  # the longest sheet id the schedule tool may name (Google's ids are 44 characters)
+RANGE_CHARS = 100  # the longest cell range the schedule tool may name, for example Schedule!A1:F200
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 NOT_SURE = "The books do not say."
@@ -98,6 +103,33 @@ def clean_extras(extras):
             record["source"] = dict(source)
         records.append(record)
     return records
+
+
+def tools_enabled(config):
+    """True when the agent's schedule tool is switched on (its kill switch, read from the live configuration)."""
+    return bool(((config.get("tools") or {}).get(SCHEDULE_TOOL) or {}).get("enabled"))
+
+
+def clean_tools(value):
+    """The agent's tools: {"class_schedule": {"enabled": bool, "sheet": text, "range": text}}, or {}. Only that one tool exists. A switched-off tool keeps no sheet."""
+    if value is None or value == {}:
+        return {}
+    if not isinstance(value, dict) or set(value) - {SCHEDULE_TOOL}:
+        raise ConfigError(f"tools may only hold {SCHEDULE_TOOL}.")
+    spec = value.get(SCHEDULE_TOOL)
+    if spec is None:
+        return {}
+    if not isinstance(spec, dict) or set(spec) - {"enabled", "sheet", "range"}:
+        raise ConfigError(f"{SCHEDULE_TOOL} takes enabled, sheet and range.")
+    enabled = spec.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError(f"{SCHEDULE_TOOL}.enabled must be true or false.")
+    sheet, cell_range = str(spec.get("sheet") or "").strip(), str(spec.get("range") or "").strip()
+    if enabled and (not sheet or len(sheet) > SHEET_ID_CHARS):
+        raise ConfigError(f"{SCHEDULE_TOOL}.sheet must be the sheet's id (up to {SHEET_ID_CHARS} characters).")
+    if enabled and ("!" not in cell_range or len(cell_range) > RANGE_CHARS):
+        raise ConfigError(f"{SCHEDULE_TOOL}.range must name the tab and the cells, for example Schedule!A1:F200.")
+    return {SCHEDULE_TOOL: {"enabled": enabled, "sheet": sheet if enabled else "", "range": cell_range if enabled else ""}}
 
 
 def clean_config(config):
@@ -155,6 +187,8 @@ def clean_config(config):
     out = {"instructions": instructions.strip(), "language": language, "collections": list(collections), "fallback_text": fallback.strip(), "max_answer_chars": limit, "mode": mode,
            "handover_text": handover_text.strip(), "handover_on": list(handover_on), "inbox_notes": {k: v.strip() for k, v in notes.items()},
            "followup_fallback_text": followup.strip() if isinstance(followup, str) else None}
+    if "tools" in config:  # the agent's tools and their kill switch (chatwoot_agent.schedule_tool); left out of the result when the configuration has none
+        out["tools"] = clean_tools(config["tools"])
     if "departments" in config:  # an orchestrator: one number, several departments (chatwoot_orchestrator)
         try:
             out.update(orchestrator.clean(config))
@@ -439,9 +473,9 @@ def sample_shelves(store, tenant_id, collections):
 
 def make_runtime(search, llm, extras=None, sample=None):
     """A Runtime with the agent route wired in: the loop of chatwoot_agent.py over the same search and model."""
-    def agent(config, text, tenant_id, metrics, result):
+    def agent(config, text, tenant_id, metrics, result, deadline=None):
         import chatwoot_agent  # imported here because chatwoot_agent imports this module
-        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm)
+        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline)
     return Runtime(search, llm, agent, extras, sample)
 
 
@@ -521,5 +555,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
             return result("rag", reply)
         return result("fallback", fallback)
     if config["mode"] == "auto" and runtime.agent is not None:
+        if tools_enabled(config):  # the whole turn's time, counted from its start: a schedule read must finish inside it (Try 22 s, WhatsApp 45 s)
+            budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
+            return runtime.agent(config, text, tenant_id, metrics, result, deadline=started + budget)
         return runtime.agent(config, text, tenant_id, metrics, result)
     return result("fallback", fallback)

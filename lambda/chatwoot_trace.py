@@ -56,6 +56,10 @@ def build_spans(event, outcome, data, started_ms):
     spans.append(("answer", "guard", 0, "ok" if outcome.get("status") == "replied" else "error",
                   {"route": metrics.get("route") or "none", "handover_reason": metrics.get("handover") or "", "status": outcome.get("status") or "", "reason_code": outcome.get("reason") or "",
                    **({} if used_llm(metrics) else {"text": data.get("text") or ""})}))
+    for step in metrics.get("agent_trace") or []:  # the agent's steps when a tool was offered: kinds, tool names and times, never text
+        kind = str(step.get("kind") or "step")
+        spans.append((f"agent_{kind}", "tool" if kind == "tool" else "llm" if kind in ("model", "final") else "guard", int(step.get("ms") or 0), "ok" if kind != "error" else "error",
+                      {key: step[key] for key in ("tool", "reason", "failed", "chars") if key in step}))
     if metrics.get("media") or metrics.get("media_skipped"):  # skipped: the model named files the customer already had in this conversation, so none was sent again
         spans.append(("media", "tool", int(metrics.get("media_ms") or 0), "ok", {"count": len(metrics.get("media") or []), "together": bool(metrics.get("media_together")), "skipped": len(metrics.get("media_skipped") or [])}))
     return spans

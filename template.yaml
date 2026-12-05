@@ -1277,6 +1277,12 @@ Resources:
           CHATWOOT_AUTH_STYLE: !Ref ChatwootAuthStyle
           CHATWOOT_PROVIDER: !Ref ChatwootProvider
           CHATWOOT_MEMORY_TABLE: !Ref ChatwootMemoryTable
+          # Google Sheets access without a key file (lambda/google_sheets_auth.py). The audience is not a secret: it names
+          # the Workload Identity pool, which trusts only this worker's role. The service account's address is kept in
+          # Systems Manager (String parameter /studio/google/sa-email), like the alert address, because the repo keeps
+          # e-mail addresses out of tracked files.
+          GOOGLE_WIF_AUDIENCE: //iam.googleapis.com/projects/206432707829/locations/global/workloadIdentityPools/studio-aws-pool/providers/studio-aws-provider
+          GOOGLE_SA_EMAIL: '{{resolve:ssm:/studio/google/sa-email}}'
       Policies:
         - Statement:
             - Effect: Allow # claim the message and record the outcome (msg#...), and count what an answer cost against its business's month (usage#...)
