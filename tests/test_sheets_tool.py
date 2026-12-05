@@ -74,6 +74,16 @@ def check_arguments():
     print("  ok  arguments: unknown fields, wrong types, empty, long and control characters are refused")
 
 
+# 1b. The address is the one Google publishes (Sheets API v4). A wrong version answers HTTP 400, which reads like a
+# missing tab, and a fake Google that accepts any address cannot see it.
+def check_address():
+    recorder = setup()
+    tool.read_code_cell("sheet-1")
+    assert recorder.calls == ["https://sheets.googleapis.com/v4/spreadsheets/sheet-1/values/%27Studio%20check%27%21A1"
+                              "?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"], recorder.calls
+    print("  ok  the read goes to the Sheets API v4 address, with the tab and cell encoded")
+
+
 # 2. The sheet is named by the connection only; a model field cannot change it.
 def check_sheet_from_connection_only():
     recorder = setup()
@@ -203,6 +213,7 @@ def check_logs():
 
 if __name__ == "__main__":
     check_arguments()
+    check_address()
     check_sheet_from_connection_only()
     check_columns_and_matching()
     check_not_found()

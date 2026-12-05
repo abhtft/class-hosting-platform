@@ -48,7 +48,7 @@ CACHE_S = MANIFEST["cache_s"]
 MAX_ROWS = MANIFEST["max_rows"]
 MAX_CHARS = MANIFEST["max_chars"]
 DAILY_READ_CAP = 300  # reads per business per day; stop-gap until the durable counter is built (see the plan)
-SHEETS_URL = "https://sheets.googleapis.com/v1/spreadsheets/{sheet}/values/{range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
+SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets/{sheet}/values/{range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
 
 transport = None  # tests replace this: transport(url, headers) -> (status, body_bytes)
 clock = time.time  # tests replace this

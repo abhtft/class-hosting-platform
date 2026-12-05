@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: Calls to outside services are tested against the exact published address
+
+- **What.** The Sheets test now compares the whole read address, not only that a call was made.
+- **Why.** The tool called `/v1/` of an API that is `/v4/`. Every test passed because the fake Google accepted any address; live, Google answered 400 and the platform blamed the owner's tab.
+- **Rule.** For an outside API, check the address and the request shape against the provider's own description before the first deploy.
+
 ## 2026-12-05: The AWS proof for Google carries its action in the address, signed for the regional STS host
 
 - **What.** `signed_caller_identity` signs `POST https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15` with an empty body, the form Google's own client library builds.
