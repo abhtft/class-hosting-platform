@@ -98,10 +98,18 @@ def _matches(course_cell, query):
     return bool(query_tokens) and query_tokens <= _tokens(course_cell)
 
 
-def _fetch_values(sheet, cell_range):
-    """One read of the sheet. Retries once for network errors and Google 5xx. Raises ToolHandover when it gives up."""
+def _can_retry(attempt, attempts, limit):
+    """One more try only when attempts remain and the turn's time (limit, a time.monotonic() value, or None) covers one more call."""
+    if attempt >= attempts:
+        return False
+    return limit is None or time.monotonic() + MANIFEST["timeout_s"] <= limit
+
+
+def _fetch_values(sheet, cell_range, budget_s=None):
+    """One read of the sheet. Retries once for network errors and Google 5xx, when the turn's time allows it. Raises ToolHandover when it gives up."""
     url = SHEETS_URL.format(sheet=urllib.parse.quote(sheet, safe=""), range=urllib.parse.quote(cell_range, safe=""))
     attempts = 1 + MANIFEST["retries"]
+    limit = None if budget_s is None else time.monotonic() + budget_s
     for attempt in range(1, attempts + 1):
         started = time.monotonic()
         try:
@@ -109,18 +117,18 @@ def _fetch_values(sheet, cell_range):
             status, raw = (transport or _urllib_get)(url, {"Authorization": f"Bearer {token}"})
         except google_sheets_auth.GoogleAuthError as error:
             log.error("sheets_tool step=read attempt=%d auth_error=%s", attempt, error.kind)
-            if error.kind == "google_refused" or attempt == attempts:
+            if error.kind == "google_refused" or not _can_retry(attempt, attempts, limit):
                 raise ToolHandover("google_auth") from error
             continue
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             log.error("sheets_tool step=read attempt=%d network_error=%s", attempt, type(error).__name__)
-            if attempt == attempts:
+            if not _can_retry(attempt, attempts, limit):
                 raise ToolHandover("network") from error
             continue
         log.info("sheets_tool step=read attempt=%d status=%s seconds=%.2f", attempt, status, time.monotonic() - started)
         if status == 200:
             return _parse(raw)
-        if status >= 500 and attempt < attempts:
+        if status >= 500 and _can_retry(attempt, attempts, limit):
             continue
         if status in (403, 404):
             raise ToolHandover("sheet_not_shared")
@@ -190,7 +198,7 @@ def _check_daily_cap(business):
         raise ToolHandover("daily_cap")
 
 
-def run(connection, args):
+def run(connection, args, budget_s=None):
     """Answer one schedule question for one business.
 
     connection: {"business": str, "sheet": str, "range": str}; comes from the business's connection record.
@@ -212,7 +220,9 @@ def run(connection, args):
                      result["status"], len(result["rows"]))
             return result
         _check_daily_cap(business)
-        values = _fetch_values(connection["sheet"], cell_range)
+        if budget_s is not None and budget_s < MANIFEST["timeout_s"]:
+            raise ToolHandover("time")  # the turn has no time left for even one call to Google
+        values = _fetch_values(connection["sheet"], cell_range, budget_s)
         rows, truncated = _shape(values, clean["course"])
         result = {"status": "ok" if rows else "not_found", "rows": rows, "truncated": truncated, "reason": None}
         _cache[key] = {"at": clock(), "result": result}

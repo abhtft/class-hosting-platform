@@ -46,6 +46,11 @@ await step('sheets ownership: one-time code, binding, cross-business refusal, sc
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('chatwoot executor: the schedule tool in the budgeted agent loop (kill switch, one round, hand-over, budgets)', () => {
+  const r = spawnSync(python, [join(here, 'test_chatwoot_executor.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -4958,6 +4958,30 @@
     {
       "code": "sheet_ownership.MAX_ATTEMPTS",
       "reason": "Wrong codes allowed before the code is burned (five): a brake against guessing, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_agent.MODEL_MIN_S",
+      "reason": "With less time than this left in a turn, no model call can finish, so the agent stops with its fallback text (four seconds; docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5). A design bound, not a choice a class tunes."
+    },
+    {
+      "code": "chatwoot_agent.TOOL_MIN_S",
+      "reason": "With less time than this left, the schedule tool is not started: its worst case is a token, one attempt and one retry (ten seconds; Phase 5 of the plan). A design bound, not a choice a class tunes."
+    },
+    {
+      "code": "chatwoot_runtime.TRY_BUDGET_S",
+      "reason": "The whole turn's time in Studio's test chat when the agent has the schedule tool (22 seconds, from docs/TOOLS-PLAN budgets). A latency budget, not a choice a class tunes."
+    },
+    {
+      "code": "chatwoot_runtime.CHANNEL_BUDGET_S",
+      "reason": "The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a class tunes."
+    },
+    {
+      "code": "chatwoot_runtime.SHEET_ID_CHARS",
+      "reason": "The longest sheet id the schedule tool may name (120 characters; Google's ids are 44). A sanity bound on a typed id, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_runtime.RANGE_CHARS",
+      "reason": "The longest cell range the schedule tool may name (100 characters, for example Schedule!A1:F200). A sanity bound on a typed range, not a limit anyone tunes."
     }
   ]
 }

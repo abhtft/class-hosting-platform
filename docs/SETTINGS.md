@@ -531,3 +531,9 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `sheet_ownership.CODE_LENGTH` | The length of the one-time code the owner writes into the sheet (eight characters): a usability choice, not a limit. |
 | `sheet_ownership.CODE_TTL_S` | A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a class tunes. |
 | `sheet_ownership.MAX_ATTEMPTS` | Wrong codes allowed before the code is burned (five): a brake against guessing, not a limit anyone tunes. |
+| `chatwoot_agent.MODEL_MIN_S` | With less time than this left in a turn, no model call can finish, so the agent stops with its fallback text (four seconds; docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5). A design bound, not a choice a class tunes. |
+| `chatwoot_agent.TOOL_MIN_S` | With less time than this left, the schedule tool is not started: its worst case is a token, one attempt and one retry (ten seconds; Phase 5 of the plan). A design bound, not a choice a class tunes. |
+| `chatwoot_runtime.TRY_BUDGET_S` | The whole turn's time in Studio's test chat when the agent has the schedule tool (22 seconds, from docs/TOOLS-PLAN budgets). A latency budget, not a choice a class tunes. |
+| `chatwoot_runtime.CHANNEL_BUDGET_S` | The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a class tunes. |
+| `chatwoot_runtime.SHEET_ID_CHARS` | The longest sheet id the schedule tool may name (120 characters; Google's ids are 44). A sanity bound on a typed id, not a limit anyone tunes. |
+| `chatwoot_runtime.RANGE_CHARS` | The longest cell range the schedule tool may name (100 characters, for example Schedule!A1:F200). A sanity bound on a typed range, not a limit anyone tunes. |

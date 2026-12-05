@@ -21,7 +21,7 @@ import platform_settings
 NOTE_MAX_CHARS = platform_settings.value("chatwoot.noteMaxChars")
 
 TRIGGERS = ("person_asked", "complaint", "warm_lead", "stuck", "customer_media")
-FAILURE_REASONS = ("llm_error", "retrieval_error", "no_shelf", "cap_reached", "bad_config", "agent_error", "department_unavailable")  # an answer that could not be made: the customer must not be left in silence
+FAILURE_REASONS = ("llm_error", "retrieval_error", "no_shelf", "cap_reached", "bad_config", "agent_error", "department_unavailable", "tool_failed")  # an answer that could not be made: the customer must not be left in silence
 DEFAULT_TEXT = "Dhanyavaad! Aapki jankari hamari team ko mil gayi hai. Team jaldi aapse sampark karegi (Mon-Sat, 9 AM se 6 PM). Tab tak aap yahin likh sakte hain."
 
 _PHONE = re.compile(r"(?<!\d)(?:(?:\+|00)?91[ -]?)?[6-9](?:[ -]?\d){9}(?!\d)")  # an Indian mobile number, with or without +91 and spaces
