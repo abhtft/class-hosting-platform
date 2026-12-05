@@ -48,7 +48,9 @@ INBOX_NOTE_CHARS = platform_settings.value("chatwoot.inboxNoteMaxChars")
 MAX_INBOX_NOTES = platform_settings.value("chatwoot.maxInboxesPerAgent")
 TIMEZONE_OFFSET_MINUTES = platform_settings.value("chatwoot.timezoneOffsetMinutes")  # the agents' "now" is told in this time zone (330 = India)
 FOLLOWUP_SECONDS = platform_settings.minutes("chatwoot.followupMinutes")  # a short message is searched with the one before it only when that one is this recent (0 = never)
-SCHEDULE_TOOL = "class_schedule"  # the one tool an agent can be given (chatwoot_agent.schedule_tool)
+SCHEDULE_TOOL = "class_schedule"  # legacy per-version tool id (chatwoot_agent.schedule_tool)
+MAX_TOOLS_PER_AGENT = 5
+_TOOL_REF = re.compile(r"[a-z][a-z0-9_]{1,39}")
 TRY_BUDGET_S = 22  # the whole turn's time in Studio's test chat when the agent has a tool (docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5)
 CHANNEL_BUDGET_S = 45  # the whole turn's time on WhatsApp and other channels when the agent has a tool
 SHEET_ID_CHARS = 120  # the longest sheet id the schedule tool may name (Google's ids are 44 characters)
@@ -106,8 +108,19 @@ def clean_extras(extras):
 
 
 def tools_enabled(config):
-    """True when the agent's schedule tool is switched on (its kill switch, read from the live configuration)."""
-    return bool(((config.get("tools") or {}).get(SCHEDULE_TOOL) or {}).get("enabled"))
+    """True when the agent has a library tool attached or the legacy schedule tool switched on."""
+    return bool(config.get("tool_refs")) or bool(((config.get("tools") or {}).get(SCHEDULE_TOOL) or {}).get("enabled"))
+
+
+def clean_tool_refs(value):
+    """Attached library tool ids for one agent version: list of up to MAX_TOOLS_PER_AGENT unique valid ids."""
+    if value is None or value == []:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_TOOLS_PER_AGENT or not all(isinstance(v, str) and _TOOL_REF.fullmatch(v) for v in value):
+        raise ConfigError(f"tool_refs must list up to {MAX_TOOLS_PER_AGENT} valid tool ids.")
+    if len(set(value)) != len(value):
+        raise ConfigError("tool_refs cannot list the same tool twice.")
+    return list(value)
 
 
 def clean_tools(value):
@@ -187,8 +200,12 @@ def clean_config(config):
     out = {"instructions": instructions.strip(), "language": language, "collections": list(collections), "fallback_text": fallback.strip(), "max_answer_chars": limit, "mode": mode,
            "handover_text": handover_text.strip(), "handover_on": list(handover_on), "inbox_notes": {k: v.strip() for k, v in notes.items()},
            "followup_fallback_text": followup.strip() if isinstance(followup, str) else None}
-    if "tools" in config:  # the agent's tools and their kill switch (chatwoot_agent.schedule_tool); left out of the result when the configuration has none
+    if "tools" in config:  # legacy schedule tool (chatwoot_agent.schedule_tool); left out when absent
         out["tools"] = clean_tools(config["tools"])
+    if "tool_refs" in config:  # library tool ids attached to this agent version
+        refs = clean_tool_refs(config["tool_refs"])
+        if refs:
+            out["tool_refs"] = refs
     if "departments" in config:  # an orchestrator: one number, several departments (chatwoot_orchestrator)
         try:
             out.update(orchestrator.clean(config))
@@ -473,9 +490,9 @@ def sample_shelves(store, tenant_id, collections):
 
 def make_runtime(search, llm, extras=None, sample=None):
     """A Runtime with the agent route wired in: the loop of chatwoot_agent.py over the same search and model."""
-    def agent(config, text, tenant_id, metrics, result, deadline=None, books_tried=False):
+    def agent(config, text, tenant_id, metrics, result, deadline=None, books_tried=False, store=None):
         import chatwoot_agent  # imported here because chatwoot_agent imports this module
-        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline, books_tried=books_tried)
+        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline, books_tried=books_tried, store=store)
     return Runtime(search, llm, agent, extras, sample)
 
 
@@ -486,7 +503,7 @@ def real_runtime():
 
 # ---------- the answer ----------
 
-def respond(config, text, tenant_id, runtime, history=None, context=None, explain=False):
+def respond(config, text, tenant_id, runtime, history=None, context=None, explain=False, store=None):
     """{"text": the reply, "route": "rag" | "agent" | "fallback", "metrics": {numbers and ids only}} or RuntimeFailure. `config` is clean_config()'s result; `history`
     is the remembered turns of the conversation ([] or None when there are none); `context` is {"channel": word, "inbox_id": number}. In a conversation that has already
     started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (Studio's dry run only) the metrics also say
@@ -558,11 +575,13 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
             return result("rag", reply)
         if not tool_turn:
             return result("fallback", fallback)
-    if tool_turn:  # the whole turn's time, counted from its start: a schedule read must finish inside it (Try 22 s, WhatsApp 45 s)
+    if tool_turn:  # the whole turn's time, counted from its start: a tool read must finish inside it (Try 22 s, WhatsApp 45 s)
         budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
         # books that matched but did not answer are not searched again: the little time left is for the tool
-        tried = {"books_tried": True} if found["confident"] else {}
-        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **tried)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        extra = {"books_tried": True} if found["confident"] else {}
+        if config.get("tool_refs") and store is not None:
+            extra["store"] = store
+        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
     if config["mode"] == "auto" and runtime.agent is not None:
         return runtime.agent(config, text, tenant_id, metrics, result)
     return result("fallback", fallback)

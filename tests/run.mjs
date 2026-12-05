@@ -61,6 +61,11 @@ await step('sheet wiring: unsure books go on to the schedule tool only when it i
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('tool library: connections, shared tools, revisions, pause, cross-business isolation, durable cap, generic suite checks and traces', () => {
+  const r = spawnSync(python, [join(here, 'test_tool_library.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

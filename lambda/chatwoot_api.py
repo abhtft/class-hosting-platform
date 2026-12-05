@@ -53,6 +53,8 @@ import chatwoot_teach as teach
 import platform_settings
 import sheet_actions
 import sheet_ownership
+import sheets_tool
+import tool_library
 from chatwoot_store import CONDITION_FAILED, DynamoStore, MemoryStore  # noqa: F401  (the table lives in chatwoot_store.py; these names stay importable from here)
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxBodyKB")
@@ -384,14 +386,14 @@ def context_of(event, now=None):
             "attachments": kinds[:5], **({"now": int(now)} if now is not None else {})}
 
 
-def answer_text(config, text, history, context, tenant_id, runtime, explain=False):
+def answer_text(config, text, history, context, tenant_id, runtime, explain=False, store=None):
     """(reply, metrics, hand-over reason or None) for one customer message: the hand-over rules first, then the books. The reply is the agent's hand-over sentence when a reason is
     returned. Raises engine.RuntimeFailure when the answer could not be made. The one piece of logic behind both a real answer (compose) and Studio's dry run (test), so a test
     shows what a customer would get."""
     reason = handover.decide(text, history, config["handover_on"], (context or {}).get("attachments"))
     if reason:  # a person is asked for, a complaint, a warm lead: no model call, nothing to search
         return config["handover_text"], {"route": "handover"}, reason
-    made = engine.respond(config, text, tenant_id, runtime, history, context, explain)
+    made = engine.respond(config, text, tenant_id, runtime, history, context, explain, store=store)
     if made["route"] == "fallback" and "stuck" in config["handover_on"] and memory.stuck(history, 1):  # the second fallback in a row: the bot is not getting anywhere
         return config["handover_text"], made["metrics"], "stuck"
     return made["text"], made["metrics"], None
@@ -557,7 +559,7 @@ def topic_turn(chosen, department, part, live, config, history, context, tenant_
             cached = None
         if cached:
             return canned(cached["text"], "topic_cached", topics.reply_media(topic, cached["media"], most))
-    reply, metrics, reason = answer_text(part, topic["ask"], history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)
+    reply, metrics, reason = answer_text(part, topic["ask"], history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain, store=deps.store)
     metrics.update(route_layer="topic_books", topic=topic["id"], **files, **where)
     if reason:  # the desk's own hand-over sentence; its team takes the conversation
         metrics.pop("media", None)
@@ -616,10 +618,10 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
         department = picked["department"]
         part, live = department_config(department, tenant_id, deps)
         if pending:  # the earlier question, answered by the desk the customer chose; the ask turn itself is left out of what the desk sees
-            reply, metrics, reason = answer_text(part, pending, history[:-1], {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)  # media_owner: the files are the department's own
+            reply, metrics, reason = answer_text(part, pending, history[:-1], {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain, store=deps.store)  # media_owner: the files are the department's own
             picked = {**picked, "layer": picked["layer"] + "_pending"}
         else:
-            reply, metrics, reason = answer_text(part, text, history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain)
+            reply, metrics, reason = answer_text(part, text, history, {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain, store=deps.store)
         if reason:  # the department's own hand-over sentence; its team takes the conversation
             reply = part["handover_text"]
         metrics.update(department=department["id"], route_layer=picked["layer"], department_version=live, team_id=department["team_id"], media_pool=part.get("media") or [], media_agent=department["agent"],
@@ -642,7 +644,7 @@ def answer_any(config, text, history, context, tenant_id, deps, now, explain=Fal
     """answer_text for an ordinary agent, orchestrate for an orchestrator: the one entry of a real answer, the test chat and a suite run."""
     if config.get("departments"):
         return orchestrate(config, text, history, context, tenant_id, deps, now, explain)
-    return answer_text(config, text, history, context, tenant_id, deps.runtime, explain)
+    return answer_text(config, text, history, context, tenant_id, deps.runtime, explain, store=deps.store)
 
 
 def compose(event, agent, tenant, deps, now, history):
@@ -680,7 +682,11 @@ def compose(event, agent, tenant, deps, now, history):
 
 
 def tool_used(metrics):
-    """{"tool": {"name", "status", "reason", "message"}} when this answer read the class schedule, else {}. Codes and plain words only: never rows or the sheet's id."""
+    """{"tool": {"name", "revision"?, "status", "reason", "message"}} when this answer ran a tool, else {}. Codes and plain words only: never rows or the sheet's id."""
+    if isinstance(metrics.get("tool"), dict):
+        t = metrics["tool"]
+        reason = t.get("reason", "")
+        return {"tool": {"name": t["id"], "revision": t.get("revision"), "status": t["status"], "reason": reason, "message": sheet_actions.read_problem(reason) if reason else ""}}
     if "schedule" not in metrics:
         return {}
     reason = metrics.get("schedule_reason", "")
@@ -1070,6 +1076,8 @@ def run_case(case, config, tenant, deps, key, now):
         """What every record shows beside the verdict: the answer (cut) and, when the case has an expected answer, how close in meaning the answer is to it (0 to 1). The meaning is advice
         for the person reading the table, never part of pass or fail; an embedding that cannot be made leaves it out."""
         shown = {"answer": str(result["text"])[:400]}
+        if result.get("tool"):
+            shown["tool"] = result["tool"]
         if case.get("expected") and getattr(deps.runtime, "extras", None) is not None and result["route"] != "handover":
             try:
                 scored = deps.runtime.extras([case["expected"]], str(result["text"]))
@@ -1118,17 +1126,22 @@ def suite_run(event, deps, now):
     stored = deps.store.get(registry.central_suite_key() if which else registry.suite_key(agent_id))
     state_key = registry.suite_state_key(agent_id, which)
 
+    tool_revs = tool_library.live_revisions_for(deps.store, event["tenant_id"], config.get("tool_refs")) if config.get("tool_refs") else {}
+
     def finish(**fields):
         item.update(fields, finished_at=now + int(time.monotonic() - began))
         deps.store.put(run_key, item)
         state = deps.store.get(state_key) or {"runs": [], "versions": {}}
         entry = {"run_id": run_id, "target": item.get("target"), "version": item.get("version"), "status": item["status"], "ok": item.get("ok"), "passed": item.get("passed"), "total": item.get("total"),
-                 "must_failed": item.get("must_failed"), "should_failed": item.get("should_failed"), "flaky": item.get("flaky"), "suite_rev": item.get("suite_rev"), "started_at": item.get("started_at"),
-                 "finished_at": item["finished_at"]}
+                 "must_failed": item.get("must_failed"), "should_failed": item.get("should_failed"), "flaky": item.get("flaky"), "suite_rev": item.get("suite_rev"),
+                 **({"tool_revisions": tool_revs} if tool_revs else {}), "started_at": item.get("started_at"), "finished_at": item["finished_at"]}
         state["runs"] = [entry] + [r for r in state.get("runs", []) if r.get("run_id") != run_id][:19]
-        state["latest"] = {"run_id": run_id, "status": item["status"], "started_at": item.get("started_at")}
+        state["latest"] = {"run_id": run_id, "status": item["status"], "started_at": item.get("started_at"), **({"tool_revisions": tool_revs} if tool_revs else {})}
         if item.get("version") and item["status"] == "done":
-            state.setdefault("versions", {})[str(item["version"])] = {k: entry[k] for k in ("run_id", "ok", "passed", "total", "must_failed", "suite_rev", "finished_at")}
+            v_entry = {k: entry[k] for k in ("run_id", "ok", "passed", "total", "must_failed", "suite_rev", "finished_at")}
+            if tool_revs:
+                v_entry["tool_revisions"] = tool_revs
+            state.setdefault("versions", {})[str(item["version"])] = v_entry
         deps.store.put(state_key, state)
         return {"run": run_id, "status": item["status"]}
     if used is None:
@@ -1136,7 +1149,8 @@ def suite_run(event, deps, now):
     if not stored or not stored.get("cases"):
         return finish(status="failed", error="no_suite")
     cases = stored["cases"]
-    item.update(status="running", started_at=now, total=len(cases), done=0, results=[], suite_rev=stored.get("rev") or stored.get("version"), target=used)
+    item.update(status="running", started_at=now, total=len(cases), done=0, results=[], suite_rev=stored.get("rev") or stored.get("version"), target=used,
+                **({"tool_revisions": tool_revs} if tool_revs else {}))
     deps.store.put(run_key, item)
     key = usage_key(event["tenant_id"], now)
     lock = threading.Lock()
@@ -1420,6 +1434,7 @@ def worker(event, context=None, now=None, deps=None):
     now = int(now if now is not None else time.time())
     deps = deps or default_worker_deps()
     sheet_ownership.use_table(deps.store)  # which business may read which sheet is kept in the adapter's table
+    sheets_tool.use_table(deps.store)  # durable daily read cap per business (toolcap#...)
     if event.get("kind") == "sheet":  # from the admin function: link a Google Sheet to a business, or try a read (sheet_actions.py)
         return sheet_actions.run(event)
     if event.get("kind") == "sweep":  # from the sweeper: a stuck message item, not a customer message

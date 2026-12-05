@@ -94,6 +94,12 @@ class DynamoStore:
                                         ExpressionAttributeValues={":n": int(micro), ":ttl": now + 62 * 86400}, ReturnValues="UPDATED_NEW")
         return int(result["Attributes"]["micro"])
 
+    def cap_bump(self, key, now, ttl_days=2):
+        """Increment a daily tool-read counter atomically (expires by itself via TTL). Returns the new count."""
+        result = self.table.update_item(Key={"pk": key}, UpdateExpression="ADD #c :one SET #t = :ttl", ExpressionAttributeNames={"#c": "count", "#t": "ttl"},
+                                        ExpressionAttributeValues={":one": 1, ":ttl": int(now) + ttl_days * 86400}, ReturnValues="UPDATED_NEW")
+        return int(result["Attributes"]["count"])
+
     def stuck_messages(self, cutoff):
         """The message items still `processing` that started before the cutoff (ids only). A scan of the adapter's own small table, projected to the ids; only the sweeper
         calls it."""
@@ -177,6 +183,12 @@ class MemoryStore:
         item["micro"] += int(micro)
         item["ttl"] = now + 62 * 86400
         return item["micro"]
+
+    def cap_bump(self, key, now, ttl_days=2):
+        item = self.items.setdefault(key, {"pk": key, "count": 0})
+        item["count"] += 1
+        item["ttl"] = int(now) + ttl_days * 86400
+        return item["count"]
 
     def stuck_messages(self, cutoff):
         names = ("pk", "agent_id", "message_id", "conversation_id", "account_id", "inbox_id")

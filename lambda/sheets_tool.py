@@ -1,14 +1,13 @@
-"""The class_schedule tool: read one client's schedule sheet and return the matching rows, read only.
+"""Sheet lookup tool type (`sheet_lookup`) and legacy `class_schedule` wrapper, read only.
 
-Rules (from docs of the tools plan, phase N2/N3):
-- The sheet comes from the business's connection record, never from the model. The model can only fill
-  `course` and `date`; any other field is refused.
-- Only the columns named in MANIFEST["keep"] are returned, at most MAX_ROWS rows and MAX_CHARS characters.
+Rules (from docs of the tools plan and tool library plan):
+- The sheet comes from the business's connection record, never from the model.
+- Only the configured answer columns are returned, at most MAX_ROWS rows and MAX_CHARS characters.
 - Cell text is DATA, not instructions. The caller must present it as sheet data to the model.
-- A course with no matching row returns "not_found": nothing is guessed.
+- A query with no matching row returns "not_found": nothing is guessed.
 - A failed read is retried once when the cause may pass (network or Google 5xx, never 403 or 404), then the
   result is "handover", so a person takes over.
-- Results are cached for CACHE_S seconds per (sheet, range, course). Each business has a daily read cap.
+- Results are cached for cache_s seconds per (business, sheet, range, columns, query). Each business has a durable daily read cap.
 - Logs hold the tool name, business id, status, row count and time. Never cell contents.
 """
 
@@ -44,12 +43,14 @@ MANIFEST = {
     "on_error": "handover",
 }
 
-FILLER_WORDS = {"class", "classes", "course", "batch", "schedule", "timing", "timings", "time"}  # words a question adds around a course name
+LEGACY_FILLER_WORDS = {"class", "classes", "course", "batch", "schedule", "timing", "timings", "time"}
 CACHE_S = MANIFEST["cache_s"]
 MAX_ROWS = MANIFEST["max_rows"]
 MAX_CHARS = MANIFEST["max_chars"]
-DAILY_READ_CAP = 300  # reads per business per day; stop-gap until the durable counter is built (see the plan)
+MAX_QUERY_CHARS = 60
+DAILY_READ_CAP = 300  # reads per business per day
 SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets/{sheet}/values/{range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
+TABS_URL = "https://sheets.googleapis.com/v4/spreadsheets/{sheet}?fields=sheets.properties.title"
 
 transport = None  # tests replace this: transport(url, headers) -> (status, body_bytes)
 clock = time.time  # tests replace this
@@ -58,10 +59,33 @@ ownership_check = sheet_ownership.is_bound  # tests replace this: ownership_chec
 
 _cache = {}
 _daily = {}
+_cap_store = None
+
+
+def use_table(store):
+    """Use this table store (ChatwootTable) for the durable daily read cap (`toolcap#<business>#<day>`)."""
+    global _cap_store
+    _cap_store = store
 
 
 class ToolArgError(Exception):
     """The model's arguments broke the manifest. The message is safe to show to a model or an owner."""
+
+
+def validate_query(value):
+    """Check one lookup query string (non-empty text up to 60 characters, no control chars)."""
+    if value is None:
+        value = ""
+    if not isinstance(value, str):
+        raise ToolArgError("query must be text")
+    value = value.strip()
+    if not value:
+        raise ToolArgError("query is required")
+    if len(value) > MAX_QUERY_CHARS:
+        raise ToolArgError(f"query is longer than {MAX_QUERY_CHARS} characters")
+    if re.search(r"[\x00-\x1f\x7f]", value):
+        raise ToolArgError("query contains control characters")
+    return value
 
 
 def validate_args(args):
@@ -93,11 +117,11 @@ def _tokens(text):
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def _matches(course_cell, query):
-    """Every word of the question appears in the course cell (so 'class 8 maths' matches 'Maths - Class 8'). A word such as "class" that the cell does not have is
-    ignored ('Hindi Beginners class' matches 'Hindi Beginners'), as long as another word is left to match."""
-    cell_tokens, query_tokens = _tokens(course_cell), _tokens(query)
-    wanted = query_tokens - (FILLER_WORDS - cell_tokens)
+def _matches(cell_text, query, filler_words=None):
+    """Every word of the query appears in the cell text. Filler words that the cell does not have are ignored when another word remains."""
+    cell_tokens, query_tokens = _tokens(cell_text), _tokens(query)
+    words = LEGACY_FILLER_WORDS if filler_words is None else filler_words
+    wanted = query_tokens - (words - cell_tokens)
     return bool(wanted) and wanted <= cell_tokens
 
 
@@ -108,9 +132,8 @@ def _can_retry(attempt, attempts, limit):
     return limit is None or time.monotonic() + MANIFEST["timeout_s"] <= limit
 
 
-def _fetch_values(sheet, cell_range, budget_s=None):
-    """One read of the sheet. Retries once for network errors and Google 5xx, when the turn's time allows it. Raises ToolHandover when it gives up."""
-    url = SHEETS_URL.format(sheet=urllib.parse.quote(sheet, safe=""), range=urllib.parse.quote(cell_range, safe=""))
+def _fetch_json(url, budget_s=None):
+    """One GET from the Sheets API. Retries once for network errors and Google 5xx, when the turn's time allows it. Raises ToolHandover when it gives up."""
     attempts = 1 + MANIFEST["retries"]
     limit = None if budget_s is None else time.monotonic() + budget_s
     for attempt in range(1, attempts + 1):
@@ -130,7 +153,10 @@ def _fetch_values(sheet, cell_range, budget_s=None):
             continue
         log.info("sheets_tool step=read attempt=%d status=%s seconds=%.2f", attempt, status, time.monotonic() - started)
         if status == 200:
-            return _parse(raw)
+            try:
+                return json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError) as error:
+                raise ToolHandover("bad_answer") from error
         if status >= 500 and _can_retry(attempt, attempts, limit):
             continue
         if status in (403, 404):
@@ -139,12 +165,10 @@ def _fetch_values(sheet, cell_range, budget_s=None):
     raise ToolHandover("retries_exhausted")
 
 
-def _parse(raw):
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as error:
-        raise ToolHandover("bad_answer") from error
-    return data.get("values") or []
+def _fetch_values(sheet, cell_range, budget_s=None):
+    """One read of a sheet range."""
+    url = SHEETS_URL.format(sheet=urllib.parse.quote(sheet, safe=""), range=urllib.parse.quote(cell_range, safe=""))
+    return _fetch_json(url, budget_s).get("values") or []
 
 
 def _urllib_get(url, headers):
@@ -165,7 +189,7 @@ class ToolHandover(Exception):
 
 
 def _shape(values, query):
-    """Find the course rows and keep only the named columns, with the row and character limits."""
+    """Legacy class_schedule shaping: find the course rows and keep only MANIFEST['keep']."""
     if not values:
         return [], False
     headers = [str(h).strip().lower() for h in values[0]]
@@ -176,7 +200,7 @@ def _shape(values, query):
     rows, used, truncated = [], 0, False
     for raw_row in values[1:]:
         cell = raw_row[course_at] if course_at < len(raw_row) else ""
-        if not _matches(str(cell), query):
+        if not _matches(str(cell), query, LEGACY_FILLER_WORDS):
             continue
         if len(rows) >= MAX_ROWS:
             truncated = True
@@ -193,12 +217,113 @@ def _shape(values, query):
     return rows, truncated
 
 
+def _shape_generic(values, query, search_columns, answer_columns, max_rows=MAX_ROWS, max_chars=MAX_CHARS, filler_words=None):
+    """Generic sheet_lookup shaping: require every named search and answer column in row 1, match across search_columns, return only answer_columns."""
+    if not values or not values[0]:
+        raise ToolHandover("sheet_format")
+    headers = [str(h).strip().lower() for h in values[0]]
+    for col in search_columns:
+        if col.strip().lower() not in headers:
+            raise ToolHandover("sheet_format")
+    for col in answer_columns:
+        if col.strip().lower() not in headers:
+            raise ToolHandover("sheet_format")
+    search_at = [headers.index(col.strip().lower()) for col in search_columns]
+    keep_at = [(headers.index(col.strip().lower()), col.strip()) for col in answer_columns]
+    rows, used, truncated = [], 0, False
+    for raw_row in values[1:]:
+        combined = " ".join(str(raw_row[idx]) for idx in search_at if idx < len(raw_row))
+        if not _matches(combined, query, filler_words):
+            continue
+        if len(rows) >= max_rows:
+            truncated = True
+            break
+        row = {}
+        for index, name in keep_at:
+            row[name] = str(raw_row[index]).strip() if index < len(raw_row) else ""
+        size = sum(len(k) + len(v) for k, v in row.items())
+        if used + size > max_chars:
+            truncated = True
+            break
+        used += size
+        rows.append(row)
+    return rows, truncated
+
+
 def _check_daily_cap(business):
-    day = time.strftime("%Y-%m-%d", time.gmtime(clock()))
-    key = (business, day)
-    _daily[key] = _daily.get(key, 0) + 1
-    if _daily[key] > DAILY_READ_CAP:
+    now = clock()
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if _cap_store is not None and hasattr(_cap_store, "cap_bump"):
+        count = _cap_store.cap_bump(f"toolcap#{business}#{day}", int(now))
+    else:
+        key = (business, day)
+        _daily[key] = _daily.get(key, 0) + 1
+        count = _daily[key]
+    if count > DAILY_READ_CAP:
         raise ToolHandover("daily_cap")
+
+
+def run_lookup(business, sheet, definition, query, tool_id="sheet_lookup", budget_s=None):
+    """Run one generic `sheet_lookup` tool definition against a bound sheet for `business`."""
+    started = time.monotonic()
+    settings = definition.get("settings") or {}
+    limits = definition.get("limits") or {}
+    cell_range = str(settings.get("range") or "").strip()
+    search_columns = list(settings.get("search_columns") or [])
+    answer_columns = list(settings.get("answer_columns") or [])
+    max_rows = int(limits.get("max_rows") or MAX_ROWS)
+    max_chars = int(limits.get("max_chars") or MAX_CHARS)
+    cache_s = int(limits.get("cache_s") if limits.get("cache_s") is not None else CACHE_S)
+    try:
+        clean_q = validate_query(query)
+        if not ownership_check(business, sheet):
+            raise ToolHandover("sheet_not_bound")
+        key = ("lookup", business, sheet, cell_range, tuple(search_columns), tuple(answer_columns), clean_q.lower())
+        cached = _cache.get(key) if cache_s > 0 else None
+        if cached and clock() - cached["at"] < cache_s:
+            result = cached["result"]
+            log.info("sheets_tool tool=%s business=%s status=%s rows=%d cache=hit", tool_id, business, result["status"], len(result["rows"]))
+            return result
+        _check_daily_cap(business)
+        if budget_s is not None and budget_s < MANIFEST["timeout_s"]:
+            raise ToolHandover("time")
+        values = _fetch_values(sheet, cell_range, budget_s)
+        rows, truncated = _shape_generic(values, clean_q, search_columns, answer_columns, max_rows=max_rows, max_chars=max_chars, filler_words=frozenset())
+        result = {"status": "ok" if rows else "not_found", "rows": rows, "truncated": truncated, "reason": None}
+        if cache_s > 0:
+            _cache[key] = {"at": clock(), "result": result}
+    except ToolArgError as error:
+        result = {"status": "handover", "rows": [], "truncated": False, "reason": "bad_arguments"}
+        log.error("sheets_tool tool=%s business=%s bad_arguments=%s", tool_id, business, error)
+    except ToolHandover as handover:
+        result = {"status": "handover", "rows": [], "truncated": False, "reason": handover.reason}
+        log.error("sheets_tool tool=%s business=%s handover=%s", tool_id, business, handover.reason)
+    log.info("sheets_tool tool=%s business=%s status=%s rows=%d seconds=%.2f", tool_id, business, result["status"], len(result["rows"]), time.monotonic() - started)
+    return result
+
+
+def read_tabs(sheet):
+    """The tab titles of a Google Sheet. Raises ToolHandover on refusal or error."""
+    url = TABS_URL.format(sheet=urllib.parse.quote(sheet, safe=""))
+    data = _fetch_json(url)
+    tabs = []
+    for item in data.get("sheets") or []:
+        title = ((item.get("properties") or {}).get("title") if isinstance(item, dict) else None)
+        if isinstance(title, str) and title.strip():
+            tabs.append(title)
+    return tabs
+
+
+def read_headers(sheet, cell_range):
+    """Row-1 column headings for a tab or range. Raises ToolHandover when Google refuses or row 1 is empty."""
+    target = cell_range if "!" in cell_range else f"{cell_range}!1:1"
+    values = _fetch_values(sheet, target)
+    if not values or not values[0]:
+        raise ToolHandover("sheet_format")
+    headers = [str(h).strip() for h in values[0] if str(h).strip()]
+    if not headers:
+        raise ToolHandover("sheet_format")
+    return headers
 
 
 def run(connection, args, budget_s=None):
@@ -249,6 +374,8 @@ def read_code_cell(sheet):
 
 
 def reset():
-    """Forget the cache and the daily counts. Used by tests."""
+    """Forget the cache, daily counts and table store. Used by tests."""
+    global _cap_store
     _cache.clear()
     _daily.clear()
+    _cap_store = None

@@ -16,7 +16,7 @@ import sheets_tool
 
 log = logging.getLogger("sheet_actions")
 
-ACTIONS = ("code", "confirm", "test")
+ACTIONS = ("code", "confirm", "test", "tabs", "headers", "lookup_test", "check_bound")
 
 # why a read of the sheet failed (sheets_tool.ToolHandover reasons), in words the owner can act on
 READ_PROBLEMS = {
@@ -26,9 +26,9 @@ READ_PROBLEMS = {
     "network": "Google could not be reached. Try again in a moment.",
     "retries_exhausted": "Google could not be reached. Try again in a moment.",
     "sheet_not_bound": "This sheet is not linked to your business yet. Get a code and confirm it first.",
-    "sheet_format": "The first row of the range must hold the column names, one of them 'course'.",
+    "sheet_format": "The first row of the range must hold the column names configured for this tool.",
     "daily_cap": "Today's limit of sheet reads is used up. Try again tomorrow.",
-    "bad_arguments": "Give a course name of at most 60 characters.",
+    "bad_arguments": "Give a search value of at most 60 characters.",
 }
 OTHER_READ_PROBLEM = "The sheet could not be read. Try again in a moment."
 
@@ -65,6 +65,43 @@ def _test(business, sheet, event):
     return {"result": {**outcome, "sheet": sheet, "message": message}}
 
 
+def _check_bound(business, sheet):
+    return {"result": {"bound": sheet_ownership.is_bound(business, sheet), "sheet": sheet}}
+
+
+def _tabs(business, sheet):
+    if not sheet_ownership.is_bound(business, sheet):
+        return _failure("sheet_not_bound", read_problem("sheet_not_bound"))
+    try:
+        tabs = sheets_tool.read_tabs(sheet)
+    except sheets_tool.ToolHandover as handover:
+        return _failure("sheet_unreadable", read_problem(handover.reason))
+    return {"result": {"tabs": tabs, "sheet": sheet}}
+
+
+def _headers(business, sheet, event):
+    if not sheet_ownership.is_bound(business, sheet):
+        return _failure("sheet_not_bound", read_problem("sheet_not_bound"))
+    cell_range = str(event.get("range") or "").strip()
+    if not cell_range or len(cell_range) > 100:
+        return _failure("bad_input", "Choose a tab or range first.")
+    try:
+        headers = sheets_tool.read_headers(sheet, cell_range)
+    except sheets_tool.ToolHandover as handover:
+        return _failure("sheet_unreadable", read_problem(handover.reason))
+    return {"result": {"headers": headers, "sheet": sheet}}
+
+
+def _lookup_test(business, sheet, event):
+    definition = event.get("definition")
+    query = event.get("query")
+    if not isinstance(definition, dict):
+        return _failure("bad_event", "A tool definition is required.")
+    outcome = sheets_tool.run_lookup(business, sheet, definition, query, tool_id=str(event.get("tool_id") or "sheet_lookup"))
+    message = read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
+    return {"result": {**outcome, "sheet": sheet, "message": message}}
+
+
 def run(event):
     """Handle one {"kind": "sheet", "action": ..., "tenant_id": ..., "sheet": ...} event."""
     action, business = event.get("action"), event.get("tenant_id")
@@ -78,6 +115,14 @@ def run(event):
             answer = _code(business, sheet)
         elif action == "confirm":
             answer = _confirm(business, sheet)
+        elif action == "check_bound":
+            answer = _check_bound(business, sheet)
+        elif action == "tabs":
+            answer = _tabs(business, sheet)
+        elif action == "headers":
+            answer = _headers(business, sheet, event)
+        elif action == "lookup_test":
+            answer = _lookup_test(business, sheet, event)
         else:
             answer = _test(business, sheet, event)
     except sheet_ownership.OwnershipError as refused:

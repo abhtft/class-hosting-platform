@@ -11,6 +11,7 @@ os.environ.update(AWS_REGION="us-east-1", AWS_DEFAULT_REGION="us-east-1", AWS_AC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lambda"))
 import chatwoot_agent as ag  # noqa: E402
 import chatwoot_api as api  # noqa: E402
+import chatwoot_registry as reg  # noqa: E402
 import chatwoot_runtime as rt  # noqa: E402
 import chatwoot_store as cs  # noqa: E402
 import chatwoot_suite as suite  # noqa: E402
@@ -145,7 +146,7 @@ def check_suite_checks(used, unused):
     never = suite.clean_case({"id": "never-read", "turns": ["hi"], "checks": {"no_tool": True}}, 2)
     assert suite.evaluate(must, used, config()) == [] and suite.evaluate(must, unused, config())[0]["check"] == "tool_called"
     assert suite.evaluate(never, unused, config()) == [] and suite.evaluate(never, used, config())[0]["check"] == "no_tool"
-    for bad in ({"tool_called": "email"}, {"no_tool": False}, {"tool_called": "class_schedule", "no_tool": True}):
+    for bad in ({"tool_called": "Bad Tool!"}, {"no_tool": False}, {"tool_called": "class_schedule", "no_tool": True}):
         try:
             suite.clean_case({"id": "x", "turns": ["hi"], "checks": bad}, 1)
         except suite.Invalid:
@@ -174,6 +175,27 @@ def check_course_matching():
     print("  ok  filler words around a course name are ignored, and alone they match nothing")
 
 
+def check_department_uses_tool():
+    sheets = fresh_sheets()
+    store = cs.MemoryStore()
+    store.put(reg.tenant_key(BUSINESS), {"tenant_id": BUSINESS, "enabled": True, "agents": ["orch", "dept-sched", "dept-fees"]})
+    store.put(reg.agent_key("dept-sched"), {"tenant_id": BUSINESS, "agent_id": "dept-sched", "type": "department", "enabled": True, "live_version": 1, "versions": 1})
+    store.put(reg.version_key("dept-sched", 1), {"agent_id": "dept-sched", "tenant_id": BUSINESS, "version": 1, "config": config(SCHEDULE)})
+    orch_cfg = rt.clean_config({
+        "collections": ["faq"], "fallback_text": FALLBACK, "mode": "rag", "instructions": "", "language": "en",
+        "departments": [
+            {"id": "sched", "label": "Schedule", "agent": "dept-sched", "team_id": 1, "keywords": ["hindi", "timing"], "examples": [], "description": "Timings"},
+            {"id": "fees", "label": "Fees", "agent": "dept-fees", "team_id": 2, "keywords": ["fee"], "examples": [], "description": "Fees"},
+        ],
+    })
+    deps = api.Deps(store, None, registry=reg.Registry(store, ttl=0), runtime=runtime(books(False), Script(LOOKUP, FINAL)))
+    turn = api.dry_turn(orch_cfg, QUESTION, [], {"channel": "whatsapp", "attachments": []}, BUSINESS, deps, "usage#tenant-1#x", NOW)
+    assert turn["route"] == "agent" and turn["department"] == "sched" and turn["text"] == FINAL["final"], turn
+    assert turn["tool"] == {"name": "class_schedule", "status": "ok", "reason": "", "message": ""}, turn
+    assert len(sheets.calls) == 1
+    print("  ok  an orchestrator department with a tool answers from the sheet and reports the tool in Try")
+
+
 if __name__ == "__main__":
     check_unsure_books_go_on_to_the_tool()
     check_no_tool_unchanged()
@@ -182,6 +204,7 @@ if __name__ == "__main__":
     check_suite_checks(*check_dry_turn_says_the_tool())
     check_already_yours()
     check_course_matching()
+    check_department_uses_tool()
     own.store = own.MemoryStore()
     tool.transport, tool.access_token, tool.ownership_check = None, google_sheets_auth.sheets_access_token, own.is_bound
     tool.reset()

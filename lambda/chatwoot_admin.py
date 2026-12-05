@@ -47,6 +47,8 @@ import chatwoot_suite as suite
 import chatwoot_teach as teach
 import chatwoot_runtime as engine
 import platform_settings
+import sheet_ownership
+import tool_library
 from chatwoot_store import DynamoStore
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxVersionKB") * 2  # a version plus the room a request needs around it
@@ -93,6 +95,11 @@ SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
 SUITE_RUN = re.compile(rf"/admin/agents/({_NAME})/suite/runs/([0-9a-f]{{12}})")
 SHEET = re.compile(rf"/admin/agents/({_NAME})/sheet/(code|confirm|test)")
+CONNECTIONS = re.compile(r"/admin/connections")
+CONNECTION_ACT = re.compile(r"/admin/connections/([a-z0-9][a-z0-9_-]{0,39})/(code|confirm|tabs|headers)")
+TOOLS = re.compile(r"/admin/tools")
+TOOL_ONE = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})")
+TOOL_ACT = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})/(revisions|test|live|pause|used-by)")
 
 
 def log(what, **details):
@@ -340,6 +347,8 @@ def put_version(store, tenant, name, number, body, now, files=None):
     if agent is None:
         return problem(404, "not_found", "No such agent.")
     config = reg.clean_config(body)
+    if config.get("tool_refs"):
+        tool_library.check_tool_refs(store, tenant["tenant_id"], config["tool_refs"])
     items = check_media(config, tenant, name, files)
     check_departments(store, tenant, agent, config)
     try:
@@ -495,7 +504,134 @@ def run_test(store, tenant, name, body, invoke):
 
 
 # HTTP status for each refusal of the worker's sheet actions (sheet_actions.py); anything unknown is a 502
-SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "already_yours": 409, "code_mismatch": 409, "sheet_unreadable": 409, "too_many_attempts": 429}
+SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "already_yours": 409, "code_mismatch": 409, "sheet_unreadable": 409, "sheet_not_bound": 409, "too_many_attempts": 429}
+
+
+def _worker_sheet(invoke, payload):
+    answer = (invoke or invoke_worker)(payload)
+    if not isinstance(answer, dict):
+        return problem(502, "sheet_failed", "That did not work. Try again.")
+    if isinstance(answer.get("result"), dict):
+        return 200, answer["result"]
+    code = answer.get("error")
+    if code in SHEET_STATUS and isinstance(answer.get("message"), str):
+        return problem(SHEET_STATUS[code], code, answer["message"])
+    return problem(502, "sheet_failed", "That did not work. Try again.")
+
+
+def connections_route(store, tenant, method, body, now, invoke):
+    if method == "GET":
+        return 200, {"connections": tool_library.list_connections(store, tenant["tenant_id"]), "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}
+    if method != "POST":
+        return problem(405, "method_not_allowed", "Use GET or POST.")
+    sheet = body.get("sheet")
+    if not isinstance(sheet, str) or not sheet.strip() or len(sheet) > MAX_SHEET_LINK_CHARS:
+        raise reg.Invalid("sheet is required: the link of the Google Sheet, or its id.")
+    clean_sheet = sheet_ownership.sheet_id(sheet)
+    status, checked = _worker_sheet(invoke, {"kind": "sheet", "action": "check_bound", "tenant_id": tenant["tenant_id"], "sheet": clean_sheet})
+    already_bound = status == 200 and bool(checked.get("bound"))
+    made = tool_library.create_connection(store, tenant["tenant_id"], {**body, "sheet": clean_sheet}, now, already_bound=already_bound)
+    log("connection_created", tenant=tenant["tenant_id"], conn=made["id"], bound=already_bound)
+    return 201, {"connection": made, "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}
+
+
+def connection_action_route(store, tenant, conn_id, action, method, body, now, invoke):
+    if method != "POST":
+        return problem(405, "method_not_allowed", "Use POST.")
+    conn = tool_library.get_connection(store, tenant["tenant_id"], conn_id)
+    if conn is None:
+        return problem(404, "not_found", "No such connection.")
+    sheet = conn["sheet"]
+    if action in ("code", "confirm") and body.get("sheet") is not None:
+        raw_sheet = body.get("sheet")
+        if not isinstance(raw_sheet, str) or not raw_sheet.strip() or len(raw_sheet) > MAX_SHEET_LINK_CHARS:
+            raise reg.Invalid("sheet is required: the link of the Google Sheet, or its id.")
+        sheet = sheet_ownership.sheet_id(raw_sheet)
+    payload = {"kind": "sheet", "action": action, "tenant_id": tenant["tenant_id"], "sheet": sheet}
+    if action == "headers":
+        cell_range = body.get("range")
+        if not isinstance(cell_range, str) or not cell_range.strip() or len(cell_range.strip()) > engine.RANGE_CHARS:
+            raise reg.Invalid("range is required: the tab name or range, for example Schedule!A1:F200.")
+        payload["range"] = cell_range.strip()
+    status, res = _worker_sheet(invoke, payload)
+    if action == "code" and status == 409 and res.get("error") == "already_yours":
+        updated = tool_library.mark_connection_bound(store, tenant["tenant_id"], conn_id, sheet, now)
+        return 200, {"already_bound": True, "sheet": sheet, "connection": updated}
+    if action == "confirm" and status == 200 and res.get("status") == "bound":
+        updated = tool_library.mark_connection_bound(store, tenant["tenant_id"], conn_id, res["sheet"], now)
+        log("connection_bound", tenant=tenant["tenant_id"], conn=conn_id)
+        return 200, {**res, "connection": updated}
+    return status, res
+
+
+def tools_route(store, tenant, method, body, now):
+    if method == "GET":
+        return 200, {"tools": tool_library.list_tools(store, tenant)}
+    if method == "POST":
+        made = tool_library.create_tool(store, tenant["tenant_id"], body, now)
+        log("tool_created", tenant=tenant["tenant_id"], tool=made["id"])
+        return 201, {"tool": made}
+    return problem(405, "method_not_allowed", "Use GET or POST.")
+
+
+def tool_one_route(store, tenant, tid, method, now):
+    if method == "GET":
+        return 200, {"tool": tool_library.get_tool(store, tenant, tid)}
+    if method == "DELETE":
+        done = tool_library.delete_tool(store, tenant, tid, now)
+        log("tool_deleted", tenant=tenant["tenant_id"], tool=tid)
+        return 200, done
+    return problem(405, "method_not_allowed", "Use GET or DELETE.")
+
+
+def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
+    if action == "used-by":
+        if method != "GET":
+            return problem(405, "method_not_allowed", "Use GET.")
+        tool_library.get_tool(store, tenant, tid)  # ensures tool exists for this business
+        return 200, {"used_by": tool_library.used_by(store, tenant, tid)}
+    if method != "POST":
+        return problem(405, "method_not_allowed", "Use POST.")
+    if action == "revisions":
+        rev = tool_library.add_revision(store, tenant["tenant_id"], tid, body, now)
+        log("tool_revised", tenant=tenant["tenant_id"], tool=tid, revision=rev["revision"])
+        return 201, {"revision": rev}
+    if action == "live":
+        summary = tool_library.set_live_revision(store, tenant, tid, body.get("revision"), now)
+        log("tool_live", tenant=tenant["tenant_id"], tool=tid, revision=summary["live_revision"])
+        return 200, {"tool": summary}
+    if action == "pause":
+        summary = tool_library.set_paused(store, tenant, tid, body.get("paused"), now)
+        log("tool_paused", tenant=tenant["tenant_id"], tool=tid, paused=summary["paused"])
+        return 200, {"tool": summary}
+    # action == "test": test a saved revision or a draft definition against the bound sheet
+    tool_library.get_tool(store, tenant, tid)
+    if ("revision" in body) == ("definition" in body):
+        raise reg.Invalid("Send either revision (a saved revision) or definition (a draft), not both.")
+    query = body.get("query")
+    if not isinstance(query, str) or not query.strip() or len(query.strip()) > 60:
+        raise reg.Invalid("query is required (up to 60 characters).")
+    rev_num = None
+    if "revision" in body:
+        rev_num = body["revision"]
+        rev_item = tool_library.get_revision(store, tenant["tenant_id"], tid, rev_num)
+        definition = rev_item["definition"]
+    else:
+        _, definition = tool_library.clean_definition(body["definition"], require_id=False)
+    conn = tool_library.get_connection(store, tenant["tenant_id"], definition["connection"])
+    if conn is None:
+        return problem(400, "unknown_connection", f"No connection called {definition['connection']} in this business.")
+    if conn.get("status") != "bound":
+        return problem(409, "connection_not_bound", f"Connection {conn['id']} is not verified yet. Confirm ownership first.")
+    status, res = _worker_sheet(invoke, {"kind": "sheet", "action": "lookup_test", "tenant_id": tenant["tenant_id"], "tool_id": tid,
+                                         "sheet": conn["sheet"], "definition": definition, "query": query.strip()})
+    if status != 200:
+        return status, res
+    tested_ok = res.get("status") == "ok"
+    if rev_num is not None:
+        tool_library.mark_revision_tested(store, tenant["tenant_id"], tid, rev_num, now, ok=tested_ok)
+    log("tool_tested", tenant=tenant["tenant_id"], tool=tid, status=res.get("status"), ok=tested_ok)
+    return 200, {**res, "tested_ok": tested_ok}
 
 
 def sheet_action(store, tenant, name, action, body, invoke):
@@ -1029,11 +1165,23 @@ def get_central_suite(store):
 
 
 def get_suite_state(store, tenant, name, which=None):
-    if owned(store, tenant, name) is None:
+    agent = owned(store, tenant, name)
+    if agent is None:
         return problem(404, "not_found", "No such agent.")
     state = store.get(reg.suite_state_key(name, which)) or {}
     stored = store.get(reg.central_suite_key() if which == "central" else reg.suite_key(name)) or {}
-    return 200, {"runs": state.get("runs", []), "versions": state.get("versions", {}), "latest": state.get("latest"), "suite_rev": stored.get("rev", stored.get("version", 0)), "cases": len(stored.get("cases", []))}
+    out = {"runs": state.get("runs", []), "versions": state.get("versions", {}), "latest": state.get("latest"), "suite_rev": stored.get("rev", stored.get("version", 0)), "cases": len(stored.get("cases", []))}
+    if which is None:
+        live_v = agent.get("live_version") or 0
+        latest_v = agent.get("versions") or 0
+        refs = []
+        for vnum in (live_v, latest_v):
+            if vnum:
+                cfg = (store.get(reg.version_key(name, vnum)) or {}).get("config") or {}
+                refs.extend(cfg.get("tool_refs") or [])
+        if refs:
+            out["current_tool_revisions"] = tool_library.live_revisions_for(store, tenant["tenant_id"], list(dict.fromkeys(refs)))
+    return 200, out
 
 
 def start_suite_run(store, tenant, name, body, now, invoke):
@@ -1507,6 +1655,19 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
         if method != "POST":
             return problem(405, "method_not_allowed", "Use POST.")
         return run_test(store, tenant, found.group(1), parse_body(event), invoke)
+    if CONNECTIONS.fullmatch(path):
+        return connections_route(store, tenant, method, parse_body(event) if method == "POST" else {}, now, invoke)
+    found = CONNECTION_ACT.fullmatch(path)
+    if found:
+        return connection_action_route(store, tenant, found.group(1), found.group(2), method, parse_body(event) if method == "POST" else {}, now, invoke)
+    if TOOLS.fullmatch(path):
+        return tools_route(store, tenant, method, parse_body(event) if method == "POST" else {}, now)
+    found = TOOL_ONE.fullmatch(path)
+    if found:
+        return tool_one_route(store, tenant, found.group(1), method, now)
+    found = TOOL_ACT.fullmatch(path)
+    if found:
+        return tool_action_route(store, tenant, found.group(1), found.group(2), method, parse_body(event) if method == "POST" else {}, now, invoke)
     return problem(404, "not_found", "No such route.")
 
 
@@ -1550,6 +1711,8 @@ def handler(event, context=None, now=None, store=None, invoke=None, files=None, 
         status, payload = dispatch(store, tenant, projects.actor_from(headers), headers, event["requestContext"]["http"]["method"], (event.get("rawPath") or "").rstrip("/"), event, now, invoke, files, trace_store if trace_store is not None else chatwoot_trace.default_store(), vault)
     except reg.Invalid as error:
         return reply(400, {"error": "bad_request", "message": str(error)})
+    except tool_library.LibraryError as error:
+        return reply(error.status, {"error": error.code, "message": error.message})
     except OverflowError:
         return reply(413, {"error": "too_large", "message": "The request is too large."})
     except Exception as error:
