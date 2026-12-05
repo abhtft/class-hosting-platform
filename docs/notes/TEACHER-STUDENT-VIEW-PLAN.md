@@ -1,6 +1,6 @@
 # Plan: "Student view" button on the teacher's project card
 
-Written 2026-12-04. **Status: proposed, waiting for the owner's approval. No code changed.**
+Written 2026-12-04. **Status: approved 2026-12-05 and built on branch `teacher-student-view`. Decisions below are the defaults the owner approved, plus the tab-row entry point. The code is the reference; see `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` (2026-12-05).**
 
 ## 1. Goal
 
@@ -28,7 +28,7 @@ The core idea: **do not build a second copy of the student page.** The teacher o
 `POST /api/admin/tokens/{id}/student-session` (teacher session required)
 
 - Looks up the token by id. Missing → 404. Revoked → 409 ("This project is revoked. A student cannot sign in to it, so there is no student view."). Offline or expired → allowed, because the student sees that state too.
-- Mints `sign_session("student", token_id, PREVIEW_SECONDS, now)` with a **preview marker** in the signed payload, for example `"p": "teacher"`. `sign_session` gets an optional `extra` argument so existing sessions do not change.
+- Mints `sign_session("student", token_id, PREVIEW_SECONDS, now)` with a **preview marker** in the signed payload, for example `"p": "teacher"`. Built as written; note the marker is signed with the **student** key, because the student routes verify the `student` role. The teacher-only part is the route itself. `sign_session` gets an optional `extra` argument so existing sessions do not change.
 - `PREVIEW_SECONDS` = 1 hour, fixed, **not** `sessions.studentHours`. Not renewable: when it ends, the preview page shows "Preview ended" and the teacher opens it again.
 - Returns `{session, expires_at, token: view(item)}` (same shape as the Google `open` route, so `student.js` can reuse its boot code).
 - Logs one structured line: `student_preview_opened` with `request_id`, the teacher username, and `token_id`. Never the session value.

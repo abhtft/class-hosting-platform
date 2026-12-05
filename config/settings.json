@@ -4772,6 +4772,10 @@
   ],
   "fixed": [
     {
+      "code": "portal.STUDENT_PREVIEW_SECONDS",
+      "reason": "The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project."
+    },
+    {
       "code": "chatwoot_projects.NOTIFY_PER_DAY",
       "reason": "The most request e-mails the operators get in a day (20): a brake so a flood of new accounts cannot flood a mailbox; the requests themselves still show in Studio."
     },

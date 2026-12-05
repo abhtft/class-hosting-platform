@@ -270,6 +270,11 @@ await step('Google pages: the student home and the teacher’s Google tab build 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('Student view: the teacher opens a project’s student page in a new tab, the session travels by message only, and the preview page hides the sign-in and Google parts', () => {
+  const r = spawnSync('node', [join(here, 'test_student_view_pages.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run login -- --google: the computer makes its own token and sends only a hash, shows a code, waits for the student, saves the token in .env.local and never prints it; a refusal saves nothing', () => {
   const r = spawnSync('node', [join(here, 'test_pair_cli.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

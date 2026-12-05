@@ -4,6 +4,7 @@ Teacher (password -> signed session, 8 h):
   POST /api/teacher/login                {username, password}
   GET  /api/admin/tokens
   POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token, shown once
+  POST /api/admin/tokens/{id}/student-session   the teacher's student view: a 1-hour student session, marked "p" (not renewable)
   POST /api/admin/tokens/{id}/revoke
   POST /api/admin/tokens/{id}/extend     {days}
   POST /api/admin/tokens/{id}/offline    take the site offline now (archived, restorable)
@@ -66,6 +67,9 @@ MAX_DAYS = platform_settings.value("tokens.maxDays")
 ROOT_DOMAIN = os.environ.get("ROOT_DOMAIN", "")
 TEACHER_SESSION_SECONDS = platform_settings.hours("sessions.teacherHours")
 STUDENT_SESSION_SECONDS = platform_settings.hours("sessions.studentHours")
+# The teacher's student view: one hour, never renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md). The marker sits inside the signed payload.
+STUDENT_PREVIEW_SECONDS = 3600
+STUDENT_PREVIEW_MARK = "teacher"
 MAX_FAILED_LOGINS = platform_settings.value("sessions.maxFailedLogins")
 LOCKOUT_SECONDS = platform_settings.minutes("sessions.lockoutMinutes")
 DAY = 86400
@@ -301,12 +305,15 @@ def signing_key(role):
     return hmac.new(secret, f"{role}-session".encode(), hashlib.sha256).digest()
 
 
-def sign_session(role, subject, ttl, now):
-    payload = b64(json.dumps({"r": role, "s": subject, "e": int(now + ttl)}).encode())
+def sign_session(role, subject, ttl, now, extra=None):
+    """extra adds fields INSIDE the signed payload (the teacher's student preview marks itself with "p"). A student cannot add one: the signature would fail."""
+    data = {"r": role, "s": subject, "e": int(now + ttl), **(extra or {})}
+    payload = b64(json.dumps(data).encode())
     return payload + "." + b64(hmac.new(signing_key(role), payload.encode(), hashlib.sha256).digest())
 
 
-def verify_session(role, event, now):
+def verify_session_data(role, event, now):
+    """Checks the signature and expiry, and returns the whole signed payload."""
     header = (event.get("headers") or {}).get("authorization", "")
     token = header[7:] if header.lower().startswith("bearer ") else ""
     payload, _, sig = token.partition(".")
@@ -319,7 +326,16 @@ def verify_session(role, event, now):
         raise PortalError(401, "Please sign in again.")
     if data.get("r") != role or data.get("e", 0) <= now:
         raise PortalError(401, "Your session has expired. Please sign in again.")
-    return data["s"]
+    return data
+
+
+def verify_session(role, event, now):
+    return verify_session_data(role, event, now)["s"]
+
+
+def log(what, **details):
+    """One structured line per event. Never pass a token, a session value or an e-mail address."""
+    print(json.dumps({"portal": what, **details}))
 
 
 # ---------- tokens ----------
@@ -557,7 +573,7 @@ def dispatch(method, path, body, event, now, site_url):
         return reply(200, token=view(item, now, site_url), **extra)
 
     if path.startswith("/api/admin/"):
-        verify_session("teacher", event, now)
+        teacher = verify_session("teacher", event, now)
         if (method, path) == ("GET", "/api/admin/tokens"):
             items = sorted(db().list_prefix("tok#"), key=lambda i: -i["created_at"])
             return reply(200, tokens=[view(i, now, site_url) for i in items])
@@ -593,6 +609,9 @@ def dispatch(method, path, body, event, now, site_url):
             import backends
             item = backends.set_backend(get_token(backend.group(1)), body, now)
             return reply(200, token=view(item, now, site_url))
+        preview_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/student-session", path)
+        if method == "POST" and preview_route:
+            return reply(200, **student_preview(get_token(preview_route.group(1)), teacher, now, site_url))
         ai_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/ai", path)
         if method == "POST" and ai_route:
             import ai
@@ -804,7 +823,8 @@ def check_owner(item):
 
 
 def student_token(event, now):
-    site_id, _, computer = verify_session("student", event, now).partition(".")
+    data = verify_session_data("student", event, now)
+    site_id, _, computer = data["s"].partition(".")
     item = db().get(f"tok#{site_id}")
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is no longer valid.")
@@ -813,6 +833,10 @@ def student_token(event, now):
         if not access.credential_ok(computer, site_id, now):
             raise PortalError(401, "This sign-in has ended: the token was replaced or signed out, or you are no longer on the project. Sign in again.")
     check_owner(item)
+    if data.get("p") == STUDENT_PREVIEW_MARK:  # a teacher's student view (student_preview below): every change it makes is logged
+        method = event["requestContext"]["http"]["method"]
+        if method in ("POST", "PUT", "DELETE"):
+            log("student_preview_write", method=method, path=event.get("rawPath", ""), slug=item["slug"])
     return item
 
 
@@ -855,6 +879,15 @@ def sweep(now=None):
     if ai_result["changed"]:
         result["ai_keys_changed"] = ai_result["changed"]
     return result
+
+
+def student_preview(item, teacher, now, site_url):
+    """A session that lets the teacher see and use the student page of one project. It never includes the token itself, and a revoked project has no student view."""
+    if item.get("revoked"):
+        raise PortalError(409, "This project is revoked. A student cannot sign in to it, so there is no student view.")
+    session = sign_session("student", item["id"], STUDENT_PREVIEW_SECONDS, now, extra={"p": STUDENT_PREVIEW_MARK})
+    log("student_preview_opened", teacher=teacher, slug=item["slug"], expires_in=STUDENT_PREVIEW_SECONDS)
+    return {"session": session, "expires_at": now + STUDENT_PREVIEW_SECONDS, "token": view(item, now, site_url)}
 
 
 def token_action(item, action, body, now, site_url):

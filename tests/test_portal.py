@@ -209,4 +209,62 @@ encoded = {"rawPath": "/api/student/login", "requestContext": {"http": {"method"
            "body": base64.b64encode(json.dumps({"token": "mds_x"}).encode()).decode()}
 assert portal.handle(encoded, site_url, now=T0)["statusCode"] == 401, "base64 bodies are decoded"
 
+# ---- the teacher's student view (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md) ----
+import contextlib  # noqa: E402
+import io  # noqa: E402
+
+status, data = create(admin, days=30, student_name="Preview Pat", slug="preview-pat")
+assert status == 201
+pat_id, pat_token = data["item"]["id"], data["token"]
+normal = call("POST", "/api/student/login", {"token": pat_token}, now=T0)[1]["session"]
+route = f"/api/admin/tokens/{pat_id}/student-session"
+
+captured = io.StringIO()
+with contextlib.redirect_stdout(captured):
+    status, body = call("POST", route, {}, admin, now=T0)
+assert status == 200 and body["expires_at"] == T0 + portal.STUDENT_PREVIEW_SECONDS, body
+assert body["token"]["slug"] == "preview-pat" and pat_token not in json.dumps(body), "the token itself is never returned"
+preview = body["session"]
+opened = [json.loads(line) for line in captured.getvalue().splitlines() if line.startswith("{")]
+assert any(line.get("portal") == "student_preview_opened" and line.get("slug") == "preview-pat" for line in opened), opened
+assert preview not in captured.getvalue() and pat_token not in captured.getvalue(), "logs never hold a session or a token"
+
+# (a) the student routes accept the preview session
+assert call("GET", "/api/student/me", session=preview, now=T0 + 10)[0] == 200
+# (b) it ends after one hour, and it is not renewed by use
+assert call("GET", "/api/student/me", session=preview, now=T0 + portal.STUDENT_PREVIEW_SECONDS - 1)[0] == 200
+assert call("GET", "/api/student/me", session=preview, now=T0 + portal.STUDENT_PREVIEW_SECONDS)[0] == 401
+# (c) a normal student session has no marker and does not change
+assert portal.verify_session_data("student", {"headers": {"authorization": f"Bearer {normal}"}}, T0).get("p") is None
+assert call("GET", "/api/student/me", session=normal, now=T0 + 10)[0] == 200
+# (d) a student session cannot open the teacher route, and cannot use a preview route either
+assert call("POST", route, {}, normal, now=T0)[0] == 401
+assert call("POST", route, {}, preview, now=T0)[0] == 401
+# (e) a student cannot add the marker to their own session: the signature no longer matches
+payload, _, sig = normal.partition(".")
+forged = portal.b64(json.dumps({**json.loads(portal.unb64(payload)), "p": portal.STUDENT_PREVIEW_MARK}).encode())
+assert call("GET", "/api/student/me", session=f"{forged}.{sig}", now=T0 + 10)[0] == 401, "forged marker refused"
+# (f) every write made in preview mode is logged; a normal student's write is not
+captured = io.StringIO()
+with contextlib.redirect_stdout(captured):
+    call("POST", "/api/student/regen-request", {}, preview, now=T0 + 20)
+    call("POST", "/api/student/regen-request", {}, normal, now=T0 + 20)
+writes = [json.loads(line) for line in captured.getvalue().splitlines() if line.startswith("{")]
+preview_writes = [line for line in writes if line.get("portal") == "student_preview_write"]
+assert len(preview_writes) == 1 and preview_writes[0]["slug"] == "preview-pat" and preview_writes[0]["method"] == "POST", writes
+assert preview not in captured.getvalue()
+# (g) an expired project still gets a student view: the student sees that state too
+assert call("POST", route, {}, admin_at(T0 + 31 * DAY), now=T0 + 31 * DAY)[0] == 200
+# (h) a revoked project has no student view, and an open preview stops working at once
+status, data = create(admin, days=30, student_name="Revoked Rae", slug="revoked-rae")
+rae_id = data["item"]["id"]
+rae_preview = call("POST", f"/api/admin/tokens/{rae_id}/student-session", {}, admin, now=T0)[1]["session"]
+call("POST", f"/api/admin/tokens/{rae_id}/revoke", {}, admin, now=T0)
+status, body = call("POST", f"/api/admin/tokens/{rae_id}/student-session", {}, admin, now=T0)
+assert status == 409 and "revoked" in body["error"], body
+assert call("GET", "/api/student/me", session=rae_preview, now=T0 + 10)[0] == 401
+# unknown token and a teacher-less request
+assert call("POST", "/api/admin/tokens/" + "0" * 64 + "/student-session", {}, admin, now=T0)[0] == 404
+assert call("POST", route, {}, now=T0)[0] == 401
+
 print("test_portal.py: all passed")

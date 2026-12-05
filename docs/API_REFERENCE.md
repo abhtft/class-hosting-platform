@@ -33,6 +33,9 @@ Create a token. Body:
 → `201 { "token": "mds_…", "item": <token view> }`. **The plaintext token is returned only here.**
 Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
 
+### `POST /api/admin/tokens/{id}/student-session`
+Teacher session required. The teacher's **Student view**: `200 { "session", "expires_at", "token": <view> }`. The session is a student session valid for 1 hour (`STUDENT_PREVIEW_SECONDS`, not renewed), signed with the student key and marked `"p": "teacher"`. Every write it makes is logged as `student_preview_write`. `409` if the project is revoked; `404` for an unknown token. A student session cannot call this route (`401`). Expired or offline projects are allowed: the student sees that state too.
+
 ### `POST /api/admin/tokens/{id}/revoke`
 → `200 { "token": <view> }`. The student can no longer sign in or deploy; the live site is unchanged.
 
