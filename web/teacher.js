@@ -99,7 +99,7 @@ function render() {
   $('badge').classList.toggle('hidden', pending === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'requests', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['students', 'preview', 'requests', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -107,6 +107,8 @@ function render() {
     const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now() }), sortBy);
     rows = [newProjectCard(), ...shown.map(projectCard)];
     if (!shown.length) rows.push(h('div', { class: 'empty', style: 'grid-column:1/-1' }, tokens.length ? 'No project matches your search.' : 'No projects yet. Click “New project” to create one.'));
+  } else if (tab === 'preview') {
+    rows = previewTab();
   } else if (tab === 'requests') {
     const waiting = [...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
@@ -155,13 +157,23 @@ function projectCard(t) {
     t.knowledge?.available && t.knowledge.enabled ? chip('Books', 'Class knowledge is on') : null,
     t.custom_domain.available && t.custom_domain.enabled ? chip('Domain', 'Custom domain allowed') : null,
   ];
-  return h('button', { class: 'pcard', onclick: () => openDrawer(t.id), 'aria-label': `Open details for ${t.student_name || t.slug}` },
+  // The card holds two buttons side by side (a button cannot hold a button), so the card is a container and the details area is the button.
+  const details = h('button', { class: 'pcard-open', onclick: () => openDrawer(t.id), 'aria-label': `Open details for ${t.student_name || t.slug}` },
     h('span', { class: 'pcard-head' }, avatar(t),
       h('span', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug), h('span', { class: 'small muted' }, t.slug))),
     h('span', { class: 'student-chips' }, enabled),
     h('span', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, lifeText(t)),
       t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
     h('span', { class: 'small muted' }, t.last_deploy_at ? `Last deploy ${date(t.last_deploy_at)}` : 'Never deployed'));
+  return h('div', { class: 'pcard' }, details, studentViewButton(t));
+}
+
+/** The button that opens the student page of one project. A revoked project has no student view, so the button is disabled with the reason. */
+function studentViewButton(t, cls = 'small') {
+  const revoked = t.status === 'revoked';
+  return h('button', { class: `${cls} student-view`, onclick: () => openStudentView(t), disabled: revoked,
+    title: revoked ? 'This project is revoked. A student cannot sign in to it, so there is no student view.' : 'Open the student page as the student sees it (one hour)',
+    'aria-label': `Student view of ${t.student_name || t.slug}` }, 'Student view');
 }
 
 function requestRow(t) {
@@ -769,6 +781,44 @@ async function removePerson(t, who, label) {
   }
 }
 
+// ---------- the student view: the real student page, in its own tab, with a one-hour session for this project ----------
+// docs/notes/TEACHER-STUDENT-VIEW-PLAN.md. The session goes to the new tab by postMessage, never in a URL, and only to this origin.
+let previewHandoffs = []; // { win, session, token } waiting for their new tab to say it is ready
+
+async function openStudentView(t) {
+  if (t.status === 'revoked') { toast('A revoked project has no student view.'); return; }
+  // Opened inside the click itself, so the browser does not treat it as an unasked popup. The session is fetched afterwards.
+  const win = window.open('about:blank', '_blank');
+  if (!win) { toast('Allow pop-ups for this site to open the student view.'); return; }
+  try {
+    const { session, token } = await call(`/api/admin/tokens/${t.id}/student-session`, { method: 'POST', body: {} });
+    previewHandoffs = [...previewHandoffs.filter((p) => !p.win.closed), { win, session, token }];
+    win.location.href = 'student.html?preview=1';
+  } catch (e) {
+    win.close();
+    toast(e.message);
+  }
+}
+
+window.addEventListener('message', (event) => {
+  if (event.origin !== location.origin || event.data?.type !== 'student-preview-ready') return;
+  const found = previewHandoffs.find((p) => p.win === event.source);
+  if (!found) return;
+  previewHandoffs = previewHandoffs.filter((p) => p !== found);
+  found.win.postMessage({ type: 'student-preview-session', session: found.session, token: found.token }, location.origin);
+});
+
+/** The Student view tab: every project, one click to its student page. */
+function previewTab() {
+  if (!tokens.length) return [h('div', { class: 'empty' }, 'No projects yet. Click “New project” to create one.')];
+  return [h('p', { class: 'privacy small muted' }, 'The student page as the student sees it. Changes made here change the real project. The student’s stored files and own books stay hidden.'),
+    ...tokens.map((t) => h('div', { class: 'pview-row' },
+      h('span', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug), h('span', { class: 'small muted' }, t.slug)),
+      statusPill(t),
+      h('span', { class: 'small muted' }, lifeText(t)),
+      studentViewButton(t, 'small primary')))];
+}
+
 function openDrawer(id) {
   openId = id;
   fillDrawer();
@@ -855,7 +905,7 @@ function drawerContent(t) {
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
         h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never')),
-      live ? h('div', { class: 'btns' }, btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
+      live ? h('div', { class: 'btns' }, studentViewButton(t), btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
     peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),
@@ -1182,6 +1232,7 @@ $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l))
 $('filter').addEventListener('change', (e) => { filterBy = e.target.value; render(); });
 $('sort').addEventListener('change', (e) => { sortBy = e.target.value; render(); });
 $('tab-students').onclick = () => { tab = 'students'; render(); };
+$('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };
 $('tab-storage').onclick = async () => { tab = 'storage'; render(); await loadOverview(); render(); };

@@ -137,3 +137,21 @@ Set up: create each department agent with type `department` (no inbox), publish 
 - Approve answers `400`, `409` or `503` with the same message the teacher's own button for that setting would show (for example the connector is not set up). The request stays pending in that case.
 - Logs: `{"student_limits": "requested"|"approved"|"declined", "token_id", "setting", "request_id"}`. The note text and any stored value are never logged.
 - A new setting that can be requested: add its registry key to `_setter` and to `rows()` in `lambda/student_limits.py`, add a test, and document it in `docs/API_REFERENCE.md`.
+
+## The teacher's student view (Student view button and tab)
+
+Run the checks: `python tests/test_portal.py` and `node tests/test_student_view_pages.mjs`.
+
+- **"Allow pop-ups for this site to open the student view."** The browser blocked the new tab. The tab is opened by the click itself, so this only happens when the browser blocks pop-ups for the teacher's site: allow them for it and click again.
+- **The new tab shows "Open this page with 'Student view' from the teacher dashboard."** It was opened by hand or reloaded from a page that did not open it. Click **Student view** again.
+- **The new tab shows "The preview has ended".** The one-hour session ended (the student page asks the server and gets `401`). Click **Student view** again. It cannot be renewed on purpose.
+- **Nothing happens after the click, and the tab stays on "Opening the student view…".** The handshake did not arrive. Check the browser console for the origin of the message: the teacher page and the student page must be on the same address, and the message must come from the tab the teacher opened.
+- **The button is disabled.** The project is revoked, so a student cannot sign in and there is no student view. A revoked project cannot be restored (extend refuses it): make a new project for the student.
+- **`409` on `POST /api/admin/tokens/{id}/student-session`.** Same reason: the project is revoked.
+- **`401` on the student page after a while.** The session ended, or the project was revoked while the preview was open. The next call shows the message above.
+
+Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"` set to the event name.
+- `student_preview_opened`: the teacher's username, the project slug, the length in seconds. Never the session or the token.
+- `student_preview_write`: a POST, PUT or DELETE made in a preview, with its path and the project slug. Use it to see what a preview changed.
+- To find who opened a project's preview: search for `student_preview_opened` with that slug.
+

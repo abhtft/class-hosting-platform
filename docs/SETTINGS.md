@@ -484,6 +484,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `portal.STUDENT_PREVIEW_SECONDS` | The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project. |
 | `chatwoot_projects.NOTIFY_PER_DAY` | The most request e-mails the operators get in a day (20): a brake so a flood of new accounts cannot flood a mailbox; the requests themselves still show in Studio. |
 | `chatwoot_projects.MAX_MEMBERS` | The most people one project can have (50): what a screen of people can show and a person can review, not a limit anyone tunes. |
 | `chatwoot_projects.MAX_NAME` | The longest project name (60 characters), the same as an agent's display name: what fits a heading, not a limit anyone tunes. |

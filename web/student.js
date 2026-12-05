@@ -14,6 +14,9 @@ let domainSig = null; // what the domain card shows, so a refresh doesn't wipe a
 let domainTimer = null;
 let dnsHint = null; // what the student's CNAME points at and what it must point at, from the server (only while waiting for DNS)
 let deployMode = null; // what the deploy card currently shows, so a refresh doesn't rebuild it and lose the result message
+// The teacher's student view (teacher.js openStudentView): the same page, opened by the teacher with a one-hour session.
+// The flag only changes what is shown; the server still checks every call, and marks the session itself.
+const previewMode = new URLSearchParams(location.search).has('preview');
 
 function show(signedIn) {
   $('login').classList.toggle('hidden', signedIn);
@@ -43,6 +46,7 @@ async function call(path, options) {
     return await api(path, { role: 'student', ...options });
   } catch (e) {
     if (e instanceof ApiError && e.status === 401 && session('user')) leaveProject(); // opened from the Google home: go back there
+    else if (e instanceof ApiError && e.status === 401 && previewMode) signOut('The preview has ended. Open the student view again from the teacher dashboard.');
     else if (e instanceof ApiError && e.status === 401) signOut(e.message);
     throw e;
   }
@@ -60,6 +64,7 @@ async function refresh() {
 // ---------- status card ----------
 function render() {
   $('title').textContent = token.student_name || token.slug;
+  renderPreviewBanner();
   renderStatus();
   renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
   renderDeploy();
@@ -92,8 +97,34 @@ function renderStatus() {
     h('div', { class: 'status-line' }, statusPill(t), h('span', { class: 'small muted' }, t.last_deploy_at ? `Last upload ${date(t.last_deploy_at)}` : 'Nothing uploaded yet')),
     expiryBar(t),
     banner(),
-    t.can_request_regen ? h('div', {}, h('button', { class: 'primary', onclick: requestRegen }, 'Request regeneration')) : null,
+    t.can_request_regen && !previewMode ? h('div', {}, h('button', { class: 'primary', onclick: requestRegen }, 'Request regeneration')) : null, // the teacher answers these; a teacher does not ask herself
   );
+}
+
+/** The line that says this is a teacher's preview and that changes are real. Text only. */
+function renderPreviewBanner() {
+  const banner = $('preview-banner');
+  banner.classList.toggle('hidden', !previewMode);
+  banner.textContent = previewMode ? `Teacher preview of ${token.student_name || token.slug}. Changes here change the real project.` : '';
+}
+
+/** In the preview the teacher's page sends the session by postMessage. Nothing is read from the URL, and only this origin's teacher page is trusted. */
+function waitForTeacherSession() {
+  show(false);
+  if (!window.opener) {
+    $('login-error').textContent = 'Open this page with “Student view” from the teacher dashboard.';
+    return;
+  }
+  $('login-error').textContent = 'Opening the student view…';
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'student-preview-session') return;
+    session('student', event.data.session);
+    token = event.data.token;
+    $('login-error').textContent = '';
+    show(true);
+    render();
+  });
+  window.opener.postMessage({ type: 'student-preview-ready' }, location.origin);
 }
 
 async function requestRegen() {
@@ -324,6 +355,8 @@ function put(url, blob, onProgress) {
 
 async function upload() {
   if (!picked || busy) return;
+  // A teacher's preview publishes to the real project at once, so it asks first, the way the student's own page would not need to
+  if (previewMode && !(await ask({ title: 'Publish to the live site?', text: `This replaces what ${token.student_name || token.slug} students see right away.`, confirm: 'Publish' }))) return;
   busy = true;
   const button = $('upload');
   button.disabled = true;
@@ -378,8 +411,18 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('user', null); signOut(); };
+$('logout').onclick = () => {
+  if (previewMode) { signOut('The preview has ended. You can close this tab.'); window.close(); return; } // a teacher's preview ends here; the teacher's own session is untouched (another tab)
+  session('user', null);
+  signOut();
+};
 $('my-projects').onclick = leaveProject;
 setInterval(() => { if (session('student') && !busy && !document.hidden) refresh(); }, 60000);
-if (session('student')) { show(true); refresh(); } else show(false);
-initGoogle(Boolean(session('student'))); // the optional sign-in with Google (google.js); the token sign-in above is unchanged
+if (previewMode) {
+  document.body.classList.add('preview-mode'); // hides the sign-in form and the Google part, see shared.css
+  $('logout').textContent = 'End preview';
+  if (session('student')) { show(true); refresh(); } else waitForTeacherSession();
+} else {
+  if (session('student')) { show(true); refresh(); } else show(false);
+  initGoogle(Boolean(session('student'))); // the optional sign-in with Google (google.js); the token sign-in above is unchanged
+}

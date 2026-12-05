@@ -58,3 +58,9 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - Web: `web/limits.js` draws the **My settings** card and the table (`renderLimits`, `shown`). `web/student.js` mounts it; `web/teacher.js` lists the waiting requests in the **Requests** tab and approves or declines them.
 - Privacy: rows hold numbers, switches, dates and the student's own requests only. Keys, file names and stored content never enter the rows.
 
+## Teacher's student view (the Student view button and tab)
+
+- `lambda/portal.py`: `student_preview(item, teacher, now, site_url)` mints a student session for one project (`sign_session(..., extra={"p": "teacher"})`, 1 hour). The admin route is `POST /api/admin/tokens/{id}/student-session`. `student_token()` reads the marker through `verify_session_data()` and logs writes made in a preview. `log()` is the portal's structured-log line.
+- `web/teacher.js`: `openStudentView(t)` opens `about:blank` inside the click (so popup blockers allow it), fetches the session, then sets the tab's location to `student.html?preview=1`. A window message `student-preview-ready` from that tab gets the session back by `postMessage`, to this origin only. `studentViewButton(t)` is used by the card, the drawer and the **Student view** tab (`previewTab()`).
+- `web/student.js`: `previewMode` (from `?preview=1`) changes only what is shown: the banner, no regeneration, a confirmed publish, **End preview**, no Google part (`initGoogle` is not started). `waitForTeacherSession()` does the receiving side. The server still checks every call.
+- Tests: `tests/test_portal.py` (the marker, the hour, revoked, a student cannot open or forge it, the write log) and `tests/test_student_view_pages.mjs` (the handoff and the no-session-in-URL rules, from the source text).

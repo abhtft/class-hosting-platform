@@ -146,6 +146,13 @@ button.pcard { all: unset; box-sizing: border-box; display: grid; gap: 8px; alig
 button.pcard:hover, button.pcard:focus-visible { border-color: var(--muted); }
 button.pcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.pcard.new { border-style: dashed; place-items: center; align-content: center; min-height: 120px; font-weight: 600; color: var(--accent); }
+/* a project card is a container: its details are one button, the Student view button sits beside it (no button inside a button) */
+div.pcard { box-sizing: border-box; display: grid; gap: 8px; align-content: start; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+div.pcard:hover, div.pcard:focus-within { border-color: var(--muted); }
+button.pcard-open { all: unset; box-sizing: border-box; display: grid; gap: 8px; align-content: start; cursor: pointer; text-align: left; min-width: 0; }
+button.pcard-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pcard .student-view { justify-self: start; }
+.pview-row { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(120px, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
 .pcard-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .pcard-head .student-main { flex: 1; }
 .list { padding: 0; overflow: hidden; }
@@ -218,7 +225,7 @@ dialog.drawer::backdrop { background: rgba(10, 14, 24, .5); }
   .request { grid-template-columns: 40px minmax(0, 1fr); }
   .request .student-state, .request .btns { grid-column: 1 / -1; }
   .srow { grid-template-columns: 1fr auto; }
-  .urow { grid-template-columns: 1fr; }
+  .urow, .pview-row { grid-template-columns: 1fr; }
   .srow > * { min-width: 0; }
   dialog.drawer { width: 100vw; }
 }
@@ -283,3 +290,8 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .student-page *, .student-page *::before, .student-page *::after { transition: none !important; animation: none !important; }
 }
+
+/* the teacher's student view (student.js previewMode): only the page and its banner, no sign-in form, no Google part */
+/* the message box (#login-error) sits inside the form, so only the form's field and button are hidden */
+.preview-mode #login-form label, .preview-mode #login-form button, .preview-mode #google-signin, .preview-mode #login p, .preview-mode #login h1 { display: none; }
+.preview-mode #my-projects { display: none !important; }
