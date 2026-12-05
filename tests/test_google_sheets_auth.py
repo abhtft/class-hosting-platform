@@ -83,8 +83,11 @@ def check_missing_config():
 def check_signed_proof():
     setup(Recorder())
     signed = gauth.signed_caller_identity(AUDIENCE)
-    assert signed["url"] == "https://sts.amazonaws.com/" and signed["method"] == "POST"
+    # Google replays url, method and headers to AWS and sends no body: a proof with the action in a body is refused.
+    assert signed["url"] == "https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
+    assert signed["method"] == "POST" and set(signed) == {"url", "method", "headers"}, sorted(signed)
     headers = {h["key"].lower(): h["value"] for h in signed["headers"]}
+    assert headers["host"] == "sts.us-east-1.amazonaws.com" and "content-type" not in headers
     auth = headers["authorization"]
     assert auth.startswith("AWS4-HMAC-SHA256 Credential=AKIAFAKEFAKEFAKEFAKE/"), auth[:60]
     assert "/us-east-1/sts/aws4_request" in auth
@@ -106,7 +109,7 @@ def check_full_exchange():
     assert body["subjectTokenType"] == "urn:ietf:params:aws:token-type:aws4_request"
     assert body["grantType"] == "urn:ietf:params:oauth:grant-type:token-exchange"
     subject = json.loads(urllib.parse.unquote(body["subjectToken"]))
-    assert subject["url"] == "https://sts.amazonaws.com/"
+    assert subject["url"] == gauth.AWS_STS_URL and "body" not in subject
     assert iam["url"] == f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{EMAIL}:generateAccessToken"
     assert iam["headers"]["Authorization"] == f"Bearer {FED}"
     assert json.loads(iam["body"]) == {"scope": [gauth.SHEETS_READ_SCOPE]}
@@ -146,6 +149,17 @@ def check_refusal_and_logs():
     print("  ok  a refusal gives a friendly message; the log holds steps and statuses, never a token or key")
 
 
+# 5b. Both refusal shapes give their short word to the log; free text never does.
+def check_status_word():
+    word = lambda answer: gauth._google_status(json.dumps(answer).encode())
+    assert word({"error": {"status": "PERMISSION_DENIED"}}) == "PERMISSION_DENIED"
+    assert word({"error": "invalid_grant", "error_description": "arn:aws:sts::1:assumed-role/x"}) == "invalid_grant"
+    for answer in ({"error": "caller arn:aws:sts::1 refused"}, {"error": {"message": "x"}}, {}, ["x"]):
+        assert word(answer) == "UNKNOWN", answer
+    assert gauth._google_status(b"<html>") == "UNKNOWN"
+    print("  ok  the log gets Google's short refusal word in both shapes, and never its free text")
+
+
 # 6. No AWS identity is refused before any Google call.
 def check_no_aws_identity():
     recorder = Recorder()
@@ -166,6 +180,7 @@ if __name__ == "__main__":
     check_full_exchange()
     check_cache_and_refresh()
     check_refusal_and_logs()
+    check_status_word()
     check_no_aws_identity()
     gauth.transport = None
     gauth.aws_credentials = None

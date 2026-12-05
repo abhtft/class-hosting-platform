@@ -162,3 +162,4 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 3. `POST .../sheet/confirm` `{"sheet": "<link>"}` links it. `POST .../sheet/test` `{"sheet", "range": "Schedule!A1:F200", "course"}` tries a read.
 - Debug: the worker's log lines `sheet_actions`, `sheet_ownership`, `sheets_tool` (action, business, status; never the sheet, code or cells). `sheet_unreadable` messages name the cause (not shared, tab missing, Google sign-in).
 - Test: `python tests/test_sheet_linking.py`.
+- Google sign-in fails: the worker logs `google_auth step=<sts_exchange|impersonate> refused status=<n> google_status=<word>`. `sts_exchange` is about the AWS proof or the Google provider (its audience, attribute mapping and condition); `impersonate` is about the right to act as the service account.
