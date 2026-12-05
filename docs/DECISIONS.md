@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: Business-scoped tool library, generic `sheet_lookup`, and durable daily cap (Tool Library T1 & T3)
+
+- **What.** Added business-scoped connections (`toolconn#<tenant>#<id>`, `toolconnidx#...`) and numbered-revision tools (`tool#...`, `toolrev#...`, `toolidx#...`) in `lambda/tool_library.py`; refactored `lambda/sheets_tool.py` around generic `run_lookup(..., filler_words=frozenset())`, `read_tabs`, `read_headers`, and a durable daily cap (`cap_bump` in `chatwoot_store.py` on `toolcap#<business>#<yyyy-mm-dd>`); extended `chatwoot_runtime.py`, `chatwoot_agent.py`, `chatwoot_api.py`, `chatwoot_admin.py`, `chatwoot_suite.py`, `chatwoot_trace.py`, `chatwoot_projects.py`, and `template.yaml` IAM `LeadingKeys`; kept legacy `tools.class_schedule` working alongside `tool_refs` (up to 5 per agent, validated against business ownership).
+- **Why.** Creating a tool once at the business level lets multiple agents share one live tool revision (`fee_list`, `class_schedule`, etc.), lets editors pause or test-before-live across all consumers without republishing every agent, and replaces the in-memory stop-gap cap with a durable DynamoDB counter.
+- **Cost & limits.** Each agent version with `tool_refs` reads its attached `tool#` and `toolconn#` items from `ChatwootTable` (plus one `UpdateItem` per live lookup on `toolcap#` with a 2-day TTL). Bounds (`MAX_CONNECTIONS`, `MAX_TOOLS`, `MAX_TOOLS_PER_AGENT`, etc.) are pinned in `config/settings.json` under `fixed`. No DynamoDB scan/query is used; legacy `sheet_ownership` and `sheet_actions` remain while agents migrate.
+
 ## 2026-12-05: An empty inbox list serves every inbox of the account
 
 - **What.** `inbox_ids: []` on an agent that is not a department is served for any inbox of its Chatwoot account. A department's empty list still means no webhook of its own; a missing list serves nothing. Listed inboxes work as before.

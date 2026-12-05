@@ -540,3 +540,15 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `chatwoot_runtime.CHANNEL_BUDGET_S` | The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a class tunes. |
 | `chatwoot_runtime.SHEET_ID_CHARS` | The longest sheet id the schedule tool may name (120 characters; Google's ids are 44). A sanity bound on a typed id, not a limit anyone tunes. |
 | `chatwoot_runtime.RANGE_CHARS` | The longest cell range the schedule tool may name (100 characters, for example Schedule!A1:F200). A sanity bound on a typed range, not a limit anyone tunes. |
+| `chatwoot_runtime.MAX_TOOLS_PER_AGENT` | The most tools one agent version may list (5), matching the tool library rule. A prompt/latency bound, not a per-class dial. |
+| `sheets_tool.MAX_QUERY_CHARS` | The longest lookup phrase passed to Google Sheets lookup (60 characters): a sanity bound on the tool argument, not a setting. |
+| `tool_library.MAX_CONNECTIONS` | The most connections (shared sheets/services) one business may keep in its index item (20): a single-item index bound, not a dial. |
+| `tool_library.MAX_TOOLS` | The most tools one business may keep in its index item (20): a single-item index bound, not a dial. |
+| `tool_library.MAX_TOOLS_PER_AGENT` | The most tools one agent version may attach from the business library (5): a prompt and latency bound, not a dial. |
+| `tool_library.MAX_TITLE` | The longest human-readable title on a tool or connection (60 characters): an input shape bound. |
+| `tool_library.MIN_WHEN` | The shortest description of when to use a tool (10 characters), so blank or vague routing instructions are refused. |
+| `tool_library.MAX_WHEN` | The longest description of when to use a tool (300 characters): keeps prompt tool descriptions bounded. |
+| `tool_library.MAX_RANGE` | The longest tab/cell range string on a sheet_lookup revision (100 characters): an input shape bound. |
+| `tool_library.MAX_SEARCH_COLS` | The most Search columns a sheet_lookup revision may list (5): keeps matching fast and bounded. |
+| `tool_library.MAX_ANSWER_COLS` | The most Answer columns a sheet_lookup revision may return (12): keeps returned rows inside prompt budgets. |
+| `tool_library.MAX_COL_CHARS` | The longest header column name on a sheet_lookup revision (60 characters): an input shape bound. |

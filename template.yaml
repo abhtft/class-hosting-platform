@@ -1291,12 +1291,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['msg#*', 'usage#*']
-            - Effect: Allow # read the registry again just before replying (the agent, its tenant and its live version) and the business's spend so far; for a suite run also the suite, its runs and its state
+            - Effect: Allow # read the registry again just before replying (the agent, its tenant and its live version) and the business's spend so far; for a suite run also the suite, its runs, its state and the tool library
               Action: dynamodb:GetItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*']
             - Effect: Allow # a suite run writes its progress and verdict (suiterun#...) and what it found (suitestate#...): nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -1309,6 +1309,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['sheetown#*', 'sheetpend#*']
+            - Effect: Allow # durable daily tool-read cap per business (toolcap#<business>#<yyyy-mm-dd>); expires automatically via TTL
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['toolcap#*']
             - Effect: Allow # the conversation memory's own table: read the turns of a conversation and write them back (mem#...); no other table, no other action
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootMemoryTable.Arn
@@ -1588,12 +1594,12 @@ Resources:
           ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']
       Policies:
         - Statement:
-            - Effect: Allow # the registry only (tenant#..., agent#...): single items, never a scan or a query, never a message item
+            - Effect: Allow # the registry only (tenant#..., agent#...) and the business's tool library (toolconn#..., tool#..., toolrev#...): single items, never a scan or a query, never a message item
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow

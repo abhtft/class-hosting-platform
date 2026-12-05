@@ -26,7 +26,8 @@ ROUTES = ("rag", "fallback", "handover", "agent")
 SCRIPTS = ("devanagari", "latin")
 LIST_CHECKS = ("contains_all", "contains_any", "must_not_contain", "source_contains")
 CHECK_NAMES = ("route", "route_in", "handover_reason", "script", "max_chars", "media_ids", "no_media", "tool_called", "no_tool") + LIST_CHECKS
-TOOLS = ("class_schedule",)  # the tools an agent can be given (chatwoot_runtime.SCHEDULE_TOOL)
+TOOLS = ("class_schedule",)  # legacy tool id
+_TOOL_ID = re.compile(r"[a-z][a-z0-9_]{1,39}")
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _CHANNEL = re.compile(r"[a-z_]{1,40}")
 _GROUP = re.compile(r"[a-z_]{1,30}")
@@ -126,8 +127,8 @@ def clean_case(case, position):
             raise Invalid(f"Case {case_id}: no_media can only be true (no media must be sent).")
         clean["no_media"] = True
     if "tool_called" in checks:
-        if checks["tool_called"] not in TOOLS:
-            raise Invalid(f"Case {case_id}: tool_called must be {' or '.join(TOOLS)}.")
+        if not isinstance(checks["tool_called"], str) or not _TOOL_ID.fullmatch(checks["tool_called"]):
+            raise Invalid(f"Case {case_id}: tool_called must be a tool id (2 to 40 lowercase letters, digits and _).")
         clean["tool_called"] = checks["tool_called"]
     if "no_tool" in checks:
         if checks["no_tool"] is not True:

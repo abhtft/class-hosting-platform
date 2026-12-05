@@ -207,6 +207,21 @@ def classify(method, path):
             return "shelf.remove", None
         if method == "DELETE" and len(parts) == 3 and parts[1] not in ("shelves", "pending"):
             return "book.remove", None
+    if head == "connections":
+        if method == "POST" and len(parts) == 1:
+            return "connection.create", None
+        if method == "POST" and len(parts) == 3 and parts[2] == "confirm":
+            return "connection.link", parts[1]
+        return None
+    if head == "tools":
+        if method == "POST" and len(parts) == 1:
+            return "tool.create", None
+        if method == "DELETE" and len(parts) == 2:
+            return "tool.delete", parts[1]
+        if method == "POST" and len(parts) == 3:
+            act = {"revisions": "tool.revise", "live": "tool.make_live", "pause": "tool.pause"}.get(parts[2])
+            if act:
+                return act, parts[1]
     return None
 
 
