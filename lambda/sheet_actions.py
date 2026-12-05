@@ -37,7 +37,8 @@ def _failure(code, message):
     return {"error": code, "message": message}
 
 
-def _read_problem(reason):
+def read_problem(reason):
+    """Why a read of the sheet failed, in words the owner can act on."""
     return READ_PROBLEMS.get(reason, OTHER_READ_PROBLEM)
 
 
@@ -52,7 +53,7 @@ def _confirm(business, sheet):
         confirmed = sheet_ownership.confirm(business, sheet, lambda: sheets_tool.read_code_cell(sheet))
     except sheets_tool.ToolHandover as handover:  # nothing is counted against the code when the sheet cannot be read
         log.error("sheet_actions action=confirm business=%s read_failed=%s", business, handover.reason)
-        return _failure("sheet_unreadable", _read_problem(handover.reason))
+        return _failure("sheet_unreadable", read_problem(handover.reason))
     return {"result": {**confirmed, "sheet": sheet}}
 
 
@@ -60,7 +61,7 @@ def _test(business, sheet, event):
     cell_range = event.get("range")
     course = event.get("course")
     outcome = sheets_tool.run({"business": business, "sheet": sheet, "range": cell_range}, {"course": course})
-    message = _read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
+    message = read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
     return {"result": {**outcome, "sheet": sheet, "message": message}}
 
 

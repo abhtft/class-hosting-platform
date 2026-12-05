@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: With the schedule tool on, what the books cannot answer goes on to the tool
+
+- **What.** In `auto` mode with the tool on, "the books are confident but the model says it is not sure" no longer ends at the fallback text: the agent runs, and may read the sheet once. When the books were already tried, the agent gets no book search again. The time budget starts at the beginning of the answer.
+- **Why.** Class timings are usually asked about courses the books describe, so the books are "confident" about the subject and have no time. The sheet was never read.
+- **Cost.** One more model round for such a message. Agents without the tool take the old path unchanged.
+- **Switching it off.** Versions never change, so it means publishing a version without the tool, or making an earlier version live.
+
 ## 2026-12-05: Calls to outside services are tested against the exact published address
 
 - **What.** The Sheets test now compares the whole read address, not only that a call was made.

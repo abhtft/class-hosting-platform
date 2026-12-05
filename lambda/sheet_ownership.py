@@ -154,6 +154,9 @@ def is_bound(business, sheet):
 def start(business, sheet):
     """Issue a one-time code for this business and sheet. Returns the code once; only its digest is kept."""
     _check_inputs(business, sheet)
+    if is_bound(business, sheet):  # nothing to do: say so, instead of "connected to a business"
+        log.info("sheet_ownership step=start business=%s status=already_yours", business)
+        raise OwnershipError("already_yours", "This sheet is already linked to your business. You can use it now.")
     if store.get(_sheet_key(sheet)) is not None:
         log.error("sheet_ownership step=start business=%s status=already_bound", business)
         raise OwnershipError("already_bound", "This sheet is already connected to a business.")
