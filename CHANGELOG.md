@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+- **The class schedule sheet can be used from Studio.** With the tool on, a question the books cannot answer now goes on to the schedule tool (before, an answer that said "not sure" ended at the fallback text). Studio's test chat says whether the sheet was read, test rows may require or forbid a read (`tool_called`, `no_tool`), linking a sheet that is already yours says so (`already_yours`), and a question like "Hindi class timing" matches the course "Hindi Beginners". Agents without the tool answer as before. **To apply:** a code deploy; no template, IAM or setting change.
+
 - **Google sheets can be read (bug fix, found in the first live linking).** The read went to a wrong address (`v1` instead of the Sheets API's `v4`), so Google answered HTTP 400 and the platform reported a missing tab. **To apply:** a code deploy; no template, IAM or setting change.
 
 - **Google sheet sign-in uses the proof shape Google expects (bug fix, found in the first live test).** The worker's proof of its AWS role had the action in a request body that Google never forwards, so Google refused every sign-in. The proof now carries the action in the address, signed for the regional STS host. The worker's log now also shows Google's short refusal word (such as `invalid_grant`), never its text. **To apply:** a code deploy; no template, IAM or setting change.

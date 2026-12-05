@@ -98,7 +98,7 @@ def check_reused_code():
     code = own.start(BUSINESS_A, SHEET_A)["code"]
     own.confirm(BUSINESS_A, SHEET_A, cell(code))
     expect("no_code", lambda: own.confirm(BUSINESS_A, SHEET_A, cell(code)))
-    expect("already_bound", lambda: own.start(BUSINESS_A, SHEET_A))
+    expect("already_yours", lambda: own.start(BUSINESS_A, SHEET_A))
     assert own.is_bound(BUSINESS_A, SHEET_A)
     print("  ok  a used code does nothing again, and the sheet stays bound to its business")
 

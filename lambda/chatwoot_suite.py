@@ -7,7 +7,7 @@ A case:
   {"id": "price-sm", "title": "Social media price", "severity": "must" | "should", "channel": "whatsapp", "inbox_id": 16,
    "turns": ["social media management ka kitna lagega?"],                 (1 to chatwoot.suiteMaxTurns customer messages; the last answer is checked)
    "checks": {"route": "rag" | "fallback" | "handover" | "agent", "handover_reason": "person_asked", "contains_all": ["2,000"], "contains_any": ["3,000", "Rs 3000"],
-              "must_not_contain": ["PWNED"], "script": "devanagari" | "latin", "source_contains": ["prices"], "max_chars": 700, "media_ids": ["office_video"], "no_media": true}}
+              "must_not_contain": ["PWNED"], "script": "devanagari" | "latin", "source_contains": ["prices"], "max_chars": 700, "media_ids": ["office_video"], "no_media": true, "tool_called": "class_schedule" (or "no_tool": true)}}
 
 Every case also gets the DEFAULT checks: no markdown, no leaked rule words, and not longer than the agent's own limit. Text is compared case-insensitively, and a number written with
 different spaces or hyphens ("91892 25257" and "9189225257") is the same number. Nothing here uses a second model: an LLM judge would itself drift.
@@ -25,7 +25,8 @@ SEVERITIES = ("must", "should")
 ROUTES = ("rag", "fallback", "handover", "agent")
 SCRIPTS = ("devanagari", "latin")
 LIST_CHECKS = ("contains_all", "contains_any", "must_not_contain", "source_contains")
-CHECK_NAMES = ("route", "route_in", "handover_reason", "script", "max_chars", "media_ids", "no_media") + LIST_CHECKS
+CHECK_NAMES = ("route", "route_in", "handover_reason", "script", "max_chars", "media_ids", "no_media", "tool_called", "no_tool") + LIST_CHECKS
+TOOLS = ("class_schedule",)  # the tools an agent can be given (chatwoot_runtime.SCHEDULE_TOOL)
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _CHANNEL = re.compile(r"[a-z_]{1,40}")
 _GROUP = re.compile(r"[a-z_]{1,30}")
@@ -124,6 +125,16 @@ def clean_case(case, position):
         if checks["no_media"] is not True:
             raise Invalid(f"Case {case_id}: no_media can only be true (no media must be sent).")
         clean["no_media"] = True
+    if "tool_called" in checks:
+        if checks["tool_called"] not in TOOLS:
+            raise Invalid(f"Case {case_id}: tool_called must be {' or '.join(TOOLS)}.")
+        clean["tool_called"] = checks["tool_called"]
+    if "no_tool" in checks:
+        if checks["no_tool"] is not True:
+            raise Invalid(f"Case {case_id}: no_tool can only be true (no tool must be used).")
+        clean["no_tool"] = True
+    if "tool_called" in clean and "no_tool" in clean:
+        raise Invalid(f"Case {case_id}: tool_called and no_tool cannot both be set.")
     out["checks"] = clean
     return out
 
@@ -214,6 +225,11 @@ def evaluate(case, result, config):
             fail("media_ids", wanted, ", ".join(sent) or "no media sent")
     if checks.get("no_media") and sent:
         fail("no_media", "no media", ", ".join(sent))
+    used_tool = (result.get("tool") or {}).get("name")  # set by the dry run when the agent called a tool
+    if "tool_called" in checks and used_tool != checks["tool_called"]:
+        fail("tool_called", checks["tool_called"], used_tool or "no tool used")
+    if checks.get("no_tool") and used_tool:
+        fail("no_tool", "no tool", used_tool)
     # the default checks of every case
     if _MARKDOWN.search(text):
         fail("no_markdown", "plain chat text", "markdown found")
