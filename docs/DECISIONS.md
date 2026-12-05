@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: An empty inbox list serves every inbox of the account
+
+- **What.** `inbox_ids: []` on an agent that is not a department is served for any inbox of its Chatwoot account. A department's empty list still means no webhook of its own; a missing list serves nothing. Listed inboxes work as before.
+- **Why.** The owner does not want to list inbox numbers; connecting the bot to an inbox in Chatwoot already says where it works.
+- **Cost.** Chatwoot is now the only guard on which inbox is answered: a bot connected to a staff or test inbox replies there.
+- **Switching it off.** Save a list of inbox numbers (API or `chatwoot_ctl.py agent-set --inboxes 3,4`).
+
 ## 2026-12-05: With the schedule tool on, what the books cannot answer goes on to the tool
 
 - **What.** In `auto` mode with the tool on, "the books are confident but the model says it is not sure" no longer ends at the fallback text: the agent runs, and may read the sheet once. When the books were already tried, the agent gets no book search again. The time budget starts at the beginning of the answer.
