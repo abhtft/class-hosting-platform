@@ -44,11 +44,12 @@ MANIFEST = {
     "on_error": "handover",
 }
 
+FILLER_WORDS = {"class", "classes", "course", "batch", "schedule", "timing", "timings", "time"}  # words a question adds around a course name
 CACHE_S = MANIFEST["cache_s"]
 MAX_ROWS = MANIFEST["max_rows"]
 MAX_CHARS = MANIFEST["max_chars"]
 DAILY_READ_CAP = 300  # reads per business per day; stop-gap until the durable counter is built (see the plan)
-SHEETS_URL = "https://sheets.googleapis.com/v1/spreadsheets/{sheet}/values/{range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
+SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets/{sheet}/values/{range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE"
 
 transport = None  # tests replace this: transport(url, headers) -> (status, body_bytes)
 clock = time.time  # tests replace this
@@ -93,9 +94,11 @@ def _tokens(text):
 
 
 def _matches(course_cell, query):
-    """Every word of the question appears in the course cell (so 'class 8 maths' matches 'Maths - Class 8')."""
-    query_tokens = _tokens(query)
-    return bool(query_tokens) and query_tokens <= _tokens(course_cell)
+    """Every word of the question appears in the course cell (so 'class 8 maths' matches 'Maths - Class 8'). A word such as "class" that the cell does not have is
+    ignored ('Hindi Beginners class' matches 'Hindi Beginners'), as long as another word is left to match."""
+    cell_tokens, query_tokens = _tokens(course_cell), _tokens(query)
+    wanted = query_tokens - (FILLER_WORDS - cell_tokens)
+    return bool(wanted) and wanted <= cell_tokens
 
 
 def _can_retry(attempt, attempts, limit):

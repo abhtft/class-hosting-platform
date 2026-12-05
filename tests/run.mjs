@@ -56,6 +56,11 @@ await step('sheet linking: a business proves it owns a Google Sheet through Stud
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('sheet wiring: unsure books go on to the schedule tool only when it is on, the test chat says what the tool did, tool test checks', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_wiring.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

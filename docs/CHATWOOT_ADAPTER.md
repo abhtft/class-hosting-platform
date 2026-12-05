@@ -143,7 +143,7 @@ For a business's Studio, on the same HTTP API, `Authorization: Bearer cs_<tenant
 | Route | What it does |
 |---|---|
 | `GET /admin/agents` | the tenant's agents |
-| `PUT /admin/agents/{name}` | create or update: `account_id`, `inbox_ids` (1 to 10 different numbers), `enabled`, `type`, `purpose` (short lowercase words), and `expected_rev` to refuse an overwrite of a newer change (`409 changed`). Creating needs the account and the inboxes. A name used by another business is `409 name_taken`. |
+| `PUT /admin/agents/{name}` | create or update: `account_id`, `inbox_ids` (up to 10 different numbers; an empty list means every inbox of the account), `enabled`, `type`, `purpose` (short lowercase words), and `expected_rev` to refuse an overwrite of a newer change (`409 changed`). Creating needs the account and the inboxes. A name used by another business is `409 name_taken`. |
 | `GET /admin/agents/{name}` | one agent |
 | `DELETE /admin/agents/{name}` | switch the agent off (nothing is deleted) |
 | `PUT /admin/agents/{name}/versions/{n}` | publish version `n` (it must be the next number): `{"config": {...}}`, up to 100 KB. A version never changes: the same configuration again is a harmless repeat, a different one is `409 version_exists`. |
@@ -179,7 +179,7 @@ Keep the books folder next to your project (for example `D:\Github_Codes\Test\st
 2. For each business: `create-tenant <id>`; keep the printed key for that business's Studio. Optionally `set-cap`.
 3. Books: put them in `knowledge/<id>/<shelf>/`, then `knowledge-sync --tenant <id>`, then `eval` with a few questions the books answer and a few they must not.
 4. For each agent: create the Secrets Manager secret `chatwoot/<agent name>` (or let the owner type the three values in Studio, Overview, Chatwoot connection: it makes the same secret) (lowercase letters, digits and `-`, up to 40) whose text is `{"bot_secret": "<the secret Chatwoot shows for the bot>", "api_token": "<the agent bot's token>", "account_id": <the Chatwoot account number>}`, register the agent (its Studio with `PUT /admin/agents/<name>`, or you with `agent-set`), publish a version whose configuration is as above and make it live (its Studio, or you with `publish --live`).
-5. In Chatwoot: *Settings, Bots, Add bot*, outgoing URL = `ChatwootWebhookUrl` + `/` + the agent name, then connect the bot to an inbox that is in the agent's `inbox_ids`.
+5. In Chatwoot: *Settings, Bots, Add bot*, outgoing URL = `ChatwootWebhookUrl` + `/` + the agent name, then connect the bot to an inbox that is in the agent's `inbox_ids` (with an empty list, any inbox of the account).
 
 ## Limits and settings
 

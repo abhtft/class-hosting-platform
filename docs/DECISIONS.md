@@ -17,6 +17,26 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Why.** A whole class on one site was hitting throttles that were set for one user. Memory was the cheapest way to cut the time of the same calls.
 - **Costs.** More memory means more cost per call. The teacher sets the per-student number, so a single runaway student is limited without limiting the class.
 
+## 2026-12-05: An empty inbox list serves every inbox of the account
+
+- **What.** `inbox_ids: []` on an agent that is not a department is served for any inbox of its Chatwoot account. A department's empty list still means no webhook of its own; a missing list serves nothing. Listed inboxes work as before.
+- **Why.** The owner does not want to list inbox numbers; connecting the bot to an inbox in Chatwoot already says where it works.
+- **Cost.** Chatwoot is now the only guard on which inbox is answered: a bot connected to a staff or test inbox replies there.
+- **Switching it off.** Save a list of inbox numbers (API or `chatwoot_ctl.py agent-set --inboxes 3,4`).
+
+## 2026-12-05: With the schedule tool on, what the books cannot answer goes on to the tool
+
+- **What.** In `auto` mode with the tool on, "the books are confident but the model says it is not sure" no longer ends at the fallback text: the agent runs, and may read the sheet once. When the books were already tried, the agent gets no book search again. The time budget starts at the beginning of the answer.
+- **Why.** Class timings are usually asked about courses the books describe, so the books are "confident" about the subject and have no time. The sheet was never read.
+- **Cost.** One more model round for such a message. Agents without the tool take the old path unchanged.
+- **Switching it off.** Versions never change, so it means publishing a version without the tool, or making an earlier version live.
+
+## 2026-12-05: Calls to outside services are tested against the exact published address
+
+- **What.** The Sheets test now compares the whole read address, not only that a call was made.
+- **Why.** The tool called `/v1/` of an API that is `/v4/`. Every test passed because the fake Google accepted any address; live, Google answered 400 and the platform blamed the owner's tab.
+- **Rule.** For an outside API, check the address and the request shape against the provider's own description before the first deploy.
+
 ## 2026-12-05: The AWS proof for Google carries its action in the address, signed for the regional STS host
 
 - **What.** `signed_caller_identity` signs `POST https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15` with an empty body, the form Google's own client library builds.

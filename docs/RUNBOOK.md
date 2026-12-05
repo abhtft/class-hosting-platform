@@ -95,7 +95,7 @@ After a change to how words are read for the keyword search (the Hindi fix of th
 
 ## Chatwoot connection from Studio (bot secret, token, account number)
 
-An owner connects an agent in Studio, Overview, **Chatwoot connection**: the account number and inboxes, and below them the bot secret and the bot's access token (copied from Chatwoot, Settings, Bots). They go to the agent's secret `chatwoot/<agent>` in Secrets Manager; Studio never shows them again (`set` or `missing` only). An empty field keeps what is stored. The new values are used within `chatwoot.secretCacheSeconds` (5 minutes) because the receiver and the worker remember a secret for that long.
+An owner connects an agent in Studio, Overview, **Chatwoot connection**: the account number (Studio asks no inboxes: every inbox the bot is connected to is answered), and below them the bot secret and the bot's access token (copied from Chatwoot, Settings, Bots). They go to the agent's secret `chatwoot/<agent>` in Secrets Manager; Studio never shows them again (`set` or `missing` only). An empty field keeps what is stored. The new values are used within `chatwoot.secretCacheSeconds` (5 minutes) because the receiver and the worker remember a secret for that long.
 
 **When a customer's message gets no answer and Chatwoot writes "Conversation was marked open by system due to an error with the agent bot":** read the receiver's log (`/aws/lambda/<stack>-ChatwootReceiverFunction-...`). `{"chatwoot": "refused", "agent": "<name>", "reason": "no_secret"}` means the agent's secret does not exist or has no `bot_secret`: open Studio, the agent, Chatwoot connection, and fill the card. `bad_signature` means the bot secret in the card is not the one Chatwoot has for that bot (copy it again). A reply that is not posted is a worker error (`reply_failed`): the bot token or the account number is wrong. Log lines `connection_saved` (field names only) and `vault_failed` (error type only) are the admin function's side.
 
@@ -160,10 +160,13 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 1. The owner shares the sheet (Viewer) with the service account shown in the code answer (`share_with`) and adds a tab named `Studio check`.
 2. `POST /admin/agents/<agent>/sheet/code` `{"sheet": "<link>"}` gives a code (30 minutes). The owner writes it into cell A1 of `Studio check`.
 3. `POST .../sheet/confirm` `{"sheet": "<link>"}` links it. `POST .../sheet/test` `{"sheet", "range": "Schedule!A1:F200", "course"}` tries a read.
+4. In Studio the same steps are the **Class schedule** card under Build. The agent reads the sheet only when the answering version has `mode: "auto"` and `tools.class_schedule.enabled`.
+- The test chat answer carries `tool: {name, status, reason, message}` when the agent tried the sheet; `status` is `ok`, `not_found` or `handover`.
+- "The sheet was not read" in a test: the books answered first (nothing to do), or the version is not in `auto` mode, or the tool is off. "Read, no matching row": the course words in the question must all be in the Course cell (words like class, batch, timing are ignored); course names in Hindi script do not match.
 - Debug: the worker's log lines `sheet_actions`, `sheet_ownership`, `sheets_tool` (action, business, status; never the sheet, code or cells). `sheet_unreadable` messages name the cause (not shared, tab missing, Google sign-in).
 - Test: `python tests/test_sheet_linking.py`.
 - Google sign-in fails: the worker logs `google_auth step=<sts_exchange|impersonate> refused status=<n> google_status=<word>`. `sts_exchange` is about the AWS proof or the Google provider (its audience, attribute mapping and condition); `impersonate` is about the right to act as the service account.
-- Status at 2.15.0: the live stack still gets refused at `sts_exchange` (see `docs/DEPLOY-LOG.md`, the live suite at 41 of 45). Do not call the sheet feature proven until a live read succeeds.
+- Status at 2.15.0: a live read of a shared test sheet works (deploy `568a895`; live suite 41 of 45; the four failing cases are listed in the deploy log). Linking a business's own sheet waits for the owner's live test. The newest status is always the last rows of `docs/DEPLOY-LOG.md`.
 
 ## Migrating a collection to new embedding settings
 

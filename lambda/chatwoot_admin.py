@@ -495,7 +495,7 @@ def run_test(store, tenant, name, body, invoke):
 
 
 # HTTP status for each refusal of the worker's sheet actions (sheet_actions.py); anything unknown is a 502
-SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "code_mismatch": 409, "sheet_unreadable": 409, "too_many_attempts": 429}
+SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "already_yours": 409, "code_mismatch": 409, "sheet_unreadable": 409, "too_many_attempts": 429}
 
 
 def sheet_action(store, tenant, name, action, body, invoke):

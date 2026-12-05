@@ -6,7 +6,8 @@ Studio uses. No AWS here: the stores are in chatwoot_store.py, the HTTP routes i
   version  `agent#<name>#v<n>`: an immutable copy of the configuration Studio published (the platform stores it untouched; the runtime of a later step reads it).
 
 check_mapping() is the rule the receiver and the worker apply: a message is served only when the agent and its tenant are enabled and the message's Chatwoot
-account is the agent's account and its inbox is one of the agent's inboxes. The service key is `cs_<tenant id>.<secret>`: only the SHA-256 of the secret is kept."""
+account is the agent's account and its inbox is one of the agent's inboxes; an EMPTY inbox list means every inbox of that account (never for a department,
+which has no webhook of its own). The service key is `cs_<tenant id>.<secret>`: only the SHA-256 of the secret is kept."""
 import hashlib
 import hmac
 import json
@@ -119,7 +120,7 @@ def _whole(value):
 
 def clean_agent(body, creating):
     """The agent settings in a request, checked: {account_id, inbox_ids, enabled, type, purpose} (only the ones given), or Invalid. When creating, the
-    account and the inboxes are required."""
+    account and the inboxes are required; an empty inbox list is a choice (every inbox of the account), a missing one is not."""
     if not isinstance(body, dict):
         raise Invalid("Send a JSON object.")
     unknown = sorted(set(body) - set(AGENT_FIELDS))
@@ -132,8 +133,8 @@ def clean_agent(body, creating):
         out["account_id"] = body["account_id"]
     if "inbox_ids" in body:
         inboxes = body["inbox_ids"]
-        if not isinstance(inboxes, list) or not 1 <= len(inboxes) <= MAX_INBOXES or not all(_whole(i) for i in inboxes) or len(set(inboxes)) != len(inboxes):
-            raise Invalid(f"inbox_ids must be a list of 1 to {MAX_INBOXES} different whole numbers above zero.")
+        if not isinstance(inboxes, list) or len(inboxes) > MAX_INBOXES or not all(_whole(i) for i in inboxes) or len(set(inboxes)) != len(inboxes):
+            raise Invalid(f"inbox_ids must be a list of up to {MAX_INBOXES} different whole numbers above zero, or an empty list for every inbox of the account.")
         out["inbox_ids"] = list(inboxes)
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
@@ -184,9 +185,17 @@ def check_mapping(agent, tenant, account_id, inbox_id):
         return "not_mapped"
     if agent.get("enabled") is not True or tenant.get("enabled") is not True:
         return "not_mapped"
-    if agent.get("account_id") != account_id or inbox_id not in (agent.get("inbox_ids") or []):
+    if agent.get("account_id") != account_id or not _serves_inbox(agent, inbox_id):
         return "not_mapped"
     return None
+
+
+def _serves_inbox(agent, inbox_id):
+    """An empty list is every inbox of the account. A department also stores an empty list, but there it means no inbox of its own; a missing list serves nothing."""
+    inboxes = agent.get("inbox_ids")
+    if not isinstance(inboxes, list):
+        return False
+    return inbox_id in inboxes if inboxes else agent.get("type") != "department"
 
 
 class Registry:

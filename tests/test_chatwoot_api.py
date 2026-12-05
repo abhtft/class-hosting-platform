@@ -218,7 +218,7 @@ for label, build in (
         ("it belongs to another tenant than the one found", lambda f: f.store.items["agent#shop"].update(tenant_id="other")),
         ("the message is from another Chatwoot account", lambda f: f.store.items["agent#shop"].update(account_id=2)),
         ("the message is from an inbox the agent does not serve", lambda f: f.store.items["agent#shop"].update(inbox_ids=[4, 5])),
-        ("the agent serves no inbox", lambda f: f.store.items["agent#shop"].update(inbox_ids=[])),
+        ("a department has no inbox of its own", lambda f: f.store.items["agent#shop"].update(inbox_ids=[], type="department")),
         ("enabled is text, not true", lambda f: f.store.items["agent#shop"].update(enabled="true"))):
     f = Fakes()
     build(f)

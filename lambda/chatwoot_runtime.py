@@ -473,9 +473,9 @@ def sample_shelves(store, tenant_id, collections):
 
 def make_runtime(search, llm, extras=None, sample=None):
     """A Runtime with the agent route wired in: the loop of chatwoot_agent.py over the same search and model."""
-    def agent(config, text, tenant_id, metrics, result, deadline=None):
+    def agent(config, text, tenant_id, metrics, result, deadline=None, books_tried=False):
         import chatwoot_agent  # imported here because chatwoot_agent imports this module
-        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline)
+        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline, books_tried=books_tried)
     return Runtime(search, llm, agent, extras, sample)
 
 
@@ -490,7 +490,9 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     """{"text": the reply, "route": "rag" | "agent" | "fallback", "metrics": {numbers and ids only}} or RuntimeFailure. `config` is clean_config()'s result; `history`
     is the remembered turns of the conversation ([] or None when there are none); `context` is {"channel": word, "inbox_id": number}. In a conversation that has already
     started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (Studio's dry run only) the metrics also say
-    which passages were found, how well they matched and which of them the model was shown: book titles, pages and scores, never the customer's words."""
+    which passages were found, how well they matched and which of them the model was shown: book titles, pages and scores, never the customer's words.
+    In "auto" mode with the schedule tool on, a message the books cannot answer (not sure, or an answer that says so) goes on to the agent, which may read the sheet once;
+    the time budget is counted from the start of this call. Without the tool the order is unchanged."""
     metrics = {"route": "fallback", "confident": False, "hits": 0, "shelves": list(config["collections"]), "tokens": 0, "cost_micro": 0, "retrieval_ms": 0, "llm_ms": 0, "sources": []}
     fallback = config.get("followup_fallback_text") if history and config.get("followup_fallback_text") else config["fallback_text"]
 
@@ -509,6 +511,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     metrics.update(retrieval_ms=int((time.monotonic() - started) * 1000), tokens=found["tokens"], cost_micro=found["cost_micro"], confident=found["confident"], hits=len(found["hits"]))
     if len(found["missing"]) == len(config["collections"]):
         raise RuntimeFailure("no_shelf", metrics)
+    tool_turn = config["mode"] == "auto" and runtime.agent is not None and tools_enabled(config)
     facts = (context or {}).get("facts") or []
     extras = config.get("extras") or []
     updates = []
@@ -553,10 +556,13 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
             if picked:
                 metrics["media"] = [item["id"] for item in picked]
             return result("rag", reply)
-        return result("fallback", fallback)
+        if not tool_turn:
+            return result("fallback", fallback)
+    if tool_turn:  # the whole turn's time, counted from its start: a schedule read must finish inside it (Try 22 s, WhatsApp 45 s)
+        budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
+        # books that matched but did not answer are not searched again: the little time left is for the tool
+        tried = {"books_tried": True} if found["confident"] else {}
+        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **tried)  # the fallback of this turn: later in a conversation the welcome is not repeated
     if config["mode"] == "auto" and runtime.agent is not None:
-        if tools_enabled(config):  # the whole turn's time, counted from its start: a schedule read must finish inside it (Try 22 s, WhatsApp 45 s)
-            budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
-            return runtime.agent(config, text, tenant_id, metrics, result, deadline=started + budget)
         return runtime.agent(config, text, tenant_id, metrics, result)
     return result("fallback", fallback)
