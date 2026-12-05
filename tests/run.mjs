@@ -41,6 +41,11 @@ await step('sheets tool: arguments, columns, caps, handover, cache, daily cap, l
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('sheets ownership: one-time code, binding, cross-business refusal, schedule refuses unbound sheets', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_ownership.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

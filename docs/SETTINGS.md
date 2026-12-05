@@ -528,3 +528,6 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `google_sheets_auth.REFRESH_MARGIN_S` | Renew the Google token five minutes before it expires, so a call never starts with a token about to die. A safety margin, not a choice. |
 | `sheets_tool.MANIFEST` | The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per class. |
 | `sheets_tool.DAILY_READ_CAP` | Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). |
+| `sheet_ownership.CODE_LENGTH` | The length of the one-time code the owner writes into the sheet (eight characters): a usability choice, not a limit. |
+| `sheet_ownership.CODE_TTL_S` | A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a class tunes. |
+| `sheet_ownership.MAX_ATTEMPTS` | Wrong codes allowed before the code is burned (five): a brake against guessing, not a limit anyone tunes. |

@@ -4946,6 +4946,18 @@
     {
       "code": "sheets_tool.DAILY_READ_CAP",
       "reason": "Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3)."
+    },
+    {
+      "code": "sheet_ownership.CODE_LENGTH",
+      "reason": "The length of the one-time code the owner writes into the sheet (eight characters): a usability choice, not a limit."
+    },
+    {
+      "code": "sheet_ownership.CODE_TTL_S",
+      "reason": "A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a class tunes."
+    },
+    {
+      "code": "sheet_ownership.MAX_ATTEMPTS",
+      "reason": "Wrong codes allowed before the code is burned (five): a brake against guessing, not a limit anyone tunes."
     }
   ]
 }

@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 
 import google_sheets_auth
+import sheet_ownership
 
 log = logging.getLogger("sheets_tool")
 
@@ -52,6 +53,7 @@ SHEETS_URL = "https://sheets.googleapis.com/v1/spreadsheets/{sheet}/values/{rang
 transport = None  # tests replace this: transport(url, headers) -> (status, body_bytes)
 clock = time.time  # tests replace this
 access_token = google_sheets_auth.sheets_access_token  # tests replace this
+ownership_check = sheet_ownership.is_bound  # tests replace this: ownership_check(business, sheet) -> bool
 
 _cache = {}
 _daily = {}
@@ -198,6 +200,9 @@ def run(connection, args):
     business = connection["business"]
     try:
         clean = validate_args(args)
+        if not ownership_check(business, connection["sheet"]):
+            # Phase 4: the business has not proved it owns this sheet, so nothing is read, not even from the cache
+            raise ToolHandover("sheet_not_bound")
         cell_range = connection["range"]
         key = (business, connection["sheet"], cell_range, clean["course"].lower())
         cached = _cache.get(key)
@@ -220,6 +225,14 @@ def run(connection, args):
     log.info("sheets_tool tool=%s business=%s status=%s rows=%d seconds=%.2f", MANIFEST["id"], business,
              result["status"], len(result["rows"]), time.monotonic() - started)
     return result
+
+
+def read_code_cell(sheet):
+    """The text of the ownership cell ("" when empty). Raises ToolHandover when Google refuses or cannot answer."""
+    values = _fetch_values(sheet, sheet_ownership.CODE_RANGE)
+    if not values or not values[0]:
+        return ""
+    return str(values[0][0])
 
 
 def reset():

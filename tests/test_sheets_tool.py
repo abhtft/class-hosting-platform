@@ -45,6 +45,7 @@ class Recorder:
 def setup(script=None, now=1000.0):
     tool.transport = Recorder(script)
     tool.access_token = lambda: "fake-token-never-logged"
+    tool.ownership_check = lambda business, sheet: True  # ownership is tested in test_sheet_ownership.py
     tool.clock = lambda: now
     tool.reset()
     return tool.transport
@@ -215,6 +216,7 @@ if __name__ == "__main__":
     check_logs()
     tool.transport = None
     tool.access_token = google_sheets_auth.sheets_access_token
+    tool.ownership_check = __import__("sheet_ownership").is_bound
     tool.clock = __import__("time").time
     tool.reset()
     print("sheets_tool: all checks passed")
