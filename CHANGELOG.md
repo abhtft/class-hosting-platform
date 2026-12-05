@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+- **Google sheets can be read (bug fix, found in the first live linking).** The read went to a wrong address (`v1` instead of the Sheets API's `v4`), so Google answered HTTP 400 and the platform reported a missing tab. **To apply:** a code deploy; no template, IAM or setting change.
+
 - **Google sheet sign-in uses the proof shape Google expects (bug fix, found in the first live test).** The worker's proof of its AWS role had the action in a request body that Google never forwards, so Google refused every sign-in. The proof now carries the action in the address, signed for the regional STS host. The worker's log now also shows Google's short refusal word (such as `invalid_grant`), never its text. **To apply:** a code deploy; no template, IAM or setting change.
 
 - **Link a Google Sheet to a business (class schedule tool).** New admin routes `POST /admin/agents/{name}/sheet/code`, `/confirm` and `/test`: the owner gets a one-time code, writes it into cell A1 of a `Studio check` tab, confirms, and can try a read. The ownership records are now kept in the adapter's table, so a link survives restarts. **Template change:** the worker may `GetItem` and `PutItem` items `sheetown#*` and `sheetpend#*` of the adapter's table (no delete, no scan). **To apply:** a change set (cfn-lint and Checkov first). Studio screens come later. Plan: `docs/SHEETS-TOOL-BUILD-PLAN.md` (Studio repository).
