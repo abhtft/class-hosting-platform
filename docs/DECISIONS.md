@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: Sheet linking runs in the worker and keeps its records in the adapter's table
+
+- **What.** The admin API passes the three sheet actions to the worker; the worker reads and writes `sheetown#` and `sheetpend#` items with GetItem and PutItem only.
+- **Why.** Google's trust names the worker's role, so the admin function cannot read a sheet; giving it a second trust would widen who can read every shared sheet. A removed code is overwritten by an expiring marker, so no delete permission is needed.
+- **Limit.** There is no unlink yet: moving a sheet to another business needs the teacher to remove its `sheetown#` item.
+
 ## 2026-12-05: A teacher's student view is the real student page, in a new tab, with a one-hour session
 - **Decision.** The teacher asks the server for a student session for one project (`POST /api/admin/tokens/{id}/student-session`). The page opens in a new tab and receives the session by `postMessage`, never in a URL. The session is an ordinary student session with a marker `"p": "teacher"` inside the signed payload, valid one hour, not renewable. The entry points are the card, the drawer and a **Student view** tab.
 - **Why.** One copy of the student page means new student features show in the preview for free, and the teacher acts on exactly what a student sees. A new tab has its own `sessionStorage`, so ending a preview cannot touch the teacher's session. A session in the URL would end up in history and logs; a message to the same origin does not. The marker lives in the payload that only the server can sign, so a student cannot add it (a test forges it and sees a 401).

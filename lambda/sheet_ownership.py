@@ -13,13 +13,14 @@ Flow:
 Only a digest of the code is stored, bound to the business and the sheet, so a code cannot be used for another
 business or another sheet. Codes, sheet ids and cell contents never reach the logs.
 
-Storage: `store` is injectable. The default is in memory, which fails closed: after a restart nothing is bound. A
-durable store needs its own owner checkpoint (table keys and IAM permissions).
+Storage: `store` is injectable. The default is in memory, which fails closed: after a restart nothing is bound. The
+worker switches to TableStore (the adapter's own table, keys sheetown#... and sheetpend#...) with use_table().
 """
 
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 import threading
 import time
@@ -31,6 +32,9 @@ CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0, O, 1, I or L: easy to
 CODE_LENGTH = 8
 CODE_TTL_S = 30 * 60
 MAX_ATTEMPTS = 5
+
+_SHEET_LINK = re.compile(r"docs\.google\.com/spreadsheets/(?:u/\d+/)?d/([A-Za-z0-9_-]+)")
+_SHEET_ID = re.compile(r"[A-Za-z0-9_-]{10,120}")
 
 clock = time.time  # tests replace this to test expiry without waiting
 
@@ -73,7 +77,49 @@ class MemoryStore:
             self._items.pop(key, None)
 
 
+class TableStore:
+    """The same records in the adapter's own table (the interface of chatwoot_store.DynamoStore). It never deletes: a
+    removed record is overwritten by a marker that expires by itself, so the worker needs no permission to delete."""
+
+    def __init__(self, table):
+        self.table = table
+
+    def get(self, key):
+        item = self.table.get(key)
+        if not item or item.get("gone"):
+            return None
+        item.pop("pk", None)
+        return item
+
+    def put(self, key, item):
+        self.table.put(key, item)
+
+    def put_if_absent(self, key, item):
+        """Conditional write: False when another business bound the sheet first. Binding keys are never removed."""
+        return self.table.claim(key, item)
+
+    def delete(self, key):
+        self.table.put(key, {"gone": True, "ttl": int(clock()) + CODE_TTL_S})
+
+
 store = MemoryStore()
+
+
+def use_table(table):
+    """Keep the records in this table from now on. Called by the worker before it handles any event."""
+    global store
+    store = TableStore(table)
+
+
+def sheet_id(text):
+    """The sheet's id from what the owner pasted: the full link or the id itself. Raises OwnershipError otherwise."""
+    value = text.strip() if isinstance(text, str) else ""
+    link = _SHEET_LINK.search(value)
+    if link:
+        value = link.group(1)
+    if not _SHEET_ID.fullmatch(value):
+        raise OwnershipError("bad_input", "Paste the link of the Google Sheet, or its id.")
+    return value
 
 
 def _check_inputs(business, sheet):
@@ -82,11 +128,11 @@ def _check_inputs(business, sheet):
 
 
 def _sheet_key(sheet):
-    return "sheet#" + hashlib.sha256(sheet.encode("utf-8")).hexdigest()
+    return "sheetown#" + hashlib.sha256(sheet.encode("utf-8")).hexdigest()
 
 
 def _pending_key(business):
-    return "pending#" + business
+    return "sheetpend#" + business
 
 
 def _digest(business, sheet, text):
@@ -112,11 +158,13 @@ def start(business, sheet):
         log.error("sheet_ownership step=start business=%s status=already_bound", business)
         raise OwnershipError("already_bound", "This sheet is already connected to a business.")
     code = _new_code()
+    expires_at = int(clock()) + CODE_TTL_S
     store.put(_pending_key(business), {
         "digest": _digest(business, sheet, code),
         "sheet_key": _sheet_key(sheet),
-        "expires_at": clock() + CODE_TTL_S,
+        "expires_at": expires_at,
         "attempts": 0,
+        "ttl": expires_at + CODE_TTL_S,  # the table removes an unused code by itself
     })
     log.info("sheet_ownership step=start business=%s status=code_issued ttl_s=%d", business, CODE_TTL_S)
     return {"code": code, "expires_in_s": CODE_TTL_S, "cell": CODE_RANGE}

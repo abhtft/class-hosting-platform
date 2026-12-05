@@ -4952,6 +4952,14 @@
       "reason": "Stop-gap: 300 Sheets reads per business per day, kept in memory. It becomes a setting when the durable daily counter is built (SHEETS-TOOL-BUILD-PLAN.md, Phase 3)."
     },
     {
+      "code": "chatwoot_admin.MAX_SHEET_LINK_CHARS",
+      "reason": "The longest pasted Google Sheet link the admin API reads (300): input shape at the boundary, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_admin.SHEET_STATUS",
+      "reason": "The HTTP status of each refusal of sheet linking: part of the API contract, not a limit."
+    },
+    {
       "code": "sheet_ownership.CODE_LENGTH",
       "reason": "The length of the one-time code the owner writes into the sheet (eight characters): a usability choice, not a limit."
     },

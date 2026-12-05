@@ -50,6 +50,7 @@ import platform_settings
 from chatwoot_store import DynamoStore
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxVersionKB") * 2  # a version plus the room a request needs around it
+MAX_SHEET_LINK_CHARS = 300  # a pasted Google Sheet link, with its tab and view parts
 _NAME = core.AGENT_ID.pattern
 LIST = re.compile(r"/admin/agents")
 AGENT = re.compile(rf"/admin/agents/({_NAME})")
@@ -91,6 +92,7 @@ CONSISTENCY = re.compile(rf"/admin/agents/({_NAME})/consistency")
 SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
 SUITE_RUN = re.compile(rf"/admin/agents/({_NAME})/suite/runs/([0-9a-f]{{12}})")
+SHEET = re.compile(rf"/admin/agents/({_NAME})/sheet/(code|confirm|test)")
 
 
 def log(what, **details):
@@ -490,6 +492,40 @@ def run_test(store, tenant, name, body, invoke):
     status, message = test_error(answer.get("error"))
     code = answer.get("error") if status != 502 else "test_failed"
     return problem(status, str(code), answer.get("message") if code == "bad_config" and isinstance(answer.get("message"), str) else message)
+
+
+# HTTP status for each refusal of the worker's sheet actions (sheet_actions.py); anything unknown is a 502
+SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "code_mismatch": 409, "sheet_unreadable": 409, "too_many_attempts": 429}
+
+
+def sheet_action(store, tenant, name, action, body, invoke):
+    """Link a Google Sheet to the business (get a code, confirm it) or try a read of it. The worker does the work (Google trusts only its role) for the tenant of the KEY."""
+    allowed = {"sheet", "range", "course"} if action == "test" else {"sheet"}
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise reg.Invalid(f"Unknown field: {unknown[0]}.")
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    sheet = body.get("sheet")
+    if not isinstance(sheet, str) or not sheet.strip() or len(sheet) > MAX_SHEET_LINK_CHARS:
+        raise reg.Invalid("sheet is required: the link of the Google Sheet, or its id.")
+    payload = {"kind": "sheet", "action": action, "tenant_id": tenant["tenant_id"], "agent_id": name, "sheet": sheet.strip()}
+    if action == "test":
+        cell_range, course = body.get("range"), body.get("course")
+        if not isinstance(cell_range, str) or "!" not in cell_range or len(cell_range) > engine.RANGE_CHARS:
+            raise reg.Invalid("range is required: the tab and cells, for example Schedule!A1:F200.")
+        if not isinstance(course, str) or not course.strip():
+            raise reg.Invalid("course is required: a course name to look up.")
+        payload["range"], payload["course"] = cell_range, course.strip()
+    answer = (invoke or invoke_worker)(payload)
+    if not isinstance(answer, dict):
+        return problem(502, "sheet_failed", "That did not work. Try again.")
+    if isinstance(answer.get("result"), dict):
+        return 200, answer["result"]
+    code = answer.get("error")
+    if code in SHEET_STATUS and isinstance(answer.get("message"), str):
+        return problem(SHEET_STATUS[code], code, answer["message"])
+    return problem(502, "sheet_failed", "That did not work. Try again.")
 
 
 def suggest_tests(store, tenant, name, body, invoke):
@@ -1402,6 +1438,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
         if method == "POST":
             return create_teach(store, tenant, found.group(1), parse_body(event), now)
         return list_teach(store, tenant, found.group(1), now) if method == "GET" else problem(405, "method_not_allowed", "Use GET or POST.")
+    found = SHEET.fullmatch(path)
+    if found:
+        return sheet_action(store, tenant, found.group(1), found.group(2), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     found = SUITE_RUN.fullmatch(path)
     if found:
         return get_suite_run(store, tenant, found.group(1), found.group(2)) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")

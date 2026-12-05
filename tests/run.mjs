@@ -51,6 +51,11 @@ await step('chatwoot executor: the schedule tool in the budgeted agent loop (kil
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('sheet linking: a business proves it owns a Google Sheet through Studio’s admin API, the records are durable, another business is refused', () => {
+  const r = spawnSync(python, [join(here, 'test_sheet_linking.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
