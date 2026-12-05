@@ -2,6 +2,21 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-05: A collection changes its embedding model only by a whole-collection migration
+- **Decision.** Every document is re-embedded into a pending vector file beside the live one. The live index keeps answering with the old settings until every document is done; one write then switches the settings and the index together. The old vectors are removed only after that swap is confirmed.
+- **Why.** Mixing two embedding models in one index returns wrong passages with no error. A crash between the swap and the clean-up must never leave a mixed index, so the clean-up has its own status and resumes.
+- **Costs.** The collection is stored twice for the length of the migration, and the new embeddings are paid for once.
+
+## 2026-12-05: Studio projects are gated by one gateway key and membership checked on every call
+- **Decision.** A Studio project gets one gateway key (`chatwoot_ctl.py create-gateway`). Membership, spending, the monthly cap and the audit trail are checked on every call, not once when a session starts. A member's request to the operators goes through the alert topic, which is the only publish right the stack grants.
+- **Why.** A project is shared by people who should not all reach each other's spending or content; a session check would let a removed member keep working until the session expires.
+- **Costs.** A little more work on every call; the checks are cheap next to a model call.
+
+## 2026-12-05: Capacity is set per backend and per student, and the API limits are higher
+- **Decision.** The teacher can set how many requests one student runs at once (`backend.inflightPerStudent`, 0 = platform default). Storage, Chatwoot, knowledge and the AI proxy get higher throttles, and gateway, storage and Chatwoot admin functions get 1024 MB and optional reserved concurrency (default 0).
+- **Why.** A whole class on one site was hitting throttles that were set for one user. Memory was the cheapest way to cut the time of the same calls.
+- **Costs.** More memory means more cost per call. The teacher sets the per-student number, so a single runaway student is limited without limiting the class.
+
 ## 2026-12-05: An empty inbox list serves every inbox of the account
 
 - **What.** `inbox_ids: []` on an agent that is not a department is served for any inbox of its Chatwoot account. A department's empty list still means no webhook of its own; a missing list serves nothing. Listed inboxes work as before.

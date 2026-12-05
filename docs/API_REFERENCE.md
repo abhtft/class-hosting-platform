@@ -416,6 +416,18 @@ Teacher: `GET|POST /api/admin/projects` (list; make a team project `{id, title, 
 | `POST /v1/search` on the knowledge API | Also returns `x-trace-id` when traces are on; send your own `x-trace-id` (`tr_` and 16 hex digits) to join steps into one trace |
 | `POST /v1/trace` on the knowledge API | `{trace_id, spans: [...]}` (at most 30 steps): the helpers report their own steps once at the end of an answer; never an error for the app |
 
+### 7.4 Studio and agent routes added in 2.15.0
+
+Every route needs the admin's signed-in session. Values are never returned, only whether they are set.
+
+- `GET` / `PUT /admin/agents/{name}/connection`: which of the three Chatwoot values are set (never the values); `PUT` keeps a value in the secret `chatwoot/<name>`, and an empty field keeps what is there.
+- `POST /admin/agents/{name}/media/link` `{key, name}`: two short-lived addresses of a file (inline and attachment); valid `chatwoot.mediaViewSeconds`.
+- `POST /admin/agents/{name}/media/describe`: a description of a photo drafted for the owner to check; the owner reviews it before it is used.
+- `POST /admin/agents/{name}/sheet/code`, `/sheet/confirm`, `/sheet/test`: link a Google Sheet to a business (see RUNBOOK, "Linking a Google Sheet to a business").
+- `GET /admin/projects`, `POST /admin/projects`, `GET /admin/projects/{id}`: a Studio project (a business with members). Owners and operators see the people and the revision.
+- `PUT /admin/projects/{id}/members` `{members, expected_rev, name?}`: owner or operator; 20 changes an hour, 50 people. `expected_rev` is the revision you read; if the project changed since, the call returns 409 `changed` and you reload.
+- `PUT /admin/projects/{id}/cap` `{cap_usd}`: operator only; the most the business may spend on answers in a month.
+- `POST /admin/notify/request` `{business}`: any signed-in person e-mails the operators that a request waits; at most 20 a day.
 
 ## 8. Student identity: sign in with Google (2.11.0; docs/STUDENT_IDENTITY_PLAN.md, phase 1)
 
