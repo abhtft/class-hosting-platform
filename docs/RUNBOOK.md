@@ -163,3 +163,21 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 - Debug: the worker's log lines `sheet_actions`, `sheet_ownership`, `sheets_tool` (action, business, status; never the sheet, code or cells). `sheet_unreadable` messages name the cause (not shared, tab missing, Google sign-in).
 - Test: `python tests/test_sheet_linking.py`.
 - Google sign-in fails: the worker logs `google_auth step=<sts_exchange|impersonate> refused status=<n> google_status=<word>`. `sts_exchange` is about the AWS proof or the Google provider (its audience, attribute mapping and condition); `impersonate` is about the right to act as the service account.
+- Status at 2.15.0: the live stack still gets refused at `sts_exchange` (see `docs/DEPLOY-LOG.md`, the live suite at 41 of 45). Do not call the sheet feature proven until a live read succeeds.
+
+## Migrating a collection to new embedding settings
+
+1. Start with the knowledge store's migration call (`start_migration`) for the collection. Nothing changes for customers yet.
+2. Run `migrate_step` until every document is done. Each step is small and can be repeated; a crash resumes from the last finished document.
+3. `finish_migration` switches the settings and the index in one write. Then the old vectors are cleaned up (status `promoting`, which resumes after a crash).
+4. `cancel_migration` at any step before the switch drops the pending file; the live index is untouched.
+- Check: the collection's `meta["embedding"]` names the new model and dimensions after finish. Test: `python tests/test_knowledge_migration.py`.
+
+## Capacity settings (per student and per backend)
+
+- `backend.inflightPerStudent` (a teacher setting, see `docs/SETTINGS.md`): 0 uses the platform default. The gateway and the portal both check it, so raising it on one student does not change the others.
+- If a class sees throttling errors, look first at the throttle settings in `docs/SETTINGS.md` (storage, Chatwoot, knowledge, AI proxy) before raising memory. Memory is already 1024 MB for the gateway, storage and Chatwoot admin functions.
+
+## Books: replace a book under any name
+
+- Studio's book upload can name the book to replace (`replace: <book id>` in the upload address). Once the new file is embedded, that book is removed, whatever its file name. A replace never grows the shelf, so the book and shelf limits are not checked for it.

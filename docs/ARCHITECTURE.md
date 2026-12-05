@@ -26,6 +26,11 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 | Extras (the client's corrections) | inside the version's config as dated records; scored by meaning at answer time (`chatwoot_runtime.relevant_extras`, `score_extras`) |
 | Media files | S3 `chatwoot-media/<business>/<agent>/`; counted in the ledger `media#<business>`; cleaned by `ChatwootJanitorFunction` (`chatwoot_media.py`, `chatwoot_janitor.py`) |
 | Conversation memory | its own table, a few turns, short life (`chatwoot_memory.py`) |
+| Studio projects (a tenant with members, one gateway key, spending cap, audit) | the business's tenant record in `ChatwootTable`; membership and role checked on every call (`chatwoot_projects.py`, routes in `docs/API_REFERENCE.md` section 7.4); a member's request goes out through the alert topic (`POST /admin/notify/request`, 20 a day) |
+| Photo descriptions drafted for the owner | `chatwoot_media_describe.py`, behind `POST /admin/agents/{name}/media/describe`; the owner checks the text before it is used |
+| Quick topics (a desk's numbered questions) | version config; answers of books topics cached for `chatwoot.topicCacheHours` (`chatwoot_topics.py`) |
+| Embedding migration of a collection | a pending vector file beside the live one; one write switches settings and index together (`knowledge_store.py`, see RUNBOOK) |
+| Class schedule from a Google Sheet | read by the worker with a keyless proof (`google_sheets_auth.py`) and the `class_schedule` tool (`sheets_tool.py`, called from `chatwoot_runtime.py`); the sheet id comes only from the business's connection record |
 | Teach sessions (the client teaches the agent) | `teach#...` items (`chatwoot_teach.py`, `chatwoot_interview.py`) |
 | Test suites and runs | `suite#`, `suitestate#`, `suiterun#` (`chatwoot_suite.py`, worker `kind: suite`) |
 | Models | `gemini.py` (several Google keys in turns, OpenRouter last), `bedrock.py` (Claude through Converse); the worker asks the version's provider first and the other as the spare |
