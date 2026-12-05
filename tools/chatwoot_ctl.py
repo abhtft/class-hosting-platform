@@ -9,7 +9,7 @@ or a book), writes the adapter's table and a business's book shelves directly, a
   python tools/chatwoot_ctl.py --table <...> set-cap acme 25                                          this business may spend 25 US dollars a month on answers
   python tools/chatwoot_ctl.py --table <...> set-limits acme media_items=20 total_mb=500   this business's media limits (a name alone shows nothing new; --clear removes its own limits)
   python tools/chatwoot_ctl.py --table <...> list                                                     tenants and their agents (never a key or a hash)
-  python tools/chatwoot_ctl.py --table <...> agent-set shop --tenant acme --account 1 --inboxes 3,4 [--enabled true] [--type chatbot] [--purpose sales]
+  python tools/chatwoot_ctl.py --table <...> agent-set shop --tenant acme --account 1 --inboxes 3,4 (--inboxes "" = all) [--enabled true] [--type chatbot] [--purpose sales]
   python tools/chatwoot_ctl.py --table <...> show-agent shop
   python tools/chatwoot_ctl.py --table <...> publish shop --tenant acme --config shop.json [--live]      publish the next version (checked as the worker will use it)
   python tools/chatwoot_ctl.py --table <...> set-live shop --tenant acme --version 2                     choose the live version (0 = none)

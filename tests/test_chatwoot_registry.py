@@ -61,7 +61,7 @@ invalid("x"), invalid(None), invalid([1])
 invalid({**good, "extra": 1}, True, "Unknown field")
 for account in (0, -1, "1", 1.5, True, None, [1]):
     invalid({**good, "account_id": account}, True, "account_id")
-for inboxes in ([], [0], [-2], ["3"], [3, 3], [True], "3", 3, None, list(range(1, reg.MAX_INBOXES + 2))):
+for inboxes in ([0], [-2], ["3"], [3, 3], [True], "3", 3, None, list(range(1, reg.MAX_INBOXES + 2))):
     invalid({**good, "inbox_ids": inboxes}, True, "inbox_ids")
 assert reg.clean_agent({**good, "inbox_ids": list(range(1, reg.MAX_INBOXES + 1))}, True)["inbox_ids"] == list(range(1, reg.MAX_INBOXES + 1)), "exactly the limit is fine"
 for flag in ("true", 1, None):
@@ -71,7 +71,7 @@ for label in ("Chatbot", "chat bot", "", "1x", "x" * 41, 5, None, "a\n"):
     invalid({**good, "purpose": label}, True, "purpose")
 for rev in (-1, "1", 1.5, True):
     invalid({**good, "expected_rev": rev}, True, "expected_rev")
-print("  ok  agent settings: account, inboxes (1 to the limit, whole, different), enabled, short lowercase type and purpose; unknown fields and odd values are refused")
+print("  ok  agent settings: account, inboxes (up to the limit, whole, different), enabled, short lowercase type and purpose; unknown fields and odd values are refused")
 
 # ---- version configurations ----
 assert reg.clean_config({"config": {"instructions": "x", "n": 1.5, "list": [1, {"a": None}]}}) == {"instructions": "x", "n": 1.5, "list": [1, {"a": None}]}
@@ -101,10 +101,12 @@ tenant_ok = {"tenant_id": "acme", "enabled": True}
 assert reg.check_mapping(agent(), tenant_ok, 1, 3) is None and reg.check_mapping(agent(), tenant_ok, 1, 4) is None
 for label, args in (("no agent", (None, tenant_ok, 1, 3)), ("no tenant", (agent(), None, 1, 3)), ("agent off", (agent(enabled=False), tenant_ok, 1, 3)),
                     ("tenant off", (agent(), {**tenant_ok, "enabled": False}, 1, 3)), ("other account", (agent(), tenant_ok, 2, 3)), ("other inbox", (agent(), tenant_ok, 1, 5)),
-                    ("other tenant", (agent(tenant_id="other"), tenant_ok, 1, 3)), ("no inboxes", (agent(inbox_ids=[]), tenant_ok, 1, 3)), ("missing inboxes", (agent(inbox_ids=None), tenant_ok, 1, 3)),
+                    ("other tenant", (agent(tenant_id="other"), tenant_ok, 1, 3)), ("department without inboxes", (agent(inbox_ids=[], type="department"), tenant_ok, 1, 3)), ("all inboxes, other account", (agent(inbox_ids=[]), tenant_ok, 2, 3)), ("missing inboxes", (agent(inbox_ids=None), tenant_ok, 1, 3)),
                     ("enabled as text", (agent(enabled="yes"), tenant_ok, 1, 3)), ("account as text", (agent(account_id="1"), tenant_ok, 1, 3)), ("not dicts", ("x", "y", 1, 3))):
     assert reg.check_mapping(*args) == "not_mapped", label
-print("  ok  a message is served only for an enabled agent of an enabled tenant, from its own account and one of its inboxes; every other case gives the same reason")
+assert reg.check_mapping(agent(inbox_ids=[]), tenant_ok, 1, 3) is None and reg.check_mapping(agent(inbox_ids=[]), tenant_ok, 1, 999) is None, "an empty list is every inbox of the account"
+assert reg.clean_agent({"account_id": 1, "inbox_ids": []}, True)["inbox_ids"] == [], "all inboxes can be chosen when creating"
+print("  ok  a message is served only for an enabled agent of an enabled tenant, from its own account and one of its inboxes (an empty list: any inbox of the account); every other case gives the same reason")
 
 
 # ---- the reader remembers for a few seconds ----

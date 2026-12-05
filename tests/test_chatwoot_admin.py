@@ -80,7 +80,7 @@ assert call(store, "GET", "/admin/agents/shop")[1] == body and call(store, "GET"
 assert call(store, "PUT", "/admin/agents/shop", {"enabled": False, "expected_rev": 1}) [0] == 200
 status, body = call(store, "PUT", "/admin/agents/shop", {**SETTINGS, "enabled": True})
 assert status == 200 and body["rev"] == 3 and body["enabled"] is True, "PUT on an existing agent of the tenant is an update"
-for bad, why in (({}, "required"), ({"account_id": 1}, "required"), ({"inbox_ids": [3]}, "required"), ({**SETTINGS, "account_id": "1"}, "account_id"), ({**SETTINGS, "inbox_ids": []}, "inbox_ids"),
+for bad, why in (({}, "required"), ({"account_id": 1}, "required"), ({"inbox_ids": [3]}, "required"), ({**SETTINGS, "account_id": "1"}, "account_id"), ({**SETTINGS, "inbox_ids": [0]}, "inbox_ids"),
                  ({**SETTINGS, "inbox_ids": [3, 3]}, "inbox_ids"), ({**SETTINGS, "enabled": "yes"}, "enabled"), ({**SETTINGS, "type": "Bad Type"}, "type"), ({**SETTINGS, "tenant_id": "beta"}, "Unknown field"),
                  ({**SETTINGS, "key_hash": "x"}, "Unknown field")):
     status, body = call(store, "PUT", "/admin/agents/other", bad)
