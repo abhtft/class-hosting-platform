@@ -4796,6 +4796,10 @@
       "reason": "The deepest folder nesting the Drive media check walks up (10 levels): a bound against loops and very deep trees, not a number a business tunes. A file deeper than this is refused."
     },
     {
+      "code": "drive_catalog.TEST_PHOTOS",
+      "reason": "How many catalog photos the owner's test checks (3): enough to see a pattern, few enough that the test costs only a handful of Drive metadata reads. Nothing is downloaded by the test."
+    },
+    {
       "code": "portal.STUDENT_PREVIEW_SECONDS",
       "reason": "The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project."
     },

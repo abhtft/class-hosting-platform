@@ -624,13 +624,10 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
         summary = tool_library.set_paused(store, tenant, tid, body.get("paused"), now)
         log("tool_paused", tenant=tenant["tenant_id"], tool=tid, paused=summary["paused"])
         return 200, {"tool": summary}
-    # action == "test": test a saved revision or a draft definition against the bound sheet
+    # action == "test": test a saved revision or a draft definition against the bound sheet (a photo tool: its folder and catalog)
     tool_library.get_tool(store, tenant, tid)
     if ("revision" in body) == ("definition" in body):
         raise reg.Invalid("Send either revision (a saved revision) or definition (a draft), not both.")
-    query = body.get("query")
-    if not isinstance(query, str) or not query.strip() or len(query.strip()) > 60:
-        raise reg.Invalid("query is required (up to 60 characters).")
     rev_num = None
     if "revision" in body:
         rev_num = body["revision"]
@@ -638,6 +635,11 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
         definition = rev_item["definition"]
     else:
         _, definition = tool_library.clean_definition(body["definition"], require_id=False)
+    if definition.get("type") == "drive_media":
+        return _photo_test(store, tenant, tid, definition, rev_num, now, invoke)
+    query = body.get("query")
+    if not isinstance(query, str) or not query.strip() or len(query.strip()) > 60:
+        raise reg.Invalid("query is required (up to 60 characters).")
     conn = tool_library.get_connection(store, tenant["tenant_id"], definition["connection"])
     if conn is None:
         return problem(400, "unknown_connection", f"No connection called {definition['connection']} in this business.")
@@ -647,6 +649,30 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
                                          "sheet": conn["sheet"], "definition": definition, "query": query.strip()})
     if status != 200:
         return status, res
+    return _record_test(store, tenant, tid, rev_num, res, now)
+
+
+def _photo_test(store, tenant, tid, definition, rev_num, now, invoke):
+    """Test a drive_media tool: the photo folder and the catalog sheet must both be verified. No search query: the worker reads
+    the catalog and checks the first photos against the folder (nothing is downloaded)."""
+    folder_conn = tool_library.get_connection(store, tenant["tenant_id"], definition["connection"])
+    catalog = tool_library.get_connection(store, tenant["tenant_id"], definition["settings"]["catalog"])
+    if folder_conn is None or folder_conn.get("type") != "drive_folder":
+        return problem(400, "unknown_connection", "The photo folder connection was not found in this business.")
+    if catalog is None or catalog.get("type") != "google_sheet":
+        return problem(400, "unknown_connection", "The catalog connection was not found in this business.")
+    for conn in (folder_conn, catalog):
+        if conn.get("status") != "bound":
+            return problem(409, "connection_not_bound", f"Connection {conn['id']} is not verified yet. Confirm ownership first.")
+    status, res = _worker_sheet(invoke, {"kind": "sheet", "action": "lookup_test", "tenant_id": tenant["tenant_id"], "tool_id": tid,
+                                         "sheet": catalog["sheet"], "folder": folder_conn["folder"], "definition": definition})
+    if status != 200:
+        return status, res
+    return _record_test(store, tenant, tid, rev_num, res, now)
+
+
+def _record_test(store, tenant, tid, rev_num, res, now):
+    """Keep the test result on the revision (so it can go live) and log it. Returns the answer for Studio."""
     tested_ok = res.get("status") == "ok"
     if rev_num is not None:
         tool_library.mark_revision_tested(store, tenant["tenant_id"], tid, rev_num, now, ok=tested_ok)

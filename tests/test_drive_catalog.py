@@ -330,13 +330,47 @@ def check_agent_library_gets_photos_only_when_tool_attached():
     print("  ok  the agent's media library gets the catalog photos only when a drive tool is attached; config is not changed")
 
 
+def check_photo_tool_test_through_worker_and_admin():
+    import chatwoot_admin as admin
+    drive, sheets, _ = setup()
+    store = cs.MemoryStore()
+    drive_tool_on(store, drive, sheets)
+    sheets.values = catalog_rows([PHOTO, "Fee chart", "Customer asks about fees.", ""], [PHOTO2, "Offer", "Customer asks about offers.", ""])
+    bind_sheet_real("acme", CATALOG)
+    tenant = {"tenant_id": "acme"}
+
+    def owner_test():
+        return admin.tool_action_route(store, tenant, "photo_list", "test", "POST", {"revision": 1}, NOW, sheet_actions.run)
+
+    status, answer = owner_test()  # no query is sent: a photo tool has none. The folder is not proven in the ownership store yet
+    assert status == 200 and answer["status"] == "handover" and answer["reason"] == "folder_not_bound", answer
+    assert answer["tested_ok"] is False and "folder" in answer["message"], answer
+
+    bind_folder(drive, "acme", FOLDER)
+    drive.add_file(PHOTO, [FOLDER])  # in the folder, listed: ok. PHOTO2 is listed but not in the folder at all
+    st.reset()
+    status, answer = owner_test()
+    assert status == 200 and answer["status"] == "ok" and answer["tested_ok"] is True, answer
+    results = [row["result"] for row in answer["rows"]]
+    assert results == ["ok", "not_found"], results
+    assert "Fee chart" in [row["title"] for row in answer["rows"]], "the owner sees the title of each photo checked"
+
+    drive.add_file(PHOTO2, [OTHER_FOLDER])  # listed, but in a folder the tool does not use
+    sheets.values = catalog_rows([PHOTO2, "Offer", "Customer asks about offers.", ""])
+    st.reset()
+    status, answer = owner_test()
+    assert status == 200 and answer["status"] == "handover" and answer["reason"] == "photos_not_readable", answer
+    assert answer["tested_ok"] is False and [row["result"] for row in answer["rows"]] == ["outside_folder"], answer
+    print("  ok  the owner's photo test: folder proof checked, first photos checked in the folder, a failing test is not marked ok")
+
+
 def main():
     for check in (check_folder_proof_through_sheet_actions, check_folder_bound_to_one_business_only,
                   check_folder_not_visible_is_plain_refusal, check_connection_kinds_validated,
                   check_drive_tool_needs_right_connections, check_catalog_rows_become_items,
                   check_items_for_needs_folder_and_catalog_bound, check_send_fetches_checks_and_attaches,
                   check_send_refuses_outside_folder_and_fake_images, check_logs_hold_no_file_ids,
-                  check_agent_library_gets_photos_only_when_tool_attached):
+                  check_agent_library_gets_photos_only_when_tool_attached, check_photo_tool_test_through_worker_and_admin):
         check()
     print("drive_catalog: all checks passed")
 

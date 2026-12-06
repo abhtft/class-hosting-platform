@@ -11,6 +11,7 @@ logged.
 import logging
 import os
 
+import drive_catalog
 import drive_media
 import sheet_ownership
 import sheets_tool
@@ -33,6 +34,11 @@ READ_PROBLEMS = {
     "bad_arguments": "Give a search value of at most 60 characters.",
 }
 OTHER_READ_PROBLEM = "The sheet could not be read. Try again in a moment."
+PHOTO_PROBLEMS = {
+    "folder_not_bound": "The photo folder is not verified yet. Verify it first (the code goes in the folder's description).",
+    "photos_not_readable": "None of the first photos in the catalog could be used. Check that each file is in the shared folder, is a photo, and that its file id (not its link) is in the catalog.",
+    "sheet_not_bound": "The catalog sheet is not verified yet. Verify it first.",
+}
 
 
 def _failure(code, message):
@@ -41,7 +47,7 @@ def _failure(code, message):
 
 def read_problem(reason):
     """Why a read of the sheet failed, in words the owner can act on."""
-    return READ_PROBLEMS.get(reason, OTHER_READ_PROBLEM)
+    return READ_PROBLEMS.get(reason) or PHOTO_PROBLEMS.get(reason, OTHER_READ_PROBLEM)
 
 
 def _code(business, sheet):
@@ -113,6 +119,11 @@ def _lookup_test(business, sheet, event):
     query = event.get("query")
     if not isinstance(definition, dict):
         return _failure("bad_event", "A tool definition is required.")
+    if definition.get("type") == "drive_media":
+        folder = drive_media.folder_id(event.get("folder"))
+        outcome = drive_catalog.test_definition(business, folder, sheet, definition)
+        message = read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
+        return {"result": {**outcome, "sheet": sheet, "message": message}}
     outcome = sheets_tool.run_lookup(business, sheet, definition, query, tool_id=str(event.get("tool_id") or "sheet_lookup"))
     message = read_problem(outcome["reason"]) if outcome["status"] == "handover" else ""
     return {"result": {**outcome, "sheet": sheet, "message": message}}

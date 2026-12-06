@@ -20,6 +20,7 @@ import tool_library
 log = logging.getLogger("drive_catalog")
 
 SOURCE = "drive"  # media items with this source are fetched from Drive, not from the business's file store
+TEST_PHOTOS = 3  # the owner's test checks this many catalog photos (metadata and folder only, no download)
 
 
 def item_id(file_id):
@@ -66,6 +67,34 @@ def parse_rows(values, max_rows):
             "file_id": file_id,
         })
     return items, dropped
+
+
+def test_definition(business, folder, sheet, definition):
+    """The owner's test of a drive_media tool before it goes live: the catalog must read, its rows must parse, and at least
+    one of the first TEST_PHOTOS photos must pass every check that fetch_media makes before a download. Nothing is downloaded."""
+    settings = definition["settings"]
+    if not sheet_ownership.is_bound(business, sheet):
+        return {"status": "handover", "rows": [], "truncated": False, "reason": "sheet_not_bound"}
+    if not sheet_ownership.is_bound(business, folder, kind="folder"):
+        return {"status": "handover", "rows": [], "truncated": False, "reason": "folder_not_bound"}
+    try:
+        values = sheets_tool.read_catalog(business, sheet, settings["range"])
+        items, dropped = parse_rows(values, definition["limits"]["max_rows"])
+    except sheets_tool.ToolHandover as handover:
+        return {"status": "handover", "rows": [], "truncated": False, "reason": handover.reason}
+    if not items:
+        return {"status": "not_found", "rows": [], "truncated": False, "reason": None, "dropped": dropped}
+    catalog_ids = {item["file_id"] for item in items}  # the same set fetch_media would check against
+    rows = []
+    for item in items[:TEST_PHOTOS]:
+        try:
+            drive_media.check_photo(item["file_id"], folder, catalog_ids)
+            rows.append({"title": item["name"], "result": "ok"})
+        except drive_media.MediaRefused as refused:
+            rows.append({"title": item["name"], "result": refused.kind})
+    passed = any(row["result"] == "ok" for row in rows)
+    log.info("drive_catalog test items=%d checked=%d passed=%s dropped=%d", len(items), len(rows), passed, dropped)
+    return {"status": "ok" if passed else "handover", "rows": rows, "truncated": len(items) > len(rows), "reason": None if passed else "photos_not_readable", "dropped": dropped}
 
 
 def items_for(store, tenant_id, tool_refs):

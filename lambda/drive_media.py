@@ -151,13 +151,9 @@ def folder_description(folder_id):
     return str(meta.get("description") or "")
 
 
-def fetch_media(file_id, folder_id, catalog_ids):
-    """Return (bytes, mime_type) for one catalog file inside the folder, or raise MediaRefused.
-
-    `catalog_ids` is the set of file IDs the business listed in its catalog. Every check that needs no Google call
-    runs first, so a file that is not in the catalog costs nothing.
-    """
-    log.info("drive_media start")
+def check_photo(file_id, folder_id, catalog_ids):
+    """Every check of fetch_media except the download: a catalog file, inside the folder, a photo, within the size limit.
+    Returns the file's Drive metadata. Raises MediaRefused. Used by fetch_media and by the owner's test of a photo tool."""
     if not folder_id:
         log.error("drive_media config_missing folder")
         raise MediaRefused("not_configured", "That file cannot be sent right now.")
@@ -179,9 +175,20 @@ def fetch_media(file_id, folder_id, catalog_ids):
         _refuse("unknown_size")
     if int(size) > MAX_MEDIA_BYTES:
         _refuse("too_big")
+    return meta
 
-    body = _get("download", FILE_MEDIA_URL.format(file=file_id), token)
+
+def fetch_media(file_id, folder_id, catalog_ids):
+    """Return (bytes, mime_type) for one catalog file inside the folder, or raise MediaRefused.
+
+    `catalog_ids` is the set of file IDs the business listed in its catalog. Every check that needs no Google call
+    runs first, so a file that is not in the catalog costs nothing.
+    """
+    log.info("drive_media start")
+    meta = check_photo(file_id, folder_id, catalog_ids)
+    body = _get("download", FILE_MEDIA_URL.format(file=file_id), access_token())
     if len(body) > MAX_MEDIA_BYTES:
         _refuse("too_big")
+    mime_type = meta.get("mimeType", "")
     log.info("drive_media ok bytes=%d mime=%s", len(body), mime_type.split("/")[0])
     return body, mime_type
