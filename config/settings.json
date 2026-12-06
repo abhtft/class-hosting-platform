@@ -1034,7 +1034,7 @@
       "key": "drive.maxMediaMB",
       "group": "drive",
       "title": "Largest Drive file the agent may send",
-      "help": "The biggest photo or video, in MB, that the agent may fetch from a shared Drive folder. Bigger files are refused with a plain message. Kept small: the whole file passes through the platform during one customer message.",
+      "help": "The biggest photo, in MB, that the agent may fetch from a shared Drive folder. Bigger files are refused with a plain message. Kept small: the whole file passes through the platform during one customer message.",
       "unit": "MB",
       "default": 10,
       "min": 1,

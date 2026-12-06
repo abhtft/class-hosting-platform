@@ -1,4 +1,4 @@
-"""Drive media: a file is sent only if it is in the catalog, inside the folder, a photo or video, and within the size limit.
+"""Drive media: a file is sent only if it is in the catalog, inside the folder, a photo, and within the size limit.
 Google and the token are fakes; each refusal is checked to stop before the download (where the guard is before it).
 Spec: docs/notes/DRIVE-MEDIA-SPIKE.md."""
 import io
@@ -106,12 +106,12 @@ def check_nested_folder_inside_limit():
     drive = world()
     drive.add_folder("SUB_1", [FOLDER])
     drive.add_folder("SUB_2", ["SUB_1"])
-    drive.add("VIDEO_DEEP_1", ["SUB_2"], mime="video/mp4")
+    drive.add("PHOTO_DEEP_1", ["SUB_2"])
     setup(drive)
-    body, mime = dm.fetch_media("VIDEO_DEEP_1", FOLDER, {"VIDEO_DEEP_1"})
-    assert mime == "video/mp4" and body == SMALL
+    body, mime = dm.fetch_media("PHOTO_DEEP_1", FOLDER, {"PHOTO_DEEP_1"})
+    assert mime == "image/jpeg" and body == SMALL
     assert len(drive.calls) == 4, "meta, two parent lookups, download"
-    print("  ok  a video in a sub-sub-folder is sent after walking the parents")
+    print("  ok  a photo in a sub-sub-folder is sent after walking the parents")
 
 
 def check_depth_limit_edges():
@@ -184,7 +184,15 @@ def check_non_media_refused():
     drive.add("PDF_IN_FOLDER_1", [FOLDER], mime="application/pdf")
     setup(drive)
     refused("not_media", lambda: dm.fetch_media("PDF_IN_FOLDER_1", FOLDER, {"PDF_IN_FOLDER_1"}))
-    print("  ok  a PDF in the folder is refused as not a photo or video")
+    print("  ok  a PDF in the folder is refused as not a photo")
+
+def check_video_refused_photos_only():
+    drive = world()
+    drive.add("VIDEO_IN_FOLDER_1", [FOLDER], mime="video/mp4")
+    setup(drive)
+    refused("not_media", lambda: dm.fetch_media("VIDEO_IN_FOLDER_1", FOLDER, {"VIDEO_IN_FOLDER_1"}))
+    assert not drive.downloads(), "a video is never downloaded: photos only for now"
+    print("  ok  a video in the folder is refused (photos only), and never downloaded")
 
 
 def check_too_big_refused_before_download():
@@ -265,7 +273,7 @@ def main():
     for check in (check_sent_when_all_guards_pass, check_nested_folder_inside_limit, check_depth_limit_edges,
                   check_parent_loop_ends, check_outside_folder_refused_before_download,
                   check_not_in_catalog_costs_nothing, check_bad_id_refused, check_google_native_type_refused,
-                  check_non_media_refused, check_too_big_refused_before_download, check_unknown_size_refused,
+                  check_non_media_refused, check_video_refused_photos_only, check_too_big_refused_before_download, check_unknown_size_refused,
                   check_download_larger_than_metadata_refused, check_missing_or_unshared_file_refused,
                   check_missing_folder_config_refused, check_logs_hold_no_ids_or_tokens,
                   check_google_error_is_refused_not_crashed):

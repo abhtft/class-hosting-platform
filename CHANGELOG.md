@@ -7,7 +7,7 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 ### Studio and Chatwoot agents
 
 - **A live tool is read before the books (tool-first routing).** An agent with a live library tool attached (for example the fee list or the class schedule) lets the model choose: it can read the tool before it answers from the books. Before, a confident book answer was sent without the tool, so a stale book could beat a live sheet row. Agents without a live tool work as before. A paused or unpublished tool counts as not attached. **To apply:** update the platform (code only; no template, IAM or setting change). Agents with a live tool now make one agent-loop call per message, within the existing time limits. Test the agent in Studio's Try tab after updating.
-- **Photos and videos from a Google Drive folder (spike, not used yet).** The platform can now fetch one photo or video from a folder the business shares with the service account, only if the file is listed in the business's catalog and sits inside that folder. No agent tool calls it yet, so nothing changes for businesses. New setting `drive.maxMediaMB` (default 10 MB), with no effect until the tool exists. **To apply:** nothing yet.
+- **Photos from a Google Drive folder (spike, not used yet).** The platform can now fetch one photo from a folder the business shares with the service account, only if the file is listed in the business's catalog and sits inside that folder. No agent tool calls it yet, so nothing changes for businesses. New setting `drive.maxMediaMB` (default 10 MB), with no effect until the tool exists. **To apply:** nothing yet.
 
 ## 2.15.0
 

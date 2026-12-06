@@ -1,4 +1,4 @@
-"""Send one photo or video from a Google Drive folder that the business shared with the platform's service account.
+"""Send one photo from a Google Drive folder that the business shared with the platform's service account.
 
 Two guards come before any download. The file ID must be in the business's catalog (the allowlist, read by the caller
 from a Google Sheet). The file must sit inside the configured folder: the parents are walked on the server, and the
@@ -25,7 +25,7 @@ FILE_META_URL = "https://www.googleapis.com/drive/v3/files/{file}?fields=id,mime
 FILE_PARENTS_URL = "https://www.googleapis.com/drive/v3/files/{file}?fields=parents"
 FILE_MEDIA_URL = "https://www.googleapis.com/drive/v3/files/{file}?alt=media"
 DRIVE_ID = re.compile(r"[A-Za-z0-9_-]{10,100}")
-MEDIA_PREFIXES = ("image/", "video/")  # Google-native types (application/vnd.google-apps.*) are never media
+MEDIA_PREFIXES = ("image/",)  # photos only; video is left out for now (the 4 s budget); Google-native types are never media
 MAX_MEDIA_BYTES = platform_settings.mb("drive.maxMediaMB")
 MAX_PARENT_DEPTH = 10  # folder nesting bound; a fixed code limit, listed as kept in code
 
@@ -35,7 +35,7 @@ CUSTOMER_MESSAGES = {
     "not_in_catalog": "That file cannot be sent.",
     "not_found": "That file cannot be sent.",
     "outside_folder": "That file cannot be sent.",
-    "not_media": "That file is not a photo or video.",
+    "not_media": "That file is not a photo.",
     "too_big": "That file is too large to send.",
     "unknown_size": "That file is too large to send.",
 }

@@ -1,11 +1,11 @@
-# Drive media spike: fetch photos and videos from a shared folder
+# Drive media spike: fetch photos from a shared folder
 
 Status: spike on branch `feat/drive-media` (2026-12-06). Not merged, not deployed. Owner approval needed for merge, push and deploy.
 Read with: `docs/notes/TOOL-INTEGRATION-LEARNING.md` (section 10: Drive folder steps), `docs/notes/DATA-SOURCE-PLAN.md`.
 
 ## Goal
 
-The agent can send a photo or video that lives in a Google Drive folder the business shared with the platform's service account. Customer files are not copied into the platform's storage. The bytes pass through the platform only while one request is handled.
+The agent can send a photo that lives in a Google Drive folder the business shared with the platform's service account. Customer files are not copied into the platform's storage. The bytes pass through the platform only while one request is handled.
 
 Two guards decide what can be sent:
 1. **Catalog allowlist.** The file ID must be listed in the business's catalog Sheet (`file_id | title | use_when | keywords`). A file not in the catalog is never sent.
@@ -33,7 +33,7 @@ Two guards decide what can be sent:
 | 2 | File ID is in the catalog allowlist | `not_in_catalog` | none |
 | 3 | Metadata of the file (`mimeType`, `size`, `parents`); 401, 403 or 404 is `not_found` | `not_found` | 1 |
 | 4 | Boundary: walk the parents (breadth first, at most `MAX_PARENT_DEPTH` levels) until the folder ID is found. A parent the service account cannot see (such as the owner's My Drive root) ends that branch | `outside_folder` | up to depth |
-| 5 | Type is `image/*` or `video/*` (Google-native `application/vnd.google-apps.*` refused by this rule) | `not_media` | none |
+| 5 | Type is `image/*` (photos only; videos and Google-native `application/vnd.google-apps.*` are refused) | `not_media` | none |
 | 6 | Size is known and at most `drive.maxMediaMB` | `too_big` or `unknown_size` | none |
 | 7 | Download (`alt=media`), then the size of the bytes is checked again | `too_big` | 1 |
 
@@ -51,13 +51,13 @@ Log step names, Google status codes, timings, refusal kinds and the business ID.
 
 | Limit | Where | Default | Why |
 |---|---|---|---|
-| `drive.maxMediaMB` | `config/settings.json` | 10 MB | A photo fits; a long video often does not. Owner decision below. |
+| `drive.maxMediaMB` | `config/settings.json` | 10 MB | A photo fits comfortably in the 4 s budget. |
 | `MAX_PARENT_DEPTH` | code, listed as kept in code | 10 | Folder nesting bound: stops a loop or a very deep tree. |
 | Request budget | `google_sheets_auth.TIMEOUT_S` (4 s) | 4 s | A 10 MB download may not finish in 4 s on a slow link. Measure in the live test. |
 
 ## Open questions for the owner (not decided in this spike)
 
-1. **Videos vs the 4-second budget.** Either raise the size and the budget for media, or send videos as a link. Recommendation: photos only in v1; videos after a live timing test.
+1. **Videos: decided 2026-12-06, owner said photos only.** Videos are refused. Adding them later needs a live timing test against the 4 s budget first.
 2. **Vision and the model provider.** If the agent sends an image to a vision model, the file also goes to the model provider. This is the trade-off already noted to the owner.
 3. **Daily cap and cache** for media reads: needed before the tool is live. Same rule as Sheets (durable cap in the table).
 

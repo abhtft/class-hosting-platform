@@ -468,7 +468,7 @@ Files a business shares in a Google Drive folder that the agent may send to cust
 
 | Setting | Default | Range | Scope | Risk | What it does |
 |---|---|---|---|---|---|
-| `drive.maxMediaMB`<br>Largest Drive file the agent may send | 10 MB | 1 to 100 | runtime | low | The biggest photo or video, in MB, that the agent may fetch from a shared Drive folder. Bigger files are refused with a plain message. Kept small: the whole file passes through the platform during one customer message. |
+| `drive.maxMediaMB`<br>Largest Drive file the agent may send | 10 MB | 1 to 100 | runtime | low | The biggest photo, in MB, that the agent may fetch from a shared Drive folder. Bigger files are refused with a plain message. Kept small: the whole file passes through the platform during one customer message. |
 
 ## Installation (set by the installer)
 
