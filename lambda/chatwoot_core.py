@@ -70,6 +70,29 @@ def _id(value):
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
+def contact_id_of(payload):
+    """Positive Chatwoot contact id from a webhook payload, or None when missing or sent by a bot/user."""
+    if not isinstance(payload, dict):
+        return None
+    sender = payload.get("sender")
+    if isinstance(sender, dict) and sender.get("type") in (None, "contact"):
+        cid = _id(sender.get("id"))
+        if cid is not None:
+            return cid
+    conversation = payload.get("conversation")
+    if isinstance(conversation, dict):
+        ci = conversation.get("contact_inbox")
+        if isinstance(ci, dict):
+            cid = _id(ci.get("contact_id"))
+            if cid is not None:
+                return cid
+        meta = conversation.get("meta")
+        meta_sender = meta.get("sender") if isinstance(meta, dict) else None
+        if isinstance(meta_sender, dict):
+            return _id(meta_sender.get("id"))
+    return None
+
+
 def channel_of(payload):
     """The kind of channel the message came on, as a short lowercase word ("whatsapp", "web_widget", "facebook_page", "instagram"...), or ''. Chatwoot names it in the
     conversation as "Channel::Whatsapp". A word the operator's own system supplies, not the customer's: it may travel to the worker and into the prompt."""
@@ -197,6 +220,13 @@ def assign_request(base_url, style, token, account_id, conversation_id, team_id)
     """(url, headers, body) of Chatwoot's assignment call with a team only (the team's own setting decides whether a person of the team is picked). Same address rules as a reply."""
     url, headers, _ = reply_request(base_url, style, token, account_id, conversation_id, "")
     return url[: -len("/messages")] + "/assignments", headers, json.dumps({"team_id": int(team_id)}).encode("utf8")
+
+
+def contact_attributes_request(base_url, style, token, account_id, contact_id, attributes):
+    """(url, headers, body) of Chatwoot's Update Contact call for custom_attributes (`interest`, `last_topic`, `lead_status`). Same address and token rules as a reply."""
+    url, headers, _ = reply_request(base_url, style, token, account_id, 1, "")
+    clean = {str(k)[:40]: str(v)[:120] for k, v in (attributes or {}).items() if isinstance(k, str) and v is not None and str(v).strip()}
+    return f"{base_url}/api/v1/accounts/{int(account_id)}/contacts/{int(contact_id)}", headers, json.dumps({"custom_attributes": clean}).encode("utf8")
 
 
 def status_result(status, body):

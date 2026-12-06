@@ -36,6 +36,7 @@ import urllib.request
 import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
+import chatwoot_leads as leads
 import chatwoot_media as media
 import chatwoot_media_describe as mcaption
 import chatwoot_memory as memory
@@ -177,9 +178,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # a redirect is an answer like any other here: the token must never follow it to another address
 
 
-def post_json(url, headers, body, timeout):
-    """POST and return (status, first bytes of the answer). Redirects are not followed. Raises TimeoutFailure or NetworkFailure when there is no answer."""
-    request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+def post_json(url, headers, body, timeout, method="POST"):
+    """Send JSON/form request (POST by default, or PATCH/PUT) and return (status, first bytes of the answer). Redirects are not followed. Raises TimeoutFailure or NetworkFailure when there is no answer."""
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
             return response.status, response.read(65536)
@@ -292,7 +293,9 @@ def handler(event, context=None, now=None, deps=None):
         log("duplicate", agent=agent_id, message=fields["message_id"])
         return reply(200, ok=True, duplicate=True)
     try:
-        deps.invoke({"agent_id": agent_id, "delivery_id": delivery, "text": core.message_text(payload), "channel": core.channel_of(payload), "attachments": core.attachment_kinds(payload), **fields})  # the text goes to the worker in this event only
+        cid = core.contact_id_of(payload)
+        deps.invoke({"agent_id": agent_id, "delivery_id": delivery, "text": core.message_text(payload), "channel": core.channel_of(payload), "attachments": core.attachment_kinds(payload),
+                     **({"contact_id": cid} if cid is not None else {}), **fields})  # the text goes to the worker in this event only
     except Exception as error:  # remove the item so Chatwoot's retry is accepted instead of being taken for a repeat
         deps.store.forget(key)
         log("hand_over_failed", agent=agent_id, error=type(error).__name__)
@@ -1480,6 +1483,54 @@ def write_trace(event, outcome, deps, now):
     return {"trace_id": trace_id}
 
 
+def sync_leads_and_contact(event, outcome, metrics_snapshot, trace, deps, now):
+    """Record intent aggregate and hashed lead record (P2), and best-effort sync Chatwoot contact custom attributes on lead signals. Never raises."""
+    agent_id = event.get("agent_id")
+    tenant_id = metrics_snapshot.get("_tenant")
+    if not tenant_id:
+        try:
+            agent_item = deps.store.get(registry.agent_key(agent_id))
+            tenant_id = agent_item.get("tenant_id") if isinstance(agent_item, dict) else None
+        except Exception:
+            tenant_id = None
+    if not tenant_id:
+        return
+    try:
+        lead_res = leads.record_turn(
+            deps.store, tenant_id, agent_id, event.get("contact_id"), event.get("text") or "",
+            topic=metrics_snapshot.get("topic"), route=metrics_snapshot.get("route"),
+            handover_reason=metrics_snapshot.get("handover"), trace_id=(trace or {}).get("trace_id"), now=now,
+        )
+    except Exception as error:
+        log("lead_write_failed", agent=agent_id, error=type(error).__name__)
+        emit_metric("LeadWriteErrors", agent=agent_id)
+        return
+    contact_id = event.get("contact_id")
+    if not (lead_res.get("is_lead_signal") and isinstance(contact_id, int) and not isinstance(contact_id, bool) and contact_id > 0 and deps.http is not None):
+        return
+    base = core.base_url_of(BASE_URL)
+    if not base or AUTH_STYLE not in core.AUTH_STYLES:
+        return
+    try:
+        credentials = deps.secrets.credentials(agent_id)
+        if not credentials or not credentials.get("api_token") or credentials.get("account_id") != event.get("account_id"):
+            return
+        attrs = {"interest": lead_res["label"], "lead_status": lead_res.get("lead_status") or "warm"}
+        if lead_res.get("topic"):
+            attrs["last_topic"] = lead_res["topic"]
+        url, headers, body = core.contact_attributes_request(base, AUTH_STYLE, credentials["api_token"], event["account_id"], contact_id, attrs)
+        try:
+            status, _ = deps.http(url, headers, body, HTTP_TIMEOUT_SECONDS, method="PATCH")
+        except TypeError:
+            status, _ = deps.http(url, headers, body, HTTP_TIMEOUT_SECONDS)
+        if status in (200, 201):
+            log("contact_synced", agent=agent_id, status=lead_res.get("lead_status") or "warm")
+        else:
+            log("contact_sync_refused", agent=agent_id, status=status)
+    except Exception as error:
+        log("contact_sync_failed", agent=agent_id, error=type(error).__name__)
+
+
 def worker(event, context=None, now=None, deps=None):
     now = int(now if now is not None else time.time())
     deps = deps or default_worker_deps()
@@ -1526,10 +1577,12 @@ def worker(event, context=None, now=None, deps=None):
         deps.store.finish(key, "failed", now, {"reason": "error"})
         log("failed", agent=agent_id, message=message_id, reason="error", error=type(error).__name__)
         raise
+    metrics_snapshot = dict(outcome.get("metrics") or {})
     trace = write_trace(event, outcome, deps, now)  # one trace per message that reached the model's side; never raises
     if outcome["status"] == "replied":
         if outcome["metrics"].get("handover") in handover.FAILURE_REASONS:  # the customer got a person instead of an answer because the answer could not be made
             emit_metric("FailedAnswers", reason=outcome["metrics"]["handover"], agent=agent_id)
+        sync_leads_and_contact(event, outcome, metrics_snapshot, trace, deps, now)
         deps.store.finish(key, "replied", now, {**outcome["metrics"], **trace, **({"reply_id": outcome["reply_id"]} if outcome["reply_id"] else {})})
         log("replied", agent=agent_id, message=message_id, trace=trace.get("trace_id"))
         return {"replied": True}

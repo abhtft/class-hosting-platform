@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-06: Lead & intent analytics in `ChatwootTable` with per-tenant salted hashes and DPDP deletion (P2 + P4)
+
+- **What.** Added `lambda/chatwoot_leads.py` (deterministic 8-label classifier in English/Hindi/Hinglish, monthly per-day aggregates `intentagg#<tenant>#<agent>#<yyyymm>`, salted hashed lead records `lead#<tenant>#<agent>#<ch_...>`, fast index `leadidx#<tenant>#<agent>`, and per-tenant salt `leadsalt#<tenant>`), `chatwoot_core.contact_id_of` + `contact_attributes_request`, post-reply hook and non-fatal Chatwoot contact custom attributes sync in `chatwoot_api.py`, Studio routes (`GET /analytics`, `GET /leads`, `DELETE /leads/<hash>`) in `chatwoot_admin.py` (audited as `lead.delete`), CLI erasure `leads-delete` in `tools/chatwoot_ctl.py`, retention/cap settings in `config/settings.json`, and `ChatwootLeadWriteErrorsAlarm` (`ChatwootAgents/LeadWriteErrors`) in `template.yaml`.
+- **Why (Option A defaults).** Lead detection uses `visit_or_book` or `contact_share` (plus `warm_lead` handover) with a 180-day TTL (`chatwoot.leadRetentionDays`). Raw phone numbers/emails/names remain in Chatwoot only; `ChatwootTable` stores salted hashes and counts only (`unanswered` joins masked question text on read from `TracesTable` when enabled), preserving zero-scan admin reads and zero customer words in `ChatwootTable`.
+- **Cost & limits.** Each replied customer message adds one `GetItem`+`PutItem` on `intentagg#` (and on lead signals, `lead#`+`leadidx#`) plus one optional `PATCH /api/v1/accounts/<id>/contacts/<cid>` call to Chatwoot. All analytics writes and Chatwoot sync calls are non-fatal so customer replies never fail.
+
 ## 2026-12-06: With a live tool attached, the model decides before the books (tool-first routing)
 
 - **What.** In `lambda/chatwoot_runtime.py` `respond()`, an agent with at least one live `tool_refs` tool (not paused, published, not deleted; `live_tools_attached()`) goes straight to the agent route. The model sees `search_books`, `calculate` and the attached tools, and chooses. Agents with no live tool keep the books-first order (a confident books answer is route `rag`, no extra model call). The orchestrator's general desk now passes `store` (`lambda/chatwoot_api.py`) so its own agent route can read tools. Spec: `docs/notes/TOOL-FIRST-ROUTING.md`.

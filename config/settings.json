@@ -2969,6 +2969,51 @@
       ]
     },
     {
+      "key": "chatwoot.leadRetentionDays",
+      "group": "chatwoot",
+      "title": "How long detected lead records are kept",
+      "help": "Days a hashed lead record and its interest labels are kept before expiring automatically.",
+      "unit": "days",
+      "default": 180,
+      "min": 7,
+      "max": 730,
+      "scope": "runtime",
+      "risk": "careful",
+      "code": [
+        "chatwoot_leads.LEAD_RETENTION_DAYS"
+      ]
+    },
+    {
+      "key": "chatwoot.leadMaxIndex",
+      "group": "chatwoot",
+      "title": "Most leads kept in one agent's lead list",
+      "help": "Maximum number of contact records kept in an agent's fast lead list (newest activity kept when pruned).",
+      "unit": "leads",
+      "default": 200,
+      "min": 20,
+      "max": 500,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_leads.MAX_LEADS_INDEX"
+      ]
+    },
+    {
+      "key": "chatwoot.leadMaxUnanswered",
+      "group": "chatwoot",
+      "title": "Most unanswered questions kept per month",
+      "help": "Maximum fallback and hand-over references kept per agent per month for unanswered analytics.",
+      "unit": "questions",
+      "default": 25,
+      "min": 5,
+      "max": 100,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_leads.MAX_UNANSWERED"
+      ]
+    },
+    {
       "key": "chatwoot.suggestMaxCount",
       "group": "chatwoot",
       "title": "Most test rows written from the books at once",
@@ -5078,6 +5123,14 @@
     {
       "code": "tool_library.MAX_COL_CHARS",
       "reason": "The longest header column name on a sheet_lookup revision (60 characters): an input shape bound."
+    },
+    {
+      "code": "chatwoot_leads.STATUS_RANK",
+      "reason": "Ordinal ranking (new < warm < hot) used only so lead statuses never downgrade automatically."
+    },
+    {
+      "code": "chatwoot_leads.MAX_LEAD_TAGS",
+      "reason": "The most intent labels and topic tags kept on one lead record (10): bounds item size."
     }
   ]
 }

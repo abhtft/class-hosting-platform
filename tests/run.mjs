@@ -76,6 +76,11 @@ await step('tool library: connections, shared tools, revisions, pause, cross-bus
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads + Chatwoot sync, P4 DPDP deletion + alarm', () => {
+  const r = spawnSync(python, [join(here, 'test_chatwoot_leads.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
