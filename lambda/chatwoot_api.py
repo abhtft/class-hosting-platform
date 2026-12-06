@@ -1264,10 +1264,8 @@ def prepare(event, deps):
         return failed("no_secret")
     if not credentials["api_token"]:
         return failed("no_token")
-    if not core.token_ok(credentials["api_token"]) or not credentials["account_id"]:
+    if not core.token_ok(credentials["api_token"]):
         return failed("bad_secret")
-    if credentials["account_id"] != event["account_id"]:  # the bot token may write in any conversation of its account: only this agent's own account is allowed
-        return failed("account_mismatch")
     return {"base": base, "agent": agent, "tenant": tenant, "credentials": credentials}
 
 

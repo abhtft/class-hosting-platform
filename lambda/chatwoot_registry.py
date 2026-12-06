@@ -1,13 +1,13 @@
-"""Chatwoot adapter registry, the pure part: who owns an agent, which Chatwoot account and inboxes it may serve, its versions, and the service key a tenant's
+"""Chatwoot adapter registry, the pure part: who owns an agent, which Chatwoot inboxes it may serve, its versions, and the service key a tenant's
 Studio uses. No AWS here: the stores are in chatwoot_store.py, the HTTP routes in chatwoot_admin.py, the webhook in chatwoot_api.py.
 
   tenant   a business owner. One item `tenant#<id>` holds the hash of its service key (never the key), whether it is enabled, and the names of its agents.
-  agent    `agent#<name>`: its tenant, ONE Chatwoot account, a list of inboxes, enabled or not, how many versions exist, which one is live.
+  agent    `agent#<name>`: its tenant, optional Chatwoot account id, a list of inboxes, enabled or not, how many versions exist, which one is live.
   version  `agent#<name>#v<n>`: an immutable copy of the configuration Studio published (the platform stores it untouched; the runtime of a later step reads it).
 
-check_mapping() is the rule the receiver and the worker apply: a message is served only when the agent and its tenant are enabled and the message's Chatwoot
-account is the agent's account and its inbox is one of the agent's inboxes; an EMPTY inbox list means every inbox of that account (never for a department,
-which has no webhook of its own). The service key is `cs_<tenant id>.<secret>`: only the SHA-256 of the secret is kept."""
+check_mapping() is the rule the receiver and the worker apply: a message is served only when the agent and its tenant are enabled and the message's
+inbox is one of the agent's inboxes; an EMPTY inbox list means every inbox (never for a department, which has no webhook of its own). Chatwoot itself
+chooses which account and inboxes a bot is attached to, and the bot's secret proves the webhook came from that bot. The service key is `cs_<tenant id>.<secret>`: only the SHA-256 of the secret is kept."""
 import hashlib
 import hmac
 import json
@@ -119,8 +119,8 @@ def _whole(value):
 
 
 def clean_agent(body, creating):
-    """The agent settings in a request, checked: {account_id, inbox_ids, enabled, type, purpose} (only the ones given), or Invalid. When creating, the
-    account and the inboxes are required; an empty inbox list is a choice (every inbox of the account), a missing one is not."""
+    """The agent settings in a request, checked: {account_id, inbox_ids, enabled, type, purpose} (only the ones given), or Invalid. When creating,
+    inbox_ids is required (except for a department); account_id is optional (null clears it), because Chatwoot attaches a bot to its account."""
     if not isinstance(body, dict):
         raise Invalid("Send a JSON object.")
     unknown = sorted(set(body) - set(AGENT_FIELDS))
@@ -128,9 +128,12 @@ def clean_agent(body, creating):
         raise Invalid(f"Unknown field: {unknown[0]}.")
     out = {}
     if "account_id" in body:
-        if not _whole(body["account_id"]):
+        if body["account_id"] is None:
+            out["account_id"] = None
+        elif not _whole(body["account_id"]):
             raise Invalid("account_id must be a whole number above zero (the Chatwoot account number).")
-        out["account_id"] = body["account_id"]
+        else:
+            out["account_id"] = body["account_id"]
     if "inbox_ids" in body:
         inboxes = body["inbox_ids"]
         if not isinstance(inboxes, list) or len(inboxes) > MAX_INBOXES or not all(_whole(i) for i in inboxes) or len(set(inboxes)) != len(inboxes):
@@ -159,11 +162,9 @@ def clean_agent(body, creating):
     if creating and out.get("type") == "department":  # reached only through an orchestrator of the same business: no inbox, no webhook of its own
         if out.get("inbox_ids"):
             raise Invalid("A department agent has no inbox of its own: its orchestrator's number serves it.")
-        if "account_id" not in out:
-            raise Invalid("account_id is required to create an agent.")
         out["inbox_ids"] = []
-    elif creating and ("account_id" not in out or "inbox_ids" not in out):
-        raise Invalid("account_id and inbox_ids are required to create an agent.")
+    elif creating and "inbox_ids" not in out:
+        raise Invalid("inbox_ids is required to create an agent.")
     return out
 
 
@@ -185,7 +186,7 @@ def check_mapping(agent, tenant, account_id, inbox_id):
         return "not_mapped"
     if agent.get("enabled") is not True or tenant.get("enabled") is not True:
         return "not_mapped"
-    if agent.get("account_id") != account_id or not _serves_inbox(agent, inbox_id):
+    if not _serves_inbox(agent, inbox_id):
         return "not_mapped"
     return None
 

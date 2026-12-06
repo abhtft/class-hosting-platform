@@ -75,14 +75,14 @@ for bad in ({}, {"by": "me"}, {"bot_secret": ""}, {"bot_secret": "   "}, {"bot_s
 assert vault.items == before, "a refused request writes nothing"
 print("  ok  a missing, blank, too short, spaced, multi-line, oversized, non-text or unknown value is refused by field name, nothing is written, nothing typed is echoed")
 
-# ---- the first save: a pasted trailing space or line break is trimmed; the account number defaults to the agent's
+# ---- the first save: a pasted trailing space or line break is trimmed; no account number is required
 status, body = call("PUT", "/admin/agents/mds/connection", {"bot_secret": FIRST + " \n", "api_token": " " + SECOND, "by": "The Owner"})
-assert status == 200 and body["connected"] is True and body["bot_secret"] == "set" and body["api_token"] == "set" and body["account_id"] == 2 and body["problem"] is None, body
+assert status == 200 and body["connected"] is True and body["bot_secret"] == "set" and body["api_token"] == "set" and body["account_id"] is None and body["problem"] is None, body
 assert body["changed_at"] == NOW and body["changed_by"] == "The Owner"
 stored = json.loads(vault.items["chatwoot/mds"])
-assert stored == {"bot_secret": FIRST, "api_token": SECOND, "account_id": 2}, "the secret the receiver and the worker read"
-assert api.bot_secret_of(vault.items["chatwoot/mds"]) == FIRST and api.credentials_of(vault.items["chatwoot/mds"]) == {"api_token": SECOND, "account_id": 2}, "and they read it as they always did"
-print("  ok  the first save makes the secret the receiver and the worker already read (trimmed values, the agent's own account number), and the card says connected")
+assert stored == {"bot_secret": FIRST, "api_token": SECOND}, "the secret the receiver and the worker read"
+assert api.bot_secret_of(vault.items["chatwoot/mds"]) == FIRST and api.credentials_of(vault.items["chatwoot/mds"]) == {"api_token": SECOND, "account_id": None}, "and they read it as they always did"
+print("  ok  the first save makes the secret the receiver and the worker already read (trimmed values, no account number needed), and the card says connected")
 
 # ---- never a value out: not in any response, not in any log
 for path in ("/admin/agents/mds/connection", "/admin/agents/mds", "/admin/agents"):
@@ -95,19 +95,19 @@ print("  ok  a value is never in a response (this one, the agent, the list) or i
 # ---- a change of one value keeps the others (unknown fields of a hand-made secret are kept, too)
 vault.items["chatwoot/mds"] = json.dumps({**stored, "note": "made by hand"})
 status, body = call("PUT", "/admin/agents/mds/connection", {"api_token": "test-value-new-new-new", "bot_secret": "", "account_id": None})
-assert status == 200 and json.loads(vault.items["chatwoot/mds"]) == {"bot_secret": FIRST, "api_token": "test-value-new-new-new", "account_id": 2, "note": "made by hand"}
+assert status == 200 and json.loads(vault.items["chatwoot/mds"]) == {"bot_secret": FIRST, "api_token": "test-value-new-new-new", "note": "made by hand"}
 status, body = call("PUT", "/admin/agents/mds/connection", {"account_id": "5"})
-assert status == 200 and json.loads(vault.items["chatwoot/mds"])["account_id"] == 5 and call("GET", "/admin/agents/mds")[1]["account_id"] == 5, "the account number is written on the agent too (the receiver checks every message against it)"
+assert status == 200 and json.loads(vault.items["chatwoot/mds"])["account_id"] == 5 and call("GET", "/admin/agents/mds")[1]["account_id"] == 5, "an optional account number is still accepted"
 assert body["connected"] is True and body["agent_account_id"] == 5
-print("  ok  changing one value keeps the others (and unknown fields); the account number is saved on the agent as well")
+print("  ok  changing one value keeps the others (and unknown fields); an optional account number is still accepted")
 
-# ---- a secret made by hand shows in the card; a mismatch of the account number is said plainly
+# ---- a secret made by hand shows in the card; a different stored account number no longer blocks connection
 vault.items["chatwoot/mds"] = json.dumps({"bot_secret": FIRST, "api_token": SECOND, "account_id": 9})
 status, body = call("GET", "/admin/agents/mds/connection")
-assert body["connected"] is False and "differ" in body["problem"], body
+assert body["connected"] is True and body["problem"] is None, body
 vault.items["chatwoot/mds"] = "not json"
 assert call("GET", "/admin/agents/mds/connection")[1]["bot_secret"] == "missing", "an unreadable secret counts as missing"
-print("  ok  a secret made by hand shows in the card; an account number that differs from the agent's, or an unreadable secret, is said plainly")
+print("  ok  a secret made by hand shows in the card; an unreadable secret counts as missing")
 
 # ---- other businesses and unknown agents
 assert call("GET", "/admin/agents/mds/connection", tenant="beta")[0] == 404 and call("PUT", "/admin/agents/mds/connection", {"bot_secret": FIRST}, tenant="beta")[0] == 404

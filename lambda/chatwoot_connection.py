@@ -1,5 +1,5 @@
-"""Connect an agent to Chatwoot from Studio: the three values Chatwoot gives (the bot secret, the bot's access token, the account number) are typed in Studio and kept in the
-agent's secret `chatwoot/<agent>` in Secrets Manager, the same secret the receiver (bot secret) and the worker (token, account number) already read. Pure rules here; the vault
+"""Connect an agent to Chatwoot from Studio: the bot secret and the bot's access token that Chatwoot gives (and an optional account number) are typed in Studio
+and kept in the agent's secret `chatwoot/<agent>` in Secrets Manager, the same secret the receiver (bot secret) and the worker (token) already read. Pure rules here; the vault
 (Secrets Manager) is injected, so the tests run on a dictionary.
 
   Studio card  --PUT /admin/agents/<name>/connection-->  validate (clean)  -->  merge into what is stored (merge)  -->  vault.write
@@ -71,13 +71,11 @@ def parse(text):
 
 
 def merge(text, changes, default_account=None):
-    """The new text of the secret: what was stored (unknown fields kept) with the changed fields replaced. With no account number anywhere, the agent's own is used."""
+    """The new text of the secret: what was stored (unknown fields kept) with the changed fields replaced."""
     data = parse(text)
     for name in ("bot_secret", "api_token", "account_id"):
         if name in changes:
             data[name] = changes[name]
-    if not reg._whole(data.get("account_id")) and reg._whole(default_account):
-        data["account_id"] = default_account
     return json.dumps(data, separators=(",", ":"))
 
 
@@ -86,19 +84,15 @@ def _has(value):
 
 
 def status(agent, text):
-    """What Studio may know about the connection: which values are set (never what they are), the account number, and one plain sentence when something is missing or wrong."""
+    """What Studio may know about the connection: which values are set (never what they are), and one plain sentence when something is missing."""
     data = parse(text)
     secret_account = data.get("account_id") if reg._whole(data.get("account_id")) else None
     shown = {"bot_secret": "set" if _has(data.get("bot_secret")) else "missing", "api_token": "set" if _has(data.get("api_token")) else "missing",
              "account_id": secret_account, "agent_account_id": agent.get("account_id")}
     missing = [label.lower() for key, label in VALUE_FIELDS.items() if shown[key] == "missing"]
-    if secret_account is None:
-        missing.append("the account number")
     problem = None
     if missing:
         problem = "Not connected: " + ", ".join(missing) + (" is" if len(missing) == 1 else " are") + " missing."
-    elif secret_account != agent.get("account_id"):
-        problem = "The account number here and the one saved with the agent differ. Save the account number again."
     shown["connected"] = problem is None
     shown["problem"] = problem
     shown["changed_at"] = (agent.get("connection") or {}).get("changed_at")

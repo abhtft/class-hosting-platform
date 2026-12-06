@@ -212,6 +212,8 @@ def put_agent(store, tenant, name, body, now):
     if "expected_rev" in body and body["expected_rev"] != existing["rev"]:
         return problem(409, "changed", "The agent was changed since you read it.", rev=existing["rev"])
     updated = {**existing, **settings, "rev": existing["rev"] + 1, "updated_at": now}
+    if "account_id" in settings and settings["account_id"] is None:
+        updated.pop("account_id", None)
     if "display_name" in settings and not settings["display_name"]:
         updated.pop("display_name", None)  # cleared
     if archived is True:  # switched off and kept for the archive days; an agent a live orchestrator lists as a department is not archived
@@ -247,20 +249,19 @@ def get_connection(store, tenant, name, vault):
 
 
 def put_connection(store, tenant, name, body, now, vault):
-    """Keep the values the owner typed in the agent's secret: the ones given replace the stored ones, the others stay. The account number is also written on the agent (the receiver
-    checks it against every message). Returns the new status, never a value."""
+    """Keep the values the owner typed in the agent's secret: the ones given replace the stored ones, the others stay. Returns the new status, never a value."""
     changes = connection.clean(body)
     agent = owned(store, tenant, name)
     if agent is None:
         return problem(404, "not_found", "No such agent.")
     try:
         text = vault.read(connection.secret_name(name))
-        merged = connection.merge(text, changes, agent.get("account_id"))
+        merged = connection.merge(text, changes)
         vault.write(connection.secret_name(name), merged)
     except Exception as error:
         return vault_failed(error, tenant, name, "write")
-    for _ in range(3):  # the note of who changed it and when (no value) and the account number; a lost race re-reads the agent
-        account = connection.parse(merged).get("account_id")
+    for _ in range(3):  # the note of who changed it and when (no value) and optional account number; a lost race re-reads the agent
+        account = changes.get("account_id")
         note = {"changed_at": now, "changed_by": changes.get("by") or None}
         updated = {**agent, "connection": note, "rev": agent["rev"] + 1, "updated_at": now, **({"account_id": account} if reg._whole(account) else {})}
         if store.replace_if(reg.agent_key(name), updated, "rev", agent["rev"]):

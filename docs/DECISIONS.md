@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-06: Studio and platform no longer require a Chatwoot account number
+
+- **What.** `clean_agent()` no longer requires `account_id` on create (departments and regular agents), `check_mapping()` no longer checks `agent["account_id"]`, `chatwoot_connection.status()` only requires `bot_secret` and `api_token`, and `chatwoot_api.prepare()` no longer requires `credentials["account_id"]` or rejects `account_mismatch`. `account_id` remains accepted as an optional field in the API and `chatwoot_ctl.py` for backwards compatibility (`account_id: null` clears it).
+- **Why.** Chatwoot itself chooses which account and inboxes a bot is attached to, verifies the webhook with `bot_secret`, and includes `account.id` in every webhook event (which the worker already uses for replies and hand-overs). Requiring the owner to copy the account number into Studio added friction for no gain.
+- **Cost & limits.** Any account whose Chatwoot bot holds the matching `bot_secret` and `api_token` is accepted on that agent's webhook (inboxes are still checked when `inbox_ids` is non-empty). Keep each agent's `bot_secret` unique per bot in Chatwoot.
+
 ## 2026-12-06: With a live tool attached, the model decides before the books (tool-first routing)
 
 - **What.** In `lambda/chatwoot_runtime.py` `respond()`, an agent with at least one live `tool_refs` tool (not paused, published, not deleted; `live_tools_attached()`) goes straight to the agent route. The model sees `search_books`, `calculate` and the attached tools, and chooses. Agents with no live tool keep the books-first order (a confident books answer is route `rag`, no extra model call). The orchestrator's general desk now passes `store` (`lambda/chatwoot_api.py`) so its own agent route can read tools. Spec: `docs/notes/TOOL-FIRST-ROUTING.md`.
