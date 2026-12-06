@@ -95,6 +95,10 @@ These steps are done in Google Cloud and Drive. No code change is needed for the
 2. **Enable the Drive API** in that project (APIs & Services → Library → Google Drive API → Enable). Keep the Sheets API enabled.
 3. **Choose the scope (least privilege).** For file names, dates and folder structure, `drive.metadata.readonly` is enough. Reading file content later needs `drive.readonly`. Start with metadata.
 4. **Share one folder** with the service account email as **Viewer**. Do not share My Drive. Sharing a folder also shares its subfolders, so pick the folder carefully and keep sensitive files out of it.
+   - **Never Editor.** The read path only reads. Editor would let the service account delete or change every file in the folder, so a bug or a leaked token could destroy the folder. Viewer is enough.
+   - **Files added later are covered.** A file put inside a Viewer-shared folder is readable by the service account automatically (sharing is inherited), so there is no per-file sharing.
+   - **Writing needs its own folder.** When a feature has to write, give it a separate folder with its own sharing, not more rights on this one.
+   - **The API is enabled in the Google Cloud project,** the one that holds the workload identity pool and the service account. The Drive web app (including its "project" view and the Gemini side panel) does not change what the service account can access.
 5. **Get the folder ID** from the URL `drive.google.com/drive/folders/<ID>`.
 6. **Business side:** the business shares the folder with the service account and writes the one-time code in the folder's description (the platform builds this step).
 
