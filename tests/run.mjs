@@ -36,6 +36,11 @@ await step('sheets: keyless Google access (fake Google, AWS and clock)', () => {
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('drive media: catalog, folder boundary, type, size, logs (fake Drive)', () => {
+  const r = spawnSync(python, [join(here, 'test_drive_media.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sheets tool: arguments, columns, caps, handover, cache, daily cap, logs', () => {
   const r = spawnSync(python, [join(here, 'test_sheets_tool.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

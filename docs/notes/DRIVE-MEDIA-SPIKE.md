@@ -31,8 +31,8 @@ Two guards decide what can be sent:
 |---|---|---|---|
 | 1 | File ID has a Drive-ID shape (letters, digits, `-`, `_`, 10 to 100 chars) | `bad_id` | none |
 | 2 | File ID is in the catalog allowlist | `not_in_catalog` | none |
-| 3 | Metadata of the file (`mimeType`, `size`, `parents`) | `not_found` on 404 | 1 |
-| 4 | Boundary: walk the parents (breadth first, at most `MAX_PARENT_DEPTH` levels) until the folder ID is found | `outside_folder` | up to depth |
+| 3 | Metadata of the file (`mimeType`, `size`, `parents`); 401, 403 or 404 is `not_found` | `not_found` | 1 |
+| 4 | Boundary: walk the parents (breadth first, at most `MAX_PARENT_DEPTH` levels) until the folder ID is found. A parent the service account cannot see (such as the owner's My Drive root) ends that branch | `outside_folder` | up to depth |
 | 5 | Type is `image/*` or `video/*` (Google-native `application/vnd.google-apps.*` refused by this rule) | `not_media` | none |
 | 6 | Size is known and at most `drive.maxMediaMB` | `too_big` or `unknown_size` | none |
 | 7 | Download (`alt=media`), then the size of the bytes is checked again | `too_big` | 1 |

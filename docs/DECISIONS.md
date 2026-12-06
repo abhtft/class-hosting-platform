@@ -116,6 +116,11 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Decision.** Gemini stays the live provider (it works and is cheap). The Bedrock provider code stays (a version that names it falls back to Gemini), and Track B (Knowledge Base on S3 Vectors) is waiting: its template is built and off. The owner opens one AWS Support case (Account and billing) for the restriction, the verification and the zero quotas.
 - **When unblocked.** Try Amazon Nova 2 Lite or Nova Lite first (cheap, Amazon's own model, no Anthropic use-case form), then gpt-oss-20b; Claude Haiku 5.5 after its form. Judge Hindi and Hinglish quality with the standard suite before choosing.
 
+## 2026-12-06: Drive media only through a catalog and a folder boundary (spike)
+- **Decision.** The agent may send a Drive file only if its ID is in the business's catalog Sheet and the server finds the shared folder by walking the file's parents (breadth first, at most 10 levels). Bytes are read for one customer message and never stored. Only `drive.readonly` is used for this, because metadata alone cannot read bytes. Photos and videos only; Google-native files are refused.
+- **Why.** The catalog is the owner's allowlist, so the agent cannot send an arbitrary file in the folder. The server walks the parents because a client's file ID is never trusted. Nothing is copied into our storage, so no retention rule is needed; the bytes do pass through the platform during the request.
+- **Open.** Videos may not finish inside the 4 second tool budget; the size limit and the vision-model question are owner decisions (`docs/notes/DRIVE-MEDIA-SPIKE.md`).
+
 ## 2026-11-21: extrasMinScore stays 0.6 (measured on the live worker)
 - **Measured** with 14 questions against the 7 extras of `shop` version 7 (real embeddings): every question that an extra answers scored 0.61 to 0.87; unrelated questions scored nothing, except two that touched an extra by a weak word (0.61 and 0.62: "refund policy", "phone number"). The two ranges overlap slightly, so no threshold separates them perfectly.
 - **Decision.** Keep 0.6. A missed correction is worse than one irrelevant extra in the prompt (the model is told to use an update only when it answers the question). `extrasTopK` stays 3.

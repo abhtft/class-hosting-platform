@@ -42,7 +42,7 @@ aws_credentials = None  # tests replace this with an object that has access_key,
 clock = time.time  # tests replace this to test expiry without waiting
 
 _lock = threading.Lock()
-_cache = {"token": None, "expires_at": 0.0}
+_cache = {}  # scope -> {"token": ..., "expires_at": ...}; one entry per scope, so Sheets and Drive never share a token
 
 
 class GoogleAuthError(Exception):
@@ -146,9 +146,9 @@ def _federated_token(audience):
     return token
 
 
-def _service_account_token(federated, email):
+def _service_account_token(federated, email, scope):
     url = IAM_URL.format(email=urllib.parse.quote(email, safe="@"))
-    payload = json.dumps({"scope": [SHEETS_READ_SCOPE]}).encode("utf-8")
+    payload = json.dumps({"scope": [scope]}).encode("utf-8")
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {federated}"}
     answer = _send("impersonate", "POST", url, headers, payload)
     token = answer.get("accessToken")
@@ -157,25 +157,32 @@ def _service_account_token(federated, email):
     return token
 
 
-def sheets_access_token():
-    """A Google access token that may read the sheets shared with the service account. Cached until shortly before expiry."""
+def access_token(scope):
+    """A Google access token for one scope, that the service account may use. Cached per scope until shortly before expiry."""
     with _lock:
         now = clock()
-        if _cache["token"] and now < _cache["expires_at"] - REFRESH_MARGIN_S:
-            return _cache["token"]
+        entry = _cache.get(scope)
+        if entry and entry["token"] and now < entry["expires_at"] - REFRESH_MARGIN_S:
+            return entry["token"]
         audience = _config("GOOGLE_WIF_AUDIENCE")
         email = _config("GOOGLE_SA_EMAIL")
-        log.info("google_auth start")
+        log.info("google_auth start scope=%s", scope)
         federated = _federated_token(audience)
-        token = _service_account_token(federated, email)
-        _cache["token"] = token
-        _cache["expires_at"] = now + 3600  # Google issues one hour tokens for this flow
-        log.info("google_auth ok expires_in_s=3600")
+        token = _service_account_token(federated, email, scope)
+        _cache[scope] = {"token": token, "expires_at": now + 3600}  # Google issues one hour tokens for this flow
+        log.info("google_auth ok scope=%s expires_in_s=3600", scope)
         return token
 
 
-def forget_token():
-    """Drop the cached token, for example after Google refused it. Used by tests and by the executor."""
+def sheets_access_token():
+    """A Google access token that may read the sheets shared with the service account. Cached until shortly before expiry."""
+    return access_token(SHEETS_READ_SCOPE)
+
+
+def forget_token(scope=None):
+    """Drop the cached token (one scope, or all), for example after Google refused it. Used by tests and by the executor."""
     with _lock:
-        _cache["token"] = None
-        _cache["expires_at"] = 0.0
+        if scope is None:
+            _cache.clear()
+        else:
+            _cache.pop(scope, None)
