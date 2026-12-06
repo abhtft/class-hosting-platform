@@ -45,6 +45,8 @@ import chatwoot_runtime as engine
 import chatwoot_suggest as suggest_rows
 import chatwoot_topics as topics
 import chatwoot_trace
+import drive_catalog
+import drive_media
 import gemini
 import chatwoot_suite as suite
 import chatwoot_interview as interview_topics
@@ -647,6 +649,17 @@ def answer_any(config, text, history, context, tenant_id, deps, now, explain=Fal
     return answer_text(config, text, history, context, tenant_id, deps.runtime, explain, store=deps.store)
 
 
+def with_drive_photos(config, tenant_id, deps):
+    """The agent's config with its Drive catalog photos added to the media library (ordinary agents only; an orchestrator's
+    departments keep their own library). A failed catalog read leaves the library as it was."""
+    if config.get("departments") or not config.get("tool_refs") or deps.store is None:
+        return config
+    photos = drive_catalog.items_for(deps.store, tenant_id, config["tool_refs"])
+    if not photos:
+        return config
+    return {**config, "media": list(config.get("media") or []) + photos}
+
+
 def compose(event, agent, tenant, deps, now, history):
     """The text to send: (reply, metrics, hand-over reason or None). Reads the agent's live version, checks the business's monthly spend, then answers (answer_text). Raises
     Refused with a reason code when there is nothing to send."""
@@ -661,6 +674,7 @@ def compose(event, agent, tenant, deps, now, history):
     key = usage_key(tenant["tenant_id"], now)
     if deps.store.usage(key) >= monthly_cap_micro(tenant):
         raise Refused("cap_reached", config=config)
+    config = with_drive_photos(config, tenant["tenant_id"], deps)
     text = event.get("text") if isinstance(event.get("text"), str) else ""
     try:
         reply_text, metrics, reason = answer_any(config, text, history, {**context_of(event, now), "media_per_reply": media.limits_of(tenant)["media_per_reply"], "media_owner": event["agent_id"],
@@ -697,6 +711,7 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
     """One message answered the way the worker would, but only described: {"route", "text", "used"?, "confident", "explain", "tokens", "spent_micro", "retrieval_ms", "llm_ms"} plus, for a
     hand-over (a reason or a failure of the answer), {"reason", "failure", "note"}, and {"tool"} when the class schedule was read. What it spends is counted against the business's month.
     Shared by the test chat (test) and the suite run."""
+    config = with_drive_photos(config, tenant_id, deps)
     try:
         reply_text, metrics, reason = answer_any(config, text, history, {**(context or {}), "dry": True}, tenant_id, deps, now, explain=True)  # dry: nothing is kept for the next customer (topic cache)
     except engine.RuntimeFailure as failure:  # in real life this customer would be handed to a person: say so
@@ -1277,7 +1292,31 @@ def send_media(event, deps, ready, items, owner=None):
             return False
         return core.reply_result(status, raw)[0] == "replied"
 
+    def send_drive_photo(item):
+        """A catalog photo from Drive: fetched now, checked again (folder, type, size), then attached. Any refusal is 'failed'."""
+        try:
+            data, mime = drive_media.fetch_media(item["file_id"], item["folder"], {item["file_id"]})  # the catalog was read for this message
+        except drive_media.MediaRefused as refused:
+            log("drive_photo_refused", agent=event["agent_id"], media=item["id"], kind=refused.kind)
+            return "failed"
+        extension = next((ext for ext, found in media.TYPES.items() if found[1] == mime), None)
+        if extension is None or not media.looks_like("photo." + extension, data):
+            log("drive_photo_refused", agent=event["agent_id"], media=item["id"], kind="not_a_photo")
+            return "failed"
+        filename = media.file_name({"name": item["name"], "key": "photo." + extension})
+        try:
+            status, raw = deps.http(*core.attachment_request(base, AUTH_STYLE, token, *ids, filename, mime, data, item["name"]), MEDIA_TIMEOUT_SECONDS)
+            if core.reply_result(status, raw)[0] == "replied":
+                return "attached"
+        except TimeoutFailure:
+            return "unknown"
+        except NetworkFailure:
+            pass
+        return "failed"
+
     def send_file(item):
+        if item.get("source") == drive_catalog.SOURCE:
+            return send_drive_photo(item)
         if deps.files is None or not item["key"].startswith(prefix):  # only this agent's own files
             return "failed"
         data = deps.files.get(item["key"], media.max_bytes(item["kind"], limits))

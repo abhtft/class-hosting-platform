@@ -96,7 +96,7 @@ SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
 SUITE_RUN = re.compile(rf"/admin/agents/({_NAME})/suite/runs/([0-9a-f]{{12}})")
 SHEET = re.compile(rf"/admin/agents/({_NAME})/sheet/(code|confirm|test)")
 CONNECTIONS = re.compile(r"/admin/connections")
-CONNECTION_ACT = re.compile(r"/admin/connections/([a-z0-9][a-z0-9_-]{0,39})/(code|confirm|tabs|headers)")
+CONNECTION_ACT = re.compile(r"/admin/connections/([a-z0-9][a-z0-9_-]{0,39})/(code|confirm|tabs|headers|folder-code|folder-confirm)")
 TOOLS = re.compile(r"/admin/tools")
 TOOL_ONE = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})")
 TOOL_ACT = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})/(revisions|test|live|pause|used-by)")
@@ -504,7 +504,7 @@ def run_test(store, tenant, name, body, invoke):
 
 
 # HTTP status for each refusal of the worker's sheet actions (sheet_actions.py); anything unknown is a 502
-SHEET_STATUS = {"bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "already_yours": 409, "code_mismatch": 409, "sheet_unreadable": 409, "sheet_not_bound": 409, "too_many_attempts": 429}
+SHEET_STATUS = {"folder_unreadable": 409, "bad_input": 400, "bad_event": 400, "no_code": 409, "expired": 409, "already_bound": 409, "already_yours": 409, "code_mismatch": 409, "sheet_unreadable": 409, "sheet_not_bound": 409, "too_many_attempts": 429}
 
 
 def _worker_sheet(invoke, payload):
@@ -524,6 +524,10 @@ def connections_route(store, tenant, method, body, now, invoke):
         return 200, {"connections": tool_library.list_connections(store, tenant["tenant_id"]), "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}
     if method != "POST":
         return problem(405, "method_not_allowed", "Use GET or POST.")
+    if body.get("type") == "drive_folder":  # the folder link is checked and kept by tool_library; the owner proves it with a code next
+        made = tool_library.create_connection(store, tenant["tenant_id"], body, now)
+        log("connection_created", tenant=tenant["tenant_id"], conn=made["id"], bound=False)
+        return 201, {"connection": made, "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}
     sheet = body.get("sheet")
     if not isinstance(sheet, str) or not sheet.strip() or len(sheet) > MAX_SHEET_LINK_CHARS:
         raise reg.Invalid("sheet is required: the link of the Google Sheet, or its id.")
@@ -535,12 +539,28 @@ def connections_route(store, tenant, method, body, now, invoke):
     return 201, {"connection": made, "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}
 
 
+def folder_action_route(store, tenant, conn, action, now, invoke):
+    """The ownership proof for a Drive folder: the code goes in the folder's description, then the owner confirms."""
+    if conn.get("type") != "drive_folder":
+        return problem(400, "bad_request", "This connection is not a Drive folder.")
+    worker_action = action.replace("-", "_")
+    status, res = _worker_sheet(invoke, {"kind": "sheet", "action": worker_action, "tenant_id": tenant["tenant_id"], "folder": conn["folder"]})
+    bound = (worker_action == "folder_confirm" and status == 200 and res.get("status") == "bound") or (worker_action == "folder_code" and status == 409 and res.get("error") == "already_yours")
+    if bound:
+        updated = tool_library.mark_connection_bound(store, tenant["tenant_id"], conn["id"], conn["folder"], now)
+        log("connection_bound", tenant=tenant["tenant_id"], conn=conn["id"])
+        return 200, {**res, "connection": updated} if status == 200 else {"already_bound": True, "folder": conn["folder"], "connection": updated}
+    return status, res
+
+
 def connection_action_route(store, tenant, conn_id, action, method, body, now, invoke):
     if method != "POST":
         return problem(405, "method_not_allowed", "Use POST.")
     conn = tool_library.get_connection(store, tenant["tenant_id"], conn_id)
     if conn is None:
         return problem(404, "not_found", "No such connection.")
+    if action.startswith("folder-"):
+        return folder_action_route(store, tenant, conn, action, now, invoke)
     sheet = conn["sheet"]
     if action in ("code", "confirm") and body.get("sheet") is not None:
         raw_sheet = body.get("sheet")

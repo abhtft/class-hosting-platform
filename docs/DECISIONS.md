@@ -119,6 +119,8 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 ## 2026-12-06: Drive media only through a catalog and a folder boundary (spike)
 - **Decision.** The agent may send a Drive file only if its ID is in the business's catalog Sheet and the server finds the shared folder by walking the file's parents (breadth first, at most 10 levels). Bytes are read for one customer message and never stored. Only `drive.readonly` is used for this, because metadata alone cannot read bytes. Photos only (videos are refused for now, owner decision 2026-12-06); Google-native files are refused.
 - **Why.** The catalog is the owner's allowlist, so the agent cannot send an arbitrary file in the folder. The server walks the parents because a client's file ID is never trusted. Nothing is copied into our storage, so no retention rule is needed; the bytes do pass through the platform during the request.
+- **Catalog photos go through the media library (decided 2026-12-06, option A).** The catalog rows become media items of the agent, so the model picks them with the same MEDIA line as owner uploads. The catalog is read at most every 60 s and counts against the daily read cap. The bytes are fetched only when the reply is sent, and checked again there.
+- **Folder ownership by code in the folder description.** Same proof as a sheet (one-time code, 30 minutes, 5 tries), kept under its own record keys. Any one word of the description may be the code.
 - **Open.** Videos would need a timing test against the 4 second tool budget before being allowed; the size limit and the vision-model question are owner decisions (`docs/notes/DRIVE-MEDIA-SPIKE.md`).
 
 ## 2026-11-21: extrasMinScore stays 0.6 (measured on the live worker)

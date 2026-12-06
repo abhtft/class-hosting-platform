@@ -41,6 +41,11 @@ await step('drive media: catalog, folder boundary, type, size, logs (fake Drive)
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('drive photos: folder proof, drive_media tool, catalog items, send path (fake Drive, Sheets, Chatwoot)', () => {
+  const r = spawnSync(python, [join(here, 'test_drive_catalog.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sheets tool: arguments, columns, caps, handover, cache, daily cap, logs', () => {
   const r = spawnSync(python, [join(here, 'test_sheets_tool.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -1,6 +1,6 @@
 # Drive media: full plan (phases, done checks, decision needed)
 
-Status: PLAN ONLY, 2026-12-06. Waiting for the owner's answer to the decision in section 3. Builds on the spike in `docs/notes/DRIVE-MEDIA-SPIKE.md` (fetch, folder boundary, photos only: done on `feat/drive-media`).
+Status: 2026-12-06. Owner chose option A (media library), photos only. P1 to P3 are built on `feat/drive-media` and tested with fakes. P4 (Studio) is blocked; P5 (deploy, live test) waits for the owner's yes. Testing steps: `docs/notes/DRIVE-MEDIA-TESTING-GUIDE.md`. Builds on the spike in `docs/notes/DRIVE-MEDIA-SPIKE.md` (fetch, folder boundary, photos only: done on `feat/drive-media`).
 Read with: `docs/notes/TOOL-INTEGRATION-LEARNING.md` section 10 (Drive folder steps) and section 11 (Google connection).
 
 ## 1. What the owner gets when all phases are done

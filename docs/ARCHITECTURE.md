@@ -75,6 +75,6 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 
 - Order of an answer with the tool on (`chatwoot_runtime.respond`): hand-over rules, books, and when the books cannot answer, the agent loop (`chatwoot_agent.answer`) with `class_schedule`; a failed read hands the customer to a person (`tool_failed`).
 - `lambda/google_sheets_auth.py`: keyless access (the worker's role to Google through workload identity federation). `lambda/sheets_tool.py`: the read-only `class_schedule` tool.
-- `lambda/drive_media.py`: fetches one photo from a Drive folder the business shared, after the catalog and folder checks (spike; no tool calls it yet, see `docs/notes/DRIVE-MEDIA-SPIKE.md`).
+- `lambda/drive_media.py`: fetches one photo from a Drive folder the business shared, after the catalog and folder checks (see `docs/notes/DRIVE-MEDIA-SPIKE.md`). `lambda/drive_catalog.py`: turns a `drive_media` tool's catalog rows into media items of the agent (`chatwoot_api.with_drive_photos`); the photo is fetched and attached when the reply is sent (`chatwoot_api.send_media`).
 - `lambda/sheet_ownership.py`: a business may read a sheet only after it wrote a one-time code into cell A1 of its `Studio check` tab. The records are in `ChatwootTable`: `sheetpend#<business>` (code digest, expires) and `sheetown#<sheet digest>` (who owns it).
 - `lambda/sheet_actions.py`: runs in the worker (kind `sheet`), because Google trusts only the worker's role. The admin API only checks the caller and passes the request: `POST /admin/agents/{name}/sheet/code|confirm|test`.

@@ -11,12 +11,14 @@ logged.
 import logging
 import os
 
+import drive_media
 import sheet_ownership
 import sheets_tool
 
 log = logging.getLogger("sheet_actions")
 
-ACTIONS = ("code", "confirm", "test", "tabs", "headers", "lookup_test", "check_bound")
+ACTIONS = ("code", "confirm", "test", "tabs", "headers", "lookup_test", "check_bound", "folder_code", "folder_confirm")
+FOLDER_ACTIONS = ("folder_code", "folder_confirm")
 
 # why a read of the sheet failed (sheets_tool.ToolHandover reasons), in words the owner can act on
 READ_PROBLEMS = {
@@ -65,6 +67,20 @@ def _test(business, sheet, event):
     return {"result": {**outcome, "sheet": sheet, "message": message}}
 
 
+def _folder_code(business, folder):
+    issued = sheet_ownership.start(business, folder, kind="folder")
+    return {"result": {**issued, "folder": folder, "share_with": os.environ.get("GOOGLE_SA_EMAIL", "")}}
+
+
+def _folder_confirm(business, folder):
+    try:
+        confirmed = sheet_ownership.confirm(business, folder, lambda: drive_media.folder_description(folder), kind="folder")
+    except drive_media.MediaRefused as refused:  # the folder cannot be read: no code is counted against the owner
+        log.error("sheet_actions action=folder_confirm business=%s read_failed=%s", business, refused.kind)
+        return _failure("folder_unreadable", refused.message)
+    return {"result": {**confirmed, "folder": folder}}
+
+
 def _check_bound(business, sheet):
     return {"result": {"bound": sheet_ownership.is_bound(business, sheet), "sheet": sheet}}
 
@@ -110,6 +126,11 @@ def run(event):
         return _failure("bad_event", "The request was not understood.")
     log.info("sheet_actions action=%s business=%s step=start", action, business)
     try:
+        if action in FOLDER_ACTIONS:
+            folder = drive_media.folder_id(event.get("folder"))
+            answer = _folder_code(business, folder) if action == "folder_code" else _folder_confirm(business, folder)
+            log.info("sheet_actions action=%s business=%s step=end ok=%s", action, business, "result" in answer)
+            return answer
         sheet = sheet_ownership.sheet_id(event.get("sheet"))
         if action == "code":
             answer = _code(business, sheet)

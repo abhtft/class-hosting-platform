@@ -17,6 +17,7 @@ from collections import deque
 
 import google_sheets_auth
 import platform_settings
+import sheet_ownership
 
 log = logging.getLogger("drive_media")
 
@@ -28,6 +29,8 @@ DRIVE_ID = re.compile(r"[A-Za-z0-9_-]{10,100}")
 MEDIA_PREFIXES = ("image/",)  # photos only; video is left out for now (the 4 s budget); Google-native types are never media
 MAX_MEDIA_BYTES = platform_settings.mb("drive.maxMediaMB")
 MAX_PARENT_DEPTH = 10  # folder nesting bound; a fixed code limit, listed as kept in code
+FOLDER_META_URL = "https://www.googleapis.com/drive/v3/files/{file}?fields=id,description"
+_FOLDER_LINK = re.compile(r"drive\.google\.com/drive/(?:u/\d+/)?folders/([A-Za-z0-9_-]+)")
 
 # What the customer may see. The kind (below) goes to the log; the customer sees one plain line.
 CUSTOMER_MESSAGES = {
@@ -127,6 +130,25 @@ def _inside_folder(parents, folder_id, token):
                 next_frontier.extend(_parents_of(parent, token))
         frontier = next_frontier
     return folder_id in frontier
+
+
+def folder_id(text):
+    """The folder's id from what the owner pasted: the folder link or the id itself. Raises OwnershipError otherwise."""
+    value = text.strip() if isinstance(text, str) else ""
+    link = _FOLDER_LINK.search(value)
+    if link:
+        value = link.group(1)
+    if not DRIVE_ID.fullmatch(value):
+        raise sheet_ownership.OwnershipError("bad_input", "Paste the link of the Google Drive folder, or its id.")
+    return value
+
+
+def folder_description(folder_id):
+    """The description of a shared folder, read with the service account (the owner's ownership code is written there).
+    Raises MediaRefused when the folder is not visible to the service account."""
+    token = access_token()
+    meta = _get_json("folder", FOLDER_META_URL.format(file=folder_id), token)
+    return str(meta.get("description") or "")
 
 
 def fetch_media(file_id, folder_id, catalog_ids):
