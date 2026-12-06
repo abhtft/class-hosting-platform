@@ -391,9 +391,166 @@ def check_tool_first_routing():
     return w
 
 
+
+class Boom:
+    """A model that fails every call, to see what the agent route does when the model is down."""
+    def __init__(self):
+        self.asked = []
+
+    def __call__(self, messages, max_tokens, **chosen):
+        self.asked.append(messages)
+        raise RuntimeError("model down")
+
+
+def attach(w, agent="mdsclasses", refs=("fee_list",), mode="auto", extras=None):
+    """Put an agent version with these tools (and mode) live; return its clean config."""
+    cfg = base_config(tool_refs=list(refs), mode=mode, **({"extras": extras} if extras else {}))
+    st, out = w.call("PUT", f"/admin/agents/{agent}/versions/1", {"config": cfg})
+    assert st == 201, (st, out)
+    st, out = w.call("POST", f"/admin/agents/{agent}/live", {"version": 1})
+    assert st == 200, (st, out)
+    return rt.clean_config(cfg)
+
+
+def ask(w, cfg, books, model, text="Hindi fee?", context=None, extras_scorer=None):
+    """One customer message through the dry run (the same code path as a real answer); returns the turn."""
+    tool.reset()
+    deps = api.Deps(w.table, None, registry=reg.Registry(w.table, ttl=0), runtime=rt.make_runtime(books, model, extras=extras_scorer))
+    return api.dry_turn(cfg, text, [], context or {"channel": "whatsapp", "attachments": []}, "acme", deps, "usage#acme#x", NOW)
+
+
+def scorer_all_match(texts, query):
+    return {"scores": [0.95 for _ in texts], "tokens": 0, "cost_micro": 0}
+
+
+# 9. Routing matrix: which route a message takes for each combination of books, tools and mode.
+def check_routing_matrix():
+    cases = []
+
+    def case(name):
+        def register(fn):
+            cases.append((name, fn))
+            return fn
+        return register
+
+    @case("live tool, model answers without a tool: agent route, no tool read")
+    def _(w):
+        cfg = attach(w)
+        model = Script({"final": "Namaste, aap kya poochna chahte hain?"})
+        before = len(w.google.calls)
+        turn = ask(w, cfg, confident_books, model, text="Hi")
+        assert turn["route"] == "agent" and turn.get("tool") is None and len(model.asked) == 1, turn
+        assert len(w.google.calls) == before, "no sheet read when the model does not need the tool"
+
+    @case("live tool, model says it does not know: the agent's fallback text, not a books answer")
+    def _(w):
+        cfg = attach(w)
+        turn = ask(w, cfg, confident_books, Script({"final": "The books do not say."}))
+        assert turn["route"] == "fallback" and turn["text"] == "Please wait for a person.", turn
+
+    @case("live tool, sheet cannot be read (handover): the customer goes to a person, not to the books")
+    def _(w):
+        cfg = attach(w)
+        w.google.fees_headers = ["Broken", "Headers"]
+        try:
+            turn = ask(w, cfg, confident_books, Script({"tool": "fee_list", "args": {"query": "Hindi"}}, {"final": "x"}))
+        finally:
+            w.google.fees_headers = list(FEE_ROWS[0])
+        assert turn["route"] == "handover" and turn["reason"] == "tool_failed", turn
+
+    @case("live tool, model down: a failure is reported, the books are not used as a silent fallback")
+    def _(w):
+        cfg = attach(w)
+        boom = Boom()
+        turn = ask(w, cfg, confident_books, boom)
+        assert turn["route"] == "handover" and turn["reason"] == "llm_error", turn
+
+    @case("two tools attached, one paused: the live one is offered, the paused one is not")
+    def _(w):
+        st, _ = w.call("POST", "/admin/tools", {"id": "spare_fee", **fee_def()})
+        assert st == 201, st
+        st, _ = w.call("POST", "/admin/tools/spare_fee/test", {"revision": 1, "query": "Hindi"})
+        st, _ = w.call("POST", "/admin/tools/spare_fee/live", {"revision": 1})
+        assert st == 200, st
+        st, _ = w.call("POST", "/admin/tools/spare_fee/pause", {"paused": True})
+        assert st == 200, st
+        cfg = attach(w, refs=("fee_list", "spare_fee"))
+        model = Script({"tool": "fee_list", "args": {"query": "Hindi"}}, {"final": "Rs 1500."})
+        turn = ask(w, cfg, confident_books, model)
+        assert turn["route"] == "agent" and turn["tool"]["name"] == "fee_list", turn
+        offered = json.dumps(model.asked[0])
+        assert "fee_list" in offered and "spare_fee" not in offered, "a paused tool is not offered"
+
+    @case("only an unpublished tool attached: books-first as before")
+    def _(w):
+        st, _ = w.call("POST", "/admin/tools", {"id": "draft_fee", **fee_def()})
+        assert st == 201, st
+        cfg = attach(w, refs=("draft_fee",))
+        before = len(w.google.calls)
+        turn = ask(w, cfg, confident_books, Script("Books say English spoken only."))
+        assert turn["route"] == "rag" and len(w.google.calls) == before, turn
+
+    @case("live tool in rag mode: the model never chooses tools, books route as before")
+    def _(w):
+        cfg = attach(w, mode="rag")
+        before = len(w.google.calls)
+        turn = ask(w, cfg, confident_books, Script("Books say English spoken only."))
+        assert turn["route"] == "rag" and len(w.google.calls) == before, turn
+
+    @case("teach session facts with a live tool: books route kept (the agent route does not read facts)")
+    def _(w):
+        cfg = attach(w)
+        model = Script("Hindi class is Monday 10 am.")
+        before = len(w.google.calls)
+        turn = ask(w, cfg, confident_books, model, context={"channel": "whatsapp", "attachments": [], "facts": ["Hindi class is Monday 10 am"]})
+        assert turn["route"] == "rag" and len(model.asked) == 1 and len(w.google.calls) == before, turn
+
+    @case("a matching client correction with a live tool: books route kept, the correction answers")
+    def _(w):
+        correction = [{"text": "Hindi class moved to Tuesday", "at": NOW - 100}]
+        cfg = attach(w, extras=correction)
+        model = Script("Hindi class moved to Tuesday.")
+        turn = ask(w, cfg, confident_books, model, extras_scorer=scorer_all_match)
+        assert turn["route"] == "rag" and len(model.asked) == 1, turn
+
+    @case("no live tool, books confident: books route, no extra model call (unchanged)")
+    def _(w):
+        cfg = rt.clean_config(base_config())
+        model = Script("English spoken only.")
+        turn = ask(w, cfg, confident_books, model)
+        assert turn["route"] == "rag" and len(model.asked) == 1, turn
+
+    @case("no live tool, books not sure: agent route as before")
+    def _(w):
+        cfg = rt.clean_config(base_config(tools={"class_schedule": {"enabled": True, "sheet": SHEET, "range": "Schedule!A1:F200"}}))
+        model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Monday at 10:00."})
+        turn = ask(w, cfg, no_books, model, text="Hindi timing?")
+        assert turn["route"] == "agent", turn
+
+    @case("respond() without a store (no tool reads possible): books route, as the general desk did before this change")
+    def _(w):
+        cfg = attach(w)
+        model = Script("English spoken only.")
+        made = rt.respond(cfg, "Hindi fee?", "acme", rt.make_runtime(confident_books, model), [], {"channel": "whatsapp"}, False, store=None)
+        assert made["route"] == "rag", made
+
+    failures = []
+    for name, fn in cases:
+        w = setup_library()  # a bound sheet and one live tool, as in the other checks
+        try:
+            fn(w)
+            print(f"  ok  {name}")
+        except AssertionError as error:
+            failures.append(f"{name}: {error}")
+            print(f"  FAIL {name}: {error}")
+    assert not failures, "\n".join(failures)
+    print("  all routing cases checked")
+
+
 if __name__ == "__main__":
     check_t3_suite_and_traces()
     check_tool_first_routing()
+    check_routing_matrix()
     own.store = own.MemoryStore()
     tool.transport, tool.access_token, tool.ownership_check = None, google_sheets_auth.sheets_access_token, own.is_bound
     tool.reset()
