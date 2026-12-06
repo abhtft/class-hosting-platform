@@ -628,7 +628,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
                        tokens=metrics.get("tokens", 0) + spent["tokens"], cost_micro=metrics.get("cost_micro", 0) + spent["cost_micro"], **({"router": spent["router"]} if spent.get("router") else {}))
         return reply, metrics, reason
     try:
-        made = engine.respond(config, text, tenant_id, deps.runtime, history, context, explain)  # the orchestrator's own books: what belongs to the business as a whole
+        made = engine.respond(config, text, tenant_id, deps.runtime, history, context, explain, store=deps.store)  # the orchestrator's own books: what belongs to the business as a whole (and its own live tools, if any)
     except engine.RuntimeFailure as failure:
         if failure.reason != "no_shelf":
             raise

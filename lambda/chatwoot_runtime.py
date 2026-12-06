@@ -26,6 +26,7 @@ import knowledge_core as kc
 import knowledge_store as ks
 import chatwoot_handover as handover
 import platform_settings
+import tool_library
 
 SEARCH_K = platform_settings.value("chatwoot.searchK")
 MAX_PASSAGE_CHARS = platform_settings.value("chatwoot.maxPassageChars")
@@ -110,6 +111,14 @@ def clean_extras(extras):
 def tools_enabled(config):
     """True when the agent has a library tool attached or the legacy schedule tool switched on."""
     return bool(config.get("tool_refs")) or bool(((config.get("tools") or {}).get(SCHEDULE_TOOL) or {}).get("enabled"))
+
+
+def live_tools_attached(config, store, tenant_id):
+    """True when at least one library tool attached to this agent is live (not paused, unpublished or deleted). Only then does the
+    agent route run before the books, so the model can read live data; with none, the books-first order is unchanged."""
+    if not config.get("tool_refs") or store is None:
+        return False
+    return any(revision > 0 for revision in tool_library.live_revisions_for(store, tenant_id, config["tool_refs"]).values())
 
 
 def clean_tool_refs(value):
@@ -548,6 +557,17 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         metrics["confident"] = True
     if explain:
         metrics["explain"] = [{"title": str(hit["title"])[:80], "page": hit["page"], "section": str(hit.get("section") or "")[:80], "score": round(float(hit["vector"]), 2), "used": False} for hit in found["hits"]]
+
+    def agent_turn(**extra):
+        """The agent route for this turn, its time counted from the start of the search (see the budgets above)."""
+        budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
+        if config.get("tool_refs") and store is not None:
+            extra["store"] = store
+        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+
+    if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
+        # a live tool is attached: the model decides, with the books still open to it as search_books (the books are not answered first, so a live row is not beaten by an old book)
+        return agent_turn()
     if found["confident"]:
         messages, included = build_messages(config, text, found["hits"], history, context, updates)
         if explain:
@@ -576,12 +596,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         if not tool_turn:
             return result("fallback", fallback)
     if tool_turn:  # the whole turn's time, counted from its start: a tool read must finish inside it (Try 22 s, WhatsApp 45 s)
-        budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
         # books that matched but did not answer are not searched again: the little time left is for the tool
-        extra = {"books_tried": True} if found["confident"] else {}
-        if config.get("tool_refs") and store is not None:
-            extra["store"] = store
-        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        return agent_turn(**({"books_tried": True} if found["confident"] else {}))
     if config["mode"] == "auto" and runtime.agent is not None:
         return runtime.agent(config, text, tenant_id, metrics, result)
     return result("fallback", fallback)
