@@ -495,6 +495,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `chatwoot_media.MAX_LIBRARY_ITEMS` | The most items one project Media library holds (100): keeps the medialib#<tenant> DynamoDB item well below the item size ceiling, not a setting tuned per agent. |
+| `chatwoot_media.MAX_FOLDER_CHARS` | The longest folder label in the project Media library (40): matches what a UI filter chip displays cleanly, not a business limit. |
 | `drive_media.MAX_PARENT_DEPTH` | The deepest folder nesting the Drive media check walks up (10 levels): a bound against loops and very deep trees, not a number a business tunes. A file deeper than this is refused. |
 | `drive_catalog.TEST_PHOTOS` | How many catalog photos the owner's test checks (3): enough to see a pattern, few enough that the test costs only a handful of Drive metadata reads. Nothing is downloaded by the test. |
 | `portal.STUDENT_PREVIEW_SECONDS` | The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project. |

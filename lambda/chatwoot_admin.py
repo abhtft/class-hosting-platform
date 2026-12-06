@@ -104,6 +104,11 @@ CONNECTION_ACT = re.compile(r"/admin/connections/([a-z0-9][a-z0-9_-]{0,39})/(cod
 TOOLS = re.compile(r"/admin/tools")
 TOOL_ONE = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})")
 TOOL_ACT = re.compile(r"/admin/tools/([a-z][a-z0-9_]{1,39})/(revisions|test|live|pause|used-by)")
+MEDIA_LIB = re.compile(r"/admin/media")
+MEDIA_LIB_UPLOAD = re.compile(r"/admin/media/upload-url")
+MEDIA_LIB_LINK = re.compile(r"/admin/media/link")
+MEDIA_LIB_DESCRIBE = re.compile(r"/admin/media/describe")
+MEDIA_LIB_USED_BY = re.compile(r"/admin/media/used-by")
 
 
 def log(what, **details):
@@ -278,11 +283,20 @@ def put_connection(store, tenant, name, body, now, vault):
     return 200, {**connection.status(updated, merged), "secret_cache_seconds": platform_settings.value("chatwoot.secretCacheSeconds")}
 
 
-def check_media(config, tenant, name, files):
-    """The version's media list must be well formed within the business's limits, belong to this agent, and (when the file store is at hand) the files must really be uploaded.
-    Returns the checked items."""
+def check_media(config, tenant, name, files, store=None):
+    """The version's media list must be well formed within the business's limits, belong to this agent or the project's Media library, and (when the file store is at hand) the files
+    must really be uploaded. Returns the checked items."""
     try:
-        items = media.clean_items(config.get("media"), tenant["tenant_id"], name, media.limits_of(tenant))
+        raw_media = config.get("media")
+        shared_keys = None
+        if store is not None and isinstance(raw_media, list) and any(
+            isinstance(i, dict) and isinstance(i.get("key"), str)
+            and not i["key"].startswith(f"{media.PREFIX}{tenant['tenant_id']}/{name}/")
+            and not i["key"].startswith(f"{media.PREFIX}{tenant['tenant_id']}/{media.LIBRARY_AGENT}/")
+            for i in raw_media
+        ):
+            shared_keys = media.library_file_keys(store, tenant["tenant_id"])
+        items = media.clean_items(raw_media, tenant["tenant_id"], name, media.limits_of(tenant), shared_keys=shared_keys)
         if files is None and any(i["kind"] in media.FILE_KINDS for i in items) and os.environ.get("BUCKET"):
             files = media.S3Files()
         for item in items:
@@ -291,6 +305,79 @@ def check_media(config, tenant, name, files):
         return items
     except media.Invalid as error:
         raise reg.Invalid(str(error)) from None
+
+
+def media_library_route(store, tenant, method, path, body, files, invoke, now):
+    """Project-level shared Media library (`/admin/media*`)."""
+    try:
+        if MEDIA_LIB.fullmatch(path):
+            if method == "GET":
+                return 200, media.get_library(store, tenant)
+            if method == "PUT":
+                if files is None and os.environ.get("BUCKET"):
+                    files = media.S3Files()
+                saved = media.save_library(store, files, tenant, body, now)
+                log("media_library_saved", tenant=tenant["tenant_id"], count=len(saved["items"]))
+                return 200, saved
+            return problem(405, "method_not_allowed", "Use GET or PUT.")
+        if MEDIA_LIB_UPLOAD.fullmatch(path):
+            if method != "POST":
+                return problem(405, "method_not_allowed", "Use POST.")
+            return 200, media.library_upload_form(store, files or media.S3Files(), tenant, body, now)
+        if MEDIA_LIB_LINK.fullmatch(path):
+            if method != "POST":
+                return problem(405, "method_not_allowed", "Use POST.")
+            link = media.owner_link(store, files or media.S3Files(), tenant, body, now)
+            log("media_library_link", tenant=tenant["tenant_id"], kind=link["kind"])
+            return 200, link
+        if MEDIA_LIB_USED_BY.fullmatch(path):
+            if method != "GET":
+                return problem(405, "method_not_allowed", "Use GET.")
+            return 200, {"used_by": media.library_used_by(store, reg, tenant)}
+        if MEDIA_LIB_DESCRIBE.fullmatch(path):
+            if method != "POST":
+                return problem(405, "method_not_allowed", "Use POST.")
+            unknown = sorted(set(body) - {"key", "language", "agent", "provider", "model"})
+            if unknown:
+                raise reg.Invalid(f"Unknown field: {unknown[0]}.")
+            key = body.get("key")
+            if not isinstance(key, str):
+                raise reg.Invalid("key is required: the file's key from media/upload-url.")
+            payload = {"kind": "media_describe", "tenant_id": tenant["tenant_id"], "key": key}
+            if isinstance(body.get("language"), str) and body["language"] in ("en", "hi", "hinglish"):
+                payload["language"] = body["language"]
+            if isinstance(body.get("provider"), str):
+                payload["provider"] = body["provider"]
+            if isinstance(body.get("model"), str):
+                payload["model"] = body["model"]
+            agent_name = body.get("agent")
+            if agent_name is not None:
+                if not isinstance(agent_name, str):
+                    return problem(404, "not_found", "No such agent.")
+                ag = owned(store, tenant, agent_name)
+                if ag is None:
+                    return problem(404, "not_found", "No such agent.")
+                ver = ag.get("live_version") or ag.get("versions") or 0
+                if ver:
+                    payload["agent_id"] = agent_name
+                    payload["version"] = ver
+            try:
+                answer = (invoke or invoke_worker)(payload)
+            except Exception as error:
+                log("media_describe_unavailable", error=type(error).__name__)
+                return problem(502, "test_failed", "The description could not be written. Try again.")
+            if not isinstance(answer, dict):
+                return problem(502, "test_failed", "The description could not be written. Try again.")
+            if isinstance(answer.get("result"), dict):
+                return 200, answer["result"]
+            status, message = test_error(answer.get("error"))
+            code = answer.get("error") if status != 502 or answer.get("error") in ("model_unavailable", "bad_answer") else "test_failed"
+            return problem(status, str(code), message)
+    except media.LibraryConflict as error:
+        return problem(409, "changed", str(error), rev=error.rev)
+    except media.Invalid as error:
+        raise reg.Invalid(str(error)) from None
+    return None
 
 
 def media_upload(store, tenant, name, body, files, now):
@@ -353,7 +440,7 @@ def put_version(store, tenant, name, number, body, now, files=None):
     config = reg.clean_config(body)
     if config.get("tool_refs"):
         tool_library.check_tool_refs(store, tenant["tenant_id"], config["tool_refs"])
-    items = check_media(config, tenant, name, files)
+    items = check_media(config, tenant, name, files, store=store)
     check_departments(store, tenant, agent, config)
     try:
         media.mark_kept(store, tenant["tenant_id"], name, items, now)
@@ -1763,6 +1850,10 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONNECTION_ACT.fullmatch(path)
     if found:
         return connection_action_route(store, tenant, found.group(1), found.group(2), method, parse_body(event) if method == "POST" else {}, now, invoke)
+    if path == "/admin/media" or path.startswith("/admin/media/"):
+        handled = media_library_route(store, tenant, method, path, parse_body(event) if method in ("POST", "PUT") else {}, files, invoke, now)
+        if handled is not None:
+            return handled
     if TOOLS.fullmatch(path):
         return tools_route(store, tenant, method, parse_body(event) if method == "POST" else {}, now)
     found = TOOL_ONE.fullmatch(path)
