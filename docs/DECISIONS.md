@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-06: Studio and platform no longer require a Chatwoot account number
+
+- **What.** `clean_agent()` no longer requires `account_id` on create (departments and regular agents), `check_mapping()` no longer checks `agent["account_id"]`, `chatwoot_connection.status()` only requires `bot_secret` and `api_token`, and `chatwoot_api.prepare()` no longer requires `credentials["account_id"]` or rejects `account_mismatch`. `account_id` remains accepted as an optional field in the API and `chatwoot_ctl.py` for backwards compatibility (`account_id: null` clears it).
+- **Why.** Chatwoot itself chooses which account and inboxes a bot is attached to, verifies the webhook with `bot_secret`, and includes `account.id` in every webhook event (which the worker already uses for replies and hand-overs). Requiring the owner to copy the account number into Studio added friction for no gain.
+- **Cost & limits.** Any account whose Chatwoot bot holds the matching `bot_secret` and `api_token` is accepted on that agent's webhook (inboxes are still checked when `inbox_ids` is non-empty). Keep each agent's `bot_secret` unique per bot in Chatwoot.
+
 ## 2026-12-06: Lead & intent analytics in `ChatwootTable` with per-tenant salted hashes and DPDP deletion (P2 + P4)
 
 - **What.** Added `lambda/chatwoot_leads.py` (deterministic 8-label classifier in English/Hindi/Hinglish, monthly per-day aggregates `intentagg#<tenant>#<agent>#<yyyymm>`, salted hashed lead records `lead#<tenant>#<agent>#<ch_...>`, fast index `leadidx#<tenant>#<agent>`, and per-tenant salt `leadsalt#<tenant>`), `chatwoot_core.contact_id_of` + `contact_attributes_request`, post-reply hook and non-fatal Chatwoot contact custom attributes sync in `chatwoot_api.py`, Studio routes (`GET /analytics`, `GET /leads`, `DELETE /leads/<hash>`) in `chatwoot_admin.py` (audited as `lead.delete`), CLI erasure `leads-delete` in `tools/chatwoot_ctl.py`, retention/cap settings in `config/settings.json`, and `ChatwootLeadWriteErrorsAlarm` (`ChatwootAgents/LeadWriteErrors`) in `template.yaml`.

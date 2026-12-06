@@ -209,14 +209,13 @@ served = [line for line in LOGS if '"not_served"' in line]
 assert sorted(json.loads(line)["reason"] for line in served) == ["bad_payload", "not_json", "not_pending"] and all(set(json.loads(line)) == {"chatwoot", "agent", "reason"} for line in served), "a conversation a person already has, or a payload we cannot read, is logged by reason only; the bot's own replies and other events are not"
 print("  ok  the bot's own replies, agents' replies, private notes, other events and taken-over conversations are acknowledged and ignored")
 
-# ---- only a registered agent is served: its tenant, account and inbox are checked before anything is stored ----
+# ---- only a registered agent is served: its tenant and inbox are checked before anything is stored ----
 for label, build in (
         ("the agent is not registered", lambda f: f.store.forget("agent#shop")),
         ("the agent is switched off", lambda f: f.store.items["agent#shop"].update(enabled=False)),
         ("its tenant is switched off", lambda f: f.store.items["tenant#acme"].update(enabled=False)),
         ("its tenant does not exist", lambda f: f.store.forget("tenant#acme")),
         ("it belongs to another tenant than the one found", lambda f: f.store.items["agent#shop"].update(tenant_id="other")),
-        ("the message is from another Chatwoot account", lambda f: f.store.items["agent#shop"].update(account_id=2)),
         ("the message is from an inbox the agent does not serve", lambda f: f.store.items["agent#shop"].update(inbox_ids=[4, 5])),
         ("a department has no inbox of its own", lambda f: f.store.items["agent#shop"].update(inbox_ids=[], type="department")),
         ("enabled is text, not true", lambda f: f.store.items["agent#shop"].update(enabled="true"))):
@@ -366,14 +365,13 @@ fails(f, job, "network")
 assert len(f.requests) == 1
 print("  ok  every failure (401, 403, 404, 422, 429, 5xx, other, timeout, network) is recorded with its code, raised, and never retried")
 
-# ---- refused before anything is sent ----
+# ---- accepted even when the stored account number differs or is absent; refused on missing/bad token ----
 f, job = accepted(extra={"api_token": TOKEN, "account_id": 2})
-fails(f, job, "account_mismatch")
-assert not f.requests, "a message of another account never gets a reply"
-f, job = accepted(extra={"api_token": TOKEN, "account_id": "1"})
-assert run_worker(f, job) == {"replied": True}, "an account id written as text in the secret is accepted"
-for extra, reason in (({"account_id": 1}, "no_token"), ({"api_token": "", "account_id": 1}, "no_token"), ({"api_token": TOKEN}, "bad_secret"), ({"api_token": TOKEN, "account_id": 0}, "bad_secret"),
-                      ({"api_token": TOKEN, "account_id": True}, "bad_secret"), ({"api_token": TOKEN, "account_id": "one"}, "bad_secret"), ({"api_token": "has a space 12345", "account_id": 1}, "bad_secret"),
+assert run_worker(f, job) == {"replied": True}, "Chatwoot chooses the account: a different stored account_id does not block the reply"
+f, job = accepted(extra={"api_token": TOKEN})
+assert run_worker(f, job) == {"replied": True}, "a secret without account_id is accepted"
+for extra, reason in (({"account_id": 1}, "no_token"), ({"api_token": "", "account_id": 1}, "no_token"),
+                      ({"api_token": "has a space 12345", "account_id": 1}, "bad_secret"),
                       ({"api_token": "line\nbreak12345678", "account_id": 1}, "bad_secret"), ({"api_token": 12345678901, "account_id": 1}, "no_token")):
     f, job = accepted(extra=extra)
     fails(f, job, reason)
@@ -412,7 +410,7 @@ print("  ok  another account's message, a missing, empty or odd token or account
 
 # ---- the worker asks the registry again, fresh: a switch-off or a change after the message was accepted stops the reply ----
 for label, build in (("agent switched off", lambda f: f.store.items["agent#shop"].update(enabled=False)), ("tenant switched off", lambda f: f.store.items["tenant#acme"].update(enabled=False)),
-                     ("agent removed", lambda f: f.store.forget("agent#shop")), ("account changed", lambda f: f.store.items["agent#shop"].update(account_id=7)),
+                     ("agent removed", lambda f: f.store.forget("agent#shop")),
                      ("inbox removed", lambda f: f.store.items["agent#shop"].update(inbox_ids=[8]))):
     f, job = accepted()
     build(f)
