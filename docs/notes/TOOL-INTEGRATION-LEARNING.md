@@ -103,5 +103,34 @@ Planned code (after the owner's go-ahead, on a branch):
 - Server-side boundary check: every file's parents are walked up to the folder ID. The client's file ID is never trusted.
 - Tool type `drive_lookup`: search by file name; answer only name and modified date; no file content in v1.
 - Same guards as Sheets: daily cap, cache, `max_rows`, handover on error, column allowlist, no file names or IDs in logs.
+
+## 11. The first Google connection (one-time setup, and what went wrong)
+
+**How the auth works (from `lambda/google_sheets_auth.py`).** No key file exists anywhere.
+1. The worker's AWS role proves who it is (Workload Identity Federation).
+2. Google's STS exchanges that proof for a federated token.
+3. The federated token lets the worker act as one service account (`studio-tools-reader`). That account can read only the sheets a business has shared with it.
+4. The access token is kept in memory and refreshed before it expires. Logs hold only step names, status codes and timings.
+
+**Two configuration values** (not secrets, set as Lambda environment variables): `GOOGLE_WIF_AUDIENCE` (the full provider name, `//iam.googleapis.com/projects/<number>/locations/global/...`) and `GOOGLE_SA_EMAIL` (the service account email).
+
+**What the owner did the first time (from the deploy history; the exact console clicks are not written in the repo yet):**
+1. In the Google Cloud project: enable the Sheets API.
+2. Create the service account `studio-tools-reader`, with read-only access only.
+3. Create a Workload Identity pool and an AWS provider for the platform's AWS account.
+4. Set the attribute mapping. `google.subject` is the value Google uses to identify the caller.
+5. Let the federated principal impersonate the service account (the workload identity user role).
+6. Set `GOOGLE_WIF_AUDIENCE` and `GOOGLE_SA_EMAIL` on the Lambda functions, and deploy.
+
+**What went wrong the first time (deploy log, 2026-12-05).**
+- The first live sign-in was refused by Google (`sts_exchange`, `invalid_request`). Suspected cause: the subject is the worker's assumed-role ARN, which is longer than the 127-byte limit for `google.subject`. A fix was made on a separate branch.
+- The live Sheets read later failed on a wrong endpoint. It worked after the Sheets API v4 address was used (`568a895`).
+- **Not verified:** which change made the sign-in work. The log does not say that the subject change alone fixed it. Confirm this before writing it into the runbook.
+
+**Lessons for the next connector (Drive, or any other Google API):**
+- Write the exact console steps into `docs/RUNBOOK.md` during the first setup, while they are fresh.
+- Check the subject length against Google's limit before the first live test. Do not wait for a refusal.
+- Pin the API version and address in code, and test one live read per API before building on it.
+- Keep the first live test small (one sheet, one folder) so a refusal is easy to read.
 - Tests: fake Drive transport; a file outside the folder is refused; a link without the code is refused; tenant isolation holds.
 - Studio: a field to paste the folder link.
