@@ -197,6 +197,8 @@ def classify(method, path):
             return "teach.revoke", name
         if rest[0] == "teach" and len(rest) == 3 and method == "PUT" and rest[2] == "proposal":
             return "teach.decide", name
+        if rest[0] == "leads" and len(rest) == 2 and method == "DELETE":
+            return "lead.delete", name
         return None
     if head == "books":
         if method == "POST" and parts[1:] == ["upload-url"]:

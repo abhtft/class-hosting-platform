@@ -42,6 +42,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lambda"))
 
 import chatwoot_admin as admin  # noqa: E402
+import chatwoot_leads as leads  # noqa: E402
 import chatwoot_media as media  # noqa: E402
 import chatwoot_registry as reg  # noqa: E402
 import chatwoot_runtime as engine  # noqa: E402
@@ -757,6 +758,11 @@ def parser():
     s.add_argument("tenant")
     s.add_argument("--agent", default=None)
     s.add_argument("--yes", action="store_true", help="really delete")
+    s = sub.add_parser("leads-delete", help="DPDP erasure: remove one lead or all lead/intent records of a business (or agent); without --yes it only counts them")
+    s.add_argument("tenant")
+    s.add_argument("--agent", default=None)
+    s.add_argument("--contact-hash", default=None, help="delete one hashed lead (requires --agent)")
+    s.add_argument("--yes", action="store_true", help="really delete")
     s = sub.add_parser("central-load", help="load the platform's central safety suite from a JSON file with version, title and cases")
     s.add_argument("--file", required=True)
     sub.add_parser("central-show", help="the central safety suite's version and its cases by risk group")
@@ -782,7 +788,44 @@ def parser():
     return p
 
 
-NEEDS_TABLE = {"create-tenant", "create-gateway", "rotate-key", "disable-tenant", "enable-tenant", "set-cap", "set-limits", "list", "agent-set", "show-agent", "publish", "set-live", "knowledge-sync", "suite-load", "suite-show", "suite-run", "suite-repeat", "central-load", "central-show"}
+NEEDS_TABLE = {"create-tenant", "create-gateway", "rotate-key", "disable-tenant", "enable-tenant", "set-cap", "set-limits", "list", "agent-set", "show-agent", "publish", "set-live", "knowledge-sync", "suite-load", "suite-show", "suite-run", "suite-repeat", "central-load", "central-show", "leads-delete"}
+
+
+def leads_delete(store, args, out, now, shelves):
+    """DPDP erasure: count or remove hashed lead records and intent aggregates for one contact, agent, or business."""
+    if args.contact_hash:
+        if not args.agent:
+            out("Give --agent when deleting a single --contact-hash.")
+            return 2
+        if not leads.CONTACT_HASH_RE.fullmatch(args.contact_hash):
+            out("Invalid --contact-hash (expected ch_ followed by 12 hex digits).")
+            return 2
+        key = leads.lead_key(args.tenant, args.agent, args.contact_hash)
+        found = store.get(key)
+        count = 1 if isinstance(found, dict) and found.get("tenant_id") == args.tenant else 0
+        if not args.yes:
+            out(f"{count} lead record(s) match {args.contact_hash} on agent {args.agent} of {args.tenant}. Run again with --yes to remove them.")
+            return 0
+        deleted = leads.delete_lead(store, args.tenant, args.agent, args.contact_hash, now=now)
+        out(f"Removed {1 if deleted else 0} lead record(s) ({args.contact_hash}) from agent {args.agent} of {args.tenant}.")
+        return 0
+    prefixes = [f"lead#{args.tenant}#{args.agent}#" if args.agent else f"lead#{args.tenant}#", f"leadidx#{args.tenant}#{args.agent}" if args.agent else f"leadidx#{args.tenant}#"]
+    if not args.agent:
+        prefixes += [f"intentagg#{args.tenant}#", f"leadsalt#{args.tenant}"]
+    else:
+        prefixes.append(f"intentagg#{args.tenant}#{args.agent}#")
+    keys = []
+    for prefix in prefixes:
+        keys.extend(item["pk"] for item in store.list_prefix(prefix) if item.get("pk"))
+    if not args.yes:
+        scope = f"agent {args.agent} of {args.tenant}" if args.agent else f"business {args.tenant}"
+        out(f"{len(keys)} lead/intent record(s) of {scope} would be removed. Run again with --yes to remove them.")
+        return 0
+    for key in keys:
+        store.forget(key)
+    scope = f"agent {args.agent} of {args.tenant}" if args.agent else f"business {args.tenant}"
+    out(f"Removed {len(keys)} lead/intent record(s) of {scope}.")
+    return 0
 
 
 def delete_traces(store, args, out, now, shelves):
@@ -813,7 +856,7 @@ def main(argv=None, store=None, out=print, now=None, shelves=None, invoke=None, 
     if shelves is None and args.command in ("knowledge-sync", "eval"):
         shelves = real_shelves(args)
     commands = {"create-tenant": create_tenant, "create-gateway": create_gateway, "rotate-key": rotate_key, "disable-tenant": lambda *a: set_enabled(*a[:4], False), "enable-tenant": lambda *a: set_enabled(*a[:4], True),
-                "set-cap": set_cap, "set-limits": set_limits, "list": list_all, "agent-set": agent_set, "show-agent": show_agent, "publish": publish, "set-live": set_live, "knowledge-sync": knowledge_sync, "eval": eval_cases, "suite-load": suite_load, "suite-show": suite_show, "suite-run": suite_run, "suite-repeat": suite_repeat, "central-load": central_load, "central-show": central_show, "delete-traces": delete_traces}
+                "set-cap": set_cap, "set-limits": set_limits, "list": list_all, "agent-set": agent_set, "show-agent": show_agent, "publish": publish, "set-live": set_live, "knowledge-sync": knowledge_sync, "eval": eval_cases, "suite-load": suite_load, "suite-show": suite_show, "suite-run": suite_run, "suite-repeat": suite_repeat, "central-load": central_load, "central-show": central_show, "delete-traces": delete_traces, "leads-delete": leads_delete}
     code = commands[args.command](store, args, out, now, shelves)
     if args.command == "knowledge-sync" and args.then_suite and not args.dry_run and code == 0:  # a new book can change an answer: ask the suite
         args.all_live, args.name, args.wait, args.version, args.config = True, None, True, None, None

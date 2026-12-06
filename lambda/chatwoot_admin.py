@@ -35,6 +35,7 @@ import chatwoot_archive as archive
 import chatwoot_books as books
 import chatwoot_connection as connection
 import chatwoot_core as core
+import chatwoot_leads as leads
 import chatwoot_media as media
 import chatwoot_memory as memory
 import chatwoot_orchestrator as orchestrator
@@ -76,6 +77,9 @@ SUITE_STATE = re.compile(rf"/admin/agents/({_NAME})/suite/state")
 TRACES = re.compile(rf"/admin/agents/({_NAME})/traces")
 TRACES_SUMMARY = re.compile(rf"/admin/agents/({_NAME})/traces/summary")
 TRACE_ONE = re.compile(rf"/admin/agents/({_NAME})/traces/(tr_[0-9a-f]{{16}})")
+ANALYTICS = re.compile(rf"/admin/agents/({_NAME})/analytics")
+LEADS = re.compile(rf"/admin/agents/({_NAME})/leads")
+LEAD_ONE = re.compile(rf"/admin/agents/({_NAME})/leads/([^/]+)")
 BOOKS = re.compile(r"/admin/books")
 BOOKS_REFRESH = re.compile(r"/admin/books/refresh")
 BOOKS_UPLOAD = re.compile(r"/admin/books/upload-url")
@@ -875,6 +879,50 @@ def trace_summary(tenant, name, event, store, trace_store, now):
     return 200, chatwoot_trace.summary(trace_store, tenant["tenant_id"], name, int(days) if days else None, now)
 
 
+def get_analytics(store, tenant, name, event, trace_store, now):
+    """Aggregated intent analytics, topics, lead signals, daily breakdown, and unanswered turns for one agent."""
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    q = query_of(event)
+    unknown = sorted(set(q) - {"days"})
+    if unknown:
+        raise reg.Invalid(f"Unknown filter: {unknown[0]}.")
+    days_raw = q.get("days")
+    days = 30
+    if days_raw is not None and str(days_raw).strip() != "":
+        if not str(days_raw).isdigit():
+            raise reg.Invalid("days must be a positive whole number (7 or 30).")
+        days = int(days_raw)
+        if not 1 <= days <= 90:
+            raise reg.Invalid("days must be between 1 and 90.")
+    return 200, leads.get_analytics(store, tenant["tenant_id"], name, days=days, now=now, trace_store=trace_store)
+
+
+def get_leads(store, tenant, name, event, now):
+    """Hashed leads detected for one agent, optionally filtered by status (new | warm | hot)."""
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    q = query_of(event)
+    unknown = sorted(set(q) - {"status"})
+    if unknown:
+        raise reg.Invalid(f"Unknown filter: {unknown[0]}.")
+    status = str(q.get("status") or "").strip().lower() or None
+    if status is not None and status not in leads.LEAD_STATUSES:
+        raise reg.Invalid("status must be new, warm or hot.")
+    return 200, leads.list_leads(store, tenant["tenant_id"], name, status=status, now=now)
+
+
+def remove_lead(store, tenant, name, contact_hash, now):
+    """DPDP deletion: remove one hashed lead record and prune it from the agent's index."""
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    if not leads.CONTACT_HASH_RE.fullmatch(str(contact_hash or "")):
+        raise reg.Invalid("contact_hash must look like ch_0123456789ab.")
+    if not leads.delete_lead(store, tenant["tenant_id"], name, contact_hash, now=now):
+        return problem(404, "not_found", "No such lead.")
+    return 200, {"deleted": contact_hash}
+
+
 def invoke_books(payload, wait=True):
     """Ask the books function (the only writer of the shelves) to do one thing: wait for its answer, or only start it (a book is read in the background)."""
     response = aws_client("lambda").invoke(FunctionName=os.environ["CHATWOOT_BOOKS_FUNCTION"], InvocationType="RequestResponse" if wait else "Event", Payload=json.dumps(payload).encode("utf8"))
@@ -1647,6 +1695,15 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = TRACES.fullmatch(path)
     if found:
         return list_traces(tenant, found.group(1), event, store, trace_store) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
+    found = ANALYTICS.fullmatch(path)
+    if found:
+        return get_analytics(store, tenant, found.group(1), event, trace_store, now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
+    found = LEAD_ONE.fullmatch(path)
+    if found:
+        return remove_lead(store, tenant, found.group(1), found.group(2), now) if method == "DELETE" else problem(405, "method_not_allowed", "Use DELETE.")
+    found = LEADS.fullmatch(path)
+    if found:
+        return get_leads(store, tenant, found.group(1), event, now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     found = ROUTING_TESTS.fullmatch(path)
     if found:
         if method == "GET":

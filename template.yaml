@@ -1315,6 +1315,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['toolcap#*']
+            - Effect: Allow # intent aggregates (intentagg#...), hashed lead records (lead#...), lead index (leadidx#...), and per-tenant salt (leadsalt#...)
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['intentagg#*', 'lead#*', 'leadidx#*', 'leadsalt#*']
             - Effect: Allow # the conversation memory's own table: read the turns of a conversation and write them back (mem#...); no other table, no other action
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootMemoryTable.Arn
@@ -1599,7 +1605,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow
@@ -1618,12 +1624,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['suitecentral#*']
-            - Effect: Allow # take back an agent that could not be added to its business (an agent item only)
+            - Effect: Allow # take back an agent that could not be added to its business, drop a stale suite run, or erase a hashed lead record (DPDP)
               Action: dynamodb:DeleteItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'suiterun#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'suiterun#*', 'lead#*']
             - Effect: Allow # Studio's test chat: ask the one worker for a dry run and wait for its answer
               Action: lambda:InvokeFunction
               Resource: !GetAtt ChatwootWorkerFunction.Arn
@@ -2205,6 +2211,22 @@ Resources:
       Period: 900
       EvaluationPeriods: 1
       Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  ChatwootLeadWriteErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseChatwootAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-chatwoot-lead-write-errors'
+      AlarmDescription: Recording customer intent analytics or lead records failed. Read the worker log for lead_write_failed.
+      Namespace: ChatwootAgents
+      MetricName: LeadWriteErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
