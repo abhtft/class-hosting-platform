@@ -197,6 +197,8 @@ def classify(method, path):
             return "teach.revoke", name
         if rest[0] == "teach" and len(rest) == 3 and method == "PUT" and rest[2] == "proposal":
             return "teach.decide", name
+        if rest[0] == "leads" and len(rest) == 2 and method == "DELETE":
+            return "lead.delete", name
         return None
     if head == "books":
         if method == "POST" and parts[1:] == ["upload-url"]:
@@ -222,6 +224,11 @@ def classify(method, path):
             act = {"revisions": "tool.revise", "live": "tool.make_live", "pause": "tool.pause"}.get(parts[2])
             if act:
                 return act, parts[1]
+    if head == "media":
+        if method == "POST" and parts[1:] == ["upload-url"]:
+            return "media.upload", None
+        if method == "PUT" and len(parts) == 1:
+            return "media.save", None
     return None
 
 

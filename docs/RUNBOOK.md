@@ -77,7 +77,7 @@ Find a message's trace: read `msg#<agent>#<message_id>` in the Chatwoot table an
 
 ## Alarms and backups of the agents
 
-**Alarms** (e-mail to the alert address): `chatwoot-worker-errors` (a message was not answered or its reply not posted: read the worker's log for `failed`), `chatwoot-receiver-errors` (Chatwoot's webhook), `chatwoot-failed-answers` (3 or more customers handed to a person in 15 minutes because an answer could not be made: look at `reason` in the `ChatwootAgents` metric lines, usually the model provider or the books), `chatwoot-admin-errors`, `chatwoot-books-errors`. Quiet periods are not failures.
+**Alarms** (e-mail to the alert address): `chatwoot-worker-errors` (a message was not answered or its reply not posted: read the worker's log for `failed`), `chatwoot-receiver-errors` (Chatwoot's webhook), `chatwoot-failed-answers` (3 or more customers handed to a person in 15 minutes because an answer could not be made: look at `reason` in the `ChatwootAgents` metric lines, usually the model provider or the books), `chatwoot-lead-write-errors` (intent aggregate or lead store write failed: read worker log `lead_write_failed`), `chatwoot-admin-errors`, `chatwoot-books-errors`. Quiet periods are not failures.
 
 **Backups.** The adapter's table (agents, versions, tests, the books list) has point-in-time recovery: restore it to any second of the last 35 days into a new table. The sites bucket (the shelves, uploaded books while they are read) is versioned and old versions are kept 30 days: a removed book or shelf can be recovered from the previous versions. The conversation memory table has no recovery on purpose (customers' words). An owner can also keep a copy of one agent: Studio, Overview, "Export a copy (JSON)".
 
@@ -184,3 +184,10 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 ## Books: replace a book under any name
 
 - Studio's book upload can name the book to replace (`replace: <book id>` in the upload address). Once the new file is embedded, that book is removed, whatever its file name. A replace never grows the shelf, so the book and shelf limits are not checked for it.
+
+## Lead & intent analytics and DPDP erasure (P2 + P4)
+
+- **Worker writes:** After each replied customer message (`chatwoot_api.sync_leads_and_contact`), `chatwoot_leads.record_turn` updates the monthly intent aggregate (`intentagg#<tenant>#<agent>#<yyyymm>`, TTL `chatwoot.traceRetentionDays`) and, on high-intent/contact-share turns (`visit_or_book`, `contact_share`, or `warm_lead`), upserts a per-tenant salted lead record (`lead#<tenant>#<agent>#<ch_...>`, TTL `chatwoot.leadRetentionDays` = 180 days default) plus `leadidx#<tenant>#<agent>`. No raw phone number, email, name, or customer text is stored in `ChatwootTable`. On lead signals with a Chatwoot `contact_id`, `custom_attributes` (`interest`, `last_topic`, `lead_status`) are synced to Chatwoot on a best-effort basis (`contact_synced` / `contact_sync_refused`; never breaks a reply).
+- **Studio routes:** `GET /admin/agents/<name>/analytics?days=7|30`, `GET /admin/agents/<name>/leads[?status=new|warm|hot]`, and `DELETE /admin/agents/<name>/leads/<contact_hash>` (audited as `lead.delete`).
+- **Operator DPDP erasure CLI:** `python tools/chatwoot_ctl.py --table <ChatwootTableName> leads-delete <tenant> [--agent <name>] [--contact-hash ch_...] [--yes]` (without `--yes`, counts matching records only).
+- **Tests:** `python tests/test_chatwoot_leads.py`.

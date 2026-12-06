@@ -134,7 +134,7 @@ def call(fakes, ev, now=NOW):
 f = Fakes()
 status, body = call(f, event(SAMPLE))
 assert (status, body) == (200, {"ok": True, "accepted": True}), (status, body)
-assert len(f.invoked) == 1 and f.invoked[0] == {"agent_id": "shop", "delivery_id": "d-1", "text": TEXT, "channel": "", "attachments": [], "message_id": 501, "conversation_id": 12, "account_id": 1, "inbox_id": 3}, "the text reaches the worker in the event only"
+assert len(f.invoked) == 1 and f.invoked[0] == {"agent_id": "shop", "delivery_id": "d-1", "text": TEXT, "channel": "", "attachments": [], "contact_id": 9, "message_id": 501, "conversation_id": 12, "account_id": 1, "inbox_id": 3}, "the text reaches the worker in the event only; contact_id is an opaque number"
 item = f.store.items["msg#shop#501"]
 assert item["status"] == "received" and item["received_at"] == NOW and item["ttl"] == NOW + api.DEDUPE_TTL_DAYS * 86400 and item["delivery_id"] == "d-1"
 stored = json.dumps(f.store.items)  # the table; the event to the worker carries the text on purpose and is not stored anywhere
@@ -660,7 +660,8 @@ for words, why in (("can I talk to a person please", "person_asked"), ("mujhe in
     run = say(f, job, words, number=501)
     item = f.store.items["msg#shop#501"]
     assert run == {"replied": True} and item["handover"] == why, (words, item.get("handover"), why)
-    assert not f.searches and not f.llm_calls and len(f.requests) == 3, f"{words!r}: no search, no model call, three Chatwoot calls"
+    expected_requests = 4 if why == "warm_lead" else 3
+    assert not f.searches and not f.llm_calls and len(f.requests) == expected_requests, f"{words!r}: no search, no model call, {expected_requests} Chatwoot calls"
     assert words in json.loads(f.requests[1][2])["content"], "the team's private note holds what the customer wrote"
 assert f.mem.items["mem#shop#12"]["turns"][-1] == {"c": "मुझे कल आना है", "b": HANDOVER_TEXT, "h": 1, "t": NOW + 60}, "the hand-over turn is remembered and marked"
 print("  ok  a person asked for, a complaint, a mobile number or a wish to go ahead hands the conversation over without a search or a model call: sentence, private note, open")

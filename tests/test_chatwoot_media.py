@@ -480,4 +480,55 @@ assert ctl.main(["set-limits", "acme", "media_items=0"], store=cstore, out=shown
 assert ctl.main(["set-limits", "acme", "--clear"], store=cstore, out=shown.append, now=NOW) == 0 and "limits" not in cstore.get("tenant#acme")
 print("  ok  the teacher sets, adds, shows and clears a business's media limits")
 
+# ---- Phase B: project-level shared Media library (/admin/media*)
+lstore = api.MemoryStore()
+lfiles = media.MemoryFiles()
+ltenant = {"tenant_id": "acme", "enabled": True, "key_hash": "x", "agents": ["alpha", "beta"], "rev": 1}
+lother = {"tenant_id": "other", "enabled": True, "key_hash": "y", "agents": ["gamma"], "rev": 1}
+lstore.claim(reg.tenant_key("acme"), ltenant)
+lstore.claim(reg.tenant_key("other"), lother)
+lstore.claim(reg.agent_key("alpha"), {"agent_id": "alpha", "tenant_id": "acme", "account_id": 1, "inbox_ids": [], "enabled": True, "versions": 0, "live_version": 0, "rev": 1})
+lstore.claim(reg.agent_key("beta"), {"agent_id": "beta", "tenant_id": "acme", "account_id": 1, "inbox_ids": [], "enabled": True, "versions": 0, "live_version": 0, "rev": 1})
+
+st, lib0 = admin.route(lstore, ltenant, "GET", "/admin/media", {}, NOW, files=lfiles)
+assert st == 200 and lib0["items"] == [] and lib0["rev"] == 0 and lib0["usage"]["max_library_items"] == media.MAX_LIBRARY_ITEMS
+st, lform = admin.route(lstore, ltenant, "POST", "/admin/media/upload-url", {"body": json.dumps({"filename": "brochure.jpg", "size": len(JPEG)})}, NOW, files=lfiles)
+assert st == 200 and lform["key"].startswith("chatwoot-media/acme/_library/")
+lfiles.put(lform["key"], JPEG)
+shared_item = {"id": "brochure", "name": "Course brochure", "kind": "image", "description": "Latest course flyer", "folder": "Admissions", "key": lform["key"], "size": len(JPEG)}
+link_item = {"id": "campus_map", "name": "Campus map", "kind": "location", "description": "Location pin", "folder": "Location", "url": "https://maps.google.com/?q=campus"}
+st, lib1 = admin.route(lstore, ltenant, "PUT", "/admin/media", {"body": json.dumps({"items": [shared_item, link_item], "expected_rev": 0})}, NOW, files=lfiles)
+assert st == 200 and lib1["rev"] == 1 and len(lib1["items"]) == 2 and lib1["items"][0]["folder"] == "Admissions"
+assert admin.route(lstore, ltenant, "PUT", "/admin/media", {"body": json.dumps({"items": [], "expected_rev": 0})}, NOW, files=lfiles)[0] == 409, "stale expected_rev returns 409 conflict"
+st, llink = admin.route(lstore, ltenant, "POST", "/admin/media/link", {"body": json.dumps({"key": lform["key"], "name": "Brochure"})}, NOW, files=lfiles)
+assert st == 200 and llink["kind"] == "image" and "Course" not in llink["view_url"]
+try:
+    admin.route(lstore, lother, "POST", "/admin/media/link", {"body": json.dumps({"key": lform["key"], "name": "Steal"})}, NOW, files=lfiles)
+    raise AssertionError("another tenant's link must fail")
+except reg.Invalid:
+    pass
+
+# Publishing a shared library file on multiple agents works and janitor preserves library files even before publish, and after edit
+lib_pub_item = {"id": "brochure", "name": "Course brochure", "kind": "image", "description": "Latest course flyer", "key": lform["key"], "size": len(JPEG)}
+st, pub_a = admin.route(lstore, ltenant, "PUT", "/admin/agents/alpha/versions/1", {"body": json.dumps({"config": {**BASE_CONFIG, "media": [lib_pub_item]}})}, NOW, files=lfiles)
+assert st == 201, pub_a
+st, pub_b = admin.route(lstore, ltenant, "PUT", "/admin/agents/beta/versions/1", {"body": json.dumps({"config": {**BASE_CONFIG, "media": [{**lib_pub_item, "description": "Custom beta text"}]}})}, NOW, files=lfiles)
+assert st == 201, pub_b
+st, used = admin.route(lstore, ltenant, "GET", "/admin/media/used-by", {}, NOW, files=lfiles)
+assert st == 200 and [u["name"] for u in used["used_by"]["brochure"]] == ["alpha", "beta"]
+assert used["used_by"]["brochure"][0]["in_sync"] is True and used["used_by"]["brochure"][1]["in_sync"] is False
+
+# An unused pending upload in _library expires after 25h, while kept library items stay even if not on any agent
+abandoned = "chatwoot-media/acme/_library/" + "8" * 32 + ".jpg"
+lfiles.put(abandoned, JPEG)
+media.change_ledger(lstore, "acme", lambda f: f.update({abandoned: {"agent": "_library", "kind": "image", "size": len(JPEG), "state": "pending", "at": NOW - 30 * HOUR}}), NOW)
+assert janitor.handler(None, None, now=NOW, store=lstore, files=lfiles)["removed"] == 1
+assert abandoned not in lfiles.objects and lform["key"] in lfiles.objects
+
+# Describe endpoint for library file works without naming an agent
+st, desc = admin.route(lstore, ltenant, "POST", "/admin/media/describe", {"body": json.dumps({"key": lform["key"], "language": "hinglish"})}, NOW, files=lfiles, invoke=lambda p: {"result": {"description": f"AI caption ({p.get('language')})", "spent_micro": 42}})
+assert st == 200 and desc["description"] == "AI caption (hinglish)"
+
+print("  ok  Phase B project-level shared Media library: _library upload/link/describe, folders, conflict check, multi-agent publish, janitor, and used-by")
+
 print("test_chatwoot_media.py: the media library: send photos, videos, files and links, never read them")

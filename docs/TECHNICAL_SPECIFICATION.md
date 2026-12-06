@@ -1055,6 +1055,7 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-worker-errors` (only with the Chatwoot adapter) | 1 or more unhandled errors of `ChatwootWorkerFunction` in 5 minutes (a reply that failed) |
 | `chatwoot-receiver-errors` (adapter) | 1 or more errors of `ChatwootReceiverFunction` in 5 minutes |
 | `chatwoot-failed-answers` (adapter) | 3 or more customers handed to a person in 15 minutes because an answer could not be made (metric `ChatwootAgents/FailedAnswers`) |
+| `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
 
@@ -1164,9 +1165,9 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
   "kitVersion": "2.15.0",
   "mcpPackage": { "version": "2.15.0" },
-  "testSteps": 72,
+  "testSteps": 73,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-admin-errors", "chatwoot-books-errors"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }
 ```
 
