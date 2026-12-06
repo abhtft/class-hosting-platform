@@ -11,6 +11,7 @@ Chatwoot --webhook--> ChatwootApi --> ChatwootReceiverFunction (chatwoot_api.han
                                  v
                       ChatwootWorkerFunction (chatwoot_api.worker)
      claim the message -> hand-over rules -> search the books -> score the extras -> one model call -> post the reply
+     (an agent with a live library tool: claim -> hand-over rules -> agent loop, the model chooses search_books / tools -> post the reply)
      -> post each chosen media item -> record the outcome (numbers and codes only, never the customer's words)
 ```
 

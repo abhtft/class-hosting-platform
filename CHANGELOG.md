@@ -2,6 +2,12 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## Unreleased
+
+### Studio and Chatwoot agents
+
+- **A live tool is read before the books (tool-first routing).** An agent with a live library tool attached (for example the fee list or the class schedule) lets the model choose: it can read the tool before it answers from the books. Before, a confident book answer was sent without the tool, so a stale book could beat a live sheet row. Agents without a live tool work as before. A paused or unpublished tool counts as not attached. **To apply:** update the platform (code only; no template, IAM or setting change). Agents with a live tool now make one agent-loop call per message, within the existing time limits. Test the agent in Studio's Try tab after updating.
+
 ## 2.15.0
 
 Release 2.15.0: Studio projects and people tokens, the student and teacher pages, quick topics, the Google Sheets class schedule (the live read works; linking a business's own sheet waits for the owner), capacity settings, and fixes found in live tests. Read each item's **To apply** line.

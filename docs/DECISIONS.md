@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-06: With a live tool attached, the model decides before the books (tool-first routing)
+
+- **What.** In `lambda/chatwoot_runtime.py` `respond()`, an agent with at least one live `tool_refs` tool (not paused, published, not deleted; `live_tools_attached()`) goes straight to the agent route. The model sees `search_books`, `calculate` and the attached tools, and chooses. Agents with no live tool keep the books-first order (a confident books answer is route `rag`, no extra model call). The orchestrator's general desk now passes `store` (`lambda/chatwoot_api.py`) so its own agent route can read tools. Spec: `docs/notes/TOOL-FIRST-ROUTING.md`.
+- **Why.** The books-first gate let a confident but old book answer beat a live sheet row (a Hindi class answered "not available" from a static book). The model is the component that can tell "this needs live data" from "this is in the books"; code should not decide that ahead of it.
+- **Cost & limits.** An agent with a live tool now makes one agent-loop model call per message instead of one RAG call, bounded by the existing turn budgets (Try 22 s, channels 45 s). Teach-session facts and client corrections (`facts`, `updates`) still use the books route, because the agent route does not read them yet. Explain (Try) passages on the agent route show `used: false`. The model's tool use is only as good as each tool's `when_to_use` text; check it with the suite's `tool_called` checks.
+
 ## 2026-12-05: Business-scoped tool library, generic `sheet_lookup`, and durable daily cap (Tool Library T1 & T3)
 
 - **What.** Added business-scoped connections (`toolconn#<tenant>#<id>`, `toolconnidx#...`) and numbered-revision tools (`tool#...`, `toolrev#...`, `toolidx#...`) in `lambda/tool_library.py`; refactored `lambda/sheets_tool.py` around generic `run_lookup(..., filler_words=frozenset())`, `read_tabs`, `read_headers`, and a durable daily cap (`cap_bump` in `chatwoot_store.py` on `toolcap#<business>#<yyyy-mm-dd>`); extended `chatwoot_runtime.py`, `chatwoot_agent.py`, `chatwoot_api.py`, `chatwoot_admin.py`, `chatwoot_suite.py`, `chatwoot_trace.py`, `chatwoot_projects.py`, and `template.yaml` IAM `LeadingKeys`; kept legacy `tools.class_schedule` working alongside `tool_refs` (up to 5 per agent, validated against business ownership).

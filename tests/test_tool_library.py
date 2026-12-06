@@ -348,8 +348,52 @@ def check_t3_suite_and_traces():
     print("  ok  T3 suite checks, tool_revisions, trace revision spans and unused tool deletion pass")
 
 
+CONFIDENT_HIT = {"doc": "faq", "page": 4, "title": "Classes", "text": "We run only English spoken classes.", "vector": 0.9, "section": "Courses"}
+
+
+def confident_books(tenant_id, collections, query):
+    """The books are sure of an answer (an old one, in this case): a live tool must still be read first."""
+    return {"hits": [dict(CONFIDENT_HIT)], "missing": [], "tokens": 3, "cost_micro": 1, "confident": True}
+
+
+# 8. Books are confident and a live tool is attached: the model reads the tool first (no books answer). Paused tool or no tool: books answer as before.
+def check_tool_first_routing():
+    w = setup_library()
+    st, _ = w.call("PUT", "/admin/agents/mdsclasses/versions/1", {"config": base_config(tool_refs=["fee_list"])})
+    assert st == 201, st
+    st, _ = w.call("POST", "/admin/agents/mdsclasses/live", {"version": 1})
+    assert st == 200, st
+    cfg = rt.clean_config(base_config(tool_refs=["fee_list"]))
+    context = {"channel": "whatsapp", "attachments": []}
+
+    model = Script({"tool": "fee_list", "args": {"query": "Hindi"}}, {"final": "Hindi Beginners costs Rs 1500 per month."})
+    deps = api.Deps(w.table, None, registry=reg.Registry(w.table, ttl=0), runtime=rt.make_runtime(confident_books, model))
+    turn = api.dry_turn(cfg, "Hindi fee?", [], context, "acme", deps, "usage#acme#x", NOW)
+    assert turn["route"] == "agent" and turn["tool"]["name"] == "fee_list" and turn["tool"]["status"] == "ok", turn
+    assert "Hindi Beginners costs Rs 1500" in turn["text"], turn
+    assert len(model.asked) == 2, "one tool step and the answer: no books-only model call first"
+    assert "fee_list" in json.dumps(model.asked[0]), "the attached tool is offered to the model"
+
+    st, _ = w.call("POST", "/admin/tools/fee_list/pause", {"paused": True})
+    assert st == 200, st
+    before = len(w.google.calls)
+    paused_model = Script("Books say English spoken only.")
+    deps = api.Deps(w.table, None, registry=reg.Registry(w.table, ttl=0), runtime=rt.make_runtime(confident_books, paused_model))
+    paused_turn = api.dry_turn(cfg, "Hindi fee?", [], context, "acme", deps, "usage#acme#x", NOW)
+    assert paused_turn["route"] == "rag" and paused_turn["text"] == "Books say English spoken only.", paused_turn
+    assert len(w.google.calls) == before, "a paused tool is never read"
+
+    plain_model = Script("Books say English spoken only.")
+    deps = api.Deps(w.table, None, registry=reg.Registry(w.table, ttl=0), runtime=rt.make_runtime(confident_books, plain_model))
+    plain_turn = api.dry_turn(rt.clean_config(base_config()), "Hindi fee?", [], context, "acme", deps, "usage#acme#x", NOW)
+    assert plain_turn["route"] == "rag" and plain_turn["text"] == "Books say English spoken only.", plain_turn
+    print("  ok  a live tool is read before a confident books answer; a paused tool or an agent with no tool keeps the books-first order")
+    return w
+
+
 if __name__ == "__main__":
     check_t3_suite_and_traces()
+    check_tool_first_routing()
     own.store = own.MemoryStore()
     tool.transport, tool.access_token, tool.ownership_check = None, google_sheets_auth.sheets_access_token, own.is_bound
     tool.reset()
