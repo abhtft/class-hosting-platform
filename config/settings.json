@@ -103,6 +103,11 @@
       "help": "Which optional parts of the platform exist at all. Off by default; with a feature off nothing about it is created."
     },
     {
+      "id": "drive",
+      "title": "Google Drive files (agent)",
+      "help": "Files a business shares in a Google Drive folder that the agent may send to customers: the size limit per file."
+    },
+    {
       "id": "install",
       "title": "Installation (set by the installer)",
       "help": "Names and ids the installer fills in. Normally changed only with the install and domain commands."
@@ -1023,6 +1028,21 @@
       "risk": "low",
       "code": [
         "storage.REMEMBER_SECONDS"
+      ]
+    },
+    {
+      "key": "drive.maxMediaMB",
+      "group": "drive",
+      "title": "Largest Drive file the agent may send",
+      "help": "The biggest photo, in MB, that the agent may fetch from a shared Drive folder. Bigger files are refused with a plain message. Kept small: the whole file passes through the platform during one customer message.",
+      "unit": "MB",
+      "default": 10,
+      "min": 1,
+      "max": 100,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "drive_media.MAX_MEDIA_BYTES"
       ]
     },
     {
@@ -4771,6 +4791,14 @@
     }
   ],
   "fixed": [
+    {
+      "code": "drive_media.MAX_PARENT_DEPTH",
+      "reason": "The deepest folder nesting the Drive media check walks up (10 levels): a bound against loops and very deep trees, not a number a business tunes. A file deeper than this is refused."
+    },
+    {
+      "code": "drive_catalog.TEST_PHOTOS",
+      "reason": "How many catalog photos the owner's test checks (3): enough to see a pattern, few enough that the test costs only a handful of Drive metadata reads. Nothing is downloaded by the test."
+    },
     {
       "code": "portal.STUDENT_PREVIEW_SECONDS",
       "reason": "The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project."

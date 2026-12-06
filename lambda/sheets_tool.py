@@ -302,6 +302,23 @@ def run_lookup(business, sheet, definition, query, tool_id="sheet_lookup", budge
     return result
 
 
+def read_catalog(business, sheet, cell_range, budget_s=None):
+    """Every row of a catalog range (the photos a Drive media tool may send). Only for a sheet the business has bound;
+    counted against the daily cap and cached like a lookup. Raises ToolHandover."""
+    if not ownership_check(business, sheet):
+        raise ToolHandover("sheet_not_bound")
+    key = ("catalog", business, sheet, cell_range)
+    cached = _cache.get(key)
+    if cached and clock() - cached["at"] < CACHE_S:
+        return cached["values"]
+    _check_daily_cap(business)
+    if budget_s is not None and budget_s < MANIFEST["timeout_s"]:
+        raise ToolHandover("time")
+    values = _fetch_values(sheet, cell_range, budget_s)
+    _cache[key] = {"at": clock(), "values": values}
+    return values
+
+
 def read_tabs(sheet):
     """The tab titles of a Google Sheet. Raises ToolHandover on refusal or error."""
     url = TABS_URL.format(sheet=urllib.parse.quote(sheet, safe=""))

@@ -11,6 +11,7 @@ All table operations use single-item GetItem/PutItem (no scans, no queries). Log
 import re
 
 import chatwoot_registry as reg
+import drive_media
 import sheet_ownership
 
 MAX_CONNECTIONS = 20
@@ -24,8 +25,10 @@ MAX_SEARCH_COLS = 5
 MAX_ANSWER_COLS = 12
 MAX_COL_CHARS = 60
 
-TOOL_TYPES = ("sheet_lookup",)
-CONN_TYPES = ("google_sheet",)
+TOOL_TYPES = ("sheet_lookup", "drive_media")
+CONN_TYPES = ("google_sheet", "drive_folder")
+# the Drive catalog's columns: a row lists a photo the agent may send (drive_media tools)
+DRIVE_CATALOG_COLUMNS = ("file_id", "title", "use_when", "keywords")
 ON_ERROR = ("handover", "fallback")
 
 TOOL_ID = re.compile(r"[a-z][a-z0-9_]{1,39}")
@@ -97,15 +100,18 @@ def _remove_from_index(store, key, item_id):
 # ---------- validation ----------
 
 def clean_connection_input(body, existing_ids=()):
-    """Validate create-connection input: {id?, title, type, sheet}."""
+    """Validate create-connection input: {id?, title, type, sheet} for a sheet, {id?, title, type, folder} for a Drive folder."""
     if not isinstance(body, dict):
         raise LibraryError(400, "bad_request", "Send a JSON object.")
-    unknown = sorted(set(body) - {"id", "title", "type", "sheet"})
+    unknown = sorted(set(body) - {"id", "title", "type", "sheet", "folder"})
     if unknown:
         raise LibraryError(400, "bad_request", f"Unknown field: {unknown[0]}.")
     ctype = body.get("type", "google_sheet")
     if ctype not in CONN_TYPES:
         raise LibraryError(400, "bad_request", f"Connection type must be {' or '.join(CONN_TYPES)}.")
+    field = "folder" if ctype == "drive_folder" else "sheet"
+    if field == "sheet" and "folder" in body or field == "folder" and "sheet" in body:
+        raise LibraryError(400, "bad_request", f"A {ctype} connection takes {field}, not the other one.")
     title = body.get("title")
     if not isinstance(title, str) or not 1 <= len(title.strip()) <= MAX_TITLE or any(ord(c) < 32 for c in title):
         raise LibraryError(400, "bad_request", f"title is required (up to {MAX_TITLE} characters).")
@@ -125,6 +131,8 @@ def clean_connection_input(body, existing_ids=()):
             cid = base[:40 - len(tail)] + tail
             suffix += 1
     try:
+        if field == "folder":
+            return {"id": cid, "title": title, "type": ctype, "folder": drive_media.folder_id(body.get("folder"))}
         sheet = sheet_ownership.sheet_id(body.get("sheet"))
     except sheet_ownership.OwnershipError as error:
         raise LibraryError(400, "bad_input", error.message) from None
@@ -143,6 +151,36 @@ def _clean_cols(value, label, max_count):
             seen.add(clean.lower())
             out.append(clean)
     return out
+
+
+def _clean_drive_definition(body, title, conn, when):
+    """A drive_media tool: a Drive folder connection (the photos) and a bound Sheet (the catalog, read from `range`)."""
+    settings = body.get("settings")
+    if not isinstance(settings, dict):
+        raise LibraryError(400, "bad_request", "settings must be a JSON object.")
+    s_unknown = sorted(set(settings) - {"range", "catalog"})
+    if s_unknown:
+        raise LibraryError(400, "bad_request", f"Unknown setting: {s_unknown[0]}.")
+    cell_range = settings.get("range")
+    if not isinstance(cell_range, str) or "!" not in cell_range.strip() or len(cell_range.strip()) > MAX_RANGE or any(ord(c) < 32 for c in cell_range):
+        raise LibraryError(400, "bad_request", "settings.range must name the catalog tab and cells, for example Media!A1:D200.")
+    catalog = settings.get("catalog")
+    if not isinstance(catalog, str) or not CONN_ID.fullmatch(catalog.strip()):
+        raise LibraryError(400, "bad_request", "settings.catalog must name the connection of the catalog sheet.")
+    raw_limits = body.get("limits") if body.get("limits") is not None else {}
+    if not isinstance(raw_limits, dict) or set(raw_limits) - {"max_rows"}:
+        raise LibraryError(400, "bad_request", "limits may only hold max_rows.")
+    max_rows = raw_limits.get("max_rows", 10)
+    if not isinstance(max_rows, int) or isinstance(max_rows, bool) or not 1 <= max_rows <= 20:
+        raise LibraryError(400, "bad_request", "limits.max_rows must be 1 to 20.")
+    return {
+        "title": title,
+        "type": "drive_media",
+        "connection": conn,
+        "when_to_use": when,
+        "settings": {"range": cell_range.strip(), "catalog": catalog.strip()},
+        "limits": {"max_rows": max_rows},
+    }
 
 
 def clean_definition(body, require_id=False):
@@ -173,6 +211,8 @@ def clean_definition(body, require_id=False):
     when = body.get("when_to_use")
     if not isinstance(when, str) or not MIN_WHEN <= len(when.strip()) <= MAX_WHEN or any(ord(c) < 32 for c in when):
         raise LibraryError(400, "bad_request", f"when_to_use must be {MIN_WHEN} to {MAX_WHEN} characters explaining when an agent calls this tool.")
+    if ttype == "drive_media":
+        return tid, _clean_drive_definition(body, title.strip(), conn.strip(), when.strip())
     settings = body.get("settings")
     if not isinstance(settings, dict):
         raise LibraryError(400, "bad_request", "settings must be a JSON object.")
@@ -217,7 +257,7 @@ def clean_definition(body, require_id=False):
 # ---------- connections ----------
 
 def _conn_view(item):
-    return {k: item[k] for k in ("id", "title", "type", "sheet", "status", "bound_at", "created_at", "updated_at") if k in item}
+    return {k: item[k] for k in ("id", "title", "type", "sheet", "folder", "status", "bound_at", "created_at", "updated_at") if k in item}
 
 
 def list_connections(store, tenant_id):
@@ -251,7 +291,7 @@ def create_connection(store, tenant_id, body, now, already_bound=False):
         "id": cid,
         "title": clean["title"],
         "type": clean["type"],
-        "sheet": clean["sheet"],
+        **{key: clean[key] for key in ("sheet", "folder") if key in clean},  # only the kind this connection uses
         "status": "bound" if already_bound else "pending",
         "bound_at": now if already_bound else None,
         "rev": 1,
@@ -264,11 +304,13 @@ def create_connection(store, tenant_id, body, now, already_bound=False):
     return _conn_view(item)
 
 
-def mark_connection_bound(store, tenant_id, conn_id, sheet, now):
+def mark_connection_bound(store, tenant_id, conn_id, resource, now):
+    """Mark a connection bound to its sheet (or Drive folder, for a drive_folder connection) after the owner's proof."""
     item = get_connection(store, tenant_id, conn_id)
     if item is None:
         raise LibraryError(404, "not_found", "No such connection.")
-    updated = {**item, "sheet": sheet, "status": "bound", "bound_at": item.get("bound_at") or now, "rev": item["rev"] + 1, "updated_at": now}
+    field = "folder" if item.get("type") == "drive_folder" else "sheet"
+    updated = {**item, field: resource, "status": "bound", "bound_at": item.get("bound_at") or now, "rev": item["rev"] + 1, "updated_at": now}
     if not store.replace_if(conn_key(tenant_id, conn_id), updated, "rev", item["rev"]):
         raise LibraryError(409, "changed", "The connection was changed by another call. Try again.")
     return _conn_view(updated)
@@ -352,9 +394,21 @@ def _require_connection(store, tenant_id, conn_id):
     return conn
 
 
+def _check_links(store, tenant_id, definition):
+    """A tool must use the connection kind it needs: a sheet tool a sheet, a drive_media tool a Drive folder plus a sheet."""
+    want = "drive_folder" if definition["type"] == "drive_media" else "google_sheet"
+    conn = _require_connection(store, tenant_id, definition["connection"])
+    if conn.get("type") != want:
+        raise LibraryError(400, "bad_request", f"This tool needs a {want.replace('_', ' ')} connection.")
+    if definition["type"] == "drive_media":
+        catalog = _require_connection(store, tenant_id, definition["settings"]["catalog"])
+        if catalog.get("type") != "google_sheet":
+            raise LibraryError(400, "bad_request", "The catalog must be a Google Sheet connection.")
+
+
 def create_tool(store, tenant_id, body, now):
     tid, definition = clean_definition(body, require_id=True)
-    _require_connection(store, tenant_id, definition["connection"])
+    _check_links(store, tenant_id, definition)
     tkey = tool_key(tenant_id, tid)
     existing = store.get(tkey)
     if existing is not None:
@@ -397,7 +451,7 @@ def add_revision(store, tenant_id, tool_id, body, now):
     _, definition = clean_definition(body, require_id=False)
     if definition["type"] != item["type"]:
         raise LibraryError(400, "bad_request", f"Tool type cannot change from {item['type']}.")
-    _require_connection(store, tenant_id, definition["connection"])
+    _check_links(store, tenant_id, definition)
     number = int(item.get("revisions") or 0) + 1
     rev_item = {
         "tenant_id": tenant_id,

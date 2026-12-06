@@ -60,6 +60,7 @@ SETTINGS = {
     "storage.uploadSeconds": {"type": "int", "default": 300, "min": 30, "max": 3600, "env": None},
     "storage.downloadSeconds": {"type": "int", "default": 300, "min": 30, "max": 3600, "env": None},
     "storage.rememberSeconds": {"type": "int", "default": 60, "min": 0, "max": 600, "env": None},
+    "drive.maxMediaMB": {"type": "int", "default": 10, "min": 1, "max": 100, "env": None},
     "knowledge.student.collections": {"type": "int", "default": 5, "min": 1, "max": 20, "env": None},
     "knowledge.student.documents": {"type": "int", "default": 20, "min": 1, "max": 200, "env": None},
     "knowledge.student.passages": {"type": "int", "default": 5000, "min": 100, "max": 60000, "env": None},

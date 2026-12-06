@@ -7,6 +7,7 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 ### Studio and Chatwoot agents
 
 - **A live tool is read before the books (tool-first routing).** An agent with a live library tool attached (for example the fee list or the class schedule) lets the model choose: it can read the tool before it answers from the books. Before, a confident book answer was sent without the tool, so a stale book could beat a live sheet row. Agents without a live tool work as before. A paused or unpublished tool counts as not attached. **To apply:** update the platform (code only; no template, IAM or setting change). Agents with a live tool now make one agent-loop call per message, within the existing time limits. Test the agent in Studio's Try tab after updating.
+- **Photos from a Google Drive folder (built on `feat/drive-media`, not deployed).** A business can link a Drive folder (proved with a code in the folder's description) and a catalog Sheet (`file_id | title | use_when | keywords`). Listed photos that are inside the folder join the agent's media library and are sent as a photo after the text. Not listed, outside the folder, not a photo or over 10 MB: never sent. Photos only, 10 MB limit (`drive.maxMediaMB`). Studio has the screens (connection type "Google Drive folder", tool type "Photo list", and a Check photos test); the platform checks a photo tool before it goes live. The steps are in `docs/notes/DRIVE-MEDIA-TESTING-GUIDE.md`. **To apply:** deploy after the owner's yes; then follow the guide.
 
 ## 2.15.0
 

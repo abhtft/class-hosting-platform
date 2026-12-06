@@ -13,6 +13,9 @@ Flow:
 Only a digest of the code is stored, bound to the business and the sheet, so a code cannot be used for another
 business or another sheet. Codes, sheet ids and cell contents never reach the logs.
 
+The same proof serves a Drive folder (kind="folder"): the owner writes the code in the folder's description instead of
+a cell, and the records use their own key prefixes, so a sheet id and a folder id never share a record.
+
 Storage: `store` is injectable. The default is in memory, which fails closed: after a restart nothing is bound. The
 worker switches to TableStore (the adapter's own table, keys sheetown#... and sheetpend#...) with use_table().
 """
@@ -127,12 +130,21 @@ def _check_inputs(business, sheet):
         raise OwnershipError("bad_input", "A business and a sheet are needed.")
 
 
-def _sheet_key(sheet):
-    return "sheetown#" + hashlib.sha256(sheet.encode("utf-8")).hexdigest()
+KINDS = {"sheet": ("sheetown#", "sheetpend#"), "folder": ("folderown#", "folderpend#")}
+WHERE = {"sheet": f"cell {CODE_RANGE} (tab 'Studio check')", "folder": "the description of the folder"}
 
 
-def _pending_key(business):
-    return "sheetpend#" + business
+def _check_kind(kind):
+    if kind not in KINDS:
+        raise OwnershipError("bad_input", "Unknown kind of resource.")
+
+
+def _sheet_key(sheet, kind="sheet"):
+    return KINDS[kind][0] + hashlib.sha256(sheet.encode("utf-8")).hexdigest()
+
+
+def _pending_key(business, kind="sheet"):
+    return KINDS[kind][1] + business
 
 
 def _digest(business, sheet, text):
@@ -145,66 +157,73 @@ def _new_code():
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
-def is_bound(business, sheet):
-    """True only when this business has proved it owns the sheet. The schedule tool checks this before any read."""
-    record = store.get(_sheet_key(sheet))
+def is_bound(business, sheet, kind="sheet"):
+    """True only when this business has proved it owns the sheet (or folder). The tools check this before any read."""
+    record = store.get(_sheet_key(sheet, kind))
     return record is not None and record["business"] == business
 
 
-def start(business, sheet):
-    """Issue a one-time code for this business and sheet. Returns the code once; only its digest is kept."""
+def start(business, sheet, kind="sheet"):
+    """Issue a one-time code for this business and sheet (or folder). Returns the code once; only its digest is kept."""
     _check_inputs(business, sheet)
-    if is_bound(business, sheet):  # nothing to do: say so, instead of "connected to a business"
-        log.info("sheet_ownership step=start business=%s status=already_yours", business)
-        raise OwnershipError("already_yours", "This sheet is already linked to your business. You can use it now.")
-    if store.get(_sheet_key(sheet)) is not None:
-        log.error("sheet_ownership step=start business=%s status=already_bound", business)
-        raise OwnershipError("already_bound", "This sheet is already connected to a business.")
+    _check_kind(kind)
+    noun = kind
+    if is_bound(business, sheet, kind):  # nothing to do: say so, instead of "connected to a business"
+        log.info("sheet_ownership step=start business=%s kind=%s status=already_yours", business, kind)
+        raise OwnershipError("already_yours", f"This {noun} is already linked to your business. You can use it now.")
+    if store.get(_sheet_key(sheet, kind)) is not None:
+        log.error("sheet_ownership step=start business=%s kind=%s status=already_bound", business, kind)
+        raise OwnershipError("already_bound", f"This {noun} is already connected to a business.")
     code = _new_code()
     expires_at = int(clock()) + CODE_TTL_S
-    store.put(_pending_key(business), {
+    store.put(_pending_key(business, kind), {
         "digest": _digest(business, sheet, code),
-        "sheet_key": _sheet_key(sheet),
+        "sheet_key": _sheet_key(sheet, kind),
         "expires_at": expires_at,
         "attempts": 0,
         "ttl": expires_at + CODE_TTL_S,  # the table removes an unused code by itself
     })
-    log.info("sheet_ownership step=start business=%s status=code_issued ttl_s=%d", business, CODE_TTL_S)
-    return {"code": code, "expires_in_s": CODE_TTL_S, "cell": CODE_RANGE}
+    log.info("sheet_ownership step=start business=%s kind=%s status=code_issued ttl_s=%d", business, kind, CODE_TTL_S)
+    return {"code": code, "expires_in_s": CODE_TTL_S, "cell": CODE_RANGE if kind == "sheet" else None, "where": WHERE[kind]}
 
 
-def confirm(business, sheet, read_cell):
-    """Check the code in the sheet's cell. `read_cell()` returns the cell's text ("" when empty)."""
+def confirm(business, sheet, read_cell, kind="sheet"):
+    """Check the code where the owner wrote it: the sheet's cell, or the folder's description. `read_cell()` returns that text ("" when empty)."""
     _check_inputs(business, sheet)
-    pending = store.get(_pending_key(business))
-    if pending is None or pending["sheet_key"] != _sheet_key(sheet):
-        log.error("sheet_ownership step=confirm business=%s status=no_code", business)
+    _check_kind(kind)
+    noun = kind
+    pending = store.get(_pending_key(business, kind))
+    if pending is None or pending["sheet_key"] != _sheet_key(sheet, kind):
+        log.error("sheet_ownership step=confirm business=%s kind=%s status=no_code", business, kind)
         raise OwnershipError("no_code", "Ask for a new code first.")
     if clock() > pending["expires_at"]:
-        store.delete(_pending_key(business))
-        log.error("sheet_ownership step=confirm business=%s status=expired", business)
+        store.delete(_pending_key(business, kind))
+        log.error("sheet_ownership step=confirm business=%s kind=%s status=expired", business, kind)
         raise OwnershipError("expired", "The code has expired. Ask for a new one.")
-    if store.get(_sheet_key(sheet)) is not None:
-        store.delete(_pending_key(business))
-        log.error("sheet_ownership step=confirm business=%s status=already_bound", business)
-        raise OwnershipError("already_bound", "This sheet is already connected to a business.")
+    if store.get(_sheet_key(sheet, kind)) is not None:
+        store.delete(_pending_key(business, kind))
+        log.error("sheet_ownership step=confirm business=%s kind=%s status=already_bound", business, kind)
+        raise OwnershipError("already_bound", f"This {noun} is already connected to a business.")
 
     written = read_cell() or ""
-    if hmac.compare_digest(_digest(business, sheet, written), pending["digest"]):
-        if store.put_if_absent(_sheet_key(sheet), {"business": business, "bound_at": clock()}):
-            store.delete(_pending_key(business))
-            log.info("sheet_ownership step=confirm business=%s status=bound", business)
+    # A cell must hold the code alone. A folder description may hold other words too, so any one word of it may be the code.
+    candidates = [written] if kind == "sheet" else [written, *written.split()]
+    if any(hmac.compare_digest(_digest(business, sheet, text), pending["digest"]) for text in candidates):
+        if store.put_if_absent(_sheet_key(sheet, kind), {"business": business, "bound_at": clock()}):
+            store.delete(_pending_key(business, kind))
+            log.info("sheet_ownership step=confirm business=%s kind=%s status=bound", business, kind)
             return {"status": "bound"}
-        store.delete(_pending_key(business))
-        log.error("sheet_ownership step=confirm business=%s status=already_bound", business)
-        raise OwnershipError("already_bound", "This sheet is already connected to a business.")
+        store.delete(_pending_key(business, kind))
+        log.error("sheet_ownership step=confirm business=%s kind=%s status=already_bound", business, kind)
+        raise OwnershipError("already_bound", f"This {noun} is already connected to a business.")
 
     attempts = pending["attempts"] + 1
     if attempts >= MAX_ATTEMPTS:
-        store.delete(_pending_key(business))
-        log.error("sheet_ownership step=confirm business=%s status=too_many_attempts", business)
+        store.delete(_pending_key(business, kind))
+        log.error("sheet_ownership step=confirm business=%s kind=%s status=too_many_attempts", business, kind)
         raise OwnershipError("too_many_attempts", "Too many wrong codes. Ask for a new code.")
     pending["attempts"] = attempts
-    store.put(_pending_key(business), pending)
-    log.error("sheet_ownership step=confirm business=%s status=code_mismatch attempts=%d", business, attempts)
-    raise OwnershipError("code_mismatch", "The code in the sheet does not match. Check cell A1 of the 'Studio check' tab.")
+    store.put(_pending_key(business, kind), pending)
+    log.error("sheet_ownership step=confirm business=%s kind=%s status=code_mismatch attempts=%d", business, kind, attempts)
+    hint = "Check cell A1 of the 'Studio check' tab." if kind == "sheet" else "Check the description of the folder."
+    raise OwnershipError("code_mismatch", f"The code in the {noun} does not match. {hint}")
