@@ -30,15 +30,25 @@ def default_store():
 
 
 def referenced_keys(store, ledger):
-    """The files that any existing version of the agents named in the ledger lists. Raises when a version cannot be read."""
+    """The files that any existing version of this business's agents or its shared Media library lists. Raises when a version cannot be read."""
     keys = set()
-    for agent_id in sorted({entry.get("agent") for entry in ledger.get("files", {}).values()}):
+    tenant_id = ledger.get("tenant_id")
+    tenant = store.get(reg.tenant_key(tenant_id)) if tenant_id else None
+    agent_ids = {entry.get("agent") for entry in ledger.get("files", {}).values() if entry.get("agent") and entry.get("agent") != media.LIBRARY_AGENT}
+    if isinstance(tenant, dict):
+        agent_ids.update(a for a in (tenant.get("agents") or []) if isinstance(a, str))
+    for agent_id in sorted(agent_ids):
         agent = store.get(reg.agent_key(agent_id))
         for number in range(1, ((agent or {}).get("versions") or 0) + 1):
             version = store.get(reg.version_key(agent_id, number))  # a retired version is simply missing
             for item in ((version or {}).get("config") or {}).get("media") or []:
                 if isinstance(item, dict) and item.get("key"):
                     keys.add(item["key"])
+    if tenant_id:
+        lib = store.get(media.library_key(tenant_id)) or {}
+        for item in lib.get("items") or []:
+            if isinstance(item, dict) and item.get("key"):
+                keys.add(item["key"])
     return keys
 
 

@@ -32,6 +32,9 @@ VIEW_SECONDS = platform_settings.value("chatwoot.mediaViewSeconds")
 NO_REPEAT_SECONDS = platform_settings.hours("chatwoot.mediaNoRepeatHours")  # inside one conversation a sent file is not sent again for this long
 
 PREFIX = "chatwoot-media/"
+LIBRARY_AGENT = "_library"
+MAX_LIBRARY_ITEMS = 100
+MAX_FOLDER_CHARS = 40
 FILE_KINDS = ("image", "video", "document")
 KINDS = FILE_KINDS + ("link", "location")
 # extension -> (kind, MIME type, the first bytes a real file of that type starts with)
@@ -46,7 +49,7 @@ TYPES = {
     "xlsx": ("document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", (b"PK\x03\x04",)),
 }
 _ID = re.compile(r"[a-z0-9_]{1,24}")
-_KEY = re.compile(r"chatwoot-media/[a-z0-9][a-z0-9_-]{0,39}/[a-z0-9][a-z0-9_-]{0,39}/[0-9a-f]{32}\.(" + "|".join(TYPES) + ")")
+_KEY = re.compile(r"chatwoot-media/[a-z0-9][a-z0-9_-]{0,39}/(?:_library|[a-z0-9][a-z0-9_-]{0,39})/[0-9a-f]{32}\.(" + "|".join(TYPES) + ")")
 _HOST = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", re.IGNORECASE)
 _MEDIA_LINE = re.compile(r"^[ \t]*MEDIA[ \t]*:[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
@@ -133,9 +136,38 @@ def clean_url(url, field="url"):
     return url
 
 
-def clean_items(items, tenant_id=None, agent_id=None, limits=None):
-    """The media list of a version as the runtime uses it ([] when there is none), or Invalid. With the tenant and agent names, a file must be one this agent's owner uploaded.
-    `limits` are the business's (limits_of) when a version is published, the ceilings when the runtime reads one."""
+class LibraryConflict(Exception):
+    """Raised when the project media library was modified concurrently."""
+
+    def __init__(self, message, rev=0):
+        super().__init__(message)
+        self.rev = rev
+
+
+def library_key(tenant_id):
+    """DynamoDB record holding the project-level shared media catalog: medialib#<tenant>."""
+    return f"medialib#{tenant_id}"
+
+
+def library_file_keys(store, tenant_id):
+    """Set of S3 object keys currently registered in this business's shared Media library."""
+    if store is None:
+        return set()
+    lib = store.get(library_key(tenant_id)) or {}
+    return {i["key"] for i in (lib.get("items") or []) if isinstance(i, dict) and isinstance(i.get("key"), str)}
+
+
+def _key_allowed(key, tenant_id, agent_id, shared_keys=None):
+    return (
+        key.startswith(f"{PREFIX}{tenant_id}/{agent_id}/")
+        or key.startswith(f"{PREFIX}{tenant_id}/{LIBRARY_AGENT}/")
+        or (bool(shared_keys) and key.startswith(f"{PREFIX}{tenant_id}/") and key in shared_keys)
+    )
+
+
+def clean_items(items, tenant_id=None, agent_id=None, limits=None, shared_keys=None):
+    """The media list of a version as the runtime uses it ([] when there is none), or Invalid. With the tenant and agent names, a file must belong to this agent or this business's
+    shared Media library. `limits` are the business's (limits_of) when a version is published, the ceilings when the runtime reads one."""
     if items is None:
         return []
     most = limits["media_items"] if limits else MAX_ITEMS
@@ -164,7 +196,7 @@ def clean_items(items, tenant_id=None, agent_id=None, limits=None):
             key, size = raw.get("key"), raw.get("size")
             if not isinstance(key, str) or not _KEY.fullmatch(key) or TYPES[extension(key)][0] != kind:
                 raise Invalid(f"Media {item_id}: the file is not one uploaded for a {kind}.")
-            if tenant_id is not None and not key.startswith(f"{PREFIX}{tenant_id}/{agent_id}/"):
+            if tenant_id is not None and not _key_allowed(key, tenant_id, agent_id, shared_keys):
                 raise Invalid(f"Media {item_id}: the file belongs to another agent. Upload it again for this one.")
             if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= max_bytes(kind, limits):
                 raise Invalid(f"Media {item_id}: a {kind} may be at most {max_bytes(kind, limits) // 1024} KB.")
@@ -353,18 +385,172 @@ def reserve(store, tenant_id, agent_id, key, kind, size, limits, now):
 
 
 def mark_kept(store, tenant_id, agent_id, items, now):
-    """A version that lists these files is being published: they must have been uploaded through the form of this business and this agent, and become `kept`."""
+    """A version that lists these files is being published: they must belong to this agent or this business's shared Media library, and become `kept`."""
     keys = [i["key"] for i in items if i["kind"] in FILE_KINDS]
     if not keys:
         return
+    needs_lib = any(not k.startswith(f"{PREFIX}{tenant_id}/{agent_id}/") and not k.startswith(f"{PREFIX}{tenant_id}/{LIBRARY_AGENT}/") for k in keys)
+    shared = library_file_keys(store, tenant_id) if needs_lib else set()
 
     def change(files):
         for key in keys:
             entry = files.get(key)
-            if entry is None or entry.get("agent") != agent_id:
+            allowed = entry is not None and (entry.get("agent") in (agent_id, LIBRARY_AGENT) or key in shared)
+            if not allowed:
                 raise Invalid("A file in the media list was not uploaded for this agent (or was removed after a day without being used). Upload it again.")
             files[key] = {**entry, "state": "kept", "at": now}
     change_ledger(store, tenant_id, change, now)
+
+
+def clean_library_items(items, tenant_id, limits=None, now=0):
+    """Validate and normalise project-wide Media library items (`folder` optional)."""
+    if not isinstance(items, list) or len(items) > MAX_LIBRARY_ITEMS:
+        raise Invalid(f"items must be a list of at most {MAX_LIBRARY_ITEMS} media items.")
+    out, seen = [], set()
+    for position, raw in enumerate(items, 1):
+        if not isinstance(raw, dict):
+            raise Invalid(f"Media item {position} must be a JSON object.")
+        unknown = sorted(set(raw) - {"id", "name", "kind", "description", "folder", "key", "size", "url", "added"})
+        if unknown:
+            raise Invalid(f"Media item {position}: unknown field {unknown[0]}.")
+        item_id = raw.get("id")
+        if not isinstance(item_id, str) or not _ID.fullmatch(item_id) or item_id in seen:
+            raise Invalid(f"Media item {position}: id must be unique lowercase letters, digits and _ (up to 24).")
+        seen.add(item_id)
+        name, description, kind = raw.get("name"), raw.get("description"), raw.get("kind")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= NAME_CHARS:
+            raise Invalid(f"Media {item_id}: name must be text of at most {NAME_CHARS} characters.")
+        if not isinstance(description, str) or not 1 <= len(description.strip()) <= DESCRIPTION_CHARS:
+            raise Invalid(f"Media {item_id}: description is required, up to {DESCRIPTION_CHARS} characters.")
+        if kind not in KINDS:
+            raise Invalid(f"Media {item_id}: kind must be one of {', '.join(KINDS)}.")
+        item = {"id": item_id, "name": name.strip(), "kind": kind, "description": description.strip()}
+        folder = raw.get("folder")
+        if folder is not None:
+            if not isinstance(folder, str) or any(ord(c) < 32 for c in folder) or len(folder.strip()) > MAX_FOLDER_CHARS:
+                raise Invalid(f"Media {item_id}: folder must be up to {MAX_FOLDER_CHARS} characters.")
+            if folder.strip():
+                item["folder"] = folder.strip()
+        added = raw.get("added")
+        item["added"] = added if isinstance(added, int) and not isinstance(added, bool) and added > 0 else int(now or 0)
+        if kind in FILE_KINDS:
+            key, size = raw.get("key"), raw.get("size")
+            if not isinstance(key, str) or not _KEY.fullmatch(key) or TYPES[extension(key)][0] != kind:
+                raise Invalid(f"Media {item_id}: the file is not one uploaded for a {kind}.")
+            if not key.startswith(f"{PREFIX}{tenant_id}/"):
+                raise Invalid(f"Media {item_id}: the file belongs to another business.")
+            if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= max_bytes(kind, limits):
+                raise Invalid(f"Media {item_id}: a {kind} may be at most {max_bytes(kind, limits) // 1024} KB.")
+            if "url" in raw:
+                raise Invalid(f"Media {item_id}: a {kind} is a file, not a web address.")
+            item.update(key=key, size=size)
+        else:
+            if "key" in raw or "size" in raw:
+                raise Invalid(f"Media {item_id}: a {kind} is a web address, not a file.")
+            item["url"] = clean_url(raw.get("url"))
+        out.append(item)
+    return out
+
+
+def get_library(store, tenant):
+    """Return this business's shared Media library items, revision, limits, and storage usage."""
+    tenant_id = tenant["tenant_id"]
+    record = store.get(library_key(tenant_id)) or {}
+    limits = limits_of(tenant)
+    files_count, total_bytes = usage(store, tenant_id)
+    return {
+        "items": list(record.get("items") or []),
+        "rev": int(record.get("rev") or 0),
+        "limits": limits,
+        "usage": {
+            "files": files_count,
+            "bytes": total_bytes,
+            "total_files": limits["total_files"],
+            "total_mb": limits["total_mb"],
+            "max_library_items": MAX_LIBRARY_ITEMS,
+        },
+    }
+
+
+def library_upload_form(store, files, tenant, body, now):
+    """Issue a presigned upload form under `_library` for the project's shared Media catalog."""
+    return upload_form(store, files, tenant, LIBRARY_AGENT, body, now)
+
+
+def save_library(store, files, tenant, body, now):
+    """Replace this business's shared Media catalog with optimistic locking and ledger tracking."""
+    if not isinstance(body, dict):
+        raise Invalid("Send a JSON object.")
+    unknown = sorted(set(body) - {"items", "expected_rev"})
+    if unknown:
+        raise Invalid(f"Unknown field: {unknown[0]}.")
+    if "items" not in body:
+        raise Invalid("items is required.")
+    tenant_id = tenant["tenant_id"]
+    limits = limits_of(tenant)
+    cleaned = clean_library_items(body.get("items"), tenant_id, limits, now=now)
+    for item in cleaned:
+        if files is not None and item["kind"] in FILE_KINDS and not files.size(item["key"]):
+            raise Invalid(f"Media {item['id']}: the file was not uploaded. Upload it again.")
+    expected = body.get("expected_rev")
+    if expected is not None and (not isinstance(expected, int) or isinstance(expected, bool) or expected < 0):
+        raise Invalid("expected_rev must be a whole number.")
+    key = library_key(tenant_id)
+    current = store.get(key)
+    cur_rev = int((current or {}).get("rev") or 0)
+    if expected is not None and expected != cur_rev:
+        raise LibraryConflict("The media library was changed since you loaded it. Refresh and try again.", rev=cur_rev)
+    file_keys = [i["key"] for i in cleaned if i["kind"] in FILE_KINDS]
+    if file_keys:
+        def keep_files(ledger_files):
+            for fkey in file_keys:
+                entry = ledger_files.get(fkey)
+                if entry is None:
+                    raise Invalid("A file in the media list was not uploaded for this business (or expired). Upload it again.")
+                ledger_files[fkey] = {**entry, "state": "kept", "at": now}
+        change_ledger(store, tenant_id, keep_files, now)
+    updated = {"tenant_id": tenant_id, "items": cleaned, "rev": cur_rev + 1, "updated_at": now}
+    ok = store.replace_if(key, updated, "rev", cur_rev) if current else store.claim(key, updated)
+    if not ok:
+        latest = store.get(key) or {}
+        raise LibraryConflict("The media library was changed at the same moment. Refresh and try again.", rev=int(latest.get("rev") or 0))
+    return get_library(store, tenant)
+
+
+def library_used_by(store, reg, tenant):
+    """Map each library item id to agents whose live (or latest) version carries a matching media item."""
+    lib = (store.get(library_key(tenant["tenant_id"])) or {}).get("items") or []
+    by_item = {item["id"]: [] for item in lib if isinstance(item, dict) and item.get("id")}
+    if not by_item:
+        return by_item
+    for name in tenant.get("agents") or []:
+        agent = store.get(reg.agent_key(name))
+        if not agent or agent.get("archived_at"):
+            continue
+        version_num = agent.get("live_version") or agent.get("versions") or 0
+        if not version_num:
+            continue
+        ver = store.get(reg.version_key(name, version_num)) or {}
+        ag_media = (ver.get("config") or {}).get("media") or []
+        by_key = {m.get("key"): m for m in ag_media if isinstance(m, dict) and m.get("key")}
+        by_url = {m.get("url"): m for m in ag_media if isinstance(m, dict) and m.get("url")}
+        by_id = {m.get("id"): m for m in ag_media if isinstance(m, dict) and m.get("id")}
+        for item in lib:
+            matched = by_key.get(item["key"]) if item.get("key") else (by_url.get(item["url"]) if item.get("url") else None)
+            if matched is None:
+                cand = by_id.get(item["id"])
+                if cand and cand.get("kind") == item.get("kind") and not cand.get("key") and not cand.get("url"):
+                    matched = cand
+            if matched is not None:
+                in_sync = matched.get("name") == item.get("name") and matched.get("description") == item.get("description")
+                by_item[item["id"]].append({
+                    "name": name,
+                    "label": agent.get("display_name") or name,
+                    "version": version_num,
+                    "live": agent.get("live_version") == version_num,
+                    "in_sync": in_sync,
+                })
+    return by_item
 
 
 def usage(store, tenant_id):

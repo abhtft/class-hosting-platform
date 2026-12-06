@@ -909,38 +909,49 @@ def suggest(event, deps, now):
 
 
 def media_describe(event, deps, now):
-    """One short description drafted from a photo the owner just uploaded (started by the admin function and nobody else: Studio's opt-in "Describe with AI" toggle in the bulk-upload
-    table). One model call, using the version's or draft's own provider/model - whatever the business already has configured. Only Gemini can look at the photo for now (Bedrock's
-    Converse request does not carry an image through yet): a business on Bedrock gets a plain refusal rather than a caption written blind. The owner reviews and can edit the text
-    in Studio before anything is saved - nothing here writes the media list. The cost counts against the business's month like any other admin AI action. Returns
+    """One short description drafted from a photo the owner just uploaded (started by the admin function and nobody else: Studio's opt-in "Describe with AI" toggle). One model call,
+    using the version's/draft's or requested provider/model. Only Gemini can look at the photo for now (Bedrock refuses rather than write a caption blind). Returns
     {"result": {"description", "spent_micro"}} or {"error": code}."""
-    pair, problem = owned_pair(event, deps)
-    if problem:
-        return problem
-    agent, tenant = pair
-    config, used = dry_target(event["agent_id"], tenant, event, deps)
-    if used is None:
-        return config
+    tenant_id = event.get("tenant_id")
     key = event.get("key")
-    prefix = f"{media.PREFIX}{event['tenant_id']}/{event['agent_id']}/"
-    if not isinstance(key, str) or not key.startswith(prefix):
-        return {"error": "bad_event"}
+    if event.get("agent_id") and ("config" in event or "version" in event):
+        pair, problem = owned_pair(event, deps)
+        if problem:
+            return problem
+        _, tenant = pair
+        config, used = dry_target(event["agent_id"], tenant, event, deps)
+        if used is None:
+            return config
+        prefix_agent = f"{media.PREFIX}{tenant_id}/{event['agent_id']}/"
+        prefix_lib = f"{media.PREFIX}{tenant_id}/{media.LIBRARY_AGENT}/"
+        if not isinstance(key, str) or not (key.startswith(prefix_agent) or key.startswith(prefix_lib) or key in media.library_file_keys(deps.store, tenant_id)):
+            return {"error": "bad_event"}
+        language = event.get("language") if event.get("language") in engine.LANGUAGES else config["language"]
+        extra = {k: config[k] for k in ("provider", "model") if config.get(k)}
+    else:
+        tenant = deps.store.get(registry.tenant_key(tenant_id)) if isinstance(tenant_id, str) else None
+        if not isinstance(tenant, dict) or tenant.get("enabled") is not True:
+            return {"error": "not_found"}
+        prefix_lib = f"{media.PREFIX}{tenant_id}/{media.LIBRARY_AGENT}/"
+        if not isinstance(key, str) or not (key.startswith(prefix_lib) or (key.startswith(f"{media.PREFIX}{tenant_id}/") and key in media.library_file_keys(deps.store, tenant_id))):
+            return {"error": "bad_event"}
+        language = event.get("language") if event.get("language") in engine.LANGUAGES else "en"
+        extra = {k: event[k] for k in ("provider", "model") if isinstance(event.get(k), str) and event.get(k)}
     if not mcaption.describable(key):
         return {"error": "not_an_image"}
-    chosen = config.get("provider") if config.get("provider") in engine.PROVIDERS else engine.DEFAULT_PROVIDER
+    chosen = extra.get("provider") if extra.get("provider") in engine.PROVIDERS else engine.DEFAULT_PROVIDER
     if chosen == "bedrock":
         return {"error": "bedrock_not_supported"}
     if deps.files is None:
         return {"error": "model_unavailable"}
-    usage = usage_key(event["tenant_id"], now)
+    usage = usage_key(tenant_id, now)
     if deps.store.usage(usage) >= monthly_cap_micro(tenant):
         return {"error": "cap_reached"}
     data = deps.files.get(key, media.IMAGE_MAX_BYTES)
     if data is None:
         return {"error": "file_not_found"}
     try:
-        answer = deps.runtime.llm(mcaption.messages(data, media.extension(key), engine.LANGUAGES[config["language"]]), mcaption.MAX_TOKENS,
-                                   **{k: config[k] for k in ("provider", "model") if config.get(k)})
+        answer = deps.runtime.llm(mcaption.messages(data, media.extension(key), engine.LANGUAGES[language]), mcaption.MAX_TOKENS, **extra)
     except Exception as error:
         log("media_describe_failed", error=type(error).__name__)
         return {"error": "model_unavailable"}

@@ -222,6 +222,11 @@ def classify(method, path):
             act = {"revisions": "tool.revise", "live": "tool.make_live", "pause": "tool.pause"}.get(parts[2])
             if act:
                 return act, parts[1]
+    if head == "media":
+        if method == "POST" and parts[1:] == ["upload-url"]:
+            return "media.upload", None
+        if method == "PUT" and len(parts) == 1:
+            return "media.save", None
     return None
 
 

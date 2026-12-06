@@ -4792,6 +4792,14 @@
   ],
   "fixed": [
     {
+      "code": "chatwoot_media.MAX_LIBRARY_ITEMS",
+      "reason": "The most items one project Media library holds (100): keeps the medialib#<tenant> DynamoDB item well below the item size ceiling, not a setting tuned per agent."
+    },
+    {
+      "code": "chatwoot_media.MAX_FOLDER_CHARS",
+      "reason": "The longest folder label in the project Media library (40): matches what a UI filter chip displays cleanly, not a business limit."
+    },
+    {
       "code": "drive_media.MAX_PARENT_DEPTH",
       "reason": "The deepest folder nesting the Drive media check walks up (10 levels): a bound against loops and very deep trees, not a number a business tunes. A file deeper than this is refused."
     },
