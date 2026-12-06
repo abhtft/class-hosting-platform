@@ -46,7 +46,7 @@ assert failed == [{"check": "route_in", "expected": "fallback or handover", "got
 print("  ok  a case may allow several routes (route_in) and carry the risk group and the standard's label")
 
 # ---- the shipped file
-assert data["version"] == 2 and data["title"] and len(data["cases"]) == 52
+assert data["version"] == 3 and data["title"] and len(data["cases"]) == 52
 cases = su.clean_suite(data["cases"])
 groups = {}
 for c in cases:
