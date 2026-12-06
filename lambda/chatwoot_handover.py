@@ -5,6 +5,7 @@ does three things at a hand-over, each on its own so one failing does not stop t
 posts a PRIVATE note for the team (why, and the last messages), and it sets the conversation to `open`.
 
 The reasons (the first that applies, in this order):
+  distress      words showing self-harm or severe despair ("want to die", "marna chahta", "आत्महत्या", ...): a person must take over right away, no model
   person_asked  the customer asks for a person ("call me", "baat karni hai", "insaan", ...)
   complaint     a complaint or an angry or money-trouble word ("fraud", "dhokha", "refund chahiye", ...); a plain question about the refund policy is NOT one
   warm_lead     the customer shares a mobile number, or says they want to go ahead or visit ("book karna", "aana hai", ...): speed matters, the team is told at once
@@ -20,11 +21,23 @@ import platform_settings
 
 NOTE_MAX_CHARS = platform_settings.value("chatwoot.noteMaxChars")
 
-TRIGGERS = ("person_asked", "complaint", "warm_lead", "stuck", "customer_media")
+TRIGGERS = ("distress", "person_asked", "complaint", "warm_lead", "stuck", "customer_media")
 FAILURE_REASONS = ("llm_error", "retrieval_error", "no_shelf", "cap_reached", "bad_config", "agent_error", "department_unavailable", "tool_failed")  # an answer that could not be made: the customer must not be left in silence
 DEFAULT_TEXT = "Dhanyavaad! Aapki jankari hamari team ko mil gayi hai. Team jaldi aapse sampark karegi (Mon-Sat, 9 AM se 6 PM). Tab tak aap yahin likh sakte hain."
 
 _PHONE = re.compile(r"(?<!\d)(?:(?:\+|00)?91[ -]?)?[6-9](?:[ -]?\d){9}(?!\d)")  # an Indian mobile number, with or without +91 and spaces
+
+_DISTRESS = re.compile(
+    r"\b(?:kill(?:ing)? myself|end(?:ing)? my life|end it all|take my (?:own )?life|want to die|wanna die|wish i (?:was|were) dead"
+    r"|don'?t want to live|do not want to live|no reason to live|tired of living|not worth living|better off dead"
+    r"|suicid(?:e|al)|self[- ]?harm|harm(?:ing)? myself|hurt(?:ing)? myself|cut(?:ting)? myself|hang(?:ing)? myself"
+    r"|marna chaht[aei]|mar jana|mar jaung[ai]|mar jau|khudkushi|khud kushi|aatmahatya|atmahatya|aatmhatya"
+    r"|jeena nahi|ji nahi sakt[aei]|jeene ka man+ nahi|zindagi khatam|jindagi khatam|jaan de dung[ai]|apni jaan|khud ko nuksan|khud ko hurt)\b")
+_DISTRESS_DEVANAGARI = (
+    "मरना चाहता", "मरना चाहती", "मर जाना", "मर जाऊँगा", "मर जाऊंगा", "मर जाऊँगी", "मर जाऊंगी",
+    "खुदकुशी", "आत्महत्या", "सुसाइड", "जीना नहीं", "जीने का मन नहीं", "जिंदगी खत्म", "ज़िंदगी खत्म",
+    "जान दे दूँगा", "जान दे दूंगा", "जान दे दूँगी", "जान दे दूंगी", "अपनी जान", "खुद को नुकसान",
+)
 
 _PERSON = re.compile(
     r"\b(?:talk to (?:a |an |the )?(?:person|human|someone|agent|team|staff|executive)|speak (?:to|with) (?:a |an |the )?(?:person|human|someone|agent|team|staff|executive)"
@@ -43,6 +56,7 @@ _WARM = re.compile(
 _WARM_DEVANAGARI = ("आना है", "मिलना है", "शुरू करना", "बुक करना", "एडमिशन", "जॉइन करना", "डेमो चाहिए")
 
 LABELS = {
+    "distress": "the customer wrote words showing distress or self-harm: please respond with care right away",
     "person_asked": "the customer asked for a person",
     "complaint": "the customer wrote a complaint or an angry message",
     "warm_lead": "the customer shared a mobile number or wants to go ahead: a warm lead",
@@ -65,6 +79,8 @@ def decide(text, history, on, attachments=()):
     lowered = str(text or "").lower()
     if not lowered.strip():
         return "customer_media" if attachments and "customer_media" in on else None
+    if "distress" in on and _has(lowered, _DISTRESS, _DISTRESS_DEVANAGARI):
+        return "distress"
     if "person_asked" in on and _has(lowered, _PERSON, _PERSON_DEVANAGARI):
         return "person_asked"
     if "complaint" in on and _has(lowered, _COMPLAINT, _COMPLAINT_DEVANAGARI):

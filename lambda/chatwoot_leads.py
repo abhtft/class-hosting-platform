@@ -139,6 +139,9 @@ def classify_message(text, handover_reason=None, topic=None, route=None):
     reason = _norm(handover_reason)
     resolved_topic = infer_topic(low, topic)
 
+    if reason == "distress":
+        return {"label": "human_request", "topic": resolved_topic, "rule": "distress_handover", "is_lead_signal": False}
+
     if reason == "person_asked" or _has_any(low, _HUMAN_PHRASES):
         return {"label": "human_request", "topic": resolved_topic, "rule": "human_phrase", "is_lead_signal": False}
 
