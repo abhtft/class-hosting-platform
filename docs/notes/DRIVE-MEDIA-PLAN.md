@@ -1,6 +1,6 @@
 # Drive media: full plan (phases, done checks, decision needed)
 
-Status: 2026-12-06. Owner chose option A (media library), photos only. P1 to P3 are built on `feat/drive-media` and tested with fakes. P4 (Studio) is blocked; P5 (deploy, live test) waits for the owner's yes. Testing steps: `docs/notes/DRIVE-MEDIA-TESTING-GUIDE.md`. Builds on the spike in `docs/notes/DRIVE-MEDIA-SPIKE.md` (fetch, folder boundary, photos only: done on `feat/drive-media`).
+Status: 2026-12-06. Owner chose option A (media library), photos only. P1 to P3 are built on `feat/drive-media` (platform) and tested with fakes, including the owner's test of a photo tool. P4 (Studio screens) is built on `feat/drive-media` (Studio) and builds with `npm run build`; not merged or published. P5 (deploy, live test) waits for the owner's yes. Testing steps: `docs/notes/DRIVE-MEDIA-TESTING-GUIDE.md`. Builds on the spike in `docs/notes/DRIVE-MEDIA-SPIKE.md` (fetch, folder boundary, photos only: done on `feat/drive-media`).
 Read with: `docs/notes/TOOL-INTEGRATION-LEARNING.md` section 10 (Drive folder steps) and section 11 (Google connection).
 
 ## 1. What the owner gets when all phases are done
@@ -28,9 +28,9 @@ Read with: `docs/notes/TOOL-INTEGRATION-LEARNING.md` section 10 (Drive folder st
 - The catalog-level `use_when` tells the model when to send. Outcomes use the existing `attached | link | failed | unknown` results.
 - **Done when:** tests with fake Drive and fake Chatwoot cover: attached photo; file outside the folder not sent; file not in catalog not sent; too big not sent (text answer still sent); a second send in the same conversation is not repeated (existing "already sent" rule).
 
-### P4. Studio screens (Studio repo; BLOCKED)
-- Connection type `drive_folder` and tool type `drive_media` in `frontend/src/ToolsPage.tsx` and the backend type lists.
-- **Blocked:** `D:\Github_Codes\Test\studio\frontend\src\ToolsPage.tsx` has uncommitted changes from another session. Per the board rules this session does not edit it. It starts when that work is committed, or when the owner says so.
+### P4. Studio screens (Studio repo; built on `feat/drive-media` in its own worktree)
+- Connection type `drive_folder` and tool type `drive_media` in `frontend/src/ToolsPage.tsx`. Built in the Studio worktree, not in the Studio main folder (which holds another session's uncommitted `ToolsPage.tsx` changes; not touched).
+- The Studio local stand-in for the admin API (`backend/admin_client.py`) knows sheet connections only. It is for local development; the live platform is the one to test against.
 
 ### P5. Owner testing guide and deploy
 - `docs/notes/DRIVE-MEDIA-TESTING-GUIDE.md` with step-by-step owner tests (see section 4).

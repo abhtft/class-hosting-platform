@@ -1,6 +1,6 @@
 # Drive photos for the agent: owner testing guide
 
-Status: 2026-12-06. Branch `feat/drive-media`. **Not deployed.** Studio screens are not built yet (phase P4 is blocked, see `docs/notes/DRIVE-MEDIA-PLAN.md`), so the steps below use the admin API. Each step says what to expect. When Studio has the screens, the same steps are done there.
+Status: 2026-12-06. Platform branch `feat/drive-media`; Studio branch `feat/drive-media` (screens for the folder, the photo tool and the test). **Neither is merged, pushed or deployed.** The steps in **In Studio** are the ones to use. The admin API steps are the same work for someone without Studio, and are kept for checking.
 
 Nothing here sends a file to a customer until the platform is deployed and the agent is live. Test on your test business first.
 
@@ -61,8 +61,30 @@ Wrong code: `code_mismatch`, and the owner may try again (5 wrong tries use the 
    ```
    `max_rows` is 1 to 20: the most photos offered to the agent per message.
    A wrong type is refused: a sheet tool cannot point to a folder, and a photo tool needs a folder connection and a sheet catalog.
-4. Test the tool, then publish it live the same way as the other library tools: `POST /admin/tools/photo_list/test`, then `POST /admin/tools/photo_list/live` with `{"revision": 1}`.
+4. Test the tool, then publish it live the same way as the other library tools: `POST /admin/tools/photo_list/test` with `{"revision": 1}` (no `query`: a photo list has none), then `POST /admin/tools/photo_list/live` with `{"revision": 1}`. The test passes only when at least one of the first 3 catalog photos is ready to send; it downloads nothing.
 5. Attach `photo_list` to the agent (`tool_refs`).
+
+## In Studio
+
+Do these after the platform and Studio are published (owner's yes). Tools page first, then the agent.
+
+1. **Photo folder.** Tools → Connections → *What is it*: **Google Drive folder (photos)**. Paste the folder link and press *Link photo folder*. Share the folder as **Viewer** with the address shown, put the code in the folder's **description** (in Drive: open the folder's details), then *Confirm code*. Expect: "Photo folder verified and ready." and the connection shows **Verified**.
+2. **Catalog sheet.** Connections → *Google Sheet*: link the catalog sheet and verify it the usual way (share as Viewer, code in cell A1 of `Studio check`). Expect: **Verified**.
+3. **The tool.** Tools → New tool → *Photo list* (quick starter). Choose the photo folder and the catalog sheet, type the tab and cells (for example `Media!A1:D50`; row 1 holds the column names), write when to send (10 to 300 characters), and the most photos per message (1 to 20). The tool id fills in as `photo_list`. Press *Save tool (r1)*. Expect: the tool page opens on r1.
+4. **Check photos.** On the tool page, Settings & Test → *Check photos* (no search value). Expect a table, one row per catalog photo (the first 3), with the result:
+
+   | Result shown | Meaning |
+   |---|---|
+   | Ready to send | In the folder, a photo, under 10 MB, listed in the catalog |
+   | Not found in the folder (not shared, or removed) | The file id is wrong, the file was removed, or it is not shared with the service account |
+   | Not in the photo folder | The file exists but is in another folder |
+   | Not a photo (videos are not sent) | A video or another type |
+   | Larger than the size limit | Over 10 MB |
+
+   At least one *Ready to send* → *Make r1 live* becomes active. Press it. Expect: "Revision r1 is now live for all attached agents."
+5. **Attach.** Open the agent, Build → Tools, attach *Photo list*, and save the agent. Then run the test cases below in Try, and on WhatsApp.
+
+Nothing in Check photos is sent to a customer.
 
 ## Test cases
 
@@ -89,6 +111,7 @@ For each case also check: the customer always gets the text answer; no file ID o
 ## Known limits (v1)
 
 - Photos only (JPEG, PNG, WebP, GIF). Videos are refused until a timing test is done.
+- The catalog range is typed in Studio (no tab picker yet); row 1 must hold the column names.
 - 10 MB per photo (`drive.maxMediaMB`).
 - The photo is a second chat message after the text, not one message with the text.
 - Orchestrator agents (with departments) do not offer Drive photos yet.
