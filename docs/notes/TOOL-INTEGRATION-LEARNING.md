@@ -79,3 +79,29 @@ Agent actions: `search_books`, `calculate`, the attached live tools, and the leg
 8. **Deploy checklist.** Clean worktree at a committed HEAD; Checkov and cfn-lint; read the change set before executing; `UsePreviousValue` for every parameter; check the DEPLOY marker on the board; push first; write the DEPLOY-LOG entry; compare failing case sets, not only counts.
 9. **One task, one worktree, one board row.** Merge with `--no-ff`. Clean up only on the owner's yes.
 10. **Verify pasted claims** against code or the live stack before acting on them.
+
+## 9. The ownership layer (code-in-cell): keep it, and why
+
+- The platform's Google service account can read every sheet shared with it. Without a proof, a business could paste another business's sheet link and the platform would read it.
+- The code-in-cell step means the person who links a sheet must be able to **edit** it. Knowing the link is not enough.
+- The risk is **between platform businesses**, not between people inside one Google account. So "only we can edit the Google side" does not remove the need. If only one business uses the platform, the risk is close to zero, but the layer is cheap, already built and tested. Keep it.
+- For Drive the layer matters more, because a shared folder holds many files and subfolders.
+
+## 10. Next integration: Google Drive folder (steps the owner does)
+
+These steps are done in Google Cloud and Drive. No code change is needed for them.
+
+1. **Confirm the project.** Open the Google Cloud project that holds the Sheets service account. Auth uses Workload Identity Federation, so `GOOGLE_SA_EMAIL` is the service account. Note its email.
+2. **Enable the Drive API** in that project (APIs & Services → Library → Google Drive API → Enable). Keep the Sheets API enabled.
+3. **Choose the scope (least privilege).** For file names, dates and folder structure, `drive.metadata.readonly` is enough. Reading file content later needs `drive.readonly`. Start with metadata.
+4. **Share one folder** with the service account email as **Viewer**. Do not share My Drive. Sharing a folder also shares its subfolders, so pick the folder carefully and keep sensitive files out of it.
+5. **Get the folder ID** from the URL `drive.google.com/drive/folders/<ID>`.
+6. **Business side:** the business shares the folder with the service account and writes the one-time code in the folder's description (the platform builds this step).
+
+Planned code (after the owner's go-ahead, on a branch):
+- Connection type `drive_folder`: folder ID plus ownership proof in the folder description (readable with the metadata scope).
+- Server-side boundary check: every file's parents are walked up to the folder ID. The client's file ID is never trusted.
+- Tool type `drive_lookup`: search by file name; answer only name and modified date; no file content in v1.
+- Same guards as Sheets: daily cap, cache, `max_rows`, handover on error, column allowlist, no file names or IDs in logs.
+- Tests: fake Drive transport; a file outside the folder is refused; a link without the code is refused; tenant isolation holds.
+- Studio: a field to paste the folder link.
