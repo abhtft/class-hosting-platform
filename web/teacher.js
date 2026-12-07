@@ -1,5 +1,5 @@
 import { capsText, classUsage } from './usage.js';
-import { api, ApiError, ask, copyText, date, duration, expiryBar, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
+import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
 import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
@@ -16,6 +16,7 @@ let tokens = [];
 let requests = [];
 let limitRequests = []; // students' requests to change a setting (student_limits.py), listed in the requests tab too
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
+let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 let query = '';
@@ -52,10 +53,23 @@ async function loadOverview() {
   }
 }
 
+async function loadFeedback() {
+  try {
+    feedbackData = await call('/api/admin/feedback');
+  } catch (e) {
+    $('error').textContent = e.message;
+  }
+}
+
 async function load() {
   $('error').textContent = '';
   try {
-    [{ tokens }, { requests, limit_requests: limitRequests }] = await Promise.all([call('/api/admin/tokens'), call('/api/admin/requests'), googleTab.count()]);
+    [{ tokens }, { requests, limit_requests: limitRequests }] = await Promise.all([
+      call('/api/admin/tokens'),
+      call('/api/admin/requests'),
+      googleTab.count(),
+      call('/api/admin/feedback').then((f) => { feedbackData = f; }).catch(() => {}),
+    ]);
     if (tab === 'storage' || (openId && tokens.find((t) => t.id === openId)?.storage?.enabled)) await loadOverview();
   } catch (e) {
     $('error').textContent = e.message;
@@ -97,9 +111,12 @@ function render() {
   const pending = requests.length + limitRequests.length;
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
+  const openFeedback = feedbackData?.open || 0;
+  $('feedback-badge').textContent = openFeedback;
+  $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'preview', 'requests', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['students', 'preview', 'requests', 'feedback', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -112,6 +129,8 @@ function render() {
   } else if (tab === 'requests') {
     const waiting = [...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
+  } else if (tab === 'feedback') {
+    rows = feedbackTab();
   } else if (tab === 'usage') {
     rows = usageTab();
   } else if (tab === 'library') {
@@ -190,6 +209,63 @@ function requestRow(t) {
 }
 
 const expiryText = (t) => (t.status === 'active' ? `Expires in ${duration(t.expires_at - now())}` : `Expired ${duration(now() - t.expires_at)} ago`);
+
+// ---------- the feedback tab: portal messages and app feedback from storage ----------
+async function markFeedbackDone(id) {
+  try {
+    await call(`/api/admin/feedback/${id}/done`, { method: 'POST', body: {} });
+    toast('Marked done');
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function feedbackTab() {
+  if (!feedbackData) return [h('div', { class: 'empty' }, 'Loading feedback…')];
+  const portalItems = feedbackData.portal || [];
+  const apps = feedbackData.apps || [];
+  const appTotal = apps.reduce((sum, a) => sum + (a.count || 0), 0);
+  const head = h('div', { class: 'tiles inner' },
+    tile('Portal messages', feedbackData.open || 0, `${portalItems.length} total`),
+    tile('Apps with feedback', apps.length, `${appTotal} message${appTotal === 1 ? '' : 's'} from storage`));
+  const out = [head];
+  out.push(h('h3', { class: 'section-title', style: 'padding:12px 16px 4px;margin:0' }, 'Portal feedback'));
+  if (!portalItems.length) {
+    out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
+  } else {
+    for (const item of portalItems) {
+      const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
+      const meta = `${item.kind === 'student' ? `${item.slug} · ` : ''}${item.page} page · ${date(item.created_at)}`;
+      out.push(h('div', { class: 'feedback-item' },
+        h('div', { class: 'student-main' },
+          h('div', {}, h('span', { class: 'title' }, who), ' ', item.done ? h('span', { class: 'pill offline' }, 'Done') : h('span', { class: 'pill warn' }, 'Open')),
+          h('div', { class: 'small muted' }, meta),
+          h('p', { class: 'feedback-msg' }, item.message)),
+        item.done ? h('span') : h('button', { class: 'small primary', onclick: () => markFeedbackDone(item.id) }, 'Mark done')));
+    }
+  }
+  out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
+  out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));
+  if (!apps.length) {
+    out.push(h('div', { class: 'empty' }, 'No app feedback recorded yet (requires Class storage on for that app).'));
+  } else {
+    for (const app of apps) {
+      out.push(h('section', { class: 'feature on', style: 'margin:0 16px 12px' },
+        h('div', { class: 'feature-head' },
+          h('div', {},
+            h('h3', {}, app.student_name || app.slug),
+            h('div', { class: 'small muted' }, `${app.slug} · ${app.count} message${app.count === 1 ? '' : 's'}`)),
+          h('button', { class: 'small', onclick: () => openDrawer(app.token_id) }, 'Open project')),
+        h('div', { class: 'feature-body' },
+          app.messages.map((m) => h('div', { style: 'border-top:1px solid var(--line);padding-top:8px' },
+            h('div', { class: 'small muted' }, `${m.created_at ? date(m.created_at) : 'Unknown time'}${m.visitor ? ` · visitor ${m.visitor}` : ''}`),
+            h('p', { class: 'feedback-msg' }, m.message))))));
+    }
+  }
+  return out;
+}
 
 // ---------- the usage tab: what the class is using and the most it could cost, from the list already loaded ----------
 function usageTab() {
@@ -1223,9 +1299,10 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = []; overview = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
+$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
+if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({ page: 'teacher' }));
 $('search').addEventListener('input', (e) => { query = e.target.value; render(); });
 $('filter').replaceChildren(...FILTERS.map(([v, l]) => h('option', { value: v }, l)));
 $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l)));
@@ -1234,6 +1311,7 @@ $('sort').addEventListener('change', (e) => { sortBy = e.target.value; render();
 $('tab-students').onclick = () => { tab = 'students'; render(); };
 $('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
+$('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };
 $('tab-storage').onclick = async () => { tab = 'storage'; render(); await loadOverview(); render(); };
 $('tab-library').onclick = async () => { tab = 'library'; render(); await loadLibrary(); render(); };

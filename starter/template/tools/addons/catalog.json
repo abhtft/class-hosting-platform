@@ -633,6 +633,127 @@
           ]
         }
       ]
+    },
+    {
+      "id": "docs-and-feedback",
+      "kind": "app",
+      "title": "Help page and feedback button",
+      "description": "Adds HelpPage, FeedbackButton, the /app-feedback backend route, and sets helpAndFeedback in platform.json for an older project.",
+      "license": "MIT",
+      "source": "written for this platform (docs/notes/DOCS-AND-FEEDBACK-PLAN.md)",
+      "marker": "helpAndFeedback",
+      "howto": "Adds the Help page (frontend/src/HelpPage.tsx), the Feedback button (frontend/src/FeedbackButton.tsx), the POST /app-feedback route in your backend (writing to class_storage collection feedback), and enables the helpAndFeedback check in platform.json. Fill in HelpPage.tsx with plain words for your app (what it does, how to use it, what is stored and who can delete it, who to ask) and set contactEmail from SPEC.md so visitors have a mailto fallback when storage is off. Always keep HelpPage and FeedbackButton reachable from App.tsx and never store visitor tracking.",
+      "after": "Fill in frontend/src/HelpPage.tsx (and contactEmail from SPEC.md), then run npm run check and npm run deploy.",
+      "needsAnyOf": [
+        "backend/app.py",
+        "backend/index.mjs"
+      ],
+      "files": [
+        {
+          "from": "files/feedback/HelpPage.tsx",
+          "to": "frontend/src/HelpPage.tsx",
+          "sha256": "af22dd1da4290c643cc79238a80e3d6f0dd0afa3353e36e41979a4980ca2f292",
+          "bytes": 1900
+        },
+        {
+          "from": "files/feedback/FeedbackButton.tsx",
+          "to": "frontend/src/FeedbackButton.tsx",
+          "sha256": "4e68500b85402e95fbfd3d2ce34ec12c0738a3b9f5a863041b792083bd56ef1b",
+          "bytes": 4000
+        }
+      ],
+      "edits": [
+        {
+          "file": "backend/app.py",
+          "needs": "backend/class_storage.py",
+          "unless": "/app-feedback",
+          "find": "^def handler\\(event, context\\):\\s*$",
+          "where": "before",
+          "lines": [
+            "import class_storage as _fb_storage",
+            "import time as _fb_time",
+            "",
+            ""
+          ]
+        },
+        {
+          "file": "backend/app.py",
+          "needs": "backend/class_storage.py",
+          "unless": "/app-feedback",
+          "find": "^\\s*path = event\\[\"rawPath\"\\]\\s*$",
+          "where": "after",
+          "lines": [
+            "",
+            "if method == \"POST\" and path == \"/app-feedback\":",
+            "    try:",
+            "        _fb_body = json.loads(event.get(\"body\") or \"{}\")",
+            "    except ValueError:",
+            "        _fb_body = {}",
+            "    _fb_msg = _fb_body.get(\"message\", \"\").strip() if isinstance(_fb_body, dict) and isinstance(_fb_body.get(\"message\"), str) else \"\"",
+            "    if not _fb_msg or len(_fb_msg) > 1000:",
+            "        return respond(400, {\"error\": \"bad_request\", \"message\": \"Send a message of 1 to 1000 characters.\"})",
+            "    try:",
+            "        _fb_storage.put(\"feedback\", f\"{int(_fb_time.time() * 1000):013d}\", {\"message\": _fb_msg, \"created_at\": int(_fb_time.time())})",
+            "        return respond(201, {\"ok\": True})",
+            "    except _fb_storage.StorageError as _fb_err:",
+            "        return respond(403 if _fb_err.kind == \"not_enabled\" else 503, {\"error\": _fb_err.kind, \"message\": str(_fb_err)})"
+          ]
+        },
+        {
+          "file": "backend/index.mjs",
+          "needs": "backend/class_storage.mjs",
+          "unless": "/app-feedback",
+          "find": "^export const handler = async \\(event\\) => \\{\\s*$",
+          "where": "before",
+          "lines": [
+            "import * as _fbStorage from './class_storage.mjs';",
+            "",
+            ""
+          ]
+        },
+        {
+          "file": "backend/index.mjs",
+          "needs": "backend/class_storage.mjs",
+          "unless": "/app-feedback",
+          "find": "^\\s*const path = event\\.rawPath;\\s*$",
+          "where": "after",
+          "lines": [
+            "",
+            "if (method === 'POST' && path === '/app-feedback') {",
+            "  let _fbBody = {};",
+            "  try { _fbBody = JSON.parse(event.body || '{}'); } catch { _fbBody = {}; }",
+            "  const _fbMsg = _fbBody && typeof _fbBody.message === 'string' ? _fbBody.message.trim() : '';",
+            "  if (!_fbMsg || _fbMsg.length > 1000) return json(400, { error: 'bad_request', message: 'Send a message of 1 to 1000 characters.' });",
+            "  try {",
+            "    await _fbStorage.put('feedback', String(Date.now()).padStart(13, '0'), { message: _fbMsg, created_at: Math.floor(Date.now() / 1000) });",
+            "    return json(201, { ok: true });",
+            "  } catch (_fbErr) {",
+            "    if (_fbErr instanceof _fbStorage.StorageError) return json(_fbErr.kind === 'not_enabled' ? 403 : 503, { error: _fbErr.kind, message: _fbErr.message });",
+            "    throw _fbErr;",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "file": "frontend/src/App.tsx",
+          "unless": "FeedbackButton",
+          "find": "^import .*from '\\./api'\\s*;?\\s*$",
+          "where": "after",
+          "lines": [
+            "import FeedbackButton from './FeedbackButton'",
+            "import HelpPage from './HelpPage'"
+          ]
+        },
+        {
+          "file": "frontend/src/App.tsx",
+          "unless": "<FeedbackButton",
+          "find": "^\\s*<h1>.*</h1>\\s*$",
+          "where": "after",
+          "lines": [
+            "<div className=\"row\"><FeedbackButton /><details><summary>Help</summary><HelpPage /></details></div>"
+          ]
+        }
+      ]
     }
   ]
 }

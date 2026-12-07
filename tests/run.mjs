@@ -325,6 +325,16 @@ await step('Student view: the teacher opens a project’s student page in a new 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('portal help and feedback UI: Help page, Feedback button on all portal pages, and Teacher Feedback tab (no innerHTML, responsive)', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_help.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('portal and app feedback backend: validation, 50-item cap, rate limit, teacher inbox, mark done, read-only app feedback, no text in logs', () => {
+  const r = spawnSync(python, [join(here, 'test_feedback.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run login -- --google: the computer makes its own token and sends only a hash, shows a code, waits for the student, saves the token in .env.local and never prints it; a refusal saves nothing', () => {
   const r = spawnSync('node', [join(here, 'test_pair_cli.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

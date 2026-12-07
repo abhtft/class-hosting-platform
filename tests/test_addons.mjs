@@ -557,5 +557,39 @@ function fakeNpm(root, { extra = {}, topVersion, onlyTop = false, fail = false }
   say('the sign-in add-on: an old Python or Node app gets the starter\'s sign-in in short edits and really signs a visitor in; Windows line endings are kept and removal restores the exact bytes; an app made from the starter is recognised; an old kit, a missing or doubled place, no backend, or a different file of the same name is refused with nothing written and the manual steps shown; edited and lost lines are reported; the edit rules refuse other files, bad patterns, links and too many edits');
 }
 
+// ---------- the docs-and-feedback add-on: adds HelpPage, FeedbackButton, /app-feedback route, and helpAndFeedback marker ----------
+{
+  const hf = catalog.addons.find((e) => e.id === 'docs-and-feedback');
+  assert.equal(hf.kind, 'app');
+  assert.equal(hf.marker, 'helpAndFeedback');
+  for (const f of hf.files) {
+    assert.ok(readFileSync(join(repo, 'starter', 'template', f.to)).equals(readFileSync(join(catalogDir, f.from))), `${f.to} is the starter's file`);
+  }
+  const OLD_PY = 'import json\nimport time\nfrom urllib.parse import parse_qs\n\n\ndef respond(status, data):\n    return {"statusCode": status, "headers": {"content-type": "application/json"}, "body": json.dumps(data)}\n\n\ndef handler(event, context):\n    method = event["requestContext"]["http"]["method"]\n    path = event["rawPath"]\n\n    if method == "GET" and path == "/health":\n        return respond(200, {"ok": True})\n\n    return respond(404, {"error": "not_found"})\n';
+  const OLD_TSX = "import { useState } from 'react'\nimport { api, ApiError } from './api'\n\nexport default function App() {\n  const [x, setX] = useState('')\n  return (\n    <main>\n      <h1>My class project</h1>\n      <p>hello</p>\n    </main>\n  )\n}\n";
+  const root = makeProject('hf-py');
+  mkdirSync(join(root, 'backend'), { recursive: true });
+  mkdirSync(join(root, 'frontend', 'src'), { recursive: true });
+  writeFileSync(join(root, 'backend', 'app.py'), OLD_PY);
+  writeFileSync(join(root, 'backend', 'class_storage.py'), readFileSync(join(repo, 'student', 'class_storage.py')));
+  writeFileSync(join(root, 'frontend', 'src', 'App.tsx'), OLD_TSX);
+
+  const added = addons.add(root, 'docs-and-feedback');
+  assert.equal(added.ok, true, added.message);
+  assert.equal(readJson(root, 'platform.json').helpAndFeedback, true, 'sets helpAndFeedback marker in platform.json');
+  assert.ok(existsSync(join(root, 'frontend', 'src', 'HelpPage.tsx')) && existsSync(join(root, 'frontend', 'src', 'FeedbackButton.tsx')));
+  assert.match(readFileSync(join(root, 'backend', 'app.py'), 'utf8'), /\/app-feedback/);
+  assert.equal(addons.verify(root).ok, true, addons.verify(root).lines.join('\n'));
+
+  // removal restores files and removes the marker it added
+  const removed = addons.remove(root, 'docs-and-feedback');
+  assert.equal(removed.ok, true, removed.message);
+  assert.equal(readJson(root, 'platform.json').helpAndFeedback, undefined, 'removes marker when removed');
+  assert.equal(readFileSync(join(root, 'backend', 'app.py'), 'utf8'), OLD_PY);
+  assert.equal(readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8'), OLD_TSX);
+  assert.ok(!existsSync(join(root, 'frontend', 'src', 'HelpPage.tsx')) && !existsSync(join(root, 'frontend', 'src', 'FeedbackButton.tsx')));
+  say('the docs-and-feedback add-on: adds HelpPage, FeedbackButton, /app-feedback, and helpAndFeedback marker; remove restores everything');
+}
+
 rmSync(work, { recursive: true, force: true });
 console.log('add-ons: all checks passed');

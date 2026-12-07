@@ -2,7 +2,7 @@
 // The page never sees a Google or Cognito token: it sends the student to the pool's sign-in page with a PKCE challenge, comes back with a
 // one-time code, and gives the code and the PKCE verifier to the platform, which checks everything and answers with its own session.
 // Everything a person typed (names, notes) is shown as text, never as HTML.
-import { api, ApiError, ask, date, expiryBar, fill, h, session, statusPill, toast } from './common.js';
+import { api, ApiError, ask, date, expiryBar, feedbackButton, fill, h, session, statusPill, toast } from './common.js';
 import { studentCards } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -240,7 +240,7 @@ export async function initGoogle(tokenSignedIn) {
       $('login').style.display = 'none';
       account.classList.remove('hidden');
       const signOut = () => { session('user', null); location.reload(); };
-      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show)));
+      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show)));
     };
     try {
       await show();

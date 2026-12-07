@@ -19,6 +19,7 @@ from urllib.parse import parse_qs
 
 import class_auth  # the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import class_storage as storage  # the platform's helper for saving data (needs the teacher to switch class storage on)
+import feedback  # the app's feedback button route (POST /app-feedback)
 import study  # EXAMPLE routes for the AI patterns (answer from books, feedback, an agent): read them, copy what you need, delete what you do not (see PATTERNS.md)
 from class_ai import AiError, ask  # the platform's helper for the class AI: two lines are all you need
 
@@ -98,6 +99,10 @@ def handler(event, context):
             return respond(201, note)
         except storage.StorageError as error:  # not switched on, full, allowance used... a friendly message and a kind
             return respond(503, {"error": error.kind, "message": str(error)})
+
+    fb = feedback.route(method, path, event, read_json(event))  # app-wide feedback button: POST /app-feedback
+    if fb:
+        return respond(*fb)
 
     routed = study.route(method, path, read_json(event))  # the example AI-pattern routes: /study, /feedback, /agent, /agent/approve
     if routed:

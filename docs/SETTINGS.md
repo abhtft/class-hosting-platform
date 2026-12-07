@@ -569,3 +569,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `tool_library.MAX_COL_CHARS` | The longest header column name on a sheet_lookup revision (60 characters): an input shape bound. |
 | `chatwoot_leads.STATUS_RANK` | Ordinal ranking (new < warm < hot) used only so lead statuses never downgrade automatically. |
 | `chatwoot_leads.MAX_LEAD_TAGS` | The most intent labels and topic tags kept on one lead record (10): bounds item size. |
+| `feedback.MAX_MESSAGE_CHARS` | Feedback message length cap (1000 characters) agreed in DOCS-AND-FEEDBACK-PLAN.md D2. |
+| `feedback.MAX_TOKEN_ITEMS` | Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small. |
+| `feedback.MAX_PORTAL_ITEMS` | Cap on non-token portal feedback items (newest 100) in TokensTable. |
+| `feedback.RATE_LIMIT_PER_HOUR` | Abuse brake for non-teacher portal feedback submissions per IP per hour (20). |

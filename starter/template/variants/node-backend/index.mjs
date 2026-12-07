@@ -15,6 +15,7 @@
 import { AiError, ask } from './class_ai.mjs'; // the platform's helper for the class AI: two lines are all you need
 import * as storage from './class_storage.mjs'; // the platform's helper for saving data (needs the teacher to switch class storage on)
 import * as classAuth from './class_auth.mjs'; // the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
+import * as feedback from './feedback.mjs'; // the app's feedback button route (POST /app-feedback)
 import * as study from './study.mjs'; // EXAMPLE routes for the AI patterns (answer from books, feedback, an agent): read them, copy what you need, delete what you do not (see PATTERNS.md)
 
 const json = (statusCode, data) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
@@ -91,6 +92,9 @@ export const handler = async (event) => {
       throw error;
     }
   }
+
+  const fb = await feedback.route(method, path, event, readJson(event)); // app-wide feedback button: POST /app-feedback
+  if (fb) return json(...fb);
 
   const routed = await study.route(method, path, readJson(event)); // the example AI-pattern routes: /study, /feedback, /agent, /agent/approve
   if (routed) return json(...routed);

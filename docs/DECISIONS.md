@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-07: Built-in Help page and Feedback button on portals and generated student apps
+
+- **What.** Added `web/help.html` (`web/help.js`), `feedbackButton()` in `web/common.js`, `lambda/feedback.py` (`POST /api/feedback`, `POST /api/student/feedback`, `GET /api/admin/feedback`, `POST /api/admin/feedback/{id}/done`), a **Feedback** tab in `web/teacher.html` / `teacher.js` (showing portal feedback and read-only app feedback via `storage.read_feedback_collection`), and in the student kit (`2.17.0`): `frontend/src/HelpPage.tsx` (with `contactEmail`), `frontend/src/FeedbackButton.tsx`, `backend/feedback.py` & `variants/node-backend/feedback.mjs` (`POST /app-feedback`), rules in `starter/rules/AGENTS.md`, marker-gated error check (`helpAndFeedback: true` in `platform.json`) in `tools/check.mjs`, and the `docs-and-feedback` add-on (`tools/addons/catalog.json`). Plan: `docs/notes/DOCS-AND-FEEDBACK-PLAN.md`.
+- **Why (D1–D5).** Studio is out of scope (D1). Student app feedback uses `class_storage` collection `feedback` (up to 1000 chars, no visitor identity unless `class_auth` is on) on `/app-feedback` (keeping `study.py`'s `/feedback` thumbs separate) and falls back to `mailto:` via `contactEmail` when storage is off (D2). Missing Help or Feedback blocks `npm run check` as an error on new `helpAndFeedback: true` projects without breaking pre-2.17.0 apps (D3). Built-in text is English (D4), and the teacher sees portal + storage-enabled app feedback in the **Feedback** tab (D5).
+- **Cost & limits.** Zero new AWS resources (`TokensTable` holds `fb#` items and token-item `feedback` lists capped at 50; `DeployFunction` already holds `dynamodb:Query` on `StudentDataTable` for `#feedback` read-only queries). Portal non-teacher submissions are rate-limited to 20/hour per IP; app submissions when signed in are limited to 5 per 10 minutes per visitor id. Logs never record message text.
+
 ## 2026-12-06: Studio and platform no longer require a Chatwoot account number
 
 - **What.** `clean_agent()` no longer requires `account_id` on create (departments and regular agents), `check_mapping()` no longer checks `agent["account_id"]`, `chatwoot_connection.status()` only requires `bot_secret` and `api_token`, and `chatwoot_api.prepare()` no longer requires `credentials["account_id"]` or rejects `account_mismatch`. `account_id` remains accepted as an optional field in the API and `chatwoot_ctl.py` for backwards compatibility (`account_id: null` clears it).

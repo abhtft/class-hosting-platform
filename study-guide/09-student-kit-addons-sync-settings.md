@@ -116,6 +116,14 @@ The registry stores human units (KB, hours); each consumer converts to the unit 
 **Q330 [D] What is "kept in code on purpose"?**
 A section of SETTINGS listing values that should NOT be teacher-tunable (security-critical constants, formats). Not everything should be configurable.
 
+## G. Built-in Help and Feedback (kit 2.17.0+)
+
+**Q331 [I] How do generated student apps handle Help and Feedback without tracking visitors?**
+Every new app includes `frontend/src/HelpPage.tsx` (explaining what the app does, how to use it, what is stored, and `contactEmail` for who to ask) and `frontend/src/FeedbackButton.tsx`, which sends messages (1–1,000 characters) to `POST /api/app-feedback` (`backend/feedback.py` or `feedback.mjs`). Messages go into `class_storage` collection `feedback` with no visitor identity unless `class_auth` sign-in is on (and then only the visitor id). If Class storage is off (`not_enabled`), the button shows a plain notice and a `mailto:` fallback.
+
+**Q332 [I] Why is the `HelpPage`/`FeedbackButton` check gated by `"helpAndFeedback": true` in `platform.json`?**
+So `npm run check` blocks missing Help or Feedback as an error on every project generated from kit 2.17.0+, while older projects created before 2.17.0 are not broken on deploy and can opt in anytime using `npm run addons -- add docs-and-feedback`.
+
 ## Study materials for this chapter
 
 - **web.dev PWA course**: <https://web.dev/learn/pwa>

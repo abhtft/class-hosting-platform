@@ -220,6 +220,10 @@ class MemoryData:
         keys = sorted(k for (p, k) in self.rows if p == part and (after is None or k > after))
         return [dict(self.rows[(part, k)], id=k) for k in keys[:limit]]
 
+    def query_desc(self, part, limit):
+        keys = sorted((k for (p, k) in self.rows if p == part), reverse=True)
+        return [dict(self.rows[(part, k)], id=k) for k in keys[:limit]]
+
 
 class DynamoData:
     def __init__(self, table_name):
@@ -255,6 +259,10 @@ class DynamoData:
         if after is not None:
             args["ExclusiveStartKey"] = {"s": part, "id": after}
         return self.table.query(**args).get("Items", [])
+
+    def query_desc(self, part, limit):
+        from boto3.dynamodb.conditions import Key
+        return self.table.query(KeyConditionExpression=Key("s").eq(part), ScanIndexForward=False, Limit=limit).get("Items", [])
 
 
 _data = []
@@ -510,3 +518,34 @@ def clear(item, scope, now):
             s3.delete_object(Bucket=os.environ["BUCKET"], Key=_folder(item) + f["name"])
             done["files"] += 1
     return done
+
+
+def read_feedback_collection(slug, limit=10):
+    """Read-only view of one student app's `feedback` collection (never any other collection).
+    Skips class_quality thumbs records ({item, rating}) and returns {count, messages} newest first."""
+    if not available():
+        return {"count": 0, "messages": []}
+    rows = data().query_desc(f"{slug}#feedback", 100)
+    messages = []
+    count = 0
+    for row in rows:
+        try:
+            val = json.loads(row["v"]) if isinstance(row.get("v"), str) else row.get("v")
+        except ValueError:
+            continue
+        if not isinstance(val, dict):
+            continue
+        if "rating" in val and "item" in val and "message" not in val:
+            continue
+        text = str(val.get("message") or "").strip()
+        if not text:
+            continue
+        count += 1
+        if len(messages) < limit:
+            messages.append({
+                "id": str(row.get("id") or ""),
+                "message": text[:1000],
+                "created_at": int(val.get("created_at") or row.get("u") or 0),
+                "visitor": str(val.get("visitor") or "")[:64],
+            })
+    return {"count": count, "messages": messages}

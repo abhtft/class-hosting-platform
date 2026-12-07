@@ -140,6 +140,7 @@ export function validateCatalog(catalog, read) {
         }
       }
       if (entry.needsAnyOf !== undefined && (!Array.isArray(entry.needsAnyOf) || entry.needsAnyOf.some((x) => !/^(backend|frontend)\/[A-Za-z0-9_.-]+$/.test(x)))) add(id, 'needsAnyOf must list project files.');
+      if (entry.marker !== undefined && (typeof entry.marker !== 'string' || !/^[A-Za-z][A-Za-z0-9]{1,39}$/.test(entry.marker))) add(id, 'marker must be a short alphanumeric name.');
       const howto = String(entry.howto || '');
       if (howto.length < 40 || howto.length > 1800) add(id, 'howto (40 to 1800 characters) is needed: it tells the AI what the add-on does and what to change.');
       for (const [pattern, what] of BANNED) if (pattern.test(howto)) add(id, `howto contains ${what}, which add-on text may not contain.`);
@@ -220,8 +221,9 @@ function insertLines(html, marker, lines) {
 /** Where an edit goes in the project: the add-on names starter paths (frontend/..., backend/...); a project may have renamed those two folders. */
 const projectPath = (root, rel) => rel.replace(/^(frontend|backend)\//, (_, folder) => `${platformFolder(root, folder, folder)}/`);
 
-/** Insert an edit's lines before or after the ONE line that matches its pattern, indented like that line. A page that already has the first line is left alone. */
+/** Insert an edit's lines before or after the ONE line that matches its pattern, indented like that line. A page that already has the first line (or `unless` pattern) is left alone. */
 function applyEdit(text, edit) {
+  if (edit.unless && new RegExp(edit.unless).test(text)) return { text, block: null };
   const lines = text.split('\n');
   const first = edit.lines.find((line) => line.trim());
   if (first && lines.some((line) => line.trim() === first.trim())) return { text, block: null };
@@ -292,16 +294,29 @@ function addApp(root, entry, record, guide, read) {
     if (result.block) state.blocks.push(result.block);
   }
   const written = [];
+  const platformFile = join(root, 'platform.json');
+  const hadPlatform = existsSync(platformFile);
+  const originalPlatform = hadPlatform ? readFileSync(platformFile, 'utf8') : null;
+  let markerAdded = false;
   try {
     for (const f of files) if (f.created) { mkdirSync(dirname(f.target), { recursive: true }); writeFileSync(f.target, f.data); written.push(f.target); }
     for (const state of edited.values()) if (state.blocks.length) writeFileSync(state.target, state.text.replace(/\n/g, state.eol));
     if (entry.page && html !== text) writeFileSync(indexFile, html.replace(/\n/g, eol));
+    if (entry.marker && hadPlatform) {
+      const pJson = JSON.parse(originalPlatform);
+      if (pJson[entry.marker] !== true) {
+        pJson[entry.marker] = true;
+        writeFileSync(platformFile, `${JSON.stringify(pJson, null, 2)}\n`);
+        markerAdded = true;
+      }
+    }
     mkdirSync(dirname(guide), { recursive: true });
     writeFileSync(guide, guideText(entry));
   } catch (error) {
     for (const file of written) rmSync(file, { force: true });
     for (const state of edited.values()) writeFileSync(state.target, state.original);
     if (original !== null) writeFileSync(indexFile, original);
+    if (markerAdded && originalPlatform !== null) writeFileSync(platformFile, originalPlatform);
     rmSync(guide, { force: true });
     return { ok: false, message: `${entry.title} was NOT added (${error.message}). Your project is as it was before.` };
   }
@@ -312,6 +327,7 @@ function addApp(root, entry, record, guide, read) {
     files: files.map((f) => ({ to: f.rel, sha256: f.sha256, created: f.created })),
     ...(entry.page ? { page: { file: `${frontend}/index.html`, inserted } } : {}),
     ...(edited.size ? { edits: [...edited.entries()].filter(([, state]) => state.blocks.length).map(([file, state]) => ({ file, blocks: state.blocks })) } : {}),
+    ...(entry.marker ? { marker: entry.marker, markerAdded } : {}),
   };
   saveRecord(root, record);
   const count = files.filter((f) => f.created).length;
@@ -449,6 +465,14 @@ export function remove(root, id, { npm = defaultNpm } = {}) {
       note += stuck.length ? ` Some lines it added to ${edit.file} were changed by you, so they were kept: remove them by hand if you want them gone.` : ` The lines it added to ${edit.file} are removed.`;
     }
     if (kept.length) note += ` ${kept.join(', ')} ${kept.length === 1 ? 'was' : 'were'} changed by you, so ${kept.length === 1 ? 'it was' : 'they were'} kept.`;
+    if (have.marker && have.markerAdded) {
+      const platformFile = join(root, 'platform.json');
+      if (existsSync(platformFile)) {
+        const pJson = JSON.parse(readFileSync(platformFile, 'utf8'));
+        delete pJson[have.marker];
+        writeFileSync(platformFile, `${JSON.stringify(pJson, null, 2)}\n`);
+      }
+    }
   }
   if (have.kind === 'module') {
     const frontend = join(root, platformFolder(root, 'frontend', 'frontend'));

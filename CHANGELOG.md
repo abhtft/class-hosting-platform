@@ -2,6 +2,15 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## 2.17.0
+
+Release 2.17.0: built-in **Help** page and **Feedback** button across both portals and every new generated student app, plus the teacher **Feedback** tab and the `docs-and-feedback` add-on for older student projects.
+
+### Portals and student kit
+
+- **Portal Help page and Feedback button.** Added `web/help.html` covering every student and teacher screen, a **Help** link and **Feedback** button (`web/common.js` `feedbackButton()`) on `student.html`, `teacher.html`, `google.js` home, and `help.html`, and `lambda/feedback.py` (`POST /api/feedback`, `POST /api/student/feedback`, `GET /api/admin/feedback`, `POST /api/admin/feedback/{id}/done`). The teacher dashboard adds a **Feedback** tab showing portal feedback and read-only counts/messages from each storage-enabled app's `feedback` collection (`storage.read_feedback_collection`). No new AWS resource or IAM permission needed.
+- **Student kit (`2.17.0`): `HelpPage.tsx`, `FeedbackButton.tsx`, and `POST /app-feedback`.** New apps include `frontend/src/HelpPage.tsx` (with `contactEmail`), `frontend/src/FeedbackButton.tsx`, and `backend/feedback.py` / `variants/node-backend/feedback.mjs` (`POST /app-feedback` -> `class_storage` collection `feedback`, falling back to `mailto:` when storage is off). `tools/check.mjs` enforces their presence as an error on projects with `"helpAndFeedback": true` in `platform.json`. Pre-2.17.0 projects stay unblocked and can add them via `npm run addons -- add docs-and-feedback`. **To apply:** update the platform and republish the portal/kit.
+
 ## 2.16.0
 
 Release 2.16.0: tool-first routing for agents with a live sheet or tool, Google Drive photos for the agent, the Chatwoot distress hand-over and safety suite v3, lead and intent analytics, the shared Media library, an optional Chatwoot account number, Hindi in keyword search, and fixes found in live tests. Read each item's **To apply** line.

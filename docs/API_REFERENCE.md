@@ -33,6 +33,12 @@ Create a token. Body:
 → `201 { "token": "mds_…", "item": <token view> }`. **The plaintext token is returned only here.**
 Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
 
+### `GET /api/admin/feedback`
+Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ { "token_id", "slug", "student_name", "count", "messages": [ { "id", "message", "created_at", "visitor" } ] } ] }`. Lists portal feedback (from student tokens and `fb#` portal items, open first then newest first) and a read-only summary of each storage-enabled student app's `feedback` collection (skipping `class_quality` thumbs records).
+
+### `POST /api/admin/feedback/{id}/done`
+Teacher session required. Marks one portal feedback item done (`200 { "ok": true, "id": "..." }`). `400` invalid id; `404` not found.
+
 ### `POST /api/admin/tokens/{id}/student-session`
 Teacher session required. The teacher's **Student view**: `200 { "session", "expires_at", "token": <view> }`. The session is a student session valid for 1 hour (`STUDENT_PREVIEW_SECONDS`, not renewed), signed with the student key and marked `"p": "teacher"`. Every write it makes is logged as `student_preview_write`. `409` if the project is revoked; `404` for an unknown token. A student session cannot call this route (`401`). Expired or offline projects are allowed: the student sees that state too.
 
@@ -154,6 +160,9 @@ Flow: `upload-url`, then `PUT` the zip bytes to `uploadUrl` (no extra headers ne
 `custom_domain.state` in the view: `none` → `waiting_dns` → `issuing_certificate` → `finishing` → `live` (and `removing`). `cname_target` is the record to create.
 
 **The `dns` hint** (in the answers of `PUT /api/student/domain` and `GET /api/student/domain/status`, only while the state is `waiting_dns`): `{ "state": "ok" | "missing" | "wrong", "found": "<what the student's CNAME points at>", "target": "<what it must point at>", "message": "<plain text for the student>" }`, or `null` when the lookup could not answer. The portal asks a public resolver over HTTPS for the student's CNAME (two seconds at most), so the page can say "your CNAME points at X, but it must point at Y" (the usual mistake is the platform's site address). Nothing is stored and nothing is invented when the lookup fails.
+
+### `POST /api/student/feedback` and `POST /api/feedback`
+Body `{ "page": "student" | "teacher" | "help", "message": "..." }` (`message` 1 to 1,000 characters). `POST /api/student/feedback` requires a student session and stores up to the newest 50 items on the token item (`feedback`). `POST /api/feedback` works from any portal page (`help.html`, `teacher.html`, or Google home; non-teachers limited to 20/hour per IP). → `200 { "ok": true, "id": "..." }`. `400` `{ "error", "message" }` on invalid input.
 
 ### Class AI usage
 

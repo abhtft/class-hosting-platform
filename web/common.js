@@ -139,7 +139,9 @@ export function ask({ title, text, fields = [], confirm = 'OK', danger = false }
     const inputs = fields.map((f) => {
       const control = f.options
         ? h('select', { name: f.name }, f.options.map(([value, label]) => h('option', { value, selected: String(value) === String(f.value) }, label)))
-        : h('input', { name: f.name, type: f.type || 'text', value: f.value ?? '', min: f.min, max: f.max, step: f.step, required: f.required, placeholder: f.placeholder, maxlength: f.maxlength });
+        : f.type === 'textarea'
+          ? h('textarea', { name: f.name, rows: f.rows || 4, required: f.required, placeholder: f.placeholder, maxlength: f.maxlength }, f.value ?? '')
+          : h('input', { name: f.name, type: f.type || 'text', value: f.value ?? '', min: f.min, max: f.max, step: f.step, required: f.required, placeholder: f.placeholder, maxlength: f.maxlength });
       return h('label', {}, f.label, control);
     });
     const follow = (f) => {
@@ -171,4 +173,42 @@ export function ask({ title, text, fields = [], confirm = 'OK', danger = false }
     fields.filter((f) => f.follows).forEach(follow);
     dialog.showModal();
   });
+}
+
+/** Feedback button for portal pages (student, teacher, help). Sends only the page name and message. */
+export function feedbackButton({ page, label = 'Feedback', cls = '' } = {}) {
+  return h('button', {
+    type: 'button',
+    class: cls,
+    onclick: async () => {
+      const r = await ask({
+        title: 'Send feedback',
+        text: 'Tell the people who run this platform what worked or what got in your way.',
+        fields: [{
+          name: 'message',
+          label: 'Message (up to 1000 characters)',
+          type: 'textarea',
+          rows: 4,
+          maxlength: 1000,
+          required: true,
+          placeholder: 'What happened or what would help?',
+        }],
+        confirm: 'Send',
+      });
+      if (!r) return;
+      const message = String(r.message || '').trim();
+      if (!message) { toast('Write a short message first.'); return; }
+      try {
+        if (session('student')) {
+          await api('/api/student/feedback', { method: 'POST', role: 'student', body: { page, message } });
+        } else {
+          const role = session('teacher') ? 'teacher' : session('user') ? 'user' : undefined;
+          await api('/api/feedback', { method: 'POST', role, body: { page, message } });
+        }
+        toast('Feedback sent. Thank you!');
+      } catch (e) {
+        toast(e.message);
+      }
+    },
+  }, label);
 }

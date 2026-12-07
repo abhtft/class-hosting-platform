@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Help for the Student Deploy platform: student portal, teacher dashboard, and troubleshooting.">
+<meta name="color-scheme" content="light dark">
+<title>Help · Student Deploy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232d5bd8'/%3E%3Cpath d='M16 8l8 5v6l-8 5-8-5v-6z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<main>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">SD</span>
+      <div>
+        <h1>Platform Help</h1>
+        <div class="small muted">Student Deploy</div>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="student.html">Student portal</a>
+      <a class="btn" href="teacher.html">Teacher portal</a>
+      <span id="feedback-slot"></span>
+    </div>
+  </header>
+
+  <div class="stack" style="gap:16px">
+    <section id="how-it-works" class="card stack">
+      <h2>How it works</h2>
+      <p style="margin:0">Each student project gets its own public web address for static frontend files and, when the teacher enables it, a serverless backend function reachable at <code>/api/…</code> on the same site. The teacher controls project lifetimes, feature switches, and spending or usage caps.</p>
+      <p class="small muted" style="margin:0">Stuck on something in the portal? Use the <strong>Feedback</strong> button at the top of any page to send a short message to the people who run this platform.</p>
+    </section>
+
+    <section id="student-help" class="card help-grid">
+      <h2>Student portal</h2>
+
+      <div class="help-section">
+        <h3>1. Sign in (Google or token)</h3>
+        <p><strong>What it does:</strong> Opens your project dashboard or your list of projects.</p>
+        <p class="small muted"><strong>Next step:</strong> Sign in with Google if your teacher enabled it, or paste your project token (<code>mds_…</code> or <code>mdp_…</code>). If Google sign-in says you are not approved yet, submit a project request on that page and wait for your teacher.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>2. Site status and regeneration</h3>
+        <p><strong>What it does:</strong> Shows your live site URL, token status (Active, Expiring soon, Expired, Offline, or Revoked), and remaining time.</p>
+        <p class="small muted"><strong>Next step:</strong> Copy your link to share your site. Inside the warning window or after expiry, click <strong>Request regeneration</strong> to ask your teacher for more time. If a token is revoked, contact your teacher.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>3. Settings and limit requests</h3>
+        <p><strong>What it does:</strong> Lists the features and limits your teacher set for your project.</p>
+        <p class="small muted"><strong>Next step:</strong> If a feature you need is off or a limit is too low, use the request button next to that row to send a short note to your teacher.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>4. Upload and publish</h3>
+        <p><strong>What it does:</strong> Publishes your built frontend (<code>dist</code> or <code>build</code> folder, or a <code>.zip</code>) to your web address.</p>
+        <p class="small muted"><strong>Next step:</strong> Run <code>npm run build</code>, drop the folder or zip, fix any check errors (such as spaces in filenames, <code>node_modules</code>, or missing <code>index.html</code>), and click <strong>Upload and publish</strong>. Limits: 2,000 files, 200 MB unzipped, 50 MB zipped.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>5. Custom domain</h3>
+        <p><strong>What it does:</strong> Lets you serve your site from your own subdomain (for example <code>www.example.com</code>) when allowed by your teacher.</p>
+        <p class="small muted"><strong>Next step:</strong> Enter your subdomain, add the shown <code>CNAME</code> record at your DNS provider (DNS-only on Cloudflare), and wait for HTTPS certificate issuance to finish.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>6. Backend, AI, storage, knowledge, and logs</h3>
+        <p><strong>What it does:</strong> Hosts your Python or Node backend at <code>/api/…</code>, manages environment variables, shows live logs, and displays usage for Class AI, Class storage, Class knowledge, and visitor Sign-in.</p>
+        <p class="small muted"><strong>Next step:</strong> Deploy with <code>npm run deploy</code> or GitHub Actions. If an API call fails, open logs here or run <code>npm run logs -- --errors</code>. Never paste secrets into frontend code; put backend keys in Environment variables.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>7. Computer and GitHub setup</h3>
+        <p><strong>What it does:</strong> Connects your local project folder or GitHub repository for one-command or push-to-deploy publishing.</p>
+        <p class="small muted"><strong>Next step:</strong> On your computer run <code>npm run login</code> once, then <code>npm run deploy</code>. For GitHub, add your token as repository secret <code>PORTAL_TOKEN</code> and push to <code>main</code>.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>What can go wrong</h3>
+        <p class="small muted">• <strong>401 / session expired:</strong> Sign in again.<br>
+        • <strong>403 / token expired:</strong> Uploads pause after expiry; request regeneration from the status card.<br>
+        • <strong>404 on <code>/api/…</code>:</strong> Your backend is not enabled or has not been published yet.<br>
+        • <strong>Missing <code>index.html</code>:</strong> Upload the built output (<code>dist/</code>), not raw source files.</p>
+      </div>
+    </section>
+
+    <section id="teacher-help" class="card help-grid">
+      <h2>Teacher portal</h2>
+
+      <div class="help-section">
+        <h3>1. Projects tab</h3>
+        <p><strong>What it does:</strong> Lists every student project card with status, active feature chips, and last deploy time.</p>
+        <p class="small muted"><strong>Next step:</strong> Click <strong>New project</strong> to create a token (copy it once), or click any card to open its drawer: extend expiry, take offline/bring online, revoke, invite people, and toggle Backend, Jobs, Class AI, Class storage, Class knowledge, Traces, or Custom domain.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>2. Student view tab</h3>
+        <p><strong>What it does:</strong> Opens a one-hour preview of any active project's student portal in a new tab.</p>
+        <p class="small muted"><strong>Next step:</strong> Allow pop-ups for this site if prompted. Changes you make in Student view affect the real project.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>3. Requests tab</h3>
+        <p><strong>What it does:</strong> Collects pending token regeneration requests and student setting/limit requests.</p>
+        <p class="small muted"><strong>Next step:</strong> Approve (with optional edited duration or limit) or decline with a short reason shown to the student.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>4. Feedback tab</h3>
+        <p><strong>What it does:</strong> Shows portal feedback messages sent from the Help, Student, and Teacher pages, plus feedback counts and recent messages collected by student apps that have storage switched on.</p>
+        <p class="small muted"><strong>Next step:</strong> Review incoming messages and mark portal feedback items done once handled.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>5. Storage, Library, Traces, and Files tabs</h3>
+        <p><strong>What it does:</strong> <strong>Storage</strong> tracks class data/file usage (sizes and counts only) and clears inactive data; <strong>Library</strong> manages shared read-only books for Class knowledge; <strong>Traces</strong> inspects AI/knowledge steps and exports archives; <strong>Files</strong> manages synced student and team source projects.</p>
+        <p class="small muted"><strong>Next step:</strong> Open the matching tab to add library shelves, check trace retention reminders, or freeze/restore shared team files.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>6. Google, Worker, and Usage tabs</h3>
+        <p><strong>What it does:</strong> <strong>Google</strong> configures admission rules (token-only, invite, domain, or request) and approves student accounts; <strong>Worker</strong> starts/stops the optional compute worker and sets its daily schedule; <strong>Usage</strong> summarizes backend runs and AI spend across the class.</p>
+        <p class="small muted"><strong>Next step:</strong> Check Usage to spot projects near 80% of their allowance, and review Google access requests when admission mode is set to Request.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>What can go wrong</h3>
+        <p class="small muted">• <strong>Feature says “not set up on this server”:</strong> Enable it in your platform deployment (<code>plan --enable …</code>).<br>
+        • <strong>Too many failed logins:</strong> Teacher sign-in temporarily locks for a few minutes after repeated wrong passwords.<br>
+        • <strong>Lost student token:</strong> Tokens are hashed and shown once; create a new token or use Google project access.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="help.js"></script>
+</body>
+</html>

@@ -39,7 +39,7 @@ route, `localStorage`, class storage (`class_storage`) or an external HTTP servi
 6. **Backend limits:** 27 seconds per request (the same while the class AI is on; anything longer is a **background job**, see below), 3008 MB of memory, request and response at most 1 MB, the backend folder at most 500 files and 50 MB zipped (250 MB unzipped). Keep text answers short (`max_tokens` 200-400); lists or JSON may need up to 800.
 7. **Secrets:** a backend secret (a database URL, another service's key) is set by the student in the portal (Backend card > Environment variables) and read with `os.environ["NAME"]` / `process.env.NAME`. Never write a secret into any file, never create `.env` inside `backend/`. For local runs only, `.env.local` at the project root is allowed (it is git-ignored).
 8. **The portal token lives in exactly two places:** the GitHub repository secret `PORTAL_TOKEN`, and `.env.local` (git-ignored), which only `npm run login` writes. Never write it into any other file, never print it, **never open or read `.env.local`**, and never ask the student to paste it to you. **If the student pastes a real key or token into the chat, do not use it and do not store it anywhere**; tell them to revoke or regenerate it (an AI key at its provider, the portal token via the teacher) and explain where such a value belongs.
-9. **One backend language.** `app.py` **or** `index.mjs`, not both. To switch to Node: delete `backend/app.py`, `backend/class_ai.py`, `backend/class_storage.py`, `backend/class_knowledge.py`, `backend/class_agent.py`, `backend/class_quality.py` and `backend/study.py`, then move the files from `variants/node-backend/` into `backend/` (and delete the `variants/` folder).
+9. **One backend language.** `app.py` **or** `index.mjs`, not both. To switch to Node: delete `backend/app.py`, `backend/class_ai.py`, `backend/class_storage.py`, `backend/class_knowledge.py`, `backend/class_agent.py`, `backend/class_quality.py`, `backend/class_auth.py`, `backend/feedback.py` and `backend/study.py`, then move the files from `variants/node-backend/` into `backend/` (and delete the `variants/` folder).
 10. **Do not edit** `.github/workflows/deploy.yml`, `portal-deploy.mjs`, `tools/` or `platform.json` unless the student's teacher asked for it.
 
 ## Start with the student's idea (new app or big change)
@@ -113,6 +113,15 @@ Rules for jobs:
 ## Frontend pattern
 
 Put every backend call in `frontend/src/api.ts` (`api('/ask', { method: 'POST', body: JSON.stringify({ prompt }) })`). Show `error.message` to the user: it is already friendly. Keep the app static: client-side routing is fine, server rendering is not.
+
+## Help and feedback (every app)
+
+Every app built from this kit includes a **Help page** (`frontend/src/HelpPage.tsx`) and a **Feedback button** (`frontend/src/FeedbackButton.tsx`, calling `POST /api/app-feedback` in `backend/feedback.py` or `backend/feedback.mjs`). `npm run check` rejects any deploy that removes them.
+
+- **Always keep both:** keep `HelpPage` and `FeedbackButton` reachable from the app's header/navigation even when you replace the rest of `App.tsx`.
+- **Fill in `HelpPage.tsx` for the app:** replace the placeholder text with plain words explaining what the app does, how to use it, what data is stored (and who can delete it), and who to ask. Copy the contact email from `SPEC.md` into `contactEmail` in `frontend/src/HelpPage.tsx` so visitors still have a `mailto:` fallback when class storage is off.
+- **Store only what is needed:** `backend/feedback.py` / `feedback.mjs` writes only `{message, created_at}` (plus `visitor: user.id` when `class_auth` is on) to `class_storage` collection `feedback`. Never add visitor tracking, IP logging, or extra personal fields.
+- **Keep `/app-feedback` separate from `study.py`:** `study.py`'s `POST /feedback` is only for thumbs up/down on AI answers (`class_quality`). Do not mix them.
 
 ## Add-ons (approved guides and packages)
 

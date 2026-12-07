@@ -1,5 +1,5 @@
 import { analyze, LIMITS, skippedFolders } from './check.js';
-import { api, ApiError, ask, copyText, date, duration, expiryBar, fill, h, now, session, statusPill, toast } from './common.js';
+import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, fill, h, now, session, statusPill, toast } from './common.js';
 import { renderBackend, stopBackend } from './backend.js';
 import { renderGithub, stopGithub } from './github.js';
 import { buildZip } from './zip.js';
@@ -417,6 +417,7 @@ $('logout').onclick = () => {
   signOut();
 };
 $('my-projects').onclick = leaveProject;
+if ($('student-feedback')) $('student-feedback').replaceChildren(feedbackButton({ page: 'student' }));
 setInterval(() => { if (session('student') && !busy && !document.hidden) refresh(); }, 60000);
 if (previewMode) {
   document.body.classList.add('preview-mode'); // hides the sign-in form and the Google part, see shared.css

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api, ApiError } from './api'
 import AgentPanel from './AgentPanel'
 import AuthBar from './AuthBar'
+import FeedbackButton from './FeedbackButton'
+import HelpPage from './HelpPage'
 import StudyPanel from './StudyPanel'
 
 /**
@@ -15,6 +17,7 @@ export default function App() {
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
 
   async function checkBackend() {
     setError('')
@@ -43,27 +46,41 @@ export default function App() {
 
   return (
     <main>
-      <h1>My class project</h1>
+      <div className="topbar">
+        <h1>My class project</h1>
+        <div className="row">
+          <button type="button" className="ghost" onClick={() => setShowHelp((v) => !v)}>
+            {showHelp ? 'Back to app' : 'Help'}
+          </button>
+          <FeedbackButton />
+        </div>
+      </div>
       <AuthBar />
-      <p className="muted">Edit <code>frontend/src/App.tsx</code> and <code>backend/app.py</code>, then push to GitHub: it deploys by itself.</p>
+      {showHelp ? (
+        <HelpPage onClose={() => setShowHelp(false)} />
+      ) : (
+        <>
+          <p className="muted">Edit <code>frontend/src/App.tsx</code> and <code>backend/app.py</code>, then push to GitHub: it deploys by itself.</p>
 
-      <section>
-        <h2>1. Is the backend alive?</h2>
-        <button onClick={checkBackend}>Check backend</button>
-        {status && <p className="ok">{status}</p>}
-      </section>
+          <section>
+            <h2>1. Is the backend alive?</h2>
+            <button onClick={checkBackend}>Check backend</button>
+            {status && <p className="ok">{status}</p>}
+          </section>
 
-      <section>
-        <h2>2. Ask the class AI</h2>
-        <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={500} />
-        <button onClick={askAi} disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
-        {answer && <p className="answer">{answer}</p>}
-      </section>
+          <section>
+            <h2>2. Ask the class AI</h2>
+            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={500} />
+            <button onClick={askAi} disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
+            {answer && <p className="answer">{answer}</p>}
+          </section>
 
-      {error && <p className="error" role="alert">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
 
-      <StudyPanel />
-      <AgentPanel />
+          <StudyPanel />
+          <AgentPanel />
+        </>
+      )}
     </main>
   )
 }

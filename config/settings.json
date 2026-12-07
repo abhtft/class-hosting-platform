@@ -5131,6 +5131,22 @@
     {
       "code": "chatwoot_leads.MAX_LEAD_TAGS",
       "reason": "The most intent labels and topic tags kept on one lead record (10): bounds item size."
+    },
+    {
+      "code": "feedback.MAX_MESSAGE_CHARS",
+      "reason": "Feedback message length cap (1000 characters) agreed in DOCS-AND-FEEDBACK-PLAN.md D2."
+    },
+    {
+      "code": "feedback.MAX_TOKEN_ITEMS",
+      "reason": "Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small."
+    },
+    {
+      "code": "feedback.MAX_PORTAL_ITEMS",
+      "reason": "Cap on non-token portal feedback items (newest 100) in TokensTable."
+    },
+    {
+      "code": "feedback.RATE_LIMIT_PER_HOUR",
+      "reason": "Abuse brake for non-teacher portal feedback submissions per IP per hour (20)."
     }
   ]
 }

@@ -46,8 +46,8 @@ AGENTS.md                      the platform's rules for the AI (canonical)
 INTERVIEW.md                   the short interview the AI runs before a new app: a few plain questions, then a one-page SPEC.md you approve
 GEMINI.md  CLAUDE.md           copies / import for Gemini CLI + Antigravity and Claude Code
 .claude/skills/class-platform  .cursor/rules/  .github/copilot-instructions.md  .windsurfrules   the same rules for other editors
-frontend/                      working React + Vite + TypeScript site (calls /api, asks the AI through the backend)
-backend/app.py  class_ai.py  class_storage.py    working Python function, the class AI helper and the class storage helper
+frontend/                      working React + Vite + TypeScript site (includes HelpPage.tsx, FeedbackButton.tsx)
+backend/app.py  feedback.py  class_ai.py  class_storage.py    working Python function, app feedback route, and helpers
 variants/node-backend/         the same backend in Node 22
 tools/                         check.mjs (platform check), dev.mjs + dev servers (local run), doctor.mjs
 .github/workflows/deploy.yml   check, then deploy on every push to main
@@ -89,6 +89,7 @@ flowchart TD
 | Secrets anywhere | portal token (`mds_...`), AI keys, AWS keys, GitHub tokens, private keys | |
 | Git | `.gitignore` missing or not excluding `.env`, a tracked `.env` or `*.local` | `node_modules` tracked |
 | Wiring | | no workflow runs `portal-deploy.mjs`, `portal-deploy.mjs` missing, Node older than 22 |
+| Help & Feedback | (when `platform.json` sets `"helpAndFeedback": true`) missing `HelpPage`, `FeedbackButton`, or `/app-feedback` route | |
 
 Mentions in comments and placeholders like `mds_xxxxxxxx` do not trigger errors (tested). The checker's backend limits equal the platform's real ones (a test pins them).
 

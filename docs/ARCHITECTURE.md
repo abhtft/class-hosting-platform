@@ -71,6 +71,12 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - `web/student.js`: `previewMode` (from `?preview=1`) changes only what is shown: the banner, no regeneration, a confirmed publish, **End preview**, no Google part (`initGoogle` is not started). `waitForTeacherSession()` does the receiving side. The server still checks every call.
 - Tests: `tests/test_portal.py` (the marker, the hour, revoked, a student cannot open or forge it, the write log) and `tests/test_student_view_pages.mjs` (the handoff and the no-session-in-URL rules, from the source text).
 
+## Documentation and feedback (portals and student apps)
+
+- **Portals:** `web/help.html` (+ `web/help.js`) explains every student and teacher screen and links back to both portals. `feedbackButton({ page })` in `web/common.js` opens a text-only `ask()` dialog and posts `{ page, message }` to `POST /api/student/feedback` (when signed in with a project token) or `POST /api/feedback` (from Help, Teacher, or Google home).
+- **Portal backend (`lambda/feedback.py`):** stores student token feedback on the token item (`feedback`, newest 50) and non-token portal feedback under `fb#` in `TokensTable` (no new AWS resource). `GET /api/admin/feedback` returns portal feedback plus read-only counts and newest messages from each storage-enabled app's `feedback` collection (`storage.read_feedback_collection`, skipping `class_quality` thumbs records); `POST /api/admin/feedback/{id}/done` marks portal items done. Logs never contain message text.
+- **Student apps (`starter/template/`):** `frontend/src/HelpPage.tsx` (with `contactEmail`), `frontend/src/FeedbackButton.tsx`, and `backend/feedback.py` / `variants/node-backend/feedback.mjs` (`POST /app-feedback` -> `class_storage` collection `feedback`, falling back to `mailto:` when storage is off). `tools/check.mjs` requires all three (error) whenever `platform.json` has `"helpAndFeedback": true`; older projects upgrade via `npm run addons -- add docs-and-feedback`.
+
 ## Google Sheets: linking a sheet and reading it
 
 - Order of an answer with the tool on (`chatwoot_runtime.respond`): hand-over rules, books, and when the books cannot answer, the agent loop (`chatwoot_agent.answer`) with `class_schedule`; a failed read hands the customer to a person (`tool_failed`).

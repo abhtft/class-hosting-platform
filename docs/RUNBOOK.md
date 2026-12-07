@@ -191,3 +191,10 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 - **Studio routes:** `GET /admin/agents/<name>/analytics?days=7|30`, `GET /admin/agents/<name>/leads[?status=new|warm|hot]`, and `DELETE /admin/agents/<name>/leads/<contact_hash>` (audited as `lead.delete`).
 - **Operator DPDP erasure CLI:** `python tools/chatwoot_ctl.py --table <ChatwootTableName> leads-delete <tenant> [--agent <name>] [--contact-hash ch_...] [--yes]` (without `--yes`, counts matching records only).
 - **Tests:** `python tests/test_chatwoot_leads.py`.
+
+## Documentation and feedback (portals and student apps)
+
+- **Checks:** `node tests/test_portal_help.mjs` (static checks for `web/help.html`, `web/common.js`, both portal headers, and the Teacher **Feedback** tab) and `python tests/test_feedback.py` (validation, 50-item cap, rate limit, teacher inbox, mark done, read-only app feedback, no text in logs).
+- **Portal feedback logs:** `{"level": "info", "feedback": "saved"|"done", "request_id", "page", "length", ...}`. Message text is never logged.
+- **Student app feedback says "not switched on":** Class storage is off for that project (`not_enabled`); visitors see the `mailto:` fallback if `contactEmail` is set in `frontend/src/HelpPage.tsx`, or the teacher can switch Class storage on for the project.
+- **Older project missing Help or Feedback:** `tools/check.mjs` only blocks projects with `"helpAndFeedback": true` in `platform.json`; older projects can opt in via `npm run addons -- add docs-and-feedback`.

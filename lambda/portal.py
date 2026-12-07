@@ -511,6 +511,14 @@ def dispatch(method, path, body, event, now, site_url):
         if routed is None:
             return reply(404, error="Unknown route.")
         return reply(routed[0], **routed[1])
+    if (method, path) == ("POST", "/api/feedback"):
+        import feedback
+        code, data = feedback.add_portal_feedback(event, body, now)
+        return reply(code, **data)
+    if (method, path) == ("POST", "/api/student/feedback"):
+        import feedback
+        code, data = feedback.add_student_feedback(student_token(event, now), body, now)
+        return reply(code, **data)
     if (method, path) == ("POST", "/api/student/regen-request"):
         return regen_request(student_token(event, now), body, now, site_url)
     if (method, path) == ("POST", "/api/student/limit-requests"):  # ask the teacher to change a setting; nothing changes until approved (student_limits.py)
@@ -597,6 +605,14 @@ def dispatch(method, path, body, event, now, site_url):
             import student_limits
             waiting = student_limits.teacher_pending(db().list_prefix("tok#"), now)  # setting requests (student_limits.py)
             return reply(200, requests=[view(i, now, site_url) for i in pending], limit_requests=waiting)
+        if (method, path) == ("GET", "/api/admin/feedback"):
+            import feedback
+            return reply(200, **feedback.teacher_list(now))
+        fb_done = re.fullmatch(r"/api/admin/feedback/([^/]+)/done", path)
+        if method == "POST" and fb_done:
+            import feedback
+            code, data = feedback.mark_done(fb_done.group(1), now)
+            return reply(code, **data)
         people = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/people(/remove)?", path)  # who is on a project (access.py)
         if people:
             import access

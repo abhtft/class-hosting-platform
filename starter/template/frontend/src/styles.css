@@ -26,3 +26,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: #8882; padding:
 .approval dt { font-weight: 600; font-size: 0.85rem; text-transform: uppercase; opacity: 0.7; }
 .approval dd { margin: 0; }
 .approval blockquote { margin: 4px 0 0; padding: 8px 10px; background: #8882; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.help-block h3 { font-size: 1rem; margin: 8px 0 2px; }
+.help-block p { margin: 0; }
+.feedback-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.feedback-box { background: Canvas; color: CanvasText; width: 100%; max-width: 460px; margin: 0; }

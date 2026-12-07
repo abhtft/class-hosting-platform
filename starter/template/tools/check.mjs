@@ -188,6 +188,36 @@ if (hasFrontend) {
   if (!errorsIn(['frontend-direct-ai', 'frontend-localhost', 'vite-secret'])) add('ok', 'frontend-ok', 'The site calls only relative /api addresses and holds no secrets.');
 }
 
+// ---------- help page and feedback button (required on projects from kit 2.17.0+, D3) ----------
+if (config.helpAndFeedback === true) {
+  let hfMissing = false;
+  if (hasFrontend) {
+    const srcDir = join(frontendDir, 'src');
+    const srcFiles = walk(srcDir).filter((f) => /\.(tsx?|jsx?|vue|svelte)$/.test(f.rel));
+    const hasHelpFile = srcFiles.some((f) => /(^|\/)HelpPage\.(tsx?|jsx?|vue|svelte)$/.test(f.rel));
+    const hasHelpUse = srcFiles.some((f) => !/(^|\/)HelpPage\./.test(f.rel) && /\bHelpPage\b/.test(stripComments(readText(f) ?? '')));
+    if (!hasHelpFile || !hasHelpUse) {
+      hfMissing = true;
+      add('error', 'help-page-missing', `${FRONTEND}/src/ is missing the required HelpPage component (or it is not used).`, 'Keep frontend/src/HelpPage.tsx and render <HelpPage /> from App.tsx (run  npm run addons -- add docs-and-feedback  to restore it).');
+    }
+    const hasFeedbackFile = srcFiles.some((f) => /(^|\/)FeedbackButton\.(tsx?|jsx?|vue|svelte)$/.test(f.rel));
+    const hasFeedbackUse = srcFiles.some((f) => !/(^|\/)FeedbackButton\./.test(f.rel) && /\bFeedbackButton\b/.test(stripComments(readText(f) ?? '')));
+    if (!hasFeedbackFile || !hasFeedbackUse) {
+      hfMissing = true;
+      add('error', 'feedback-button-missing', `${FRONTEND}/src/ is missing the required FeedbackButton component (or it is not used).`, 'Keep frontend/src/FeedbackButton.tsx and render <FeedbackButton /> from App.tsx (run  npm run addons -- add docs-and-feedback  to restore it).');
+    }
+  }
+  if (hasBackend) {
+    const serverFiles = walk(backendDir, new Set(['__pycache__', '.git', 'node_modules'])).filter((f) => /\.(py|mjs|js)$/.test(f.rel));
+    const hasRoute = serverFiles.some((f) => /['"]\/app-feedback['"]/.test(stripComments(readText(f) ?? '')));
+    if (!hasRoute) {
+      hfMissing = true;
+      add('error', 'feedback-route-missing', `${BACKEND}/ is missing the /app-feedback route.`, 'Keep backend/feedback.py (or feedback.mjs) wired into your backend handler for POST /app-feedback.');
+    }
+  }
+  if (!hfMissing) add('ok', 'help-feedback-ok', 'Help page and feedback button are in place.');
+}
+
 // ---------- sign-in: use the platform's, never your own ----------
 // A login written by hand is the most common way a class project leaks its visitors' accounts. The platform gives every app "Sign in with Google"
 // (class_auth, AGENTS.md "Sign-in"), so these are warnings that say what to use instead.
