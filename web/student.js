@@ -153,8 +153,8 @@ function renderDeploy() {
   const folderInput = h('input', { type: 'file', webkitdirectory: true, multiple: true, class: 'hidden', onchange: (e) => pickFromInput(e.target) });
   const zipInput = h('input', { type: 'file', accept: '.zip,application/zip', class: 'hidden', onchange: (e) => pickFromInput(e.target) });
   const drop = h('div', { class: 'drop', id: 'drop' },
-    h('div', { style: 'font-weight:600' }, 'Drag your build folder here'),
-    h('div', { class: 'small muted' }, 'or a .zip file'),
+    h('div', { style: 'font-weight:600' }, 'Choose your build folder or a .zip file'),
+    h('div', { class: 'small muted' }, 'On a computer you can also drag it here.'),
     h('div', { class: 'btns' },
       h('button', { onclick: () => folderInput.click() }, 'Choose folder'),
       h('button', { onclick: () => zipInput.click() }, 'Choose .zip')),

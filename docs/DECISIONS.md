@@ -156,6 +156,12 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Why.** Agent frameworks do not give multi-business isolation, immutable versions, client teaching or regression suites; all-in-one platforms need servers and fight this design.
 - **Next.** Track B of `docs/notes/EXTRAS-RETRIEVAL-PLAN.md`: book search on Bedrock Knowledge Bases with S3 Vectors (never OpenSearch Serverless: about $345 to $700 a month idle).
 
+## 2026-12-08: Portals install as one app, with no service worker
+- The teacher and student portals ship one manifest (start at `/`, shortcuts to `/teacher` and `/student`) and the kit's `install.js`. Why one: teachers and students use the same address; two apps would need two installs and two icon sets.
+- No service worker and no offline cache in this phase: private pages and tokens must never be stored on the phone. Revisit only if a teacher asks for offline use (`docs/INSTALLABLE_PLAN.md` section 6).
+- Phone layout is one CSS block in `web/shared.css`, not per-page rules. Why: every portal page shares it, and the test `tests/test_portal_mobile.mjs` guards it.
+- Reuses the kit icons for now. Why: fast and consistent; a portal-specific icon can come later without code change.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.

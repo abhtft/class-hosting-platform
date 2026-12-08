@@ -307,3 +307,27 @@ body:has(dialog[open]) { overflow: hidden; }
 /* the message box (#login-error) sits inside the form, so only the form's field and button are hidden */
 .preview-mode #login-form label, .preview-mode #login-form button, .preview-mode #google-signin, .preview-mode #login p, .preview-mode #login h1 { display: none; }
 .preview-mode #my-projects { display: none !important; }
+
+/* ---------- phones: touch sizes, one tab strip, two-column tiles (all portal pages) ----------
+   The teacher's 11 tabs become one horizontal strip that scrolls with the finger instead of wrapping into 3-4 rows.
+   Keep this block the only place for phone rules that apply to every portal page. */
+@media (max-width: 680px) {
+  button, .btn, .link-button, .icon-button { min-height: 44px; }
+  button.small, .btn.small { min-height: 36px; }
+  input, select, textarea { font-size: 16px; } /* 16px stops iOS from zooming in on focus */
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+    position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+  .topbar .actions { width: 100%; }
+  .toolbar input { max-width: none; flex-basis: 100%; }
+  .toolbar select { flex: 1 1 0; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-value { font-size: 22px; }
+  .notice, .card, .feature, .drop { overflow-wrap: anywhere; }
+  pre, code { overflow-x: auto; max-width: 100%; }
+  .drop .btns button { flex: 1 1 140px; } /* the two upload buttons are the main path on a phone */
+}
+@media (max-width: 360px) {
+  .tiles { grid-template-columns: 1fr; }
+}

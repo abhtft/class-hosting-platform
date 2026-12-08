@@ -330,6 +330,11 @@ await step('portal help and feedback UI: Help page, Feedback button on all porta
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('portal phone layout and install-as-app: viewport, 44px targets, manifest, icons, install.js matches the kit, no service worker', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_mobile.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal and app feedback backend: validation, 50-item cap, rate limit, teacher inbox, mark done, read-only app feedback, no text in logs', () => {
   const r = spawnSync(python, [join(here, 'test_feedback.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

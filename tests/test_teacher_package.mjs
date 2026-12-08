@@ -28,7 +28,9 @@ for (const needed of ['template.yaml', 'admin.mjs', 'setup.mjs', 'bin.mjs', 'pac
 for (const forbidden of [/\.local$/, /^tests\//, /(^|\/)__pycache__\//, /^starter\/eval\//, /^samconfig\.toml$/, /^identifiers/, /node_modules/, /^\.class-platform\//, /^opensource_plan/, /^implement\.md/]) {
   assert.ok(!all.some((f) => forbidden.test(f)), `the package must not contain ${forbidden}`);
 }
-assert.ok(!all.some((f) => /\.(png|zip)$/.test(f) && !f.startsWith('starter/')) , 'no stray images or archives outside the starter');
+// the portal's install icons (web/) are the only images allowed outside the starter
+const portalIcons = /^web\/(icon-192|icon-512|apple-touch-icon)\.png$/;
+assert.ok(!all.some((f) => /\.(png|zip)$/.test(f) && !f.startsWith('starter/') && !portalIcons.test(f)), 'no stray images or archives outside the starter');
 const total = all.reduce((sum, f) => sum + statSync(join(out, f)).size, 0);
 assert.ok(total < 5 * 1024 * 1024, `the package is small (${Math.round(total / 1024)} KB)`);
 for (const f of packageFiles()) assert.ok(existsSync(join(out, f)), f);

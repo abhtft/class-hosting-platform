@@ -2,6 +2,21 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## Unreleased
+
+Phone layout and "install as app" for the two portals (teacher and student pages). Nothing to do for existing teachers: the portal updates on the next publish.
+
+### Portals
+
+- **Phone layout.** `web/shared.css` has one phone block (up to 680px): 44px touch targets, the teacher's 11 tabs become one horizontal strip that scrolls with a finger, 16px inputs (no iOS zoom), two-column summary tiles, and one-column tiles under 360px.
+- **Student upload.** The drop zone now says "Choose your build folder or a .zip file" first; drag-and-drop is a note for computers. The two buttons are the main path on a phone.
+- **Install as app.** Portal pages ship a web app manifest (`web/manifest.webmanifest`, start at `/`, shortcuts to Teacher and Student), the kit's icons, and `web/install.js` (same file as the student kit). Android and desktop get an install button; iPhone gets the three Add to Home Screen steps. No service worker, nothing cached or stored, no new permission.
+- **Tests.** `tests/test_portal_mobile.mjs` checks the viewport, the phone rules, the manifest and icons, that `install.js` matches the kit, and that no service worker or storage is used. `tests/test_teacher_package.mjs` allows the three install icons in `web/`.
+
+### To apply
+
+Republish the portal with the usual publish step (see `docs/RUNBOOK.md`). Then check on a phone: Android Chrome shows **Install app**; iPhone Safari shows the steps from the install button.
+
 ## 2.17.0
 
 Release 2.17.0: built-in **Help** page and **Feedback** button across both portals and every new generated student app, plus the teacher **Feedback** tab and the `docs-and-feedback` add-on for older student projects.
