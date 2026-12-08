@@ -1,6 +1,6 @@
 # "New student site" button (plan)
 
-Status: waiting for the owner's approval (written 2026-12-08). Nothing built.
+Status: on hold (2026-12-08). Nothing built. For student self-service the owner chose a Claude connector instead (`CLAUDE-CONNECTOR-PLAN.md`). This button stays an option for GitHub users.
 
 ## 1. Goal
 
