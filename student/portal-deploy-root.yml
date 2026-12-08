@@ -17,6 +17,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The job only reads the code and sends it with PORTAL_TOKEN; it needs no write access to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy
   cancel-in-progress: false

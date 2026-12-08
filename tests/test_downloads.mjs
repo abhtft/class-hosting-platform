@@ -24,6 +24,7 @@ for (const [name, text] of [['frontend-folder', frontendFolder], ['root-app', ro
   assert.match(text, /node portal-deploy\.mjs/, `${name}: runs the CLI`);
   assert.doesNotMatch(text, /mds_[A-Za-z0-9_-]{8,}/, `${name}: no token value in the file`);
   assert.match(text, /branches: \[main\]/, `${name}: deploys on push to main`);
+  assert.match(text, /^permissions:\n  contents: read$/m, `${name}: the GitHub token may only read the repository`);
 }
 assert.match(frontendFolder, /FRONTEND: frontend/, 'frontend-folder variant installs inside frontend/');
 assert.doesNotMatch(rootApp, /working-directory/, 'root-app variant installs at the repo root');
