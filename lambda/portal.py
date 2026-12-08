@@ -809,7 +809,16 @@ def teacher_login(body, event, now):
 
 
 def student_login(body, now, site_url):
-    token = str(body.get("token", "")).strip()
+    item, subject, cred = token_owner(str(body.get("token", "")).strip(), now)
+    ttl = STUDENT_SESSION_SECONDS
+    if cred and cred.get("expires_at") is not None:  # a session never outlives a pairing
+        ttl = max(1, min(ttl, cred["expires_at"] - now))
+    return reply(200, session=sign_session("student", subject, ttl, now), token=view(item, now, site_url))
+
+
+def token_owner(token, now):
+    """The site a token opens: (item, session subject, personal credential or None). Raises 401 for a token that opens nothing.
+    Used by every place a student types a token: the student page and the Claude connector's sign-in (connector.py)."""
     item = db().get(f"tok#{token_hash(token)}") if token else None
     cred = None
     if not item and token.startswith("mdp_"):  # a personal token: a computer paired with a Google account (access.py)
@@ -820,12 +829,10 @@ def student_login(body, now, site_url):
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
     check_owner(item)
-    subject, ttl = item["id"], STUDENT_SESSION_SECONDS
-    if cred:  # the session names the personal token, so ending that token stops the session at once; it never outlives a pairing
+    subject = item["id"]
+    if cred:  # the session names the personal token, so ending that token stops the session at once
         subject = f"{item['id']}.{cred['cid']}"
-        if cred.get("expires_at") is not None:
-            ttl = max(1, min(ttl, cred["expires_at"] - now))
-    return reply(200, session=sign_session("student", subject, ttl, now), token=view(item, now, site_url))
+    return item, subject, cred
 
 
 def check_owner(item):
@@ -838,9 +845,10 @@ def check_owner(item):
             raise PortalError(401, "Nobody on this project can sign in right now. Ask your teacher.")
 
 
-def student_token(event, now):
-    data = verify_session_data("student", event, now)
-    site_id, _, computer = data["s"].partition(".")
+def site_for_subject(subject, now):
+    """The site a signed subject ("<site id>" or "<site id>.<credential>") still opens. Checked on every call, so revoking a token or
+    signing a computer out takes effect at once."""
+    site_id, _, computer = subject.partition(".")
     item = db().get(f"tok#{site_id}")
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is no longer valid.")
@@ -849,6 +857,12 @@ def student_token(event, now):
         if not access.credential_ok(computer, site_id, now):
             raise PortalError(401, "This sign-in has ended: the token was replaced or signed out, or you are no longer on the project. Sign in again.")
     check_owner(item)
+    return item
+
+
+def student_token(event, now):
+    data = verify_session_data("student", event, now)
+    item = site_for_subject(data["s"], now)
     if data.get("p") == STUDENT_PREVIEW_MARK:  # a teacher's student view (student_preview below): every change it makes is logged
         method = event["requestContext"]["http"]["method"]
         if method in ("POST", "PUT", "DELETE"):

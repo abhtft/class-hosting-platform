@@ -1,11 +1,11 @@
 # Claude connector for students: build and publish from a chat (plan)
 
-Status: waiting for the owner's approval (written 2026-12-08). Nothing built.
+Status: approved 2026-12-08 with the recommendations for C1 to C4. P1 built on `feat/claude-connector` (local tests, cfn-lint and Checkov pass), not deployed, not yet tried in Claude. One change from section 3: no new Lambda function; the connector is served by the portal function (`DECISIONS.md`).
 Decided by the owner: option A. A student needs only Claude and their portal token. No GitHub, no laptop.
 
 ## 1. What the student does
 
-1. Once: in Claude, Customize > Connectors > Add custom connector, paste `https://deploy.margdarshakss.com/mcp`.
+1. Once: in Claude, Customize > Connectors > Add custom connector, paste `https://<portal address>/mcp`.
 2. Click **Connect**. A portal page opens; the student enters their token there. The token never appears in the chat.
 3. Say "build me a site about ...". Claude writes the pages, saves them, and publishes when the student says yes.
 4. Later, in any new chat: "change the heading on my site". Claude reads the saved files first.

@@ -91,6 +91,11 @@ await step('portal deploy: session-bound upload/publish, expiry, revoke', () => 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP status tool, revoked and expired tokens refused, off by default, no secret in the logs', () => {
+  const r = spawnSync(python, [join(here, 'test_connector.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('custom domains: switch, setup states, removal, cache invalidation, sweeper', () => {
   const r = spawnSync(python, [join(here, 'test_domains.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -431,6 +436,11 @@ await step('portal function: clean URLs, API viewer IP', () => {
   const api = handler({ request: { uri: '/api/teacher/login', headers: { 'x-viewer-ip': { value: '6.6.6.6' } } }, viewer: { ip: '203.0.113.9' } });
   assert.equal(api.uri, '/api/teacher/login');
   assert.equal(api.headers['x-viewer-ip'].value, '203.0.113.9', 'a client-supplied value is overwritten');
+  for (const uri of ['/mcp', '/oauth/authorize', '/.well-known/oauth-protected-resource']) { // the Claude connector: path kept, real host passed on
+    const c = handler({ request: { uri, headers: { host: { value: 'deploy.example.edu' }, 'x-viewer-host': { value: 'evil.example' } } }, viewer: { ip: '203.0.113.9' } });
+    assert.equal(c.uri, uri);
+    assert.equal(c.headers['x-viewer-host'].value, 'deploy.example.edu', 'a client-supplied host is overwritten');
+  }
 });
 
 await step('backend route function: /api/* to /b/<slug>/*', () => {

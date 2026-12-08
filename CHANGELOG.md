@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Claude connector (proof, off by default).** A student can add the portal to Claude as a custom connector, sign in with their token on a portal page, and ask for their site's status. It cannot publish yet. To try it: `node setup.mjs plan --enable connector`, then `apply` (`docs/CLAUDE_CONNECTOR.md`). No new AWS function or table.
+
 Phone layout and "install as app" for the two portals (teacher and student pages). Nothing to do for existing teachers: the portal updates on the next publish.
 
 ### Portals

@@ -77,6 +77,10 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - **Portal backend (`lambda/feedback.py`):** stores student token feedback on the token item (`feedback`, newest 50) and non-token portal feedback under `fb#` in `TokensTable` (no new AWS resource). `GET /api/admin/feedback` returns portal feedback plus read-only counts and newest messages from each storage-enabled app's `feedback` collection (`storage.read_feedback_collection`, skipping `class_quality` thumbs records); `POST /api/admin/feedback/{id}/done` marks portal items done. Logs never contain message text.
 - **Student apps (`starter/template/`):** `frontend/src/HelpPage.tsx` (with `contactEmail`), `frontend/src/FeedbackButton.tsx`, and `backend/feedback.py` / `variants/node-backend/feedback.mjs` (`POST /app-feedback` -> `class_storage` collection `feedback`, falling back to `mailto:` when storage is off). `tools/check.mjs` requires all three (error) whenever `platform.json` has `"helpAndFeedback": true`; older projects upgrade via `npm run addons -- add docs-and-feedback`.
 
+## Claude connector (off by default)
+
+`lambda/connector.py` lets a student add the portal to Claude as a custom connector. `app.handler` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to it; the portal CloudFront function passes the real host in `x-viewer-host`. It reuses `portal.token_owner` (the token typed on the sign-in page) and `portal.site_for_subject` (checked on every call). Grants are items `oac#`, `ort#` and `used#` in the tokens table, removed by TTL. Details: `docs/CLAUDE_CONNECTOR.md`.
+
 ## Google Sheets: linking a sheet and reading it
 
 - Order of an answer with the tool on (`chatwoot_runtime.respond`): hand-over rules, books, and when the books cannot answer, the agent loop (`chatwoot_agent.answer`) with `class_schedule`; a failed read hands the customer to a person (`tool_failed`).
