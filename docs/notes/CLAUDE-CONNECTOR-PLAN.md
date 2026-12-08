@@ -1,6 +1,6 @@
 # Claude connector for students: build and publish from a chat (plan)
 
-Status: approved 2026-12-08 with the recommendations for C1 to C4. P1 built on `feat/claude-connector` (local tests, cfn-lint and Checkov pass), not deployed, not yet tried in Claude. One change from section 3: no new Lambda function; the connector is served by the portal function (`DECISIONS.md`).
+Status: approved 2026-12-08 with the recommendations for C1 to C4. P1 deployed 2026-12-08 and proven 2026-12-09: added in claude.ai, signed in with a test student's token, the chat showed the site status. P2 to P4 not started. One change from section 3: no new Lambda function; the connector is served by the portal function (`DECISIONS.md`).
 Decided by the owner: option A. A student needs only Claude and their portal token. No GitHub, no laptop.
 
 ## 1. What the student does
