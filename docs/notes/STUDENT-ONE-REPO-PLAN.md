@@ -1,6 +1,6 @@
 # One-repo student site: cloud session, portal token and a Claude plugin (plan)
 
-Status: plan only. Nothing built. Decisions S1 to S4 are open (section 5).
+Status: P1 in progress (2026-12-08). Decisions: S3 team marketplace; S4 yes, `test_claude`. **S1 and S2 changed by the owner:** students live in a separate repo, not in the platform repo. The platform repo keeps no student code. The first site is a kit project at the root of a new local repo (`D:\Github_Codes\class-student-sites`, one commit `332024e`); the GitHub repo `class-student-sites` could not be created from here (connector has no repo-create permission, and the built-in browser is not signed in to GitHub). The owner creates it; then it is pushed. Consequence: the gitleaks question about `kit-manifest.json` no longer blocks the platform repo.
 
 ## 1. The goal in one line
 
