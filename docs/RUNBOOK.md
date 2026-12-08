@@ -192,6 +192,10 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 - **Operator DPDP erasure CLI:** `python tools/chatwoot_ctl.py --table <ChatwootTableName> leads-delete <tenant> [--agent <name>] [--contact-hash ch_...] [--yes]` (without `--yes`, counts matching records only).
 - **Tests:** `python tests/test_chatwoot_leads.py`.
 
+## Claude connector
+
+Switch: `node setup.mjs plan --enable connector`, then `apply <plan id>`. Check: `https://<portal>/.well-known/oauth-authorization-server` shows JSON (it says "Not found" while off). Logs: the portal function, lines `connector_*`. Full guide: `docs/CLAUDE_CONNECTOR.md`.
+
 ## Documentation and feedback (portals and student apps)
 
 - **Checks:** `node tests/test_portal_help.mjs` (static checks for `web/help.html`, `web/common.js`, both portal headers, and the Teacher **Feedback** tab) and `python tests/test_feedback.py` (validation, 50-item cap, rate limit, teacher inbox, mark done, read-only app feedback, no text in logs).

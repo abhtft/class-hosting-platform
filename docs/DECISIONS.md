@@ -162,6 +162,12 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - Phone layout is one CSS block in `web/shared.css`, not per-page rules. Why: every portal page shares it, and the test `tests/test_portal_mobile.mjs` guards it.
 - Reuses the kit icons for now. Why: fast and consistent; a portal-specific icon can come later without code change.
 
+## 2026-12-08: The Claude connector lives in the portal function
+- **Decision.** The connector (sign-in and MCP) is `lambda/connector.py`, served by the existing portal function and CloudFront distribution, not by a new function as the plan first said.
+- **Why.** The same function already reads tokens and publishes sites, so a new one would need a copy of its permissions. Nothing new is billed while idle.
+- **Choices.** Client registration is stateless (the client id carries the signed return addresses), only Claude's return addresses are accepted, the sign-in is the class token typed on a portal page, and the switch is opt-in (`--enable connector`).
+- **Limit.** The connector shares the portal function's request throttle. Revisit if a class uses it heavily.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.

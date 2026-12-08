@@ -75,6 +75,9 @@ def handler(event, context):
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         return portal.handle(event, site_url)
+    import connector
+    if connector.is_connector_path(path):  # the Claude connector: sign-in and MCP (connector.py)
+        return connector.handle(event, site_url)
 
     name = authenticate(event)
     if not name:

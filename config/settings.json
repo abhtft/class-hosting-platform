@@ -18,6 +18,11 @@
       "help": "The front door every student backend request passes through: size limits, requests at once, requests per visitor."
     },
     {
+      "id": "connector",
+      "title": "Claude connector",
+      "help": "Students signing in from Claude to their own site: how long a connection lasts and how wrong tokens are limited."
+    },
+    {
       "id": "sessions",
       "title": "Sessions and logins",
       "help": "How long teacher and student sessions last and when repeated wrong passwords lock a login."
@@ -586,6 +591,58 @@
       "code": [
         "gateway.negativeCacheSeconds"
       ]
+    },
+    {
+      "key": "connector.accessMinutes",
+      "group": "connector",
+      "title": "Connector access length",
+      "help": "How long Claude may use one access token before it must renew it.",
+      "unit": "minutes",
+      "default": 60,
+      "min": 5,
+      "max": 720,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["connector.ACCESS_SECONDS"]
+    },
+    {
+      "key": "connector.refreshDays",
+      "group": "connector",
+      "title": "Connector stays signed in",
+      "help": "A connection not used for this long must be made again with the token.",
+      "unit": "days",
+      "default": 30,
+      "min": 1,
+      "max": 180,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["connector.REFRESH_SECONDS"]
+    },
+    {
+      "key": "connector.codeMinutes",
+      "group": "connector",
+      "title": "Connector sign-in code life",
+      "help": "How long Claude has to finish a sign-in after the student presses Connect.",
+      "unit": "minutes",
+      "default": 5,
+      "min": 1,
+      "max": 15,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["connector.CODE_SECONDS"]
+    },
+    {
+      "key": "connector.maxWrongTokens",
+      "group": "connector",
+      "title": "Wrong tokens before a pause",
+      "help": "Wrong tokens typed on the connector sign-in page from one network, per lock period, before it pauses. A class often shares one network.",
+      "unit": "attempts",
+      "default": 30,
+      "min": 5,
+      "max": 500,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["connector.MAX_WRONG_TOKENS"]
     },
     {
       "key": "sessions.teacherHours",
@@ -4462,6 +4519,18 @@
       "scope": "deploy",
       "risk": "careful",
       "template": "Parameter:KnowledgeEnabled"
+    },
+    {
+      "key": "features.connector",
+      "group": "features",
+      "title": "Claude connector",
+      "help": "Students add the portal to Claude and sign in with their token. This version only shows the site's status.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": ["false", "true"],
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Parameter:ConnectorEnabled"
     },
     {
       "key": "features.traces",

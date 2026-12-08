@@ -154,6 +154,13 @@ Parameters:
     Description: >
       Which model answers customers of an agent whose published version names no provider: gemini (Google) or bedrock (Amazon Bedrock, Claude Haiku 5.5, no key). A version
       can choose its own in Studio. The other one is the spare when the first is refused. Needs the model access for Claude Haiku 5.5 in Bedrock for bedrock.
+  ConnectorEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Claude connector: students add the portal to Claude as a custom connector and sign in with their token on a portal page. Served by the
+      portal's own function (no new resource). While 'false' every connector address answers "Not found". See docs/CLAUDE_CONNECTOR.md.
   WorkerEnabled:
     Type: String
     Default: 'false'
@@ -1802,6 +1809,12 @@ Resources:
             request.headers['x-viewer-ip'] = { value: event.viewer.ip };
             return request;
           }
+          if (uri === '/mcp' || uri.indexOf('/oauth/') === 0 || uri.indexOf('/.well-known/oauth-') === 0) {
+            // The Claude connector needs the address the student used; both headers overwrite anything the client sent.
+            request.headers['x-viewer-ip'] = { value: event.viewer.ip };
+            request.headers['x-viewer-host'] = { value: request.headers.host.value };
+            return request;
+          }
           if (uri === '/') return request; // DefaultRootObject serves index.html
           if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
           if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /teacher -> /teacher.html
@@ -1864,6 +1877,36 @@ Resources:
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
+          - PathPattern: /mcp
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
+          - PathPattern: /oauth/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
+          - PathPattern: /.well-known/oauth-*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
 
   # ---------- Upload API ----------
   DeployApi:
@@ -1894,6 +1937,7 @@ Resources:
           WORKER_DISK_GB: !If [UseWorker, !Ref WorkerDiskGb, '']
           WORKER_MAX_MINUTES: !If [UseWorker, !Ref WorkerMaxMinutes, '']
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
+          CONNECTOR_ENABLED: !Ref ConnectorEnabled
       Policies:
         - Statement:
             - !If # compute worker: the teacher's Start and Stop buttons (this one machine) and the page reading its state and last report
@@ -2031,6 +2075,24 @@ Resources:
             ApiId: !Ref DeployApi
             Path: /api/{proxy+}
             Method: ANY
+        Connector: # the Claude connector (lambda/connector.py); answers 404 while ConnectorEnabled is 'false'
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DeployApi
+            Path: /mcp
+            Method: ANY
+        ConnectorSignIn:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DeployApi
+            Path: /oauth/{proxy+}
+            Method: ANY
+        ConnectorDiscovery:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DeployApi
+            Path: /.well-known/{proxy+}
+            Method: GET
 
   # Daily: move the site of every token past expiry + grace to archive/ (never deletes anything).
   SweeperFunction:
