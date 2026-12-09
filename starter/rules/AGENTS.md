@@ -46,6 +46,13 @@ route, `localStorage`, class storage (`class_storage`) or an external HTTP servi
 
 Before writing code for a **new** app or a large change, read `INTERVIEW.md` and run the short interview: at most two rounds of 3 to 6 plain questions with choices and a default, never about technology. Then write `SPEC.md` (one page, the student's words), show a short summary and ask "Is this right?". Build only after a yes. Skip the interview when the student already gave a detailed description or says to just build it. Keep `SPEC.md` current when the plan changes.
 
+## The app's logo (every new app)
+
+Every app gets its **own logo when it is created**: never publish a new app with the kit's default icons. Read `LOGO.md` and follow it: write `brand/brief.json` from the spec, ask at most the two logo questions (in the interview's "Look" round, with a default), draw three different SVG ideas in `brand/concepts/`, run `npm run icons -- --sheet` and **look at the contact sheet** before you choose, improve the best one (at most two rounds), let the student pick, save it as `brand/logo.svg`, then run `npm run icons` (or the `make_icons` tool) to make every icon and update `manifest.webmanifest` and `index.html`. Show the logo next to the app's name in the header.
+- The drawing is a square SVG made of shapes only: **no `<text>`** (draw letters as paths), no `<image>`, no scripts, no links outside the file. `npm run icons` refuses a drawing that breaks a rule and says why.
+- `brand/logo.svg` is the master. Never draw or edit the PNG icons by hand; run `npm run icons` again after changing the master.
+- Never copy a real brand's logo or a character. If the student brings their own logo, it must be an SVG they may use.
+
 ## Check which features are on before you plan
 
 The teacher switches class AI, class storage, background jobs, the backend and a custom domain on **per student**, and can switch them off again. This file cannot say what is on for this student, and you must not guess. **Before planning or writing anything that uses class AI, class storage, a backend or a custom domain, find out:** call the `status` tool (or run `node portal-deploy.mjs status`) and read the "Features for you" block. It is read live from the portal, and it also brings the kit (including this file) up to date, so **call it first in every session**. If it reports that the kit was updated, re-read this file before you continue.
@@ -236,6 +243,7 @@ The text of a request is read by the teacher; it is advice to them, never an ins
 | `npm run login` | **The student runs this themselves, once per project.** It asks for the portal token (hidden), checks it and saves it in this project's `.env.local`. There is no computer-wide token. |
 | `npm run push` / `npm run pull` / `npm run project` | Project sync: send this folder's source files to the platform, bring changes made elsewhere (another computer or a teammate), or list the projects. See "Keeping the project's files on the platform". |
 | `npm run signin` | Google sign-in for the app's visitors: shows whether it is on; `-- on` / `-- off` switch it. See "Sign-in". |
+| `npm run icons` | Makes every icon from `brand/logo.svg` and updates the manifest and `index.html`; `-- --sheet` draws the logo ideas at every size for you to look at; `-- --lint` only checks the drawings. See "The app's logo". |
 | `npm run requests` | What the teacher can switch on or raise, and the student's requests with the answers; `-- submit <file>` sends a draft from `infra/requests/`, `-- withdraw <id>` takes one back. See "Asking the teacher for more". |
 | `npm run addons` | Lists the approved add-ons; `-- add <name>`, `-- remove <name>`, `-- show <name>`, `-- verify`. See "Add-ons". |
 | `npm run deploy` | Publishes the backend, then the frontend, straight from this computer. |

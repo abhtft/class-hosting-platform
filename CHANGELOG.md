@@ -4,6 +4,28 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**App logos (kit 2.19.0).** Every new student app gets its own logo while it is built, instead of the kit's placeholder square. Nothing to do for existing teachers beyond the usual update and portal publish; older projects receive the playbook and the tool with the next kit sync.
+
+### Student kit (2.19.0)
+
+- **`LOGO.md`**, the playbook the AI editor follows: a brief from `SPEC.md` (`brand/brief.json`), at most two questions in the interview's "Look" round, three different SVG ideas in `brand/concepts/`, a contact sheet it must look at and score (16, 32, 64 px and large, light and dark, Android's round mask, two tones), at most two rounds of improvement, the student picks, `brand/logo.svg` becomes the master.
+- **`npm run icons`** (`tools/icons.mjs`): makes `favicon.svg`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png` and `og-image.png` from the master, and updates the manifest (names, colours, icons) and `index.html` (icon links, theme colour, the placeholder title) only where needed. `-- --sheet` draws the contact sheet into `.cache/logo/sheet.png`; `-- --lint` checks the drawings. Drawings are refused when they contain scripts, event handlers, outside links, embedded pictures or `<text>`, or are not square.
+- **Renderer fetched once, pinned:** `@resvg/resvg-wasm` 2.6.2 (MPL-2.0) via `npm pack --ignore-scripts`, checked by npm's sha512 and per-file sha256, kept in `.cache/` (now in `.gitignore`). Not shipped in the kit.
+- **MCP tool `make_icons`:** `sheet: true` returns the contact sheet as an image, so the editor sees what it drew.
+- **Check:** error for an SVG in `frontend/` with a script, event handler, `javascript:` or `<foreignObject>`; warnings for placeholder icons, a missing icon link, icons older than `brand/logo.svg`, and manifest icons that do not exist. A fresh kit's only warning is the placeholder logo.
+- **Rules and interview:** a short "The app's logo" section in `AGENTS.md`, the logo questions in `INTERVIEW.md`, a `## Logo` line in the `SPEC.md` template. The starter's `index.html` links `favicon.svg`.
+
+### Logo ideas from an image model (optional, off for every student)
+
+- **Teacher switch "Logo ideas"** in a student's Class AI card (only for OpenRouter students): a vector image model (`recraft/recraft-v4-vector`, about $0.08 an image at the time of writing; `AI_LOGO_MODEL` on the portal function overrides it) can draw one extra logo idea at a time. It is called with the **student's own capped OpenRouter key**, so every idea is paid from and stopped by their AI cap; on top, at most 10 ideas a day per student.
+- **`POST /api/student/logo-ideas`** (`lambda/logo_ideas.py`): validates the prompt and up to 3 colours, adds a fixed design brief (one bold symbol, flat colours, no text, readable at 16 px), and refuses the model's SVG **whole** if it has a script, an event handler, `javascript:`, `<foreignObject>`, an outside link or a DOCTYPE. Nothing is stored or logged.
+- **Student side:** `npm run icons -- --idea "a leaf on a notebook" [--colors "#15803d,#bbf7d0"]` (through the new `portal-deploy.mjs logo-idea`) saves `brand/concepts/idea-N.svg` for the same contact sheet; `status` lists "Logo ideas" under "Features for you". `LOGO.md` says to ask the student before spending. Drawings between 50 and 150 KB are now a warning (model drawings are detailed); over 150 KB is refused.
+- **To apply:** nothing; the switch is off for everyone. No new AWS resource, no template change.
+
+### Portals
+
+- **Teacher page:** a published student's avatar shows their site's own `icon-192.png` (the initial stays if it does not load).
+
 **The teacher can show a project's master token again.** Every project made from this release on keeps its `mds_` token recoverable: the project card and drawer show it masked (`mds_••••abcd`) with **Show** (hides itself again after 30 seconds) and **Copy**, and the drawer adds **Copy message for the student**. The token is derived from a random value kept on the project and the platform's signing secret, so the token text is still never stored. Every show is logged (`master_token_shown`, never the token), the drawer shows when it was last shown, and at most `tokens.revealsPerHour` (100) shows are allowed an hour. Projects made before this release say "not stored" (their token was never kept; revoke and remake if it is lost). Google-made projects and revoked projects show no token.
 
 - **What you must do:** the usual `plan` and `apply` of the platform (no new AWS resource, no new permission, no kit change). Students notice nothing.

@@ -168,6 +168,7 @@ def view(item, now):
         "used_usd": used_micro / MICRO, "remaining_usd": max(limit_micro - used_micro, 0) / MICRO,
         "checked_at": s.get("checked_at"), "env_names": list(AI_ENV_NAMES) if s.get("enabled") else [], "timeout_seconds": student_timeout(),
         "key_active": True if gem else bool(s.get("key")) and not s.get("key_disabled", False),
+        "logo_ideas": bool(s.get("logo_ideas")), "logo_ideas_offered": provider(item) == "openrouter",
     }
     if not gem and model == default_model() and typical_call_usd() > 0:
         out["approx_calls"] = int(limit_micro / MICRO / typical_call_usd())
@@ -198,6 +199,10 @@ def _parse(body, item):
         changes["provider"] = body["provider"]
         if changes["provider"] != provider(item) and "model" not in body:
             changes["model"] = ""  # a model id of one provider means nothing to the other: back to that provider's default
+    if "logo_ideas" in body:  # logo ideas from a vector image model (logo_ideas.py): off until the teacher switches them on
+        if not isinstance(body["logo_ideas"], bool):
+            raise PortalError(400, "logo_ideas must be true or false.")
+        changes["logo_ideas"] = body["logo_ideas"]
     if "model" in body:
         model = str(body["model"] or "").strip()
         chosen = changes.get("provider", provider(item))

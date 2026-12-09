@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-09: Every new student app gets its own logo, made by the student's AI editor
+
+- **What.** Kit 2.19.0: `LOGO.md` (the playbook), `tools/icons.mjs` (`npm run icons`, `--sheet`, `--lint`), a logo section in `starter/rules/AGENTS.md`, logo questions in `INTERVIEW.md` and a `## Logo` line in `SPEC.md`, the MCP tool `make_icons` (returns the contact sheet as an image), logo rules in `tools/check.mjs`, a default `favicon.svg` and icon link in the starter, and the site's own icon as the student's avatar on the teacher page.
+- **Why.** Apps on the platform are built by the student's AI editor, not by Studio, so the logo step has to live in the kit to reach every app. The editor is already a capable agent; what it lacked was a way to see its drawing at 16 px, on dark, in a round mask and in two tones. The contact sheet gives it that feedback loop, which matters more than splitting the work across several agents. The editor writes SVG (not an image model): logos are simple geometry, SVG scales to every size and stays editable, and the class AI is text-only. A Studio feature and an image model (Recraft's vector models through OpenRouter) were considered and left for later: Studio is not in the path of a student's app, and an image model needs a new paid endpoint and a teacher switch.
+- **Renderer.** `@resvg/resvg-wasm` 2.6.2 (MPL-2.0), fetched on first use with `npm pack --ignore-scripts`, pinned by npm's sha512 and by sha256 of each file, kept in the project's `.cache/`. Not vendored because the teacher package has a 5 MB cap and is at 4.7 MB. The fallback considered (a page in `npm run dev` that draws with the browser's canvas) needs a click, so it is not built.
+- **Check level.** The placeholder icons, a missing icon link, stale icons and a manifest icon that does not exist are **warnings**, so an app is never blocked for its logo. An SVG with a script, an event handler, `javascript:` or `<foreignObject>` anywhere in `frontend/` is an **error**: it runs on the student's address when opened.
+- **Cost & limits.** No AWS resource, no AI spend on the platform (the editor's own model draws). The first `npm run icons` needs the internet once (about 1 MB). Plan: the "Logo at app creation" plan doc in the Studio project.
+
 ## 2026-12-09: The teacher can show a new project's master token again
 
 - **What.** A master token (`mds_`) is now derived: `mds_` + `HMAC-SHA256(K, nonce)[:16]`, with `K` its own key from the signing secret (`lambda/master_token.py`). The project keeps the nonce and `token_v`; the hash is still the id, so login and the kit are unchanged. `POST /api/admin/tokens/{id}/token` shows it to the teacher; the card and drawer show it masked with **Show** and **Copy** (re-masked after 30 seconds), and the drawer has **Copy message for the student**. Plan: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md).

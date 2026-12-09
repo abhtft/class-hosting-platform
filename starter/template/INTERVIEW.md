@@ -24,6 +24,7 @@ before any code. A few good questions now save the student many rounds of "no, n
 - **Does anything take more than a few seconds?** (a report, many AI steps in a row, summarising lots of notes). If background jobs are on it can run as a job while the page shows "working..."; if they are off, keep it to one short step and say so.
 - **Does it need the AI?** If it is on: what should the AI do, in one sentence, and what must it refuse or avoid?
 - **What does it look like?** Three words ("calm, dark, playful"), or a site they like, plus a main colour. Do they have their own text, photos or logo?
+- **The logo** (every app gets one, see `LOGO.md`). Ask only what the description does not answer, at most two: "For the logo: (a) a small picture, (b) your initials or the first letter, (c) a picture inside a circle? If unsure I'll pick (a)." and "Anything it should show or remind people of (a leaf, a book, a rocket)? If none, I'll pick from your app's idea." If they already have a logo they may use, ask for it as an SVG.
 - **Is there anything it must not do or show?** (Nobody's private data; no real names or photos of other people without asking them.)
 
 ## Extra questions by kind of app
@@ -64,6 +65,9 @@ Keep it under one page, in the student's words:
 
 ## Look
 <three words, main colour, text and pictures the student will provide>
+
+## Logo
+<picture / initials / picture in a circle; what it should show; or "the student's own">
 
 ## Not included (yet)
 <things we agreed to leave out, and why>

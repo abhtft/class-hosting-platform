@@ -312,6 +312,16 @@ await step('installable starter: the manifest, three real PNG icons of the sizes
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('app logo (LOGO.md): the drawing rules refuse scripts, outside links, text and non-square drawings; npm run icons fetches the pinned renderer by fingerprint, draws a contact sheet and every icon at its size, updates the manifest and index.html only where needed; the check warns about placeholder and stale icons and refuses an SVG that runs a script', () => {
+  const r = spawnSync('node', [join(here, 'test_icons.mjs')], { encoding: 'utf8', timeout: 600000 });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('logo ideas from a vector image model: off until the teacher switches them on, only on the student\'s own OpenRouter key, validated input, a daily count, and an SVG that could run a script or load from outside refused whole', () => {
+  const r = spawnSync(python, [join(here, 'test_logo_ideas.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sign-in for student apps (platform side): one shared Cognito pool with one Google registration made once, a client with its own return address per app, the Google setting read from Systems Manager and refused plainly when missing, no secret stored, a stopped run finished without a second pool, turning sign-in off and on per app', () => {
   const r = spawnSync(python, [join(here, 'test_auth.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
