@@ -20,7 +20,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir, hostname } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { deflateRawSync } from 'node:zlib';
@@ -128,6 +128,7 @@ export function featureList(token) {
     offer(token.storage, 'Class storage', 'storage', 'on'),
     offer(token.knowledge, 'Class knowledge', 'knowledge', 'on'),
     offer(jobs, 'Background jobs', 'jobs', jobs?.minutes ? `on (up to ${jobs.minutes} minute${jobs.minutes === 1 ? '' : 's'} each, ${jobs.per_day} a day, ${jobs.concurrent} at a time)` : 'on'),
+    offer(token.ai ? { available: Boolean(token.ai.available), enabled: Boolean(token.ai.enabled && token.ai.logo_ideas && token.ai.logo_ideas_offered) } : null, 'Logo ideas', 'logo_ideas', 'on (npm run icons -- --idea "...": a vector model draws one logo idea, paid from your AI allowance; LOGO.md)'),
     offer(domain, 'Custom domain', 'custom_domain', domain?.domain ? `on (${domain.domain}, ${domain.state})` : 'on, no domain set yet'),
   ];
 }
@@ -596,6 +597,25 @@ For your teacher (once for the whole class): the Google client must list this re
   }
 }
 
+/** `logo-idea "<what it shows>" [--colors #aabbcc,#ddeeff] [--out brand/concepts/4.svg]`: one logo idea drawn by the class's vector image model,
+ *  saved as an SVG for LOGO.md step 3 (only when the teacher switched logo ideas on; each idea is paid from the AI allowance). */
+async function logoIdeaCommand() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const prompt = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !['--colors', '--out'].includes(all[i - 1])).join(' ').trim();
+  if (!prompt) fail('Say what the logo should show:  npm run icons -- --idea "a leaf on an open notebook"');
+  const colors = (option('--colors', '') || '').split(',').map((c) => c.trim()).filter(Boolean);
+  const out = option('--out', join('brand', 'concepts', 'idea.svg'));
+  if (!/\.svg$/i.test(out) || out.split(/[\\/]/).includes('..') || /^([a-z]:)?[\\/]/i.test(out)) fail('--out must be an .svg file inside the project.');
+  const { session } = await signIn(saved);
+  console.log('Asking the image model for a logo idea (about 10 to 20 seconds) ...');
+  const answer = await api('POST', '/api/student/logo-ideas', { session, body: { prompt, colors } });
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, answer.svg);
+  console.log(`✔ Saved ${out} (${answer.model}; ${answer.ideas_left_today} more today).`);
+  console.log('  Run  npm run icons -- --sheet  and LOOK at it next to your own ideas (LOGO.md step 4). A model\'s drawing is often too detailed for 16 px: simplify it by hand if it wins.');
+}
+
 // ---------- main ----------
 async function main() {
   if (args[0] === 'login') return flag('--google') ? pairLogin() : login(option('--token'));
@@ -603,6 +623,7 @@ async function main() {
   if (args[0] === 'status') return status();
   if (args[0] === 'logs') return logs();
   if (args[0] === 'signin') return signinCommand();
+  if (args[0] === 'logo-idea') return logoIdeaCommand();
   if (args[0] === 'knowledge') return knowledgeCommand();
   if (args[0] === 'traces') return tracesCommand();
   if (['pull', 'push', 'project'].includes(args[0])) return projectCommand(args[0]);

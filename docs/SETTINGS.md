@@ -585,3 +585,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `feedback.MAX_TOKEN_ITEMS` | Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small. |
 | `feedback.MAX_PORTAL_ITEMS` | Cap on non-token portal feedback items (newest 100) in TokensTable. |
 | `feedback.RATE_LIMIT_PER_HOUR` | Abuse brake for non-teacher portal feedback submissions per IP per hour (20). |
+| `logo_ideas.PER_DAY` | The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets. |
+| `logo_ideas.MAX_PROMPT` | The longest description of a logo idea (600 characters): a logo is described in a sentence, and the platform adds its own design brief. |
+| `logo_ideas.MAX_SVG_BYTES` | The largest SVG accepted from the image model (400 KB): far above a usable logo, a bound on the portal's response, not a setting. |
+| `logo_ideas.TIMEOUT_SECONDS` | How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout. |

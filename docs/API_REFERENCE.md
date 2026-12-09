@@ -168,6 +168,8 @@ Body `{ "page": "student" | "teacher" | "help", "message": "..." }` (`message` 1
 
 `GET /api/student/ai` returns `200 { "token": <view> }` with fresh usage (read from OpenRouter, cached 20 s). The student page asks once a minute.
 
+`POST /api/student/logo-ideas` `{ "prompt": "a leaf on a notebook", "colors": ["#15803d"] }` returns `200 { "svg", "model", "ideas_left_today" }`: one logo idea from a vector image model, made with the student's own OpenRouter key (paid from their AI cap). `403` while the teacher's "Logo ideas" switch (`logo_ideas` in `PUT .../ai`) is off, class AI is off or the student is not on OpenRouter; `400` bad prompt (3 to 600 characters) or colours (up to 3 `#rrggbb`); `429` after 10 ideas in a day; `402` AI allowance used up; `502` when the model fails or its SVG contains a script, event handler or outside link (refused whole). See `lambda/logo_ideas.py`.
+
 ### Class storage usage
 
 `GET /api/student/storage` returns `200 { "token": <view>, "files": { "count": 3, "bytes": 123456 } | null }`. `files` is counted by listing the student's folder (so it is not part of every view) and is `null` when storage is off for the student.

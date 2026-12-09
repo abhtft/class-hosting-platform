@@ -6,6 +6,8 @@
 //   npm run icons -- --sheet [a.svg ...] a contact sheet of the logo ideas (default: brand/concepts/*.svg) at every size, light and dark,
 //                                        as a phone's round mask and in two tones: .cache/logo/sheet.png. LOOK at it.
 //   npm run icons -- --lint [a.svg ...]  only check the drawings against the rules (safe, square, no text, few colours); writes nothing
+//   npm run icons -- --idea "a leaf on a notebook"   one more idea from the class's vector image model, when the teacher switched
+//                                        "Logo ideas" on (npm run deploy -- status shows it; paid from your AI allowance): brand/concepts/idea-N.svg
 //   add --json for a machine-readable result.
 //
 // The drawing is turned into pictures by resvg (an open-source SVG renderer, MPL-2.0) compiled to WebAssembly. It is not shipped in the kit (it is
@@ -97,13 +99,16 @@ export async function renderPng(svg, width) {
 }
 
 // ---------- the rules a logo drawing must follow (LOGO.md, "The drawing") ----------
-export const MAX_SVG_BYTES = 50 * 1024;
+export const MAX_SVG_BYTES = 150 * 1024;
+export const GOOD_SVG_BYTES = 50 * 1024;
 /** Problems in one SVG drawing: errors (refused) and warnings (probably a mistake). */
 export function lintSvg(text) {
   const errors = [];
   const warnings = [];
   const body = text.replace(/<!--[\s\S]*?-->/g, '');
-  if (Buffer.byteLength(text) > MAX_SVG_BYTES) errors.push(`it is ${Math.round(Buffer.byteLength(text) / 1024)} KB; a logo stays under ${MAX_SVG_BYTES / 1024} KB (simplify the paths, round numbers to 1 decimal)`);
+  const kb = Math.round(Buffer.byteLength(text) / 1024);
+  if (Buffer.byteLength(text) > MAX_SVG_BYTES) errors.push(`it is ${kb} KB; a logo stays under ${GOOD_SVG_BYTES / 1024} KB and may never pass ${MAX_SVG_BYTES / 1024} KB (simplify the paths, round numbers to 1 decimal)`);
+  else if (Buffer.byteLength(text) > GOOD_SVG_BYTES) warnings.push(`it is ${kb} KB; a logo is usually under ${GOOD_SVG_BYTES / 1024} KB (too much detail for small icons?)`);
   if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(body)) errors.push('it must start with <svg ...> (no DOCTYPE, nothing before it)');
   const view = body.match(/<svg[^>]*\sviewBox\s*=\s*["']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/);
   if (!view) errors.push('the <svg> has no viewBox; use viewBox="0 0 512 512"');
@@ -264,6 +269,24 @@ async function main() {
     }
     process.exitCode = report.ok ? 0 : 1;
   };
+
+  if (args.includes('--idea')) {
+    const deploy = join(root, 'portal-deploy.mjs');
+    if (!existsSync(deploy)) { report.ok = false; report.notes.push('portal-deploy.mjs is missing, so the portal cannot be asked. Restore it from the kit.'); return finish(); }
+    const dir = join(root, 'brand', 'concepts');
+    let n = 1;
+    while (existsSync(join(dir, `idea-${n}.svg`))) n++;
+    const out = `brand/concepts/idea-${n}.svg`;
+    const words = args.filter((a, i) => i > args.indexOf('--idea') && !a.startsWith('--') && !['--root', '--colors'].includes(args[i - 1])).join(' ');
+    const colours = option('--colors', '');
+    const r = spawnSync(process.execPath, [deploy, 'logo-idea', words, '--out', out, ...(colours ? ['--colors', colours] : [])], { cwd: root, encoding: 'utf8', timeout: 90000 });
+    if (!asJson) process.stdout.write(r.stdout || '');
+    if (r.status !== 0 || !existsSync(join(root, out))) { report.ok = false; report.notes.push((r.stderr || r.stdout || 'The idea could not be made.').trim()); return finish(); }
+    report.lint = lintFiles([join(root, out)]);
+    report.idea = out;
+    report.ok = !report.lint[0].errors.length;
+    return finish();
+  }
 
   if (args.includes('--lint')) {
     const files = svgFiles(args, ['brand', 'concepts']);
