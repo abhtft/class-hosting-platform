@@ -59,4 +59,8 @@ for (const file of ['web/install.js', 'web/teacher.html', 'web/student.html', 'w
 assert.ok(!/localStorage|sessionStorage|document\.cookie|indexedDB|caches\./.test(read('web/install.js')), 'install.js must not store anything');
 say('no service worker, and install.js stores nothing');
 
+// 6. The publish step labels the manifest as a manifest. Without this the portal served application/octet-stream (found on the live portal 2026-12-09).
+assert.ok(read('admin.mjs').includes("'.webmanifest': 'application/manifest+json"), 'admin.mjs portal-publish must label .webmanifest as application/manifest+json');
+say('portal-publish labels the manifest application/manifest+json');
+
 console.log('portal mobile and install checks passed');
