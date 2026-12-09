@@ -22,6 +22,7 @@
     "signin": "node portal-deploy.mjs signin",
     "requests": "node portal-deploy.mjs requests",
     "eval": "node tools/eval.mjs",
+    "icons": "node tools/icons.mjs",
     "deploy": "node portal-deploy.mjs"
   }
 }

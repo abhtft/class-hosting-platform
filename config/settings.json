@@ -758,6 +758,21 @@
       ]
     },
     {
+      "key": "tokens.revealsPerHour",
+      "group": "tokens",
+      "title": "Times per hour the teacher can show a master token",
+      "help": "How many times in one hour the teacher page may show a project's master token. A cap against a stolen teacher session copying every token by script.",
+      "unit": "times",
+      "default": 100,
+      "min": 10,
+      "max": 1000,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "master_token.REVEALS_PER_HOUR"
+      ]
+    },
+    {
       "key": "ai.defaultLimitUsd",
       "group": "ai",
       "title": "Default AI spending cap per student",
@@ -5011,6 +5026,14 @@
       "reason": "AWS list prices used to estimate the extras' spend (micro-dollars per unit); they change only when AWS changes them."
     },
     {
+      "code": "master_token.VERSION",
+      "reason": "The version of the master-token derivation stored on each project (1). A format marker, not a limit."
+    },
+    {
+      "code": "master_token.HOUR",
+      "reason": "One hour in seconds (3600): the window of the reveal cap, which tokens.revealsPerHour counts in."
+    },
+    {
       "code": "resource_requests.MAX_ITEMS",
       "reason": "The most capabilities in one resource request (6): enough for a project's real needs, short enough for one card the teacher can read."
     },
@@ -5349,6 +5372,22 @@
     {
       "code": "feedback.RATE_LIMIT_PER_HOUR",
       "reason": "Abuse brake for non-teacher portal feedback submissions per IP per hour (20)."
+    },
+    {
+      "code": "logo_ideas.PER_DAY",
+      "reason": "The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets."
+    },
+    {
+      "code": "logo_ideas.MAX_PROMPT",
+      "reason": "The longest description of a logo idea (600 characters): a logo is described in a sentence, and the platform adds its own design brief."
+    },
+    {
+      "code": "logo_ideas.MAX_SVG_BYTES",
+      "reason": "The largest SVG accepted from the image model (400 KB): far above a usable logo, a bound on the portal's response, not a setting."
+    },
+    {
+      "code": "logo_ideas.TIMEOUT_SECONDS",
+      "reason": "How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout."
     }
   ]
 }

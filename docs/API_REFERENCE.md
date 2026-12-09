@@ -30,8 +30,11 @@ Create a token. Body:
 | `student_name` | string, ≤ 60 | optional |
 | `slug` | string | optional site name: 1 to 30 of `a-z 0-9 -`, not reserved, not used |
 
-→ `201 { "token": "mds_…", "item": <token view> }`. **The plaintext token is returned only here.**
+→ `201 { "token": "mds_…", "item": <token view> }`. The token is derived from a random nonce kept on the project and the platform's signing secret, so the teacher can show it again with the route below; only its SHA-256 (the project id) and the nonce are stored.
 Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
+
+### `POST /api/admin/tokens/{id}/token`
+Teacher session required. Shows the project's master token again: `200 { "token": "mds_…", "shown_at": <epoch> }` with `cache-control: no-store`. Sets `token_shown_at` on the project and logs `master_token_shown` (teacher, slug, request id; never the token). `404` for an unknown project, a project made before tokens were kept, or a Google-made project (none has a master token); `409` if the project is revoked, or the platform's signing secret changed since the token was made (the token still signs in but cannot be shown); `429` after `tokens.revealsPerHour` shows in one clock hour. A student session cannot call it (`401`). The token list (`GET /api/admin/tokens`) never carries a token.
 
 ### `GET /api/admin/feedback`
 Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ { "token_id", "slug", "student_name", "count", "messages": [ { "id", "message", "created_at", "visitor" } ] } ] }`. Lists portal feedback (from student tokens and `fb#` portal items, open first then newest first) and a read-only summary of each storage-enabled student app's `feedback` collection (skipping `class_quality` thumbs records).
@@ -207,6 +210,8 @@ Body `{ "page": "student" | "teacher" | "help", "message": "..." }` (`message` 1
 
 `GET /api/student/ai` returns `200 { "token": <view> }` with fresh usage (read from OpenRouter, cached 20 s). The student page asks once a minute.
 
+`POST /api/student/logo-ideas` `{ "prompt": "a leaf on a notebook", "colors": ["#15803d"] }` returns `200 { "svg", "model", "ideas_left_today" }`: one logo idea from a vector image model, made with the student's own OpenRouter key (paid from their AI cap). `403` while the teacher's "Logo ideas" switch (`logo_ideas` in `PUT .../ai`) is off, class AI is off or the student is not on OpenRouter; `400` bad prompt (3 to 600 characters) or colours (up to 3 `#rrggbb`); `429` after 10 ideas in a day; `402` AI allowance used up; `502` when the model fails or its SVG contains a script, event handler or outside link (refused whole). See `lambda/logo_ideas.py`.
+
 ### Class storage usage
 
 `GET /api/student/storage` returns `200 { "token": <view>, "files": { "count": 3, "bytes": 123456 } | null }`. `files` is counted by listing the student's folder (so it is not part of every view) and is `null` when storage is off for the student.
@@ -254,6 +259,9 @@ Returned by almost every route above (`token`, `item`, or inside lists).
   "archived": false,                "archived_at": null,
   "regen": { "state": "none" },     // none | pending | approved | denied (+ requested_at, note, resolved_at, days, reason)
   "can_request_regen": false,
+  "token_stored": true,             // false: made before tokens were kept, so nothing can be shown
+  "token_viewable": true,           // stored and not revoked: the teacher's Show and Copy work
+  "token_shown_at": null,           // when the teacher last showed it
   "custom_domain": {
     "available": true, "enabled": false, "domain": "", "state": "none",
     "message": "", "cname_target": "<id>.cloudfront.net", "site_url": ""

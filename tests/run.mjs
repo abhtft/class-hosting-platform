@@ -86,6 +86,13 @@ await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('master token: derived, hash is the id, shown only to the teacher, never in the list, not stored for old projects, revoked and changed secret refused, hourly cap', () => {
+  const r = spawnSync(python, [join(here, 'test_master_token.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_master_token_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -312,6 +319,16 @@ await step('settings registry: config/settings.json is well formed and tied to c
 
 await step('installable starter: the manifest, three real PNG icons of the sizes it names, the links in index.html, an install script that never writes HTML from text, caches nothing and asks for no permission, and a built kit carries all of it', () => {
   const r = spawnSync('node', [join(here, 'test_installable.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('app logo (LOGO.md): the drawing rules refuse scripts, outside links, text and non-square drawings; npm run icons fetches the pinned renderer by fingerprint, draws a contact sheet and every icon at its size, updates the manifest and index.html only where needed; the check warns about placeholder and stale icons and refuses an SVG that runs a script', () => {
+  const r = spawnSync('node', [join(here, 'test_icons.mjs')], { encoding: 'utf8', timeout: 600000 });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('logo ideas from a vector image model: off until the teacher switches them on, only on the student\'s own OpenRouter key, validated input, a daily count, and an SVG that could run a script or load from outside refused whole', () => {
+  const r = spawnSync(python, [join(here, 'test_logo_ideas.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

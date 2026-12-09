@@ -156,8 +156,18 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 |---|---|---|
 | R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
 | R2 | **Built in 2.18.0 (not released, not tried on real AWS):** provisioner, per-app roles and stacks, `schedule` and `queue`, plan-bound approval, adjust with a new plan. Left: a real-AWS run. | An approved schedule calls a student's backend on the test platform; a tampered plan is refused. |
-| R3 | **Built in 2.18.0 (not released, not tried on real AWS):** monthly caps (app and class), 80% warning, pause at 100%, pause at expiry and removal later, teacher pause / resume / revoke / cap / move back to user, history. Left: a real-AWS run. | A capped queue pauses at 100 percent; every decision has an audit line. |
-| R4 | **Built in 2.18.0 (not released, not tried on real AWS):** `table`, `bucket`, `email` (off until a verified sender is set), proposals, extras the teacher adds to any project. Left: a real-AWS run; e-mail to the student when a request is answered. | A proposal becomes a catalogue entry and is then requested normally. |
+| R3 | **Built in 2.19.0 (not released, not tried on real AWS):** monthly caps (app and class), 80% warning, pause at 100%, pause at expiry and removal later, teacher pause / resume / revoke / cap / move back to user, history. Left: a real-AWS run. | A capped queue pauses at 100 percent; every decision has an audit line. |
+| R4 | **Built in 2.19.0 (not released, not tried on real AWS):** `table`, `bucket`, `email` (off until a verified sender is set), proposals, extras the teacher adds to any project. Left: a real-AWS run; e-mail to the student when a request is answered. | A proposal becomes a catalogue entry and is then requested normally. |
+
+## 16. The teacher can show every new project's master token
+
+Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. **M1 to M3 built (not released, not tried on real AWS)**; D1 decided (derive, no KMS), D2 to D7 on the recommended answers. Left: release and a check on the live teacher page.
+
+| # | Item | Done when |
+|---|---|---|
+| M1 | Server: `lambda/master_token.py`, reveal route, view fields, log line, hourly cap. | A derived token signs in and its hash is the site id; an old project answers "not stored". |
+| M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
+| M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
 
 ## 13. Out of scope for now
 

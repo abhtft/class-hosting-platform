@@ -121,6 +121,8 @@ seed("Bob", 2, regen={"state": "pending", "requested_at": t0 - 7200, "note": "Ne
 seed("Carol", -1)
 dave = seed("Dave", -5, archived=True, archived_at=t0 - 2 * DAY)
 seed("Erin", 10, revoked=True)
+frank = seed("Frank", 15)
+portal.db().update(f"tok#{frank}", {}, remove=("token_nonce", "token_v"))  # made before master tokens were kept: the card says "not stored"
 print("Teacher: teacher / teacher-pass-123")
 _alice = portal.db().get(f"tok#{[k for k in portal.db().items if k.startswith('tok#') and portal.db().items[k].get('student_name') == 'Alice'][0][4:]}")
 portal.db().update(_alice["pk"], {"traces": {"level": "masked"}})

@@ -6,6 +6,7 @@ import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { extrasSection, resourceRow } from './resource_requests.js';
+import { tokenRow } from './master_token.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -88,7 +89,12 @@ function avatar(t, size = '') {
   let hash = 0;
   for (const ch of t.slug) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
   const label = (t.student_name || t.slug).trim().charAt(0).toUpperCase();
-  return h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  const el = h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  // the app's own logo (the kit's LOGO.md makes icon-192.png) once the site has been published; if it does not load, the initial stays
+  if (typeof t.url === 'string' && /^https:\/\//.test(t.url) && t.last_deploy_at) {
+    el.append(h('img', { src: `${t.url.replace(/\/$/, '')}/icon-192.png`, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  }
+  return el;
 }
 
 const chip = (label, title) => h('span', { class: 'chip', title }, label);
@@ -191,7 +197,7 @@ function projectCard(t) {
     h('span', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, lifeText(t)),
       t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
     h('span', { class: 'small muted' }, t.last_deploy_at ? `Last deploy ${date(t.last_deploy_at)}` : 'Never deployed'));
-  return h('div', { class: 'pcard' }, details, studentViewButton(t));
+  return h('div', { class: 'pcard' }, details, tokenRow(t, { call, compact: true }), studentViewButton(t));
 }
 
 /** The button that opens the student page of one project. A revoked project has no student view, so the button is disabled with the reason. */
@@ -965,7 +971,8 @@ function drawerContent(t) {
       features.push(feature({ title: 'Class AI', hint: a.enabled ? `${a.model}${a.key_active ? '' : ' · paused while the token is not active'}` : 'A capped AI key, no key of their own needed', on: a.enabled, disabled: !live, onToggle: () => toggleAi(t),
         body: [meter('Spend', a.used_usd, a.limit_usd, `${usd(a.used_usd)} / ${usd(a.limit_usd)} ${PER[a.period]}${a.approx_calls ? ` · about ${a.approx_calls.toLocaleString()} answers` : ''}`),
           h('div', { class: 'small muted' }, voiceRouteText(a, t.backend)),
-          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)))] }));
+          a.enabled && a.logo_ideas_offered ? h('div', { class: 'small muted' }, a.logo_ideas ? 'Logo ideas: on (a vector image model draws logo ideas, about $0.08 each from this cap, at most 10 a day)' : 'Logo ideas: off (the student\'s editor draws the logo itself)') : null,
+          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)), a.enabled && a.logo_ideas_offered ? btn(a.logo_ideas ? 'Logo ideas off' : 'Logo ideas on', () => toggleLogoIdeas(t)) : null)] }));
     }
     if (t.storage?.available) features.push(storageFeature(t, live, btn));
     if (t.knowledge?.available) features.push(knowledgeFeature(t, live, btn));
@@ -983,7 +990,7 @@ function drawerContent(t) {
       h('h3', {}, 'Project token'),
       expiryBar(t),
       h('dl', { class: 'facts' },
-        h('dt', {}, 'Token'), h('dd', {}, t.kind === 'personal' ? 'none: each person has their own' : `…${t.hint} (yours to hand out)`),
+        h('dt', {}, 'Token'), h('dd', {}, tokenRow(t, { call, message: (token) => studentMessage(token, t) })),
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
@@ -1122,6 +1129,11 @@ async function toggleAi(t) {
   const enabled = !t.ai.enabled;
   act(`/api/admin/tokens/${t.id}/ai`, { enabled },
     enabled ? `AI switched on for ${t.slug}: a ${usd(t.ai.limit_usd)} ${PER[t.ai.period]} cap` : `AI switched off for ${t.slug}: the key is disabled now`);
+}
+
+async function toggleLogoIdeas(t) {
+  const logo_ideas = !t.ai.logo_ideas;
+  act(`/api/admin/tokens/${t.id}/ai`, { logo_ideas }, logo_ideas ? `Logo ideas switched on for ${t.slug}: each idea is paid from their AI cap` : `Logo ideas switched off for ${t.slug}`);
 }
 
 async function editAi(t) {
@@ -1277,13 +1289,17 @@ function studentPortal() {
   return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
 }
 
+/** The text a student needs: the token, where to sign in, the site address and the end date. */
+function studentMessage(token, item) {
+  return `Your deploy token: ${token}\nSign in at ${studentPortal()}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+}
+
 function showCreated(token, item) {
-  const portal = studentPortal();
-  const message = `Your deploy token: ${token}\nSign in at ${portal}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+  const message = studentMessage(token, item);
   $('created').classList.remove('hidden');
   $('created').replaceChildren(
     h('h2', {}, `Token for ${item.student_name || item.slug}`),
-    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'Copy it now. For security it is shown only once.'),
+    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'You can show this token again later from the project’s card (Show or Copy).'),
     h('div', { class: 'secret' }, token),
     h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' },
       h('button', { class: 'primary small', onclick: () => copyText(token) }, 'Copy token'),
