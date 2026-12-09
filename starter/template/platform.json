@@ -1,6 +1,6 @@
 {
   "kit": "class-platform-starter",
-  "kitVersion": "2.17.0",
+  "kitVersion": "2.18.0",
   "minKit": "1.0.0",
   "helpAndFeedback": true,
   "portal": "https://deploy.example.edu",
@@ -24,6 +24,7 @@
     "signin",
     "traces",
     "eval",
+    "icons",
     "deploy"
   ],
   "managed": [
@@ -58,6 +59,7 @@
     "backend/class_auth.mjs",
     "PROMPTS.md",
     "INTERVIEW.md",
-    "PATTERNS.md"
+    "PATTERNS.md",
+    "LOGO.md"
   ]
 }

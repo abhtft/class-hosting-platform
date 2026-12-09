@@ -44,12 +44,13 @@ The teacher switches the backend, class AI, class storage and a custom domain on
 README.md  PROMPTS.md          quickstart (6 steps) and starter prompts
 AGENTS.md                      the platform's rules for the AI (canonical)
 INTERVIEW.md                   the short interview the AI runs before a new app: a few plain questions, then a one-page SPEC.md you approve
+LOGO.md                        how the AI makes the app's own logo: a brief, two questions at most, three ideas, a contact sheet it looks at, then every icon
 GEMINI.md  CLAUDE.md           copies / import for Gemini CLI + Antigravity and Claude Code
 .claude/skills/class-platform  .cursor/rules/  .github/copilot-instructions.md  .windsurfrules   the same rules for other editors
 frontend/                      working React + Vite + TypeScript site (includes HelpPage.tsx, FeedbackButton.tsx)
 backend/app.py  feedback.py  class_ai.py  class_storage.py    working Python function, app feedback route, and helpers
 variants/node-backend/         the same backend in Node 22
-tools/                         check.mjs (platform check), dev.mjs + dev servers (local run), doctor.mjs
+tools/                         check.mjs (platform check), dev.mjs + dev servers (local run), doctor.mjs, icons.mjs (npm run icons: logo -> every icon)
 .github/workflows/deploy.yml   check, then deploy on every push to main
 portal-deploy.mjs              the CLI the workflow runs (the same file the portal offers)
 platform.json  kit-manifest.json   kit version and sha256 of every file
@@ -90,8 +91,15 @@ flowchart TD
 | Git | `.gitignore` missing or not excluding `.env`, a tracked `.env` or `*.local` | `node_modules` tracked |
 | Wiring | | no workflow runs `portal-deploy.mjs`, `portal-deploy.mjs` missing, Node older than 22 |
 | Help & Feedback | (when `platform.json` sets `"helpAndFeedback": true`) missing `HelpPage`, `FeedbackButton`, or `/app-feedback` route | |
+| Logo | an SVG in `frontend/` with a script, an event handler (`onload=`), `javascript:` or `<foreignObject>` | the kit's placeholder icons, no icon link in `index.html`, `brand/logo.svg` newer than the icons, a manifest icon that does not exist |
 
 Mentions in comments and placeholders like `mds_xxxxxxxx` do not trigger errors (tested). The checker's backend limits equal the platform's real ones (a test pins them).
+
+### The app's logo (`LOGO.md`, `npm run icons`)
+
+Every new app gets its own logo while it is built. The AI editor follows `LOGO.md`: it writes `brand/brief.json` from the spec, asks at most two questions (style, and what it should show) in the interview's "Look" round, draws three different SVG ideas in `brand/concepts/`, and runs `npm run icons -- --sheet` (or the MCP tool `make_icons` with `sheet: true`, which returns the picture). The contact sheet shows each idea at 16, 32 and 64 px and large, on light and dark, inside Android's round mask and in two tones, so the editor judges what it drew against a fixed list before it chooses, improves the best one (two rounds at most) and lets the student pick. `npm run icons` then makes every icon from the master `brand/logo.svg` (favicon SVG and 32 px PNG, 192 and 512 px, a maskable 512, the iPhone icon, a 1200 x 630 sharing image) and updates `manifest.webmanifest` and `index.html` only where the kit's placeholders or missing links are.
+
+The drawing rules (`lintSvg` in `tools/icons.mjs`) allow shapes only: no `<text>` (no fonts exist where icons are made), no `<image>`, scripts, event handlers or links outside the file, square `viewBox`, under 50 KB. The renderer is resvg compiled to WebAssembly (`@resvg/resvg-wasm`, MPL-2.0). It is **not** in the kit (2.5 MB would push the teacher package past its 5 MB cap): the first run fetches the pinned version with `npm pack --ignore-scripts`, checks npm's sha512 of the tarball and the sha256 of both files, and keeps them in `.cache/` (git-ignored, and project sync skips `.cache`). A tampered copy is refused, not run. Tests: `tests/test_icons.mjs`.
 
 ## 4. Developing locally
 

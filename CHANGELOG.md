@@ -4,6 +4,21 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**App logos (kit 2.18.0).** Every new student app gets its own logo while it is built, instead of the kit's placeholder square. Nothing to do for existing teachers beyond the usual update and portal publish; older projects receive the playbook and the tool with the next kit sync.
+
+### Student kit (2.18.0)
+
+- **`LOGO.md`**, the playbook the AI editor follows: a brief from `SPEC.md` (`brand/brief.json`), at most two questions in the interview's "Look" round, three different SVG ideas in `brand/concepts/`, a contact sheet it must look at and score (16, 32, 64 px and large, light and dark, Android's round mask, two tones), at most two rounds of improvement, the student picks, `brand/logo.svg` becomes the master.
+- **`npm run icons`** (`tools/icons.mjs`): makes `favicon.svg`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`, `apple-touch-icon.png` and `og-image.png` from the master, and updates the manifest (names, colours, icons) and `index.html` (icon links, theme colour, the placeholder title) only where needed. `-- --sheet` draws the contact sheet into `.cache/logo/sheet.png`; `-- --lint` checks the drawings. Drawings are refused when they contain scripts, event handlers, outside links, embedded pictures or `<text>`, or are not square.
+- **Renderer fetched once, pinned:** `@resvg/resvg-wasm` 2.6.2 (MPL-2.0) via `npm pack --ignore-scripts`, checked by npm's sha512 and per-file sha256, kept in `.cache/` (now in `.gitignore`). Not shipped in the kit.
+- **MCP tool `make_icons`:** `sheet: true` returns the contact sheet as an image, so the editor sees what it drew.
+- **Check:** error for an SVG in `frontend/` with a script, event handler, `javascript:` or `<foreignObject>`; warnings for placeholder icons, a missing icon link, icons older than `brand/logo.svg`, and manifest icons that do not exist. A fresh kit's only warning is the placeholder logo.
+- **Rules and interview:** a short "The app's logo" section in `AGENTS.md`, the logo questions in `INTERVIEW.md`, a `## Logo` line in the `SPEC.md` template. The starter's `index.html` links `favicon.svg`.
+
+### Portals
+
+- **Teacher page:** a published student's avatar shows their site's own `icon-192.png` (the initial stays if it does not load).
+
 **Claude connector (proof, off by default).** A student can add the portal to Claude as a custom connector, sign in with their token on a portal page, and ask for their site's status. It cannot publish yet. To try it: `node setup.mjs plan --enable connector`, then `apply` (`docs/CLAUDE_CONNECTOR.md`). No new AWS function or table.
 
 Phone layout and "install as app" for the two portals (teacher and student pages). Nothing to do for existing teachers: the portal updates on the next publish.

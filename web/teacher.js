@@ -83,7 +83,12 @@ function avatar(t, size = '') {
   let hash = 0;
   for (const ch of t.slug) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
   const label = (t.student_name || t.slug).trim().charAt(0).toUpperCase();
-  return h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  const el = h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  // the app's own logo (the kit's LOGO.md makes icon-192.png) once the site has been published; if it does not load, the initial stays
+  if (typeof t.url === 'string' && /^https:\/\//.test(t.url) && t.last_deploy_at) {
+    el.append(h('img', { src: `${t.url.replace(/\/$/, '')}/icon-192.png`, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  }
+  return el;
 }
 
 const chip = (label, title) => h('span', { class: 'chip', title }, label);

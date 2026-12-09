@@ -8,6 +8,7 @@
 //   deploy          check first, then the same as `npm run deploy` (it asks you for a yes before it publishes)
 //   status          is this project's token valid, and for how many days; which features the teacher switched on; brings the kit in line with the teacher's platform first
 //   list_addons / add_addon / remove_addon   the teacher's approved skills and packages (add and remove ask for a yes first)
+//   make_icons      the app's logo (LOGO.md): a contact sheet of the logo ideas, returned as a picture, or every icon from brand/logo.svg
 //   update_kit      bring the kit's own files up to date (it asks you for a yes first; same as `npm run platform -- update --apply`)
 //
 // This one file runs in two places: inside a kit project as tools/mcp.mjs, and as the entry of the `class-platform-mcp` package that the editor
@@ -49,7 +50,7 @@ function projectRoot(given) {
 
 /** The project's own copy of a script if it has one (the kit), else the copy bundled with this package. */
 function scriptFor(root, name) {
-  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs') }[name];
+  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs'), icons: join('tools', 'icons.mjs') }[name];
   if (existsSync(join(root, own))) return join(root, own);
   const bundled = { check: 'check.mjs', deploy: 'portal-deploy.mjs' }[name];
   return bundled && existsSync(join(here, bundled)) ? join(here, bundled) : null;
@@ -241,6 +242,31 @@ const TOOLS = [
     },
   },
   {
+    name: 'make_icons',
+    description: "The app's logo (read LOGO.md first). With sheet=true: checks the logo ideas in brand/concepts/*.svg (or the files given) against the drawing rules and returns a contact sheet PICTURE of each idea at 16, 32, 64 px and large, on light and dark, in a phone's round mask and in two tones: LOOK at it and score every idea before you choose. Without sheet: makes every icon in frontend/public/ from brand/logo.svg and updates manifest.webmanifest and index.html (same as `npm run icons`). Writes only those files; the first run downloads the SVG renderer once (needs the internet).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sheet: { type: 'boolean', description: 'true: draw the contact sheet of the ideas (step 4 of LOGO.md); false or left out: make the icons from brand/logo.svg (step 6)' },
+        files: { type: 'array', items: { type: 'string' }, maxItems: 6, description: 'SVG files for the sheet, relative to the project (default: brand/concepts/*.svg)' },
+        path: PATH_PROPERTY,
+      },
+      additionalProperties: false,
+    },
+    async run({ sheet, files, path } = {}) {
+      const root = projectRoot(path);
+      const file = scriptFor(root, 'icons');
+      if (!file) return { ok: false, text: 'This project has no tools/icons.mjs yet. Update the kit first (the update_kit tool), then try again.' };
+      const svgs = (Array.isArray(files) ? files : []).filter((f) => typeof f === 'string' && /\.svg$/i.test(f) && !f.includes('..'));
+      const done = await run(file, ['--root', root, ...(sheet ? ['--sheet', ...svgs] : [])], 180000, root);
+      const picture = join(root, '.cache', 'logo', 'sheet.png');
+      if (sheet && done.ok && existsSync(picture) && statSync(picture).size < 4 * 1024 * 1024) {
+        return { ok: true, text: `${done.text}\n\nThe contact sheet is below (also saved as .cache/logo/sheet.png). Score each row against LOGO.md step 4 before you choose.`, images: [{ data: readFileSync(picture).toString('base64'), mimeType: 'image/png' }] };
+      }
+      return done;
+    },
+  },
+  {
     name: 'update_kit',
     description: 'Bring the class kit\'s own files (the rules for AI editors, tools/, the deploy script, the helpers class_ai, class_storage and class_knowledge, the check) up to date from the portal. It never touches the student\'s own code, .env files or files the student edited. IMPORTANT: ask the student first and call this with confirm=true only after they say yes. Afterwards tell them to restart this tool server (or reload the editor).',
     inputSchema: { type: 'object', properties: { confirm: { type: 'boolean', description: 'true only after the student agreed to update' }, path: PATH_PROPERTY }, required: ['confirm'], additionalProperties: false },
@@ -307,7 +333,8 @@ async function handle(message) {
       const tool = TOOLS.find((t) => t.name === params.name);
       if (!tool) return fail(id, -32602, `Unknown tool: ${params.name}`);
       const result = await tool.run(params.arguments ?? {});
-      return send({ id, result: { content: [{ type: 'text', text: result.text || (result.ok ? 'Done.' : 'Failed.') }], isError: !result.ok } });
+      const pictures = (result.images ?? []).map((image) => ({ type: 'image', data: image.data, mimeType: image.mimeType }));
+      return send({ id, result: { content: [{ type: 'text', text: result.text || (result.ok ? 'Done.' : 'Failed.') }, ...pictures], isError: !result.ok } });
     }
     default:
       return fail(id, -32601, `Method not found: ${method}`);
