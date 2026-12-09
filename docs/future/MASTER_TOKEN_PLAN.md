@@ -1,6 +1,6 @@
 # The teacher can see every project's master token (plan)
 
-> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. The decisions are in section 9, each with a recommended answer; the rest of the plan assumes those answers. No live AWS change is part of writing this plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
+> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. D1 is decided (2026-12-09: derive the token, option A). The other decisions are in section 9, each with a recommended answer; the rest of the plan assumes those answers. No live AWS change is part of writing this plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
 
 ## 1. The goal
 
@@ -119,7 +119,7 @@ Ways the plan keeps the new risk small: masked by default, per-project reveal on
 
 | # | Question | Recommended |
 |---|---|---|
-| **D1** | How is the token kept? A: derived from the signing secret (free, no new AWS) or B: KMS-encrypted (~$1/month, CloudTrail audit) | **A** |
+| **D1** | How is the token kept? A: derived from the signing secret (free, no new AWS) or B: KMS-encrypted (~$1/month, CloudTrail audit) | **Decided 2026-12-09: A** |
 | **D2** | On the card: masked with Show/Copy, or always visible? | **Masked with Show/Copy** (projector-safe) |
 | **D3** | Audit: a log line and "last shown" on the project now, joining R3's audit list later? | **Yes** |
 | **D4** | Rotation of master tokens: leave as "revoke and remake" for now? | **Yes, rotation is a later project** |
