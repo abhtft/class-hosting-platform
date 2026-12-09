@@ -173,6 +173,8 @@ button.pcard-open:focus-visible { outline: 2px solid var(--accent); outline-offs
   background: hsl(var(--hue) 55% 46%); color: #fff; font-weight: 700; font-size: 16px; }
 .avatar.sm { width: 26px; height: 26px; font-size: 12px; }
 .avatar.lg { width: 56px; height: 56px; font-size: 22px; }
+.avatar { position: relative; overflow: hidden; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
 
 button.student { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, .9fr) 16px; gap: 14px; align-items: center;
   padding: 14px 16px; cursor: pointer; text-align: left; }
@@ -331,3 +333,8 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 360px) {
   .tiles { grid-template-columns: 1fr; }
 }
+
+/* a project's master token (master_token.js): masked by default, Show and Copy beside it */
+.token-row { display: grid; gap: 4px; min-width: 0; }
+.token-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.token-text { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--bg); padding: 2px 6px; border-radius: 6px; }

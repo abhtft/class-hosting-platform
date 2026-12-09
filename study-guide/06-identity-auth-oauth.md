@@ -33,8 +33,8 @@ Study: [RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104)
 **Q177 [I] Where does the signing secret come from and what happens if it changes?**
 A random secret stored with the teacher account in SSM (`TeacherAccount`). Changing it invalidates all existing sessions (a one-step "log everyone out"). It is also backed up/exported in `data export` (`0600` handling).
 
-**Q178 [B] Why are tokens shown only once?**
-Only the hash is stored, so the system cannot show it again. If a student loses it, they ask for a regeneration which the teacher approves (a new token replaces the old).
+**Q178 [B] Can the teacher see a student's token again?**
+For a project made since tokens are kept, yes: the token is derived from a random nonce stored on the project and the platform's signing secret (an HMAC), so the server can rebuild it, check that its SHA-256 is the project id, and show it to the teacher (masked by default, every show logged, an hourly cap). The token text itself is never stored, so a database leak alone does not give it away. Older projects stored only the hash: their token cannot be shown, and the fix is a new project.
 
 **Q179 [I] What is the regeneration request flow?**
 Student: `POST /api/student/regen-request` (only in the last `warnDays` before expiry or after it). Teacher sees pending requests, approves (new duration from now; brings an offline site back) or denies with a reason.
