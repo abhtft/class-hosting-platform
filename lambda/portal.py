@@ -525,6 +525,18 @@ def dispatch(method, path, body, event, now, site_url):
         import student_limits
         item = student_limits.request(student_token(event, now), body, now)
         return reply(200, token=view(item, now, site_url))
+    if path == "/api/student/resource-requests" or path.startswith("/api/student/resource-requests/"):  # ask the teacher for more of the platform (resource_requests.py)
+        import resource_requests
+        item = student_token(event, now)
+        withdraw = re.fullmatch(r"/api/student/resource-requests/([0-9a-f]{16})/withdraw", path)
+        if (method, path) == ("GET", "/api/student/resource-requests"):
+            return reply(200, **resource_requests.student_list(item, now))
+        if (method, path) == ("POST", "/api/student/resource-requests"):
+            entry = resource_requests.submit(item, body, now)
+            return reply(201, request=resource_requests.student_view(entry))
+        if method == "POST" and withdraw:
+            return reply(200, request=resource_requests.student_view(resource_requests.withdraw(item, withdraw.group(1), now)))
+        return reply(404, error="Unknown route.")
     if (method, path) == ("GET", "/api/student/me"):
         return reply(200, token=view(student_token(event, now), now, site_url))
     if path == "/api/student/backend" or path.startswith("/api/student/backend/"):
@@ -729,6 +741,19 @@ def dispatch(method, path, body, event, now, site_url):
         match = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(revoke|extend|offline|online|approve|deny)", path)
         if method == "POST" and match:
             return token_action(get_token(match.group(1)), match.group(2), body, now, site_url)
+        if (method, path) == ("GET", "/api/admin/resource-requests"):  # requests for more of the platform (resource_requests.py)
+            import resource_requests
+            return reply(200, **resource_requests.teacher_list(now))
+        rr_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests/([0-9a-f]{16})/(approve|ask|deny)", path)
+        if method == "POST" and rr_answer:
+            import resource_requests
+            item, request_id, verb = get_token(rr_answer.group(1)), rr_answer.group(2), rr_answer.group(3)
+            if verb == "approve":
+                outcome, item = resource_requests.approve(item, request_id, body, now)
+                return reply(202 if outcome == "replanned" else 200, outcome=outcome, token=view(item, now, site_url))
+            else:
+                item = resource_requests.answer(item, request_id, body, now, "changes_requested" if verb == "ask" else "denied")
+            return reply(200, token=view(item, now, site_url))
         limit_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/limit-requests/([0-9a-f]{16})/(approve|deny)", path)
         if method == "POST" and limit_answer:  # the teacher answers a setting request (student_limits.py)
             import student_limits

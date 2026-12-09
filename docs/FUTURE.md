@@ -154,10 +154,20 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 
 | # | Item | Done when |
 |---|---|---|
-| R1 | Requests for the existing features, drafted by the AI, approved in the Requests tab. | A student's AI asks for storage, the teacher approves, the AI continues. |
-| R2 | Provisioner, per-app roles and stacks, `schedule` and `queue`. | An approved schedule runs a student's job on the test platform; a tampered plan is refused. |
+| R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
+| R2 | **Built in 2.18.0 (not released, not tried on real AWS):** provisioner, per-app roles and stacks, `schedule` and `queue`, plan-bound approval, adjust with a new plan. Left: a real-AWS run. | An approved schedule calls a student's backend on the test platform; a tampered plan is refused. |
 | R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
 | R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |
+
+## 16. The teacher can show every new project's master token
+
+Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. Nothing is built; D1 is decided (derive, no KMS); D2 to D7 are open.
+
+| # | Item | Done when |
+|---|---|---|
+| M1 | Server: `lambda/master_token.py`, reveal route, view fields, log line, hourly cap. | A derived token signs in and its hash is the site id; an old project answers "not stored". |
+| M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
+| M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
 
 ## 13. Out of scope for now
 

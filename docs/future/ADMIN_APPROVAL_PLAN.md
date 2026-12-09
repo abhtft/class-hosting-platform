@@ -1,6 +1,6 @@
 # Teacher-approved AWS extras for student apps (plan)
 
-> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. D1 is decided; decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
+> **Status: phases R1 and R2 built in 2.18.0 (not released, not tried on real AWS); R3 and R4 are plans.** R2 as built: the catalogue's AWS part and the app template are Python (`lambda/capabilities.py`) rather than YAML files; the schedule calls the app's web function (not the job function) with `{"class_schedule": {...}}`; there is no cost estimate for `schedule` and `queue` yet (R3). Written 2026-12-09 for the owner's review. D1 is decided; decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
 
 ## 1. The goal in one paragraph
 
@@ -140,7 +140,8 @@ active --expires_at / teacher revokes / student removes--> deprovisioning --> re
    - `check_capabilities`: read-only. Returns the app's category, its grants, the features on, and the catalogue (id, title, params, cost, guide summary).
    - `draft_resource_request`: builds the request locally from catalogue ids and parameters, fills the justification from the conversation, prints a plain summary with the estimated monthly cost, and saves it as `infra/requests/<date>-<capability>.json` in the project (so it syncs with project sync or GitHub and the teacher can read the context).
    - `submit_resource_request`: needs `confirm: true` after the student's yes, like `add_addon`.
-   - `request_status`: the state, the teacher's note, and once active the capability's guide.
+   - `request_status`: the state and the teacher's note.
+   - Built in R1 on top of `node portal-deploy.mjs requests` (`npm run requests`, `-- submit <file>`, `-- withdraw <id>`), so the terminal and the editor do the same thing.
 2. **Kit rules** (`AGENTS.md` and friends) gain one section: before building a feature that needs AWS beyond what `check_capabilities` lists, draft a request instead of working around the limit; never invent a capability id; keep building the rest of the app while it waits.
 3. **The server decides, not the AI.** The server re-validates every id and parameter against the catalogue, recomputes the cost from its own price table, and renders the CloudFormation itself. The AI's text is only the justification, shown to the teacher as quoted student text, never as instructions.
 4. **Backend helper** `class_resources.py` / `.mjs` (kit-managed, like `class_storage`): reads the resource names from environment variables (`CLASS_RES_QUEUE_URL` and so on) and gives a short API per capability, so the student's code never holds an ARN or a key.

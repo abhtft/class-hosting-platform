@@ -64,6 +64,13 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - Web: `web/limits.js` draws the **My settings** card and the table (`renderLimits`, `shown`). `web/student.js` mounts it; `web/teacher.js` lists the waiting requests in the **Requests** tab and approves or declines them.
 - Privacy: rows hold numbers, switches, dates and the student's own requests only. Keys, file names and stored content never enter the rows.
 
+## Requests for more of the platform (phase R1)
+- `lambda/resource_requests.py`: the catalogue (`CATALOGUE`: each capability's switch and the numbers that may be asked, mapped to `student_limits` setting keys), validation, the state machine and the teacher's answers. One item per request, `rr#<token id>#<request id>` in the tokens table; every change of state is `replace_if` on `rev`. Approval calls `student_limits._setter`, so it is the same save path as the teacher's buttons. The alert e-mail is capped by a counter item `rrnotify#<10-minute bucket>`.
+- Kit: `node portal-deploy.mjs requests` (list, `submit <file>`, `withdraw <id>`); the student MCP tools `check_capabilities`, `draft_resource_request` (writes `infra/requests/*.json`, sends nothing), `submit_resource_request` (needs `confirm=true`), `request_status`; the rules section "Asking the teacher for more".
+- Web: `web/resource_requests.js` draws one row per waiting request in the Requests tab (`web/teacher.js` loads `GET /api/admin/resource-requests`).
+- R2, AWS extras: `lambda/capabilities.py` (the `schedule` and `queue` capabilities, `render()` the app stack's whole template, `role_for` / `env_for`), `lambda/provisioner.py` (change set, `read_plan` with the checks and the plan id, `execute` only with a matching id, `stack_state`, `apply` the role and variables to the functions). A request with AWS work carries `plan`; `resource_requests.advance` moves it on whenever a list is read (`awaiting_review` plan creating -> ready; `provisioning` -> `approved` or `failed`). The grant is on the token item (`grants`, `app_stack`); `backends.publish` and `jobs.sync_function` use `capabilities.role_for` and `env_for`. Template: `StudentExtendedBoundary`, `StudentProvisionRole`; the portal may only touch `<stack>-app-*` stacks.
+- Plan and later phases: `docs/future/ADMIN_APPROVAL_PLAN.md`.
+
 ## Teacher's student view (the Student view button and tab)
 
 - `lambda/portal.py`: `student_preview(item, teacher, now, site_url)` mints a student session for one project (`sign_session(..., extra={"p": "teacher"})`, 1 hour). The admin route is `POST /api/admin/tokens/{id}/student-session`. `student_token()` reads the marker through `verify_session_data()` and logs writes made in a preview. `log()` is the portal's structured-log line.

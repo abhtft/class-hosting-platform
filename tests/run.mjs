@@ -101,6 +101,16 @@ await step('custom domains: switch, setup states, removal, cache invalidation, s
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('resource requests (R1): the catalogue a student sees, the server checking every capability and number, one waiting request and five a day, the teacher e-mail without the student text, the teacher list, approve, adjust, ask for changes, deny, expiry after 14 days, conditional writes, no justification in logs', () => {
+  const r = spawnSync(python, [join(here, 'test_resource_requests.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('AWS extras for one app (R2): the app stack template (catalogue types only, bounded roles, per-resource permissions), plan checks, approval bound to the plan id, a tampered change set refused, adjust and re-plan, the grant with the app role and CLASS_RES variables, a failed stack, a blocked plan (fake CloudFormation and Lambda)', () => {
+  const r = spawnSync(python, [join(here, 'test_provisioning.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('backends: allowance, limiter, gateway, deploy flow, Python and Node handlers', () => {
   const r = spawnSync(python, [join(here, 'test_backend.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
