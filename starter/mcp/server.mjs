@@ -250,11 +250,11 @@ const TOOLS = [
   },
   {
     name: 'draft_resource_request',
-    description: 'Requests for more of the platform: write a draft request for the teacher to infra/requests/<date>-<ids>.json (nothing is sent). items: capability ids from check_capabilities, each with optional numbers (params) inside the ranges it showed; ask only for what the project needs. justification: goal (what the student wants the app to do), why_needed (why the current settings are not enough), alternatives (what you considered instead), data_touched (what data it stores or handles). Write them in plain words the teacher can check; never put secrets or personal details in them. Then show the student the draft in short and ask "Send this request to your teacher?"; on a yes use submit_resource_request.',
+    description: 'Requests for more of the platform: write a draft request for the teacher to infra/requests/<date>-<ids>.json (nothing is sent). items: capability ids from check_capabilities, each with optional numbers (params) inside the ranges it showed; ask only for what the project needs. justification: goal (what the student wants the app to do), why_needed (why the current settings are not enough), alternatives (what you considered instead), data_touched (what data it stores or handles). Write them in plain words the teacher can check; never put secrets or personal details in them. If the project needs an AWS service that is not in the catalogue, add one item {capability: "proposal", proposal: {service, what}}: the teacher reads it, nothing is created, and it may be added to the catalogue later. Then show the student the draft in short and ask "Send this request to your teacher?"; on a yes use submit_resource_request.',
     inputSchema: {
       type: 'object',
       properties: {
-        items: { type: 'array', items: { type: 'object', properties: { capability: { type: 'string' }, params: { type: 'object', additionalProperties: { type: 'number' } } }, required: ['capability'], additionalProperties: false }, minItems: 1, maxItems: 6 },
+        items: { type: 'array', items: { type: 'object', properties: { capability: { type: 'string' }, params: { type: 'object', additionalProperties: { type: 'number' } }, proposal: { type: 'object', properties: { service: { type: 'string' }, what: { type: 'string' } }, required: ['service', 'what'], additionalProperties: false } }, required: ['capability'], additionalProperties: false }, minItems: 1, maxItems: 6 },
         justification: { type: 'object', properties: { goal: { type: 'string' }, why_needed: { type: 'string' }, alternatives: { type: 'string' }, data_touched: { type: 'string' } }, required: ['goal', 'why_needed'], additionalProperties: false },
         path: PATH_PROPERTY,
       },
@@ -273,9 +273,9 @@ const TOOLS = [
       const base = `${day}-${items.map((i) => i.capability).join('-')}`.slice(0, 80);
       let file = join(dir, `${base}.json`);
       for (let n = 2; existsSync(file); n++) file = join(dir, `${base}-${n}.json`);
-      const draft = { drafted_by: 'ai', created_at: new Date().toISOString(), items: items.map((i) => ({ capability: i.capability, params: i.params || {} })), justification };
+      const draft = { drafted_by: 'ai', created_at: new Date().toISOString(), items: items.map((i) => ({ capability: i.capability, params: i.params || {}, ...(i.proposal ? { proposal: { service: String(i.proposal.service || ''), what: String(i.proposal.what || '') } } : {}) })), justification };
       writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`);
-      const lines = draft.items.map((i) => `- ${i.capability}${Object.keys(i.params).length ? ` ${JSON.stringify(i.params)}` : ''}`);
+      const lines = draft.items.map((i) => `- ${i.capability}${Object.keys(i.params).length ? ` ${JSON.stringify(i.params)}` : ''}${i.proposal ? `: ${i.proposal.service}, ${i.proposal.what}` : ''}`);
       return { ok: true, text: `Draft written to ${file} (not sent).\n${lines.join('\n')}\nGoal: ${justification.goal}\nWhy: ${justification.why_needed}\nAsk the student whether to send it to the teacher; on a yes call submit_resource_request with this file and confirm=true. The platform checks every id and number when it is sent.` };
     },
   },

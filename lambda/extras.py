@@ -342,6 +342,52 @@ def daily(now):
     return {"changed": changed, "failed": failed}
 
 
+# ---------------------------------------------------------------- the class's e-mail sender (phase R4)
+
+def email_sender():
+    """The address apps with the `email` extra send from, or "" (then `email` is not offered)."""
+    return str(_class_item().get("email_sender") or "")
+
+
+def _verified(address):
+    """SES must already allow sending from this address, or from its domain. The teacher verifies it in SES (terminal or console)."""
+    import provisioner
+    from botocore.exceptions import ClientError
+    for identity in (address, address.split("@", 1)[1]):
+        try:
+            if provisioner.client("sesv2").get_email_identity(EmailIdentity=identity).get("VerifiedForSendingStatus"):
+                return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] not in ("NotFoundException", "BadRequestException"):
+                raise _error(502, f"Could not ask SES: {e.response['Error'].get('Message', 'AWS error')}")
+    return False
+
+
+def set_email_sender(body, now):
+    """Teacher: set (or clear) the class sender. Set only when SES says it is verified; cleared only when no app has `email`."""
+    import re
+    address = str(body.get("address") or "").strip().lower()
+    using = [t for t in _db().list_prefix("tok#") if "email" in capabilities.grants(t)]
+    if not address:
+        if using:
+            raise _error(409, f"{len(using)} app(s) still have e-mail. Revoke it from them first.")
+        klass = _class_item()
+        klass.pop("email_sender", None)
+        _db().put(klass)
+        audit("email_sender_cleared", {}, now, by="teacher")
+        return overview(now)
+    if not re.fullmatch(r"[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}", address):
+        raise _error(400, "That is not an e-mail address.")
+    if not _verified(address):
+        raise _error(409, "SES does not allow sending from this address yet. Verify the address (or its domain) in Amazon SES first, "
+                          "in the same region as the platform; a new SES account may also need production access to mail anyone.")
+    _save_class({"email_sender": address})
+    audit("email_sender_set", {}, now, by="teacher")  # the address itself is not written into the history
+    for item in using:  # their role must allow the new address
+        _sync(item, now)
+    return overview(now)
+
+
 # ---------------------------------------------------------------- the teacher's side
 
 def _class_over(now):
@@ -451,7 +497,7 @@ def overview(now):
                      "pending": bool(extras.get("pending")), "removing": bool(extras.get("pending_remove")),
                      "grants": _grant_rows(item), "spend": _spend_view(item, now)})
     klass = _class_item()
-    return {"available": capabilities.available(), "apps": apps,
+    return {"available": capabilities.available(), "apps": apps, "email_sender": email_sender(),
             "class": {"month": month_of(now), "spend_usd": _usd(_class_spend(tokens, now)), "cap_usd": _usd(class_cap_micro()),
                       "cap_is_default": klass.get("cap_micro") is None},
             "audit": audit_list()}

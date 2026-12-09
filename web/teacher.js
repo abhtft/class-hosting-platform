@@ -133,7 +133,7 @@ function render() {
     rows = previewTab();
   } else if (tab === 'requests') {
     const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
-    rows = [...(waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')]), ...extrasSection(extrasData, act)];
+    rows = [...(waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')]), ...extrasSection(extrasData, act, tokens)];
   } else if (tab === 'feedback') {
     rows = feedbackTab();
   } else if (tab === 'usage') {

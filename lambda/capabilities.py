@@ -7,6 +7,9 @@ nothing an AI or a student writes ever becomes a template. The stack always hold
 
   schedule   an EventBridge Scheduler schedule that calls the app's backend every N hours (its own invoke role, same boundary)
   queue      one SQS queue (encrypted, retention in hours) the backend can send to and read from
+  table      (R4) one DynamoDB table, on demand, key pk + sk (strings), encrypted; kept in the account when revoked
+  bucket     (R4) one private S3 bucket (encrypted, TLS only, files deleted after N days); kept in the account when revoked
+  email      (R4) sending e-mail through SES from the one address the teacher verified (no resource; off until it is set)
 
 The backend learns the names from environment variables (`CLASS_RES_*`), so the student's code never holds an ARN or a key.
 """
@@ -26,15 +29,28 @@ AWS_CATALOGUE = {
     "queue": {"title": "Message queue", "service": "Amazon SQS",
               "what": "One private queue the backend can send messages to and read them back from (CLASS_RES_QUEUE_URL).",
               "params": {"retentionHours": "capabilities.queueRetentionHours"}, "needs": ["backend"]},
+    "table": {"title": "Database table", "service": "Amazon DynamoDB",
+              "what": "One private table (on demand; key pk and sk, both text) the backend reads and writes (CLASS_RES_TABLE). Kept if revoked.",
+              "params": {}, "needs": ["backend"]},
+    "bucket": {"title": "File bucket", "service": "Amazon S3",
+               "what": "One private bucket for files the backend stores and reads (CLASS_RES_BUCKET); files are deleted after N days. Kept if revoked.",
+               "params": {"keepDays": "capabilities.bucketKeepDays"}, "needs": ["backend"]},
+    "email": {"title": "Send e-mail", "service": "Amazon SES",
+              "what": "The backend may send e-mail from the class address the teacher verified (CLASS_RES_EMAIL_FROM). Offered only once the teacher set one.",
+              "params": {}, "needs": ["backend"]},
 }
 DEFAULT_EVERY_HOURS = platform_settings.default("capabilities.scheduleEveryHours")
 DEFAULT_RETENTION_HOURS = platform_settings.default("capabilities.queueRetentionHours")
+DEFAULT_KEEP_DAYS = platform_settings.default("capabilities.bucketKeepDays")
 
 # The only resource types an app stack may contain. A change set with any other type is refused before the teacher sees it.
-ALLOWED_TYPES = {"AWS::IAM::Role", "AWS::SQS::Queue", "AWS::Scheduler::Schedule"}
+ALLOWED_TYPES = {"AWS::IAM::Role", "AWS::SQS::Queue", "AWS::Scheduler::Schedule", "AWS::DynamoDB::Table", "AWS::S3::Bucket", "AWS::S3::BucketPolicy"}
 # Types that hold data: a plan that would replace or remove one is refused (the same idea as the installer's STATEFUL list).
-STATEFUL_TYPES = {"AWS::SQS::Queue"}
-ENV_NAMES = ("CLASS_RES_QUEUE_URL", "CLASS_RES_SCHEDULE")
+STATEFUL_TYPES = {"AWS::SQS::Queue", "AWS::DynamoDB::Table", "AWS::S3::Bucket"}
+ENV_NAMES = ("CLASS_RES_QUEUE_URL", "CLASS_RES_SCHEDULE", "CLASS_RES_TABLE", "CLASS_RES_BUCKET", "CLASS_RES_EMAIL_FROM")
+# grant output -> the variable the backend reads it from
+ENV_OF = {("queue", "QueueUrl"): "CLASS_RES_QUEUE_URL", ("table", "TableName"): "CLASS_RES_TABLE",
+          ("bucket", "BucketName"): "CLASS_RES_BUCKET", ("email", "EmailFrom"): "CLASS_RES_EMAIL_FROM"}
 
 
 def available():
@@ -74,8 +90,9 @@ def env_for(item):
     """The variables the app's functions get for their granted resources (none until a grant is active)."""
     out = {}
     g = grants(item)
-    if "queue" in g and (g["queue"].get("outputs") or {}).get("QueueUrl"):
-        out["CLASS_RES_QUEUE_URL"] = g["queue"]["outputs"]["QueueUrl"]
+    for (cid, output), name in ENV_OF.items():
+        if cid in g and (g[cid].get("outputs") or {}).get(output):
+            out[name] = g[cid]["outputs"][output]
     if "schedule" in g:
         out["CLASS_RES_SCHEDULE"] = f"every {g['schedule']['params'].get('everyHours', DEFAULT_EVERY_HOURS)} hours"
     return out
@@ -96,11 +113,12 @@ def _rate(hours):
     return "rate(1 hour)" if hours == 1 else f"rate({hours} hours)"
 
 
-def render(slug, wanted, paused=()):
+def render(slug, wanted, paused=(), email_from=""):
     """The whole template of an app stack for the capabilities in `wanted` ({id: params}). Pure: no AWS call, same input, same output.
 
     A capability in `paused` keeps its resource (and its data) but loses its use: a paused queue's statement leaves the app role, a
-    paused schedule is DISABLED. Pausing therefore never removes or replaces anything."""
+    paused schedule is DISABLED. Pausing therefore never removes or replaces anything. A table and a bucket are kept in the account
+    when they leave the stack (DeletionPolicy Retain): their data is deleted only by the teacher, from the terminal."""
     paused = set(paused or ())
     tags = [{"Key": "class:app", "Value": slug}, {"Key": "managed-by", "Value": "student-deploy"}]
     boundary = os.environ.get("APP_BOUNDARY_ARN", "")
@@ -119,6 +137,45 @@ def render(slug, wanted, paused=()):
                                "Resource": {"Fn::GetAtt": ["Queue", "Arn"]}})
         outputs["QueueUrl"] = {"Value": {"Ref": "Queue"}}
         outputs["QueueArn"] = {"Value": {"Fn::GetAtt": ["Queue", "Arn"]}}
+    if "table" in wanted:
+        resources["Table"] = {"Type": "AWS::DynamoDB::Table", "DeletionPolicy": "Retain", "UpdateReplacePolicy": "Retain", "Properties": {
+            "TableName": f"sd-{slug}-table", "BillingMode": "PAY_PER_REQUEST", "Tags": tags,
+            "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "sk", "AttributeType": "S"}],
+            "KeySchema": [{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
+            "SSESpecification": {"SSEEnabled": True}}}
+        if "table" not in paused:
+            statements.append({"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem",
+                                                             "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem", "dynamodb:ConditionCheckItem"],
+                               "Resource": {"Fn::GetAtt": ["Table", "Arn"]}})
+        outputs["TableName"] = {"Value": {"Ref": "Table"}}
+        outputs["TableArn"] = {"Value": {"Fn::GetAtt": ["Table", "Arn"]}}
+    if "bucket" in wanted:
+        days = int(wanted["bucket"].get("keepDays", DEFAULT_KEEP_DAYS))
+        resources["Bucket"] = {"Type": "AWS::S3::Bucket", "DeletionPolicy": "Retain", "UpdateReplacePolicy": "Retain", "Properties": {
+            "BucketName": _sub(f"sd-{slug}-files-${{AWS::AccountId}}"), "Tags": tags,
+            "BucketEncryption": {"ServerSideEncryptionConfiguration": [{"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
+            "PublicAccessBlockConfiguration": {"BlockPublicAcls": True, "BlockPublicPolicy": True, "IgnorePublicAcls": True, "RestrictPublicBuckets": True},
+            "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
+            "LifecycleConfiguration": {"Rules": [{"Id": "expire", "Status": "Enabled", "ExpirationInDays": days,
+                                                  "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}]}}}
+        resources["BucketPolicy"] = {"Type": "AWS::S3::BucketPolicy", "Properties": {"Bucket": {"Ref": "Bucket"}, "PolicyDocument": {
+            "Version": "2012-10-17", "Statement": [{"Sid": "TlsOnly", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+                                                    "Resource": [{"Fn::GetAtt": ["Bucket", "Arn"]}, _sub("${Bucket.Arn}/*")],
+                                                    "Condition": {"Bool": {"aws:SecureTransport": "false"}}}]}}}
+        if "bucket" not in paused:
+            statements.append({"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": _sub("${Bucket.Arn}/*")})
+            statements.append({"Effect": "Allow", "Action": "s3:ListBucket", "Resource": {"Fn::GetAtt": ["Bucket", "Arn"]}})
+        outputs["BucketName"] = {"Value": {"Ref": "Bucket"}}
+    if "email" in wanted:
+        if not email_from:
+            raise ValueError("email needs the teacher's verified sender")
+        domain = email_from.split("@", 1)[1]
+        if "email" not in paused:
+            statements.append({"Effect": "Allow", "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+                               "Resource": [_sub(f"arn:${{AWS::Partition}}:ses:${{AWS::Region}}:${{AWS::AccountId}}:identity/{email_from}"),
+                                            _sub(f"arn:${{AWS::Partition}}:ses:${{AWS::Region}}:${{AWS::AccountId}}:identity/{domain}")],
+                               "Condition": {"StringEquals": {"ses:FromAddress": email_from}}})
+        outputs["EmailFrom"] = {"Value": email_from}
     if "schedule" in wanted:
         hours = int(wanted["schedule"].get("everyHours", DEFAULT_EVERY_HOURS))
         resources["ScheduleRole"] = {"Type": "AWS::IAM::Role", "Properties": {
@@ -153,4 +210,10 @@ def permissions_text(wanted, slug):
         lines.append(f"Send, read and delete messages on its own queue sd-{slug}-queue (nothing else in SQS).")
     if "schedule" in wanted:
         lines.append(f"EventBridge Scheduler may call the backend sd-{slug}, and only that function.")
+    if "table" in wanted:
+        lines.append(f"Read and write items in its own table sd-{slug}-table (no other table; it cannot delete the table).")
+    if "bucket" in wanted:
+        lines.append(f"Read, write and delete files in its own private bucket sd-{slug}-files-<account> (no public access, TLS only).")
+    if "email" in wanted:
+        lines.append("Send e-mail through SES, only from the class address you verified, to anyone (SES's own sending limits apply).")
     return lines

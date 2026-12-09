@@ -964,7 +964,7 @@ Resources:
   StudentExtendedBoundary:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      Description: Permission boundary for teacher-approved app roles (logs, own sd-* queue, invoking an sd-* function)
+      Description: Permission boundary for teacher-approved app roles (logs, sd-* queue, table, bucket, SES sending, invoking an sd-* function)
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -977,13 +977,24 @@ Resources:
           - Effect: Allow
             Action: lambda:InvokeFunction
             Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:sd-*'
+          - Effect: Allow # phase R4: an app's own table
+            Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query, dynamodb:BatchGetItem, dynamodb:BatchWriteItem, dynamodb:ConditionCheckItem]
+            Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/sd-*'
+          - Effect: Allow # an app's own bucket (its files, and listing them)
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket]
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:s3:::sd-*'
+              - !Sub 'arn:${AWS::Partition}:s3:::sd-*/*'
+          - Effect: Allow # e-mail through SES; the app role narrows it to the teacher's verified sender
+            Action: [ses:SendEmail, ses:SendRawEmail]
+            Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*'
 
   # CloudFormation works with this role on the app stacks (<stack>-app-<slug>): only the catalogue's types, only sd-* names, and a role
   # only with the boundary above. The portal can hand this role to CloudFormation and nothing else.
   StudentProvisionRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Used by CloudFormation for teacher-approved app stacks. Creates only sd-* queues, schedules and bounded roles.
+      Description: Used by CloudFormation for teacher-approved app stacks. Creates only sd-* queues, schedules, tables, buckets and bounded roles.
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -1020,6 +1031,12 @@ Resources:
               - Effect: Allow
                 Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule, scheduler:GetSchedule]
                 Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/sd-*'
+              - Effect: Allow # phase R4: an app's table (kept, not deleted, when it leaves the stack: DeletionPolicy Retain)
+                Action: [dynamodb:CreateTable, dynamodb:DescribeTable, dynamodb:UpdateTable, dynamodb:TagResource, dynamodb:UntagResource, dynamodb:ListTagsOfResource, dynamodb:DescribeContinuousBackups, dynamodb:DescribeTimeToLive, dynamodb:DescribeKinesisStreamingDestination]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/sd-*'
+              - Effect: Allow # an app's bucket (also kept when it leaves the stack); no DeleteBucket
+                Action: [s3:CreateBucket, s3:PutBucketPublicAccessBlock, s3:PutEncryptionConfiguration, s3:PutBucketOwnershipControls, s3:PutLifecycleConfiguration, s3:PutBucketTagging, s3:PutBucketPolicy, s3:DeleteBucketPolicy, s3:GetBucketPolicy, s3:GetBucketLocation, s3:GetBucketTagging, s3:GetEncryptionConfiguration, s3:GetLifecycleConfiguration, s3:GetBucketPublicAccessBlock, s3:GetBucketOwnershipControls]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::sd-*'
             # no Deny for removing the boundary is needed: DeleteRolePermissionsBoundary is simply not granted
 
   # Its own API so student traffic has its own throttle and cannot make the portal or the CLI API unusable.
@@ -2134,6 +2151,9 @@ Resources:
               Condition:
                 StringEquals:
                   'iam:PassedToService': cloudformation.amazonaws.com
+            - Effect: Allow # the class e-mail sender: is it verified in SES? (read only)
+              Action: ses:GetEmailIdentity
+              Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*'
             - Effect: Allow
               Action: [logs:CreateLogGroup, logs:PutRetentionPolicy, logs:DeleteLogGroup, logs:FilterLogEvents]
               Resource:

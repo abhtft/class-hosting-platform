@@ -323,6 +323,7 @@ SETTINGS = {
     "identity.peoplePerProject": {"type": "int", "default": 50, "min": 1, "max": 300, "env": None},
     "capabilities.scheduleEveryHours": {"type": "int", "default": 24, "min": 1, "max": 168, "env": None},
     "capabilities.queueRetentionHours": {"type": "int", "default": 96, "min": 1, "max": 336, "env": None},
+    "capabilities.bucketKeepDays": {"type": "int", "default": 90, "min": 1, "max": 365, "env": None},
     "capabilities.appMonthlyCapUsd": {"type": "float", "default": 5.0, "min": 0.5, "max": 100.0, "env": None},
     "capabilities.classMonthlyCapUsd": {"type": "float", "default": 50.0, "min": 1.0, "max": 1000.0, "env": None},
 }

@@ -63,7 +63,7 @@ def start_plan(slug, wanted, request_id, attempt=1, paused=()):
         if status and status.endswith("_IN_PROGRESS") and status != "REVIEW_IN_PROGRESS":
             raise PortalError(409, "This app's resources are being changed right now. Try again in a minute.")
         created = client("cloudformation").create_change_set(
-            StackName=stack, ChangeSetName=name, ChangeSetType=kind, TemplateBody=json.dumps(capabilities.render(slug, wanted, paused)),
+            StackName=stack, ChangeSetName=name, ChangeSetType=kind, TemplateBody=json.dumps(capabilities.render(slug, wanted, paused, _email_from(wanted))),
             RoleARN=os.environ["PROVISION_ROLE_ARN"], Capabilities=["CAPABILITY_NAMED_IAM"],
             Tags=[{"Key": "class:app", "Value": slug}], Description=f"Resource request {request_id}")
     except ClientError as e:
@@ -71,6 +71,17 @@ def start_plan(slug, wanted, request_id, attempt=1, paused=()):
     _log("planned", slug=slug, request_id=request_id, change_set=name, kind=kind)
     return {"status": "creating", "change_set_id": created["Id"], "stack": stack, "kind": kind,
             "wanted": wanted, "permissions": capabilities.permissions_text(wanted, slug)}
+
+
+def _email_from(wanted):
+    """The class's verified sender, for an app stack with `email` (phase R4). A refusal when the teacher has not set one."""
+    if "email" not in wanted:
+        return ""
+    import extras
+    sender = extras.email_sender()
+    if not sender:
+        raise PortalError(409, "E-mail is off: the teacher has not set a verified sender address yet.")
+    return sender
 
 
 def _items(described):
@@ -160,7 +171,8 @@ def sync(item):
         if status.endswith("_IN_PROGRESS"):
             return "busy"
         client("cloudformation").update_stack(
-            StackName=stack, TemplateBody=json.dumps(capabilities.render(item["slug"], capabilities.granted_params(item), capabilities.paused_ids(item))),
+            StackName=stack, TemplateBody=json.dumps(capabilities.render(item["slug"], capabilities.granted_params(item), capabilities.paused_ids(item),
+                                                                         _email_from(capabilities.granted_params(item)))),
             RoleARN=os.environ["PROVISION_ROLE_ARN"], Capabilities=["CAPABILITY_NAMED_IAM"], Tags=[{"Key": "class:app", "Value": item["slug"]}])
     except ClientError as e:
         message = _aws_message(e)

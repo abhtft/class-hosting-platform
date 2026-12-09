@@ -116,6 +116,11 @@ await step('granted AWS extras after approval (R3): spend from CloudWatch, app a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('more AWS extras (R4): table and bucket (encrypted, private, kept when removed), e-mail only from the teacher\'s SES-verified sender and off until it is set, proposals that create nothing, extras the teacher adds to a project themselves, revoking a table (fake CloudFormation, Lambda and SES)', () => {
+  const r = spawnSync(python, [join(here, 'test_more_extras.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('backends: allowance, limiter, gateway, deploy flow, Python and Node handlers', () => {
   const r = spawnSync(python, [join(here, 'test_backend.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

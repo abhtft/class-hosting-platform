@@ -744,6 +744,15 @@ def dispatch(method, path, body, event, now, site_url):
         if (method, path) == ("GET", "/api/admin/resource-requests"):  # requests for more of the platform (resource_requests.py)
             import resource_requests
             return reply(200, **resource_requests.teacher_list(now))
+        rr_teacher = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests", path)
+        if method == "POST" and rr_teacher:  # the teacher adds an extra themselves: same request, plan and approval (phase R4)
+            import resource_requests
+            item = get_token(rr_teacher.group(1))
+            entry = resource_requests.submit(item, body, now, by_teacher=True)
+            return reply(201, request=resource_requests.teacher_view(entry, item, now))
+        if (method, path) == ("POST", "/api/admin/extras/email-sender"):
+            import extras
+            return reply(200, **extras.set_email_sender(body, now))
         rr_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests/([0-9a-f]{16})/(approve|ask|deny)", path)
         if method == "POST" and rr_answer:
             import resource_requests

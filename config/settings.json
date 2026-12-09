@@ -4941,6 +4941,22 @@
       ]
     },
     {
+      "key": "capabilities.bucketKeepDays",
+      "group": "capabilities",
+      "title": "File bucket: days a file is kept",
+      "help": "Files in an app's granted bucket are deleted this many days after they were written (an S3 lifecycle rule), so a forgotten bucket cannot grow for ever.",
+      "unit": "days",
+      "default": 90,
+      "min": 1,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "S3 bills per GB stored per month; this bounds how long files stay.",
+      "code": [
+        "capabilities.DEFAULT_KEEP_DAYS"
+      ]
+    },
+    {
       "key": "capabilities.appMonthlyCapUsd",
       "group": "capabilities",
       "title": "AWS extras: monthly cap per app",
@@ -4975,6 +4991,10 @@
   ],
   "fixed": [
     {
+      "code": "resource_requests.MAX_SERVICE",
+      "reason": "The longest service name in a proposal (80 characters): a name, not a description."
+    },
+    {
       "code": "extras.AUDIT_KEEP_DAYS",
       "reason": "Days one line of the AWS extras history is kept (400): a little over a school year."
     },
@@ -4992,7 +5012,7 @@
     },
     {
       "code": "resource_requests.MAX_ITEMS",
-      "reason": "The most capabilities in one resource request (6): the catalogue has six, so one request can name each once."
+      "reason": "The most capabilities in one resource request (6): enough for a project's real needs, short enough for one card the teacher can read."
     },
     {
       "code": "resource_requests.MAX_TEXT",
