@@ -1938,8 +1938,15 @@ Resources:
           WORKER_MAX_MINUTES: !If [UseWorker, !Ref WorkerMaxMinutes, '']
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
+          ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
       Policies:
         - Statement:
+            - !If # resource requests: one e-mail to the teacher at most every 10 minutes
+              - UseAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
             - !If # compute worker: the teacher's Start and Stop buttons (this one machine) and the page reading its state and last report
               - UseWorker
               - Effect: Allow

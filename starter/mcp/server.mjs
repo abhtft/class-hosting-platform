@@ -8,6 +8,8 @@
 //   deploy          check first, then the same as `npm run deploy` (it asks you for a yes before it publishes)
 //   status          is this project's token valid, and for how many days; which features the teacher switched on; brings the kit in line with the teacher's platform first
 //   list_addons / add_addon / remove_addon   the teacher's approved skills and packages (add and remove ask for a yes first)
+//   check_capabilities / draft_resource_request / submit_resource_request / request_status   ask the teacher for more of the platform
+//                   (a draft is a file in infra/requests/; sending it asks the student for a yes first; nothing changes until the teacher answers)
 //   update_kit      bring the kit's own files up to date (it asks you for a yes first; same as `npm run platform -- update --apply`)
 //
 // This one file runs in two places: inside a kit project as tools/mcp.mjs, and as the entry of the `class-platform-mcp` package that the editor
@@ -239,6 +241,61 @@ const TOOLS = [
       const root = projectRoot(path);
       return run(scriptFor(root, 'addons'), ['remove', name], 360000, root);
     },
+  },
+  {
+    name: 'check_capabilities',
+    description: 'Requests for more of the platform: list what the teacher can switch on or raise for this project (capability ids, what each gives, the numbers now and their ranges), the app category (user, or admin once the teacher approved extras) and the student\u2019s requests with the teacher\u2019s answers. Reads only. Call it BEFORE you build something that needs a feature that is off (backend, background jobs, class AI, class storage, class knowledge, own domain) or a bigger limit: do not work around a limit, draft a request instead.',
+    inputSchema: { type: 'object', properties: { path: PATH_PROPERTY }, additionalProperties: false },
+    run: ({ path } = {}) => { const root = projectRoot(path); return run(scriptFor(root, 'deploy'), ['requests'], 60000, root); },
+  },
+  {
+    name: 'draft_resource_request',
+    description: 'Requests for more of the platform: write a draft request for the teacher to infra/requests/<date>-<ids>.json (nothing is sent). items: capability ids from check_capabilities, each with optional numbers (params) inside the ranges it showed; ask only for what the project needs. justification: goal (what the student wants the app to do), why_needed (why the current settings are not enough), alternatives (what you considered instead), data_touched (what data it stores or handles). Write them in plain words the teacher can check; never put secrets or personal details in them. Then show the student the draft in short and ask "Send this request to your teacher?"; on a yes use submit_resource_request.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        items: { type: 'array', items: { type: 'object', properties: { capability: { type: 'string' }, params: { type: 'object', additionalProperties: { type: 'number' } } }, required: ['capability'], additionalProperties: false }, minItems: 1, maxItems: 6 },
+        justification: { type: 'object', properties: { goal: { type: 'string' }, why_needed: { type: 'string' }, alternatives: { type: 'string' }, data_touched: { type: 'string' } }, required: ['goal', 'why_needed'], additionalProperties: false },
+        path: PATH_PROPERTY,
+      },
+      required: ['items', 'justification'],
+      additionalProperties: false,
+    },
+    async run({ items, justification, path }) {
+      if (!Array.isArray(items) || !items.length || !items.every((i) => i && typeof i.capability === 'string' && /^[a-z]{2,20}$/.test(i.capability))) return { ok: false, text: 'items must name capability ids from check_capabilities.' };
+      if (!justification || typeof justification.goal !== 'string' || typeof justification.why_needed !== 'string') return { ok: false, text: 'justification needs goal and why_needed.' };
+      const tooLong = Object.entries(justification).find(([, v]) => typeof v === 'string' && v.length > 600);
+      if (tooLong) return { ok: false, text: `${tooLong[0]} is too long (max 600 characters). Shorten it.` };
+      const root = projectRoot(path);
+      const dir = join(root, 'infra', 'requests');
+      mkdirSync(dir, { recursive: true });
+      const day = new Date().toISOString().slice(0, 10);
+      const base = `${day}-${items.map((i) => i.capability).join('-')}`.slice(0, 80);
+      let file = join(dir, `${base}.json`);
+      for (let n = 2; existsSync(file); n++) file = join(dir, `${base}-${n}.json`);
+      const draft = { drafted_by: 'ai', created_at: new Date().toISOString(), items: items.map((i) => ({ capability: i.capability, params: i.params || {} })), justification };
+      writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`);
+      const lines = draft.items.map((i) => `- ${i.capability}${Object.keys(i.params).length ? ` ${JSON.stringify(i.params)}` : ''}`);
+      return { ok: true, text: `Draft written to ${file} (not sent).\n${lines.join('\n')}\nGoal: ${justification.goal}\nWhy: ${justification.why_needed}\nAsk the student whether to send it to the teacher; on a yes call submit_resource_request with this file and confirm=true. The platform checks every id and number when it is sent.` };
+    },
+  },
+  {
+    name: 'submit_resource_request',
+    description: 'Requests for more of the platform: send a draft from infra/requests/ to the teacher. IMPORTANT: ask the student first and call this with confirm=true only after they say yes. Nothing changes until the teacher answers (they get an e-mail); keep building the rest of the app meanwhile, and check the answer with request_status. One request can wait at a time.',
+    inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'the draft file draft_resource_request wrote' }, confirm: { type: 'boolean', description: 'true only after the student agreed to send it' }, path: PATH_PROPERTY }, required: ['file', 'confirm'], additionalProperties: false },
+    async run({ file, confirm, path }) {
+      if (confirm !== true) return { ok: false, text: 'Not sent. Show the student the draft and ask whether to send it to the teacher; if they say yes, call submit_resource_request again with confirm=true.' };
+      const root = projectRoot(path);
+      const target = resolve(root, String(file || ''));
+      if (!target.startsWith(join(root, 'infra', 'requests')) || !target.endsWith('.json')) return { ok: false, text: 'Only a draft in infra/requests/ can be sent.' };
+      return run(scriptFor(root, 'deploy'), ['requests', 'submit', target], 60000, root);
+    },
+  },
+  {
+    name: 'request_status',
+    description: 'Requests for more of the platform: the state of the student\u2019s requests (awaiting review, approved, changes requested, denied, withdrawn, expired) and the teacher\u2019s note. When one is approved the features are on now: continue building (an adjusted approval may give less than asked: follow what was approved). When the teacher asked for changes, read the note and draft a new request or another approach.',
+    inputSchema: { type: 'object', properties: { path: PATH_PROPERTY }, additionalProperties: false },
+    run: ({ path } = {}) => { const root = projectRoot(path); return run(scriptFor(root, 'deploy'), ['requests'], 60000, root); },
   },
   {
     name: 'update_kit',

@@ -507,6 +507,13 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `resource_requests.MAX_ITEMS` | The most capabilities in one resource request (6): the catalogue has six, so one request can name each once. |
+| `resource_requests.MAX_TEXT` | The longest justification field of a resource request (600 characters): enough for a reason in plain words, short enough for the teacher to read on one card. |
+| `resource_requests.MAX_REASON` | The longest teacher note on a resource request (300 characters): the same length as the note on a setting request. |
+| `resource_requests.PER_DAY` | Resource requests one project may send a day (5): a guard against a looping AI editor, not a class setting. |
+| `resource_requests.WAIT_DAYS` | Days a resource request waits for an answer before it expires (14): two school weeks, the window in the plan. |
+| `resource_requests.KEEP_DAYS` | Days an answered resource request is kept before its TTL removes it (180): about one term of history. |
+| `resource_requests.NOTIFY_EVERY_SECONDS` | At most one resource-request e-mail to the teacher every 600 seconds (10 minutes): keeps a busy class from flooding the mailbox; the Requests tab always lists them all. |
 | `chatwoot_media.MAX_LIBRARY_ITEMS` | The most items one project Media library holds (100): keeps the medialib#<tenant> DynamoDB item well below the item size ceiling, not a setting tuned per agent. |
 | `chatwoot_media.MAX_FOLDER_CHARS` | The longest folder label in the project Media library (40): matches what a UI filter chip displays cleanly, not a business limit. |
 | `drive_media.MAX_PARENT_DEPTH` | The deepest folder nesting the Drive media check walks up (10 levels): a bound against loops and very deep trees, not a number a business tunes. A file deeper than this is refused. |
