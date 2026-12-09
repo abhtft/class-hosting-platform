@@ -38,6 +38,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
+  POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
   GET  /api/student/storage              storage usage including the file count and size (storage.py)
   GET  /api/student/traces[?limit&before]  /{trace_id}   the student's own app's traces, only as the teacher allows (traces.py)
   GET|POST|DELETE /api/student/knowledge[/collections|/{shelf}/documents[/{id}[/start]]]   the student's own book shelf for the kit's folder sync (knowledge.py student_route)
@@ -544,6 +545,9 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("GET", "/api/student/ai"):
         import ai
         return reply(200, token=view(ai.refresh_usage(student_token(event, now), now), now, site_url))
+    if (method, path) == ("POST", "/api/student/logo-ideas"):  # an optional fourth logo idea for the kit's LOGO.md, paid from the student's AI cap
+        import logo_ideas
+        return reply(200, **logo_ideas.generate(student_token(event, now), body, now))
     if (method, path) == ("GET", "/api/student/storage"):
         import storage
         item = student_token(event, now)

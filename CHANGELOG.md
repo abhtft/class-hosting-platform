@@ -15,6 +15,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Check:** error for an SVG in `frontend/` with a script, event handler, `javascript:` or `<foreignObject>`; warnings for placeholder icons, a missing icon link, icons older than `brand/logo.svg`, and manifest icons that do not exist. A fresh kit's only warning is the placeholder logo.
 - **Rules and interview:** a short "The app's logo" section in `AGENTS.md`, the logo questions in `INTERVIEW.md`, a `## Logo` line in the `SPEC.md` template. The starter's `index.html` links `favicon.svg`.
 
+### Logo ideas from an image model (optional, off for every student)
+
+- **Teacher switch "Logo ideas"** in a student's Class AI card (only for OpenRouter students): a vector image model (`recraft/recraft-v4-vector`, about $0.08 an image at the time of writing; `AI_LOGO_MODEL` on the portal function overrides it) can draw one extra logo idea at a time. It is called with the **student's own capped OpenRouter key**, so every idea is paid from and stopped by their AI cap; on top, at most 10 ideas a day per student.
+- **`POST /api/student/logo-ideas`** (`lambda/logo_ideas.py`): validates the prompt and up to 3 colours, adds a fixed design brief (one bold symbol, flat colours, no text, readable at 16 px), and refuses the model's SVG **whole** if it has a script, an event handler, `javascript:`, `<foreignObject>`, an outside link or a DOCTYPE. Nothing is stored or logged.
+- **Student side:** `npm run icons -- --idea "a leaf on a notebook" [--colors "#15803d,#bbf7d0"]` (through the new `portal-deploy.mjs logo-idea`) saves `brand/concepts/idea-N.svg` for the same contact sheet; `status` lists "Logo ideas" under "Features for you". `LOGO.md` says to ask the student before spending. Drawings between 50 and 150 KB are now a warning (model drawings are detailed); over 150 KB is refused.
+- **To apply:** nothing; the switch is off for everyone. No new AWS resource, no template change.
+
 ### Portals
 
 - **Teacher page:** a published student's avatar shows their site's own `icon-192.png` (the initial stays if it does not load).
