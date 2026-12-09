@@ -1,6 +1,6 @@
 {
   "kit": "class-platform-starter",
-  "kitVersion": "2.18.0",
+  "kitVersion": "2.19.0",
   "minKit": "1.0.0",
   "helpAndFeedback": true,
   "portal": "https://deploy.example.edu",
@@ -22,6 +22,7 @@
     "project",
     "addons",
     "signin",
+    "requests",
     "traces",
     "eval",
     "icons",

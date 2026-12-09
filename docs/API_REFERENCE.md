@@ -63,6 +63,15 @@ Body `{ "value": <number>? }` (for a switch, no value). Applies the requested va
 ### `POST /api/admin/tokens/{id}/limit-requests/{request}/deny`
 Body `{ "reason": "..." }` (optional, ≤ 300). Marks the request `declined`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
 
+### `GET /api/admin/resource-requests`
+Requests for more of the platform (`lambda/resource_requests.py`, plan: `docs/future/ADMIN_APPROVAL_PLAN.md`) → `200 { "waiting": [ ... ], "recent": [ ... ] }`: waiting requests oldest first (revoked projects left out), then the 20 most recently answered. Each is `{ id, token_id, slug, student_name, state, created_at, updated_at, drafted_by ("ai" | "student"), justification: {goal, why_needed, alternatives, data_touched}, category, items: [ {capability, title, what, on, est_monthly_usd, params: [ {name, label, current, asked, minimum, maximum, integer, unit} ]} ], review: {reason, at, adjusted} }`. The justification is the student's (or their AI's) text: show it as quoted text. A request nobody answered for 14 days is marked `expired` when it is read. A request with an AWS capability also has `plan: { status ("creating" | "ready" | "failed" | "executed"), plan_id, stack, kind, changes: [ {action, type, id, name, replacement} ], problems, permissions, error, no_change }`; reading the list moves a plan that is being created on, and moves a `provisioning` request on to `approved` (the grant is written and the functions get the app role and the `CLASS_RES_*` variables) or `failed` (with `error`). Waiting includes `provisioning` requests.
+
+### `POST /api/admin/tokens/{id}/resource-requests/{request}/approve`
+Body `{ "items": [ {capability, params} ]?, "reason": "..."?, "plan_id": "..."? }`. A request with an AWS capability needs the `plan_id` the teacher was shown: the change set is described and hashed again and runs only if it still matches (`409` otherwise, and `409` for a blocked plan); the request then becomes `provisioning` (`200 { "outcome": "provisioning" }`). An adjustment that changes the AWS part makes a new plan instead and answers `202 { "outcome": "replanned" }`: look again and approve that plan. Without `items`, approves as asked; with `items`, an **adjustment**: the same capabilities or fewer, numbers inside the registry ranges (adding a capability is `400`). Each item runs the feature's own save function (the switch first if it is off, then each number), the request becomes `approved` and the project's `category` becomes `admin`. → `200 { "token": <view> }`. `404` no such request; `409` already answered, changed at the same moment, or the project is revoked; a save function's own error otherwise (the request then stays waiting; what was already saved stays saved).
+
+### `POST /api/admin/tokens/{id}/resource-requests/{request}/ask` and `/deny`
+Body `{ "reason": "..." }` (≤ 300; required for `ask`). `ask` sets `changes_requested`, `deny` sets `denied`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
+
 ### `POST /api/admin/tokens/{id}/approve`
 Body `{ "days": 1..365 }`: new duration counted from now; restores an archived site. → `200 { "token": <view> }`. `409` if nothing is pending.
 
@@ -137,6 +146,15 @@ Body `{ "note": "..." }` (optional, ≤ 300). Allowed in the last 3 days before 
 
 ### `POST /api/student/limit-requests`
 Ask the teacher to change one setting shown in `token.settings.rows` (see `lambda/student_limits.py`). Body `{ "setting": "<key>", "value": <number>, "note": "..." }`; for a switch (`feature.*`) only `setting` and `note`, the value is always "on". Nothing changes until the teacher approves. → `200 { "token": <view> }`. `400` the setting cannot be requested, the value is outside the registry range, not a number, the same as now, or the note is over 300 characters; `409` a request for this setting is already waiting, or the project is revoked.
+
+### `GET /api/student/resource-requests`
+→ `200 { "category": "user" | "admin", "capabilities": [ {id, title, what, on, needs, params: [ {name, label, value, minimum, maximum, integer, unit} ]} ], "requests": [ ... ] }`. The capabilities are the catalogue (`kind: "feature"`: `backend`, `jobs`, `ai`, `storage`, `knowledge`, `domain`; `kind: "aws"`: `schedule` (`everyHours`), `queue` (`retentionHours`), listed only on a platform with provisioning) with this project's values; `requests` are the student's own, newest first (at most 20), each `{ id, state, created_at, updated_at, items, justification, drafted_by, answer: {reason, at, adjusted, asked_items} }`. States: `awaiting_review`, `provisioning` (approved, AWS is creating it), `approved`, `changes_requested`, `denied`, `withdrawn`, `expired`, `failed` (with `error`).
+
+### `POST /api/student/resource-requests`
+Body `{ "items": [ {"capability": "<id>", "params": {"<name>": <number>}} ], "justification": {"goal", "why_needed", "alternatives"?, "data_touched"?}, "drafted_by": "ai" | "student" }`. Nothing changes until the teacher answers; the teacher gets an alert e-mail (at most one every 10 minutes for the class, with the project's name and the capability names only). → `201 { "request": ... }`. `400` an unknown capability or number, a number outside the registry range, a feature that is already on with no number asked, an AWS capability whose `needs` (the backend) is off and not in the same request, an AWS capability on a platform without provisioning, no justification or a field over 600 characters, more than 6 items; `409` a request is already waiting, or the project is revoked; `429` more than 5 requests in a day.
+
+### `POST /api/student/resource-requests/{request}/withdraw`
+Takes back a waiting request. → `200 { "request": ... }`. `404`, `409` (already answered).
 
 The token view now has a `settings` block: `rows` (each with `key`, `group`, `label`, `kind` (`switch`, `number`, `info`, `date`), `value`, `minimum`, `maximum`, `requestable`, `pending`) and `requests` (the student's own requests with `state` `pending`, `approved` or `declined`, and the teacher's `reason`). It never holds a key, a secret, a file name or stored content.
 

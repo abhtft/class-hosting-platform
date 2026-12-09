@@ -109,6 +109,11 @@ if (hasBackend) {
     if (zipped > LIMITS.zippedBytes) add('error', 'backend-zip-too-large', `${BACKEND}/ would zip to about ${(zipped / 1048576).toFixed(1)} MB; the limit is ${LIMITS.zippedBytes / 1048576} MB.`, 'Remove large files, or bundle your dependencies (for example with esbuild).');
   }
 
+  // the AWS SDK is part of the Lambda runtime: allowed only for the AWS extras a teacher grants (queue: CLASS_RES_QUEUE_URL), with a note
+  const RUNTIME_SDK = { python: ['boto3', 'botocore'], node: ['@aws-sdk/client-sqs'] };
+  const sdkNote = (rel, name) => add('warn', 'backend-aws-sdk', `${rel} uses "${name}", which only the published function has (the AWS runtime includes it).`,
+    'It works only for an AWS extra your teacher approved (npm run requests). Import it inside the function that uses it and keep a local fallback, because your computer may not have it.');
+
   if (runtimes.has('python')) {
     const stdlib = run(['python', 'python3'], ['-c', 'import sys; print(" ".join(sys.stdlib_module_names))']);
     const script = [
@@ -140,6 +145,7 @@ if (hasBackend) {
         const rel = relative(root, path).split(sep).join('/');
         if (info.syntax) { add('error', 'backend-python-syntax', `${rel}: ${info.syntax}`, 'Fix the Python syntax error; the function would crash on load.'); continue; }
         for (const name of info) {
+          if (RUNTIME_SDK.python.includes(name) && !local.has(name)) { sdkNote(rel, name); continue; }
           if (!std.has(name) && !local.has(name)) {
             add('error', 'backend-python-import', `${rel} imports "${name}", which is not part of Python and not in ${BACKEND}/.`, `The platform installs nothing: use only the standard library (urllib.request instead of requests, json instead of anything fancy), or copy the package's files into ${BACKEND}/.`);
           }
@@ -157,6 +163,7 @@ if (hasBackend) {
         if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:')) continue;
         const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
         if (builtinModules.includes(spec) || builtinModules.includes(name) || existsSync(join(backendDir, 'node_modules', name))) continue;
+        if (RUNTIME_SDK.node.includes(name)) { sdkNote(file.rel, name); continue; }
         add('error', 'backend-node-import', `${file.rel} imports "${spec}", which is not a Node built-in and is not in ${BACKEND}/node_modules.`, `The platform runs npm install nowhere: use only Node 22 built-ins (fetch, node:fs, ...), or bundle the package into one file (npx esbuild ${BACKEND}/index.mjs --bundle --platform=node --format=esm --outfile=${BACKEND}/index.mjs) before pushing.`);
       }
     }
