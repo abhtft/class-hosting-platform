@@ -54,13 +54,19 @@ Skip both when the spec already answers them. Never ask about colours again if t
 Write three SVG files to `brand/concepts/` (`1.svg`, `2.svg`, `3.svg`). They must be **different ideas**, not one idea in three colours: for
 example a leaf, a notebook with a leaf, a letter L whose stem is a leaf stalk. Write the idea of each in one line in your reply.
 
+**An optional idea from an image model.** If `npm run deploy -- status` (or the `status` tool) shows **Logo ideas ✔**, the teacher has switched
+on a vector image model for this student. Ask the student first ("Ask the image model for one more idea? It costs about $0.08 of your AI
+allowance."), then run `npm run icons -- --idea "a leaf on an open notebook" --colors "#15803d,#bbf7d0"`. It saves `brand/concepts/idea-1.svg`
+next to your three ideas, and it goes through the same rules and the same contact sheet. A model's drawing often has too much detail for 16 px:
+if it wins, simplify it by hand. If Logo ideas are off, do not mention them; your own three ideas are the normal way.
+
 ### The drawing (the rules `npm run icons` checks)
 
 - `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">` and nothing before it. Square, always.
 - Only shapes: `path`, `circle`, `ellipse`, `rect`, `polygon`, `line`, `g`, `linearGradient`/`radialGradient` (and `clipPath`, `mask`, `use` with `href="#id"`).
 - **No `<text>`:** no fonts exist where the icons are made, so letters would vanish. Draw letters as paths. The app's name goes in the page header, as real text next to the logo.
 - No `<image>`, `<script>`, `<foreignObject>`, event handlers (`onclick=`), links outside the file (only `href="#id"` and `url(#id)`), no `<style>` with imports.
-- Two or three colours, at most one gradient. Under 50 KB (round numbers to one decimal place).
+- Two or three colours, at most one gradient. Under 50 KB (round numbers to one decimal place); over 150 KB is refused.
 - **One idea, big and simple.** At 16 pixels (a browser tab) there are 16 by 16 dots: thin lines, small details and more than one object disappear.
 - Keep the important part inside the middle 70% of the square (from 77 to 435): Android cuts the icon into a circle.
 - Choose the background on purpose:

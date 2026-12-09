@@ -101,6 +101,8 @@ Every new app gets its own logo while it is built. The AI editor follows `LOGO.m
 
 The drawing rules (`lintSvg` in `tools/icons.mjs`) allow shapes only: no `<text>` (no fonts exist where icons are made), no `<image>`, scripts, event handlers or links outside the file, square `viewBox`, under 50 KB. The renderer is resvg compiled to WebAssembly (`@resvg/resvg-wasm`, MPL-2.0). It is **not** in the kit (2.5 MB would push the teacher package past its 5 MB cap): the first run fetches the pinned version with `npm pack --ignore-scripts`, checks npm's sha512 of the tarball and the sha256 of both files, and keeps them in `.cache/` (git-ignored, and project sync skips `.cache`). A tampered copy is refused, not run. Tests: `tests/test_icons.mjs`.
 
+**Optional: logo ideas from an image model.** When the teacher switches on "Logo ideas" (Class AI card, OpenRouter students only), `npm run icons -- --idea "..."` asks the portal (`POST /api/student/logo-ideas`, `lambda/logo_ideas.py`) for one SVG idea from a vector image model, paid from the student's own AI cap (at most 10 a day). It lands in `brand/concepts/idea-N.svg` and is judged on the same contact sheet as the editor's own ideas. Tests: `tests/test_logo_ideas.py`.
+
 ## 4. Developing locally
 
 `npm run logs` shows what your published backend printed lately (add `-- --errors` for errors only, `-- --minutes 30` to choose how far back); your AI editor has the same as its `logs` tool, and it reads them first when the live backend fails. The portal's Backend card shows them too.

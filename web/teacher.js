@@ -963,7 +963,8 @@ function drawerContent(t) {
       features.push(feature({ title: 'Class AI', hint: a.enabled ? `${a.model}${a.key_active ? '' : ' · paused while the token is not active'}` : 'A capped AI key, no key of their own needed', on: a.enabled, disabled: !live, onToggle: () => toggleAi(t),
         body: [meter('Spend', a.used_usd, a.limit_usd, `${usd(a.used_usd)} / ${usd(a.limit_usd)} ${PER[a.period]}${a.approx_calls ? ` · about ${a.approx_calls.toLocaleString()} answers` : ''}`),
           h('div', { class: 'small muted' }, voiceRouteText(a, t.backend)),
-          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)))] }));
+          a.enabled && a.logo_ideas_offered ? h('div', { class: 'small muted' }, a.logo_ideas ? 'Logo ideas: on (a vector image model draws logo ideas, about $0.08 each from this cap, at most 10 a day)' : 'Logo ideas: off (the student\'s editor draws the logo itself)') : null,
+          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)), a.enabled && a.logo_ideas_offered ? btn(a.logo_ideas ? 'Logo ideas off' : 'Logo ideas on', () => toggleLogoIdeas(t)) : null)] }));
     }
     if (t.storage?.available) features.push(storageFeature(t, live, btn));
     if (t.knowledge?.available) features.push(knowledgeFeature(t, live, btn));
@@ -1120,6 +1121,11 @@ async function toggleAi(t) {
   const enabled = !t.ai.enabled;
   act(`/api/admin/tokens/${t.id}/ai`, { enabled },
     enabled ? `AI switched on for ${t.slug}: a ${usd(t.ai.limit_usd)} ${PER[t.ai.period]} cap` : `AI switched off for ${t.slug}: the key is disabled now`);
+}
+
+async function toggleLogoIdeas(t) {
+  const logo_ideas = !t.ai.logo_ideas;
+  act(`/api/admin/tokens/${t.id}/ai`, { logo_ideas }, logo_ideas ? `Logo ideas switched on for ${t.slug}: each idea is paid from their AI cap` : `Logo ideas switched off for ${t.slug}`);
 }
 
 async function editAi(t) {

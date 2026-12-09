@@ -45,12 +45,14 @@ const bad = {
   oblong: good.replace('0 0 512 512', '0 0 512 300'),
   noview: good.replace(' viewBox="0 0 512 512"', ''),
   doctype: `<!DOCTYPE svg [<!ENTITY x "y">]>${good}`,
-  huge: good.replace('</svg>', `<path d="${'M1 1 L2 2 '.repeat(6000)}"/></svg>`),
+  huge: good.replace('</svg>', `<path d="${'M1 1 L2 2 '.repeat(16000)}"/></svg>`),
 };
 for (const [name, svg] of Object.entries(bad)) assert.ok(icons.lintSvg(svg).errors.length > 0, `a drawing with ${name} must be refused`);
 assert.ok(icons.lintSvg(good.replace('<circle', '<!-- <script> in a comment --><circle')).errors.length === 0, 'a comment is not code');
 const colourful = good.replace('</svg>', ['#111', '#222', '#333', '#444', '#555', '#666'].map((c) => `<rect fill="${c}"/>`).join('') + '</svg>');
 assert.ok(icons.lintSvg(colourful).warnings.some((w) => /colours/.test(w)), 'many colours is a warning');
+const detailed = icons.lintSvg(good.replace('</svg>', `<path d="${'M1 1 L2 2 '.repeat(6000)}"/></svg>`));
+assert.ok(!detailed.errors.length && detailed.warnings.some((w) => /KB/.test(w)), 'a drawing over 50 KB (a model\'s, often) is a warning, over 150 KB is refused');
 say(`the drawing rules accept a plain drawing and refuse ${Object.keys(bad).length} kinds of unsafe or unusable drawing`);
 
 // ---- 3. index.html and the manifest change only where needed ----
