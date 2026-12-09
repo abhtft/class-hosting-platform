@@ -305,6 +305,11 @@ await step('logo ideas from a vector image model: off until the teacher switches
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('business logo for Studio: the brief is validated, three variants ask for different ideas, a revision carries the drawing and the note, the model\'s SVG is used only when it follows the drawing rules, the cost counts against the business, plain errors at the cap or when the model fails', () => {
+  const r = spawnSync(python, [join(here, 'test_chatwoot_logo.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sign-in for student apps (platform side): one shared Cognito pool with one Google registration made once, a client with its own return address per app, the Google setting read from Systems Manager and refused plainly when missing, no secret stored, a stopped run finished without a second pool, turning sign-in off and on per app', () => {
   const r = spawnSync(python, [join(here, 'test_auth.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -109,6 +109,7 @@ MEDIA_LIB_UPLOAD = re.compile(r"/admin/media/upload-url")
 MEDIA_LIB_LINK = re.compile(r"/admin/media/link")
 MEDIA_LIB_DESCRIBE = re.compile(r"/admin/media/describe")
 MEDIA_LIB_USED_BY = re.compile(r"/admin/media/used-by")
+BRAND_LOGO = re.compile(r"/admin/brand/logo")  # Studio's Logo card: one logo idea (or a revision) drawn as SVG by the business's model (chatwoot_logo.py)
 
 
 def log(what, **details):
@@ -539,6 +540,43 @@ def invoke_worker(payload):
     if response.get("FunctionError"):
         raise RuntimeError("the worker failed")
     return json.loads(response["Payload"].read())
+
+
+def brand_logo_route(tenant, method, body, invoke):
+    """One logo idea for the business (variant 1, 2 or 3), or a revision of one with the owner's note. The worker draws it with the business's model and counts the cost;
+    nothing is stored here (Studio saves the drawing the owner chooses)."""
+    import chatwoot_logo as logo
+    if method != "POST":
+        return problem(405, "method_not_allowed", "Use POST.")
+    unknown = sorted(set(body) - {"brief", "variant", "revise", "provider", "model"})
+    if unknown:
+        raise reg.Invalid(f"Unknown field: {unknown[0]}.")
+    variant = body.get("variant", 1)
+    if isinstance(variant, bool) or variant not in logo.VARIANTS:
+        raise reg.Invalid("variant must be 1, 2 or 3.")
+    try:
+        payload = {"kind": "brand_logo", "tenant_id": tenant["tenant_id"], "brief": logo.clean_brief(body.get("brief")), "variant": variant}
+        revise = logo.check_revise(body.get("revise"))
+    except logo.Invalid as error:
+        raise reg.Invalid(str(error)) from None
+    if revise:
+        payload["revise"] = revise
+    for field in ("provider", "model"):
+        if isinstance(body.get(field), str) and body[field]:
+            payload[field] = body[field][:80]
+    try:
+        answer = (invoke or invoke_worker)(payload)
+    except Exception as error:
+        log("brand_logo_unavailable", error=type(error).__name__)
+        return problem(502, "test_failed", "The logo could not be drawn. Try again.")
+    if not isinstance(answer, dict):
+        return problem(502, "test_failed", "The logo could not be drawn. Try again.")
+    if isinstance(answer.get("result"), dict):
+        return 200, answer["result"]
+    if answer.get("error") == "bad_answer":
+        return problem(502, "bad_answer", "The model's drawing did not follow the logo rules. Try again.")
+    status, message = test_error(answer.get("error"))
+    return problem(status, str(answer.get("error") or "test_failed"), message)
 
 
 def test_error(code):
@@ -1851,6 +1889,8 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONNECTION_ACT.fullmatch(path)
     if found:
         return connection_action_route(store, tenant, found.group(1), found.group(2), method, parse_body(event) if method == "POST" else {}, now, invoke)
+    if BRAND_LOGO.fullmatch(path):
+        return brand_logo_route(tenant, method, parse_body(event) if method == "POST" else {}, invoke)
     if path == "/admin/media" or path.startswith("/admin/media/"):
         handled = media_library_route(store, tenant, method, path, parse_body(event) if method in ("POST", "PUT") else {}, files, invoke, now)
         if handled is not None:

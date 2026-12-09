@@ -5232,6 +5232,22 @@
     {
       "code": "logo_ideas.TIMEOUT_SECONDS",
       "reason": "How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout."
+    },
+    {
+      "code": "chatwoot_logo.MAX_TOKENS",
+      "reason": "The answer room for one SVG logo from the business's model (4000 tokens): a logo is 1,000 to 2,000 tokens and thinking models need room on top. The money limit is the business's monthly cap."
+    },
+    {
+      "code": "chatwoot_logo.MAX_SVG_BYTES",
+      "reason": "The largest logo drawing used (50 KB): the same drawing rule as the student kit's LOGO.md; a bigger drawing has too much detail for a 16 px icon."
+    },
+    {
+      "code": "chatwoot_logo.LIMITS",
+      "reason": "Lengths of the logo brief's text fields (name 60, purpose 300, symbol 120, note 300, mood word 20): shape of the form in Studio, not a business limit."
+    },
+    {
+      "code": "chatwoot_logo.VARIANTS",
+      "reason": "The three logo directions (1 picture, 2 abstract mark, 3 monogram): numbers that name the variants, not limits."
     }
   ]
 }

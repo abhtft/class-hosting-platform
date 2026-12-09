@@ -589,3 +589,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `logo_ideas.MAX_PROMPT` | The longest description of a logo idea (600 characters): a logo is described in a sentence, and the platform adds its own design brief. |
 | `logo_ideas.MAX_SVG_BYTES` | The largest SVG accepted from the image model (400 KB): far above a usable logo, a bound on the portal's response, not a setting. |
 | `logo_ideas.TIMEOUT_SECONDS` | How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout. |
+| `chatwoot_logo.MAX_TOKENS` | The answer room for one SVG logo from the business's model (4000 tokens): a logo is 1,000 to 2,000 tokens and thinking models need room on top. The money limit is the business's monthly cap. |
+| `chatwoot_logo.MAX_SVG_BYTES` | The largest logo drawing used (50 KB): the same drawing rule as the student kit's LOGO.md; a bigger drawing has too much detail for a 16 px icon. |
+| `chatwoot_logo.LIMITS` | Lengths of the logo brief's text fields (name 60, purpose 300, symbol 120, note 300, mood word 20): shape of the form in Studio, not a business limit. |
+| `chatwoot_logo.VARIANTS` | The three logo directions (1 picture, 2 abstract mark, 3 monogram): numbers that name the variants, not limits. |

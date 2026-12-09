@@ -911,6 +911,35 @@ def suggest(event, deps, now):
     return {"result": {"rows": rows, "passages": len(chosen), "spent_micro": int(answer.get("cost_micro") or 0)}} if rows else {"error": "bad_answer"}
 
 
+def brand_logo(event, deps, now):
+    """One logo drawn as SVG for the business (Studio's Logo card, started by the admin function): one model call on the business's provider (or the one asked for),
+    counted against the business's month. The brief and any revision were checked by the admin function; the drawing is checked here. Returns
+    {"result": {"svg", "variant", "spent_micro"}} or {"error": code}."""
+    import chatwoot_logo as logo
+    tenant_id = event.get("tenant_id")
+    tenant = deps.store.get(registry.tenant_key(tenant_id)) if isinstance(tenant_id, str) else None
+    if not isinstance(tenant, dict) or tenant.get("enabled") is not True:
+        return {"error": "not_found"}
+    try:
+        brief = logo.clean_brief(event.get("brief"))
+        revise = logo.check_revise(event.get("revise"))
+    except logo.Invalid:
+        return {"error": "bad_event"}
+    variant = event.get("variant") if event.get("variant") in logo.VARIANTS else 1
+    usage = usage_key(tenant_id, now)
+    if deps.store.usage(usage) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    extra = {k: event[k] for k in ("provider", "model") if isinstance(event.get(k), str) and event.get(k)}
+    try:
+        answer = deps.runtime.llm(logo.messages(brief, variant, revise), logo.MAX_TOKENS, **extra)
+    except Exception as error:
+        log("brand_logo_failed", error=type(error).__name__)
+        return {"error": "model_unavailable"}
+    spend(deps, usage, {"cost_micro": answer.get("cost_micro")}, now)
+    svg = logo.parse(answer.get("text"))
+    return {"result": {"svg": svg, "variant": variant, "spent_micro": int(answer.get("cost_micro") or 0)}} if svg else {"error": "bad_answer"}
+
+
 def media_describe(event, deps, now):
     """One short description drafted from a photo the owner just uploaded (started by the admin function and nobody else: Studio's opt-in "Describe with AI" toggle). One model call,
     using the version's/draft's or requested provider/model. Only Gemini can look at the photo for now (Bedrock refuses rather than write a caption blind). Returns
@@ -1546,6 +1575,8 @@ def worker(event, context=None, now=None, deps=None):
         return route_run(event, deps, now)
     if event.get("kind") == "consistency":  # from the admin function: the places of a version that disagree, for the owner to review
         return consistency_check(event, deps, now)
+    if event.get("kind") == "brand_logo":  # from the admin function: one logo idea drawn as SVG for Studio's Logo card
+        return brand_logo(event, deps, now)
     if event.get("kind") == "media_describe":  # from the admin function: a description drafted from the photo itself, for the owner to review
         return media_describe(event, deps, now)
     if event.get("kind") == "suggest":  # from the admin function: test rows written from the agent's books for the owner to review
