@@ -121,6 +121,8 @@ await step('AWS extras for one app (R2): the app stack template (catalogue types
 await step('AWS extras after approval (R3): spend measured and priced, the 80 percent warning once a month, pause at the app and class cap, a cap pause lifting in a new month, no pause on a guess, pause and resume by hand (schedule disabled), end dates and limits, expiry warning, pause and clean-up, move back to user, the audit list (fake CloudWatch, Scheduler, CloudFormation, Lambda)', () => {
   const r = spawnSync(python, [join(here, 'test_grant_lifecycle.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_extras_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
 await step('backends: allowance, limiter, gateway, deploy flow, Python and Node handlers', () => {

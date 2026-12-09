@@ -124,8 +124,16 @@ seed("Erin", 10, revoked=True)
 frank = seed("Frank", 15)
 portal.db().update(f"tok#{frank}", {}, remove=("token_nonce", "token_v"))  # made before master tokens were kept: the card says "not stored"
 print("Teacher: teacher / teacher-pass-123")
+_carol = [i for i in portal.db().items.values() if i.get("student_name") == "Carol"][0]
+# AWS extras (phase R3) for Carol, with a pretend CloudWatch: 2 million queue requests this month (0.80 USD of the 5 USD cap)
+import grant_lifecycle  # noqa: E402
+grant_lifecycle._clients["cloudwatch"] = type("CW", (), {"get_metric_statistics": lambda self, **kw: {"Datapoints": [{"Sum": 2_000_000 if kw["MetricName"] == "NumberOfMessagesSent" else 0}]}})()
+portal.db().update(_carol["pk"], {"category": "admin", "grants": {
+    "queue": {"params": {}, "outputs": {"QueueUrl": "https://sqs.example/sd-carol-queue"}, "granted_at": t0, "request_id": "r"},
+    "schedule": {"params": {"everyHours": 24}, "outputs": {"ScheduleName": "sd-carol-every"}, "granted_at": t0, "request_id": "r"}}})
 _alice = portal.db().get(f"tok#{[k for k in portal.db().items if k.startswith('tok#') and portal.db().items[k].get('student_name') == 'Alice'][0][4:]}")
 portal.db().update(_alice["pk"], {"traces": {"level": "masked"}})
+
 _alice = portal.db().get(_alice["pk"])
 for _i, (_q, _a) in enumerate([("What does the book say about photosynthesis?", "Plants make food from sunlight [1]."), ("Who is the chief advisor?", "The books do not say.")]):
     _id, _ts = trace_core.new_trace_id(), (t0 - 600 * (_i + 1)) * 1000

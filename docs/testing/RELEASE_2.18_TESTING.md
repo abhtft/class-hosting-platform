@@ -10,7 +10,7 @@ node tests/run.mjs          # expect: "All local tests passed" (checked 2026-12-
 ```
 Focused files: `tests/test_master_token.py`, `tests/test_master_token_page.mjs`, `tests/test_resource_requests.py`, `tests/test_provisioning.py`, `tests/test_mcp.mjs`, `tests/test_portal_mobile.mjs`.
 
-R3 (caps, pause, expiry, move back, audit): `python tests/test_grant_lifecycle.py`.
+R3 (caps, pause, expiry, move back, audit): `python tests/test_grant_lifecycle.py` and `node tests/test_extras_page.mjs`. Local page: `python tests/dev_server.py 8777`, sign in, open Carol: the **AWS extras** section shows $0.80 of $5.00; Pause on the queue turns it to "paused by you" and Resume undoes it. (Pausing the schedule needs real Scheduler, so it fails locally.)
 
 ## 2. Local run
 
