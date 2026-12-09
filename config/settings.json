@@ -3241,6 +3241,21 @@
       ]
     },
     {
+      "key": "chatwoot.assistMaxTokens",
+      "group": "chatwoot",
+      "title": "Longest answer of Fill with AI",
+      "help": "The most the model may write when it drafts the empty fields of a form for the owner (Studio's sparkle button).",
+      "unit": "tokens",
+      "default": 1200,
+      "min": 300,
+      "max": 4000,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_assist.MAX_TOKENS"
+      ]
+    },
+    {
       "key": "chatwoot.orchestratorMaxDepartments",
       "group": "chatwoot",
       "title": "Most departments behind one number",
@@ -5132,6 +5147,26 @@
     {
       "code": "chatwoot_consistency.FIELD_CHARS",
       "reason": "A text is cut to the longest length the platform accepts for any field (the instructions) before the model reads it: the limit of the fields themselves, not a separate choice."
+    },
+    {
+      "code": "chatwoot_assist.FORMS",
+      "reason": "The fields Fill with AI may write and their lengths: the platform's own limits of those fields (instructions, fixed texts, department parts), not a separate choice."
+    },
+    {
+      "code": "chatwoot_assist.CONTEXT_CHARS",
+      "reason": "How much of each piece of context Fill with AI reads (1500 characters): enough for the gist of a field, a detail of the prompt, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_assist.BRIEF_CHARS",
+      "reason": "The longest description of the business the owner may give Fill with AI: the same as the longest message of Studio's test chat."
+    },
+    {
+      "code": "chatwoot_assist.CORRECTIONS_SHOWN",
+      "reason": "How many of the newest corrections Fill with AI reads as context: a detail of the prompt."
+    },
+    {
+      "code": "chatwoot_assist.NAMES_SHOWN",
+      "reason": "How many shelf, file and department names Fill with AI reads as context: a detail of the prompt."
     },
     {
       "code": "chatwoot_repeat.SHOWN_CHARS",
