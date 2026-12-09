@@ -148,6 +148,17 @@ Built part: [PROJECT_HOME.md](PROJECT_HOME.md).
 | P4 | **Pull first, merge, ask:** a publish pulls the latest, merges line by line, and asks the person to resolve real conflicts (CLI and the editor tool); the server refuses a publish from a stale revision. | Two people change different lines of one file and both publish with no lost work; a real conflict is shown and resolved. |
 | P5 | **New project** on the teacher home creates the real project model (no old-style token first). | The card flow no longer produces a token the teacher must hand out. |
 
+## 15. Teacher-approved AWS extras for student apps
+
+Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second app category (`admin`) in which the student's AI editor drafts a request for an extra AWS capability from a vetted catalogue, the teacher approves, adjusts or denies it, and the platform provisions it in a per-app stack and tells the student to continue. Nothing is built; decisions D1 to D8 in the plan are open.
+
+| # | Item | Done when |
+|---|---|---|
+| R1 | Requests for the existing features, drafted by the AI, approved in the Requests tab. | A student's AI asks for storage, the teacher approves, the AI continues. |
+| R2 | Provisioner, per-app roles and stacks, `schedule` and `queue`. | An approved schedule runs a student's job on the test platform; a tampered plan is refused. |
+| R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
+| R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
