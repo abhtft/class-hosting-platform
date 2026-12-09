@@ -1,0 +1,35 @@
+# dependencies and build output (the build runs on GitHub, never commit it)
+node_modules/
+dist/
+build/
+out/
+__pycache__/
+*.pyc
+.venv/
+
+# secrets: NEVER commit any of these
+.env
+.env.*
+!.env.example
+*.local
+
+# your books for class knowledge: uploaded from this computer by `npm run knowledge`, never pushed to GitHub (many are copyrighted, and a repository may be public)
+/knowledge/
+
+# what `npm run pull` and `npm run push` last synced on THIS computer (project sync keeps your source on the platform)
+.class-project.json
+*.theirs
+*.mine
+
+# the local stand-ins for class storage and class knowledge (npm run dev), the once-a-day kit version check, and copies of kit files replaced by a sync
+.class-storage/
+.class-knowledge/
+.platform-notice.json
+.kit-backup/
+
+# editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/mcp.json
+.idea/

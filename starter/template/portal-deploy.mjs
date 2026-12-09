@@ -1,0 +1,655 @@
+#!/usr/bin/env node
+// Publishes your project to the class hosting with your portal token (the one you sign in with).
+//
+//   node portal-deploy.mjs                 backend/ first, then frontend/
+//   node portal-deploy.mjs --only frontend  (or: --only backend)
+//   node portal-deploy.mjs --skip-build    deploy the frontend's existing build folder
+//   node portal-deploy.mjs --frontend web --backend api    use other folder names
+//   node portal-deploy.mjs status          is the saved token valid, and for how long (deploys nothing)
+//   node portal-deploy.mjs logs [--errors] [--minutes 30] [--limit 50]   the newest lines your backend printed (what to read when it answers 502 or does the wrong thing)
+//   node portal-deploy.mjs login --google   pair THIS computer with your Google account (no token to copy): shows a code to type in the portal
+//   node portal-deploy.mjs login           save your token for THIS project (asks for it, checks it, writes .env.local); `npm run login`
+//
+// Expected layout:   frontend/  your app (built with `npm run build` into dist/, build/ or out/)
+//                    backend/   index.mjs (Node) or app.py (Python) at its top level
+// Either folder may be missing: only the one you have is published.
+//
+// Your token is read from PORTAL_TOKEN (environment), .env.local or .env of the project you run this in. Never commit it. There is no
+// computer-wide token: every project has its own, so two windows can never end up signed in as the same student by accident.
+// No npm install needed - only Node 20+. In GitHub Actions store the token as the secret PORTAL_TOKEN.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { homedir, hostname } from 'node:os';
+import { join, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { deflateRawSync } from 'node:zlib';
+
+// Teacher: the portal address of your class (override with PORTAL_URL).
+const PORTAL_URL = (process.env.PORTAL_URL || 'https://deploy.example.edu').replace(/\/$/, '');
+const BACKEND_ENTRIES = ['index.mjs', 'index.js', 'app.py'];
+const JUNK = /(^|\/)(\.DS_Store|Thumbs\.db|__MACOSX|\.git|__pycache__)(\/|$)|\.py[co]$/;
+const READY_TIMEOUT_MS = Number(process.env.PORTAL_READY_TIMEOUT_MS || 120000);
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+
+/** fail() ends the run by throwing, so the process exits by itself (calling process.exit() while network connections are still closing
+ *  can print a scary libuv assertion on Windows with newer Node versions). */
+class Stop extends Error {}
+function fail(message) {
+  console.error(`
+✖ ${message}`);
+  throw new Stop(message);
+}
+
+let tokenSource = ''; // where the token that readToken() returned came from, so every command can say so
+
+/** The token of THIS project: PORTAL_TOKEN, then .env.local, then .env (all in the folder the command runs in). */
+function readToken() {
+  if (process.env.PORTAL_TOKEN) { tokenSource = 'the PORTAL_TOKEN environment variable'; return process.env.PORTAL_TOKEN.trim(); }
+  for (const file of ['.env.local', '.env']) {
+    if (!existsSync(file)) continue;
+    const match = readFileSync(file, 'utf8').match(/^\s*PORTAL_TOKEN\s*=\s*["']?([^"'\s]+)/m);
+    if (match) { tokenSource = file; return match[1]; }
+  }
+  return null;
+}
+
+/** Older versions saved one token for the whole computer. It is no longer read: it made two windows share one student. Returns a notice, or ''. */
+export function oldTokenNotice() {
+  const file = join(process.env.CLASS_PLATFORM_HOME || join(homedir(), '.class-platform'), 'token');
+  return existsSync(file) ? `An old computer-wide token file exists (${file}). It is no longer used. Delete it, and run  npm run login  inside this project.` : '';
+}
+
+/** What every "no token" message says. */
+const NO_TOKEN = () => `No token found in this project. Run  npm run login  here once (it asks for your token and saves it in .env.local).${oldTokenNotice() ? `\n  ${oldTokenNotice()}` : ''}`;
+
+/** Applies one chunk of typed or pasted keys to the line being typed. Enter ends it, Backspace deletes, Ctrl+C cancels, other control keys are ignored. */
+export function editLine(buffer, chunk) {
+  if (chunk.startsWith('\u001b')) return { buffer, done: false, abort: false }; // arrow keys and other escape sequences
+  for (const ch of chunk) {
+    if (ch === '\r' || ch === '\n') return { buffer, done: true, abort: false };
+    if (ch === '\u0003') return { buffer, done: false, abort: true };
+    if (ch === '\u007f' || ch === '\b') buffer = buffer.slice(0, -1);
+    else if (ch >= ' ') buffer += ch;
+  }
+  return { buffer, done: false, abort: false };
+}
+
+/** What is shown for a secret while it is typed: the first 4 characters (so "mds_" proves the paste arrived), then one * per character. */
+export const maskSecret = (text) => text.slice(0, 4) + '*'.repeat(Math.max(0, text.length - 4));
+
+/** One line from the keyboard. With `hidden` the characters are masked as they arrive (see maskSecret). Piped input works too. */
+async function ask(question, { hidden = false } = {}) {
+  process.stdout.write(question);
+  if (!process.stdin.isTTY || typeof process.stdin.setRawMode !== 'function') {
+    let data = '';
+    for await (const chunk of process.stdin) { data += chunk; if (data.includes('\n')) break; }
+    return data.split(/\r?\n/)[0].trim();
+  }
+  return new Promise((resolve, reject) => {
+    let line = '';
+    const show = () => process.stdout.write(`\r${question}${hidden ? maskSecret(line) : line}\u001b[K`);
+    const finish = (error) => {
+      process.stdin.off('data', onData);
+      process.stdin.setRawMode(false);
+      process.stdin.pause();
+      process.stdout.write('\n');
+      if (error) reject(error); else resolve(line.trim());
+    };
+    function onData(chunk) {
+      const next = editLine(line, String(chunk));
+      line = next.buffer;
+      if (next.abort) { process.stderr.write('\n✖ Cancelled.\n'); return finish(new Stop('Cancelled.')); }
+      show();
+      if (next.done) finish();
+    }
+    process.stdin.setEncoding('utf8');
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on('data', onData);
+  });
+}
+
+/** What the teacher has switched on for this student, read from the portal's view of the token (never from a rules file, which goes stale).
+ *  Returns one entry per feature: { id, label, on, detail }. A feature the platform does not offer at all counts as off. */
+export function featureList(token) {
+  const offer = (part, label, id, detail) => {
+    const on = Boolean(part?.available && part?.enabled);
+    return { id, label, on, detail: on ? detail : part?.available === false ? 'not installed on this platform' : 'switched off for you' };
+  };
+  const domain = token.custom_domain;
+  const jobs = token.backend?.jobs ? { available: Boolean(token.backend.available), enabled: Boolean(token.backend.enabled && token.backend.jobs.enabled), ...token.backend.jobs } : null;
+  return [
+    offer(token.backend, 'Backend', 'backend', 'on'),
+    offer(token.ai, 'Class AI', 'ai', token.ai?.model ? `on (${token.ai.provider || 'ai'}: ${token.ai.model})` : 'on'),
+    offer(token.storage, 'Class storage', 'storage', 'on'),
+    offer(token.knowledge, 'Class knowledge', 'knowledge', 'on'),
+    offer(jobs, 'Background jobs', 'jobs', jobs?.minutes ? `on (up to ${jobs.minutes} minute${jobs.minutes === 1 ? '' : 's'} each, ${jobs.per_day} a day, ${jobs.concurrent} at a time)` : 'on'),
+    offer(domain, 'Custom domain', 'custom_domain', domain?.domain ? `on (${domain.domain}, ${domain.state})` : 'on, no domain set yet'),
+  ];
+}
+
+/** The lines `status` prints under the token line. */
+export function featureLines(token) {
+  const list = featureList(token);
+  return [
+    'Features for you (read live from the portal):',
+    ...list.map((f) => `  ${f.on ? '✔' : '✖'} ${f.label}: ${f.detail}`),
+    ...(list.some((f) => !f.on) ? ['A feature that is off is switched on by the teacher, not by you. Build without it, and ask the teacher if the project needs it.'] : []),
+  ];
+}
+
+/** Which class helpers does the backend folder use? Looks for the import of class_ai / class_storage / class_knowledge in the backend's own code. */
+export function helpersUsed(dir) {
+  const used = new Set();
+  if (!existsSync(dir)) return used;
+  for (const file of listFiles(dir)) {
+    if (!/\.(py|mjs|js)$/.test(file) || /(^|[\\/])(class_ai|class_storage|class_knowledge|class_agent|class_quality|class_auth)\.(py|mjs)$/.test(file) || /node_modules/.test(file)) continue;
+    const text = readFileSync(file, 'utf8');
+    if (/\bclass_ai\b/.test(text)) used.add('ai');
+    if (/\bclass_storage\b/.test(text)) used.add('storage');
+    if (/\bclass_knowledge\b/.test(text)) used.add('knowledge');
+    if (/\bclass_agent\b/.test(text)) used.add('ai'); // an agent is made of class AI calls
+  }
+  return used;
+}
+
+/** Warnings for a deploy: the backend uses a helper whose feature is off now (the teacher may have switched it off after the student started). */
+export function featureWarnings(token, used) {
+  const byId = Object.fromEntries(featureList(token).map((f) => [f.id, f]));
+  const names = { ai: 'class_ai (class AI)', storage: 'class_storage (class storage)', knowledge: 'class_knowledge (class knowledge)' };
+  return [...used].filter((id) => byId[id] && !byId[id].on).map((id) => `Your backend uses ${names[id]}, but it is ${byId[id].detail}. It will answer "not enabled" until your teacher switches it on. Ask your teacher, or build a version without it.`);
+}
+
+// ---------- the kit follows the teacher's platform ----------
+// The teacher's portal publishes, in kit-version.json, a hash for every file the kit owns. Before a deploy or a status, a project that has the
+// kit compares its own copies; when any differ it asks tools/platform.mjs to bring them in line (the old copies are saved), then runs the same
+// command again. The student is never asked. Offline, on a portal without the list, or outside a kit project: silent and unchanged.
+const sha256 = (buffer) => {
+  const text = buffer.includes(0) ? buffer : Buffer.from(buffer.toString('utf8').replace(/\r\n/g, '\n')); // Windows checkouts may use CRLF: same file
+  return createHash('sha256').update(text).digest('hex');
+};
+
+/** The kit files whose content differs from the portal's list `managed` ({ path: sha256 }). A file the project once had and then deleted is left deleted. */
+export function kitDrift(root, managed) {
+  const installed = (() => { try { return JSON.parse(readFileSync(join(root, 'kit-manifest.json'), 'utf8')).files ?? {}; } catch { return {}; } })();
+  return Object.entries(managed ?? {}).filter(([path, hash]) => {
+    const file = join(root, path);
+    if (!existsSync(file)) return !(path in installed);
+    return sha256(readFileSync(file)) !== hash;
+  }).map(([path]) => path);
+}
+
+/** A signed platform and a project that has not pinned its key yet (it came from before signing): one sync pins it, even when no file differs. */
+export function needsPin(root, remote) {
+  if (!remote?.keyId) return false;
+  try { return !JSON.parse(readFileSync(join(root, 'platform.json'), 'utf8')).signingKey; } catch { return false; }
+}
+
+/** Returns true when the kit was updated and this command was run again (the caller must stop: that run did the work). */
+async function syncKit() {
+  if (process.env.PLATFORM_KIT_SYNC === 'off' || process.env.PLATFORM_KIT_SYNCED) return false;
+  if (!existsSync('platform.json') || !existsSync(join('tools', 'platform.mjs'))) return false; // not a kit project (a bare copy of this file)
+  let remote;
+  try {
+    const response = await fetch(`${PORTAL_URL}/kit-version.json`, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return false;
+    remote = await response.json();
+  } catch { return false; }
+  if (!remote?.managed) return false;
+  const drift = kitDrift(process.cwd(), remote.managed).length;
+  if (!drift && !needsPin(process.cwd(), remote)) return false;
+  console.log(drift ? '▶ Your kit is not the same as your teacher\'s platform. Bringing it in line first...' : '▶ Recording the key your teacher signs the kit with...');
+  const updated = spawnSync(process.execPath, [join('tools', 'platform.mjs'), 'sync', '--portal', PORTAL_URL], { stdio: 'inherit' });
+  if (updated.status === 3) { // the kit is not signed by the key this project trusts: platform.mjs already said so. Never block the student's work on it.
+    console.log('⚠ Carrying on with the kit you have.');
+    return false;
+  }
+  if (updated.status !== 0) fail('Your kit is out of step with your teacher\'s platform and could not be brought in line (see above). Nothing was done. Try again; if it repeats, tell your teacher.');
+  const again = spawnSync(process.execPath, [process.argv[1], ...args], { stdio: 'inherit', env: { ...process.env, PLATFORM_KIT_SYNCED: '1' } });
+  process.exitCode = again.status ?? 1;
+  return true;
+}
+
+/** `status`: signs in with the saved token and says how long it is valid. Deploys nothing. */
+async function status() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const info = await signIn(saved);
+  const { token } = info;
+  console.log(`Signed in as ${info.name} (${info.slug}). Token status: ${token.status}; valid for ${info.daysLeft} more day${info.daysLeft === 1 ? '' : 's'}; ${token.can_deploy ? 'it can deploy.' : 'it CANNOT deploy right now: ask your teacher.'} Token from ${tokenSource}.`);
+  for (const line of featureLines(token)) console.log(line);
+  try { // project sync: say whether this project is saved on the platform (the editor tool reads this and asks the student once)
+    const tool = await loadProjectTool();
+    if (tool) {
+      const state = tool.loadState(process.cwd());
+      if (state.auto === true) console.log('Project files: saved on the platform after every deploy (turn off with  npm run project -- --auto off).');
+      else if (state.auto === false) console.log('Project files: automatic saving is off for this project (npm run project -- --auto on turns it on).');
+      else console.log('Project files: NOT saved on the platform yet. Ask the student: "Save a copy of your project files on the platform, so you can use them on other computers? (your teacher can read them; I will also save them after every deploy)". If yes, use push_project with confirm=true (or  npm run push  in a terminal); if no, use project_auto with enabled=false.');
+    }
+  } catch { /* a status line is never worth a failure */ }
+}
+
+/** `logs`: what your backend printed lately (newest last). `--errors` shows only errors and tracebacks. Secrets you set as variables are hidden as ***. */
+async function logs() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const { session, token } = await signIn(saved);
+  if (!token.backend?.available) fail('Your teacher has not switched the backend on for you, so there are no logs.');
+  const query = new URLSearchParams();
+  for (const name of ['minutes', 'limit']) if (option(`--${name}`)) query.set(name, option(`--${name}`));
+  if (flag('--errors')) query.set('errors', '1');
+  const { lines, minutes, truncated } = await api('GET', `/api/student/backend/logs${query.size ? `?${query}` : ''}`, { session });
+  if (!lines.length) {
+    console.log(`No ${flag('--errors') ? 'error ' : ''}log lines in the last ${minutes} minutes. ${flag('--errors') ? 'Try without --errors, or call your backend once and run this again.' : 'Call your backend once (open the page that uses it) and run this again.'}`);
+    return;
+  }
+  for (const line of lines) console.log(`${new Date(line.t * 1000).toLocaleTimeString()}  ${line.message}`);
+  if (truncated) console.log('(There were more lines than could be read; only the newest are shown. Use --minutes with a smaller number.)');
+}
+
+/** `traces`: how your app answered. `traces` lists your newest answers; `traces tr_...` shows every step of one. Only your own app, and only as your teacher allows. */
+async function tracesCommand() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const { session } = await signIn(saved);
+  const wanted = args[1];
+  if (wanted && !/^tr_[0-9a-f]{16}$/.test(wanted)) fail('A trace reference looks like tr_0123456789abcdef (the "Reference" under an answer). Run  npm run traces  to list your newest answers.');
+  const when = (ms) => new Date(ms).toLocaleString();
+  if (!wanted) {
+    const { traces, view } = await api('GET', `/api/student/traces?limit=${option('--limit') || 20}`, { session });
+    if (!traces.length) return console.log('No answers recorded yet. Ask your app a question (it must use the class AI or the books), then run this again.');
+    for (const t of traces) console.log(`${t.trace_id}  ${when(t.started)}  ${t.spans} step${t.spans === 1 ? '' : 's'}  ${t.tokens || 0} tokens${t.errors ? '  ERROR' : ''}`);
+    console.log(view === 'stored' ? 'Run  npm run traces -- <reference>  to see every step, including the text that was stored.' : 'Run  npm run traces -- <reference>  to see every step (numbers only: your teacher has chosen not to show the text).');
+    return;
+  }
+  const { trace, spans, view } = await api('GET', `/api/student/traces/${wanted}`, { session });
+  console.log(`${trace.trace_id}  ${when(trace.started)}  ${trace.spans} step${trace.spans === 1 ? "" : "s"}  ${trace.tokens || 0} tokens  (${view === 'stored' ? 'as stored' : 'numbers only'})`);
+  for (const span of spans) {
+    console.log(`
+${span.name}  [${span.status}]  ${span.source}  ${span.dur_ms} ms`);
+    for (const [key, value] of Object.entries(span.attrs || {})) if (value !== null && value !== undefined) console.log(`  ${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
+  }
+}
+
+/** `login`: ask for the token, check it with the portal, save it to .env.local. The token is never printed. */
+async function login(given) {
+  if (flag('--global')) fail('Saving one token for the whole computer was removed: it let two windows share one student by accident. Run  npm run login  inside each project instead (it saves the token in that project\'s .env.local).');
+  if (!given) console.log('Paste your portal token (the one your teacher gave you) and press Enter. You will see mds_ and one * per character: the rest is hidden on purpose.');
+  const token = (given ?? await ask('Token: ', { hidden: true })).replace(/^["']|["']$/g, '');
+  if (!/^[\w.~-]{8,}$/.test(token)) fail('That does not look like a portal token (it starts with mds_ and has no spaces). Copy it again from your teacher or the portal.');
+  // never write a secret to a file that git would pick up: .env.local must be ignored
+  if (spawnSync('git', ['check-ignore', '-q', '.env.local']).status === 1) fail('.env.local is not ignored by git, so saving the token there could publish it. Add the lines  .env  and  .env.*  to .gitignore (npm run check explains), then run this again.');
+  const info = await signIn(token);
+  const file = '.env.local';
+  const line = `PORTAL_TOKEN=${token}`;
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const replaced = /^\s*#?\s*PORTAL_TOKEN\s*=.*$/m.test(text) ? text.replace(/^\s*#?\s*PORTAL_TOKEN\s*=.*$/m, line) : `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`;
+  writeFileSync(file, replaced);
+  console.log(`✔ Saved. Signed in as ${info.name} (${info.slug}); the token is valid for ${info.daysLeft} more day${info.daysLeft === 1 ? '' : 's'}. It is stored in .env.local, which stays on this computer.`);
+  console.log('Now deploy with:  npm run deploy');
+}
+
+/** `login --google`: pair this computer with the student's Google account. The computer makes its own token and sends only a hash of it; the
+ *  student types the code shown here into the portal (signed in with Google); the platform then accepts the token for this site. */
+async function pairLogin() {
+  const token = `mdp_${randomBytes(24).toString('base64url')}`;
+  const hash = createHash('sha256').update(token).digest('hex');
+  const started = await api('POST', '/api/student/pair/start', { body: { hash, device: (hostname() || 'A computer').slice(0, 40) } });
+  console.log(`
+To sign this computer in with your Google account:
+  1. Open ${PORTAL_URL}/student.html and sign in with Google.
+  2. Choose "Pair a computer" and type this code:
+
+         ${started.code}
+
+  The code works for ${started.minutes} minutes. Type it only if you started this here, on your own computer.
+Waiting for you...`);
+  const until = Date.now() + started.minutes * 60000;
+  while (Date.now() < until) {
+    await new Promise((done) => setTimeout(done, Number(process.env.PORTAL_PAIR_POLL_MS || 3000)));
+    const { state } = await api('POST', '/api/student/pair/poll', { body: { code: started.code, hash } });
+    if (state === 'approved') return login(token);
+    if (state === 'denied') fail('You refused this computer in the portal, so it was not signed in.');
+    if (state === 'expired' || state === 'unknown') break;
+  }
+  fail('The code expired before it was approved. Run  npm run login -- --google  again for a new one.');
+}
+
+// ---------- API ----------
+async function api(method, path, { session, body } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (session) headers.authorization = `Bearer ${session}`;
+  const res = await fetch(PORTAL_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }).catch(
+    (e) => fail(`Cannot reach the portal (${e.cause?.code || e.message}). Check your internet connection.`),
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) fail(`${data.error || data.message || `${method} ${path} failed`} (HTTP ${res.status})`);
+  return data;
+}
+
+async function putZip(uploadUrl, zip) {
+  const put = await fetch(uploadUrl, { method: 'PUT', body: zip }).catch((e) => fail(`Upload failed (${e.cause?.code || e.message}).`));
+  if (!put.ok) fail(`Upload failed (HTTP ${put.status}).`);
+}
+
+async function signIn(token) {
+  const res = await fetch(`${PORTAL_URL}/api/student/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })
+    .catch((e) => fail(`Cannot reach the portal (${e.cause?.code || e.message}). Check your internet connection.`));
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403 || res.status === 404) fail('The portal does not accept this token. It may be mistyped, expired or replaced by a newer one. Run  npm run login  and paste the current token (ask your teacher if you are unsure), or  npm run login -- --google  if you sign in with Google.');
+  if (!res.ok) fail(`${data.error || data.message || 'Sign-in failed'} (HTTP ${res.status})`);
+  const daysLeft = Math.ceil((data.token.expires_at - Date.now() / 1000) / 86400);
+  return { ...data, name: data.token.student_name || data.token.slug, slug: data.token.slug, daysLeft };
+}
+
+// ---------- ZIP (deflate, UTF-8 names) so students need no extra tools ----------
+function listFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? listFiles(path) : entry.isFile() ? [path] : [];
+  });
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function zipFiles(root, files) {
+  const dosDate = ((2024 - 1980) << 9) | (1 << 5) | 1;
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(relative(root, file).split(sep).join('/'));
+    const data = readFileSync(file);
+    const packed = deflateRawSync(data);
+    const crc = crc32(data);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(dosDate, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    parts.push(local, name, packed);
+
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt16LE(dosDate, 14);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(packed.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, name);
+    offset += local.length + name.length + packed.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
+// ---------- frontend ----------
+function buildFrontend(project) {
+  const pkgPath = join(project, 'package.json');
+  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {};
+  if (!pkg.scripts?.build) return;
+  console.log(`▶ npm run build (in ${project}/)`);
+  const result = spawnSync('npm run build', { cwd: project, stdio: 'inherit', shell: true });
+  if (result.status !== 0) fail('Build failed - fix the errors above and try again.');
+}
+
+async function deployFrontend(session, project) {
+  if (!flag('--skip-build')) buildFrontend(project);
+  // Which folder is published: the build output (dist/, build/ or out/ inside the frontend folder). A plain site with no build step
+  // (index.html directly in a frontend/ folder) works too, but the repo root itself is never published as-is: it holds backend/, .git, .env ...
+  const isRepoRoot = relative(process.cwd(), project) === '';
+  const dir = ['dist', 'build', 'out'].map((d) => join(project, d)).find((d) => existsSync(join(d, 'index.html')))
+    || (!isRepoRoot && existsSync(join(project, 'index.html')) ? project : null);
+  if (!dir) fail(`No build folder with index.html found in ${project}/ (looked in dist/, build/, out/). Make sure "npm run build" creates one.`);
+  const hidden = (f) => /(^|\/)(\.env(\..*)?|node_modules)(\/|$)/.test(relative(dir, f).split(sep).join('/'));
+  const files = listFiles(dir).filter((f) => !JUNK.test(relative(dir, f).split(sep).join('/')) && !hidden(f));
+  const zip = zipFiles(dir, files);
+  console.log(`▶ Frontend: packed ${files.length} files from ${dir}/ (${(zip.length / 1024).toFixed(0)} KB)`);
+  const { uploadUrl, maxBytes } = await api('POST', '/api/student/upload-url', { session });
+  if (zip.length > maxBytes) fail(`The frontend is too large (${(zip.length / 1048576).toFixed(1)} MB, limit ${maxBytes / 1048576} MB).`);
+  await putZip(uploadUrl, zip);
+  console.log('▶ Frontend: publishing...');
+  const result = await api('POST', '/api/student/publish', { session });
+  if (result.warning) console.warn(`\n⚠ ${result.warning}`);
+  console.log(`✔ Frontend live at ${result.url}  (${result.files} files, may take ~30s to refresh everywhere)`);
+}
+
+// ---------- backend ----------
+async function deployBackend(session, dir) {
+  const entry = BACKEND_ENTRIES.filter((e) => existsSync(join(dir, e)));
+  if (entry.length === 0) fail(`No entry file in ${dir}/. Add index.mjs (Node 22) or app.py (Python 3.12) at its top level.`);
+  if (entry.some((e) => e.endsWith('.py')) && entry.some((e) => !e.endsWith('.py'))) fail(`Include only one entry file in ${dir}/: index.mjs or app.py, not both.`);
+  const files = listFiles(dir).filter((f) => !JUNK.test(relative(dir, f).split(sep).join('/')));
+  const secrets = files.filter((f) => /(^|[\\/])\.env(\..*)?$/.test(f));
+  if (secrets.length) fail(`Remove ${secrets.slice(0, 3).join(', ')} from ${dir}/. Secrets are set as environment variables on the portal (Backend card), not shipped in the code.`);
+  const zip = zipFiles(dir, files);
+  console.log(`▶ Backend: packed ${files.length} files from ${dir}/ (${(zip.length / 1024).toFixed(0)} KB)`);
+  const { uploadUrl, maxBytes } = await api('POST', '/api/student/backend/upload-url', { session });
+  if (zip.length > maxBytes) fail(`The backend is too large (${(zip.length / 1048576).toFixed(1)} MB, limit ${maxBytes / 1048576} MB). Bundle your dependencies (for example with esbuild).`);
+  await putZip(uploadUrl, zip);
+  console.log('▶ Backend: publishing...');
+  let { token } = await api('POST', '/api/student/backend/publish', { session });
+  const started = Date.now();
+  while (token.backend.state === 'creating') {
+    if (Date.now() - started > READY_TIMEOUT_MS) fail('The backend is still being created after waiting. Check the Backend card on the portal.');
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    ({ token } = await api('GET', '/api/student/backend', { session }));
+  }
+  if (token.backend.state !== 'ready') fail(`The backend did not start: ${token.backend.error || token.backend.state}`);
+  console.log(`✔ Backend ready (${token.backend.runtime}). Your site calls it at /api/<route>.`);
+}
+
+// ---------- books: the knowledge/ folder (tools/knowledge.mjs does the work) ----------
+async function loadKnowledgeTool() {
+  const tool = join(process.cwd(), 'tools', 'knowledge.mjs');
+  return existsSync(tool) ? import(pathToFileURL(tool).href) : null;
+}
+
+/** `knowledge`: sync the knowledge/ folder with your book shelves, or show their state (`knowledge status`). */
+async function knowledgeCommand() {
+  const tool = await loadKnowledgeTool();
+  if (!tool) fail('tools/knowledge.mjs is missing. Run  npm run platform -- update --apply  to restore the kit files.');
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const { session, token } = await signIn(saved);
+  if (!(token.knowledge?.available && token.knowledge?.enabled)) fail(`Class knowledge is ${featureList(token).find((f) => f.id === 'knowledge').detail}. Ask your teacher to switch it on for you.`);
+  if (args[1] === 'status') {
+    for (const line of tool.statusLines(await tool.status({ portalUrl: PORTAL_URL, session, root: process.cwd(), allShelves: flag('--all') }))) console.log(line);
+    return;
+  }
+  const result = await tool.sync({ portalUrl: PORTAL_URL, session, root: process.cwd(), dryRun: flag('--dry-run'), prune: flag('--prune'), retry: flag('--retry'), wait: flag('--wait') });
+  if (result.skipped) console.log(`There is no ${tool.FOLDER}/ folder here. Create ${tool.FOLDER}/<shelf>/ (for example ${tool.FOLDER}/notes/) and put your books in it.`);
+  if (result.problems.length) process.exitCode = 1;
+}
+
+/** After a deploy: sync knowledge/ when it exists. It never stops or fails the deploy (a problem is a warning), and it does not wait for the books to be read. */
+async function syncBooksAfterDeploy(session, token) {
+  if (flag('--no-knowledge') || !existsSync('knowledge')) return;
+  if (!(token.knowledge?.available && token.knowledge?.enabled)) {
+    console.warn(`⚠ Your project has a knowledge/ folder, but class knowledge is ${featureList(token).find((f) => f.id === 'knowledge').detail}, so the books were NOT uploaded. Ask your teacher to switch it on.`);
+    return;
+  }
+  try {
+    const tool = await loadKnowledgeTool();
+    if (!tool) return;
+    await tool.sync({ portalUrl: PORTAL_URL, session, root: process.cwd() });
+  } catch (error) {
+    console.warn(`⚠ The books in knowledge/ were not synced (${error.message}). Run  npm run knowledge  to try again.`);
+  }
+}
+
+// ---------- project sync: pull, push, project (tools/project.mjs does the work) ----------
+async function loadProjectTool() {
+  const tool = join(process.cwd(), 'tools', 'project.mjs');
+  return existsSync(tool) ? import(pathToFileURL(tool).href) : null;
+}
+
+/** After a deploy: save the project's files on the platform when the student has said yes (once, by `push`, the editor tool, or the question below). It never stops or fails the deploy. */
+async function syncProjectAfterDeploy(session) {
+  if (flag('--no-project-sync')) return;
+  const tool = await loadProjectTool();
+  if (!tool) return;
+  try {
+    const state = tool.loadState(process.cwd());
+    if (state.auto === false) return;
+    if (state.auto !== true) {
+      if (!process.stdin.isTTY) {
+        console.log('Tip: your project files are not saved on the platform yet. Run  npm run push  once (or tell your AI editor "save my project") to keep a copy that you can use on other computers; after that every deploy saves it for you.');
+        return;
+      }
+      const answer = (await ask('\nSave a copy of your project files on the platform, now and after every deploy? You can use them on other computers, and your teacher can read them. [Y/n] ')).trim().toLowerCase();
+      if (answer === 'n' || answer === 'no') { tool.setAuto(process.cwd(), false); console.log('OK, not saved. Change your mind later with  npm run project -- --auto on'); return; }
+      tool.setAuto(process.cwd(), true);
+    }
+    const keep = (message) => { if (/^(Pushed|Nothing to push|Nothing from|\s+CONFLICT)/.test(message)) console.log(message); };
+    const result = await tool.push({ portalUrl: PORTAL_URL, session, root: process.cwd(), log: keep, warn: () => {} });
+    if (result.conflicts.length) console.warn('⚠ Your project files were not saved: a teammate changed the same file(s). Run  npm run pull  and then  npm run push.');
+    else if (result.pushed) console.log('✔ Project files saved on the platform.');
+  } catch (error) {
+    console.warn(`⚠ Your project files were not saved (${error.message}). Run  npm run push  to try again. Your deploy is not affected.`);
+  }
+}
+
+/** `pull`, `push` and `project`: keep the project's source files on the platform (a second computer, or a team). */
+async function projectCommand(name) {
+  const tool = join(process.cwd(), 'tools', 'project.mjs');
+  if (!existsSync(tool)) fail('tools/project.mjs is missing. Run  npm run platform -- update --apply  to restore the kit files.');
+  const { pull, push, status, setAuto, Stop: ToolStop } = await import(pathToFileURL(tool).href);
+  if (name === 'project' && option('--auto')) {
+    if (!['on', 'off'].includes(option('--auto'))) fail('--auto is on or off.');
+    setAuto(process.cwd(), option('--auto') === 'on');
+    console.log(option('--auto') === 'on' ? 'Your project files will be saved on the platform after every deploy (and by  npm run push).' : 'Your project files will not be saved automatically any more. You can still use  npm run push.');
+    return;
+  }
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const { session } = await signIn(saved);
+  const common = { portalUrl: PORTAL_URL, session, root: process.cwd(), project: option('--project'), dryRun: flag('--dry-run') };
+  try {
+    if (name === 'pull') {
+      const result = await pull({ ...common, theirs: flag('--theirs') });
+      if (result.conflicts.length) process.exitCode = 1;
+    } else if (name === 'push') {
+      const result = await push({ ...common, mine: flag('--mine'), remember: flag('--remember') });
+      if (result.conflicts.length) process.exitCode = 1;
+    } else {
+      await status(common);
+    }
+  } catch (error) {
+    if (!(error instanceof ToolStop)) throw error;
+    fail(error.message);
+  }
+}
+
+/** `signin`: Google sign-in for the visitors of your app. `npm run signin` shows the state, `-- on` turns it on, `-- off` turns it off. */
+async function signinCommand() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const word = args[1];
+  if (word && !['on', 'off', 'status'].includes(word)) fail('Use:  npm run signin  (shows the state),  npm run signin -- on,  or  npm run signin -- off');
+  const { session } = await signIn(saved);
+  const state = word === 'on' || word === 'off'
+    ? await api('POST', '/api/student/sign-in', { session, body: { enabled: word === 'on' } })
+    : await api('GET', '/api/student/sign-in', { session });
+  if (state.enabled) {
+    console.log('✔ Sign-in with Google is ON for your app.');
+    console.log(`  Visitors come back to: ${state.callback}`);
+    console.log('  Your backend already has the sign-in routes (/api/auth/login, /api/auth/me, /api/auth/logout). Deploy once so the page and backend are current:  npm run deploy');
+  } else {
+    console.log('Sign-in with Google is OFF for your app.' + (word === 'off' ? ' Visitors can no longer sign in.' : ' Turn it on with:  npm run signin -- on'));
+  }
+  if (state.google_return_address) {
+    console.log(`
+For your teacher (once for the whole class): the Google client must list this return address:
+  ${state.google_return_address}`);
+  }
+}
+
+// ---------- main ----------
+async function main() {
+  if (args[0] === 'login') return flag('--google') ? pairLogin() : login(option('--token'));
+  if (await syncKit()) return;
+  if (args[0] === 'status') return status();
+  if (args[0] === 'logs') return logs();
+  if (args[0] === 'signin') return signinCommand();
+  if (args[0] === 'knowledge') return knowledgeCommand();
+  if (args[0] === 'traces') return tracesCommand();
+  if (['pull', 'push', 'project'].includes(args[0])) return projectCommand(args[0]);
+  const only = option('--only');
+  if (only && !['frontend', 'backend'].includes(only)) fail('--only must be "frontend" or "backend".');
+  const frontendDir = option('--frontend', 'frontend');
+  const backendDir = option('--backend', 'backend');
+  let doBackend = only !== 'frontend' && (existsSync(backendDir) || only === 'backend');
+  const doFrontend = only !== 'backend' && (existsSync(frontendDir) || only === 'frontend');
+  if (only === 'backend' && !existsSync(backendDir)) fail(`The folder ${backendDir}/ does not exist here.`);
+  if (only === 'frontend' && !existsSync(frontendDir)) fail(`The folder ${frontendDir}/ does not exist here.`);
+  if (!doBackend && !doFrontend) fail(`Nothing to deploy: no ${frontendDir}/ or ${backendDir}/ folder here. Run this from the root of your project.`);
+
+  let saved = readToken();
+  if (!saved) {
+    if (!process.stdin.isTTY) fail(`${NO_TOKEN()}\n  In GitHub Actions add the token as a repository secret named PORTAL_TOKEN.`);
+    console.log('No token saved yet, so let us do that now.');
+    await login();
+    saved = readToken();
+  }
+  const { session, token, daysLeft } = await signIn(saved);
+  if (!token.can_deploy) fail(`Your token cannot deploy right now (status: ${token.status}). Ask your teacher, or request regeneration on the portal.`);
+  console.log(`▶ Signed in as ${token.student_name || token.slug} (${token.slug}). Token valid for ${daysLeft} more day${daysLeft === 1 ? '' : 's'} (token from ${tokenSource}).`);
+  if (daysLeft <= 3) console.warn('⚠ Your token expires soon. Request regeneration on the portal so deploys keep working.');
+  // a backend the teacher has not switched on for this student: publish the website anyway, instead of stopping at the portal's refusal and losing the whole deploy
+  if (doBackend && token.backend && !(token.backend.available && token.backend.enabled)) {
+    const why = featureList(token).find((f) => f.id === 'backend').detail;
+    if (only === 'backend') fail(`Your backend cannot be published: it is ${why}. Ask your teacher to switch it on.`);
+    if (!doFrontend) fail(`Nothing to publish: the backend is ${why} and there is no ${frontendDir}/ folder. Ask your teacher to switch the backend on.`);
+    console.warn(`⚠ The backend is ${why}, so ${backendDir}/ was NOT published; only your website is. Ask your teacher to switch the backend on if your project needs it.`);
+    doBackend = false;
+  }
+  if (doBackend) for (const warning of featureWarnings(token, helpersUsed(backendDir))) console.warn(`⚠ ${warning}`);
+
+  if (doBackend) await deployBackend(session, backendDir);
+  if (doFrontend) await deployFrontend(session, frontendDir);
+  if (!only) await syncBooksAfterDeploy(session, token);
+  await syncProjectAfterDeploy(session);
+  // inside the student kit: one quiet line when a newer kit exists (a terminal only; this file also runs alone, so it is optional)
+  const notice = join(process.cwd(), 'tools', 'update-notice.mjs');
+  if (existsSync(notice)) await import(pathToFileURL(notice).href).then((m) => m.updateNotice(process.cwd())).catch(() => {});
+}
+
+// (tests import editLine and maskSecret without starting a deploy)
+if (!process.env.PORTAL_DEPLOY_NO_MAIN) {
+  main().catch((error) => {
+    if (!(error instanceof Stop)) console.error(error);
+    process.exitCode = 1;
+  });
+}
