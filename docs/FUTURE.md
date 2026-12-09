@@ -154,7 +154,7 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 
 | # | Item | Done when |
 |---|---|---|
-| R1 | Requests for the existing features, drafted by the AI, approved in the Requests tab. | A student's AI asks for storage, the teacher approves, the AI continues. |
+| R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
 | R2 | Provisioner, per-app roles and stacks, `schedule` and `queue`. | An approved schedule runs a student's job on the test platform; a tampered plan is refused. |
 | R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
 | R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |

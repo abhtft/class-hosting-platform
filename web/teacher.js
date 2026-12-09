@@ -5,6 +5,7 @@ import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
+import { resourceRow } from './resource_requests.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -15,6 +16,7 @@ const mb = (bytes) => (bytes === 0 ? '0 MB' : bytes < MB / 10 ? `${Math.max(Math
 let tokens = [];
 let requests = [];
 let limitRequests = []; // students' requests to change a setting (student_limits.py), listed in the requests tab too
+let resourceRequests = []; // requests for more of the platform drafted by a student's AI (resource_requests.py)
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
@@ -68,6 +70,7 @@ async function load() {
       call('/api/admin/tokens'),
       call('/api/admin/requests'),
       googleTab.count(),
+      call('/api/admin/resource-requests').then((r) => { resourceRequests = r.waiting; }).catch(() => { resourceRequests = []; }),
       call('/api/admin/feedback').then((f) => { feedbackData = f; }).catch(() => {}),
     ]);
     if (tab === 'storage' || (openId && tokens.find((t) => t.id === openId)?.storage?.enabled)) await loadOverview();
@@ -108,7 +111,7 @@ function switchControl(title, on, disabled, onToggle) {
 
 // ---------- main page ----------
 function render() {
-  const pending = requests.length + limitRequests.length;
+  const pending = requests.length + limitRequests.length + resourceRequests.length;
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
   const openFeedback = feedbackData?.open || 0;
@@ -127,7 +130,7 @@ function render() {
   } else if (tab === 'preview') {
     rows = previewTab();
   } else if (tab === 'requests') {
-    const waiting = [...requests.map(requestRow), ...limitRequests.map(limitRow)];
+    const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
   } else if (tab === 'feedback') {
     rows = feedbackTab();
@@ -151,6 +154,8 @@ function render() {
   refreshDrawer();
 }
 
+const pendingCount = () => requests.length + limitRequests.length + resourceRequests.length;
+
 function stats() {
   const active = tokens.filter((t) => t.status === 'active');
   const soon = tokens.filter((t) => t.status === 'active' && now() >= t.warn_at);
@@ -159,7 +164,7 @@ function stats() {
   return [
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
-    tile('Requests', requests.length + limitRequests.length, requests.length + limitRequests.length ? 'waiting for you' : 'all clear'),
+    tile('Requests', pendingCount(), pendingCount() ? 'waiting for you' : 'all clear'),
     tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
 }
@@ -1299,7 +1304,7 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
+$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = resourceRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
 if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({ page: 'teacher' }));

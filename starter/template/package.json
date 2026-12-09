@@ -20,6 +20,7 @@
     "project": "node portal-deploy.mjs project",
     "addons": "node tools/addons.mjs",
     "signin": "node portal-deploy.mjs signin",
+    "requests": "node portal-deploy.mjs requests",
     "eval": "node tools/eval.mjs",
     "deploy": "node portal-deploy.mjs"
   }

@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Requests for more of the platform (phase R1, kit 2.18.0).** When a student's project needs a feature that is off or a bigger limit, their AI editor drafts a request instead of working around it: `check_capabilities` lists what you can switch on (backend, background jobs, class AI, class storage, class knowledge, own domain) with the ranges, `draft_resource_request` writes the request with its reasons to `infra/requests/`, and `submit_resource_request` sends it after the student says yes (`npm run requests` in a terminal). You get one alert e-mail (at most every 10 minutes; it holds the project name and what is asked, never the student's text) and the request appears first in the **Requests** tab with the goal, the reasons, the numbers now and asked, and the most it can cost. **Approve**, **Adjust** (keep fewer items or lower numbers, approved at once), **Ask for changes** or **Decline**. Approval uses the same save functions as your own buttons and marks the project as an `admin` app. Nothing creates new AWS resources yet; that is phase R2 of `docs/future/ADMIN_APPROVAL_PLAN.md`.
+
+- **What you must do:** `plan` and `apply` (the portal function gets the alert topic and permission to publish to it), which also publishes kit 2.18.0; students' projects follow on their next command. Without an alert e-mail the requests still work, with no e-mail.
+- **Tests:** `tests/test_resource_requests.py` (catalogue, validation, limits, e-mail, approve, adjust, ask, deny, expiry, races, logs); `tests/test_mcp.mjs` drives the four editor tools against the real portal code.
+
 **Claude connector (proof, off by default).** A student can add the portal to Claude as a custom connector, sign in with their token on a portal page, and ask for their site's status. It cannot publish yet. To try it: `node setup.mjs plan --enable connector`, then `apply` (`docs/CLAUDE_CONNECTOR.md`). No new AWS function or table.
 
 Phone layout and "install as app" for the two portals (teacher and student pages). Nothing to do for existing teachers: the portal updates on the next publish.
