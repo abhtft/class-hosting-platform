@@ -633,6 +633,32 @@ for code, http in (("model_unavailable", 502), ("bad_answer", 502), ("cap_reache
     assert status == http and body["error"] == code, (code, status, body)
 print("  ok  consistency check: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses")
 
+# ---- Fill with AI: drafts of a form's empty fields ----
+def assisted(payload):
+    asked.append(payload)
+    return {"result": {"fields": {"fallback_text": "Sorry."}, "spent_micro": 3}}
+
+
+ASSIST_PATH = "/admin/agents/shop/assist"
+DRAFT_CFG = {"instructions": "A shop.", "departments": [{"id": "a", "label": "A"}]}
+status, out = teach_call("POST", ASSIST_PATH, {"form": "agent", "want": ["fallback_text"], "config": DRAFT_CFG, "brief": "Sweets"}, invoke=assisted)
+assert status == 200 and out["fields"] == {"fallback_text": "Sorry."} and asked[-1] == {"kind": "assist", "tenant_id": "acme", "agent_id": "shop", "form": "agent", "want": ["fallback_text"], "config": DRAFT_CFG, "brief": "Sweets"}
+status, _ = teach_call("POST", ASSIST_PATH, {"form": "department", "want": ["keywords", "examples"], "config": DRAFT_CFG, "index": 0}, invoke=assisted)
+assert status == 200 and asked[-1]["index"] == 0
+for bad in ({}, {"form": "agent", "want": ["fallback_text"]}, {"form": "x", "want": ["fallback_text"], "config": {}}, {"form": "agent", "want": [], "config": {}},
+            {"form": "agent", "want": ["provider"], "config": {}}, {"form": "agent", "want": ["fallback_text", "fallback_text"], "config": {}},
+            {"form": "agent", "want": ["fallback_text"], "config": {}, "index": 0}, {"form": "department", "want": ["keywords"], "config": DRAFT_CFG},
+            {"form": "department", "want": ["keywords"], "config": DRAFT_CFG, "index": 3}, {"form": "agent", "want": ["fallback_text"], "config": {}, "brief": "x" * 1001},
+            {"form": "agent", "want": ["fallback_text"], "config": {}, "tenant_id": "x"}):
+    assert teach_call("POST", ASSIST_PATH, bad, invoke=assisted)[0] == 400, bad
+assert teach_call("POST", "/admin/agents/nope/assist", {"form": "agent", "want": ["fallback_text"], "config": {}}, invoke=assisted)[0] == 404
+assert teach_call("GET", ASSIST_PATH)[0] == 405
+for code, http in (("model_unavailable", 502), ("bad_answer", 502), ("cap_reached", 429), ("not_found", 404)):
+    status, body = teach_call("POST", ASSIST_PATH, {"form": "agent", "want": ["fallback_text"], "config": {}}, invoke=lambda payload, code=code: {"error": code})
+    assert status == http and body["error"] == code, (code, status, body)
+assert teach_call("POST", ASSIST_PATH, {"form": "agent", "want": ["fallback_text"], "config": {}}, invoke=lambda payload: (_ for _ in ()).throw(RuntimeError("down")))[0] == 502
+print("  ok  Fill with AI: a form, its fields and the draft (plus a department's index), odd fields refused, the worker's errors mapped to plain statuses")
+
 # ---- a description drafted from the photo itself (Studio's "Describe with AI" toggle) ----
 def described(payload):
     asked.append(payload)

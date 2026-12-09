@@ -32,6 +32,7 @@ import secrets
 import time
 
 import chatwoot_archive as archive
+import chatwoot_assist as assist_forms
 import chatwoot_books as books
 import chatwoot_connection as connection
 import chatwoot_core as core
@@ -95,6 +96,7 @@ ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
 CONSISTENCY = re.compile(rf"/admin/agents/({_NAME})/consistency")
+ASSIST = re.compile(rf"/admin/agents/({_NAME})/assist")
 SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
 SUITE_RUN = re.compile(rf"/admin/agents/({_NAME})/suite/runs/([0-9a-f]{{12}})")
@@ -1275,6 +1277,51 @@ def check_consistency(store, tenant, name, body, invoke):
     return problem(status, str(code), answer.get("message") if code == "bad_config" and isinstance(answer.get("message"), str) else message)
 
 
+def assist_fields(store, tenant, name, body, invoke):
+    """Fill with AI: ask the worker to draft the empty fields of one form of the editor's draft (the agent's texts, or one department of an orchestrator). Nothing is saved: Studio puts the
+    drafts into its editor, marked, and the owner edits or undoes them before Publish."""
+    unknown = sorted(set(body) - {"form", "want", "config", "index", "brief"})
+    if unknown:
+        raise reg.Invalid(f"Unknown field: {unknown[0]}.")
+    if owned(store, tenant, name) is None:
+        return problem(404, "not_found", "No such agent.")
+    form, want = body.get("form"), body.get("want")
+    if form not in assist_forms.FORMS:
+        raise reg.Invalid("form must be one of: " + ", ".join(assist_forms.FORMS) + ".")
+    if not isinstance(want, list) or not want or len(set(map(str, want))) != len(want) or any(w not in assist_forms.FORMS[form] for w in want):
+        raise reg.Invalid(f"want must list different fields of the {form} form: " + ", ".join(assist_forms.FORMS[form]) + ".")
+    config = body.get("config")
+    if not isinstance(config, dict) or len(json.dumps(config).encode("utf8")) > reg.MAX_VERSION_BYTES:
+        raise reg.Invalid(f"config (the editor's draft) must be a JSON object of at most {reg.MAX_VERSION_BYTES // 1024} KB.")
+    payload = {"kind": "assist", "tenant_id": tenant["tenant_id"], "agent_id": name, "form": form, "want": want, "config": config}
+    if form == "department":
+        index, departments = body.get("index"), config.get("departments")
+        if not isinstance(index, int) or isinstance(index, bool) or not isinstance(departments, list) or not 0 <= index < len(departments) or not isinstance(departments[index], dict):
+            raise reg.Invalid("index must point at one of the draft's departments.")
+        payload["index"] = index
+    elif "index" in body:
+        raise reg.Invalid("index is only for the department form.")
+    if "brief" in body:
+        if not isinstance(body["brief"], str) or len(body["brief"]) > assist_forms.BRIEF_CHARS:
+            raise reg.Invalid(f"brief must be text of at most {assist_forms.BRIEF_CHARS} characters.")
+        payload["brief"] = body["brief"]
+    try:
+        answer = (invoke or invoke_worker)(payload)
+    except Exception as error:
+        log("assist_unavailable", error=type(error).__name__)
+        return problem(502, "test_failed", "Fill with AI could not run. Try again.")
+    if not isinstance(answer, dict):
+        return problem(502, "test_failed", "Fill with AI could not run. Try again.")
+    if isinstance(answer.get("result"), dict):
+        return 200, answer["result"]
+    code = answer.get("error")
+    if code == "bad_answer":
+        return problem(502, "bad_answer", "The model did not give a usable draft. Try again.")
+    status, message = test_error(code)
+    code = code if status != 502 or code == "model_unavailable" else "test_failed"
+    return problem(status, str(code), answer.get("message") if code == "bad_config" and isinstance(answer.get("message"), str) else message)
+
+
 def describe_media(store, tenant, name, body, invoke):
     """Ask the worker to write a description from the photo itself (plan: docs/BULK-IMPORT-PLAN.md Phase 3 of the Studio repo). One model call; nothing is saved here - Studio shows
     the owner the suggested text and the owner accepts, edits or ignores it before it is ever added to the media list."""
@@ -1809,6 +1856,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONSISTENCY.fullmatch(path)
     if found:
         return check_consistency(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = ASSIST.fullmatch(path)
+    if found:
+        return assist_fields(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     found = SUITE_SUGGEST.fullmatch(path)
     if found:
         return suggest_tests(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")

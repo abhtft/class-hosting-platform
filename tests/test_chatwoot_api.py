@@ -1292,6 +1292,33 @@ f.store.items[MONTH] = {"micro": 10 ** 9}
 assert api.worker(CONSIST, None, now=NOW + 47, deps=f.wdeps) == {"error": "cap_reached"}
 print("  ok  the worker lists the places of a version that disagree with a correction or each other, asks the model once, keeps only real quotes, counts the cost, and reports a model that fails, a business at its cap and odd events")
 
+# ---- assist: Fill with AI drafts the empty fields of a form for the owner to review ----
+f = Fakes()
+ASSIST = {"kind": "assist", "tenant_id": "acme", "agent_id": "shop", "form": "agent", "want": ["fallback_text", "handover_text"],
+          "config": {"instructions": "Sharma Sweets, Karol Bagh.", "language": "hinglish", "collections": [], "fallback_text": ""}, "brief": "Mithai ki dukaan"}
+f.llm_answer = {"text": '{"fallback_text": "Maaf kijiye, team jaldi jawab degi.", "handover_text": "Hamari team aapse baat karegi.", "provider": "x"}', "tokens": 9, "cost_micro": 21}
+out = api.worker(ASSIST, None, now=NOW + 60, deps=f.wdeps)
+assert out == {"result": {"fields": {"fallback_text": "Maaf kijiye, team jaldi jawab degi.", "handover_text": "Hamari team aapse baat karegi."}, "spent_micro": 21}}, out
+assert len(f.llm_calls) == 1 and f.llm_calls[-1][1] == api.assist_forms.MAX_TOKENS and "Hinglish" in f.llm_calls[-1][0][0]["content"] and "Mithai ki dukaan" in f.llm_calls[-1][0][1]["content"]
+assert f.store.usage(MONTH) == 21, "the cost counts against the business's month"
+print("  ok  assist: an unfinished draft (no shelf, no fallback) is fine, the model is asked once in the draft's language, only the asked fields come back, the cost is counted")
+DEPT = {**ASSIST, "form": "department", "want": ["keywords", "examples"], "index": 0, "config": {"departments": [{"id": "library", "label": "Library"}, {"id": "classes", "label": "Classes"}]}}
+f.llm_answer = {"text": '{"keywords": ["library", "seat"], "examples": ["seat khali hai?"]}', "tokens": 5, "cost_micro": 4}
+assert api.worker(DEPT, None, now=NOW + 61, deps=f.wdeps)["result"]["fields"] == {"keywords": ["library", "seat"], "examples": ["seat khali hai?"]}
+assert "Classes" in f.llm_calls[-1][0][1]["content"], "the other departments are named so the drafts do not overlap"
+for bad in ({"form": "nope"}, {"want": []}, {"want": ["provider"]}, {"config": "text"}, {"form": "department", "want": ["keywords"]}, {**{k: DEPT[k] for k in ("form", "want", "config")}, "index": 5}):
+    assert api.worker({**ASSIST, **bad}, None, now=NOW + 62, deps=f.wdeps) == {"error": "bad_event"}, bad
+assert api.worker({**ASSIST, "config": {**ASSIST["config"], "provider": "nope"}}, None, now=NOW + 63, deps=f.wdeps)["error"] == "bad_config"
+f.llm_answer = {"text": "no json", "tokens": 1, "cost_micro": 1}
+assert api.worker(ASSIST, None, now=NOW + 64, deps=f.wdeps) == {"error": "bad_answer"}
+f.llm_error = RuntimeError("down")
+assert api.worker(ASSIST, None, now=NOW + 65, deps=f.wdeps) == {"error": "model_unavailable"}
+f.llm_error = None
+assert api.worker({**ASSIST, "tenant_id": "other"}, None, now=NOW + 66, deps=f.wdeps).get("error") in ("not_found", "bad_event")
+f.store.items[MONTH] = {"micro": 10 ** 9}
+assert api.worker(ASSIST, None, now=NOW + 67, deps=f.wdeps) == {"error": "cap_reached"}
+print("  ok  assist: a department's drafts see the other departments; odd events, a bad provider, a bad answer, a model that fails, another business and a business at its cap are refused")
+
 # ---- media_describe: a short description drafted from the photo itself (Studio's "Describe with AI" toggle) ----
 f = Fakes()
 PHOTO_KEY = "chatwoot-media/acme/shop/" + "a" * 32 + ".jpg"

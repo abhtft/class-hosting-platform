@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 
+import chatwoot_assist as assist_forms
 import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
@@ -1000,6 +1001,54 @@ def consistency_check(event, deps, now):
     return {"result": {"conflicts": consistency.parse(text, found), "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
 
 
+def assist(event, deps, now):
+    """Fill with AI (started by the admin function and nobody else: Studio's sparkle button): draft the EMPTY fields the page names, of the agent's texts or of one department of an
+    orchestrator, from what the owner already wrote. The editor's draft is read leniently (it is unfinished: a missing fallback or shelf is normal here); only its language, provider and model
+    are checked. One model call; nothing is stored (Studio shows the drafts in the editor, the owner edits or undoes them); the cost counts against the business's month.
+    Returns {"result": {"fields": {...}, "spent_micro": n}} or {"error": code}."""
+    pair, problem = owned_pair(event, deps)
+    if problem:
+        return problem
+    agent, tenant = pair
+    config, form, want = event.get("config"), event.get("form"), event.get("want")
+    if not isinstance(config, dict) or form not in assist_forms.FORMS or not isinstance(want, list) or not want or any(w not in assist_forms.FORMS[form] for w in want):
+        return {"error": "bad_event"}
+    index = event.get("index")
+    if form == "department":
+        departments = config.get("departments")
+        if not isinstance(index, int) or isinstance(index, bool) or not isinstance(departments, list) or not 0 <= index < len(departments) or not isinstance(departments[index], dict):
+            return {"error": "bad_event"}
+    language = config.get("language") if config.get("language") in engine.LANGUAGES else "en"
+    try:  # the provider and the model are checked the way a version's are; the rest of the unfinished draft is not
+        checked = engine.clean_config({"collections": ["x"], "fallback_text": "x", **{k: config[k] for k in ("provider", "model") if config.get(k) is not None}})
+    except engine.ConfigError as error:
+        return {"error": "bad_config", "message": str(error)}
+    extra = {k: checked[k] for k in ("provider", "model") if checked.get(k)}
+    department_instructions = ""
+    if form == "department" and isinstance(config["departments"][index].get("agent"), str):
+        try:  # the department agent's own live instructions are good material for its keywords and examples; a department that is not set up yet simply has none
+            part, _ = department_config({"id": str(config["departments"][index].get("id") or "new"), "agent": config["departments"][index]["agent"]}, event["tenant_id"], deps)
+            department_instructions = part.get("instructions") or ""
+        except engine.RuntimeFailure:
+            pass
+    brief = event.get("brief") if isinstance(event.get("brief"), str) else ""
+    found = assist_forms.context(form, config, index, department_instructions, brief[: assist_forms.BRIEF_CHARS])
+    key = usage_key(event["tenant_id"], now)
+    if deps.store.usage(key) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    try:
+        answer = deps.runtime.llm(assist_forms.messages(form, want, engine.LANGUAGES[language], found), assist_forms.MAX_TOKENS, **extra)
+    except Exception as error:
+        log("assist_failed", error=type(error).__name__)
+        return {"error": "model_unavailable"}
+    spend(deps, key, {"cost_micro": answer.get("cost_micro")}, now)
+    fields = assist_forms.parse(answer.get("text"), form, want)
+    if not fields:
+        return {"error": "bad_answer"}
+    log("assist", agent=event["agent_id"], form=form, asked=len(want), filled=len(fields))
+    return {"result": {"fields": fields, "spent_micro": int(answer.get("cost_micro") or 0)}}
+
+
 def compare(event, deps, now):
     """Ask the same few questions of two published versions, side by side (the owner's before and after of a teach session). The questions come from the admin function; every answer is a dry
     turn (nothing posted, nothing stored) whose cost is counted against the business's month. Returns {"result": {"rows": [{"q", "a", "b"}], "spent_micro"}} or {"error": code}."""
@@ -1546,6 +1595,8 @@ def worker(event, context=None, now=None, deps=None):
         return route_run(event, deps, now)
     if event.get("kind") == "consistency":  # from the admin function: the places of a version that disagree, for the owner to review
         return consistency_check(event, deps, now)
+    if event.get("kind") == "assist":  # from the admin function: Fill with AI, drafts of a form's empty fields for the owner to review
+        return assist(event, deps, now)
     if event.get("kind") == "media_describe":  # from the admin function: a description drafted from the photo itself, for the owner to review
         return media_describe(event, deps, now)
     if event.get("kind") == "suggest":  # from the admin function: test rows written from the agent's books for the owner to review
