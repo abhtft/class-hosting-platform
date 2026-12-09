@@ -15,7 +15,7 @@ def block(name):
 
 
 def actions(text):
-    found = re.findall(r"\b((?:logs|lambda|iam|dynamodb|s3|sts|ssm|cloudfront|acm|ec2|kms|secretsmanager|\*):[A-Za-z*]+)", text)
+    found = re.findall(r"\b((?:logs|lambda|iam|dynamodb|s3|sts|ssm|cloudfront|acm|ec2|kms|secretsmanager|sqs|scheduler|cloudformation|\*):[A-Za-z*]+)", text)
     return sorted(set(found))
 
 
@@ -37,8 +37,22 @@ sd_statement = deploy[start - 40:deploy.index("- !If # class AI connector", star
 lambda_actions = [a for a in actions(sd_statement) if a.startswith("lambda:")]
 assert "lambda:CreateFunction" in lambda_actions and not any(a in ("lambda:*", "lambda:InvokeFunction", "lambda:AddPermission", "lambda:CreateFunctionUrlConfig") for a in lambda_actions), lambda_actions
 assert "function:sd-*" in sd_statement and "Resource: '*'" not in sd_statement
-assert "Action: iam:PassRole" in statement and "Resource: !GetAtt StudentSandboxRole.Arn" in statement
+assert "Action: iam:PassRole" in statement and "- !GetAtt StudentSandboxRole.Arn" in statement
+assert "role/sd-*-app'" in statement, "besides the sandbox role, only an app's own bounded role (made by its app stack) may be passed"
 assert "'iam:PassedToService': lambda.amazonaws.com" in statement, "PassRole must be limited to Lambda"
+# teacher-approved AWS extras (provisioner.py): the portal plans and runs only app stacks, and hands CloudFormation only the provision role
+cfn = deploy[deploy.index("cloudformation:CreateChangeSet") - 200:deploy.index("cloudformation:CreateChangeSet") + 900]
+assert "stack/${AWS::StackName}-app-*/*" in cfn and "cloudformation:*" not in deploy and "cloudformation:CreateStack" not in deploy
+assert "Resource: !GetAtt StudentProvisionRole.Arn" in cfn and "'iam:PassedToService': cloudformation.amazonaws.com" in cfn
+provision = block("StudentProvisionRole")
+assert "iam:PermissionsBoundary': !Ref StudentExtendedBoundary" in provision, "a role is created only with the app boundary"
+assert "iam:AttachRolePolicy" not in provision and "iam:DeleteRolePermissionsBoundary" not in provision and "iam:CreateUser" not in provision
+assert "Resource: '*'" not in provision and provision.count("role/sd-*") >= 3 and "sqs:${AWS::Region}:${AWS::AccountId}:sd-*" in provision
+assert "cloudformation.amazonaws.com" in provision, "only CloudFormation can use it"
+extended = block("StudentExtendedBoundary")
+assert set(actions(extended)) == {"logs:CreateLogStream", "logs:PutLogEvents", "sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage",
+                                  "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes", "lambda:InvokeFunction"}, actions(extended)
+assert "Resource: '*'" not in extended and ":sd-*" in extended
 assert "iam:*" not in deploy and "iam:CreateRole" not in deploy and "iam:AttachRolePolicy" not in deploy, "the Deploy Lambda must never create or change roles"
 assert deploy.count("lambda:InvokeFunction") == 1 and re.search(r"- UseKnowledge\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt KnowledgeWorkerFunction\.Arn", deploy), \
     "the portal may invoke exactly one function, the knowledge book reader, and only when class knowledge is on"

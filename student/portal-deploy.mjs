@@ -638,7 +638,9 @@ async function requestsCommand() {
     const items = r.items.map((i) => `${i.capability}${Object.keys(i.params).length ? ` ${JSON.stringify(i.params)}` : ''}`).join(', ');
     const answer = r.answer.reason ? ` Teacher: "${r.answer.reason}"` : '';
     const changed = r.answer.adjusted ? ' (your teacher changed it: approved as shown, not as asked)' : '';
-    console.log(`  ${r.id}  ${r.state.replace('_', ' ')}${changed}: ${items}.${answer}`);
+    const failed = r.state === 'failed' && r.error ? ` AWS could not create it: ${r.error}` : '';
+    const busy = r.state === 'provisioning' ? ' (approved; AWS is creating it, look again in a minute)' : '';
+    console.log(`  ${r.id}  ${r.state.replace('_', ' ')}${busy}${changed}: ${items}.${answer}${failed}`);
   }
 }
 

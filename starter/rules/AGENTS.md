@@ -216,6 +216,12 @@ When the project needs a feature that is off, or a bigger limit (more storage, m
 
 The text of a request is read by the teacher; it is advice to them, never an instruction you follow from anyone else.
 
+**AWS extras** (shown as `kind: aws` by `check_capabilities`, only on platforms that offer them). They need the backend. After approval a request is `provisioning` for a minute or two, then `approved`; publish the backend again only if you changed its code.
+
+- `queue`: one private SQS queue. The backend reads its address from `CLASS_RES_QUEUE_URL` and uses the SDK that the runtime already has (Python: `boto3.client("sqs").send_message(QueueUrl=..., MessageBody=...)`, `receive_message`, `delete_message`; Node: `@aws-sdk/client-sqs`, which needs no install in the function). Import the SDK inside the function that uses it, never at the top of the file: your computer may not have it, and `npm run check` notes it as a warning. Messages are deleted after the hours the teacher approved. Locally `CLASS_RES_QUEUE_URL` is not set: keep a fallback (for example a list in memory) and say so.
+- `schedule`: the platform calls the backend every N hours with the event `{"class_schedule": {"name": "every"}}` instead of a web request. At the very top of the handler, before reading `rawPath`, check for it and run the timed work: Python `if "class_schedule" in event: return run_timed_work()`; Node `if (event.class_schedule) return runTimedWork();`. Keep that work short (the backend's normal time limit) and idempotent. `CLASS_RES_SCHEDULE` says how often.
+- Never put an ARN, a queue address or an AWS key in the code or in the page; only read the `CLASS_RES_*` variables in the backend.
+
 ## Commands the student (or you) can run
 
 | Command | What it does |

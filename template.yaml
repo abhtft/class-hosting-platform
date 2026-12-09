@@ -960,6 +960,69 @@ Resources:
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/sd-*:*'
 
+  # ---------- Teacher-approved AWS extras for one app (lambda/capabilities.py, provisioner.py; docs/future/ADMIN_APPROVAL_PLAN.md) ----------
+  # The most an app's own role (sd-<slug>-app) or its schedule role (sd-<slug>-sched) can ever do, whatever its policy says.
+  StudentExtendedBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Permission boundary for teacher-approved app roles (logs, own sd-* queue, invoking an sd-* function)
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/sd-*:*'
+          - Effect: Allow
+            Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage, sqs:ChangeMessageVisibility, sqs:GetQueueAttributes]
+            Resource: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:sd-*'
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:sd-*'
+
+  # CloudFormation works with this role on the app stacks (<stack>-app-<slug>): only the catalogue's types, only sd-* names, and a role
+  # only with the boundary above. The portal can hand this role to CloudFormation and nothing else.
+  StudentProvisionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Used by CloudFormation for teacher-approved app stacks. Creates only sd-* queues, schedules and bounded roles.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref AWS::AccountId
+      Policies:
+        - PolicyName: app-stacks
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow # a role may be created or given a policy only with the app boundary on it
+                Action: [iam:CreateRole, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:PutRolePermissionsBoundary, iam:UpdateAssumeRolePolicy]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*'
+                Condition:
+                  StringEquals:
+                    'iam:PermissionsBoundary': !Ref StudentExtendedBoundary
+              - Effect: Allow
+                Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:DeleteRole, iam:TagRole, iam:UntagRole, iam:UpdateRoleDescription]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*'
+              - Effect: Allow # a schedule's own invoke role, handed to the scheduler service only
+                Action: iam:PassRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*'
+                Condition:
+                  StringEquals:
+                    'iam:PassedToService': scheduler.amazonaws.com
+              - Effect: Allow
+                Action: [sqs:CreateQueue, sqs:DeleteQueue, sqs:GetQueueAttributes, sqs:SetQueueAttributes, sqs:TagQueue, sqs:UntagQueue, sqs:ListQueueTags]
+                Resource: !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:sd-*'
+              - Effect: Allow
+                Action: [scheduler:CreateSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule, scheduler:GetSchedule]
+                Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/sd-*'
+            # no Deny for removing the boundary is needed: DeleteRolePermissionsBoundary is simply not granted
+
   # Its own API so student traffic has its own throttle and cannot make the portal or the CLI API unusable.
   BackendApi:
     Type: AWS::Serverless::HttpApi
@@ -1939,6 +2002,9 @@ Resources:
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
+          PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
+          APP_BOUNDARY_ARN: !Ref StudentExtendedBoundary
+          APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
       Policies:
         - Statement:
             - !If # resource requests: one e-mail to the teacher at most every 10 minutes
@@ -2052,12 +2118,23 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:BatchWriteItem, dynamodb:DeleteItem]
                 Resource: [!GetAtt TracesTable.Arn, !Sub '${TracesTable.Arn}/index/*']
               - !Ref AWS::NoValue
-            - Effect: Allow # hand the sandbox role (and only that role) to Lambda
+            - Effect: Allow # hand the sandbox role, or an app's own bounded role (sd-<slug>-app, made by its app stack), to Lambda
               Action: iam:PassRole
-              Resource: !GetAtt StudentSandboxRole.Arn
+              Resource:
+                - !GetAtt StudentSandboxRole.Arn
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*-app'
               Condition:
                 StringEquals:
                   'iam:PassedToService': lambda.amazonaws.com
+            - Effect: Allow # app stacks for teacher-approved AWS extras: plan (change set), run only what was approved, read the result
+              Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:TagResource]
+              Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}-app-*/*'
+            - Effect: Allow # CloudFormation does the work as the provision role, and only that role
+              Action: iam:PassRole
+              Resource: !GetAtt StudentProvisionRole.Arn
+              Condition:
+                StringEquals:
+                  'iam:PassedToService': cloudformation.amazonaws.com
             - Effect: Allow
               Action: [logs:CreateLogGroup, logs:PutRetentionPolicy, logs:DeleteLogGroup, logs:FilterLogEvents]
               Resource:
