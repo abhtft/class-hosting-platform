@@ -12,7 +12,8 @@ Phone layout and "install as app" for the two portals (teacher and student pages
 
 - **Phone layout.** `web/shared.css` has one phone block (up to 680px): 44px touch targets, the teacher's 11 tabs become one horizontal strip that scrolls with a finger, 16px inputs (no iOS zoom), two-column summary tiles, and one-column tiles under 360px.
 - **Student upload.** The drop zone now says "Choose your build folder or a .zip file" first; drag-and-drop is a note for computers. The two buttons are the main path on a phone.
-- **Install as app.** Portal pages ship a web app manifest (`web/manifest.webmanifest`, start at `/`, shortcuts to Teacher and Student), the kit's icons, and `web/install.js` (same file as the student kit). Android and desktop get an install button; iPhone gets the three Add to Home Screen steps. No service worker, nothing cached or stored, no new permission.
+- **Logo.** A new mark for the portals: a guiding star at the end of a winding road, on a blue sky. `web/logo.svg` is the tab icon on the teacher, student and help pages. The PNG icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) are full-bleed squares. All four are drawn by `tools/make_logo.py` from one set of numbers, so change the logo there and re-run it.
+- **Install as app.** Portal pages ship a web app manifest (`web/manifest.webmanifest`, start at `/`, shortcuts to Teacher and Student), the logo icons, and `web/install.js` (same file as the student kit). Android and desktop get an install button; iPhone gets the three Add to Home Screen steps. No service worker, nothing cached or stored, no new permission.
 - **Tests.** `tests/test_portal_mobile.mjs` checks the viewport, the phone rules, the manifest and icons, that `install.js` matches the kit, and that no service worker or storage is used. `tests/test_teacher_package.mjs` allows the three install icons in `web/`.
 
 ### To apply

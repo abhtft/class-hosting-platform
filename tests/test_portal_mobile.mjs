@@ -40,6 +40,13 @@ for (const icon of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
 }
 say('manifest parses, uses standalone, and every icon and shortcut exists');
 
+// The logo is the app icon and the browser tab icon: the SVG source must exist and every portal page must link it
+assert.ok(existsSync(join(root, 'web', 'logo.svg')), 'web/logo.svg is missing');
+for (const page of ['web/teacher.html', 'web/student.html', 'web/help.html']) {
+  assert.ok(read(page).includes('href="/logo.svg"'), `${page} must link /logo.svg as its tab icon`);
+}
+say('the logo SVG exists and every portal page uses it as the tab icon');
+
 // install.js in the portal must match the kit copy (guards drift between the two)
 assert.equal(read('web/install.js'), read('starter/template/frontend/public/install.js'), 'web/install.js must equal the kit copy');
 say('web/install.js is identical to the kit install script');
