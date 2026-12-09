@@ -938,6 +938,56 @@ function jobsFeature(t, live, btn) {
       h('div', { class: 'btns' }, btn('Edit limits…', () => editJobs(t)))] });
 }
 
+/** The token at the top of a project's details: masked, shown for 30 seconds on "Show", or copied. Personal (Google) projects have none. */
+function tokenSection(t) {
+  if (t.kind === 'personal') return null;
+  const SHOW_SECONDS = 30;
+  const masked = h('span', { class: 'secret' }, `mds_••••••••${t.hint}`);
+  const plain = h('span', { class: 'secret', style: 'display:none' });
+  let timer = null;
+  const hide = () => {
+    clearTimeout(timer);
+    plain.textContent = '';
+    plain.style.display = 'none';
+    masked.style.display = '';
+  };
+  const fetchToken = async () => (await call(`/api/admin/tokens/${t.id}/token`)).token;
+  const showButton = h('button', { class: 'small', onclick: async () => {
+    try {
+      plain.textContent = await fetchToken();
+      masked.style.display = 'none';
+      plain.style.display = '';
+      clearTimeout(timer);
+      timer = setTimeout(hide, SHOW_SECONDS * 1000);
+    } catch (e) {
+      toast(e.message);
+    }
+  } }, 'Show');
+  const copyButton = h('button', { class: 'small', onclick: async () => {
+    try {
+      await copyText(await fetchToken());
+    } catch (e) {
+      toast(e.message);
+    }
+  } }, 'Copy');
+  if (!t.has_copy) {
+    return h('section', { class: 'feature on' },
+      h('h3', {}, 'Project token'),
+      h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'No copy of this token is stored yet. If you saved it when the project was made, attach it here; it must be the token for this project.'),
+      h('div', { class: 'btns' }, h('button', { class: 'small primary', onclick: () => attachToken(t) }, 'Attach saved token')));
+  }
+  return h('section', { class: 'feature on' },
+    h('h3', {}, 'Project token'),
+    h('div', { class: 'token-line' }, masked, plain),
+    h('div', { class: 'btns' }, showButton, copyButton, h('span', { class: 'small muted' }, `Shown for ${SHOW_SECONDS} seconds. Each reveal is logged.`)));
+}
+
+async function attachToken(t) {
+  const r = await ask({ title: `Attach the saved token for ${t.slug}?`, text: 'Paste the token you saved when this project was made. It is checked against this project before it is stored.',
+    fields: [{ name: 'token', label: 'Project token (starts with mds_)', maxlength: 80, required: true, placeholder: 'mds_…' }], confirm: 'Attach' });
+  if (r) act(`/api/admin/tokens/${t.id}/token/attach`, { token: r.token }, `Token attached for ${t.slug}`);
+}
+
 function drawerContent(t) {
   const live = t.status !== 'revoked';
   const btn = (label, fn, cls = '') => h('button', { class: `small ${cls}`, onclick: fn }, label);
@@ -972,11 +1022,11 @@ function drawerContent(t) {
         h('div', { class: 'small muted' }, t.slug, ' · ', h('a', { href: t.url, target: '_blank', rel: 'noopener' }, t.url.replace('https://', '')))),
       h('button', { class: 'icon-button', onclick: closeDrawer, 'aria-label': 'Close' }, '×')),
     h('div', { class: 'drawer-status' }, statusPill(t), t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
+    tokenSection(t),
     h('section', { class: 'feature on' },
-      h('h3', {}, 'Project token'),
+      h('h3', {}, 'Project'),
       expiryBar(t),
       h('dl', { class: 'facts' },
-        h('dt', {}, 'Token'), h('dd', {}, t.kind === 'personal' ? 'none: each person has their own' : `…${t.hint} (yours to hand out)`),
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),

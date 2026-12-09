@@ -5,6 +5,8 @@ Teacher (password -> signed session, 8 h):
   GET  /api/admin/tokens
   POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token, shown once
   POST /api/admin/tokens/{id}/student-session   the teacher's student view: a 1-hour student session, marked "p" (not renewable)
+  GET  /api/admin/tokens/{id}/token       the teacher's copy of the token (kept in Secrets Manager, token_vault.py); each reveal is logged
+  POST /api/admin/tokens/{id}/token/attach {token}   attach a token saved earlier; it must hash to this project's id
   POST /api/admin/tokens/{id}/revoke
   POST /api/admin/tokens/{id}/extend     {days}
   POST /api/admin/tokens/{id}/offline    take the site offline now (archived, restorable)
@@ -46,7 +48,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET|POST /api/admin/projects, GET|POST|DELETE /api/admin/projects/{p|t}/{name}[/file|/restore|/compact]   the teacher's projects
 
 A token is active until expires_at, "expired" (read-only) for GRACE_DAYS, then "offline".
-Only a SHA-256 of each token is stored. Teacher and student sessions use different signing keys.
+Only a SHA-256 of each token is stored in the table; the teacher's plaintext copy of a universal token lives in one Secrets Manager secret (token_vault.py). Teacher and student sessions use different signing keys.
 """
 import base64
 import hashlib
@@ -58,6 +60,7 @@ import secrets
 import threading
 import time
 import platform_settings
+import token_vault
 
 RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
@@ -360,7 +363,7 @@ def view(item, now, site_url):
     regen = item.get("regen") or {"state": "none"}
     return {
         "id": item["id"], "slug": item["slug"], "student_name": item.get("student_name", ""), "hint": item["hint"], "kind": item.get("kind", "universal"),
-        "linked": bool(item.get("owner_sub")),
+        "linked": bool(item.get("owner_sub")), "has_copy": bool(item.get("copy")),
         "url": site_url(item["slug"]), "status": status, "created_at": item["created_at"],
         "expires_at": item["expires_at"], "offline_at": item["expires_at"] + GRACE_DAYS * DAY,
         "last_deploy_at": item.get("last_deploy_at"), "can_deploy": status == "active",
@@ -471,14 +474,55 @@ def create_token(body, now, site_url):
     slug = claim_slug(body.get("slug"), name, tid)
     item = {
         "pk": f"tok#{tid}", "id": tid, "slug": slug, "student_name": name, "hint": token[-4:],
-        "created_at": now, "expires_at": now + days * DAY, "revoked": False, "regen": {"state": "none"},
+        "created_at": now, "expires_at": now + days * DAY, "revoked": False, "regen": {"state": "none"}, "copy": True,
     }
+    # The teacher's copy goes into the vault first; if anything after it fails, both are undone.
+    try:
+        token_vault.save(tid, token)
+    except token_vault.VaultError as error:
+        db().delete(f"slug#{slug}")
+        raise PortalError(503, str(error))
     try:
         db().put(item)
     except Exception:
+        token_vault.forget(tid)
         db().delete(f"slug#{slug}")
         raise
     return {"token": token, "item": view(item, now, site_url)}
+
+
+def reveal_token(item, now):
+    """The teacher's copy of a project's token. Every reveal is logged without the value."""
+    try:
+        token = token_vault.load(item["id"])
+    except token_vault.VaultError as error:
+        raise PortalError(503, str(error))
+    if not token:
+        raise PortalError(404, "No copy of this token is stored. Attach the token you saved, or reissue it.")
+    log_token("token_reveal", token_id=item["id"][:12], slug=item["slug"], at=now)
+    return {"token": token}
+
+
+def attach_token(item, body, now, site_url):
+    """Store a token the teacher saved earlier. It must hash to this project's id, so a wrong token is refused."""
+    token = str(body.get("token") or "").strip()
+    if not token.startswith("mds_") or len(token) < 20:
+        raise PortalError(400, "That is not a project token (it starts with mds_).")
+    if not token_vault.matches(item["id"], token):
+        log_token("token_attach_refused", token_id=item["id"][:12], slug=item["slug"], at=now)
+        raise PortalError(400, "That token does not belong to this project.")
+    try:
+        token_vault.save(item["id"], token)
+    except token_vault.VaultError as error:
+        raise PortalError(503, str(error))
+    updated = db().update(item["pk"], {"copy": True})
+    log_token("token_attach", token_id=item["id"][:12], slug=item["slug"], at=now)
+    return {"token": view(updated, now, site_url)}
+
+
+def log_token(what, **details):
+    """One structured line per token event. Never pass a token value."""
+    print(json.dumps({"token": what, **details}))
 
 
 def get_token(tid):
@@ -620,6 +664,14 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
+        token_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token(/attach)?", path)  # the teacher's copy (token_vault.py)
+        if token_route and method in ("GET", "POST"):
+            item = get_token(token_route.group(1))
+            if method == "GET" and not token_route.group(2):
+                return reply(200, **reveal_token(item, now))
+            if method == "POST" and token_route.group(2):
+                return reply(200, **attach_token(item, body, now, site_url))
+            return reply(404, error="Unknown route.")
         backend = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend", path)
         if method == "POST" and backend:
             import backends

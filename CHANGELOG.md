@@ -6,6 +6,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Claude connector (proof, off by default).** A student can add the portal to Claude as a custom connector, sign in with their token on a portal page, and ask for their site's status. It cannot publish yet. To try it: `node setup.mjs plan --enable connector`, then `apply` (`docs/CLAUDE_CONNECTOR.md`). No new AWS function or table.
 
+**Teacher: see each project's token.** The project details now show its token at the top: masked, **Show** for 30 seconds, or **Copy**. New projects keep a copy in one AWS Secrets Manager secret (about $0.40 a month for the whole class). Projects made before this update: open the project and press **Attach saved token**, then paste the token you saved when you made it. Nothing changes for students. Each reveal is logged without the token value. To apply: `node setup.mjs upgrade`, which creates the secret.
+
 Phone layout and "install as app" for the two portals (teacher and student pages). Nothing to do for existing teachers: the portal updates on the next publish.
 
 ### Portals

@@ -24,6 +24,7 @@ CALLBACK = connector.CLAUDE_REDIRECT
 site_url = lambda slug: f"https://{slug}.example.com/"  # noqa: E731
 
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": "c2FsdA", "hash": "aGFzaA", "secret": portal.b64(b"0" * 32)})
 logs = io.StringIO()
 

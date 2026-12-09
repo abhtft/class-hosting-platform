@@ -168,6 +168,15 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Choices.** Client registration is stateless (the client id carries the signed return addresses), only Claude's return addresses are accepted, the sign-in is the class token typed on a portal page, and the switch is opt-in (`--enable connector`).
 - **Limit.** The connector shares the portal function's request throttle. Revisit if a class uses it heavily.
 
+## 2026-12-09: The teacher can see each project's token again (one Secrets Manager secret)
+- **Decision.** The portal keeps a plaintext copy of each universal (`mds_`) token in one Secrets Manager secret, `TokenVault`, as a JSON map `{token id: token}` (`lambda/token_vault.py`). The project details show the token at the top: masked, **Show** for 30 seconds, **Copy**. Projects made before this change get **Attach saved token**, which takes a token the teacher saved and accepts it only if its SHA-256 is the project's id.
+- **Why.** The teacher is the builder and needs a token to hand out or to fix a student's sign-in. Until now the full token was shown once and only its hash was kept, so an old token could not be seen again. Attach keeps old projects working without changing any student's token.
+- **Trade-off, accepted.** A database leak no longer gives only hashes: the vault holds working tokens. Mitigations: one secret that only the portal function can read or write; the value is never in a log, only the token id and the outcome; each reveal writes a `token_reveal` line; the list endpoint never returns a token.
+- **Cost.** One secret, about $0.40 a month for the whole class (one secret per project would cost that per project).
+- **Known limit.** Writes rewrite the whole map. A lock serialises them inside one Lambda; two Lambdas writing at the same moment could lose a copy. The token itself is never lost (the project record stays), so the teacher attaches it again.
+- **Checkov.** CKV_AWS_149 (customer-managed KMS key) is skipped with a reason in `.checkov.yaml`: the AWS-managed key is used, as for the tables.
+- **Not done.** Personal (`mdp_`, Google sign-in) tokens have nothing to reveal and are unchanged. Reissuing a token for a project with no copy is not built.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.

@@ -28,6 +28,7 @@ port = server.server_address[1]
 server.server_close()
 backends._clients["s3"] = FakeS3(port)
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 now = int(time.time())
 
 

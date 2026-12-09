@@ -20,6 +20,7 @@ import portal  # noqa: E402
 from botocore.exceptions import ClientError  # noqa: E402
 
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 db = portal.db
 
 

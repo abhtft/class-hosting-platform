@@ -99,6 +99,7 @@ openrouter.transport = dev_router
 openrouter._secret.update(value="mgmt-secret", at=10**12)
 salt = b"dev-salt-dev-sal"
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("teacher-pass-123", salt)), "secret": portal.b64(b"d" * 32)})
 

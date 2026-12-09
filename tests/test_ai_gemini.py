@@ -29,6 +29,7 @@ GOOGLE_KEY = "AQ.fake-google-key-never-visible"
 PROXY = "https://proxy.example.com"
 
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("pw", salt)), "secret": portal.b64(b"3" * 32)})
 logs, s3, lam, router = FakeLogs(), FakeS3(), FakeLambda(), FakeOpenRouter()

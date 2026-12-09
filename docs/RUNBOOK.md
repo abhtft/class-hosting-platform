@@ -44,6 +44,15 @@ python tools/chatwoot_ctl.py --table <ChatwootTableName> --worker <ChatwootWorke
 - A bad version: `set-live` an earlier version number (versions never change). Retire a version only when it is not live and not the last one.
 - A stuck message: the sweeper hands it to a person every 10 minutes.
 
+## The teacher's copy of a project token (Show, Copy, Attach)
+- Where: the project's details, top section **Project token**. Personal (Google) projects have no token and show nothing there.
+- **Show** reveals the token for 30 seconds, then hides it again. Each reveal writes one line to the portal function's log: `{"token": "token_reveal", "token_id": "<first 12 chars>", "slug": ..., "at": ...}`. No line holds the token.
+- **Attach saved token**: shown when no copy is stored (projects made before 2026-12-09). Paste the token you saved when the project was made. It is refused unless it belongs to this project ("That token does not belong to this project"); a refusal writes `token_attach_refused`.
+- "Token vault is not configured": the portal function has no `TOKEN_VAULT_SECRET`. Check the stack's `TokenVault` secret exists and the function's environment has it (`aws cloudformation describe-stack-resource ... TokenVault`).
+- "Could not read/save the token vault": AWS refused the call (usually permissions or a throttle). Try again in a minute; a new project is not created while this fails, so nothing is half-made.
+- Where the secret is: Secrets Manager, the secret named by the stack's `TokenVault` resource. Read its value only with the console or `aws secretsmanager get-secret-value` by a teacher; never paste it into a chat or a ticket.
+- Check locally: `python tests/test_portal.py` (reveal, attach, refusal, vault failure).
+
 ## A person's project token (card tokens)
 - Logs of the portal function, one JSON line per event with key `access`: `card_token_made`, `card_token_shown`, `card_token_replaced`, `project_opened`, `card_refused` (not a member), `card_token_unshowable` (the signing secret changed), `card_token_busy`. Each has `site_id` and `user_id` (the account id, not an address); no line holds a token.
 - "My token stopped working": the person was removed, pressed New token or Sign out everywhere, was turned off, Google sign-in was turned off, or the project is revoked. They sign in with Google and copy the current one.

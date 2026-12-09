@@ -17,6 +17,7 @@ from fakes import FakeS3, FakeTenantCloudFront  # noqa: E402
 site_url = app.site_url
 salt = b"saltsaltsaltsalt"
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("pw", salt)), "secret": portal.b64(b"2" * 32)})
 cf = domains._client = FakeTenantCloudFront()

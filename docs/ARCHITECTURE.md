@@ -52,6 +52,13 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 - The admin function may only write registry, suite, teach and media-ledger items and sign upload forms for `chatwoot-media/`; the janitor may only delete there.
 - A customer's words are never stored or logged outside the short conversation memory.
 
+## Teacher's copy of project tokens
+- `lambda/token_vault.py` keeps one Secrets Manager secret, `TokenVault` (template.yaml), as a JSON map `{token id: mds_ token}`. The id is the SHA-256 the table uses, so a copy always matches its record.
+- Written on create (`portal.create_token`, before the record; undone if the record fails) and on attach (`POST /api/admin/tokens/{id}/token/attach`). Read only by `GET /api/admin/tokens/{id}/token` (teacher session only).
+- The record flag `copy: true` tells the list whether a copy exists (`has_copy`), so the list never reads the secret.
+- Web: `tokenSection` and `attachToken` in `web/teacher.js`, at the top of the project drawer.
+- Only the portal function has the secret's name (`TOKEN_VAULT_SECRET`) and `GetSecretValue`/`PutSecretValue` on it.
+
 ## Student platform: how a person signs in to a project
 - `lambda/identity.py` decides who may sign in with Google; `lambda/access.py` holds who is on a project (a project is a site) and every personal token.
 - Tokens table: `tok#` a site and the teacher's own token; `cred#` one personal token (hash only), either a paired computer or `kind: card`; `card#` which `cred#` is a person's card token for a site, with the nonce it is derived from.

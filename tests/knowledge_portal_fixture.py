@@ -60,6 +60,7 @@ class HttpBucket(ks.MemoryBucket):
 bucket = HttpBucket()
 knowledge.use_bucket(bucket)
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 salt = b"saltsaltsaltsalt"
 portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("pw", salt)), "secret": portal.b64(b"3" * 32)})
 logs, lam = FakeLogs(), FakeLambda()

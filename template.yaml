@@ -487,6 +487,16 @@ Resources:
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
 
+  # The teacher's plaintext copy of universal project tokens: one JSON map {tokenId: token} (lambda/token_vault.py).
+  # Only the portal function may read or write it. Retained on stack delete so copies are never lost by accident.
+  TokenVault:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Teacher's copies of universal project tokens (portal, lambda/token_vault.py)
+      SecretString: '{}'
+
   # Class storage connector (storage.py): one table for every student's data. Items are <slug>#<collection> / <id>, so a student's data is
   # only ever reached through the storage API, which builds the keys from the caller's own key. On-demand: an idle app costs nothing.
   StudentDataTable:
@@ -1938,8 +1948,12 @@ Resources:
           WORKER_MAX_MINUTES: !If [UseWorker, !Ref WorkerMaxMinutes, '']
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
+          TOKEN_VAULT_SECRET: !Ref TokenVault
       Policies:
         - Statement:
+            - Effect: Allow # the teacher's copies of universal tokens (token_vault.py): read on reveal, write on create and attach; this one secret only
+              Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue]
+              Resource: !Ref TokenVault
             - !If # compute worker: the teacher's Start and Stop buttons (this one machine) and the page reading its state and last report
               - UseWorker
               - Effect: Allow

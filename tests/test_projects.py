@@ -21,6 +21,7 @@ NOW = int(time.time())
 site_url = lambda slug: f"https://{slug}.example.com/"  # noqa: E731
 salt = b"saltsaltsaltsalt"
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("pw", salt)), "secret": portal.b64(b"3" * 32)})
 s3 = FakeS3()
 backends._clients.update({"s3": s3})

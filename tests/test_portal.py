@@ -15,6 +15,7 @@ site_url = lambda slug: f"https://{slug}.example.com/"  # noqa: E731
 
 salt = b"saltsaltsaltsalt"
 portal._store = portal.MemoryStore()
+portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("correct horse", salt)),
     "secret": portal.b64(b"0" * 32),
@@ -266,5 +267,46 @@ assert call("GET", "/api/student/me", session=rae_preview, now=T0 + 10)[0] == 40
 # unknown token and a teacher-less request
 assert call("POST", "/api/admin/tokens/" + "0" * 64 + "/student-session", {}, admin, now=T0)[0] == 404
 assert call("POST", route, {}, now=T0)[0] == 401
+
+# ---- the teacher's copy of a universal token (token_vault.py) ----
+vault = portal.token_vault
+fresh = create(admin, days=7, student_name="Vera Copy")[1]
+vera_id = fresh["item"]["id"]
+assert fresh["item"]["has_copy"] is True
+assert vault.load(vera_id) == fresh["token"], "the copy is kept under the token id"
+status, body = call("GET", f"/api/admin/tokens/{vera_id}/token", session=admin)
+assert status == 200 and body["token"] == fresh["token"], "the teacher can reveal it"
+assert call("GET", f"/api/admin/tokens/{vera_id}/token", session=student)[0] == 401, "a student cannot reveal a token"
+assert call("GET", f"/api/admin/tokens/{vera_id}/token")[0] == 401
+
+# old projects have no copy: reveal says so, and attach brings it back
+old_token = "mds_" + "OldSavedToken" + "123456"
+old_id = portal.token_hash(old_token)
+portal.db().put({"pk": "tok#" + old_id, "id": old_id, "slug": "old-saved", "student_name": "Old",
+                 "hint": old_token[-4:], "created_at": T0, "expires_at": T0 + 30 * DAY, "revoked": False, "regen": {"state": "none"}})
+assert call("GET", f"/api/admin/tokens/{old_id}/token", session=admin)[0] == 404, "no copy yet"
+assert call("POST", f"/api/admin/tokens/{old_id}/token/attach", {"token": fresh["token"]}, admin)[0] == 400, "a token of another project is refused"
+assert vault.load(old_id) is None, "a refused attach stores nothing"
+status, body = call("POST", f"/api/admin/tokens/{old_id}/token/attach", {"token": old_token}, admin)
+assert status == 200 and body["token"]["has_copy"] is True, body
+assert call("GET", f"/api/admin/tokens/{old_id}/token", session=admin)[1]["token"] == old_token, "attached copy is revealed"
+assert call("POST", f"/api/admin/tokens/{old_id}/token/attach", {"token": "short"}, admin)[0] == 400
+
+# the list never carries the plaintext, only the flag
+listing = json.dumps(call("GET", "/api/admin/tokens", session=admin)[1])
+assert fresh["token"] not in listing and old_token not in listing
+
+# a vault failure: no record is created, and the slug is released
+class BrokenVault(portal.token_vault.MemoryVault):
+    def write_map(self, data):
+        raise portal.token_vault.VaultError("Could not save to the token vault. Try again in a minute.")
+
+saved_vault = portal.token_vault._store
+portal.token_vault._store = BrokenVault()
+status, body = create(admin, days=7, slug="broken-vault")
+assert status == 503, body
+assert portal.db().get("slug#broken-vault") is None, "the slug is released"
+portal.token_vault._store = saved_vault
+assert create(admin, days=7, slug="broken-vault")[0] == 201, "the same name works once the vault is back"
 
 print("test_portal.py: all passed")
