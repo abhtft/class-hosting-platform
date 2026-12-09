@@ -213,7 +213,7 @@ flowchart TB
 
 ### 3.1 DynamoDB (one table, string key `pk`)
 
-<!-- diagram:ed36d52e -->
+<!-- diagram:2046e7e2 -->
 ![Diagram: 3.1 DynamoDB (one table, string key pk)](diagrams/technical-specification/03-3-1-dynamodb-one-table-string-key-pk.png)
 
 <details><summary>Diagram source (Mermaid, editable; GitHub also draws it)</summary>
@@ -231,6 +231,9 @@ erDiagram
     string slug "site name"
     string student_name
     string hint "last 4 characters of the token"
+    string token_nonce "random nonce the master token is derived from (absent on projects made before tokens were kept)"
+    int token_v "derivation version, 1"
+    int token_shown_at "when the teacher last showed the token"
     int created_at
     int expires_at
     bool revoked
@@ -275,7 +278,7 @@ erDiagram
 </details>
 <!-- /diagram -->
 
-Rules: counters change only through atomic conditional updates (`counter_add` / `counter_sub`), so a limit is exact even with parallel callers. Counter items carry a DynamoDB TTL where they are temporary. Money is stored as whole micro-dollars because DynamoDB has no floats. The plain token is **never** stored: only its SHA-256, and it is shown once at creation.
+Rules: counters change only through atomic conditional updates (`counter_add` / `counter_sub`), so a limit is exact even with parallel callers. Counter items carry a DynamoDB TTL where they are temporary. Money is stored as whole micro-dollars because DynamoDB has no floats. The plain token is **never** stored: only its SHA-256. A master token made since tokens are kept is `mds_` + the first 16 bytes of `HMAC-SHA256(K, nonce)` with `K = HMAC(signing secret, "master-token-session")` (`master_token.py`); the item keeps the nonce, so the teacher can show it again (`POST /api/admin/tokens/{id}/token`, checked against the id, logged, at most `tokens.revealsPerHour` an hour). Projects made before that have no nonce and say "not stored".
 
 ### 3.2 S3 (`SitesBucket`, private, versioned)
 
@@ -377,7 +380,7 @@ Each feature lists its purpose, the main flow, the rules, the failure behaviour 
 
 ### 4.2 Token lifecycle (F2)
 
-<!-- diagram:50e1c22c -->
+<!-- diagram:fc48097e -->
 ![Diagram: 4.2 Token lifecycle (F2)](diagrams/technical-specification/07-4-2-token-lifecycle-f2.png)
 
 <details><summary>Diagram source (Mermaid, editable; GitHub also draws it)</summary>
@@ -389,9 +392,9 @@ sequenceDiagram
   participant D as DynamoDB
   participant St as Student
   T->>P: POST /api/admin/tokens {days, student_name?, slug?}
-  P->>P: random token (mds_ + 16 random bytes), sha256, claim slug
+  P->>P: random nonce, token = mds_ + HMAC(K, nonce)[:16], sha256, claim slug
   P->>D: put tok#sha256 and slug#name (conditional: name must be free)
-  P-->>T: 201 plaintext token shown once, plus the token view
+  P-->>T: 201 plaintext token, plus the token view (Show/Copy on the card later)
   T-->>St: hands over the token (outside the platform)
   St->>P: POST /api/student/login {token}
   P-->>St: session and token view
@@ -896,7 +899,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | Chatwoot bot secret, bot token and account id (one secret per agent, only when `ChatwootEnabled`) | Secrets Manager `chatwoot/<agent name>`, fields `bot_secret`, `api_token`, `account_id` | `ChatwootReceiverFunction` (`bot_secret` only), `ChatwootWorkerFunction` (`api_token` and `account_id` only) |
 | Chatwoot tenant service keys (one per business, only when `ChatwootEnabled`) | only the SHA-256 of the secret, in the item `tenant#<id>`; the key itself is shown once by `tools/chatwoot_ctl.py` and kept by the business | `ChatwootAdminFunction` (compares hashes) |
 | Google key for the Chatwoot runtime (embeds the customer's question, answers) | the AI secret `AiSecretName`, field `GOOGLE_API_KEY` (the one class knowledge and the Gemini proxy use) | `ChatwootWorkerFunction` (and the existing readers) |
-| Student tokens | only as SHA-256 in DynamoDB | nobody can recover them |
+| Student tokens | as SHA-256 in DynamoDB, plus a nonce for master tokens made since tokens are kept | only the teacher, through the portal (derived with the signing secret); older tokens nobody can recover |
 | Student AI keys | DynamoDB item `ai.key` and the student's function configuration | platform roles with table access (low value: capped and revocable) |
 | Origin secret | derived from the stack id; CloudFront custom origin header | gateway and portal API check it |
 | Teacher login file `teacher-login.local` | the operator's computer only (git-ignored) | the operator |
@@ -981,7 +984,7 @@ Least privilege per role; the code students run is signed (the kit's version fil
 
 | Area | Control |
 |---|---|
-| Tokens | 128 random bits, only SHA-256 stored, shown once; expiry; revoke; regeneration requires teacher approval |
+| Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap); expiry; revoke; regeneration requires teacher approval |
 | Sessions | HMAC-signed, role-specific keys, short life, 401 on any mismatch |
 | Teacher login | scrypt, constant-time compare, per-address lockout |
 | Student isolation | the session decides the site folder and function name; a student can only reach their own `sites/<slug>/`, `sd-<slug>` and AI key |
@@ -1084,7 +1087,7 @@ Stop one student's AI or backend with the teacher switches (effective within abo
 |---|---|---|
 | Static hosting on S3 + CloudFront with one router function | cheapest, no servers, per-student isolation by path | one hosting product per student |
 | One DynamoDB table, derived token status | atomic counters, nothing to keep in sync | status columns; several tables |
-| Tokens stored hashed; plaintext shown once | a database leak cannot be replayed | reversible encryption |
+| Tokens stored hashed; master tokens derivable only with the signing secret | a database leak alone cannot be replayed, and the teacher can hand a token out again | KMS encryption ($1 a month, a new `kms:` permission; see `future/MASTER_TOKEN_PLAN.md`) |
 | One Lambda per student behind a gateway | strong isolation, own logs and limits, teacher switch | shared multi-tenant function; Function URLs per student (no central limits) |
 | Same-origin `/api` through CloudFront | no CORS, one address | cross-origin API with CORS allow-lists |
 | Capped per-student OpenRouter keys | provider enforces the cap; no extra Lambda in the call path | a proxy Lambda (3 concurrent Lambdas per call at the old limit of 10); handing out the real key |
@@ -1165,7 +1168,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
   "kitVersion": "2.18.0",
   "mcpPackage": { "version": "2.18.0" },
-  "testSteps": 79,
+  "testSteps": 80,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }

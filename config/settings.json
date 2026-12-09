@@ -758,6 +758,21 @@
       ]
     },
     {
+      "key": "tokens.revealsPerHour",
+      "group": "tokens",
+      "title": "Times per hour the teacher can show a master token",
+      "help": "How many times in one hour the teacher page may show a project's master token. A cap against a stolen teacher session copying every token by script.",
+      "unit": "times",
+      "default": 100,
+      "min": 10,
+      "max": 1000,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "master_token.REVEALS_PER_HOUR"
+      ]
+    },
+    {
       "key": "ai.defaultLimitUsd",
       "group": "ai",
       "title": "Default AI spending cap per student",
@@ -4942,6 +4957,14 @@
     }
   ],
   "fixed": [
+    {
+      "code": "master_token.VERSION",
+      "reason": "The version of the master-token derivation stored on each project (1). A format marker, not a limit."
+    },
+    {
+      "code": "master_token.HOUR",
+      "reason": "One hour in seconds (3600): the window of the reveal cap, which tokens.revealsPerHour counts in."
+    },
     {
       "code": "resource_requests.MAX_ITEMS",
       "reason": "The most capabilities in one resource request (6): the catalogue has six, so one request can name each once."

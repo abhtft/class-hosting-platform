@@ -1,6 +1,6 @@
 # The teacher can see every project's master token (plan)
 
-> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. D1 is decided (2026-12-09: derive the token, option A). The other decisions are in section 9, each with a recommended answer; the rest of the plan assumes those answers. No live AWS change is part of writing this plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
+> **Status: M1 to M3 built (not released, not tried on real AWS).** Written 2026-12-09. D1 decided by the owner (derive the token, option A); D2 to D7 took the recommended answers at the owner's request. How to check it: [../testing/MASTER_TOKEN_TESTING.md](../testing/MASTER_TOKEN_TESTING.md). As built: the card shows `Show`/`Copy` without the student message (that is in the drawer), a card of an old project says "Token …abcd · not stored", and the cap counts per teacher per clock hour. No live AWS change is part of writing this plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
 
 ## 1. The goal
 
