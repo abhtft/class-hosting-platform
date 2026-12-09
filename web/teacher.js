@@ -6,6 +6,7 @@ import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { resourceRow } from './resource_requests.js';
+import { tokenRow } from './master_token.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -194,7 +195,7 @@ function projectCard(t) {
     h('span', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, lifeText(t)),
       t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
     h('span', { class: 'small muted' }, t.last_deploy_at ? `Last deploy ${date(t.last_deploy_at)}` : 'Never deployed'));
-  return h('div', { class: 'pcard' }, details, studentViewButton(t));
+  return h('div', { class: 'pcard' }, details, tokenRow(t, { call, compact: true }), studentViewButton(t));
 }
 
 /** The button that opens the student page of one project. A revoked project has no student view, so the button is disabled with the reason. */
@@ -987,7 +988,7 @@ function drawerContent(t) {
       h('h3', {}, 'Project token'),
       expiryBar(t),
       h('dl', { class: 'facts' },
-        h('dt', {}, 'Token'), h('dd', {}, t.kind === 'personal' ? 'none: each person has their own' : `…${t.hint} (yours to hand out)`),
+        h('dt', {}, 'Token'), h('dd', {}, tokenRow(t, { call, message: (token) => studentMessage(token, t) })),
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
@@ -1286,13 +1287,17 @@ function studentPortal() {
   return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
 }
 
+/** The text a student needs: the token, where to sign in, the site address and the end date. */
+function studentMessage(token, item) {
+  return `Your deploy token: ${token}\nSign in at ${studentPortal()}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+}
+
 function showCreated(token, item) {
-  const portal = studentPortal();
-  const message = `Your deploy token: ${token}\nSign in at ${portal}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+  const message = studentMessage(token, item);
   $('created').classList.remove('hidden');
   $('created').replaceChildren(
     h('h2', {}, `Token for ${item.student_name || item.slug}`),
-    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'Copy it now. For security it is shown only once.'),
+    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'You can show this token again later from the project’s card (Show or Copy).'),
     h('div', { class: 'secret' }, token),
     h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' },
       h('button', { class: 'primary small', onclick: () => copyText(token) }, 'Copy token'),

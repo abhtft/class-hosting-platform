@@ -10,7 +10,7 @@ Please report security problems **privately**, not as a public issue: use GitHub
 
 Each teacher runs their **own copy** in **their own AWS account**; there is no shared service run by the maintainers. A flaw therefore affects the teacher's account and their students, which is why the design is conservative:
 
-- Students never get AWS access; they get a revocable token. Teacher login is a hashed password (scrypt) with signed sessions.
+- Students never get AWS access; they get a revocable token. Only its SHA-256 is stored; a master token made since tokens are kept can be shown again to the teacher only (derived from a stored nonce and the signing secret, masked by default, every show logged, an hourly cap). Teacher login is a hashed password (scrypt) with signed sessions.
 - Student backends run in a sandbox role with a permission boundary; AI keys given to students are capped and revocable; the platform's own keys live in AWS Secrets Manager and are never put in a student's function.
 - The installer and the teacher MCP never take passwords or API keys through an editor, never delete the stack, and refuse any update that would replace a data-holding resource.
 - Releases are built by CI from a tag, with build provenance and published checksums (`sha256sums.txt`).

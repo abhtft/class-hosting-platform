@@ -68,7 +68,7 @@ Repo: `tests/test_no_identifiers.py`.
 ## C. Secrets handling
 
 **Q151 [B] Where does each secret live and who can read it?**
-Platform OpenRouter management key and Google key → Secrets Manager (Deploy and Sweeper only). Teacher password hash + session secret → SSM SecureString. Student token → shown once, only its SHA-256 stored; on the student's computer only in `.env.local`. Student AI key → on the token item and in the student's function env (capped, revocable).
+Platform OpenRouter management key and Google key → Secrets Manager (Deploy and Sweeper only). Teacher password hash + session secret → SSM SecureString. Student token → only its SHA-256 (and, since tokens are kept, a nonce the teacher's portal derives it from) stored; on the student's computer only in `.env.local`. Student AI key → on the token item and in the student's function env (capped, revocable).
 Repo: `docs/AI_CONNECTOR.md` section 5.
 
 **Q152 [I] Why are Lambda environment variables "write-only" for students?**

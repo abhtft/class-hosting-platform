@@ -161,7 +161,7 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 
 ## 16. The teacher can show every new project's master token
 
-Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. Nothing is built; D1 is decided (derive, no KMS); D2 to D7 are open.
+Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. **M1 to M3 built (not released, not tried on real AWS)**; D1 decided (derive, no KMS), D2 to D7 on the recommended answers. Left: release and a check on the live teacher page.
 
 | # | Item | Done when |
 |---|---|---|
