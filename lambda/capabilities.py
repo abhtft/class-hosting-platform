@@ -29,6 +29,10 @@ AWS_CATALOGUE = {
 }
 DEFAULT_EVERY_HOURS = platform_settings.default("capabilities.scheduleEveryHours")
 DEFAULT_RETENTION_HOURS = platform_settings.default("capabilities.queueRetentionHours")
+DEFAULT_APP_CAP_USD = platform_settings.default("capabilities.appMonthlyCapUsd")
+DEFAULT_CLASS_CAP_USD = platform_settings.default("capabilities.classMonthlyCapUsd")
+GRANT_WARN_DAYS = platform_settings.default("capabilities.grantWarnDays")
+GRANT_CLEANUP_DAYS = platform_settings.default("capabilities.grantCleanupDays")
 
 # The only resource types an app stack may contain. A change set with any other type is refused before the teacher sees it.
 ALLOWED_TYPES = {"AWS::IAM::Role", "AWS::SQS::Queue", "AWS::Scheduler::Schedule"}
@@ -68,7 +72,7 @@ def role_for(item):
 def env_for(item):
     """The variables the app's functions get for their granted resources (none until a grant is active)."""
     out = {}
-    g = grants(item)
+    g = {cid: grant for cid, grant in grants(item).items() if not grant.get("paused")}  # a paused grant gives the app nothing
     if "queue" in g and (g["queue"].get("outputs") or {}).get("QueueUrl"):
         out["CLASS_RES_QUEUE_URL"] = g["queue"]["outputs"]["QueueUrl"]
     if "schedule" in g:

@@ -172,3 +172,32 @@ def apply(item):
             raise PortalError(409, "The student's function is updating. Look again in a few seconds; nothing is lost.")
         raise PortalError(502, f"Could not update the student's function: {_aws_message(e)}")
     return backends._save(item, env_names=sorted(variables))
+
+
+def set_schedule(item, grant, enabled):
+    """Enable or disable the app's EventBridge schedule (a pause or a resume). Scheduler's update call needs the whole definition back,
+    so read it, change only the state, send it."""
+    name = (grant.get("outputs") or {}).get("ScheduleName")
+    if not name:
+        return
+    scheduler = client("scheduler")
+    try:
+        current = scheduler.get_schedule(Name=name)
+        fields = {k: current[k] for k in ("Name", "ScheduleExpression", "FlexibleTimeWindow", "Target", "Description") if k in current}
+        scheduler.update_schedule(**fields, State="ENABLED" if enabled else "DISABLED")
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ResourceNotFoundException":
+            return  # already gone
+        raise PortalError(502, f"Could not {'resume' if enabled else 'pause'} the schedule: {_aws_message(e)}")
+    _log("schedule_enabled" if enabled else "schedule_disabled", slug=item["slug"])
+
+
+def delete_stack(stack):
+    """Remove an app's stack (the move back to `user`). Only stacks named for apps, never another."""
+    if not stack.startswith(capabilities.stack_name("")):
+        raise PortalError(400, "That is not an app stack.")
+    try:
+        client("cloudformation").delete_stack(StackName=stack)
+    except ClientError as e:
+        raise PortalError(502, f"Could not remove the app's resources: {_aws_message(e)}")
+    _log("stack_deleted", stack=stack)

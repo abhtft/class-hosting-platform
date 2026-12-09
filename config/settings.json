@@ -608,7 +608,9 @@
       "max": 720,
       "scope": "runtime",
       "risk": "security",
-      "code": ["connector.ACCESS_SECONDS"]
+      "code": [
+        "connector.ACCESS_SECONDS"
+      ]
     },
     {
       "key": "connector.refreshDays",
@@ -621,7 +623,9 @@
       "max": 180,
       "scope": "runtime",
       "risk": "security",
-      "code": ["connector.REFRESH_SECONDS"]
+      "code": [
+        "connector.REFRESH_SECONDS"
+      ]
     },
     {
       "key": "connector.codeMinutes",
@@ -634,7 +638,9 @@
       "max": 15,
       "scope": "runtime",
       "risk": "security",
-      "code": ["connector.CODE_SECONDS"]
+      "code": [
+        "connector.CODE_SECONDS"
+      ]
     },
     {
       "key": "connector.maxWrongTokens",
@@ -647,7 +653,9 @@
       "max": 500,
       "scope": "runtime",
       "risk": "security",
-      "code": ["connector.MAX_WRONG_TOKENS"]
+      "code": [
+        "connector.MAX_WRONG_TOKENS"
+      ]
     },
     {
       "key": "sessions.teacherHours",
@@ -4562,7 +4570,10 @@
       "help": "Students add the portal to Claude and sign in with their token. This version only shows the site's status.",
       "unit": "true or false",
       "default": "false",
-      "choices": ["false", "true"],
+      "choices": [
+        "false",
+        "true"
+      ],
       "scope": "deploy",
       "risk": "careful",
       "template": "Parameter:ConnectorEnabled"
@@ -4969,6 +4980,70 @@
       "code": [
         "capabilities.DEFAULT_RETENTION_HOURS"
       ]
+    },
+    {
+      "key": "capabilities.appMonthlyCapUsd",
+      "group": "capabilities",
+      "title": "AWS extras: monthly cap per app",
+      "help": "The most an app's AWS extras (queue requests) may cost in a month. At 80 percent the teacher is warned; at 100 percent the extras are paused until the cap is raised or the month ends.",
+      "unit": "USD",
+      "default": 5,
+      "min": 0,
+      "max": 1000,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Sets how much the extras of one app may add to the AWS bill.",
+      "code": [
+        "capabilities.DEFAULT_APP_CAP_USD"
+      ]
+    },
+    {
+      "key": "capabilities.classMonthlyCapUsd",
+      "group": "capabilities",
+      "title": "AWS extras: monthly cap for the class",
+      "help": "The most all apps' AWS extras together may cost in a month. Reaching it pauses every app's extras until the month ends or the cap is raised.",
+      "unit": "USD",
+      "default": 50,
+      "min": 0,
+      "max": 10000,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Sets how much all extras together may add to the AWS bill.",
+      "code": [
+        "capabilities.DEFAULT_CLASS_CAP_USD"
+      ]
+    },
+    {
+      "key": "capabilities.grantWarnDays",
+      "group": "capabilities",
+      "title": "AWS extras: days of warning before a grant ends",
+      "help": "How many days before a grant's end date the teacher is told.",
+      "unit": "days",
+      "default": 7,
+      "min": 1,
+      "max": 60,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "None.",
+      "code": [
+        "capabilities.GRANT_WARN_DAYS"
+      ]
+    },
+    {
+      "key": "capabilities.grantCleanupDays",
+      "group": "capabilities",
+      "title": "AWS extras: days after the end before they are removed",
+      "help": "An expired grant is paused at once; its resources are removed this many days later.",
+      "unit": "days",
+      "default": 30,
+      "min": 1,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Resources that stay cost a little; removal ends it.",
+      "code": [
+        "capabilities.GRANT_CLEANUP_DAYS"
+      ]
     }
   ],
   "fixed": [
@@ -5355,6 +5430,18 @@
     {
       "code": "logo_ideas.TIMEOUT_SECONDS",
       "reason": "How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout."
+    },
+    {
+      "code": "grant_lifecycle.AUDIT_KEEP_DAYS",
+      "reason": "How long an audit line is kept (365 days): a record, not a limit on the class."
+    },
+    {
+      "code": "grant_lifecycle.AUDIT_SHOWN",
+      "reason": "How many audit lines the teacher's list returns (100): a page size."
+    },
+    {
+      "code": "grant_lifecycle.SQS_USD_PER_REQUEST",
+      "reason": "AWS's price of one SQS request (0.40 USD per million), used to turn the month's request count into a figure. A price, not a platform limit."
     }
   ]
 }

@@ -376,8 +376,18 @@ def view(item, now, site_url):
         "knowledge": knowledge_view(item, now),
         "traces": traces_view(item),
         "settings": student_settings_view(item, now),
+        "aws_extras": extras_view(item, now),
         **master_token_view(item),
     }
+
+
+def extras_view(item, now):
+    """The app's AWS extras for the teacher (caps, end dates, pauses), or None. A failed measurement shows the grants without a figure."""
+    import grant_lifecycle
+    try:
+        return grant_lifecycle.grants_view(item, now)
+    except Exception:
+        return grant_lifecycle.grants_view(item, now, spent=0)
 
 
 def master_token_view(item):
@@ -774,6 +784,24 @@ def dispatch(method, path, body, event, now, site_url):
             else:
                 item = resource_requests.answer(item, request_id, body, now, "changes_requested" if verb == "ask" else "denied")
             return reply(200, token=view(item, now, site_url))
+        if (method, path) == ("GET", "/api/admin/grants/audit"):  # every decision and grant event (grant_lifecycle.py)
+            import grant_lifecycle
+            return reply(200, **grant_lifecycle.audit_list(now))
+        extras = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/extras/(pause|resume|limits|move-back)", path)
+        if method == "POST" and extras:  # the teacher manages an app's AWS extras (grant_lifecycle.py)
+            import grant_lifecycle
+            item, verb = get_token(extras.group(1)), extras.group(2)
+            if verb in ("pause", "resume"):
+                cid = str(body.get("capability") or "")
+                item = (grant_lifecycle.pause(item, cid, "teacher", "teacher", now) if verb == "pause"
+                        else grant_lifecycle.resume(item, cid, "teacher", now))
+            elif verb == "limits":
+                item = grant_lifecycle.set_limits(item, body, "teacher", now)
+            else:
+                if body.get("confirm") is not True:
+                    raise PortalError(400, "Moving an app back removes its queue and schedule. Send confirm: true.")
+                item = grant_lifecycle.move_back(item, "teacher", now)
+            return reply(200, token=view(item, now, site_url))
         limit_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/limit-requests/([0-9a-f]{16})/(approve|deny)", path)
         if method == "POST" and limit_answer:  # the teacher answers a setting request (student_limits.py)
             import student_limits
@@ -948,9 +976,18 @@ def sweep(now=None):
         removed, failed_removals = domains.finish_pending_removals()
         failed += failed_removals
     import ai
+    try:
+        import grant_lifecycle
+        extras = grant_lifecycle.sweep(now)  # AWS extras of apps: caps, warnings, expiry, clean-up (phase R3)
+        failed += extras["failed"]
+    except Exception as e:  # never stops the rest of the sweep
+        extras = {"done": []}
+        failed.append(f"aws extras: {type(e).__name__}")
     ai_result = ai.sweep(now)  # disables the AI key of every student who is no longer active (and re-enables after an extension)
     failed += ai_result["failed"]
     result = {"archived": done, "failed": failed, "domains_removed": removed}
+    if extras["done"]:
+        result["aws_extras"] = extras["done"]
     if ai_result["changed"]:
         result["ai_keys_changed"] = ai_result["changed"]
     return result

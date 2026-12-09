@@ -41,9 +41,12 @@ assert "Action: iam:PassRole" in statement and "- !GetAtt StudentSandboxRole.Arn
 assert "role/sd-*-app'" in statement, "besides the sandbox role, only an app's own bounded role (made by its app stack) may be passed"
 assert "'iam:PassedToService': lambda.amazonaws.com" in statement, "PassRole must be limited to Lambda"
 # teacher-approved AWS extras (provisioner.py): the portal plans and runs only app stacks, and hands CloudFormation only the provision role
-cfn = deploy[deploy.index("cloudformation:CreateChangeSet") - 200:deploy.index("cloudformation:CreateChangeSet") + 900]
+cfn = deploy[deploy.index("cloudformation:CreateChangeSet") - 200:deploy.index("cloudformation:CreateChangeSet") + 2200]
 assert "stack/${AWS::StackName}-app-*/*" in cfn and "cloudformation:*" not in deploy and "cloudformation:CreateStack" not in deploy
 assert "Resource: !GetAtt StudentProvisionRole.Arn" in cfn and "'iam:PassedToService': cloudformation.amazonaws.com" in cfn
+# R3 (grant_lifecycle.py): delete only app stacks, pause and resume only sd-* schedules (passing only the sd-*-sched role to Scheduler), read queue metrics
+assert "cloudformation:DeleteStack" in cfn and "scheduler:UpdateSchedule" in cfn and "schedule/default/sd-*" in cfn
+assert "role/sd-*-sched" in cfn and "'iam:PassedToService': scheduler.amazonaws.com" in cfn and "cloudwatch:GetMetricStatistics" in cfn
 provision = block("StudentProvisionRole")
 assert "iam:PermissionsBoundary': !Ref StudentExtendedBoundary" in provision, "a role is created only with the app boundary"
 assert "iam:AttachRolePolicy" not in provision and "iam:DeleteRolePermissionsBoundary" not in provision and "iam:CreateUser" not in provision

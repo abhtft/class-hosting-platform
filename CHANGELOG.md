@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**AWS extras after approval (phase R3).** Approved extras are now watched. Each app has a monthly cap (`capabilities.appMonthlyCapUsd`, 5 USD, settable per app) and the class has one (`capabilities.classMonthlyCapUsd`, 50 USD). The daily sweeper measures the month's queue requests from CloudWatch and prices them at the SQS rate (an upper bound; a schedule has no figure of its own, its cost is the backend runs the platform already caps). At 80 percent you get one e-mail a month; at 100 percent (app or class) the queue is **paused**: the app stops receiving `CLASS_RES_QUEUE_URL`. A cap pause lifts itself in a new month. Every grant ends at its own date or, by default, the token's end date: you are warned 7 days before, it is paused at the end, and 30 days later (when every grant of the app is over) the app's stack is deleted and the app goes back to `user`. You can also pause, resume, set a cap or an end date, or **move an app back** by hand, and read an audit list of every decision (`GET /api/admin/grants/audit`). A schedule is paused by disabling it in EventBridge Scheduler; if the spend cannot be measured nothing is paused on a guess.
+
+- **What you must do:** `plan` and `apply`. The portal function gains: delete an app's stack, get and update `sd-*` schedules (and pass only the `sd-*-sched` role to Scheduler), and read CloudWatch metrics. No new resource.
+- **Not there yet:** buttons for this on the teacher page (the routes and the `aws_extras` view are ready); master-token reveals in the audit list; a real-AWS run.
+- **Tests:** `tests/test_grant_lifecycle.py` (fake CloudWatch, Scheduler, CloudFormation, Lambda, SNS); `tests/test_template_backend.py` checks the new permissions.
+
 **Fill with AI (Studio's sparkle button).** New admin route `POST /admin/agents/{name}/assist` and worker kind `assist` (module `lambda/chatwoot_assist.py`): one model call drafts the empty fields of the agent's texts (instructions, fallback, hand-over, menu lines) or of one orchestrator department (name, description, welcome, keywords, examples) from what the owner already wrote, using the business's own provider and model and counted in its monthly cap. Nothing is saved. New setting `chatwoot.assistMaxTokens` (1200).
 
 - **What you must do:** deploy the stack as usual (code and settings only: no new AWS resource, no IAM change).

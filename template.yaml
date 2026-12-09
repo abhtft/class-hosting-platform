@@ -2127,8 +2127,20 @@ Resources:
                 StringEquals:
                   'iam:PassedToService': lambda.amazonaws.com
             - Effect: Allow # app stacks for teacher-approved AWS extras: plan (change set), run only what was approved, read the result
-              Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:TagResource]
+              Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:TagResource, cloudformation:DeleteStack]
               Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}-app-*/*'
+            - Effect: Allow # pause and resume an app's schedule (grant_lifecycle.py); Scheduler asks for the schedule's own role on every update
+              Action: [scheduler:GetSchedule, scheduler:UpdateSchedule]
+              Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/sd-*'
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*-sched'
+              Condition:
+                StringEquals:
+                  'iam:PassedToService': scheduler.amazonaws.com
+            - Effect: Allow # the month's queue requests, to measure an app's spend against its cap (CloudWatch has no resource-level permission for reads)
+              Action: cloudwatch:GetMetricStatistics
+              Resource: '*'
             - Effect: Allow # CloudFormation does the work as the provision role, and only that role
               Action: iam:PassRole
               Resource: !GetAtt StudentProvisionRole.Arn

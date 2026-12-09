@@ -325,4 +325,8 @@ SETTINGS = {
     "identity.peoplePerProject": {"type": "int", "default": 50, "min": 1, "max": 300, "env": None},
     "capabilities.scheduleEveryHours": {"type": "int", "default": 24, "min": 1, "max": 168, "env": None},
     "capabilities.queueRetentionHours": {"type": "int", "default": 96, "min": 1, "max": 336, "env": None},
+    "capabilities.appMonthlyCapUsd": {"type": "int", "default": 5, "min": 0, "max": 1000, "env": None},
+    "capabilities.classMonthlyCapUsd": {"type": "int", "default": 50, "min": 0, "max": 10000, "env": None},
+    "capabilities.grantWarnDays": {"type": "int", "default": 7, "min": 1, "max": 60, "env": None},
+    "capabilities.grantCleanupDays": {"type": "int", "default": 30, "min": 1, "max": 365, "env": None},
 }

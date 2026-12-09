@@ -75,6 +75,20 @@ Body `{ "items": [ {capability, params} ]?, "reason": "..."?, "plan_id": "..."? 
 ### `POST /api/admin/tokens/{id}/resource-requests/{request}/ask` and `/deny`
 Body `{ "reason": "..." }` (≤ 300; required for `ask`). `ask` sets `changes_requested`, `deny` sets `denied`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
 
+### `POST /api/admin/tokens/{id}/extras/pause` and `/resume`
+Body `{ "capability": "queue" | "schedule" }` (`lambda/grant_lifecycle.py`). `pause` withholds the grant's `CLASS_RES_*` variable from the app and disables a schedule in EventBridge Scheduler; `resume` gives them back (`409` once the grant has ended: extend it first). → `200 { "token": <view> }`; `404` no such extra on this app.
+
+### `POST /api/admin/tokens/{id}/extras/limits`
+Body `{ "monthly_cap_usd": 0..1000 }` and/or `{ "capability", "expires_at": <future seconds> }`. The cap is for the whole app; the end date for one grant (without one, a grant ends with the token). `400` outside the ranges. → `200 { "token": <view> }`.
+
+### `POST /api/admin/tokens/{id}/extras/move-back`
+Body `{ "confirm": true }` (without it `400`). The app's functions go back to the shared sandbox role, the `CLASS_RES_*` variables are dropped, the app's stack is deleted and the project's `category` is `user` again. → `200 { "token": <view> }`.
+
+### `GET /api/admin/grants/audit`
+→ `200 { "events": [ {at, slug, event, by ("teacher" | "platform"), details} ] }`, newest first, at most 100: pauses, resumes, warnings, limit changes, move backs, and the teacher's decisions on requests (`request_approved`, `request_denied`, ...). Kept 365 days. Ids, capability names and numbers only.
+
+The token view has `aws_extras`: `null`, or `{ cap_usd, spent_usd, grants: [ {capability, expires_at, paused ("cap" | "expired" | "teacher" | null), metered} ] }`; `spent_usd` is the month's queue requests priced at the SQS rate (an upper bound).
+
 ### `POST /api/admin/tokens/{id}/approve`
 Body `{ "days": 1..365 }`: new duration counted from now; restores an archived site. → `200 { "token": <view> }`. `409` if nothing is pending.
 
