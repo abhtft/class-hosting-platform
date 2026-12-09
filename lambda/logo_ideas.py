@@ -89,7 +89,15 @@ def check_svg(svg):
     """The drawing, if it is a safe SVG; otherwise a PortalError. Nothing is cleaned up: an unsafe answer is refused whole."""
     # The rules read the drawing as written (comments are not removed first), so nothing hidden around a comment can slip past them.
     text = re.sub(r"^\s*<\?xml[^>]*\?>", "", svg).strip()
-    if not re.match(r"(?:<!--.*?-->\s*)*<svg", text, flags=re.S) or "</svg>" not in text:
+    at = 0
+    while text.startswith("<!--", at):  # comments before <svg>, skipped with a plain loop (a regex can backtrack for a very long time)
+        end = text.find("-->", at + 4)
+        if end < 0:
+            break
+        at = end + 3
+        while at < len(text) and text[at].isspace():
+            at += 1
+    if not text.startswith("<svg", at) or "</svg>" not in text:
         raise PortalError(502, "The image model did not answer with a drawing. Try again with a simpler idea.")
     if len(text.encode()) > MAX_SVG_BYTES:
         raise PortalError(502, "The drawing is too detailed to be a logo. Try again with a simpler idea.")
