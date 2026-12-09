@@ -150,7 +150,7 @@ Built part: [PROJECT_HOME.md](PROJECT_HOME.md).
 
 ## 15. Teacher-approved AWS extras for student apps
 
-Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second app category (`admin`) in which the student's AI editor drafts a request for an extra AWS capability from a vetted catalogue, the teacher approves, adjusts or denies it, and the platform provisions it in a per-app stack and tells the student to continue. Nothing is built; decisions D1 to D8 in the plan are open.
+Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second app category (`admin`) in which the student's AI editor drafts a request for an extra AWS capability from a vetted catalogue, the teacher approves, adjusts or denies it, and the platform provisions it in a per-app stack and tells the student to continue. Nothing is built; D1 is decided (catalogue plus proposals); D2 to D8 are open.
 
 | # | Item | Done when |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Teacher-approved AWS extras for student apps (plan)
 
-> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. Decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
+> **Status: plan, nothing built.** Written 2026-12-09 for the owner's review. D1 is decided; decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
 
 ## 1. The goal in one paragraph
 
@@ -241,7 +241,7 @@ The request said "my class platform will be redeployed". Redeploying the main st
 
 | # | Question | Recommended default |
 |---|---|---|
-| D1 | Catalogue only, free-form AI-written infrastructure, or catalogue plus proposals? | **Catalogue plus proposals** (section 4) |
+| D1 | Catalogue only, free-form AI-written infrastructure, or catalogue plus proposals? | **Decided 2026-12-09: catalogue plus proposals** (section 4) |
 | D2 | Does **Adjust** apply at once, or go back to the student to accept? | Applies at once; the student is told what changed |
 | D3 | Do the teacher's own apps skip the request? | They are `admin` apps and still get a plan, approved in one click |
 | D4 | Default grant length | The token's own end date |
