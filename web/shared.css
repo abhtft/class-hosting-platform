@@ -331,3 +331,8 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 360px) {
   .tiles { grid-template-columns: 1fr; }
 }
+
+/* a project's master token (master_token.js): masked by default, Show and Copy beside it */
+.token-row { display: grid; gap: 4px; min-width: 0; }
+.token-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.token-text { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--bg); padding: 2px 6px; border-radius: 6px; }
