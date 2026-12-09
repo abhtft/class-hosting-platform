@@ -111,6 +111,11 @@ await step('AWS extras for one app (R2): the app stack template (catalogue types
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('granted AWS extras after approval (R3): spend from CloudWatch, app and class caps (warn at 80%, pause at 100%, lift in the new month), pause at expiry and removal 30 days later, teacher pause / resume / revoke / cap / move back to user, a busy stack and a stuck function retried, the history', () => {
+  const r = spawnSync(python, [join(here, 'test_extras.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('backends: allowance, limiter, gateway, deploy flow, Python and Node handlers', () => {
   const r = spawnSync(python, [join(here, 'test_backend.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

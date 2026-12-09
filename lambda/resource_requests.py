@@ -277,6 +277,8 @@ def _finish(entry, outputs, now):
         grants[cid] = {"params": params, "outputs": {k: outputs[k] for k in OUTPUTS_OF.get(cid, ()) if k in outputs},
                        "granted_at": now if cid in asked else before.get("granted_at", now),
                        "request_id": entry["id"] if cid in asked else before.get("request_id", entry["id"])}
+        if before.get("paused"):  # a pause (teacher, cap, expiry) outlives a change of numbers
+            grants[cid].update(paused=before["paused"], paused_at=before.get("paused_at", now))
     item = portal.db().update(item["pk"], {"grants": grants, "category": "admin",
                                            "app_stack": {"stack": entry["plan"]["stack"], "outputs": outputs, "updated_at": now}})
     try:
@@ -287,6 +289,9 @@ def _finish(entry, outputs, now):
         applied = False
     _transition(entry, "approved", now, by="platform", functions_updated=applied)
     _log("provisioned", token_id=entry["token_id"], request_id=entry["id"])
+    import extras
+    for cid in sorted(asked & set(entry["plan"].get("wanted") or {})):
+        extras.audit("granted", item, now, by="teacher", capability=cid, request_id=entry["id"])
 
 
 def student_view(entry):
@@ -311,7 +316,9 @@ def _shown_items(items):
 def student_list(item, now):
     entries = sorted(_expire_old(_own(item["id"]), now), key=lambda e: -e["created_at"])
     item = _db().get(item["pk"]) or item  # a request that just finished changed the grants and the category
-    return {"category": category(item), "capabilities": catalogue_view(item, now), "requests": [student_view(e) for e in entries[:20]]}
+    import extras
+    return {"category": category(item), "capabilities": catalogue_view(item, now), "requests": [student_view(e) for e in entries[:20]],
+            "extras": extras.student_view(item, now)}
 
 
 def submit(item, body, now):
@@ -331,7 +338,7 @@ def submit(item, body, now):
     plan = None
     if wanted is not None:
         import provisioner
-        plan = provisioner.start_plan(item["slug"], wanted, request_id)
+        plan = provisioner.start_plan(item["slug"], wanted, request_id, paused=capabilities.paused_ids(item))
     entry = {"pk": _key(item["id"], request_id), "id": request_id, "token_id": item["id"], "slug": item["slug"],
              "student_name": item.get("student_name", ""), "kind": "capabilities", "state": "awaiting_review", "rev": 1,
              "created_at": now, "updated_at": now, "items": items, "justification": justification, "drafted_by": drafted_by,
@@ -442,7 +449,7 @@ def approve(item, request_id, body, now):
             old_wanted = (entry.get("plan") or {}).get("wanted")
             if wanted is not None and wanted != old_wanted:
                 attempt = int((entry.get("plan") or {}).get("attempt", 1)) + 1
-                plan = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt), attempt=attempt)
+                plan = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt, paused=capabilities.paused_ids(item)), attempt=attempt)
                 if not _save_fields(entry, now, plan=plan, adjusted_items=items).get("plan", {}).get("change_set_id") == plan["change_set_id"]:
                     raise _error(409, "This request changed just now. Look again.")
                 _log("replanned", token_id=item["id"], request_id=request_id)
@@ -452,6 +459,14 @@ def approve(item, request_id, body, now):
     wanted = _wanted(item, items)
     plan = entry.get("plan") if wanted is not None else None
     executed = None
+    if plan and plan.get("status") == "ready" and provisioner.is_stale(plan):
+        # the app's stack changed after this plan was made (a pause, a resume, another grant): make a new one to look at
+        attempt = int(plan.get("attempt", 1)) + 1
+        fresh = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt, paused=capabilities.paused_ids(item)), attempt=attempt)
+        if _save_fields(entry, now, plan=fresh, adjusted_items=items if adjusted_from else None).get("plan", {}).get("change_set_id") != fresh["change_set_id"]:
+            raise _error(409, "This request changed just now. Look again.")
+        _log("replanned_stale", token_id=item["id"], request_id=request_id)
+        return "replanned", portal.get_token(item["id"])
     if plan:
         plan = provisioner.read_plan(plan)
         executed = provisioner.execute(plan, body.get("plan_id"))

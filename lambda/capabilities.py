@@ -50,6 +50,11 @@ def role_name(slug):
     return f"sd-{slug}{ROLE_SUFFIX}"
 
 
+def paused_ids(item):
+    """The granted capabilities that are paused now (by the teacher, a spending cap, or an expired project): phase R3, extras.py."""
+    return {cid for cid, g in grants(item).items() if g.get("paused")}
+
+
 def grants(item):
     """The capabilities granted to this app: {id: {params, outputs, granted_at, request_id}}."""
     return dict(item.get("grants") or {})
@@ -91,8 +96,12 @@ def _rate(hours):
     return "rate(1 hour)" if hours == 1 else f"rate({hours} hours)"
 
 
-def render(slug, wanted):
-    """The whole template of an app stack for the capabilities in `wanted` ({id: params}). Pure: no AWS call, same input, same output."""
+def render(slug, wanted, paused=()):
+    """The whole template of an app stack for the capabilities in `wanted` ({id: params}). Pure: no AWS call, same input, same output.
+
+    A capability in `paused` keeps its resource (and its data) but loses its use: a paused queue's statement leaves the app role, a
+    paused schedule is DISABLED. Pausing therefore never removes or replaces anything."""
+    paused = set(paused or ())
     tags = [{"Key": "class:app", "Value": slug}, {"Key": "managed-by", "Value": "student-deploy"}]
     boundary = os.environ.get("APP_BOUNDARY_ARN", "")
     function_arn = _sub(f"arn:${{AWS::Partition}}:lambda:${{AWS::Region}}:${{AWS::AccountId}}:function:sd-{slug}")
@@ -104,9 +113,10 @@ def render(slug, wanted):
         resources["Queue"] = {"Type": "AWS::SQS::Queue", "Properties": {
             "QueueName": f"sd-{slug}-queue", "MessageRetentionPeriod": hours * 3600, "VisibilityTimeout": 60,
             "SqsManagedSseEnabled": True, "Tags": tags}}
-        statements.append({"Effect": "Allow", "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage",
-                                                         "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"],
-                           "Resource": {"Fn::GetAtt": ["Queue", "Arn"]}})
+        if "queue" not in paused:
+            statements.append({"Effect": "Allow", "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage",
+                                                             "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"],
+                               "Resource": {"Fn::GetAtt": ["Queue", "Arn"]}})
         outputs["QueueUrl"] = {"Value": {"Ref": "Queue"}}
         outputs["QueueArn"] = {"Value": {"Fn::GetAtt": ["Queue", "Arn"]}}
     if "schedule" in wanted:
@@ -120,7 +130,8 @@ def render(slug, wanted):
                 {"Effect": "Allow", "Action": "lambda:InvokeFunction", "Resource": function_arn}]}}]}}
         resources["Schedule"] = {"Type": "AWS::Scheduler::Schedule", "Properties": {
             "Name": f"sd-{slug}-every", "Description": f"Calls the backend of {slug} ({_rate(hours)})",
-            "ScheduleExpression": _rate(hours), "FlexibleTimeWindow": {"Mode": "OFF"}, "State": "ENABLED",
+            "ScheduleExpression": _rate(hours), "FlexibleTimeWindow": {"Mode": "OFF"},
+            "State": "DISABLED" if "schedule" in paused else "ENABLED",
             "Target": {"Arn": function_arn, "RoleArn": {"Fn::GetAtt": ["ScheduleRole", "Arn"]},
                        "Input": json.dumps({"class_schedule": {"name": "every"}}), "RetryPolicy": {"MaximumRetryAttempts": 0}}}}
         outputs["ScheduleName"] = {"Value": {"Ref": "Schedule"}}

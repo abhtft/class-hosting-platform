@@ -305,7 +305,6 @@ Conditions:
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
-  UseAlertsAndTraces: !And [!Condition UseAlerts, !Condition UseTraces]
 
 Globals:
   Function:
@@ -2126,8 +2125,8 @@ Resources:
               Condition:
                 StringEquals:
                   'iam:PassedToService': lambda.amazonaws.com
-            - Effect: Allow # app stacks for teacher-approved AWS extras: plan (change set), run only what was approved, read the result
-              Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:TagResource]
+            - Effect: Allow # app stacks for teacher-approved AWS extras: plan (change set), run only what was approved, read the result; pause/resume/revoke (update), remove (delete)
+              Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:TagResource, cloudformation:UpdateStack, cloudformation:DeleteStack]
               Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}-app-*/*'
             - Effect: Allow # CloudFormation does the work as the provision role, and only that role
               Action: iam:PassRole
@@ -2190,7 +2189,10 @@ Resources:
       Timeout: 300
       Environment:
         Variables:
-          ALERTS_TOPIC_ARN: !If [UseAlertsAndTraces, !Ref AlertsTopic, '']
+          ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # trace reminders (only when traces are on) and AWS extras cap warnings
+          PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # granted AWS extras: pause, resume, remove (extras.py)
+          APP_BOUNDARY_ARN: !Ref StudentExtendedBoundary
+          APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
       Policies:
         - Statement:
             - !If # traces: once a month, when traces are about to expire, find the oldest one (a query on the day index) and send one alert email
@@ -2209,7 +2211,7 @@ Resources:
                     dynamodb:LeadingKeys: ['r#*']
               - !Ref AWS::NoValue
             - !If
-              - UseAlertsAndTraces
+              - UseAlerts
               - Effect: Allow
                 Action: sns:Publish
                 Resource: !Ref AlertsTopic
@@ -2229,6 +2231,35 @@ Resources:
             - Effect: Allow
               Action: [dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
               Resource: !GetAtt TokensTable.Arn
+            - Effect: Allow # granted AWS extras: the class cap item and the history (extras#class, ra#<time>#<id>)
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['extras#*', 'ra#*']
+            - Effect: Allow # granted AWS extras: this month's use of each app's own resources (read-only metrics)
+              Action: cloudwatch:GetMetricData
+              Resource: '*'
+            - Effect: Allow # pause or resume (update with the same resources), remove (delete) an app stack; never create one
+              Action: [cloudformation:UpdateStack, cloudformation:DeleteStack, cloudformation:DescribeStacks]
+              Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}-app-*/*'
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt StudentProvisionRole.Arn
+              Condition:
+                StringEquals:
+                  'iam:PassedToService': cloudformation.amazonaws.com
+            - Effect: Allow # before a removal, an app's functions go back to the sandbox role (and lose the CLASS_RES_* variables)
+              Action: [lambda:GetFunctionConfiguration, lambda:UpdateFunctionConfiguration]
+              Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:sd-*'
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource:
+                - !GetAtt StudentSandboxRole.Arn
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sd-*-app'
+              Condition:
+                StringEquals:
+                  'iam:PassedToService': lambda.amazonaws.com
             - !If # class AI connector: read the OpenRouter management key (this one secret, nothing else)
               - UseAi
               - Effect: Allow
