@@ -749,7 +749,8 @@ def dispatch(method, path, body, event, now, site_url):
             import resource_requests
             item, request_id, verb = get_token(rr_answer.group(1)), rr_answer.group(2), rr_answer.group(3)
             if verb == "approve":
-                item = resource_requests.approve(item, request_id, body, now)
+                outcome, item = resource_requests.approve(item, request_id, body, now)
+                return reply(202 if outcome == "replanned" else 200, outcome=outcome, token=view(item, now, site_url))
             else:
                 item = resource_requests.answer(item, request_id, body, now, "changes_requested" if verb == "ask" else "denied")
             return reply(200, token=view(item, now, site_url))

@@ -24,6 +24,7 @@ import time
 
 from botocore.exceptions import ClientError
 
+import capabilities
 import backends
 import portal
 from portal import DAY, PortalError, db
@@ -121,7 +122,7 @@ def sync_function(item, code_changed=False):
             config = None
         if config is None:
             lam.create_function(
-                FunctionName=job, Runtime=b["runtime"], Role=os.environ["SANDBOX_ROLE_ARN"], Handler=b["handler"],
+                FunctionName=job, Runtime=b["runtime"], Role=capabilities.role_for(item), Handler=b["handler"],
                 Code={"S3Bucket": os.environ["BUCKET"], "S3Key": f"uploads/{slug}-backend.zip"}, MemorySize=backends.MEMORY_MB, Timeout=timeout,
                 Description=f"Background jobs for {slug}", Tags={"managed-by": "student-deploy", "slug": slug, "kind": "job"},
                 Environment={"Variables": backends._current_env(web)})

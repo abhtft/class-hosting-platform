@@ -116,6 +116,11 @@
       "id": "install",
       "title": "Installation (set by the installer)",
       "help": "Names and ids the installer fills in. Normally changed only with the install and domain commands."
+    },
+    {
+      "id": "capabilities",
+      "title": "AWS extras for an app (teacher-approved)",
+      "help": "The ranges a student's request for an app's own AWS resources must stay inside. The teacher approves each request; these only bound what can be asked."
     }
   ],
   "settings": [
@@ -4901,6 +4906,38 @@
       "risk": "careful",
       "code": [
         "access.PEOPLE_PER_PROJECT"
+      ]
+    },
+    {
+      "key": "capabilities.scheduleEveryHours",
+      "group": "capabilities",
+      "title": "Schedule: hours between calls",
+      "help": "How often a granted schedule calls the app's backend. The minimum keeps a schedule from running the backend more than once an hour.",
+      "unit": "hours",
+      "default": 24,
+      "min": 1,
+      "max": 168,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Each call is one backend run (Lambda requests and duration).",
+      "code": [
+        "capabilities.DEFAULT_EVERY_HOURS"
+      ]
+    },
+    {
+      "key": "capabilities.queueRetentionHours",
+      "group": "capabilities",
+      "title": "Queue: hours a message is kept",
+      "help": "How long an unread message stays in an app's queue before SQS deletes it (SQS allows up to 14 days).",
+      "unit": "hours",
+      "default": 96,
+      "min": 1,
+      "max": 336,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "SQS bills per request; the first million a month are free.",
+      "code": [
+        "capabilities.DEFAULT_RETENTION_HOURS"
       ]
     }
   ],

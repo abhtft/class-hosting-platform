@@ -1,6 +1,6 @@
 # Teacher-approved AWS extras for student apps (plan)
 
-> **Status: phase R1 built in 2.18.0 (not released); R2 to R4 are plans.** Written 2026-12-09 for the owner's review. D1 is decided; decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
+> **Status: phases R1 and R2 built in 2.18.0 (not released, not tried on real AWS); R3 and R4 are plans.** R2 as built: the catalogue's AWS part and the app template are Python (`lambda/capabilities.py`) rather than YAML files; the schedule calls the app's web function (not the job function) with `{"class_schedule": {...}}`; there is no cost estimate for `schedule` and `queue` yet (R3). Written 2026-12-09 for the owner's review. D1 is decided; decisions still open are in section 11; the defaults below are the recommended answers. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md` and this file becomes a design note.
 
 ## 1. The goal in one paragraph
 
