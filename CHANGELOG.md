@@ -6,6 +6,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Logo checks read SVGs as written (kit 2.19.1).** `npm run icons -- --lint`, `npm run check` and the portal's logo ideas no longer remove comments before they look for scripts, handlers and outside links, so a script hidden next to a comment (for example after `<!-->`, which a browser reads as a complete comment) is refused. A comment that mentions `<script>` is now refused too. Found by CodeQL on #12. Nothing to do beyond the usual update and portal publish.
 
+**Fill with AI (Studio's sparkle button).** New admin route `POST /admin/agents/{name}/assist` and worker kind `assist` (module `lambda/chatwoot_assist.py`): one model call drafts the empty fields of the agent's texts (instructions, fallback, hand-over, menu lines) or of one orchestrator department (name, description, welcome, keywords, examples) from what the owner already wrote, using the business's own provider and model and counted in its monthly cap. Nothing is saved. New setting `chatwoot.assistMaxTokens` (1200).
+
+- **What you must do:** deploy the stack as usual (code and settings only: no new AWS resource, no IAM change).
+- **Tests:** `tests/test_chatwoot_assist.py`, plus new sections in `tests/test_chatwoot_api.py` and `tests/test_chatwoot_admin.py`.
+
 **App logos (kit 2.19.0).** Every new student app gets its own logo while it is built, instead of the kit's placeholder square. Nothing to do for existing teachers beyond the usual update and portal publish; older projects receive the playbook and the tool with the next kit sync.
 
 ### Student kit (2.19.0)
