@@ -203,6 +203,7 @@ SETTINGS = {
     "chatwoot.repeatMinAnswered": {"type": "float", "default": 0.5, "min": 0.1, "max": 1, "env": None},
     "chatwoot.consistencyMaxTokens": {"type": "int", "default": 1500, "min": 300, "max": 4000, "env": None},
     "chatwoot.consistencyMaxConflicts": {"type": "int", "default": 10, "min": 1, "max": 30, "env": None},
+    "chatwoot.assistMaxTokens": {"type": "int", "default": 1200, "min": 300, "max": 4000, "env": None},
     "chatwoot.orchestratorMaxDepartments": {"type": "int", "default": 8, "min": 2, "max": 10, "env": None},
     "chatwoot.orchestratorStickyMinutes": {"type": "int", "default": 30, "min": 0, "max": 1440, "env": None},
     "chatwoot.orchestratorMeaningMin": {"type": "float", "default": 0.78, "min": 0.3, "max": 0.95, "env": None},
