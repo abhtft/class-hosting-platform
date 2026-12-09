@@ -87,14 +87,15 @@ def _post(key, body):
 
 def check_svg(svg):
     """The drawing, if it is a safe SVG; otherwise a PortalError. Nothing is cleaned up: an unsafe answer is refused whole."""
-    text = re.sub(r"<!--.*?-->", "", re.sub(r"^\s*<\?xml[^>]*\?>", "", svg), flags=re.S).strip()
-    if not text.startswith("<svg") or "</svg>" not in text:
+    # The rules read the drawing as written (comments are not removed first), so nothing hidden around a comment can slip past them.
+    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", svg).strip()
+    if not re.match(r"(?:<!--.*?-->\s*)*<svg", text, flags=re.S) or "</svg>" not in text:
         raise PortalError(502, "The image model did not answer with a drawing. Try again with a simpler idea.")
     if len(text.encode()) > MAX_SVG_BYTES:
         raise PortalError(502, "The drawing is too detailed to be a logo. Try again with a simpler idea.")
     if UNSAFE.search(text) or OUTSIDE.search(text):
         raise PortalError(502, "The drawing contained something that is not allowed in a logo (a script or an outside link), so it was not used. Try again.")
-    return text + "\n"
+    return text[text.index("<svg"):] + "\n"  # a part of what was checked: the comments before <svg> are left out
 
 
 def generate(item, body, now):

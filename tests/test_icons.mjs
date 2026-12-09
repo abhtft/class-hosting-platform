@@ -45,10 +45,13 @@ const bad = {
   oblong: good.replace('0 0 512 512', '0 0 512 300'),
   noview: good.replace(' viewBox="0 0 512 512"', ''),
   doctype: `<!DOCTYPE svg [<!ENTITY x "y">]>${good}`,
+  emptyComment: good.replace('<circle', '<!--><script>alert(1)</script><!-- --><circle'),  // HTML reads <!--> as a whole comment, so the script runs
   huge: good.replace('</svg>', `<path d="${'M1 1 L2 2 '.repeat(16000)}"/></svg>`),
 };
 for (const [name, svg] of Object.entries(bad)) assert.ok(icons.lintSvg(svg).errors.length > 0, `a drawing with ${name} must be refused`);
-assert.ok(icons.lintSvg(good.replace('<circle', '<!-- <script> in a comment --><circle')).errors.length === 0, 'a comment is not code');
+assert.ok(icons.lintSvg(good.replace('<circle', '<!-- made for the class --><circle')).errors.length === 0, 'a plain comment is fine');
+assert.ok(icons.lintSvg(`<!-- logo -->\n${good}`).errors.length === 0, 'a comment before <svg> is fine');
+assert.ok(icons.lintSvg(good.replace('<circle', '<!-- <script> in a comment --><circle')).errors.length > 0, 'rules read the file as written: a script tag inside a comment is refused too');
 const colourful = good.replace('</svg>', ['#111', '#222', '#333', '#444', '#555', '#666'].map((c) => `<rect fill="${c}"/>`).join('') + '</svg>');
 assert.ok(icons.lintSvg(colourful).warnings.some((w) => /colours/.test(w)), 'many colours is a warning');
 const detailed = icons.lintSvg(good.replace('</svg>', `<path d="${'M1 1 L2 2 '.repeat(6000)}"/></svg>`));

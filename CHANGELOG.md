@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Logo checks read SVGs as written (kit 2.19.1).** `npm run icons -- --lint`, `npm run check` and the portal's logo ideas no longer remove comments before they look for scripts, handlers and outside links, so a script hidden next to a comment (for example after `<!-->`, which a browser reads as a complete comment) is refused. A comment that mentions `<script>` is now refused too. Found by CodeQL on #12. Nothing to do beyond the usual update and portal publish.
+
 **App logos (kit 2.19.0).** Every new student app gets its own logo while it is built, instead of the kit's placeholder square. Nothing to do for existing teachers beyond the usual update and portal publish; older projects receive the playbook and the tool with the next kit sync.
 
 ### Student kit (2.19.0)
