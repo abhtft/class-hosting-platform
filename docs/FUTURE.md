@@ -159,6 +159,16 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 | R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
 | R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |
 
+## 16. The teacher can show every new project's master token
+
+Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. Nothing is built; decisions D1 to D7 are open.
+
+| # | Item | Done when |
+|---|---|---|
+| M1 | Server: `lambda/master_token.py`, reveal route, view fields, log line, hourly cap. | A derived token signs in and its hash is the site id; an old project answers "not stored". |
+| M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
+| M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
