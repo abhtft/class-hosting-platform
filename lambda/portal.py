@@ -3,7 +3,8 @@
 Teacher (password -> signed session, 8 h):
   POST /api/teacher/login                {username, password}
   GET  /api/admin/tokens
-  POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token, shown once
+  POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token
+  POST /api/admin/tokens/{id}/token      show the project's master token again (master_token.py; projects made before tokens were kept: 404)
   POST /api/admin/tokens/{id}/student-session   the teacher's student view: a 1-hour student session, marked "p" (not renewable)
   POST /api/admin/tokens/{id}/revoke
   POST /api/admin/tokens/{id}/extend     {days}
@@ -47,7 +48,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET|POST /api/admin/projects, GET|POST|DELETE /api/admin/projects/{p|t}/{name}[/file|/restore|/compact]   the teacher's projects
 
 A token is active until expires_at, "expired" (read-only) for GRACE_DAYS, then "offline".
-Only a SHA-256 of each token is stored. Teacher and student sessions use different signing keys.
+Only a SHA-256 of each token is stored; a master token made since tokens are kept is derived from a stored nonce so the teacher can show it again (master_token.py). Teacher and student sessions use different signing keys.
 """
 import base64
 import hashlib
@@ -375,7 +376,13 @@ def view(item, now, site_url):
         "knowledge": knowledge_view(item, now),
         "traces": traces_view(item),
         "settings": student_settings_view(item, now),
+        **master_token_view(item),
     }
+
+
+def master_token_view(item):
+    import master_token
+    return master_token.view_fields(item)
 
 
 def backend_view(item, now):
@@ -467,12 +474,14 @@ def create_token(body, now, site_url):
     name = str(body.get("student_name") or "").strip()
     if len(name) > 60:
         raise PortalError(400, "Student name is too long (max 60 characters).")
-    token = "mds_" + secrets.token_urlsafe(16)
+    import master_token
+    token, nonce = master_token.new_token()  # derived, so the teacher can show it again; still only its hash is the id
     tid = token_hash(token)
     slug = claim_slug(body.get("slug"), name, tid)
     item = {
         "pk": f"tok#{tid}", "id": tid, "slug": slug, "student_name": name, "hint": token[-4:],
         "created_at": now, "expires_at": now + days * DAY, "revoked": False, "regen": {"state": "none"},
+        **master_token.stored_fields(nonce),
     }
     try:
         db().put(item)
@@ -641,6 +650,13 @@ def dispatch(method, path, body, event, now, site_url):
             import backends
             item = backends.set_backend(get_token(backend.group(1)), body, now)
             return reply(200, token=view(item, now, site_url))
+        reveal_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token", path)
+        if method == "POST" and reveal_route:  # the master token, shown again (master_token.py); never cached
+            import master_token
+            shown = master_token.reveal(get_token(reveal_route.group(1)), teacher, now, (event.get("requestContext") or {}).get("requestId"))
+            result = reply(200, **shown)
+            result["headers"]["cache-control"] = "no-store"
+            return result
         preview_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/student-session", path)
         if method == "POST" and preview_route:
             return reply(200, **student_preview(get_token(preview_route.group(1)), teacher, now, site_url))

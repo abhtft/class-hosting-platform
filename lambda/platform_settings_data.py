@@ -43,6 +43,7 @@ SETTINGS = {
     "tokens.maxDays": {"type": "int", "default": 365, "min": 1, "max": 730, "env": None},
     "tokens.graceDays": {"type": "int", "default": 3, "min": 0, "max": 30, "env": "OFFLINE_GRACE_DAYS"},
     "tokens.warnDays": {"type": "int", "default": 3, "min": 0, "max": 30, "env": "WARN_DAYS"},
+    "tokens.revealsPerHour": {"type": "int", "default": 100, "min": 10, "max": 1000, "env": None},
     "ai.defaultLimitUsd": {"type": "float", "default": 0.25, "min": 0.01, "max": 20.0, "env": "AI_DEFAULT_LIMIT_USD"},
     "ai.defaultModel": {"type": "text", "default": "anthropic/claude-haiku-5.5", "min": None, "max": None, "env": "AI_DEFAULT_MODEL"},
     "ai.refreshSeconds": {"type": "int", "default": 20, "min": 5, "max": 300, "env": None},
