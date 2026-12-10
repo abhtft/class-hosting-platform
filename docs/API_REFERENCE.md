@@ -185,6 +185,10 @@ Flow: `upload-url`, then `PUT` the zip bytes to `uploadUrl` (no extra headers ne
 ### `POST /api/student/feedback` and `POST /api/feedback`
 Body `{ "page": "student" | "teacher" | "help", "message": "..." }` (`message` 1 to 1,000 characters). `POST /api/student/feedback` requires a student session and stores up to the newest 50 items on the token item (`feedback`). `POST /api/feedback` works from any portal page (`help.html`, `teacher.html`, or Google home; non-teachers limited to 20/hour per IP). → `200 { "ok": true, "id": "..." }`. `400` `{ "error", "message" }` on invalid input.
 
+
+### `POST /api/site-report`
+Public, no sign-in. Body `{ "site": "alice.apps.example.edu", "reason": "harmful" | "copyright" | "privacy" | "scam" | "other", "details": "5 to 800 characters", "contact": "optional, up to 120" }`. `site` is reduced to its host (a full address is accepted). Saved as a portal feedback message with page `report`, so the teacher reads it in the Feedback tab; the alert e-mail (when set up) says a report arrived. At most 5 reports an hour per address (a counter with the same time-to-live rule as portal feedback). → `200 { "ok": true, "id", "message" }`; `400 { "error", "message" }` for bad input; `429` when over the limit. The kit's footer link "Report this site" opens `report.html?site=<host>`.
+
 ### Class AI usage
 
 `GET /api/student/ai` returns `200 { "token": <view> }` with fresh usage (read from OpenRouter, cached 20 s). The student page asks once a minute.

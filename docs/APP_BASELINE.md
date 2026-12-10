@@ -26,12 +26,28 @@ Every app made from the kit starts with a **shell**: the frame around its pages.
 - **Page title, description and link preview:** `index.html` has a description and Open Graph tags (the share picture is `og-image.png`, made by `npm run icons`); each page changes the title and the description for the browser tab and for search engines that run scripts. Link previews read the static tags in `index.html` (WhatsApp does not run scripts), so write the real name and description there too. (Phase C makes the share address absolute at publish.)
 - **Interview:** the AI asks who made it, the contact e-mail and whether people under 18 could use it, and writes a "Baseline" block into `SPEC.md`.
 
+## What the platform adds for every app (phase C)
+
+These happen at publish and in the CloudFront headers, with nothing for the student to do. Only a page with the kit's share tags (`<meta property="og:...">`) is touched; a hand-made site or an older app is published exactly as uploaded, and a problem in this step never fails a publish.
+
+| What | How |
+|---|---|
+| Absolute share picture | `og:image` `/og-image.png` becomes `https://<site>/og-image.png` (WhatsApp and other crawlers need a full address) |
+| Canonical address, `og:url` | added for the home page when missing |
+| `robots.txt` | written unless the app ships its own (allow all, plus the sitemap line) |
+| `sitemap.xml` | written from the build's `_routes.json` (the header and footer links, the standard pages and the optional `"routes"` list in `site.json`); list every other public page in `"routes"` |
+| Report this site | the footer links to the portal's public `report.html?site=<host>`; a report is saved for the teacher's Feedback tab (and e-mailed if an alert address is set). Not shown on localhost or when the portal address is not set |
+| Headers on student sites | `Permissions-Policy` (payment, USB, serial, Bluetooth off), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and a **report-only** `Content-Security-Policy` (the browser console lists what it would block; nothing is blocked). A student's own header still wins |
+
+**Not built yet: a real 404 status.** An unknown address still answers 200 with the "page not found" page (marked `noindex`). See DECISIONS.md.
+
 ## Where things live
 
 ```
 frontend/src/platform/   platform files (managed: a kit update keeps them current; do not edit)
 frontend/src/site.json   the app's own details: name, description, language, contact e-mail, audience, header, nav, footer
 frontend/src/App.tsx     the app's pages and routes
+frontend/vite.config.ts  writes _routes.json for the sitemap (new apps)
 frontend/src/LegalPages.tsx  About, Privacy, Terms, Contact (the student's own, from site.json)
 ```
 

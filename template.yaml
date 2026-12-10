@@ -886,7 +886,7 @@ Resources:
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub '${AWS::StackName}-student-sites'
-        Comment: nosniff, HSTS and a referrer policy for student sites; no frame restriction
+        Comment: nosniff, HSTS, referrer, mild Permissions-Policy, COOP and a report-only CSP for student sites; no frame restriction
         SecurityHeadersConfig:
           ContentTypeOptions:
             Override: true
@@ -898,6 +898,21 @@ Resources:
           ReferrerPolicy:
             ReferrerPolicy: strict-origin-when-cross-origin
             Override: false
+        # App baseline (docs/future/APP_BASELINE_PLAN.md phase C). Deliberately mild so no existing site breaks: Permissions-Policy turns off only
+        # features a class site has no use for (camera, microphone and location stay as the browser's default); COOP keeps sign-in popups working;
+        # the content security policy is REPORT-ONLY for now (it blocks nothing: the browser console shows what it would have blocked) until a
+        # term of use shows it is safe to enforce.
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: payment=(), usb=(), serial=(), bluetooth=()
+              Override: false
+            - Header: Cross-Origin-Opener-Policy
+              Value: same-origin-allow-popups
+              Override: false
+            - Header: Content-Security-Policy-Report-Only
+              Value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'"
+              Override: false
 
   # ---------- Student backends (docs/TECHNICAL_SPECIFICATION.md) ----------
   # <slug>.<RootDomain>/api/x  ->  CloudFront  ->  Backend API  ANY /b/{slug}/{proxy+}  ->  gateway Lambda  ->  student function sd-<slug>

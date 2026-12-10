@@ -401,6 +401,16 @@ await step('npm run check and the sign-in standard: a fresh kit has no login of 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('app baseline, platform side: publish adds absolute share tags, a canonical address, robots.txt and sitemap.xml only for apps with the kit’s share tags (an older site is published byte for byte, a failure never fails a publish); the public site report is validated, limited per address, saved for the Feedback tab', () => {
+  const r = spawnSync(python, [join(here, 'test_site_baseline.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('app baseline, static checks: the Report page, a report-only content security policy with nothing enforced and no camera or microphone limit, the kit build writing _routes.json', () => {
+  const r = spawnSync('node', [join(here, 'test_report_page.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run check and the app baseline: a fresh kit has the shell, the not-found page and site.json; leaving the shell or the not-found page is an error with the way back; a broken site.json or the starter’s name only warns; an app without the appBaseline marker is not checked', () => {
   const r = spawnSync('node', [join(here, 'test_check_baseline.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

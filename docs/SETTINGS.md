@@ -633,3 +633,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `github_app.TOKEN_MARGIN_SECONDS` | An installation token (GitHub gives one hour) is renewed 5 minutes before it ends. |
 | `github_app.JWT_SECONDS` | The App's own JWT lives 9 minutes; GitHub allows at most 10. |
 | `github_app.CLOCK_SKEW_SECONDS` | The App's JWT is dated one minute back, as GitHub recommends for clock differences. |
+| `site_baseline.MAX_ROUTES` | The most pages the sitemap lists (500): a sitemap file may hold 50,000 addresses, a class site never needs more than a few dozen. |
+| `site_baseline.MAX_ROUTES_BYTES` | The size of the build's _routes.json that publish will read (64 KB): a guard against a hand-made file, not a limit a teacher tunes. |
+| `site_reports.RATE_LIMIT_PER_HOUR` | Site reports one address may send in an hour (5): protects the teacher's inbox from a flood; a person reporting needs one or two. |
+| `site_reports.MAX_DETAILS` | The longest report text (800 characters): the same scale as portal feedback (1,000). |

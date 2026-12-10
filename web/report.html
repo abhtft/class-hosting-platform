@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Report a student site to the people who run this platform.">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Report a site · Student Deploy</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<main>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">SD</span>
+      <div>
+        <h1>Report a site</h1>
+        <div class="small muted">Student Deploy</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="card stack" aria-labelledby="report-title">
+    <h2 id="report-title">Tell us what is wrong</h2>
+    <p class="small muted" style="margin:0">These sites are made by students as class projects. If one shows something harmful, uses your work without asking, or shows private information, tell us here. The people who run this platform read every report.</p>
+    <form id="report-form" class="stack" novalidate>
+      <label>Address of the site
+        <input id="report-site" name="site" type="text" inputmode="url" autocomplete="off" placeholder="alice.example.edu" maxlength="120" required>
+      </label>
+      <label>What is the problem?
+        <select id="report-reason" name="reason" required>
+          <option value="harmful">Harmful or unsafe</option>
+          <option value="copyright">Copyright or my own work</option>
+          <option value="privacy">Shows private information</option>
+          <option value="scam">Scam or pretending to be someone</option>
+          <option value="other">Something else</option>
+        </select>
+      </label>
+      <label>A few words about it
+        <textarea id="report-details" name="details" rows="4" maxlength="800" required></textarea>
+      </label>
+      <label>Your e-mail, if you want an answer (optional)
+        <input id="report-contact" name="contact" type="text" autocomplete="email" maxlength="120">
+      </label>
+      <div class="row"><button id="report-send" type="submit">Send the report</button></div>
+      <p id="report-status" class="small" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
+<script src="report.js"></script>
+</body>
+</html>

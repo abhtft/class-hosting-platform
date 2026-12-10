@@ -6,6 +6,15 @@ import { UiProvider } from './ui'
 import type { NavLink, SiteConfig } from './types'
 import './platform.css'
 
+// The portal's address, set in vite.config.ts from platform.json. An app without that setting simply has no Report link.
+declare const __PORTAL_URL__: string | undefined
+function reportLink(): string | null {
+  const portal = typeof __PORTAL_URL__ === 'string' ? __PORTAL_URL__.replace(/\/+$/, '') : ''
+  const host = window.location.hostname
+  if (!portal.startsWith('https://') || portal.includes('example.edu') || host === 'localhost' || host === '127.0.0.1') return null
+  return `${portal}/report.html?site=${encodeURIComponent(host)}`
+}
+
 /** The links every app can have in its footer. A link shows only when the app has that page (it is in the routes). */
 export const BASELINE_FOOTER: NavLink[] = [
   { label: 'Help', path: '/help' },
@@ -49,6 +58,7 @@ function Nav({ links, label }: { links: NavLink[]; label: string }) {
 
 function Frame({ site, actions, children }: { site: SiteConfig; actions?: ReactNode; children: ReactNode }) {
   const { known } = useRouter()
+  const report = reportLink()
   const footerLinks = [...BASELINE_FOOTER.filter((link) => known.includes(link.path)), ...(site.footer ?? [])]
   return (
     <>
@@ -74,6 +84,12 @@ function Frame({ site, actions, children }: { site: SiteConfig; actions?: ReactN
       <footer className="shell-footer">
         <Nav links={footerLinks} label="Footer" />
         <p className="muted small">
+          {report && (
+            <>
+              <a href={report} rel="noopener noreferrer">Report this site</a>
+              {' · '}
+            </>
+          )}
           {site.name}
           {site.contactEmail ? (
             <>
