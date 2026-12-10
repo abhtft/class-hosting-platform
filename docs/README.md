@@ -102,6 +102,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [ADMIN_APPROVAL_LIVE_TEST.md](ADMIN_APPROVAL_LIVE_TEST.md) | Live test guide for the teacher-approved AWS extras (phases R1 to R4), to run after deployment |
 | [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
 | [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
+| [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
 
 ### 2.5 Background and project files
 
