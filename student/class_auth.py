@@ -160,12 +160,27 @@ def _query(event):
 
 
 # ---------- the user ----------
+_floor = [None]  # an optional function (user id -> a time): a session that began before it no longer counts ("sign out everywhere", see class_account)
+
+
+def set_session_floor(function):
+    """class_account uses this for "sign out everywhere". Without it nothing changes."""
+    _floor[0] = function
+
+
+def logout_cookie():
+    """The Set-Cookie value that ends this browser's session."""
+    return _cookie(SESSION_COOKIE, "", 0)
+
+
 def current_user(event):
     """The signed-in visitor as {"id", "email", "name"}, or None. Always use this: never trust a user id the page sends."""
     if mode() == "off":
         return None
     session = _unsign(_cookies(event).get(SESSION_COOKIE, ""))
     if not session or not session.get("id"):
+        return None
+    if _floor[0] and int(session.get("iat") or 0) < int(_floor[0](str(session["id"])) or 0):
         return None
     return {"id": str(session["id"]), "email": str(session.get("email", "")), "name": str(session.get("name", ""))}
 
@@ -180,7 +195,7 @@ def require_user(event):
 
 def _session_cookie(user):
     seconds = _days() * 86400
-    return _cookie(SESSION_COOKIE, _sign({"id": user["id"], "email": user["email"], "name": user["name"], "exp": _now() + seconds}), seconds)
+    return _cookie(SESSION_COOKIE, _sign({"id": user["id"], "email": user["email"], "name": user["name"], "iat": _now(), "exp": _now() + seconds}), seconds)
 
 
 # ---------- the Google sign-in (through the platform) ----------

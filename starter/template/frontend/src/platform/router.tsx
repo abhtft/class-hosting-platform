@@ -70,6 +70,8 @@ export type Route = {
   path: string
   /** The page title (the app's name is added). */
   title?: string
+  /** True for a page that belongs to one visitor (their account): search engines are told to skip it. */
+  private?: boolean
   element: ReactNode
 }
 

@@ -391,6 +391,13 @@ await step('sign-in helper for the app (Python and Node): three modes, the Googl
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('account helper for the app (Python and Node): profile, settings, download my data, delete my account, sign out everywhere (older sessions only), records saved with save_for found by export and delete, under-18 limits, storage off says so plainly, nobody signed in gets the 401', () => {
+  let r = spawnSync(python, [join(here, 'test_class_account.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_account.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run signin against a fake portal: the state, on and off, the app’s return address and the address the teacher registers on Google, the platform’s plain message when Google is not set up, an unknown word refused', () => {
   const r = spawnSync('node', [join(here, 'test_signin_command.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

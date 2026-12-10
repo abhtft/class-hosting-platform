@@ -4,7 +4,7 @@ import { matchRoute, useRouter, type Route } from './router'
 import { usePageMeta } from './seo'
 
 function Page({ route, siteName, description }: { route: Route; siteName?: string; description?: string }) {
-  usePageMeta({ title: route.title, siteName, description })
+  usePageMeta({ title: route.title, siteName, description, noindex: route.private })
   return <>{route.element}</>
 }
 

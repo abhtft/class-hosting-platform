@@ -35,3 +35,8 @@ main:focus { outline: none; }
 .shell-dialog h2, .shell-dialog p { margin: 0; }
 button.shell-danger { background: var(--app-danger); color: #fff; border: 0; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+.account-form { display: grid; gap: 10px; max-width: 480px; margin-top: 12px; }
+.account-form label { display: grid; gap: 4px; }
+.account-form .account-check { display: flex; gap: 8px; align-items: center; }
+.account-form h2 { margin: 12px 0 0; font-size: 1.1rem; }
+a.button { display: inline-block; padding: 8px 14px; border: 1px solid var(--app-border); border-radius: var(--app-radius); text-decoration: none; color: inherit; }

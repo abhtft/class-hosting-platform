@@ -41,10 +41,28 @@ These happen at publish and in the CloudFront headers, with nothing for the stud
 
 **Not built yet: a real 404 status.** An unknown address still answers 200 with the "page not found" page (marked `noindex`). See DECISIONS.md.
 
+## What an app gets (phase D, the account)
+
+For an app whose visitors sign in (`npm run signin -- on`), the starter has a small account area. It needs class storage switched on to keep anything; without it the pages say so plainly (the backend answers `403 not_enabled`) and nobody is locked out.
+
+| Page | What it does |
+|---|---|
+| `/account` Profile | name shown in the app, optional short "about you", and a switch for letting others see them (never offered when `audience.under18` is true) |
+| `/account/settings` Settings | colour theme (kept on the server and applied on the next device), and **Sign out everywhere** (ends every older session of this visitor) |
+| `/account/data` My data | **Download my data** (one JSON file: profile, settings, and every record saved with `save_for`) and **Delete my account** (confirmation, then removes it all and signs out) |
+
+How it works: `backend/class_account.py` (Node: `class_account.mjs`) is a platform file served from `class_account.handle(event)` (the starter calls it right after `class_auth.handle`). It keeps four class-storage collections, **`account-profile`, `account-settings`, `account-owned`, `account-notices`** (hyphens: class storage does not allow a leading underscore). The visitor always comes from the signed-in session, never from the page. The pages are `src/platform/account.tsx`; they are private (`noindex`, not in the sitemap).
+
+**Save a visitor's own records with `class_account.save_for(user, collection, id, value)`** (Node `saveFor`) instead of `storage.put`. It also remembers that the record belongs to the visitor, which is how download and delete find it. `forget_for` removes one. `npm run check` warns when a line names the user next to `storage.put` and nothing uses `save_for`.
+
+Under 18: call `class_account.configure(under_18=True)` in the backend **and** set `audience.under18` in `site.json` (the check warns when they differ). The account then keeps no bio and no public profile.
+
+"Sign out everywhere" works by a time floor kept in the visitor's settings: a session started before it is refused. The session cookie carries its start time (`iat`); a session cookie made before kit 2.20.0 has none, so it counts as started at time 0 and also ends the first time someone presses the button. The floor is read at most every 30 seconds per visitor and a storage problem never locks anyone out.
+
 ## Where things live
 
 ```
-frontend/src/platform/   platform files (managed: a kit update keeps them current; do not edit)
+frontend/src/platform/   platform files (including account.tsx: the account pages) (managed: a kit update keeps them current; do not edit)
 frontend/src/site.json   the app's own details: name, description, language, contact e-mail, audience, header, nav, footer
 frontend/src/App.tsx     the app's pages and routes
 frontend/vite.config.ts  writes _routes.json for the sitemap (new apps)
@@ -79,7 +97,8 @@ The owner chose "block a short core list, warn for the rest" (D1): the shell, th
 1. `npm run platform -- update --apply` (brings `src/platform/`).
 2. `npm run addons -- add app-baseline` (or the AI editor's `add_addon`). It adds `src/site.json` and `src/LegalPages.tsx`, sets `appBaseline`, and wraps the old page in `<AppShell>` as the home route, with the four standard pages beside it.
 3. Change the old page's outer `<main>` to a `<div>` (the shell has the one `<main>`), move the old Help toggle into a `/help` route, split other screens into routes, then `npm run check`.
-4. `npm run addons -- remove app-baseline` takes the edits out (lines you changed are kept); the kit's own shell files stay.
+4. The account area (phase D) is not part of that add-on. After step 2 add `...accountRoutes(site)` to the routes and `<AccountLink />` to the header actions (both from `./platform`), and the starter's `class_account` lines to the backend (import, `class_account.handle(event)` after `class_auth.handle`, `class_account.configure(...)`); `npm run platform -- update --apply` brings the helper file. The pages work once sign-in is on.
+5. `npm run addons -- remove app-baseline` takes the edits out (lines you changed are kept); the kit's own shell files stay.
 
 ## For the AI editor
 

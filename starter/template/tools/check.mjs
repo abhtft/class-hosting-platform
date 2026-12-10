@@ -308,6 +308,20 @@ if (config.appBaseline === true && hasFrontend) {
     if (/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(code)) add('warn', 'baseline-img-alt', `${f.rel} has an <img> with no alt text: screen readers cannot say what the picture is.`, 'Add alt="a short description", or alt="" for a picture that is only decoration.');
     if (/<(div|span)\b[^>]*\bonClick\s*=/.test(code) && !/\brole\s*=\s*["']button["']/.test(code)) add('warn', 'baseline-clickable-div', `${f.rel} makes a <div> or <span> clickable: it cannot be reached with the keyboard.`, 'Use a <button> (or a <Link> for another page) instead.');
   }
+  // the account helper (kit 2.20.0+): the audience flag must agree in the page and the backend, and a visitor's records should go through save_for
+  if (hasBackend) {
+    const backendCode = walk(backendDir, new Set(['__pycache__', '.git']))
+      .filter((f) => /\.(py|mjs|js)$/.test(f.rel) && !/(^|\/)class_[a-z]+\.(py|mjs)$/.test(f.rel))
+      .map((f) => ({ rel: f.rel, code: stripComments(readText(f) ?? '') }));
+    const wanted = Boolean(site?.audience?.under18);
+    const found = backendCode.map((f) => f.code.match(/class_?[aA]ccount\.configure\(\s*(?:under_18\s*=\s*(True|False)|\{\s*under18\s*:\s*(true|false))/)).find(Boolean);
+    if (found && (found[1] ?? found[2]).toLowerCase() === 'true' !== wanted) {
+      add('warn', 'baseline-under18-mismatch', `The backend says under-18 visitors are ${wanted ? 'not ' : ''}allowed but ${FRONTEND}/src/site.json says the opposite ("audience": { "under18" }). The Privacy page and the account pages would promise the wrong thing.`, 'Make both say the same: class_account.configure(under_18=...) in the backend and audience.under18 in site.json.');
+    }
+    if (backendCode.some((f) => f.code.split('\n').some((line) => /\b(storage|classStorage)\.put\(/.test(line) && /\buser\b/.test(line))) && !backendCode.some((f) => /\b(save_for|saveFor)\b/.test(f.code))) {
+      add('warn', 'baseline-save-for', 'The backend saves a signed-in visitor\'s data with storage.put (a line that names the user) but never with class_account.save_for, so "Download my data" and "Delete my account" would miss it.', 'Save a visitor\'s own records with class_account.save_for(user, collection, id, value) (saveFor in Node); see AGENTS.md, "The app baseline".');
+    }
+  }
   if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
 }
 

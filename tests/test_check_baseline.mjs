@@ -41,7 +41,7 @@ try {
   // the shell removed: a core error
   const noShell = join(work, 'no-shell');
   buildKit(noShell);
-  edit(noShell, 'frontend/src/App.tsx', (t) => t.replace(/<AppShell[\s\S]*<\/AppShell>/, '<main />').replace("import { AppShell, Routes, type Route } from './platform'", ''));
+  edit(noShell, 'frontend/src/App.tsx', (t) => t.replace(/<AppShell[\s\S]*<\/AppShell>/, '<main />').replace("import { AccountLink, AppShell, Routes, accountRoutes, type Route } from './platform'", ''));
   results = check(noShell);
   assert.equal(find(results, 'baseline-shell')?.level, 'error');
   assert.match(find(results, 'baseline-shell').fix, /AppShell/);
@@ -50,7 +50,7 @@ try {
   // no not-found page: a core error
   const noRoutes = join(work, 'no-routes');
   buildKit(noRoutes);
-  edit(noRoutes, 'frontend/src/App.tsx', (t) => t.replace(/<Routes [^>]*\/>/, '<Home />').replace('import { AppShell, Routes, type Route }', 'import { AppShell, type Route }'));
+  edit(noRoutes, 'frontend/src/App.tsx', (t) => t.replace(/<Routes [^>]*\/>/, '<Home />').replace('AppShell, Routes, accountRoutes', 'AppShell, accountRoutes'));
   results = check(noRoutes);
   assert.equal(find(results, 'baseline-404')?.level, 'error');
   assert.ok(!find(results, 'baseline-shell'));
@@ -95,6 +95,22 @@ try {
   assert.equal(find(results, 'baseline-site-json')?.level, 'warn');
   assert.ok(!results.some((x) => x.id.startsWith('baseline-') && x.level === 'error'));
   say('a site.json that is not valid JSON only warns');
+
+  // the account helper: the under-18 flag must agree, and a visitor's records should go through save_for
+  assert.ok(!find(check(fresh), 'baseline-under18-mismatch') && !find(check(fresh), 'baseline-save-for'), 'a fresh kit has neither warning');
+  const kids = join(work, 'kids');
+  buildKit(kids);
+  edit(kids, 'backend/app.py', (t) => t.replace('class_account.configure(under_18=False)', 'class_account.configure(under_18=True)'));
+  assert.equal(find(check(kids), 'baseline-under18-mismatch')?.level, 'warn');
+  edit(kids, 'frontend/src/site.json', (t) => t.replace(/"audience":\s*\{[^}]*\}/, '"audience": { "under18": true }'));
+  assert.ok(!find(check(kids), 'baseline-under18-mismatch'), 'saying the same thing in both places is fine');
+  const loose = join(work, 'loose');
+  buildKit(loose);
+  edit(loose, 'backend/app.py', (t) => t + '\n\ndef keep(event):\n    user = class_auth.require_user(event)\n    storage.put("notes", user["id"], {"a": 1})\n');
+  assert.equal(find(check(loose), 'baseline-save-for')?.level, 'warn');
+  edit(loose, 'backend/app.py', (t) => t + '\n# class_account.save_for(user, "notes", "n1", {})\n_ = class_account.save_for\n');
+  assert.ok(!find(check(loose), 'baseline-save-for'));
+  say('the under-18 flag must match in the page and the backend, and records for signed-in visitors should use save_for (warnings only)');
 
   // an older app (no appBaseline marker) is not checked
   const old = join(work, 'old');

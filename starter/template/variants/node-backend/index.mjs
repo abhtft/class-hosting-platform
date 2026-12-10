@@ -14,9 +14,12 @@
 // Run it on your computer with `npm run dev` (or `npm run dev -- --backend-only`).
 import { AiError, ask } from './class_ai.mjs'; // the platform's helper for the class AI: two lines are all you need
 import * as storage from './class_storage.mjs'; // the platform's helper for saving data (needs the teacher to switch class storage on)
+import * as classAccount from './class_account.mjs'; // profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
 import * as classAuth from './class_auth.mjs'; // the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import * as feedback from './feedback.mjs'; // the app's feedback button route (POST /app-feedback)
 import * as study from './study.mjs'; // EXAMPLE routes for the AI patterns (answer from books, feedback, an agent): read them, copy what you need, delete what you do not (see PATTERNS.md)
+
+classAccount.configure({ under18: false }); // set true when people under 18 may use the app (then keep audience.under18 in src/site.json the same)
 
 const json = (statusCode, data) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
@@ -50,6 +53,8 @@ export const handler = async (event) => {
 
   const answer = await classAuth.handle(event); // the sign-in routes: /auth/login, /auth/callback, /auth/logout, /auth/me
   if (answer) return answer;
+  const account = await classAccount.handle(event); // the account routes: /account/profile, /account/settings, /account/export, /account/delete, /account/signout-all
+  if (account) return account;
 
   if (method === 'GET' && path === '/private') { // EXAMPLE of a route only a signed-in visitor may use
     const user = classAuth.currentUser(event); // who is signed in; never trust a user id sent by the page
