@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Logo checks read SVGs as written (kit 2.19.1).** `npm run icons -- --lint`, `npm run check` and the portal's logo ideas no longer remove comments before they look for scripts, handlers and outside links, so a script hidden next to a comment (for example after `<!-->`, which a browser reads as a complete comment) is refused. A comment that mentions `<script>` is now refused too. Found by CodeQL on #12. Nothing to do beyond the usual update and portal publish.
+
 **Playground: one click from an approved project to a ready GitHub repo (an add-on, off by default).** A Google-signed-in student connects GitHub once and presses **Make my playground** on a project you switched it on for: the platform makes a private repo in your class GitHub organisation, named after the site, with your current kit, and invites the people on the project (write access). They open it in Claude Code on the web, a Codespace or github.dev, and every merge into `main` publishes the site. The repo deploys with GitHub's own OIDC token traded for a 30-minute deploy token: **no token is stored in GitHub**. You archive, hand over or delete a repo from the project's drawer; revoking a project archives its repo. Guide: `docs/PLAYGROUND.md`.
 
 - **What you must do:** nothing unless you want it. To use it: update the platform (`plan`, review, `apply`: one new parameter `GitHubParameterName` and one more resource in the portal function's existing `ssm:GetParameter` statement, no new function or table), make a GitHub App for your org and store it with `node admin.mjs github-setup <org> <app-id> <client-id> <key.pem>` (steps in the guide), then switch the Playground on per project.

@@ -101,15 +101,26 @@ export async function renderPng(svg, width) {
 // ---------- the rules a logo drawing must follow (LOGO.md, "The drawing") ----------
 export const MAX_SVG_BYTES = 150 * 1024;
 export const GOOD_SVG_BYTES = 50 * 1024;
+/** The text after any comments at its start (a plain loop: a regex for this can backtrack for a very long time). */
+function skipLeadingComments(text) {
+  let rest = text.trimStart();
+  while (rest.startsWith('<!--')) {
+    const end = rest.indexOf('-->', 4);
+    if (end < 0) return rest;
+    rest = rest.slice(end + 3).trimStart();
+  }
+  return rest;
+}
 /** Problems in one SVG drawing: errors (refused) and warnings (probably a mistake). */
 export function lintSvg(text) {
   const errors = [];
   const warnings = [];
-  const body = text.replace(/<!--[\s\S]*?-->/g, '');
+  // Every rule reads the file as written: comments are not removed first, so nothing hidden around or inside a comment can slip past a rule.
+  const body = text;
   const kb = Math.round(Buffer.byteLength(text) / 1024);
   if (Buffer.byteLength(text) > MAX_SVG_BYTES) errors.push(`it is ${kb} KB; a logo stays under ${GOOD_SVG_BYTES / 1024} KB and may never pass ${MAX_SVG_BYTES / 1024} KB (simplify the paths, round numbers to 1 decimal)`);
   else if (Buffer.byteLength(text) > GOOD_SVG_BYTES) warnings.push(`it is ${kb} KB; a logo is usually under ${GOOD_SVG_BYTES / 1024} KB (too much detail for small icons?)`);
-  if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(body)) errors.push('it must start with <svg ...> (no DOCTYPE, nothing before it)');
+  if (!/^<svg[\s>]/.test(skipLeadingComments(body.replace(/^\s*<\?xml[^>]*>/, '')))) errors.push('it must start with <svg ...> (no DOCTYPE, nothing before it)');
   const view = body.match(/<svg[^>]*\sviewBox\s*=\s*["']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/);
   if (!view) errors.push('the <svg> has no viewBox; use viewBox="0 0 512 512"');
   else if (Math.abs(Number(view[3]) - Number(view[4])) > 0.01) errors.push(`the viewBox is ${view[3]} x ${view[4]}; an icon must be square (viewBox="0 0 512 512")`);
@@ -209,7 +220,7 @@ export function patchHtml(html, { name, shortName, primary }) {
     ['/apple-touch-icon.png', '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />'],
   ];
   for (const [href, tag] of wanted) {
-    if (new RegExp(`<link[^>]+href=["']${href.replace(/[.]/g, '\\.')}["']`, 'i').test(out)) continue;
+    if (new RegExp(`<link[^>]+href=["']${href.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}["']`, 'i').test(out)) continue;
     const icons = [...out.matchAll(/^([ \t]*)<link[^>]+rel=["'](?:shortcut )?icon["'][^>]*>[ \t]*(?=\r?$)/gim)];
     const anchor = icons.at(-1) ?? out.match(/^([ \t]*)<link[^>]+rel=["']manifest["'][^>]*>[ \t]*(?=\r?$)/im);
     if (anchor && icons.length) out = `${out.slice(0, anchor.index + anchor[0].length)}\n${anchor[1]}${tag}${out.slice(anchor.index + anchor[0].length)}`;

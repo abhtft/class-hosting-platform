@@ -91,6 +91,8 @@ for svg, words in [
     (GOOD.replace("<path", '<image href="https://example.com/x.png"/><path'), "not allowed"),
     (GOOD.replace('fill="#15803d"', 'fill="url(https://example.com/a)"'), "not allowed"),
     ("<svg><!ENTITY x \"y\"></svg>", "not allowed"),
+    (GOOD.replace("<path", "<!--><script>alert(1)</script><!-- --><path"), "not allowed"),  # HTML reads <!--> as a whole comment
+
     ("a picture of a leaf", "did not answer with a drawing"),
     (GOOD.replace("</svg>", "<path d='" + "M1 1 " * 90000 + "'/></svg>"), "too detailed"),
 ]:

@@ -200,7 +200,7 @@ if (hasFrontend) {
 if (hasFrontend) {
   const svgs = walk(frontendDir).filter((f) => f.rel.toLowerCase().endsWith('.svg'));
   for (const file of svgs) {
-    const text = (readText(file) ?? '').replace(/<!--[\s\S]*?-->/g, '');
+    const text = readText(file) ?? '';  // as written: removing comments first could let a split tag slip past
     if (/<script|<foreignObject/i.test(text) || /\son[a-z]+\s*=/i.test(text) || /javascript:/i.test(text)) {
       add('error', 'svg-unsafe', `${file.rel} contains a script, an event handler (onclick=, onload=) or <foreignObject>.`, 'An SVG on your site runs its scripts when someone opens it, on your address. Remove them: a logo or picture needs only shapes (LOGO.md, "The drawing").');
     }
