@@ -322,6 +322,19 @@ if (config.appBaseline === true && hasFrontend) {
       add('warn', 'baseline-save-for', 'The backend saves a signed-in visitor\'s data with storage.put (a line that names the user) but never with class_account.save_for, so "Download my data" and "Delete my account" would miss it.', 'Save a visitor\'s own records with class_account.save_for(user, collection, id, value) (saveFor in Node); see AGENTS.md, "The app baseline".');
     }
   }
+  // speed: big pictures and a big built bundle make an app slow on a phone (warnings only)
+  {
+    const BIG_IMAGE = 500 * 1024;
+    const bigImages = walk(frontendDir, new Set(['node_modules', 'dist', '.git']))
+      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel))
+      .filter((f) => f.size > BIG_IMAGE);
+    if (bigImages.length) add('warn', 'baseline-big-image', `${bigImages.map((f) => f.rel).slice(0, 3).join(', ')} ${bigImages.length > 1 ? 'are' : 'is'} over 500 KB: pages with big pictures load slowly on a phone.`, 'Make the picture smaller (about 1600 pixels wide is plenty) or save it as .webp or .jpg, then run npm run check again.');
+    const assets = join(frontendDir, 'dist', 'assets');
+    if (existsSync(assets)) {
+      const jsBytes = readdirSync(assets).filter((n) => /\.js$/.test(n)).reduce((sum, n) => sum + statSync(join(assets, n)).size, 0);
+      if (jsBytes > 800 * 1024) add('warn', 'baseline-big-bundle', `The built JavaScript is ${(jsBytes / 1048576).toFixed(1)} MB: the first page will load slowly on a phone.`, 'Load big parts only when needed (React.lazy for a page or a chart) and remove packages you do not use.');
+    }
+  }
   if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
 }
 
@@ -397,11 +410,20 @@ else if (!existsSync(join(root, 'portal-deploy.mjs'))) add('warn', 'deploy-tool-
 else add('ok', 'workflow-ok', 'The deploy workflow is in place (add the PORTAL_TOKEN secret on GitHub once).');
 if (Number(process.versions.node.split('.')[0]) < 22) add('warn', 'node-version', `You are running Node ${process.versions.node}; the platform uses Node 22.`, 'Install Node 22 (npm run doctor).');
 
+// ---------- baseline score: how many of the nine baseline items are in place (shown in the report) ----------
+let baselineScore = null;
+if (config.appBaseline === true && hasFrontend) {
+  const failing = new Set(results.filter((r) => r.level !== 'ok').map((r) => r.id));
+  const items = [['baseline-shell'], ['baseline-404'], ['baseline-meta'], ['baseline-lang'], ['baseline-privacy'], ['baseline-site-name', 'baseline-site-json'], ['baseline-share-image'], ['baseline-img-alt', 'baseline-clickable-div'], ['baseline-big-image', 'baseline-big-bundle']];
+  baselineScore = { points: items.filter((ids) => !ids.some((id) => failing.has(id))).length, of: items.length };
+  add('ok', 'baseline-score', `App baseline score: ${baselineScore.points} of ${baselineScore.of}.`);
+}
+
 // ---------- report ----------
 const errors = results.filter((r) => r.level === 'error');
 const warnings = results.filter((r) => r.level === 'warn');
 if (asJson) {
-  console.log(JSON.stringify({ ok: errors.length === 0, errors: errors.length, warnings: warnings.length, results }, null, 2));
+  console.log(JSON.stringify({ ok: errors.length === 0, errors: errors.length, warnings: warnings.length, ...(baselineScore ? { baselineScore } : {}), results }, null, 2));
 } else {
   console.log('Platform check');
   for (const r of results) {

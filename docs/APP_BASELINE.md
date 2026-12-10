@@ -89,8 +89,19 @@ For an app with `"appBaseline": true` in `platform.json` (new apps have it; the 
 | `baseline-share-image` | warning | no `public/og-image.png` (run `npm run icons`) |
 | `baseline-img-alt` | warning | an `<img>` without `alt` |
 | `baseline-clickable-div` | warning | a `<div>` or `<span>` with `onClick` (use a `<button>` or `<Link>`) |
+| `baseline-under18-mismatch` | warning | `configure(under_18=...)` in the backend and `audience.under18` in `site.json` disagree |
+| `baseline-save-for` | warning | a line names the user next to `storage.put` and nothing uses `save_for` |
+| `baseline-big-image` | warning | a picture in `frontend/` over 500 KB (the share and icon pictures are not counted) |
+| `baseline-big-bundle` | warning | after a build, the JavaScript in `frontend/dist/assets` is over 800 KB |
+| `baseline-score` | info | "App baseline score: N of 9": the core five, the app name, the share picture, alt text and keyboard-friendly buttons, and speed, each counted once |
 
 The owner chose "block a short core list, warn for the rest" (D1): the shell, the not-found page, the title and description, the language and the privacy page are the core five.
+
+### What is deliberately not built (phase E)
+
+- **Visit counts** (from CloudFront logs) need a new log bucket and a daily counting job: an AWS change plus a privacy decision. Not built; the owner decides when (plan section 9). Until then the Usage tab shows AI and storage use only.
+- **Automatic front-end error reports** would send something from a visitor's browser without them pressing anything, which the Privacy page text does not promise. The crash screen already has "Report this problem" (the visitor chooses), and `npm run check` and the browser console cover the student's own testing. Not built.
+- **The baseline score on the teacher's project card** needs the deploy tool to run `check` and upload the number: a portal API change. For now the score is printed by `npm run check` (and is in its `--json` output as `baselineScore`).
 
 ## An app made before kit 2.20.0
 

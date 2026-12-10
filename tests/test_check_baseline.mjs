@@ -2,7 +2,7 @@
 // broken site.json only warn; an app that never asked for the baseline (no appBaseline in platform.json) is not checked at all, so no older app breaks.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -111,6 +111,22 @@ try {
   edit(loose, 'backend/app.py', (t) => t + '\n# class_account.save_for(user, "notes", "n1", {})\n_ = class_account.save_for\n');
   assert.ok(!find(check(loose), 'baseline-save-for'));
   say('the under-18 flag must match in the page and the backend, and records for signed-in visitors should use save_for (warnings only)');
+
+  // speed warnings and the score
+  const heavy = join(work, 'heavy');
+  buildKit(heavy);
+  assert.deepEqual(JSON.parse(spawnSync(process.execPath, [join('tools', 'check.mjs'), '--json'], { cwd: heavy, encoding: 'utf8' }).stdout).baselineScore, { points: 7, of: 9 }, 'a fresh kit: the starter name and the missing share picture are the two open items');
+  mkdirSync(join(heavy, 'frontend', 'public'), { recursive: true });
+  writeFileSync(join(heavy, 'frontend', 'public', 'photo.jpg'), Buffer.alloc(600 * 1024));
+  mkdirSync(join(heavy, 'frontend', 'dist', 'assets'), { recursive: true });
+  writeFileSync(join(heavy, 'frontend', 'dist', 'assets', 'index-abc.js'), Buffer.alloc(900 * 1024));
+  results = check(heavy);
+  assert.equal(find(results, 'baseline-big-image')?.level, 'warn');
+  assert.match(find(results, 'baseline-big-image').text, /photo\.jpg/);
+  assert.equal(find(results, 'baseline-big-bundle')?.level, 'warn');
+  assert.ok(!results.some((x) => x.level === 'error' && x.id.startsWith('baseline-')), 'speed only warns');
+  assert.equal(JSON.parse(spawnSync(process.execPath, [join('tools', 'check.mjs'), '--json'], { cwd: heavy, encoding: 'utf8' }).stdout).baselineScore.points, 6);
+  say('a picture over 500 KB or a bundle over 800 KB warns, and the baseline score counts what is in place');
 
   // an older app (no appBaseline marker) is not checked
   const old = join(work, 'old');
