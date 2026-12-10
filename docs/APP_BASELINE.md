@@ -19,15 +19,23 @@ Every app made from the kit starts with a **shell**: the frame around its pages.
 | Theme | `light`, `dark`, or match the device; kept in the browser, applied before the first paint |
 | Page titles | `usePageMeta()`; `<Routes>` sets "Page · App name" and the description for each page |
 
+## What an app gets (phase B, the standard pages and basics)
+
+- **About, Privacy, Terms, Contact** (`src/LegalPages.tsx`, the student's own file) written from `site.json`: `owner`, `institute`, `dataKept` (what the app keeps about visitors), `contactEmail`, `audience.under18`. A page for people under 18 adds a plain paragraph and the advice to ask a parent or guardian. They are plain explanations, not legal advice; the teacher or institute remains responsible.
+- **Footer links** to Help, About, Privacy, Terms and Contact, shown only for the pages the app really has.
+- **Page title, description and link preview:** `index.html` has a description and Open Graph tags (the share picture is `og-image.png`, made by `npm run icons`); each page changes the title and the description for the browser tab and for search engines that run scripts. Link previews read the static tags in `index.html` (WhatsApp does not run scripts), so write the real name and description there too. (Phase C makes the share address absolute at publish.)
+- **Interview:** the AI asks who made it, the contact e-mail and whether people under 18 could use it, and writes a "Baseline" block into `SPEC.md`.
+
 ## Where things live
 
 ```
 frontend/src/platform/   platform files (managed: a kit update keeps them current; do not edit)
 frontend/src/site.json   the app's own details: name, description, language, contact e-mail, audience, header, nav, footer
 frontend/src/App.tsx     the app's pages and routes
+frontend/src/LegalPages.tsx  About, Privacy, Terms, Contact (the student's own, from site.json)
 ```
 
-`site.json` fields: `name`, `tagline`, `description`, `language`, `contactEmail`, `audience.under18`, `header` (`"default"` or `"none"`), `nav` (list of `{label, path}`), `footer` (extra `{label, path}` links).
+`site.json` fields: `name`, `tagline`, `description`, `language`, `owner`, `institute`, `dataKept`, `contactEmail`, `audience.under18`, `header` (`"default"` or `"none"`), `nav` (list of `{label, path}`), `footer` (extra `{label, path}` links).
 
 Add a page: add a route in `App.tsx` (`{ path: '/about', title: 'About', element: <About /> }`) and, if it belongs in the header, a link in `site.json`. A path ending `/*` matches everything below it. Change the look with the CSS variables `--app-accent`, `--app-radius`, `--app-border`, `--app-danger` in your own `styles.css`.
 
@@ -40,14 +48,20 @@ For an app with `"appBaseline": true` in `platform.json` (new apps have it; the 
 | `baseline-shell` | **error** (blocks the deploy) | `App.tsx` does not use `<AppShell>`, or `src/platform/` is missing |
 | `baseline-404` | **error** | no `<Routes>` and no `<NotFound>`: an unknown address would show a wrong page |
 | `baseline-site-json` | warning | `site.json` is missing or is not valid JSON |
+| `baseline-meta` | **error** | no `<title>` in `index.html`, or an empty `description` in `site.json` |
+| `baseline-lang` | **error** | `<html>` has no `lang` |
+| `baseline-privacy` | **error** | no `/privacy` page (`...legalRoutes(site)` or your own route) |
 | `baseline-site-name` | warning | `site.json` still has the starter's name "My class project" |
+| `baseline-share-image` | warning | no `public/og-image.png` (run `npm run icons`) |
+| `baseline-img-alt` | warning | an `<img>` without `alt` |
+| `baseline-clickable-div` | warning | a `<div>` or `<span>` with `onClick` (use a `<button>` or `<Link>`) |
 
-The owner chose "block a short core list, warn for the rest" (D1). More core items arrive with the later phases.
+The owner chose "block a short core list, warn for the rest" (D1): the shell, the not-found page, the title and description, the language and the privacy page are the core five.
 
 ## An app made before kit 2.20.0
 
 1. `npm run platform -- update --apply` (brings `src/platform/`).
-2. `npm run addons -- add app-baseline` (or the AI editor's `add_addon`). It adds `src/site.json`, sets `appBaseline`, and wraps the old page in `<AppShell>` as the home route.
+2. `npm run addons -- add app-baseline` (or the AI editor's `add_addon`). It adds `src/site.json` and `src/LegalPages.tsx`, sets `appBaseline`, and wraps the old page in `<AppShell>` as the home route, with the four standard pages beside it.
 3. Change the old page's outer `<main>` to a `<div>` (the shell has the one `<main>`), move the old Help toggle into a `/help` route, split other screens into routes, then `npm run check`.
 4. `npm run addons -- remove app-baseline` takes the edits out (lines you changed are kept); the kit's own shell files stay.
 

@@ -4,7 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
  * A very small router for a static site: it uses the browser's History API, so every page has its own address and the Back button works.
  * The platform serves your index.html for any address without a file ending (so a reload on /help still works).
  */
-type RouterState = { path: string; navigate: (to: string, options?: { replace?: boolean }) => void }
+type RouterState = {
+  path: string
+  navigate: (to: string, options?: { replace?: boolean }) => void
+  /** The paths of the pages the app has (<Routes> reports them), so the footer only links to pages that exist. */
+  known: string[]
+  setKnown: (paths: string[]) => void
+}
 const RouterContext = createContext<RouterState | null>(null)
 
 /** "/help/" and "/help" are the same page; the query and the hash are not part of the path. */
@@ -16,6 +22,8 @@ export function cleanPath(path: string): string {
 
 export function Router({ children }: { children: ReactNode }) {
   const [path, setPath] = useState(() => cleanPath(window.location.pathname))
+  const [known, setKnownState] = useState<string[]>([])
+  const setKnown = useCallback((paths: string[]) => setKnownState((now) => (now.join('|') === paths.join('|') ? now : paths)), [])
 
   useEffect(() => {
     const onPop = () => setPath(cleanPath(window.location.pathname))
@@ -32,7 +40,7 @@ export function Router({ children }: { children: ReactNode }) {
     window.setTimeout(() => document.getElementById('main')?.focus({ preventScroll: true }), 0)
   }, [])
 
-  const value = useMemo(() => ({ path, navigate }), [path, navigate])
+  const value = useMemo(() => ({ path, navigate, known, setKnown }), [path, navigate, known, setKnown])
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>
 }
 
@@ -58,7 +66,7 @@ export function Link({ to, onClick, children, ...rest }: LinkProps) {
 }
 
 export type Route = {
-  /** "/", "/about", or "/post/*" to match everything below /post. */
+  /** "/", "/about", or a path ending in a slash and a star (for example the word post as a section) to match everything below it. */
   path: string
   /** The page title (the app's name is added). */
   title?: string

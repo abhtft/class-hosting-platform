@@ -4,6 +4,7 @@ import AgentPanel from './AgentPanel'
 import AuthBar from './AuthBar'
 import FeedbackButton from './FeedbackButton'
 import HelpPage from './HelpPage'
+import { legalRoutes } from './LegalPages'
 import StudyPanel from './StudyPanel'
 import { AppShell, Routes, type Route } from './platform'
 import site from './site.json'
@@ -74,10 +75,11 @@ function Home() {
   )
 }
 
-// One entry per page. A path like '/post/*' matches everything below /post. Anything else shows the "page not found" page.
+// One entry per page (see docs/APP_BASELINE.md for paths that match a whole section). Any other address shows the "page not found" page.
 const routes: Route[] = [
   { path: '/', title: 'Home', element: <Home /> },
   { path: '/help', title: 'Help', element: <HelpPage /> },
+  ...legalRoutes(site), // About, Privacy, Terms, Contact: filled in from site.json
 ]
 
 export default function App() {

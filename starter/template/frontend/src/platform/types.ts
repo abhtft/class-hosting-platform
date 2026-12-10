@@ -10,6 +10,12 @@ export type SiteConfig = {
   description?: string
   /** The page language, for example "en" or "hi". */
   language?: string
+  /** Who runs the app, in plain words (for example "the Robot Club, class 9B"). Used on the About, Privacy and Terms pages. */
+  owner?: string
+  /** The school or institute the app is made at (optional). */
+  institute?: string
+  /** What the app keeps about its visitors, one short sentence each (for example "Your name and e-mail, if you sign in with Google"). Empty means nothing personal. */
+  dataKept?: string[]
   /** Where people can reach the owner (an e-mail address). Shown on the Contact page and in the footer. */
   contactEmail?: string
   /** Who may use the app. Set `under18` to true when people under 18 may use it: the shell then keeps what it stores to the least. */

@@ -286,7 +286,29 @@ if (config.appBaseline === true && hasFrontend) {
     baselineOk = false;
     add('warn', 'baseline-site-name', `${FRONTEND}/src/site.json still has the starter's app name.`, 'Set "name" (and "description") to your app\'s own words.');
   }
-  if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page and site.json are in place.');
+  // the other core items: a description and title, the page language, a privacy page
+  const indexHtml = (() => { try { return readFileSync(join(frontendDir, 'index.html'), 'utf8'); } catch { return ''; } })();
+  const titleText = (indexHtml.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim();
+  if (!titleText || (site && typeof site === 'object' && (typeof site.description !== 'string' || !site.description.trim()))) {
+    baselineOk = false;
+    add('error', 'baseline-meta', `The app needs a page title (${FRONTEND}/index.html) and a one-sentence "description" in ${FRONTEND}/src/site.json: search results and link previews show them.`, 'Fill in "description" in site.json and keep a <title> in index.html (npm run icons sets the title from the logo brief).');
+  }
+  if (!/<html\b[^>]*\blang\s*=\s*["'][A-Za-z-]{2,}["']/i.test(indexHtml)) {
+    baselineOk = false;
+    add('error', 'baseline-lang', `${FRONTEND}/index.html has no language on <html> (for example <html lang="en">): screen readers and translation need it.`, 'Add lang="en" (or "hi") to the <html> tag, and the same code in site.json "language".');
+  }
+  if (!ownFiles.some((f) => !/(^|\/)LegalPages\.tsx$/.test(f.rel) && /legalRoutes\s*\(|path:\s*['"]\/privacy['"]/.test(stripComments(readText(f) ?? '')))) {
+    baselineOk = false;
+    add('error', 'baseline-privacy', 'The app has no Privacy page (a /privacy route), so visitors cannot see what it keeps or who to ask.', 'Add  ...legalRoutes(site)  to the routes in App.tsx (src/LegalPages.tsx writes About, Privacy, Terms and Contact from site.json), or write your own /privacy route.');
+  }
+  // warnings: the rest of the accessibility and sharing basics
+  if (!existsSync(join(frontendDir, 'public', 'og-image.png'))) add('warn', 'baseline-share-image', 'There is no share picture (public/og-image.png), so a link to the app shows no image in WhatsApp or social media.', 'Make the logo (LOGO.md) and run  npm run icons : it writes og-image.png.');
+  for (const f of ownFiles) {
+    const code = stripComments(readText(f) ?? '');
+    if (/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(code)) add('warn', 'baseline-img-alt', `${f.rel} has an <img> with no alt text: screen readers cannot say what the picture is.`, 'Add alt="a short description", or alt="" for a picture that is only decoration.');
+    if (/<(div|span)\b[^>]*\bonClick\s*=/.test(code) && !/\brole\s*=\s*["']button["']/.test(code)) add('warn', 'baseline-clickable-div', `${f.rel} makes a <div> or <span> clickable: it cannot be reached with the keyboard.`, 'Use a <button> (or a <Link> for another page) instead.');
+  }
+  if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
 }
 
 // ---------- sign-in: use the platform's, never your own ----------

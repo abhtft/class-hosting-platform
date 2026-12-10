@@ -758,19 +758,25 @@
     {
       "id": "app-baseline",
       "kind": "app",
-      "title": "App baseline: shell, pages, 404, theme",
+      "title": "App baseline: shell, pages, legal, 404, theme",
       "description": "The standard frame for an older app: header and footer, page routes, a not-found page, a crash screen, messages and a light/dark switch.",
       "license": "MIT",
       "source": "written for this platform (docs/future/APP_BASELINE_PLAN.md, docs/APP_BASELINE.md)",
       "marker": "appBaseline",
-      "howto": "Adds the app baseline to an app made before kit 2.20.0: the shell every app now starts with (a header with links, a footer, page routes, a 'page not found' page, a crash screen, messages and a light/dark switch). The shell's code is the platform folder frontend/src/platform/, which arrives with the kit: run npm run platform -- update --apply first. This add-on adds frontend/src/site.json (the app's name, description, contact and links: fill it in) and wraps the page in App.tsx with <AppShell site={site}> and <Routes>, so the whole old page becomes the home page. After adding it: (1) change the outer <main> of your old page to a <div>, because the shell already has the one <main>; (2) move the old Help toggle into a route (path /help showing <HelpPage />) and list it in site.json nav; (3) split other screens into more routes; (4) run npm run check and npm run dev and click every link and an address that does not exist. Keep HelpPage and FeedbackButton reachable.",
+      "howto": "Adds the app baseline to an app made before kit 2.20.0: the shell every app now starts with (a header with links, a footer, page routes, a 'page not found' page, a crash screen, messages and a light/dark switch). The shell's code is the platform folder frontend/src/platform/, which arrives with the kit: run npm run platform -- update --apply first. This add-on adds frontend/src/site.json (the app's name, description, owner, contact and what the app keeps: fill it in), frontend/src/LegalPages.tsx (the About, Privacy, Terms and Contact pages, written from site.json: make every sentence true for the app) and wraps the page in App.tsx with <AppShell site={site}> and <Routes>, so the whole old page becomes the home page. After adding it: (1) change the outer <main> of your old page to a <div>, because the shell already has the one <main>; (2) move the old Help toggle into a route (path /help showing <HelpPage />) and list it in site.json nav; (3) split other screens into more routes; (4) run npm run check and npm run dev and click every link and an address that does not exist. Keep HelpPage and FeedbackButton reachable.",
       "after": "Fill in frontend/src/site.json, change the old page's outer <main> to a <div>, then run npm run check and npm run dev.",
       "files": [
         {
           "from": "files/baseline/site.json",
           "to": "frontend/src/site.json",
-          "sha256": "0be4ebd98d87c98599da31268e2fa293353f2fd9b0ce46a1efaf68c1f8444359",
-          "bytes": 308
+          "sha256": "4605e3605ba1a34f832137be504c3fd02bab2f2190208415a0799df6f6bcbf60",
+          "bytes": 360
+        },
+        {
+          "from": "files/baseline/LegalPages.tsx",
+          "to": "frontend/src/LegalPages.tsx",
+          "sha256": "beedf70270dc5eb307816560b0420782f588d5a427bd00daf89d7a5eb6c9d88c",
+          "bytes": 4925
         }
       ],
       "edits": [
@@ -781,7 +787,8 @@
           "where": "after",
           "lines": [
             "import site from './site.json'",
-            "import { AppShell, Routes } from './platform'"
+            "import { AppShell, Routes } from './platform'",
+            "import { legalRoutes } from './LegalPages'"
           ]
         },
         {
@@ -800,7 +807,7 @@
           "find": "^\\s*\\)\\s*$",
           "where": "before",
           "lines": [
-            ") }]} />",
+            ") }, ...legalRoutes(site)]} />",
             "</AppShell>"
           ]
         }
