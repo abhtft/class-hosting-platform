@@ -190,3 +190,9 @@ These were considered and set aside. Reopen only with a reason written down.
 - Student access to the compute worker, or a student job queue on the worker (background jobs already cover long student work).
 - Publishing to npm (a shorter install command). Decide after the pilot; needs a name check, provenance and the author's go-ahead.
 - Visitor sign-in beyond Google (item A7 covers it only on request).
+
+## 21. Beta readiness, ranked
+
+Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked list (Critical, Medium, Low) of what the beta and Google Play publishing still need, with effort and order. It ranks section 1 above together with the work added since 2.18.0; section 1 stays the list of record. Nothing in it is built.
+
+- **Done when:** every Critical item (C1 to C9) is done and the Play prerequisites P1 to P6 are ticked.
