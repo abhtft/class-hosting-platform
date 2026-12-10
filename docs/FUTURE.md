@@ -181,6 +181,16 @@ Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [
 | G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
 | G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
 
+## 18. Lead analytics across student sites
+
+Design: [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md). An add-on, off per project: the platform adds a small lead card (and `data-lead` for existing forms) to a site at publish, stores leads centrally with consent and source, and gives the teacher one **Leads** tab across all sites (inbox, people merged across sites, funnels, sources). **Nothing is built**; D1 to D3 wait for the owner.
+
+| # | Item | Done when |
+|---|---|---|
+| L1 | Capture: table, public API, `lead.js`, injection at publish, spam checks, teacher inbox and export. | A test site's submission shows in the tab; a bot-shaped post is refused; switching off removes the script at the next publish. |
+| L2 | Convergence: people and dedupe, funnels, sources, the student's masked view, daily digest, "delete my details". | One phone on two sites shows as one person; funnel numbers match a scripted run. |
+| L3 | Reach: Google Sheets, Meta Conversions API, webhook, chat-agent labels, Turnstile, kit helper. | Each tested on a test site with the owner's accounts. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.

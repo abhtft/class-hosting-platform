@@ -83,3 +83,11 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 - [ ] A run on another branch (workflow_dispatch on a branch) is refused with "Only the main branch publishes".
 - [ ] **Archive** in the drawer: the next run is refused; **Unarchive**: it works again.
 - [ ] Portal function logs: `playground_` lines present, no `AccessDenied`, no `github_config_unreadable`.
+
+## 8. Lead analytics: plan only (2026-12-10)
+
+**What changed.** A design, no code: [docs/future/LEAD_ANALYTICS_PLAN.md](docs/future/LEAD_ANALYTICS_PLAN.md) (a lead card on switched-on student sites, central leads with consent and source, one **Leads** tab for the teacher), linked from `docs/FUTURE.md` section 18 and `docs/README.md`.
+
+**New in AWS.** Nothing yet. Phase L1 will add `LeadsTable`, `LeadsFunction` and `LeadsApi` (plan section 14); its PR will carry the laptop steps.
+
+**Laptop steps.** `git pull` only. No `plan` or `apply` is needed for this change.
