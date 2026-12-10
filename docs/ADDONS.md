@@ -27,6 +27,7 @@ Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI e
 | `day-picker` | module | An accessible calendar (`react-day-picker` 10.0.2) | MIT |
 | `sign-in` | app | Sign in with Google for an app made before kit 2.9.0: two page files and four short edits in the starter's own files (`app.py` or `index.mjs`, `App.tsx`), see [SIGN_IN.md](SIGN_IN.md) | written for this platform |
 | `installable-app` | app | Install button and home-screen icon: a manifest, the install script and default icons, plus six lines in `index.html` (`frontend/public`, no store) | written for this platform |
+| `app-baseline` | app | Wraps an app made before kit 2.20.0 in the platform's shell (header, footer, routes, not-found page, crash screen, theme switch): `site.json` plus three short edits in `App.tsx`, see [APP_BASELINE.md](APP_BASELINE.md) | written for this platform |
 
 Each module was added to a fresh kit with real npm, built with TypeScript and Vite using exactly the code in its guide, and removed again, before it went in.
 

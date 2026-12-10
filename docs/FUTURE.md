@@ -183,11 +183,11 @@ Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [
 
 ## 19. App baseline: standard features for every student app
 
-Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Plan only**; D1 and D2 decided (block the core five; class storage with fallback), D3 to D7 open, recommended answers in the plan. Phases A to D before beta.
+Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Phase A built** (not released); D1 and D2 decided (block the core five; class storage with fallback), D3 to D7 open, recommended answers in the plan. Phases A to D before beta.
 
 | # | Item | Done when |
 |---|---|---|
-| B-A | App shell in the kit, `app-baseline` add-on for old apps. | A fresh and an upgraded app show the shell; `check` passes; keyboard and axe checks clean. |
+| B-A | **Built:** app shell in the kit (`frontend/src/platform/`, `site.json`), `app-baseline` add-on for old apps, core checks `baseline-shell` and `baseline-404`. | A fresh and an upgraded app show the shell; `check` passes; keyboard and axe checks clean. |
 | B-B | Legal pages, SEO and share tags, accessibility baseline. | Lighthouse accessibility and SEO 90+ on a test site. |
 | B-C | Platform: real 404, robots and sitemap, headers, `/report`. *Needs a laptop apply.* | Unknown paths answer 404; old sites unchanged. |
 | B-D | `class_account`: Profile, Settings, My data, sign out everywhere. | A test visitor's data is fully exported and then fully deleted. |

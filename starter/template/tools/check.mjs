@@ -261,6 +261,34 @@ if (config.helpAndFeedback === true) {
   if (!hfMissing) add('ok', 'help-feedback-ok', 'Help page and feedback button are in place.');
 }
 
+// ---------- app baseline (kit 2.20.0+): the shell every app has. A short core list blocks a deploy; the rest only warns (docs/APP_BASELINE.md) ----------
+if (config.appBaseline === true && hasFrontend) {
+  const srcDir = join(frontendDir, 'src');
+  const srcFiles = walk(srcDir).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel));
+  const ownFiles = srcFiles.filter((f) => !/(^|\/)platform\//.test(f.rel));
+  const uses = (name) => ownFiles.some((f) => new RegExp(`\\b${name}\\b`).test(stripComments(readText(f) ?? '')));
+  let baselineOk = true;
+  const SHELL_FIX = 'Keep the app inside <AppShell> (from ./platform) in App.tsx, as the starter has it. Run  npm run platform -- update --apply  to restore src/platform/, or  npm run addons -- add app-baseline  for an older app.';
+  if (!existsSync(join(srcDir, 'platform', 'AppShell.tsx')) || !uses('AppShell')) {
+    baselineOk = false;
+    add('error', 'baseline-shell', `${FRONTEND}/src/ does not use the platform's <AppShell> (header, footer, page routes, crash screen).`, SHELL_FIX);
+  }
+  if (!uses('Routes') && !uses('NotFound')) {
+    baselineOk = false;
+    add('error', 'baseline-404', 'The app has no "page not found" page: an address that does not exist would show a blank or wrong page.', 'Render your pages with <Routes routes={...} /> (it shows the not-found page by itself), or render <NotFound /> for an unknown address.');
+  }
+  let site = null;
+  try { site = JSON.parse(readFileSync(join(srcDir, 'site.json'), 'utf8')); } catch { /* reported below */ }
+  if (!site || typeof site !== 'object') {
+    baselineOk = false;
+    add('warn', 'baseline-site-json', `${FRONTEND}/src/site.json is missing or is not valid JSON, so the shell has no app name or links.`, 'Restore it (npm run addons -- add app-baseline) and fill in the name, description and contact email.');
+  } else if (!site.name || site.name === 'My class project') {
+    baselineOk = false;
+    add('warn', 'baseline-site-name', `${FRONTEND}/src/site.json still has the starter's app name.`, 'Set "name" (and "description") to your app\'s own words.');
+  }
+  if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page and site.json are in place.');
+}
+
 // ---------- sign-in: use the platform's, never your own ----------
 // A login written by hand is the most common way a class project leaks its visitors' accounts. The platform gives every app "Sign in with Google"
 // (class_auth, AGENTS.md "Sign-in"), so these are warnings that say what to use instead.

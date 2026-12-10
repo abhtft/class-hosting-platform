@@ -1,0 +1,14 @@
+{
+  "name": "My class project",
+  "tagline": "",
+  "description": "A project built in class.",
+  "language": "en",
+  "contactEmail": "",
+  "audience": { "under18": false },
+  "header": "default",
+  "nav": [
+    { "label": "Home", "path": "/" },
+    { "label": "Help", "path": "/help" }
+  ],
+  "footer": []
+}

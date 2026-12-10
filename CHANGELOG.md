@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**App baseline, phase A: the shell every app starts with (kit 2.20.0).** New apps get a header, footer, page routes, a "page not found" page, a crash screen, messages, a confirm dialog and a light/dark switch from the platform's own folder `frontend/src/platform/` (kept current by a kit update), plus a small file of their own details, `frontend/src/site.json`. Design: `docs/future/APP_BASELINE_PLAN.md`; guide: `docs/APP_BASELINE.md`. An add-on, nothing removed: an app that does not have `appBaseline` in `platform.json` is not checked.
+
+- **What you must do:** nothing for the platform (no AWS change). Publish the kit as usual; older apps adopt the shell with `npm run platform -- update --apply` then `npm run addons -- add app-baseline`.
+- **Check:** `npm run check` stops a deploy of a new app that leaves the shell or the not-found page (`baseline-shell`, `baseline-404`, the owner's "block the core, warn the rest" choice) and warns about a missing `site.json` or the starter's name.
+- **Add-on:** `app-baseline` wraps an older app's page in the shell (three short edits in `App.tsx`, `site.json`, the marker). The add-on tool now accepts `needs` for a file in a sub-folder.
+- **Tests:** `tests/test_check_baseline.mjs`, a new section in `tests/test_addons.mjs`.
+
 **Playground: one click from an approved project to a ready GitHub repo (an add-on, off by default).** A Google-signed-in student connects GitHub once and presses **Make my playground** on a project you switched it on for: the platform makes a private repo in your class GitHub organisation, named after the site, with your current kit, and invites the people on the project (write access). They open it in Claude Code on the web, a Codespace or github.dev, and every merge into `main` publishes the site. The repo deploys with GitHub's own OIDC token traded for a 30-minute deploy token: **no token is stored in GitHub**. You archive, hand over or delete a repo from the project's drawer; revoking a project archives its repo. Guide: `docs/PLAYGROUND.md`.
 
 - **What you must do:** nothing unless you want it. To use it: update the platform (`plan`, review, `apply`: one new parameter `GitHubParameterName` and one more resource in the portal function's existing `ssm:GetParameter` statement, no new function or table), make a GitHub App for your org and store it with `node admin.mjs github-setup <org> <app-id> <client-id> <key.pem>` (steps in the guide), then switch the Playground on per project.

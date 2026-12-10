@@ -1,8 +1,9 @@
 {
   "kit": "class-platform-starter",
-  "kitVersion": "2.19.0",
+  "kitVersion": "2.20.0",
   "minKit": "1.0.0",
   "helpAndFeedback": true,
+  "appBaseline": true,
   "portal": "https://deploy.example.edu",
   "frontend": "frontend",
   "backend": "backend",
@@ -29,6 +30,7 @@
     "deploy"
   ],
   "managed": [
+    "frontend/src/platform/",
     "AGENTS.md",
     "GEMINI.md",
     "CLAUDE.md",

@@ -591,5 +591,57 @@ function fakeNpm(root, { extra = {}, topVersion, onlyTop = false, fail = false }
   say('the docs-and-feedback add-on: adds HelpPage, FeedbackButton, /app-feedback, and helpAndFeedback marker; remove restores everything');
 }
 
+// ---------- the app-baseline add-on: wraps an older app's page in the shell (the shell itself arrives with the kit) ----------
+{
+  const ab = catalog.addons.find((e) => e.id === 'app-baseline');
+  assert.equal(ab.kind, 'app');
+  assert.equal(ab.marker, 'appBaseline');
+  for (const f of ab.files) assert.ok(readFileSync(join(repo, 'starter', 'template', f.to)).equals(readFileSync(join(catalogDir, f.from))), `${f.to} is the starter's file`);
+  const OLD_TSX = "import { useState } from 'react'\nimport { api, ApiError } from './api'\n\nexport default function App() {\n  const [x, setX] = useState('')\n  return (\n    <main>\n      <h1>My class project</h1>\n      <p>hello</p>\n    </main>\n  )\n}\n";
+  const root = makeProject('baseline');
+  mkdirSync(join(root, 'frontend', 'src'), { recursive: true });
+  writeFileSync(join(root, 'frontend', 'src', 'App.tsx'), OLD_TSX);
+
+  // without the shell's files (the kit was not updated yet) nothing is written, and it says what to do
+  const refused = addons.add(root, 'app-baseline');
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /Update the kit first/);
+  assert.equal(readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8'), OLD_TSX);
+  assert.ok(!existsSync(join(root, 'frontend', 'src', 'site.json')));
+
+  mkdirSync(join(root, 'frontend', 'src', 'platform'), { recursive: true });
+  writeFileSync(join(root, 'frontend', 'src', 'platform', 'AppShell.tsx'), '// the shell arrives with the kit\n');
+  const added = addons.add(root, 'app-baseline');
+  assert.equal(added.ok, true, added.message);
+  assert.equal(readJson(root, 'platform.json').appBaseline, true);
+  const tsx = readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8');
+  assert.match(tsx, /import site from '\.\/site\.json'\nimport \{ AppShell, Routes \} from '\.\/platform'/);
+  assert.ok(tsx.indexOf('<AppShell site={site}>') < tsx.indexOf('<main>') && tsx.indexOf('</main>') < tsx.indexOf('</AppShell>'), 'the old page is inside the shell');
+  assert.ok(/element: \(\n\s+<main>/.test(tsx) && /<\/main>\n\s+\) \}\]\} \/>\n\s+<\/AppShell>/.test(tsx), 'the old page becomes the home route');
+  assert.equal(JSON.parse(readFileSync(join(root, 'frontend', 'src', 'site.json'), 'utf8')).name, 'My class project');
+  assert.equal(addons.add(root, 'app-baseline').ok, true, 'adding twice changes nothing');
+  assert.equal(readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8'), tsx);
+  assert.equal(addons.verify(root).ok, true, addons.verify(root).lines.join('\n'));
+
+  const removed = addons.remove(root, 'app-baseline');
+  assert.equal(removed.ok, true, removed.message);
+  assert.equal(readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8'), OLD_TSX, 'removal gives back the exact page');
+  assert.ok(!existsSync(join(root, 'frontend', 'src', 'site.json')));
+  assert.equal(readJson(root, 'platform.json').appBaseline, undefined);
+  assert.ok(existsSync(join(root, 'frontend', 'src', 'platform', 'AppShell.tsx')), 'the kit\'s own shell files stay');
+
+  // a page with two returns (the place is not unique) is refused with nothing written
+  const two = makeProject('baseline-two');
+  mkdirSync(join(two, 'frontend', 'src', 'platform'), { recursive: true });
+  writeFileSync(join(two, 'frontend', 'src', 'platform', 'AppShell.tsx'), '// shell\n');
+  const TWO = OLD_TSX.replace('  return (', '  if (x) return (\n    <p>x</p>\n  )\n  return (');
+  writeFileSync(join(two, 'frontend', 'src', 'App.tsx'), TWO);
+  const clash = addons.add(two, 'app-baseline');
+  assert.equal(clash.ok, false);
+  assert.equal(readFileSync(join(two, 'frontend', 'src', 'App.tsx'), 'utf8'), TWO);
+  assert.ok(!existsSync(join(two, 'frontend', 'src', 'site.json')));
+  say('the app-baseline add-on: it needs the kit\'s shell files and says so; it wraps an older page in the shell as the home route, adding twice changes nothing, removal gives back the exact page, and an unclear place is refused with nothing written');
+}
+
 rmSync(work, { recursive: true, force: true });
 console.log('add-ons: all checks passed');

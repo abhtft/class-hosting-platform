@@ -86,7 +86,7 @@ const check = (dir, ...extra) => {
 const pristine = check(kit);
 assert.equal(pristine.status, 0, JSON.stringify(pristine.json.results.filter((r) => r.level !== 'ok'), null, 2));
 // the one expected warning: a fresh kit still has the placeholder icons, and the assistant makes the app's own logo (LOGO.md)
-assert.deepEqual(pristine.json.results.filter((r) => r.level === 'warn').map((r) => r.id), ['logo-default'], JSON.stringify(pristine.json.results.filter((r) => r.level === 'warn')));
+assert.deepEqual(pristine.json.results.filter((r) => r.level === 'warn').map((r) => r.id), ['logo-default', 'baseline-site-name'], JSON.stringify(pristine.json.results.filter((r) => r.level === 'warn')));
 say('a fresh kit passes; its only warning is the placeholder logo');
 
 let n = 0;

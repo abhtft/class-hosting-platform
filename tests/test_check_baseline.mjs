@@ -1,0 +1,79 @@
+// `npm run check` and the app baseline (kit 2.20.0): a fresh kit passes; the core items block a deploy (the shell, the not-found page); the starter's own name and a
+// broken site.json only warn; an app that never asked for the baseline (no appBaseline in platform.json) is not checked at all, so no older app breaks.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, '..');
+const say = (m) => console.log(`  ok  ${m}`);
+const { buildKit } = await import(pathToFileURL(join(repo, 'starter', 'build-kit.mjs')).href);
+const work = mkdtempSync(join(tmpdir(), 'check-baseline-'));
+
+function check(kit) {
+  const r = spawnSync(process.execPath, [join('tools', 'check.mjs'), '--json'], { cwd: kit, encoding: 'utf8' });
+  const data = JSON.parse(r.stdout.slice(r.stdout.indexOf('{')));
+  return data.results ?? data;
+}
+const find = (results, id) => results.find((x) => x.id === id);
+const edit = (kit, rel, change) => { const f = join(kit, rel); writeFileSync(f, change(readFileSync(f, 'utf8'))); };
+
+try {
+  const fresh = join(work, 'fresh');
+  buildKit(fresh);
+  let results = check(fresh);
+  assert.equal(JSON.parse(readFileSync(join(fresh, 'platform.json'), 'utf8')).appBaseline, true);
+  assert.ok(JSON.parse(readFileSync(join(fresh, 'platform.json'), 'utf8')).managed.includes('frontend/src/platform/'), 'the shell folder follows the teacher\'s kit version');
+  assert.ok(!results.some((x) => x.id.startsWith('baseline-') && x.level === 'error'));
+  assert.equal(find(results, 'baseline-site-name')?.level, 'warn', 'the starter\'s own app name is only a warning');
+  say('a fresh kit has the shell, the not-found page and site.json; the unchanged app name is a warning, not an error');
+
+  // an app that renamed itself has nothing to warn about
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('My class project', 'Robot Club'));
+  results = check(fresh);
+  assert.ok(!find(results, 'baseline-site-name'));
+  assert.equal(find(results, 'baseline-ok')?.level, 'ok');
+  say('a renamed app has no baseline warning and the check says the baseline is in place');
+
+  // the shell removed: a core error
+  const noShell = join(work, 'no-shell');
+  buildKit(noShell);
+  edit(noShell, 'frontend/src/App.tsx', (t) => t.replace(/<AppShell[\s\S]*<\/AppShell>/, '<main />').replace("import { AppShell, Routes, type Route } from './platform'", ''));
+  results = check(noShell);
+  assert.equal(find(results, 'baseline-shell')?.level, 'error');
+  assert.match(find(results, 'baseline-shell').fix, /AppShell/);
+  say('an app that leaves the shell fails the check with the way back');
+
+  // no not-found page: a core error
+  const noRoutes = join(work, 'no-routes');
+  buildKit(noRoutes);
+  edit(noRoutes, 'frontend/src/App.tsx', (t) => t.replace(/<Routes [^>]*\/>/, '<Home />').replace('import { AppShell, Routes, type Route }', 'import { AppShell, type Route }'));
+  results = check(noRoutes);
+  assert.equal(find(results, 'baseline-404')?.level, 'error');
+  assert.ok(!find(results, 'baseline-shell'));
+  say('an app with no not-found page fails the check');
+
+  // a broken site.json only warns
+  const broken = join(work, 'broken');
+  buildKit(broken);
+  writeFileSync(join(broken, 'frontend', 'src', 'site.json'), '{ not json');
+  results = check(broken);
+  assert.equal(find(results, 'baseline-site-json')?.level, 'warn');
+  assert.ok(!results.some((x) => x.id.startsWith('baseline-') && x.level === 'error'));
+  say('a site.json that is not valid JSON only warns');
+
+  // an older app (no appBaseline marker) is not checked
+  const old = join(work, 'old');
+  buildKit(old);
+  edit(old, 'platform.json', (t) => t.replace('"appBaseline": true,', ''));
+  edit(old, 'frontend/src/App.tsx', (t) => '// old app\nexport default function App() { return <main>hi</main> }\n');
+  results = check(old);
+  assert.ok(!results.some((x) => x.id.startsWith('baseline-')), 'no baseline result for an app that did not ask for it');
+  say('an app without the appBaseline marker is not checked, so older apps keep deploying');
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+console.log('check baseline: all checks passed');

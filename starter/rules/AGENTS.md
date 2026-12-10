@@ -130,6 +130,17 @@ Every app built from this kit includes a **Help page** (`frontend/src/HelpPage.t
 - **Store only what is needed:** `backend/feedback.py` / `feedback.mjs` writes only `{message, created_at}` (plus `visitor: user.id` when `class_auth` is on) to `class_storage` collection `feedback`. Never add visitor tracking, IP logging, or extra personal fields.
 - **Keep `/app-feedback` separate from `study.py`:** `study.py`'s `POST /feedback` is only for thumbs up/down on AI answers (`class_quality`). Do not mix them.
 
+## The app baseline (the frame every app has)
+
+Every app built from this kit has a **shell** (`frontend/src/platform/`, platform files: do not edit them, a kit update keeps them current) and a small file of its own details, `frontend/src/site.json` (the app's name, description, contact e-mail, header links, extra footer links, and `audience.under18`). The shell gives the header, the footer, page routes, the "page not found" page, a crash screen, messages (toasts), a confirm dialog and a light/dark switch. `npm run check` stops a deploy when the shell or the not-found page is missing, and warns when `site.json` still has the starter's name.
+
+- **Keep the app inside `<AppShell>`** in `App.tsx` and render pages with `<Routes routes={...} />`. Add a page by adding a route (`{ path: '/about', title: 'About', element: <About /> }`) and, if it belongs in the header, a link in `site.json` `nav`. A path ending `/*` matches everything below it.
+- **Do not write a second header, footer, 404 page, theme switch or toast system.** Use `Link` for links between pages, `useToast()` for "saved" and "failed", `useConfirm()` before anything that cannot be undone, `usePageMeta()` for a page title.
+- **Fill in `site.json`** from `SPEC.md`: the name, a one or two sentence description and the contact e-mail. Never remove the Help link or the Feedback button (see above).
+- **Style with the variables** (`--app-accent`, `--app-radius`, `--app-border`, `--app-danger`) in the student's own `styles.css`; do not edit `platform.css`.
+- **An app made before kit 2.20.0** has no shell: after the student agrees, run `npm run platform -- update --apply`, then `add_addon` (or `npm run addons -- add app-baseline`) and read `skills/app-baseline.md`.
+- Ask the student before removing any baseline part.
+
 ## Add-ons (approved guides and packages)
 
 The teacher approved a short list of **add-ons**: *skills* (guides for you, such as frontend design, accessibility, responsive layout, charts and dashboards, forms, a portfolio page) and *modules* (open-source packages for the site, such as an icon set, charts, animation, a CSS kit, a self-hosted font, a day picker). They are the only extra packages you may add for the student.

@@ -1,0 +1,37 @@
+/* The app shell's look. Change the colours and shape with these variables in your own styles.css, for example  :root { --app-accent: #0a7d5a }  */
+:root {
+  --app-accent: #2563eb;
+  --app-radius: 8px;
+  --app-border: #8886;
+  --app-danger: #c0362c;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+.shell-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shell-skip { position: absolute; left: 8px; top: -48px; padding: 8px 12px; background: Canvas; color: CanvasText; border: 2px solid var(--app-accent); border-radius: var(--app-radius); z-index: 100; }
+.shell-skip:focus { top: 8px; }
+:focus-visible { outline: 3px solid var(--app-accent); outline-offset: 2px; }
+main:focus { outline: none; }
+
+.shell-header { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--app-border); }
+.shell-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; text-decoration: none; color: inherit; }
+.shell-links { display: flex; gap: 4px 16px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.shell-links a { color: inherit; padding: 6px 2px; text-decoration: none; border-bottom: 2px solid transparent; }
+.shell-links a:hover { border-bottom-color: var(--app-border); }
+.shell-links a[aria-current='page'] { border-bottom-color: var(--app-accent); font-weight: 600; }
+.shell-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.shell-actions p { margin: 0; }
+.shell-theme select { font: inherit; padding: 6px 8px; border-radius: var(--app-radius); }
+.shell-footer { max-width: 640px; margin: 0 auto; padding: 16px; border-top: 1px solid var(--app-border); display: grid; gap: 4px; }
+.shell-footer .muted { margin: 0; }
+.shell-notfound { text-align: center; padding: 48px 0; display: grid; gap: 8px; justify-items: center; border: 0; }
+.shell-toasts { position: fixed; right: 12px; bottom: 12px; display: grid; gap: 8px; z-index: 60; max-width: min(360px, calc(100vw - 24px)); }
+.shell-toast { margin: 0; padding: 10px 14px; border-radius: var(--app-radius); background: Canvas; color: CanvasText; border: 1px solid var(--app-border); border-left: 4px solid var(--app-accent); box-shadow: 0 4px 14px #0003; }
+.shell-toast-success { border-left-color: #1d8a4e; }
+.shell-toast-error { border-left-color: var(--app-danger); }
+.shell-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; z-index: 70; }
+.shell-dialog { background: Canvas; color: CanvasText; max-width: 420px; width: 100%; padding: 20px; border-radius: var(--app-radius); display: grid; gap: 10px; }
+.shell-dialog h2, .shell-dialog p { margin: 0; }
+button.shell-danger { background: var(--app-danger); color: #fff; border: 0; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }

@@ -401,6 +401,11 @@ await step('npm run check and the sign-in standard: a fresh kit has no login of 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('npm run check and the app baseline: a fresh kit has the shell, the not-found page and site.json; leaving the shell or the not-found page is an error with the way back; a broken site.json or the starter’s name only warns; an app without the appBaseline marker is not checked', () => {
+  const r = spawnSync('node', [join(here, 'test_check_baseline.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('specification: the machine-checked facts in docs/TECHNICAL_SPECIFICATION.md equal the code', () => {
   const r = spawnSync(python, [join(here, 'test_spec.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
