@@ -3,10 +3,9 @@
 Teacher (password -> signed session, 8 h):
   POST /api/teacher/login                {username, password}
   GET  /api/admin/tokens
-  POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token, shown once
+  POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token
+  POST /api/admin/tokens/{id}/token      show the project's master token again (master_token.py; projects made before tokens were kept: 404)
   POST /api/admin/tokens/{id}/student-session   the teacher's student view: a 1-hour student session, marked "p" (not renewable)
-  GET  /api/admin/tokens/{id}/token       the teacher's copy of the token (kept in Secrets Manager, token_vault.py); each reveal is logged
-  POST /api/admin/tokens/{id}/token/attach {token}   attach a token saved earlier; it must hash to this project's id
   POST /api/admin/tokens/{id}/revoke
   POST /api/admin/tokens/{id}/extend     {days}
   POST /api/admin/tokens/{id}/offline    take the site offline now (archived, restorable)
@@ -40,6 +39,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
+  POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
   GET  /api/student/storage              storage usage including the file count and size (storage.py)
   GET  /api/student/traces[?limit&before]  /{trace_id}   the student's own app's traces, only as the teacher allows (traces.py)
   GET|POST|DELETE /api/student/knowledge[/collections|/{shelf}/documents[/{id}[/start]]]   the student's own book shelf for the kit's folder sync (knowledge.py student_route)
@@ -48,7 +48,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET|POST /api/admin/projects, GET|POST|DELETE /api/admin/projects/{p|t}/{name}[/file|/restore|/compact]   the teacher's projects
 
 A token is active until expires_at, "expired" (read-only) for GRACE_DAYS, then "offline".
-Only a SHA-256 of each token is stored in the table; the teacher's plaintext copy of a universal token lives in one Secrets Manager secret (token_vault.py). Teacher and student sessions use different signing keys.
+Only a SHA-256 of each token is stored; a master token made since tokens are kept is derived from a stored nonce so the teacher can show it again (master_token.py). Teacher and student sessions use different signing keys.
 """
 import base64
 import hashlib
@@ -60,7 +60,6 @@ import secrets
 import threading
 import time
 import platform_settings
-import token_vault
 
 RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
@@ -363,7 +362,7 @@ def view(item, now, site_url):
     regen = item.get("regen") or {"state": "none"}
     return {
         "id": item["id"], "slug": item["slug"], "student_name": item.get("student_name", ""), "hint": item["hint"], "kind": item.get("kind", "universal"),
-        "linked": bool(item.get("owner_sub")), "has_copy": bool(item.get("copy")),
+        "linked": bool(item.get("owner_sub")),
         "url": site_url(item["slug"]), "status": status, "created_at": item["created_at"],
         "expires_at": item["expires_at"], "offline_at": item["expires_at"] + GRACE_DAYS * DAY,
         "last_deploy_at": item.get("last_deploy_at"), "can_deploy": status == "active",
@@ -377,7 +376,13 @@ def view(item, now, site_url):
         "knowledge": knowledge_view(item, now),
         "traces": traces_view(item),
         "settings": student_settings_view(item, now),
+        **master_token_view(item),
     }
+
+
+def master_token_view(item):
+    import master_token
+    return master_token.view_fields(item)
 
 
 def backend_view(item, now):
@@ -469,60 +474,21 @@ def create_token(body, now, site_url):
     name = str(body.get("student_name") or "").strip()
     if len(name) > 60:
         raise PortalError(400, "Student name is too long (max 60 characters).")
-    token = "mds_" + secrets.token_urlsafe(16)
+    import master_token
+    token, nonce = master_token.new_token()  # derived, so the teacher can show it again; still only its hash is the id
     tid = token_hash(token)
     slug = claim_slug(body.get("slug"), name, tid)
     item = {
         "pk": f"tok#{tid}", "id": tid, "slug": slug, "student_name": name, "hint": token[-4:],
-        "created_at": now, "expires_at": now + days * DAY, "revoked": False, "regen": {"state": "none"}, "copy": True,
+        "created_at": now, "expires_at": now + days * DAY, "revoked": False, "regen": {"state": "none"},
+        **master_token.stored_fields(nonce),
     }
-    # The teacher's copy goes into the vault first; if anything after it fails, both are undone.
-    try:
-        token_vault.save(tid, token)
-    except token_vault.VaultError as error:
-        db().delete(f"slug#{slug}")
-        raise PortalError(503, str(error))
     try:
         db().put(item)
     except Exception:
-        token_vault.forget(tid)
         db().delete(f"slug#{slug}")
         raise
     return {"token": token, "item": view(item, now, site_url)}
-
-
-def reveal_token(item, now):
-    """The teacher's copy of a project's token. Every reveal is logged without the value."""
-    try:
-        token = token_vault.load(item["id"])
-    except token_vault.VaultError as error:
-        raise PortalError(503, str(error))
-    if not token:
-        raise PortalError(404, "No copy of this token is stored. Attach the token you saved, or reissue it.")
-    log_token("token_reveal", token_id=item["id"][:12], slug=item["slug"], at=now)
-    return {"token": token}
-
-
-def attach_token(item, body, now, site_url):
-    """Store a token the teacher saved earlier. It must hash to this project's id, so a wrong token is refused."""
-    token = str(body.get("token") or "").strip()
-    if not token.startswith("mds_") or len(token) < 20:
-        raise PortalError(400, "That is not a project token (it starts with mds_).")
-    if not token_vault.matches(item["id"], token):
-        log_token("token_attach_refused", token_id=item["id"][:12], slug=item["slug"], at=now)
-        raise PortalError(400, "That token does not belong to this project.")
-    try:
-        token_vault.save(item["id"], token)
-    except token_vault.VaultError as error:
-        raise PortalError(503, str(error))
-    updated = db().update(item["pk"], {"copy": True})
-    log_token("token_attach", token_id=item["id"][:12], slug=item["slug"], at=now)
-    return {"token": view(updated, now, site_url)}
-
-
-def log_token(what, **details):
-    """One structured line per token event. Never pass a token value."""
-    print(json.dumps({"token": what, **details}))
 
 
 def get_token(tid):
@@ -569,6 +535,18 @@ def dispatch(method, path, body, event, now, site_url):
         import student_limits
         item = student_limits.request(student_token(event, now), body, now)
         return reply(200, token=view(item, now, site_url))
+    if path == "/api/student/resource-requests" or path.startswith("/api/student/resource-requests/"):  # ask the teacher for more of the platform (resource_requests.py)
+        import resource_requests
+        item = student_token(event, now)
+        withdraw = re.fullmatch(r"/api/student/resource-requests/([0-9a-f]{16})/withdraw", path)
+        if (method, path) == ("GET", "/api/student/resource-requests"):
+            return reply(200, **resource_requests.student_list(item, now))
+        if (method, path) == ("POST", "/api/student/resource-requests"):
+            entry = resource_requests.submit(item, body, now)
+            return reply(201, request=resource_requests.student_view(entry))
+        if method == "POST" and withdraw:
+            return reply(200, request=resource_requests.student_view(resource_requests.withdraw(item, withdraw.group(1), now)))
+        return reply(404, error="Unknown route.")
     if (method, path) == ("GET", "/api/student/me"):
         return reply(200, token=view(student_token(event, now), now, site_url))
     if path == "/api/student/backend" or path.startswith("/api/student/backend/"):
@@ -576,6 +554,9 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("GET", "/api/student/ai"):
         import ai
         return reply(200, token=view(ai.refresh_usage(student_token(event, now), now), now, site_url))
+    if (method, path) == ("POST", "/api/student/logo-ideas"):  # an optional fourth logo idea for the kit's LOGO.md, paid from the student's AI cap
+        import logo_ideas
+        return reply(200, **logo_ideas.generate(student_token(event, now), body, now))
     if (method, path) == ("GET", "/api/student/storage"):
         import storage
         item = student_token(event, now)
@@ -664,19 +645,18 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
-        token_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token(/attach)?", path)  # the teacher's copy (token_vault.py)
-        if token_route and method in ("GET", "POST"):
-            item = get_token(token_route.group(1))
-            if method == "GET" and not token_route.group(2):
-                return reply(200, **reveal_token(item, now))
-            if method == "POST" and token_route.group(2):
-                return reply(200, **attach_token(item, body, now, site_url))
-            return reply(404, error="Unknown route.")
         backend = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend", path)
         if method == "POST" and backend:
             import backends
             item = backends.set_backend(get_token(backend.group(1)), body, now)
             return reply(200, token=view(item, now, site_url))
+        reveal_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token", path)
+        if method == "POST" and reveal_route:  # the master token, shown again (master_token.py); never cached
+            import master_token
+            shown = master_token.reveal(get_token(reveal_route.group(1)), teacher, now, (event.get("requestContext") or {}).get("requestId"))
+            result = reply(200, **shown)
+            result["headers"]["cache-control"] = "no-store"
+            return result
         preview_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/student-session", path)
         if method == "POST" and preview_route:
             return reply(200, **student_preview(get_token(preview_route.group(1)), teacher, now, site_url))
@@ -781,6 +761,19 @@ def dispatch(method, path, body, event, now, site_url):
         match = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(revoke|extend|offline|online|approve|deny)", path)
         if method == "POST" and match:
             return token_action(get_token(match.group(1)), match.group(2), body, now, site_url)
+        if (method, path) == ("GET", "/api/admin/resource-requests"):  # requests for more of the platform (resource_requests.py)
+            import resource_requests
+            return reply(200, **resource_requests.teacher_list(now))
+        rr_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests/([0-9a-f]{16})/(approve|ask|deny)", path)
+        if method == "POST" and rr_answer:
+            import resource_requests
+            item, request_id, verb = get_token(rr_answer.group(1)), rr_answer.group(2), rr_answer.group(3)
+            if verb == "approve":
+                outcome, item = resource_requests.approve(item, request_id, body, now)
+                return reply(202 if outcome == "replanned" else 200, outcome=outcome, token=view(item, now, site_url))
+            else:
+                item = resource_requests.answer(item, request_id, body, now, "changes_requested" if verb == "ask" else "denied")
+            return reply(200, token=view(item, now, site_url))
         limit_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/limit-requests/([0-9a-f]{16})/(approve|deny)", path)
         if method == "POST" and limit_answer:  # the teacher answers a setting request (student_limits.py)
             import student_limits

@@ -7,6 +7,8 @@
 //   node portal-deploy.mjs --frontend web --backend api    use other folder names
 //   node portal-deploy.mjs status          is the saved token valid, and for how long (deploys nothing)
 //   node portal-deploy.mjs logs [--errors] [--minutes 30] [--limit 50]   the newest lines your backend printed (what to read when it answers 502 or does the wrong thing)
+//   node portal-deploy.mjs requests        what your teacher can switch on, and your requests for more (`npm run requests`)
+//   node portal-deploy.mjs requests submit <file>   send a request drafted in infra/requests/ to your teacher; requests withdraw <id>
 //   node portal-deploy.mjs login --google   pair THIS computer with your Google account (no token to copy): shows a code to type in the portal
 //   node portal-deploy.mjs login           save your token for THIS project (asks for it, checks it, writes .env.local); `npm run login`
 //
@@ -20,7 +22,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir, hostname } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { deflateRawSync } from 'node:zlib';
@@ -128,6 +130,7 @@ export function featureList(token) {
     offer(token.storage, 'Class storage', 'storage', 'on'),
     offer(token.knowledge, 'Class knowledge', 'knowledge', 'on'),
     offer(jobs, 'Background jobs', 'jobs', jobs?.minutes ? `on (up to ${jobs.minutes} minute${jobs.minutes === 1 ? '' : 's'} each, ${jobs.per_day} a day, ${jobs.concurrent} at a time)` : 'on'),
+    offer(token.ai ? { available: Boolean(token.ai.available), enabled: Boolean(token.ai.enabled && token.ai.logo_ideas && token.ai.logo_ideas_offered) } : null, 'Logo ideas', 'logo_ideas', 'on (npm run icons -- --idea "...": a vector model draws one logo idea, paid from your AI allowance; LOGO.md)'),
     offer(domain, 'Custom domain', 'custom_domain', domain?.domain ? `on (${domain.domain}, ${domain.state})` : 'on, no domain set yet'),
   ];
 }
@@ -596,6 +599,71 @@ For your teacher (once for the whole class): the Google client must list this re
   }
 }
 
+/** `requests`: ask the teacher for more of the platform (docs/future/ADMIN_APPROVAL_PLAN.md). Lists what can be asked for and your
+ *  requests; `submit <file>` sends a draft from infra/requests/ (the editor's draft_resource_request writes it); `withdraw <id>` takes one back. */
+async function requestsCommand() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const { session } = await signIn(saved);
+  const word = args[1];
+  if (word === 'submit') {
+    const file = args[2];
+    if (!file || !existsSync(file)) fail('Say which draft to send:  npm run requests -- submit infra/requests/<file>.json');
+    let draft;
+    try { draft = JSON.parse(readFileSync(file, 'utf8')); } catch { fail(`${file} is not valid JSON.`); }
+    if (draft.sent_at) fail(`${file} was already sent (request ${draft.request_id}). Draft a new one for a new request.`);
+    const { request } = await api('POST', '/api/student/resource-requests', { session, body: { items: draft.items, justification: draft.justification, drafted_by: draft.drafted_by === 'ai' ? 'ai' : 'student' } });
+    writeFileSync(file, `${JSON.stringify({ ...draft, request_id: request.id, sent_at: new Date().toISOString() }, null, 2)}\n`);
+    console.log(`✔ Sent to your teacher (request ${request.id}). Nothing changes until they answer; they get an e-mail. Keep building the rest of the app.`);
+    console.log('  Check the answer with:  npm run requests');
+    return;
+  }
+  if (word === 'withdraw') {
+    if (!/^[0-9a-f]{16}$/.test(args[2] || '')) fail('Say which request:  npm run requests -- withdraw <id>');
+    await api('POST', `/api/student/resource-requests/${args[2]}/withdraw`, { session, body: {} });
+    console.log(`✔ Request ${args[2]} withdrawn.`);
+    return;
+  }
+  if (word && word !== '--json') fail('Use:  npm run requests,  npm run requests -- submit <file>,  or  npm run requests -- withdraw <id>');
+  const data = await api('GET', '/api/student/resource-requests', { session });
+  if (flag('--json')) { console.log(JSON.stringify(data, null, 2)); return; }
+  console.log(`App category: ${data.category}${data.category === 'admin' ? ' (your teacher approved extras for it)' : ''}`);
+  console.log('What your teacher can switch on or raise (ids for a request):');
+  for (const c of data.capabilities) {
+    const numbers = c.params.map((p) => `${p.name} ${p.value ?? '-'} (${p.minimum} to ${p.maximum})`).join(', ');
+    console.log(`  ${c.on ? 'ON ' : 'off'}  ${c.id}: ${c.title}. ${c.what}${numbers ? ` Numbers: ${numbers}.` : ''}`);
+  }
+  if (!data.requests.length) { console.log('No requests yet.'); return; }
+  console.log('Your requests (newest first):');
+  for (const r of data.requests) {
+    const items = r.items.map((i) => `${i.capability}${Object.keys(i.params).length ? ` ${JSON.stringify(i.params)}` : ''}`).join(', ');
+    const answer = r.answer.reason ? ` Teacher: "${r.answer.reason}"` : '';
+    const changed = r.answer.adjusted ? ' (your teacher changed it: approved as shown, not as asked)' : '';
+    const failed = r.state === 'failed' && r.error ? ` AWS could not create it: ${r.error}` : '';
+    const busy = r.state === 'provisioning' ? ' (approved; AWS is creating it, look again in a minute)' : '';
+    console.log(`  ${r.id}  ${r.state.replace('_', ' ')}${busy}${changed}: ${items}.${answer}${failed}`);
+  }
+}
+
+/** `logo-idea "<what it shows>" [--colors #aabbcc,#ddeeff] [--out brand/concepts/4.svg]`: one logo idea drawn by the class's vector image model,
+ *  saved as an SVG for LOGO.md step 3 (only when the teacher switched logo ideas on; each idea is paid from the AI allowance). */
+async function logoIdeaCommand() {
+  const saved = readToken();
+  if (!saved) fail(NO_TOKEN());
+  const prompt = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !['--colors', '--out'].includes(all[i - 1])).join(' ').trim();
+  if (!prompt) fail('Say what the logo should show:  npm run icons -- --idea "a leaf on an open notebook"');
+  const colors = (option('--colors', '') || '').split(',').map((c) => c.trim()).filter(Boolean);
+  const out = option('--out', join('brand', 'concepts', 'idea.svg'));
+  if (!/\.svg$/i.test(out) || out.split(/[\\/]/).includes('..') || /^([a-z]:)?[\\/]/i.test(out)) fail('--out must be an .svg file inside the project.');
+  const { session } = await signIn(saved);
+  console.log('Asking the image model for a logo idea (about 10 to 20 seconds) ...');
+  const answer = await api('POST', '/api/student/logo-ideas', { session, body: { prompt, colors } });
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, answer.svg);
+  console.log(`✔ Saved ${out} (${answer.model}; ${answer.ideas_left_today} more today).`);
+  console.log('  Run  npm run icons -- --sheet  and LOOK at it next to your own ideas (LOGO.md step 4). A model\'s drawing is often too detailed for 16 px: simplify it by hand if it wins.');
+}
+
 // ---------- main ----------
 async function main() {
   if (args[0] === 'login') return flag('--google') ? pairLogin() : login(option('--token'));
@@ -603,6 +671,8 @@ async function main() {
   if (args[0] === 'status') return status();
   if (args[0] === 'logs') return logs();
   if (args[0] === 'signin') return signinCommand();
+  if (args[0] === 'requests') return requestsCommand();
+  if (args[0] === 'logo-idea') return logoIdeaCommand();
   if (args[0] === 'knowledge') return knowledgeCommand();
   if (args[0] === 'traces') return tracesCommand();
   if (['pull', 'push', 'project'].includes(args[0])) return projectCommand(args[0]);

@@ -8,6 +8,7 @@
 // if you are stuck: every ✖ comes with a fix line. The platform's rules are in AGENTS.md.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
+import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -108,6 +109,11 @@ if (hasBackend) {
     if (zipped > LIMITS.zippedBytes) add('error', 'backend-zip-too-large', `${BACKEND}/ would zip to about ${(zipped / 1048576).toFixed(1)} MB; the limit is ${LIMITS.zippedBytes / 1048576} MB.`, 'Remove large files, or bundle your dependencies (for example with esbuild).');
   }
 
+  // the AWS SDK is part of the Lambda runtime: allowed only for the AWS extras a teacher grants (queue: CLASS_RES_QUEUE_URL), with a note
+  const RUNTIME_SDK = { python: ['boto3', 'botocore'], node: ['@aws-sdk/client-sqs'] };
+  const sdkNote = (rel, name) => add('warn', 'backend-aws-sdk', `${rel} uses "${name}", which only the published function has (the AWS runtime includes it).`,
+    'It works only for an AWS extra your teacher approved (npm run requests). Import it inside the function that uses it and keep a local fallback, because your computer may not have it.');
+
   if (runtimes.has('python')) {
     const stdlib = run(['python', 'python3'], ['-c', 'import sys; print(" ".join(sys.stdlib_module_names))']);
     const script = [
@@ -139,6 +145,7 @@ if (hasBackend) {
         const rel = relative(root, path).split(sep).join('/');
         if (info.syntax) { add('error', 'backend-python-syntax', `${rel}: ${info.syntax}`, 'Fix the Python syntax error; the function would crash on load.'); continue; }
         for (const name of info) {
+          if (RUNTIME_SDK.python.includes(name) && !local.has(name)) { sdkNote(rel, name); continue; }
           if (!std.has(name) && !local.has(name)) {
             add('error', 'backend-python-import', `${rel} imports "${name}", which is not part of Python and not in ${BACKEND}/.`, `The platform installs nothing: use only the standard library (urllib.request instead of requests, json instead of anything fancy), or copy the package's files into ${BACKEND}/.`);
           }
@@ -156,6 +163,7 @@ if (hasBackend) {
         if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:')) continue;
         const name = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
         if (builtinModules.includes(spec) || builtinModules.includes(name) || existsSync(join(backendDir, 'node_modules', name))) continue;
+        if (RUNTIME_SDK.node.includes(name)) { sdkNote(file.rel, name); continue; }
         add('error', 'backend-node-import', `${file.rel} imports "${spec}", which is not a Node built-in and is not in ${BACKEND}/node_modules.`, `The platform runs npm install nowhere: use only Node 22 built-ins (fetch, node:fs, ...), or bundle the package into one file (npx esbuild ${BACKEND}/index.mjs --bundle --platform=node --format=esm --outfile=${BACKEND}/index.mjs) before pushing.`);
       }
     }
@@ -186,6 +194,41 @@ if (hasFrontend) {
     if (secret) add('error', 'vite-secret', `${relative(root, file).split(sep).join('/')} sets ${secret[1]}: VITE_ variables are copied into the public website.`, 'Delete it. Never use a VITE_ variable for a key, token or password.');
   }
   if (!errorsIn(['frontend-direct-ai', 'frontend-localhost', 'vite-secret'])) add('ok', 'frontend-ok', 'The site calls only relative /api addresses and holds no secrets.');
+}
+
+// ---------- the app's logo (LOGO.md): its own icons, and no SVG that can run a script ----------
+if (hasFrontend) {
+  const svgs = walk(frontendDir).filter((f) => f.rel.toLowerCase().endsWith('.svg'));
+  for (const file of svgs) {
+    const text = (readText(file) ?? '').replace(/<!--[\s\S]*?-->/g, '');
+    if (/<script|<foreignObject/i.test(text) || /\son[a-z]+\s*=/i.test(text) || /javascript:/i.test(text)) {
+      add('error', 'svg-unsafe', `${file.rel} contains a script, an event handler (onclick=, onload=) or <foreignObject>.`, 'An SVG on your site runs its scripts when someone opens it, on your address. Remove them: a logo or picture needs only shapes (LOGO.md, "The drawing").');
+    }
+  }
+  const publicDir = join(frontendDir, 'public');
+  const sha = (path) => (existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : '');
+  // the kit's plain placeholder icons (a white square on blue): a new app gets its own (AGENTS.md, "The app's logo")
+  const KIT_ICONS = new Set(['67ec8578ef4e61bb6cb41b71acfa04164818e69f29c0da0e626de19c0105d88f', '65697d9f06b1430ec0ce67673e33f697cae3165938dbd01f9858144dee101118', '2888c874a50089703710c99b48efd741972522a42a1a0ac05c07708a8f97f027']);
+  const placeholders = ['icon-512.png', 'icon-192.png', 'favicon.svg'].filter((name) => KIT_ICONS.has(sha(join(publicDir, name))));
+  const master = join(root, 'brand', 'logo.svg');
+  const indexHtml = existsSync(join(frontendDir, 'index.html')) ? readFileSync(join(frontendDir, 'index.html'), 'utf8') : '';
+  if (placeholders.length) {
+    add('warn', 'logo-default', `${FRONTEND}/public/${placeholders.join(', ')} ${placeholders.length > 1 ? 'are' : 'is'} still the kit's placeholder icon, so the app has no logo of its own.`, 'Ask your AI assistant to make the logo (it follows LOGO.md: two questions at most, three ideas, you pick one), then run  npm run icons .');
+  } else if (!/<link[^>]+rel=["'](shortcut )?icon["']/i.test(indexHtml)) {
+    add('warn', 'logo-missing', `${FRONTEND}/index.html has no icon link, so the browser tab shows a blank page icon.`, existsSync(master) ? 'Run  npm run icons : it adds the links.' : 'Ask your AI assistant to make the logo (LOGO.md), then run  npm run icons .');
+  } else if (existsSync(master) && existsSync(join(publicDir, 'favicon.svg')) && sha(master) !== sha(join(publicDir, 'favicon.svg'))) {
+    add('warn', 'logo-stale', `brand/logo.svg changed after the icons were made, so the site still shows the old logo.`, 'Run  npm run icons  to make the icons again.');
+  }
+  const manifestFile = join(publicDir, 'manifest.webmanifest');
+  if (existsSync(manifestFile)) {
+    let manifest = null;
+    try { manifest = JSON.parse(readFileSync(manifestFile, 'utf8')); } catch { add('warn', 'manifest-json', `${FRONTEND}/public/manifest.webmanifest is not valid JSON, so phones cannot install the app.`, 'Fix the JSON syntax (or run  npm run icons , which rewrites the icon list).'); }
+    for (const icon of Array.isArray(manifest?.icons) ? manifest.icons : []) {
+      const src = typeof icon?.src === 'string' ? icon.src.replace(/^\//, '').split(/[?#]/)[0] : '';
+      if (src && !/^[a-z]+:/i.test(src) && !existsSync(join(publicDir, src))) add('warn', 'manifest-icon-missing', `manifest.webmanifest lists ${icon.src}, which is not in ${FRONTEND}/public/.`, 'Run  npm run icons  (it writes every icon the manifest lists), or remove the line.');
+    }
+  }
+  if (!results.some((r) => ['svg-unsafe', 'logo-default', 'logo-missing', 'logo-stale', 'manifest-json', 'manifest-icon-missing'].includes(r.id))) add('ok', 'logo-ok', 'The app has its own logo and icons.');
 }
 
 // ---------- help page and feedback button (required on projects from kit 2.17.0+, D3) ----------

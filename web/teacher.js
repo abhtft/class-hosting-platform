@@ -5,6 +5,8 @@ import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
+import { resourceRow } from './resource_requests.js';
+import { tokenRow } from './master_token.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -15,6 +17,7 @@ const mb = (bytes) => (bytes === 0 ? '0 MB' : bytes < MB / 10 ? `${Math.max(Math
 let tokens = [];
 let requests = [];
 let limitRequests = []; // students' requests to change a setting (student_limits.py), listed in the requests tab too
+let resourceRequests = []; // requests for more of the platform drafted by a student's AI (resource_requests.py)
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
@@ -68,6 +71,7 @@ async function load() {
       call('/api/admin/tokens'),
       call('/api/admin/requests'),
       googleTab.count(),
+      call('/api/admin/resource-requests').then((r) => { resourceRequests = r.waiting; }).catch(() => { resourceRequests = []; }),
       call('/api/admin/feedback').then((f) => { feedbackData = f; }).catch(() => {}),
     ]);
     if (tab === 'storage' || (openId && tokens.find((t) => t.id === openId)?.storage?.enabled)) await loadOverview();
@@ -83,7 +87,12 @@ function avatar(t, size = '') {
   let hash = 0;
   for (const ch of t.slug) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
   const label = (t.student_name || t.slug).trim().charAt(0).toUpperCase();
-  return h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  const el = h('span', { class: `avatar ${size}`, style: `--hue:${hash}`, 'aria-hidden': 'true' }, label);
+  // the app's own logo (the kit's LOGO.md makes icon-192.png) once the site has been published; if it does not load, the initial stays
+  if (typeof t.url === 'string' && /^https:\/\//.test(t.url) && t.last_deploy_at) {
+    el.append(h('img', { src: `${t.url.replace(/\/$/, '')}/icon-192.png`, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  }
+  return el;
 }
 
 const chip = (label, title) => h('span', { class: 'chip', title }, label);
@@ -108,7 +117,7 @@ function switchControl(title, on, disabled, onToggle) {
 
 // ---------- main page ----------
 function render() {
-  const pending = requests.length + limitRequests.length;
+  const pending = requests.length + limitRequests.length + resourceRequests.length;
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
   const openFeedback = feedbackData?.open || 0;
@@ -127,7 +136,7 @@ function render() {
   } else if (tab === 'preview') {
     rows = previewTab();
   } else if (tab === 'requests') {
-    const waiting = [...requests.map(requestRow), ...limitRequests.map(limitRow)];
+    const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
   } else if (tab === 'feedback') {
     rows = feedbackTab();
@@ -151,6 +160,8 @@ function render() {
   refreshDrawer();
 }
 
+const pendingCount = () => requests.length + limitRequests.length + resourceRequests.length;
+
 function stats() {
   const active = tokens.filter((t) => t.status === 'active');
   const soon = tokens.filter((t) => t.status === 'active' && now() >= t.warn_at);
@@ -159,7 +170,7 @@ function stats() {
   return [
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
-    tile('Requests', requests.length + limitRequests.length, requests.length + limitRequests.length ? 'waiting for you' : 'all clear'),
+    tile('Requests', pendingCount(), pendingCount() ? 'waiting for you' : 'all clear'),
     tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
 }
@@ -184,7 +195,7 @@ function projectCard(t) {
     h('span', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, lifeText(t)),
       t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
     h('span', { class: 'small muted' }, t.last_deploy_at ? `Last deploy ${date(t.last_deploy_at)}` : 'Never deployed'));
-  return h('div', { class: 'pcard' }, details, studentViewButton(t));
+  return h('div', { class: 'pcard' }, details, tokenRow(t, { call, compact: true }), studentViewButton(t));
 }
 
 /** The button that opens the student page of one project. A revoked project has no student view, so the button is disabled with the reason. */
@@ -938,56 +949,6 @@ function jobsFeature(t, live, btn) {
       h('div', { class: 'btns' }, btn('Edit limits…', () => editJobs(t)))] });
 }
 
-/** The token at the top of a project's details: masked, shown for 30 seconds on "Show", or copied. Personal (Google) projects have none. */
-function tokenSection(t) {
-  if (t.kind === 'personal') return null;
-  const SHOW_SECONDS = 30;
-  const masked = h('span', { class: 'secret' }, `mds_••••••••${t.hint}`);
-  const plain = h('span', { class: 'secret', style: 'display:none' });
-  let timer = null;
-  const hide = () => {
-    clearTimeout(timer);
-    plain.textContent = '';
-    plain.style.display = 'none';
-    masked.style.display = '';
-  };
-  const fetchToken = async () => (await call(`/api/admin/tokens/${t.id}/token`)).token;
-  const showButton = h('button', { class: 'small', onclick: async () => {
-    try {
-      plain.textContent = await fetchToken();
-      masked.style.display = 'none';
-      plain.style.display = '';
-      clearTimeout(timer);
-      timer = setTimeout(hide, SHOW_SECONDS * 1000);
-    } catch (e) {
-      toast(e.message);
-    }
-  } }, 'Show');
-  const copyButton = h('button', { class: 'small', onclick: async () => {
-    try {
-      await copyText(await fetchToken());
-    } catch (e) {
-      toast(e.message);
-    }
-  } }, 'Copy');
-  if (!t.has_copy) {
-    return h('section', { class: 'feature on' },
-      h('h3', {}, 'Project token'),
-      h('p', { class: 'small muted', style: 'margin:0 0 10px' }, 'No copy of this token is stored yet. If you saved it when the project was made, attach it here; it must be the token for this project.'),
-      h('div', { class: 'btns' }, h('button', { class: 'small primary', onclick: () => attachToken(t) }, 'Attach saved token')));
-  }
-  return h('section', { class: 'feature on' },
-    h('h3', {}, 'Project token'),
-    h('div', { class: 'token-line' }, masked, plain),
-    h('div', { class: 'btns' }, showButton, copyButton, h('span', { class: 'small muted' }, `Shown for ${SHOW_SECONDS} seconds. Each reveal is logged.`)));
-}
-
-async function attachToken(t) {
-  const r = await ask({ title: `Attach the saved token for ${t.slug}?`, text: 'Paste the token you saved when this project was made. It is checked against this project before it is stored.',
-    fields: [{ name: 'token', label: 'Project token (starts with mds_)', maxlength: 80, required: true, placeholder: 'mds_…' }], confirm: 'Attach' });
-  if (r) act(`/api/admin/tokens/${t.id}/token/attach`, { token: r.token }, `Token attached for ${t.slug}`);
-}
-
 function drawerContent(t) {
   const live = t.status !== 'revoked';
   const btn = (label, fn, cls = '') => h('button', { class: `small ${cls}`, onclick: fn }, label);
@@ -1008,7 +969,8 @@ function drawerContent(t) {
       features.push(feature({ title: 'Class AI', hint: a.enabled ? `${a.model}${a.key_active ? '' : ' · paused while the token is not active'}` : 'A capped AI key, no key of their own needed', on: a.enabled, disabled: !live, onToggle: () => toggleAi(t),
         body: [meter('Spend', a.used_usd, a.limit_usd, `${usd(a.used_usd)} / ${usd(a.limit_usd)} ${PER[a.period]}${a.approx_calls ? ` · about ${a.approx_calls.toLocaleString()} answers` : ''}`),
           h('div', { class: 'small muted' }, voiceRouteText(a, t.backend)),
-          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)))] }));
+          a.enabled && a.logo_ideas_offered ? h('div', { class: 'small muted' }, a.logo_ideas ? 'Logo ideas: on (a vector image model draws logo ideas, about $0.08 each from this cap, at most 10 a day)' : 'Logo ideas: off (the student\'s editor draws the logo itself)') : null,
+          h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)), a.enabled && a.logo_ideas_offered ? btn(a.logo_ideas ? 'Logo ideas off' : 'Logo ideas on', () => toggleLogoIdeas(t)) : null)] }));
     }
     if (t.storage?.available) features.push(storageFeature(t, live, btn));
     if (t.knowledge?.available) features.push(knowledgeFeature(t, live, btn));
@@ -1022,11 +984,11 @@ function drawerContent(t) {
         h('div', { class: 'small muted' }, t.slug, ' · ', h('a', { href: t.url, target: '_blank', rel: 'noopener' }, t.url.replace('https://', '')))),
       h('button', { class: 'icon-button', onclick: closeDrawer, 'aria-label': 'Close' }, '×')),
     h('div', { class: 'drawer-status' }, statusPill(t), t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
-    tokenSection(t),
     h('section', { class: 'feature on' },
-      h('h3', {}, 'Project'),
+      h('h3', {}, 'Project token'),
       expiryBar(t),
       h('dl', { class: 'facts' },
+        h('dt', {}, 'Token'), h('dd', {}, tokenRow(t, { call, message: (token) => studentMessage(token, t) })),
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
@@ -1165,6 +1127,11 @@ async function toggleAi(t) {
   const enabled = !t.ai.enabled;
   act(`/api/admin/tokens/${t.id}/ai`, { enabled },
     enabled ? `AI switched on for ${t.slug}: a ${usd(t.ai.limit_usd)} ${PER[t.ai.period]} cap` : `AI switched off for ${t.slug}: the key is disabled now`);
+}
+
+async function toggleLogoIdeas(t) {
+  const logo_ideas = !t.ai.logo_ideas;
+  act(`/api/admin/tokens/${t.id}/ai`, { logo_ideas }, logo_ideas ? `Logo ideas switched on for ${t.slug}: each idea is paid from their AI cap` : `Logo ideas switched off for ${t.slug}`);
 }
 
 async function editAi(t) {
@@ -1320,13 +1287,17 @@ function studentPortal() {
   return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
 }
 
+/** The text a student needs: the token, where to sign in, the site address and the end date. */
+function studentMessage(token, item) {
+  return `Your deploy token: ${token}\nSign in at ${studentPortal()}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+}
+
 function showCreated(token, item) {
-  const portal = studentPortal();
-  const message = `Your deploy token: ${token}\nSign in at ${portal}\nYour site will be ${item.url}\nValid until ${date(item.expires_at)}.`;
+  const message = studentMessage(token, item);
   $('created').classList.remove('hidden');
   $('created').replaceChildren(
     h('h2', {}, `Token for ${item.student_name || item.slug}`),
-    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'Copy it now. For security it is shown only once.'),
+    h('p', { class: 'notice warn', style: 'margin-top:0' }, 'You can show this token again later from the project’s card (Show or Copy).'),
     h('div', { class: 'secret' }, token),
     h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' },
       h('button', { class: 'primary small', onclick: () => copyText(token) }, 'Copy token'),
@@ -1349,7 +1320,7 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
+$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = resourceRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
 if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({ page: 'teacher' }));

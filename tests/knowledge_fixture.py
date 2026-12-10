@@ -65,7 +65,7 @@ class HttpBucket(ks.MemoryBucket):
 bucket = HttpBucket()
 knowledge.use_bucket(bucket)
 portal._store = portal.MemoryStore()
-portal.token_vault._store = portal.token_vault.MemoryVault()
+portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": "", "hash": "x", "secret": portal.b64(b"3" * 32)})  # the signing secret a master token is derived from
 logs, lam = FakeLogs(), FakeLambda()
 lam.logs = logs
 lam.platform["kworker"] = lambda event: knowledge_worker.handler(event, now=now)

@@ -86,6 +86,13 @@ await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('master token: derived, hash is the id, shown only to the teacher, never in the list, not stored for old projects, revoked and changed secret refused, hourly cap', () => {
+  const r = spawnSync(python, [join(here, 'test_master_token.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_master_token_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -98,6 +105,16 @@ await step('Claude connector: sign-in with the token on a portal page (OAuth wit
 
 await step('custom domains: switch, setup states, removal, cache invalidation, sweeper', () => {
   const r = spawnSync(python, [join(here, 'test_domains.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('resource requests (R1): the catalogue a student sees, the server checking every capability and number, one waiting request and five a day, the teacher e-mail without the student text, the teacher list, approve, adjust, ask for changes, deny, expiry after 14 days, conditional writes, no justification in logs', () => {
+  const r = spawnSync(python, [join(here, 'test_resource_requests.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('AWS extras for one app (R2): the app stack template (catalogue types only, bounded roles, per-resource permissions), plan checks, approval bound to the plan id, a tampered change set refused, adjust and re-plan, the grant with the app role and CLASS_RES variables, a failed stack, a blocked plan (fake CloudFormation and Lambda)', () => {
+  const r = spawnSync(python, [join(here, 'test_provisioning.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -153,7 +170,7 @@ await step('traces: the format and three privacy levels (metadata, masked, full)
 });
 
 await step('Chatwoot adapter: the runtime (the live version configuration, fenced passages, the prompt, the shelves of a tenant and no one else, the books route, the fallback and the failure codes) and the budgeted agent loop (the JSON protocol, its guardrails and budgets, the safe calculator, the agent route); the registry (tenants, agents, service keys, the account and inbox an agent may serve, the conditional writes of the table) and the Studio-facing admin API (service-key access, agents, immutable versions, tenant isolation, concurrency, secrecy) and the local command of the teacher; the signature Chatwoot sends and the loop guard (only a customer message in a pending conversation is answered), the receiver and worker on in-memory fakes (one hand-over per message, repeats only counted, no text stored, forged and old calls refused, a failed hand-over lets the retry through), the conditional writes of the DynamoDB store; the reply: the Create New Message request, the account check, every failure code, no retry, no leak of the token, and the real HTTP client against a local server (headers, body, no redirect, timeout); the template keeps it off by default, on its own table, API, secrets and worker', () => {
-  for (const test of ['test_chatwoot_core.py', 'test_chatwoot_registry.py', 'test_chatwoot_runtime.py', 'test_chatwoot_agent.py', 'test_chatwoot_memory.py', 'test_chatwoot_handover.py', 'test_chatwoot_sweeper.py', 'test_chatwoot_suite.py', 'test_chatwoot_repeat.py', 'test_chatwoot_teach.py', 'test_chatwoot_admin.py', 'test_chatwoot_ctl.py', 'test_chatwoot_api.py', 'test_chatwoot_media.py', 'test_chatwoot_central.py', 'test_chatwoot_suggest.py', 'test_chatwoot_consistency.py', 'test_chatwoot_books.py', 'test_chatwoot_connection.py', 'test_chatwoot_archive.py', 'test_chatwoot_orchestrator.py', 'test_chatwoot_topics.py', 'test_chatwoot_traces_api.py', 'test_kb_compare.py', 'test_chatwoot_http.py', 'test_template_chatwoot.py']) {
+  for (const test of ['test_chatwoot_core.py', 'test_chatwoot_registry.py', 'test_chatwoot_runtime.py', 'test_chatwoot_agent.py', 'test_chatwoot_memory.py', 'test_chatwoot_handover.py', 'test_chatwoot_sweeper.py', 'test_chatwoot_suite.py', 'test_chatwoot_repeat.py', 'test_chatwoot_teach.py', 'test_chatwoot_admin.py', 'test_chatwoot_ctl.py', 'test_chatwoot_api.py', 'test_chatwoot_media.py', 'test_chatwoot_central.py', 'test_chatwoot_suggest.py', 'test_chatwoot_consistency.py', 'test_chatwoot_assist.py', 'test_chatwoot_books.py', 'test_chatwoot_connection.py', 'test_chatwoot_archive.py', 'test_chatwoot_orchestrator.py', 'test_chatwoot_topics.py', 'test_chatwoot_traces_api.py', 'test_kb_compare.py', 'test_chatwoot_http.py', 'test_template_chatwoot.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
   }
@@ -292,6 +309,16 @@ await step('settings registry: config/settings.json is well formed and tied to c
 
 await step('installable starter: the manifest, three real PNG icons of the sizes it names, the links in index.html, an install script that never writes HTML from text, caches nothing and asks for no permission, and a built kit carries all of it', () => {
   const r = spawnSync('node', [join(here, 'test_installable.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('app logo (LOGO.md): the drawing rules refuse scripts, outside links, text and non-square drawings; npm run icons fetches the pinned renderer by fingerprint, draws a contact sheet and every icon at its size, updates the manifest and index.html only where needed; the check warns about placeholder and stale icons and refuses an SVG that runs a script', () => {
+  const r = spawnSync('node', [join(here, 'test_icons.mjs')], { encoding: 'utf8', timeout: 600000 });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('logo ideas from a vector image model: off until the teacher switches them on, only on the student\'s own OpenRouter key, validated input, a daily count, and an SVG that could run a script or load from outside refused whole', () => {
+  const r = spawnSync(python, [join(here, 'test_logo_ideas.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

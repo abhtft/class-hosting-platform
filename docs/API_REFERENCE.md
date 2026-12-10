@@ -30,8 +30,11 @@ Create a token. Body:
 | `student_name` | string, ≤ 60 | optional |
 | `slug` | string | optional site name: 1 to 30 of `a-z 0-9 -`, not reserved, not used |
 
-→ `201 { "token": "mds_…", "item": <token view> }`. **The plaintext token is returned only here.**
+→ `201 { "token": "mds_…", "item": <token view> }`. The token is derived from a random nonce kept on the project and the platform's signing secret, so the teacher can show it again with the route below; only its SHA-256 (the project id) and the nonce are stored.
 Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
+
+### `POST /api/admin/tokens/{id}/token`
+Teacher session required. Shows the project's master token again: `200 { "token": "mds_…", "shown_at": <epoch> }` with `cache-control: no-store`. Sets `token_shown_at` on the project and logs `master_token_shown` (teacher, slug, request id; never the token). `404` for an unknown project, a project made before tokens were kept, or a Google-made project (none has a master token); `409` if the project is revoked, or the platform's signing secret changed since the token was made (the token still signs in but cannot be shown); `429` after `tokens.revealsPerHour` shows in one clock hour. A student session cannot call it (`401`). The token list (`GET /api/admin/tokens`) never carries a token.
 
 ### `GET /api/admin/feedback`
 Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ { "token_id", "slug", "student_name", "count", "messages": [ { "id", "message", "created_at", "visitor" } ] } ] }`. Lists portal feedback (from student tokens and `fb#` portal items, open first then newest first) and a read-only summary of each storage-enabled student app's `feedback` collection (skipping `class_quality` thumbs records).
@@ -62,6 +65,15 @@ Body `{ "value": <number>? }` (for a switch, no value). Applies the requested va
 
 ### `POST /api/admin/tokens/{id}/limit-requests/{request}/deny`
 Body `{ "reason": "..." }` (optional, ≤ 300). Marks the request `declined`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
+
+### `GET /api/admin/resource-requests`
+Requests for more of the platform (`lambda/resource_requests.py`, plan: `docs/future/ADMIN_APPROVAL_PLAN.md`) → `200 { "waiting": [ ... ], "recent": [ ... ] }`: waiting requests oldest first (revoked projects left out), then the 20 most recently answered. Each is `{ id, token_id, slug, student_name, state, created_at, updated_at, drafted_by ("ai" | "student"), justification: {goal, why_needed, alternatives, data_touched}, category, items: [ {capability, title, what, on, est_monthly_usd, params: [ {name, label, current, asked, minimum, maximum, integer, unit} ]} ], review: {reason, at, adjusted} }`. The justification is the student's (or their AI's) text: show it as quoted text. A request nobody answered for 14 days is marked `expired` when it is read. A request with an AWS capability also has `plan: { status ("creating" | "ready" | "failed" | "executed"), plan_id, stack, kind, changes: [ {action, type, id, name, replacement} ], problems, permissions, error, no_change }`; reading the list moves a plan that is being created on, and moves a `provisioning` request on to `approved` (the grant is written and the functions get the app role and the `CLASS_RES_*` variables) or `failed` (with `error`). Waiting includes `provisioning` requests.
+
+### `POST /api/admin/tokens/{id}/resource-requests/{request}/approve`
+Body `{ "items": [ {capability, params} ]?, "reason": "..."?, "plan_id": "..."? }`. A request with an AWS capability needs the `plan_id` the teacher was shown: the change set is described and hashed again and runs only if it still matches (`409` otherwise, and `409` for a blocked plan); the request then becomes `provisioning` (`200 { "outcome": "provisioning" }`). An adjustment that changes the AWS part makes a new plan instead and answers `202 { "outcome": "replanned" }`: look again and approve that plan. Without `items`, approves as asked; with `items`, an **adjustment**: the same capabilities or fewer, numbers inside the registry ranges (adding a capability is `400`). Each item runs the feature's own save function (the switch first if it is off, then each number), the request becomes `approved` and the project's `category` becomes `admin`. → `200 { "token": <view> }`. `404` no such request; `409` already answered, changed at the same moment, or the project is revoked; a save function's own error otherwise (the request then stays waiting; what was already saved stays saved).
+
+### `POST /api/admin/tokens/{id}/resource-requests/{request}/ask` and `/deny`
+Body `{ "reason": "..." }` (≤ 300; required for `ask`). `ask` sets `changes_requested`, `deny` sets `denied`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
 
 ### `POST /api/admin/tokens/{id}/approve`
 Body `{ "days": 1..365 }`: new duration counted from now; restores an archived site. → `200 { "token": <view> }`. `409` if nothing is pending.
@@ -138,6 +150,15 @@ Body `{ "note": "..." }` (optional, ≤ 300). Allowed in the last 3 days before 
 ### `POST /api/student/limit-requests`
 Ask the teacher to change one setting shown in `token.settings.rows` (see `lambda/student_limits.py`). Body `{ "setting": "<key>", "value": <number>, "note": "..." }`; for a switch (`feature.*`) only `setting` and `note`, the value is always "on". Nothing changes until the teacher approves. → `200 { "token": <view> }`. `400` the setting cannot be requested, the value is outside the registry range, not a number, the same as now, or the note is over 300 characters; `409` a request for this setting is already waiting, or the project is revoked.
 
+### `GET /api/student/resource-requests`
+→ `200 { "category": "user" | "admin", "capabilities": [ {id, title, what, on, needs, params: [ {name, label, value, minimum, maximum, integer, unit} ]} ], "requests": [ ... ] }`. The capabilities are the catalogue (`kind: "feature"`: `backend`, `jobs`, `ai`, `storage`, `knowledge`, `domain`; `kind: "aws"`: `schedule` (`everyHours`), `queue` (`retentionHours`), listed only on a platform with provisioning) with this project's values; `requests` are the student's own, newest first (at most 20), each `{ id, state, created_at, updated_at, items, justification, drafted_by, answer: {reason, at, adjusted, asked_items} }`. States: `awaiting_review`, `provisioning` (approved, AWS is creating it), `approved`, `changes_requested`, `denied`, `withdrawn`, `expired`, `failed` (with `error`).
+
+### `POST /api/student/resource-requests`
+Body `{ "items": [ {"capability": "<id>", "params": {"<name>": <number>}} ], "justification": {"goal", "why_needed", "alternatives"?, "data_touched"?}, "drafted_by": "ai" | "student" }`. Nothing changes until the teacher answers; the teacher gets an alert e-mail (at most one every 10 minutes for the class, with the project's name and the capability names only). → `201 { "request": ... }`. `400` an unknown capability or number, a number outside the registry range, a feature that is already on with no number asked, an AWS capability whose `needs` (the backend) is off and not in the same request, an AWS capability on a platform without provisioning, no justification or a field over 600 characters, more than 6 items; `409` a request is already waiting, or the project is revoked; `429` more than 5 requests in a day.
+
+### `POST /api/student/resource-requests/{request}/withdraw`
+Takes back a waiting request. → `200 { "request": ... }`. `404`, `409` (already answered).
+
 The token view now has a `settings` block: `rows` (each with `key`, `group`, `label`, `kind` (`switch`, `number`, `info`, `date`), `value`, `minimum`, `maximum`, `requestable`, `pending`) and `requests` (the student's own requests with `state` `pending`, `approved` or `declined`, and the teacher's `reason`). It never holds a key, a secret, a file name or stored content.
 
 ### Publishing the frontend
@@ -167,6 +188,8 @@ Body `{ "page": "student" | "teacher" | "help", "message": "..." }` (`message` 1
 ### Class AI usage
 
 `GET /api/student/ai` returns `200 { "token": <view> }` with fresh usage (read from OpenRouter, cached 20 s). The student page asks once a minute.
+
+`POST /api/student/logo-ideas` `{ "prompt": "a leaf on a notebook", "colors": ["#15803d"] }` returns `200 { "svg", "model", "ideas_left_today" }`: one logo idea from a vector image model, made with the student's own OpenRouter key (paid from their AI cap). `403` while the teacher's "Logo ideas" switch (`logo_ideas` in `PUT .../ai`) is off, class AI is off or the student is not on OpenRouter; `400` bad prompt (3 to 600 characters) or colours (up to 3 `#rrggbb`); `429` after 10 ideas in a day; `402` AI allowance used up; `502` when the model fails or its SVG contains a script, event handler or outside link (refused whole). See `lambda/logo_ideas.py`.
 
 ### Class storage usage
 
@@ -215,6 +238,9 @@ Returned by almost every route above (`token`, `item`, or inside lists).
   "archived": false,                "archived_at": null,
   "regen": { "state": "none" },     // none | pending | approved | denied (+ requested_at, note, resolved_at, days, reason)
   "can_request_regen": false,
+  "token_stored": true,             // false: made before tokens were kept, so nothing can be shown
+  "token_viewable": true,           // stored and not revoked: the teacher's Show and Copy work
+  "token_shown_at": null,           // when the teacher last showed it
   "custom_domain": {
     "available": true, "enabled": false, "domain": "", "state": "none",
     "message": "", "cname_target": "<id>.cloudfront.net", "site_url": ""

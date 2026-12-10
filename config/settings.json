@@ -116,6 +116,11 @@
       "id": "install",
       "title": "Installation (set by the installer)",
       "help": "Names and ids the installer fills in. Normally changed only with the install and domain commands."
+    },
+    {
+      "id": "capabilities",
+      "title": "AWS extras for an app (teacher-approved)",
+      "help": "The ranges a student's request for an app's own AWS resources must stay inside. The teacher approves each request; these only bound what can be asked."
     }
   ],
   "settings": [
@@ -750,6 +755,21 @@
       "env": "WARN_DAYS",
       "code": [
         "portal.WARN_DAYS"
+      ]
+    },
+    {
+      "key": "tokens.revealsPerHour",
+      "group": "tokens",
+      "title": "Times per hour the teacher can show a master token",
+      "help": "How many times in one hour the teacher page may show a project's master token. A cap against a stolen teacher session copying every token by script.",
+      "unit": "times",
+      "default": 100,
+      "min": 10,
+      "max": 1000,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "master_token.REVEALS_PER_HOUR"
       ]
     },
     {
@@ -3221,6 +3241,21 @@
       ]
     },
     {
+      "key": "chatwoot.assistMaxTokens",
+      "group": "chatwoot",
+      "title": "Longest answer of Fill with AI",
+      "help": "The most the model may write when it drafts the empty fields of a form for the owner (Studio's sparkle button).",
+      "unit": "tokens",
+      "default": 1200,
+      "min": 300,
+      "max": 4000,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_assist.MAX_TOKENS"
+      ]
+    },
+    {
       "key": "chatwoot.orchestratorMaxDepartments",
       "group": "chatwoot",
       "title": "Most departments behind one number",
@@ -4902,9 +4937,77 @@
       "code": [
         "access.PEOPLE_PER_PROJECT"
       ]
+    },
+    {
+      "key": "capabilities.scheduleEveryHours",
+      "group": "capabilities",
+      "title": "Schedule: hours between calls",
+      "help": "How often a granted schedule calls the app's backend. The minimum keeps a schedule from running the backend more than once an hour.",
+      "unit": "hours",
+      "default": 24,
+      "min": 1,
+      "max": 168,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Each call is one backend run (Lambda requests and duration).",
+      "code": [
+        "capabilities.DEFAULT_EVERY_HOURS"
+      ]
+    },
+    {
+      "key": "capabilities.queueRetentionHours",
+      "group": "capabilities",
+      "title": "Queue: hours a message is kept",
+      "help": "How long an unread message stays in an app's queue before SQS deletes it (SQS allows up to 14 days).",
+      "unit": "hours",
+      "default": 96,
+      "min": 1,
+      "max": 336,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "SQS bills per request; the first million a month are free.",
+      "code": [
+        "capabilities.DEFAULT_RETENTION_HOURS"
+      ]
     }
   ],
   "fixed": [
+    {
+      "code": "master_token.VERSION",
+      "reason": "The version of the master-token derivation stored on each project (1). A format marker, not a limit."
+    },
+    {
+      "code": "master_token.HOUR",
+      "reason": "One hour in seconds (3600): the window of the reveal cap, which tokens.revealsPerHour counts in."
+    },
+    {
+      "code": "resource_requests.MAX_ITEMS",
+      "reason": "The most capabilities in one resource request (6): the catalogue has six, so one request can name each once."
+    },
+    {
+      "code": "resource_requests.MAX_TEXT",
+      "reason": "The longest justification field of a resource request (600 characters): enough for a reason in plain words, short enough for the teacher to read on one card."
+    },
+    {
+      "code": "resource_requests.MAX_REASON",
+      "reason": "The longest teacher note on a resource request (300 characters): the same length as the note on a setting request."
+    },
+    {
+      "code": "resource_requests.PER_DAY",
+      "reason": "Resource requests one project may send a day (5): a guard against a looping AI editor, not a class setting."
+    },
+    {
+      "code": "resource_requests.WAIT_DAYS",
+      "reason": "Days a resource request waits for an answer before it expires (14): two school weeks, the window in the plan."
+    },
+    {
+      "code": "resource_requests.KEEP_DAYS",
+      "reason": "Days an answered resource request is kept before its TTL removes it (180): about one term of history."
+    },
+    {
+      "code": "resource_requests.NOTIFY_EVERY_SECONDS",
+      "reason": "At most one resource-request e-mail to the teacher every 600 seconds (10 minutes): keeps a busy class from flooding the mailbox; the Requests tab always lists them all."
+    },
     {
       "code": "chatwoot_media.MAX_LIBRARY_ITEMS",
       "reason": "The most items one project Media library holds (100): keeps the medialib#<tenant> DynamoDB item well below the item size ceiling, not a setting tuned per agent."
@@ -4976,6 +5079,26 @@
     {
       "code": "chatwoot_consistency.FIELD_CHARS",
       "reason": "A text is cut to the longest length the platform accepts for any field (the instructions) before the model reads it: the limit of the fields themselves, not a separate choice."
+    },
+    {
+      "code": "chatwoot_assist.FORMS",
+      "reason": "The fields Fill with AI may write and their lengths: the platform's own limits of those fields (instructions, fixed texts, department parts), not a separate choice."
+    },
+    {
+      "code": "chatwoot_assist.CONTEXT_CHARS",
+      "reason": "How much of each piece of context Fill with AI reads (1500 characters): enough for the gist of a field, a detail of the prompt, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_assist.BRIEF_CHARS",
+      "reason": "The longest description of the business the owner may give Fill with AI: the same as the longest message of Studio's test chat."
+    },
+    {
+      "code": "chatwoot_assist.CORRECTIONS_SHOWN",
+      "reason": "How many of the newest corrections Fill with AI reads as context: a detail of the prompt."
+    },
+    {
+      "code": "chatwoot_assist.NAMES_SHOWN",
+      "reason": "How many shelf, file and department names Fill with AI reads as context: a detail of the prompt."
     },
     {
       "code": "chatwoot_repeat.SHOWN_CHARS",
@@ -5216,6 +5339,22 @@
     {
       "code": "feedback.RATE_LIMIT_PER_HOUR",
       "reason": "Abuse brake for non-teacher portal feedback submissions per IP per hour (20)."
+    },
+    {
+      "code": "logo_ideas.PER_DAY",
+      "reason": "The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets."
+    },
+    {
+      "code": "logo_ideas.MAX_PROMPT",
+      "reason": "The longest description of a logo idea (600 characters): a logo is described in a sentence, and the platform adds its own design brief."
+    },
+    {
+      "code": "logo_ideas.MAX_SVG_BYTES",
+      "reason": "The largest SVG accepted from the image model (400 KB): far above a usable logo, a bound on the portal's response, not a setting."
+    },
+    {
+      "code": "logo_ideas.TIMEOUT_SECONDS",
+      "reason": "How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout."
     }
   ]
 }

@@ -252,7 +252,8 @@ def publish(item, now):
     import storage
     # the connectors (class AI, class storage, class knowledge), when the teacher has switched them on for this student
     import auth
-    ai_vars = {**ai.env_for(item), **storage.env_for(item), **knowledge.env_for(item), **auth.env_for(item)}
+    import capabilities  # resources the teacher granted this app (resource_requests.py): their names, and the app's own role
+    ai_vars = {**ai.env_for(item), **storage.env_for(item), **knowledge.env_for(item), **auth.env_for(item), **capabilities.env_for(item)}
     try:
         if b.get("function_name"):
             if b.get("runtime") and b["runtime"] != runtime:
@@ -260,7 +261,7 @@ def publish(item, now):
             lam.update_function_code(FunctionName=name, S3Bucket=bucket, S3Key=key)
         else:
             lam.create_function(
-                FunctionName=name, Runtime=runtime, Role=os.environ["SANDBOX_ROLE_ARN"], Handler=handler,
+                FunctionName=name, Runtime=runtime, Role=capabilities.role_for(item), Handler=handler,
                 Code={"S3Bucket": bucket, "S3Key": key}, MemorySize=MEMORY_MB, Timeout=ai.timeout_for(item),
                 Description=f"Student backend for {slug}", Tags={"managed-by": "student-deploy", "slug": slug},
                 **({"Environment": {"Variables": ai_vars}} if ai_vars else {}))
@@ -354,6 +355,9 @@ def set_env(item, var, value, now):
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in on or off instead (npm run signin).")
+    import capabilities
+    if capabilities.reserved_name(item, var):
+        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
     if not ENV_NAME_RE.match(var) or var.startswith(ENV_RESERVED) or var in ENV_RESERVED_NAMES:
         raise PortalError(400, "Use a name with letters, digits and underscores, starting with a letter (not AWS_*, LAMBDA_* or TZ).")
     if len(value) > 1024:
@@ -376,6 +380,9 @@ def delete_env(item, var, now):
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in off instead (npm run signin -- off).")
+    import capabilities
+    if capabilities.reserved_name(item, var):
+        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
     variables = _current_env(name)
     variables.pop(var, None)
     return _write_env(item, name, variables)

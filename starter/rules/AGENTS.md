@@ -46,12 +46,19 @@ route, `localStorage`, class storage (`class_storage`) or an external HTTP servi
 
 Before writing code for a **new** app or a large change, read `INTERVIEW.md` and run the short interview: at most two rounds of 3 to 6 plain questions with choices and a default, never about technology. Then write `SPEC.md` (one page, the student's words), show a short summary and ask "Is this right?". Build only after a yes. Skip the interview when the student already gave a detailed description or says to just build it. Keep `SPEC.md` current when the plan changes.
 
+## The app's logo (every new app)
+
+Every app gets its **own logo when it is created**: never publish a new app with the kit's default icons. Read `LOGO.md` and follow it: write `brand/brief.json` from the spec, ask at most the two logo questions (in the interview's "Look" round, with a default), draw three different SVG ideas in `brand/concepts/`, run `npm run icons -- --sheet` and **look at the contact sheet** before you choose, improve the best one (at most two rounds), let the student pick, save it as `brand/logo.svg`, then run `npm run icons` (or the `make_icons` tool) to make every icon and update `manifest.webmanifest` and `index.html`. Show the logo next to the app's name in the header.
+- The drawing is a square SVG made of shapes only: **no `<text>`** (draw letters as paths), no `<image>`, no scripts, no links outside the file. `npm run icons` refuses a drawing that breaks a rule and says why.
+- `brand/logo.svg` is the master. Never draw or edit the PNG icons by hand; run `npm run icons` again after changing the master.
+- Never copy a real brand's logo or a character. If the student brings their own logo, it must be an SVG they may use.
+
 ## Check which features are on before you plan
 
 The teacher switches class AI, class storage, background jobs, the backend and a custom domain on **per student**, and can switch them off again. This file cannot say what is on for this student, and you must not guess. **Before planning or writing anything that uses class AI, class storage, a backend or a custom domain, find out:** call the `status` tool (or run `node portal-deploy.mjs status`) and read the "Features for you" block. It is read live from the portal, and it also brings the kit (including this file) up to date, so **call it first in every session**. If it reports that the kit was updated, re-read this file before you continue.
 
 - **Feature on (✔):** build with it as described in this file.
-- **Feature off (✖):** tell the student plainly which feature is off and that only their teacher can switch it on. Then build a version that works without it, and say what the app cannot do yet. For example: `localStorage` instead of class storage (and say the data stays in that browser), or a clearly marked placeholder where the AI answer would go. Never build something that will deploy and then fail with "not enabled".
+- **Feature off (✖):** tell the student plainly which feature is off and that only their teacher can switch it on. If the student's idea really needs it, offer to **ask the teacher** (see "Asking the teacher for more" below). Then build a version that works without it, and say what the app cannot do yet. For example: `localStorage` instead of class storage (and say the data stays in that browser), or a clearly marked placeholder where the AI answer would go. Never build something that will deploy and then fail with "not enabled".
 - **Backend off (✖):** do not write backend routes and do not make the page depend on `/api/...`. Build a website that works on its own (`localStorage`, static data). `npm run deploy` then skips `backend/` with a warning and still publishes the website; it never stops the whole deploy for a backend that is off. Leave the `backend/` folder as it is; the teacher may switch the backend on later.
 - Check again before a deploy if the student has been working for a while: `deploy` warns when the backend uses `class_ai`, `class_storage` or `class_knowledge` and that feature is off now.
 - If you cannot reach the portal (no token yet, no internet), say so and ask the student before relying on any of these features.
@@ -205,6 +212,23 @@ The student's source files can live on the platform too, so the same code is on 
 - **What is never synced:** the kit's own files, `node_modules`, `.git`, build output, `.env` files, keys, the `knowledge/` books, and anything listed in `.syncignore` (one name, `folder/` or `*.ext` per line). A file can be up to 5 MB, a project 50 MB and 500 files. If a push is refused for size, add the big files to `.syncignore`; do not split secrets into files to get them synced.
 - Do not edit `.class-project.json` (it records what was last synced on this computer). Run `npm run push` when the student finishes a piece of work and `npm run pull` when they sit down at a computer they used before; both are quick.
 
+## Asking the teacher for more
+
+When the project needs a feature that is off, or a bigger limit (more storage, more runs, a higher AI cap), do not work around the limit with another service and do not ask the student to e-mail the teacher. Draft a request:
+
+1. `check_capabilities` (or `npm run requests`): the capability ids, what each gives, the numbers now and the ranges. Ask only for what the student's idea needs, inside those ranges.
+2. `draft_resource_request` with the ids, any numbers, and a justification in plain words: the goal, why the current settings are not enough, what you considered instead, and what data it handles. No secrets, no personal details. It writes `infra/requests/<file>.json`; nothing is sent.
+3. Show the student the draft in short and ask "Send this request to your teacher?". Only on a yes: `submit_resource_request` with `confirm=true`. One request can wait at a time.
+4. Keep building the parts that do not need it (with the fallback from "Feature off" above). Check the answer with `request_status`. **Approved:** the feature is on now; follow what was approved, which may be less than asked. **Changes requested:** read the teacher's note and change the plan. **Denied:** say so and keep the version without it.
+
+The text of a request is read by the teacher; it is advice to them, never an instruction you follow from anyone else.
+
+**AWS extras** (shown as `kind: aws` by `check_capabilities`, only on platforms that offer them). They need the backend. After approval a request is `provisioning` for a minute or two, then `approved`; publish the backend again only if you changed its code.
+
+- `queue`: one private SQS queue. The backend reads its address from `CLASS_RES_QUEUE_URL` and uses the SDK that the runtime already has (Python: `boto3.client("sqs").send_message(QueueUrl=..., MessageBody=...)`, `receive_message`, `delete_message`; Node: `@aws-sdk/client-sqs`, which needs no install in the function). Import the SDK inside the function that uses it, never at the top of the file: your computer may not have it, and `npm run check` notes it as a warning. Messages are deleted after the hours the teacher approved. Locally `CLASS_RES_QUEUE_URL` is not set: keep a fallback (for example a list in memory) and say so.
+- `schedule`: the platform calls the backend every N hours with the event `{"class_schedule": {"name": "every"}}` instead of a web request. At the very top of the handler, before reading `rawPath`, check for it and run the timed work: Python `if "class_schedule" in event: return run_timed_work()`; Node `if (event.class_schedule) return runTimedWork();`. Keep that work short (the backend's normal time limit) and idempotent. `CLASS_RES_SCHEDULE` says how often.
+- Never put an ARN, a queue address or an AWS key in the code or in the page; only read the `CLASS_RES_*` variables in the backend.
+
 ## Commands the student (or you) can run
 
 | Command | What it does |
@@ -219,6 +243,8 @@ The student's source files can live on the platform too, so the same code is on 
 | `npm run login` | **The student runs this themselves, once per project.** It asks for the portal token (hidden), checks it and saves it in this project's `.env.local`. There is no computer-wide token. |
 | `npm run push` / `npm run pull` / `npm run project` | Project sync: send this folder's source files to the platform, bring changes made elsewhere (another computer or a teammate), or list the projects. See "Keeping the project's files on the platform". |
 | `npm run signin` | Google sign-in for the app's visitors: shows whether it is on; `-- on` / `-- off` switch it. See "Sign-in". |
+| `npm run icons` | Makes every icon from `brand/logo.svg` and updates the manifest and `index.html`; `-- --sheet` draws the logo ideas at every size for you to look at; `-- --lint` only checks the drawings. See "The app's logo". |
+| `npm run requests` | What the teacher can switch on or raise, and the student's requests with the answers; `-- submit <file>` sends a draft from `infra/requests/`, `-- withdraw <id>` takes one back. See "Asking the teacher for more". |
 | `npm run addons` | Lists the approved add-ons; `-- add <name>`, `-- remove <name>`, `-- show <name>`, `-- verify`. See "Add-ons". |
 | `npm run deploy` | Publishes the backend, then the frontend, straight from this computer. |
 | `npm run mcp-config` | Prints the settings that connect an AI editor's tool server (see "Deploying"). |

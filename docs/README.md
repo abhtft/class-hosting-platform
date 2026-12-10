@@ -97,6 +97,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/RAG_ROADMAP.md](future/RAG_ROADMAP.md) | Design: measured, trustworthy book answers (benchmark, guards, Hindi, drift) |
 | [future/CONFIGURATION_PLAN.md](future/CONFIGURATION_PLAN.md) | Design: student project and shelf settings files inside the teacher's ranges |
 | [future/MIGRATION_PLAN.md](future/MIGRATION_PLAN.md) | Design: a migration assistant that says whether an existing app can move onto the platform |
+| [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md) | Design: student apps ask for extra AWS capabilities; the teacher approves, adjusts or denies; the platform provisions them |
 
 ### 2.5 Background and project files
 

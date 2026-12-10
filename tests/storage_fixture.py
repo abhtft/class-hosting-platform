@@ -28,7 +28,7 @@ port = server.server_address[1]
 server.server_close()
 backends._clients["s3"] = FakeS3(port)
 portal._store = portal.MemoryStore()
-portal.token_vault._store = portal.token_vault.MemoryVault()
+portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": "", "hash": "x", "secret": portal.b64(b"3" * 32)})  # the signing secret a master token is derived from
 now = int(time.time())
 
 

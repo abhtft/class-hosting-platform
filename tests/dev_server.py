@@ -99,7 +99,6 @@ openrouter.transport = dev_router
 openrouter._secret.update(value="mgmt-secret", at=10**12)
 salt = b"dev-salt-dev-sal"
 portal._store = portal.MemoryStore()
-portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("teacher-pass-123", salt)), "secret": portal.b64(b"d" * 32)})
 
@@ -122,6 +121,8 @@ seed("Bob", 2, regen={"state": "pending", "requested_at": t0 - 7200, "note": "Ne
 seed("Carol", -1)
 dave = seed("Dave", -5, archived=True, archived_at=t0 - 2 * DAY)
 seed("Erin", 10, revoked=True)
+frank = seed("Frank", 15)
+portal.db().update(f"tok#{frank}", {}, remove=("token_nonce", "token_v"))  # made before master tokens were kept: the card says "not stored"
 print("Teacher: teacher / teacher-pass-123")
 _alice = portal.db().get(f"tok#{[k for k in portal.db().items if k.startswith('tok#') and portal.db().items[k].get('student_name') == 'Alice'][0][4:]}")
 portal.db().update(_alice["pk"], {"traces": {"level": "masked"}})

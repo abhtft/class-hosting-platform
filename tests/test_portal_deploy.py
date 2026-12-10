@@ -17,7 +17,6 @@ from fakes import FakeCloudFront, FakeS3, FakeSSM, invalidations, store  # noqa:
 app.s3, app.ssm, app.cloudfront = FakeS3(), FakeSSM(), FakeCloudFront()  # FakeSSM knows legacy student "alice"
 salt = b"saltsaltsaltsalt"
 portal._store = portal.MemoryStore()
-portal.token_vault._store = portal.token_vault.MemoryVault()
 portal._teacher.update(loaded_at=10**12, value={
     "username": "teacher", "salt": portal.b64(salt), "hash": portal.b64(portal.scrypt_hash("correct horse", salt)),
     "secret": portal.b64(b"1" * 32),

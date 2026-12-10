@@ -86,7 +86,7 @@ try {
   assert.equal(init.result.serverInfo.name, 'class-platform');
   mcp.notify('notifications/initialized');
   const tools = (await mcp.call('tools/list')).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'update_kit']);
+  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'make_icons', 'check_capabilities', 'draft_resource_request', 'submit_resource_request', 'request_status', 'update_kit']);
   assert.deepEqual(tools.find((t) => t.name === 'update_kit').inputSchema.required, ['confirm']);
   assert.deepEqual(tools.find((t) => t.name === 'deploy').inputSchema.required, ['confirm']);
   for (const name of ['pull_project', 'push_project']) assert.match(tools.find((t) => t.name === name).description, /ask the student first[\s\S]*confirm=true/i, `${name} asks before it acts`);
@@ -218,6 +218,31 @@ try {
   assert.equal(updated.isError, false, updated.content[0].text);
   assert.match(updated.content[0].text, /Updated .* file\(s\).*Restart this tool server/s);
   say('update_kit (the manual route) still needs a yes');
+
+  // asking the teacher for more: list, draft (a file, nothing sent), send only with a yes, then the state
+  const caps = await mcp.tool('check_capabilities');
+  assert.equal(caps.isError, false, caps.content[0].text);
+  assert.match(caps.content[0].text, /App category: user/);
+  assert.match(caps.content[0].text, /storage: Class storage/);
+  const draft = await mcp.tool('draft_resource_request', { items: [{ capability: 'knowledge' }], justification: { goal: 'Answer questions from the class textbook', why_needed: 'The app must quote the book with its page' } });
+  assert.equal(draft.isError, false, draft.content[0].text);
+  const draftFile = draft.content[0].text.match(/Draft written to (\S+\.json)/)[1];
+  assert.ok(draftFile.includes(join('infra', 'requests')), draftFile);
+  assert.equal(JSON.parse(rf(draftFile, 'utf8')).drafted_by, 'ai');
+  const noYes = await mcp.tool('submit_resource_request', { file: draftFile, confirm: false });
+  assert.equal(noYes.isError, true);
+  assert.match(noYes.content[0].text, /Not sent/);
+  const outside = await mcp.tool('submit_resource_request', { file: join(kit, 'package.json'), confirm: true });
+  assert.equal(outside.isError, true, 'only a draft in infra/requests/ can be sent');
+  const sentReq = await mcp.tool('submit_resource_request', { file: draftFile, confirm: true });
+  assert.equal(sentReq.isError, false, sentReq.content[0].text);
+  assert.match(sentReq.content[0].text, /Sent to your teacher/);
+  assert.ok(JSON.parse(rf(draftFile, 'utf8')).sent_at, 'the draft records that it was sent');
+  const twice = await mcp.tool('submit_resource_request', { file: draftFile, confirm: true });
+  assert.equal(twice.isError, true, 'a sent draft is not sent twice');
+  const state = await mcp.tool('request_status');
+  assert.match(state.content[0].text, /awaiting review: knowledge/);
+  say('requests: check_capabilities lists the catalogue, a draft is only a file, sending needs a yes and a file in infra/requests/, request_status shows it waiting');
 
   mcp.close();
   // a rejected token is explained, not dumped

@@ -20,7 +20,7 @@ Why it matters here: students are beginners. Instead of learning `npm run check`
 |---|---|
 | Package | `class-platform-mcp` (published by the teacher's portal, not on the public npm registry) |
 | Transport | **stdio**: the editor starts the process and exchanges one JSON-RPC 2.0 message per line on stdin/stdout |
-| Tools | `init_project`, `check_project`, `deploy`, `status`, `logs`, `project_status`, `pull_project`, `push_project`, `project_auto`, `list_addons`, `add_addon`, `remove_addon`, `update_kit` |
+| Tools | `init_project`, `check_project`, `deploy`, `status`, `logs`, `project_status`, `pull_project`, `push_project`, `project_auto`, `list_addons`, `add_addon`, `remove_addon`, `make_icons`, `update_kit` |
 | Who writes the files | The tools run existing scripts (`check.mjs`, `portal-deploy.mjs`, `platform.mjs`) and unpack the starter kit; nothing else |
 | Token | Never in the editor's settings. Read from the environment or the project's `.env.local` (`npm run login` saves it there). There is no computer-wide token |
 | Code | `starter/mcp/server.mjs` (the one server), `bin.mjs` (command entry), `setup.mjs` (editor setup), `jsonc.mjs`, `package.json`; built by `starter/build-mcp-package.mjs` |
@@ -42,6 +42,7 @@ Why it matters here: students are beginners. Instead of learning `npm run check`
 | `list_addons` | Add-ons: the teacher-approved skills (guides) and modules (packages), and which ones the project has. Reads only (`name` shows one in detail) | No |
 | `add_addon` | Add-ons: adds one approved add-on: a guide in `skills/<name>.md` and, for a module, the exact approved package in `frontend/` (scripts off; undone if it brings anything unapproved). See [ADDONS.md](ADDONS.md) | **Yes** (`confirm=true`) |
 | `remove_addon` | Add-ons: takes one out again (its guide, and the package) | **Yes** (same) |
+| `make_icons` | The app's logo ([LOGO.md](../starter/template/LOGO.md)): `sheet=true` checks the logo ideas and returns the contact sheet as a picture; otherwise makes every icon from `brand/logo.svg` and updates the manifest and `index.html`. Writes only those files (kit projects only) | No |
 | `update_kit` | Brings the kit's own files (rules, `tools/`, deploy script, helpers) up to date. Never touches the student's code, `.env` files or files the student edited | **Yes** |
 
 The "ask first" rule is written into each tool's **description**, which is what the AI reads. The tools also enforce it: without `confirm: true` they do nothing and answer with the sentence the AI should say to the student.
