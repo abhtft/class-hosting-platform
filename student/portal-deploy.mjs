@@ -633,6 +633,11 @@ async function requestsCommand() {
     const numbers = c.params.map((p) => `${p.name} ${p.value ?? '-'} (${p.minimum} to ${p.maximum})`).join(', ');
     console.log(`  ${c.on ? 'ON ' : 'off'}  ${c.id}: ${c.title}. ${c.what}${numbers ? ` Numbers: ${numbers}.` : ''}`);
   }
+  const extras = data.extras || { grants: [] };
+  if (extras.grants.length) {
+    console.log(`AWS extras your teacher granted (this month about $${extras.spend.usd.toFixed(2)} of a $${extras.spend.cap_usd.toFixed(2)} cap):`);
+    for (const g of extras.grants) console.log(`  ${g.paused ? 'PAUSED' : 'on    '}  ${g.capability}: ${g.title}${g.paused ? ` (${g.paused_text}; the resource and its data are kept, your code gets "access denied" until it is resumed)` : ''}`);
+  }
   if (!data.requests.length) { console.log('No requests yet.'); return; }
   console.log('Your requests (newest first):');
   for (const r of data.requests) {

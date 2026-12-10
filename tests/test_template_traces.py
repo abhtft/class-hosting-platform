@@ -40,8 +40,7 @@ assert m and "dynamodb:PutItem" not in m.group(1) and "dynamodb:UpdateItem" not 
 assert template.count("TracesTable.Arn") == 9, "two writers, the Chatwoot worker (writes only under t#cw:*), the Chatwoot admin function (reads only t#cw:*), the portal (table and indexes) and the daily sweeper (one index query, the r# summaries): no one else is given the table"
 sweeper = block("SweeperFunction")
 assert re.search(r"- UseTraces\n\s+- Effect: Allow\n\s+Action: dynamodb:Query\n\s+Resource: !Sub '\$\{TracesTable\.Arn\}/index/by-day'", sweeper), "the sweeper may only query the day index, to find the oldest trace"
-assert re.search(r"- UseAlertsAndTraces\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic", sweeper), "and publish to the one alert topic"
+assert re.search(r"- UseAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic", sweeper), "and publish to the one alert topic (trace reminders and AWS extras warnings)"
 assert re.search(r"- UseTraces\n\s+- Effect: Allow\n\s+Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt TracesTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['r#\*'\]", sweeper), "the sweeper writes only the r# summaries"
-assert "ALERTS_TOPIC_ARN: !If [UseAlertsAndTraces, !Ref AlertsTopic, '']" in sweeper
-assert "UseAlertsAndTraces: !And [!Condition UseAlerts, !Condition UseTraces]" in template
+assert "ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, '']" in sweeper  # remind_about_traces still does nothing without traces
 print("ok")

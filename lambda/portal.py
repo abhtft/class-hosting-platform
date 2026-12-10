@@ -786,6 +786,15 @@ def dispatch(method, path, body, event, now, site_url):
         if (method, path) == ("GET", "/api/admin/resource-requests"):  # requests for more of the platform (resource_requests.py)
             import resource_requests
             return reply(200, **resource_requests.teacher_list(now))
+        rr_teacher = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests", path)
+        if method == "POST" and rr_teacher:  # the teacher adds an extra themselves: same request, plan and approval (phase R4)
+            import resource_requests
+            item = get_token(rr_teacher.group(1))
+            entry = resource_requests.submit(item, body, now, by_teacher=True)
+            return reply(201, request=resource_requests.teacher_view(entry, item, now))
+        if (method, path) == ("POST", "/api/admin/extras/email-sender"):
+            import extras
+            return reply(200, **extras.set_email_sender(body, now))
         rr_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/resource-requests/([0-9a-f]{16})/(approve|ask|deny)", path)
         if method == "POST" and rr_answer:
             import resource_requests
@@ -796,6 +805,26 @@ def dispatch(method, path, body, event, now, site_url):
             else:
                 item = resource_requests.answer(item, request_id, body, now, "changes_requested" if verb == "ask" else "denied")
             return reply(200, token=view(item, now, site_url))
+        if (method, path) == ("GET", "/api/admin/extras"):  # granted AWS extras: spend, caps, pauses, history (extras.py)
+            import extras
+            return reply(200, **extras.overview(now))
+        if (method, path) == ("POST", "/api/admin/extras/class-cap"):
+            import extras
+            return reply(200, **extras.set_class_cap(body, now))
+        extra_action = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/extras/([a-z]{2,20})/(pause|resume|revoke)", path)
+        if method == "POST" and extra_action:
+            import extras
+            extras.teacher_action(get_token(extra_action.group(1)), extra_action.group(2), extra_action.group(3), now)
+            return reply(200, **extras.overview(now))
+        extra_app = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(extras-cap|move-to-user)", path)
+        if method == "POST" and extra_app:
+            import extras
+            item = get_token(extra_app.group(1))
+            if extra_app.group(2) == "extras-cap":
+                extras.set_app_cap(item, body, now)
+            else:
+                extras.move_to_user(item, now)
+            return reply(200, **extras.overview(now))
         limit_answer = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/limit-requests/([0-9a-f]{16})/(approve|deny)", path)
         if method == "POST" and limit_answer:  # the teacher answers a setting request (student_limits.py)
             import student_limits
@@ -984,7 +1013,12 @@ def sweep(now=None):
     import ai
     ai_result = ai.sweep(now)  # disables the AI key of every student who is no longer active (and re-enables after an extension)
     failed += ai_result["failed"]
+    import extras
+    extras_result = extras.daily(now)  # granted AWS extras: measure the month's spend, apply the caps, pause at expiry, remove later
+    failed += extras_result["failed"]
     result = {"archived": done, "failed": failed, "domains_removed": removed}
+    if extras_result["changed"]:
+        result["extras_changed"] = extras_result["changed"]
     if ai_result["changed"]:
         result["ai_keys_changed"] = ai_result["changed"]
     return result

@@ -8,6 +8,9 @@ import { shown } from './limits.js';
 const value = (p, v) => shown({ kind: 'number', value: v, unit: p.unit });
 
 function itemLine(it) {
+  if (it.kind === 'proposal' && it.proposal) {
+    return h('li', {}, 'Proposal (not in the catalogue, creates nothing): ', h('span', { class: 'quote' }, `“${it.proposal.service}: ${it.proposal.what}”`));
+  }
   const parts = it.params.filter((p) => p.asked !== null && p.asked !== undefined).map((p) => `${p.label}: ${value(p, p.current)} → ${value(p, p.asked)}`);
   const head = it.on ? it.title : `${it.title}: switch on`;
   const cost = it.est_monthly_usd !== null && it.est_monthly_usd !== undefined ? ` (at most ${usd(it.est_monthly_usd)} a month)` : '';
@@ -40,7 +43,7 @@ export function resourceRow(w, act) {
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, '+'),
     h('div', { class: 'student-main' },
       h('span', { class: 'title' }, `${w.student_name || w.slug} asks for more`),
-      h('span', { class: 'small muted' }, `${w.slug} · ${w.drafted_by === 'ai' ? 'drafted by their AI editor' : 'written by the student'} · ${date(w.created_at)}`),
+      h('span', { class: 'small muted' }, `${w.slug} · ${{ ai: 'drafted by their AI editor', teacher: 'added by you' }[w.drafted_by] || 'written by the student'} · ${date(w.created_at)}`),
       quoted('Goal', j.goal), quoted('Why', j.why_needed), quoted('Considered', j.alternatives), quoted('Data', j.data_touched)),
     h('div', { class: 'student-state' }, h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, w.items.map(itemLine)), planBlock(w.plan)),
     w.state === 'provisioning'
@@ -93,4 +96,92 @@ async function askChanges(w, base, act) {
 async function decline(w, base, act) {
   const r = await ask({ title: `Decline for ${w.slug}`, text: 'Nothing changes.', fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
   if (r) act(`${base}/deny`, { reason: r.reason }, 'Request declined');
+}
+
+// ---------------------------------------------------------------- granted AWS extras (lambda/extras.py, phase R3)
+
+const pct = (spend, cap) => (cap > 0 ? Math.min(999, Math.round((spend / cap) * 100)) : 0);
+
+/** One app with granted extras: each extra with Pause / Resume / Revoke, the month's spend against its cap, Set cap, Move back to user. */
+function extrasApp(a, act) {
+  const base = `/api/admin/tokens/${a.token_id}`;
+  const rows = a.grants.map((g) => h('li', {},
+    `${g.title}${Object.keys(g.params).length ? ` (${Object.entries(g.params).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}`,
+    g.paused ? h('span', { class: 'bad' }, ` · ${g.paused_text}`) : h('span', { class: 'muted' }, ' · on'), ' ',
+    g.paused
+      ? h('button', { class: 'small', onclick: () => act(`${base}/extras/${g.capability}/resume`, {}, `${g.title} resumed`) }, 'Resume')
+      : h('button', { class: 'small', onclick: () => act(`${base}/extras/${g.capability}/pause`, {}, `${g.title} paused`) }, 'Pause'), ' ',
+    h('button', { class: 'small danger', onclick: () => revoke(a, g, base, act) }, 'Revoke…')));
+  const s = a.spend;
+  return h('div', { class: 'request' },
+    h('span', { class: 'avatar', 'aria-hidden': 'true' }, '☁'),
+    h('div', { class: 'student-main' },
+      h('span', { class: 'title' }, `${a.student_name || a.slug} · ${a.category} app`),
+      h('span', { class: 'small muted' }, `${a.slug} · stack ${a.stack || '—'}${a.pending ? ' · change waiting (AWS busy, retried daily)' : ''}${a.removing ? ' · removal waiting' : ''}`)),
+    h('div', { class: 'student-state' },
+      h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, rows),
+      h('span', { class: 'small' }, `This month: about ${usd(s.usd)} of ${usd(s.cap_usd)}${s.cap_is_default ? ' (class default)' : ''} · ${pct(s.usd, s.cap_usd)}%`),
+      s.measured_at ? h('span', { class: 'small muted' }, ` · measured ${date(s.measured_at)}`) : null),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small', onclick: () => setCap(a, base, act) }, 'Set cap…'),
+      h('button', { class: 'small danger', onclick: () => moveToUser(a, base, act) }, 'Move back to user app…')));
+}
+
+async function revoke(a, g, base, act) {
+  const kept = ['table', 'bucket'].includes(g.capability) ? ' The data is kept in your AWS account (delete it from the terminal if it is not needed).' : '';
+  const lost = g.capability === 'queue' ? ' The queue is deleted with any messages still in it.' : '';
+  const r = await ask({ title: `Revoke ${g.title} from ${a.slug}`, text: `The app loses it now and its variable is removed.${lost}${kept} The student can ask again with a new request.`, confirm: 'Revoke', danger: true });
+  if (r) act(`${base}/extras/${g.capability}/revoke`, {}, `${g.title} revoked`);
+}
+
+async function setCap(a, base, act) {
+  const r = await ask({ title: `Monthly cap for ${a.slug}`, text: 'The most this app\'s AWS extras may cost in a calendar month. Empty = the class default. Raising it above this month\'s spend resumes a cap pause at once.',
+    fields: [{ name: 'usd', label: 'Dollars a month', type: 'number', min: 0.5, max: 100, step: '0.5', value: a.spend.cap_is_default ? '' : a.spend.cap_usd }], confirm: 'Save' });
+  if (r) act(`${base}/extras-cap`, { usd: r.usd }, 'Cap saved');
+}
+
+async function moveToUser(a, base, act) {
+  const r = await ask({ title: `Move ${a.slug} back to a user app`, text: 'Every AWS extra is removed: the backend goes back to the shared sandbox role, then the app\'s stack is deleted. Features you switched on stay as they are.', confirm: 'Move back', danger: true });
+  if (r) act(`${base}/move-to-user`, {}, 'Moved back to a user app');
+}
+
+async function classCap(c, act) {
+  const r = await ask({ title: 'Monthly cap for the whole class', text: 'The most all AWS extras together may cost in a calendar month. At the cap every app\'s extras are paused. Empty = the platform default.',
+    fields: [{ name: 'usd', label: 'Dollars a month', type: 'number', min: 1, max: 1000, step: '1', value: c.cap_is_default ? '' : c.cap_usd }], confirm: 'Save' });
+  if (r) act('/api/admin/extras/class-cap', { usd: r.usd }, 'Class cap saved');
+}
+
+async function emailSender(data, act) {
+  const r = await ask({ title: 'Class e-mail sender (for the e-mail extra)', text: 'Apps granted "Send e-mail" send only from this address. Verify it (or its domain) in Amazon SES first, in the platform\'s region; a new SES account sends only to verified addresses until AWS grants production access. Empty = e-mail off (only when no app has it).',
+    fields: [{ name: 'address', label: 'Sender address', value: data.email_sender || '' }], confirm: 'Save' });
+  if (r) act('/api/admin/extras/email-sender', { address: r.address }, r.address ? 'Sender saved' : 'E-mail switched off');
+}
+
+/** The teacher adds an extra to a project themselves (their own admin app, or a student's): a request is made and planned, then
+ * approved like any other. */
+async function addExtra(data, tokens, act) {
+  const projects = tokens.filter((t) => t.status !== 'revoked').map((t) => [t.id, `${t.slug}${t.student_name ? ` (${t.student_name})` : ''}`]);
+  if (!projects.length) return;
+  const caps = [['schedule', 'Timetable (schedule)'], ['queue', 'Message queue'], ['table', 'Database table'], ['bucket', 'File bucket'], ...(data.email_sender ? [['email', 'Send e-mail']] : [])];
+  const r = await ask({ title: 'Add an AWS extra to a project', text: 'This makes a request in your name and an AWS plan. It then waits above: look at the plan and approve it. The project needs the backend switched on.',
+    fields: [{ name: 'project', label: 'Project', options: projects, value: projects[0][0] }, { name: 'capability', label: 'Extra', options: caps, value: 'table' },
+      { name: 'goal', label: 'What it is for (optional)', maxlength: 600 }], confirm: 'Make the plan' });
+  if (r) act(`/api/admin/tokens/${r.project}/resource-requests`, { items: [{ capability: r.capability }], justification: { goal: r.goal } }, 'Planned: approve it above when the plan is ready');
+}
+
+/** The "Granted AWS extras" part of the Requests tab: the class total, each app, and the latest history lines. */
+export function extrasSection(data, act, tokens = []) {
+  if (!data || !data.available) return [];
+  const c = data.class;
+  const head = h('div', { class: 'request' },
+    h('div', { class: 'student-main' },
+      h('span', { class: 'title' }, 'Granted AWS extras'),
+      h('span', { class: 'small muted' }, `${c.month}: about ${usd(c.spend_usd)} of the class cap ${usd(c.cap_usd)} (${pct(c.spend_usd, c.cap_usd)}%). Measured once a day; at 80% you get an e-mail, at 100% the extras pause.`)),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small', onclick: () => addExtra(data, tokens, act) }, 'Add an extra…'),
+      h('button', { class: 'small', onclick: () => emailSender(data, act) }, data.email_sender ? 'E-mail sender…' : 'Set up e-mail…'),
+      h('button', { class: 'small', onclick: () => classCap(c, act) }, 'Class cap…')));
+  const history = data.audit.slice(0, 15).map((e) => h('li', {}, `${date(e.at)} · ${e.slug || 'class'} · ${e.event}${e.capability ? ` ${e.capability}` : ''}${e.reason ? ` (${e.reason})` : ''} · by ${e.by}`));
+  return [head, ...data.apps.map((a) => extrasApp(a, act)),
+    history.length ? h('details', { class: 'request' }, h('summary', { class: 'small' }, 'History of AWS extras'), h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, history)) : null].filter(Boolean);
 }

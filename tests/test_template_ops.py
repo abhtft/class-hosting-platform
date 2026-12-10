@@ -87,7 +87,10 @@ assert "${SitesBucket.Arn}/projects/*" in block("DeployFunction") and template.c
 for name in ("DeployFunction", "KnowledgeFunction", "KnowledgeWorkerFunction"):
     assert "${SitesBucket.Arn}/knowledge/*" in block(name), f"{name} is one of the three that may write knowledge/"
 # the compute worker's three (its own role, the control function, the portal) write the worker/ folder only: tests/test_template_worker.py checks each
-assert template.count("s3:PutObject") == 13, "every S3 write grant is reviewed (two lists above, class storage's userdata/, three for knowledge/, project sync's projects/, three for worker/, the Chatwoot admin function's chatwoot-media/ and chatwoot-books/, the Chatwoot books function's knowledge/tenant/): extend this check for a new one"
+# the app boundary (teacher-approved AWS extras, phase R4) may write only an app's own sd-* bucket, never the platform's
+boundary = block("StudentExtendedBoundary")
+assert "s3:PutObject" in boundary and "SitesBucket" not in boundary and "s3:::sd-*/*" in boundary
+assert template.count("s3:PutObject") == 14, "every S3 write grant is reviewed (two lists above, class storage's userdata/, three for knowledge/, project sync's projects/, three for worker/, the Chatwoot admin function's chatwoot-media/ and chatwoot-books/, the Chatwoot books function's knowledge/tenant/, the app boundary's sd-* buckets): extend this check for a new one"
 assert "${SitesBucket.Arn}/chatwoot-media/*" in block("ChatwootAdminFunction") and "s3:PutObject" in block("ChatwootAdminFunction"), "the Chatwoot admin function signs the media upload forms (tests/test_template_chatwoot.py checks its exact grant)"
 
 # ---- the kit signing key: only the account's administrators (the teacher's own credentials) can use it ----
