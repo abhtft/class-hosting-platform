@@ -4976,6 +4976,54 @@
       ]
     },
     {
+      "key": "capabilities.bucketKeepDays",
+      "group": "capabilities",
+      "title": "File bucket: days a file is kept",
+      "help": "Files in an app's granted bucket are deleted this many days after they were written (an S3 lifecycle rule), so a forgotten bucket cannot grow for ever.",
+      "unit": "days",
+      "default": 90,
+      "min": 1,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "S3 bills per GB stored per month; this bounds how long files stay.",
+      "code": [
+        "capabilities.DEFAULT_KEEP_DAYS"
+      ]
+    },
+    {
+      "key": "capabilities.appMonthlyCapUsd",
+      "group": "capabilities",
+      "title": "AWS extras: monthly cap per app",
+      "help": "The most one app's granted AWS extras (schedule, queue, table, bucket) may cost in a calendar month. At 80% the teacher gets an e-mail; at the cap the extras are paused until the new month. The teacher can set another cap for one app.",
+      "unit": "US dollars",
+      "default": 5.0,
+      "min": 0.5,
+      "max": 100.0,
+      "scope": "runtime",
+      "risk": "careful",
+      "cost": "Real money on the teacher's AWS bill, measured once a day, so a fast burst can pass the cap by up to one day of use.",
+      "code": [
+        "extras.APP_CAP_USD"
+      ]
+    },
+    {
+      "key": "capabilities.classMonthlyCapUsd",
+      "group": "capabilities",
+      "title": "AWS extras: monthly cap for the class",
+      "help": "The most all granted AWS extras together may cost in a calendar month. At the cap every app's extras are paused until the new month or until the teacher raises it.",
+      "unit": "US dollars",
+      "default": 50.0,
+      "min": 1.0,
+      "max": 1000.0,
+      "scope": "runtime",
+      "risk": "careful",
+      "cost": "Real money on the teacher's AWS bill, measured once a day.",
+      "code": [
+        "extras.CLASS_CAP_USD"
+      ]
+    },
+    {
       "key": "playground.reposPerHour",
       "group": "playground",
       "title": "New playground repos per hour (whole class)",
@@ -5019,6 +5067,26 @@
   ],
   "fixed": [
     {
+      "code": "resource_requests.MAX_SERVICE",
+      "reason": "The longest service name in a proposal (80 characters): a name, not a description."
+    },
+    {
+      "code": "extras.AUDIT_KEEP_DAYS",
+      "reason": "Days one line of the AWS extras history is kept (400): a little over a school year."
+    },
+    {
+      "code": "extras.REMOVE_AFTER_DAYS",
+      "reason": "Days after a project expires before its AWS extras are removed (30): paused at expiry, so an extension in that month brings them back unchanged."
+    },
+    {
+      "code": "extras.WARN_PERCENT",
+      "reason": "The share of a monthly cap at which the teacher is warned (80%), the figure in the plan."
+    },
+    {
+      "code": "extras.PRICES",
+      "reason": "AWS list prices used to estimate the extras' spend (micro-dollars per unit); they change only when AWS changes them."
+    },
+    {
       "code": "master_token.VERSION",
       "reason": "The version of the master-token derivation stored on each project (1). A format marker, not a limit."
     },
@@ -5028,7 +5096,7 @@
     },
     {
       "code": "resource_requests.MAX_ITEMS",
-      "reason": "The most capabilities in one resource request (6): the catalogue has six, so one request can name each once."
+      "reason": "The most capabilities in one resource request (6): enough for a project's real needs, short enough for one card the teacher can read."
     },
     {
       "code": "resource_requests.MAX_TEXT",

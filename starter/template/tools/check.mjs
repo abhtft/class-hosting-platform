@@ -110,7 +110,7 @@ if (hasBackend) {
   }
 
   // the AWS SDK is part of the Lambda runtime: allowed only for the AWS extras a teacher grants (queue: CLASS_RES_QUEUE_URL), with a note
-  const RUNTIME_SDK = { python: ['boto3', 'botocore'], node: ['@aws-sdk/client-sqs'] };
+  const RUNTIME_SDK = { python: ['boto3', 'botocore'], node: ['@aws-sdk/client-sqs', '@aws-sdk/client-dynamodb', '@aws-sdk/lib-dynamodb', '@aws-sdk/client-s3', '@aws-sdk/client-sesv2'] };
   const sdkNote = (rel, name) => add('warn', 'backend-aws-sdk', `${rel} uses "${name}", which only the published function has (the AWS runtime includes it).`,
     'It works only for an AWS extra your teacher approved (npm run requests). Import it inside the function that uses it and keep a local fallback, because your computer may not have it.');
 

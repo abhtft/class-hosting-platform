@@ -87,7 +87,7 @@ status, data = call("GET", "/api/student/resource-requests", session=student)
 assert status == 200, data
 assert data["category"] == "user" and data["requests"] == []
 caps = {c["id"]: c for c in data["capabilities"]}
-assert set(caps) == {c for c, e in rr.CATALOGUE.items() if e["kind"] == "feature"}, "without provisioning the AWS capabilities are not offered"
+assert set(caps) == {c for c, e in rr.CATALOGUE.items() if e["kind"] in ("feature", "proposal")}, "without provisioning the AWS capabilities are not offered"
 assert caps["storage"]["on"] is False and caps["backend"]["on"] is True
 data_mb = [p for p in caps["storage"]["params"] if p["name"] == "dataMB"][0]
 assert data_mb["maximum"] == platform_settings.maximum("storage.dataMB")
