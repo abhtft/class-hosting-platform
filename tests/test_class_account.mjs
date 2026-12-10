@@ -74,6 +74,17 @@ try {
   assert.deepEqual((await call('GET', '/account/export'))[1].records.map((r) => r.id), ['n1']);
   say('export returns this visitor\'s profile, settings and saveFor records, and nobody else\'s');
 
+  assert.deepEqual((await call('GET', '/account/notices'))[1], { notices: [], unread: 0 });
+  assert.ok((await acc.notify('local-visitor', '  Your answer was marked.\u0000 ')) === true && (await acc.notify('local-visitor', '   ')) === false && (await acc.notify('', 'x')) === false);
+  await acc.notify('local-visitor', 'Second');
+  [status, data] = await call('GET', '/account/notices');
+  assert.ok(data.unread === 2 && data.notices.map((n) => n.text).join('|') === 'Second|Your answer was marked.');
+  assert.equal((await call('GET', '/account/notices', undefined, other))[1].unread, 0);
+  assert.equal((await call('POST', '/account/notices/read', {}))[1].unread, 0);
+  for (let i = 0; i < 60; i++) await acc.notify('local-visitor', `n${i}`);
+  assert.equal((await call('GET', '/account/notices'))[1].notices.length, 50);
+  say('notices: listed newest first, counted unread, marked read, private, capped at 50');
+
   const old = session();
   offset += 100;
   let [s, , cookies] = await call('POST', '/account/signout-all', {}, old);

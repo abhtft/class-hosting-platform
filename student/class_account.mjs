@@ -5,6 +5,7 @@
 //   if (answer) return answer;
 //   const user = await classAccount.currentUser(event);     // like classAuth.currentUser, but a session ended by "sign out everywhere" is refused
 //   await classAccount.saveFor(user, 'notes', 'n1', { text: 'hi' }); // saves under YOUR collection AND remembers it belongs to this visitor
+//   await classAccount.notify(user.id, 'Your answer was marked.');     // a short in-app notice the visitor sees in the app's Notices page
 //
 // Rules (AGENTS.md, "The app baseline"): save a visitor's own records with saveFor() so "download my data" and "delete my account" find them; the visitor
 // always comes from the signed-in session, never from the page; class storage must be switched on to keep anything on the server (else the routes answer
@@ -19,6 +20,7 @@ export const OWNED = 'account-owned';
 export const NOTICES = 'account-notices';
 const OWN_COLLECTIONS = [PROFILE, SETTINGS, OWNED, NOTICES];
 const MAX_OWNED = 500;
+const MAX_NOTICES = 50;
 const THEMES = ['system', 'light', 'dark'];
 const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const config = { under18: false };
@@ -89,6 +91,23 @@ export async function forgetFor(user, collection, id) {
   await storage.put(OWNED, user.id, { items: pairs });
 }
 
+// ---------- notices (a short message the app leaves for a visitor; no e-mail is sent) ----------
+/** Leave a short notice (1 to 200 characters) for a visitor. The newest 50 are kept. Nothing is sent anywhere else. */
+export async function notify(userId, text) {
+  const body = clean(text, 200);
+  if (!body || !userId) return false;
+  const record = (await storage.get(NOTICES, userId, {})) || {};
+  const items = (record.items || []).filter((n) => n && typeof n === 'object');
+  items.push({ id: String(Date.now()).padStart(13, '0'), text: body, at: now(), read: false });
+  await storage.put(NOTICES, userId, { items: items.slice(-MAX_NOTICES) });
+  return true;
+}
+
+async function noticesView(userId) {
+  const items = (((await storage.get(NOTICES, userId, {})) || {}).items || []).filter((n) => n && typeof n === 'object');
+  return { notices: [...items].reverse(), unread: items.filter((n) => !n.read).length };
+}
+
 // ---------- the routes ----------
 async function profileView(user) {
   const saved = (await storage.get(PROFILE, user.id, {})) || {};
@@ -146,6 +165,13 @@ export async function handle(event) {
       const saved = (await storage.get(SETTINGS, user.id, {})) || {};
       await storage.put(SETTINGS, user.id, { ...saved, theme, language }); // valid_after (sign out everywhere) is kept
       return answer(200, { settings: { theme, language } });
+    }
+    if (path === '/account/notices' && method === 'GET') return answer(200, await noticesView(user.id));
+    if (path === '/account/notices/read' && method === 'POST') {
+      const record = (await storage.get(NOTICES, user.id, {})) || {};
+      const items = (record.items || []).map((n) => (n && typeof n === 'object' ? { ...n, read: true } : n));
+      await storage.put(NOTICES, user.id, { items });
+      return answer(200, await noticesView(user.id));
     }
     if (path === '/account/export' && method === 'GET') return answer(200, await exportData(user));
     if (path === '/account/delete' && method === 'POST') {

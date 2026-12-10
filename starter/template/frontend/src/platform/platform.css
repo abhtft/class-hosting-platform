@@ -40,3 +40,5 @@ button.shell-danger { background: var(--app-danger); color: #fff; border: 0; bor
 .account-form .account-check { display: flex; gap: 8px; align-items: center; }
 .account-form h2 { margin: 12px 0 0; font-size: 1.1rem; }
 a.button { display: inline-block; padding: 8px 14px; border: 1px solid var(--app-border); border-radius: var(--app-radius); text-decoration: none; color: inherit; }
+.account-card { border: 1px solid var(--app-border); border-radius: var(--app-radius); padding: 10px 14px; margin: 10px 0; }
+.account-card p { margin: 4px 0; overflow-wrap: anywhere; }

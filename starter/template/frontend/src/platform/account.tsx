@@ -35,18 +35,20 @@ function signInAddress() {
 export function AccountLink() {
   const me = useMe()
   const user = me?.user
+  const [unread, setUnread] = useState(0)
   useEffect(() => {
     if (!user) return
+    api<{ unread: number }>('/account/notices').then((answer) => setUnread(answer.unread), () => undefined)
     api<{ settings: Settings }>('/account/settings').then((answer) => {
       if (['light', 'dark', 'system'].includes(answer.settings.theme)) saveTheme(answer.settings.theme)
     }, () => undefined) // class storage may be off: the theme then stays on this device
   }, [user?.id])
   if (!user) return null
-  return <Link to="/account">Account</Link>
+  return <Link to="/account" aria-label={unread ? `Account, ${unread} new notice${unread === 1 ? '' : 's'}` : 'Account'}>{unread ? `Account (${unread})` : 'Account'}</Link>
 }
 
 function Tabs({ here }: { here: string }) {
-  const items = [['/account', 'Profile'], ['/account/settings', 'Settings'], ['/account/data', 'My data']]
+  const items = [['/account', 'Profile'], ['/account/notices', 'Notices'], ['/account/settings', 'Settings'], ['/account/data', 'My data']]
   return (
     <nav aria-label="Account">
       <ul className="shell-links">
@@ -135,6 +137,42 @@ function ProfileForm({ email, fallbackName, under18 }: { email: string; fallback
       {problem && <p className="error" role="alert">{problem}</p>}
       <button type="submit" disabled={busy || !profile.name.trim()}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
+  )
+}
+
+type Notice = { id: string; text: string; at: number; read: boolean }
+
+function NoticesPage() {
+  return (
+    <AccountPage here="/account/notices" title="Notices">
+      {() => <NoticesList />}
+    </AccountPage>
+  )
+}
+
+function NoticesList() {
+  const [notices, setNotices] = useState<Notice[] | null>(null)
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    api<{ notices: Notice[] }>('/account/notices')
+      .then(async (answer) => {
+        setNotices(answer.notices)
+        if (answer.notices.some((n) => !n.read)) await api('/account/notices/read', { method: 'POST', body: '{}' }) // seeing the page marks them read
+      })
+      .catch((e) => setProblem(message(e)))
+  }, [])
+  if (problem) return <p className="error" role="alert">{problem}</p>
+  if (!notices) return <p role="status">Loading…</p>
+  if (!notices.length) return <p>No notices.</p>
+  return (
+    <ul className="account-notices">
+      {notices.map((n) => (
+        <li key={n.id} className="account-card">
+          <p>{n.text}</p>
+          <p className="muted">{new Date(n.at * 1000).toLocaleString()}{n.read ? '' : ' · new'}</p>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -256,6 +294,7 @@ export function accountRoutes(site: SiteConfig): Route[] {
   const under18 = Boolean(site.audience?.under18)
   return [
     { path: '/account', title: 'Your profile', private: true, element: <ProfilePage under18={under18} /> },
+    { path: '/account/notices', title: 'Notices', private: true, element: <NoticesPage /> },
     { path: '/account/settings', title: 'Settings', private: true, element: <SettingsPage /> },
     { path: '/account/data', title: 'My data', private: true, element: <DataPage /> },
   ]

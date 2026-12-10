@@ -24,13 +24,13 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 // ---------- the real catalogue ----------
 {
   assert.deepEqual(addons.validateCatalog(catalog, readReal), [], 'the shipped catalogue is valid');
-  assert.equal(catalog.addons.filter((e) => e.kind === 'skill').length, 6);
+  assert.equal(catalog.addons.filter((e) => e.kind === 'skill').length, 11);
   assert.equal(catalog.addons.filter((e) => e.kind === 'module').length, 6);
   for (const e of catalog.addons.filter((x) => x.kind === 'module')) {
     assert.ok(e.packages.every((p) => addons.licenseOk(p.license)), `${e.id}: every package has an accepted licence`);
     assert.ok(e.installedKb > 0);
   }
-  say('the shipped catalogue is valid: 6 skills, 6 modules, accepted licences, exact versions, integrity, a package list for each module');
+  say('the shipped catalogue is valid: 11 skills, 6 modules, accepted licences, exact versions, integrity, a package list for each module');
 }
 
 // ---------- the rules ----------

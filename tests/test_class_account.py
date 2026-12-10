@@ -88,6 +88,19 @@ try:
     assert [r["id"] for r in call("GET", "/account/export")[1]["records"]] == ["n1"]
     say("export returns the visitor's profile, settings and every record saved with save_for, and nobody else's")
 
+    # notices: a short message the app leaves; read, counted, limited, private
+    assert call("GET", "/account/notices")[1] == {"notices": [], "unread": 0}
+    assert acc.notify("local-visitor", "  Your answer was marked.\x00 ") is True and acc.notify("local-visitor", "   ") is False and acc.notify("", "x") is False
+    acc.notify("local-visitor", "Second")
+    status, data, _ = call("GET", "/account/notices")
+    assert data["unread"] == 2 and [n["text"] for n in data["notices"]] == ["Second", "Your answer was marked."], data
+    assert call("GET", "/account/notices", cookie=other)[1]["unread"] == 0, "another visitor sees none of them"
+    assert call("POST", "/account/notices/read", {})[1]["unread"] == 0
+    for i in range(60):
+        acc.notify("local-visitor", f"n{i}")
+    assert len(call("GET", "/account/notices")[1]["notices"]) == 50, "only the newest 50 are kept"
+    say("notices: left by the app, listed newest first, counted unread, marked read, private, and capped at 50")
+
     # sign out everywhere: this session and older ones stop; a later sign-in works
     old = session()
     assert ca.current_user({"headers": {"cookie": old}, "rawPath": "/x"}) is not None

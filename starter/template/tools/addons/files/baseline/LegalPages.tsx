@@ -1,4 +1,4 @@
-import { Link, type Route, type SiteConfig } from './platform'
+import { ContactForm, Link, type Route, type SiteConfig } from './platform'
 
 /**
  * The standard pages every app needs: About, Privacy, Terms and Contact. The words come from `src/site.json` (owner, institute, dataKept, contactEmail,
@@ -46,6 +46,7 @@ function Privacy({ site }: { site: SiteConfig }) {
       ) : (
         <p>This app does not keep personal information about you on a server.</p>
       )}
+      {site.contactForm && <p>If you send a message through the contact form, your name, your message and the way to answer you are kept so the owner can reply (and your account id, if you are signed in).</p>}
       <ul>
         <li>Your colour theme choice is kept in your own browser and never leaves it.</li>
         <li>If you press Feedback or Report this problem, the message you write is kept so the owner can read it. Do not put private details in it.</li>
@@ -102,6 +103,12 @@ function Contact({ site }: { site: SiteConfig }) {
           The owner has not added a contact e-mail yet. For now, use the Feedback button at the top of any page. (Owner: add <code>contactEmail</code> in{' '}
           <code>src/site.json</code>.)
         </p>
+      )}
+      {site.contactForm && (
+        <>
+          <h2>Send a message</h2>
+          <ContactForm />
+        </>
       )}
     </section>
   )

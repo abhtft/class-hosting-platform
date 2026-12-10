@@ -41,7 +41,7 @@ try {
   // the shell removed: a core error
   const noShell = join(work, 'no-shell');
   buildKit(noShell);
-  edit(noShell, 'frontend/src/App.tsx', (t) => t.replace(/<AppShell[\s\S]*<\/AppShell>/, '<main />').replace("import { AccountLink, AppShell, Routes, accountRoutes, type Route } from './platform'", ''));
+  edit(noShell, 'frontend/src/App.tsx', (t) => t.replace(/<AppShell[\s\S]*<\/AppShell>/, '<main />').replace("import { AccountLink, AppShell, Routes, accountRoutes, ownerRoutes, type Route } from './platform'", ''));
   results = check(noShell);
   assert.equal(find(results, 'baseline-shell')?.level, 'error');
   assert.match(find(results, 'baseline-shell').fix, /AppShell/);
@@ -50,7 +50,7 @@ try {
   // no not-found page: a core error
   const noRoutes = join(work, 'no-routes');
   buildKit(noRoutes);
-  edit(noRoutes, 'frontend/src/App.tsx', (t) => t.replace(/<Routes [^>]*\/>/, '<Home />').replace('AppShell, Routes, accountRoutes', 'AppShell, accountRoutes'));
+  edit(noRoutes, 'frontend/src/App.tsx', (t) => t.replace(/<Routes [^>]*\/>/, '<Home />').replace('AppShell, Routes, accountRoutes, ownerRoutes', 'AppShell, accountRoutes, ownerRoutes'));
   results = check(noRoutes);
   assert.equal(find(results, 'baseline-404')?.level, 'error');
   assert.ok(!find(results, 'baseline-shell'));

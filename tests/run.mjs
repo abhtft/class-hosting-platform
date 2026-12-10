@@ -398,6 +398,13 @@ await step('account helper for the app (Python and Node): profile, settings, dow
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('public form helper for the app (Python and Node): a good entry is saved, a filled honeypot keeps nothing, bad, empty, long and many fields refused, five entries an hour per visitor or address, only the owner reads the entries, storage off says so plainly', () => {
+  let r = spawnSync(python, [join(here, 'test_class_forms.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_forms.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run signin against a fake portal: the state, on and off, the app’s return address and the address the teacher registers on Google, the platform’s plain message when Google is not set up, an unknown word refused', () => {
   const r = spawnSync('node', [join(here, 'test_signin_command.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

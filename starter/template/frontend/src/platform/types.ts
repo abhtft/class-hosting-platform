@@ -18,6 +18,8 @@ export type SiteConfig = {
   dataKept?: string[]
   /** Where people can reach the owner (an e-mail address). Shown on the Contact page and in the footer. */
   contactEmail?: string
+  /** True to show a message form on the Contact page (needs class storage; the backend's class_forms keeps the messages). */
+  contactForm?: boolean
   /** Who may use the app. Set `under18` to true when people under 18 may use it: the shell then keeps what it stores to the least. */
   audience?: { under18?: boolean }
   /** "default" shows the header; "none" hides it (the footer links stay, so the baseline pages stay reachable). */

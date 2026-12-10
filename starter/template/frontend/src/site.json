@@ -7,6 +7,7 @@
   "institute": "",
   "dataKept": [],
   "contactEmail": "",
+  "contactForm": false,
   "audience": { "under18": false },
   "header": "default",
   "nav": [

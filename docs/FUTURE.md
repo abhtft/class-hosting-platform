@@ -183,7 +183,7 @@ Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [
 
 ## 19. App baseline: standard features for every student app
 
-Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Phases A to E built** (E without visit counts) (not released; a real 404 status still open); D1 and D2 decided (block the core five; class storage with fallback), D3 to D7 open, recommended answers in the plan. Phases A to D before beta.
+Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Phases A to G built** (E without visit counts) (not released; a real 404 status still open); D1 and D2 decided (block the core five; class storage with fallback), D3 to D7 open, recommended answers in the plan. Phases A to D before beta.
 
 | # | Item | Done when |
 |---|---|---|

@@ -8,6 +8,7 @@
             return answer
         user = class_account.current_user(event)      # the same as class_auth.current_user, but a session ended by "sign out everywhere" is refused
         class_account.save_for(user, "notes", "n1", {"text": "hi"})   # saves under YOUR collection AND remembers it belongs to this visitor
+        class_account.notify(user["id"], "Your answer was marked.")   # a short in-app notice the visitor sees in the app's Notices page
 
 The rules that keep it honest (AGENTS.md, "The app baseline"):
   * Save a visitor's own records with save_for(), so "download my data" and "delete my account" find them. A record saved another way is not found.
@@ -29,6 +30,7 @@ import class_storage as storage
 PROFILE, SETTINGS, OWNED, NOTICES = "account-profile", "account-settings", "account-owned", "account-notices"
 OWN_COLLECTIONS = (PROFILE, SETTINGS, OWNED, NOTICES)
 MAX_OWNED = 500
+MAX_NOTICES = 50
 THEMES = ("system", "light", "dark")
 LANGUAGE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")
 _config = {"under_18": False}
@@ -111,6 +113,24 @@ def forget_for(user, collection, key):
     storage.put(OWNED, user["id"], {"items": [list(p) for p in pairs]})
 
 
+# ---------- notices (a short message the app leaves for a visitor; no e-mail is sent) ----------
+def notify(user_id, text):
+    """Leave a short notice (1 to 200 characters) for a visitor. The newest 50 are kept. Nothing is sent anywhere else."""
+    text = _clean(text, 200)
+    if not text or not user_id:
+        return False
+    record = storage.get(NOTICES, user_id, {}) or {}
+    items = [n for n in record.get("items", []) if isinstance(n, dict)]
+    items.append({"id": f"{int(time.time() * 1000):013d}", "text": text, "at": _now(), "read": False})
+    storage.put(NOTICES, user_id, {"items": items[-MAX_NOTICES:]})
+    return True
+
+
+def _notices_view(user_id):
+    items = [n for n in (storage.get(NOTICES, user_id, {}) or {}).get("items", []) if isinstance(n, dict)]
+    return {"notices": list(reversed(items)), "unread": sum(1 for n in items if not n.get("read"))}
+
+
 # ---------- the routes ----------
 def _profile_view(user):
     saved = storage.get(PROFILE, user["id"], {}) or {}
@@ -176,6 +196,15 @@ def handle(event):
             saved.update({"theme": theme, "language": language})  # valid_after (sign out everywhere) is kept
             storage.put(SETTINGS, user["id"], saved)
             return _answer(200, {"settings": {"theme": theme, "language": language}})
+        if path == "/account/notices" and method == "GET":
+            return _answer(200, _notices_view(user["id"]))
+        if path == "/account/notices/read" and method == "POST":
+            record = storage.get(NOTICES, user["id"], {}) or {}
+            for n in record.get("items", []):
+                if isinstance(n, dict):
+                    n["read"] = True
+            storage.put(NOTICES, user["id"], {"items": record.get("items", [])})
+            return _answer(200, _notices_view(user["id"]))
         if path == "/account/export" and method == "GET":
             return _answer(200, _export(user))
         if path == "/account/delete" and method == "POST":

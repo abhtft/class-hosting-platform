@@ -19,6 +19,11 @@ Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI e
 | `charts-dashboard` | skill | Choosing the chart, readable charts, dashboard layout | " |
 | `forms` | skill | Form design, validation in the page and the backend, sending states | " |
 | `portfolio-page` | skill | A recipe for a personal page | " |
+| `two-languages` | skill | English and Hindi (or any two): one text file, a saved choice, the page language, dates and numbers | " |
+| `search-and-filter` | skill | A search box over a list, the query in the address, paging for long lists | " |
+| `onboarding` | skill | Empty, loading and error states, a short welcome shown once, when to ask permissions | " |
+| `offline-basics` | skill | Failing calmly on a weak signal: drafts, safe second tries, what to know before a service worker | " |
+| `performance` | skill | What to do about the speed warnings: pictures, lazy loading, fewer packages, how to measure | " |
 | `pico-css` | module | Plain HTML that looks good (`@picocss/pico` 2.1.1) | MIT |
 | `lucide-icons` | module | Icons as React components (`lucide-react` 1.61.0) | ISC |
 | `recharts` | module | Line, bar, area, pie, scatter charts (`recharts` 3.10.1, 39 packages) | MIT |
@@ -59,7 +64,7 @@ Phase 2 (a teacher tab with per-class switches and usage counts) and phase 3 (te
 |---|---|
 | `starter/template/tools/addons.mjs` | The command and the editor tools' engine: `list`, `show`, `add`, `remove`, `verify` |
 | `starter/template/tools/addons/catalog.json` | The approved add-ons |
-| `starter/template/tools/addons/skills/*.md` | The six skills |
+| `starter/template/tools/addons/skills/*.md` | The eleven skills |
 | `starter/addons/pin.mjs` | Maintainer tool that pins the catalogue (not part of the student kit) |
 | `starter/mcp/server.mjs` | The tools `list_addons`, `add_addon`, `remove_addon` |
 | `tests/test_addons.mjs` | The catalogue rules, add and remove, the refusals and rollbacks, the command from a built kit |

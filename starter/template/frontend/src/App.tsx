@@ -6,7 +6,7 @@ import FeedbackButton from './FeedbackButton'
 import HelpPage from './HelpPage'
 import { legalRoutes } from './LegalPages'
 import StudyPanel from './StudyPanel'
-import { AccountLink, AppShell, Routes, accountRoutes, type Route } from './platform'
+import { AccountLink, AppShell, Routes, accountRoutes, ownerRoutes, type Route } from './platform'
 import site from './site.json'
 
 /**
@@ -80,7 +80,8 @@ const routes: Route[] = [
   { path: '/', title: 'Home', element: <Home /> },
   { path: '/help', title: 'Help', element: <HelpPage /> },
   ...legalRoutes(site), // About, Privacy, Terms, Contact: filled in from site.json
-  ...accountRoutes(site), // Profile, Settings, My data (they work once sign-in is on: npm run signin -- on)
+  ...accountRoutes(site), // Profile, Notices, Settings, My data (they work once sign-in is on: npm run signin -- on)
+  ...ownerRoutes(), // /owner: the owner reads the messages sent through the Contact form (site.json "contactForm": true)
 ]
 
 export default function App() {

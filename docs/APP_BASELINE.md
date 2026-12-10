@@ -59,6 +59,14 @@ Under 18: call `class_account.configure(under_18=True)` in the backend **and** s
 
 "Sign out everywhere" works by a time floor kept in the visitor's settings: a session started before it is refused. The session cookie carries its start time (`iat`); a session cookie made before kit 2.20.0 has none, so it counts as started at time 0 and also ends the first time someone presses the button. The floor is read at most every 30 seconds per visitor and a storage problem never locks anyone out.
 
+## What an app gets (phase F, forms, notices, owner view)
+
+- **Notices.** The backend leaves a short message for a visitor with `class_account.notify(user_id, "Your answer was marked.")` (Node `notify`); the visitor sees it on `/account/notices`, and the header shows "Account (2)" while some are unread. The newest 50 are kept, 200 characters each. **No e-mail is sent** (owner decision D4: no e-mail in beta). Seeing the page marks them read.
+- **A safe public form: `class_forms`** (`backend/class_forms.py`, Node `class_forms.mjs`, platform files). `POST /forms/<name>` with `{ fields: {...}, website: "" }`: the hidden `website` field is a honeypot (a filled one is answered "ok" and thrown away), up to 12 fields of 2000 characters (6000 in all), at most 5 entries an hour per visitor (signed in) or per internet address, saved in the class-storage collection `forms-<name>` with the time. Storage off answers `403 not_enabled`.
+- **The Contact page form.** Set `"contactForm": true` in `site.json`: the Contact page shows a message form (`<ContactForm />` from `./platform`) and the Privacy page says the messages are kept. The form needs the backend's `class_forms` (the starter has it; an older app adds the same few lines as in phase D's step 4).
+- **Owner view.** `class_forms.configure(owner_emails=["..."])` (Node `ownerEmails`) in the backend names who may read the entries; they sign in with that Google address and open **`/owner`** (private, `noindex`; link to it yourself). Nobody else, and nobody when the list is empty, can read them.
+- Not built: forwarding form messages to the teacher's Leads tab (the lead card has its own consent wording; keep the two apart), an admin view of other visitors' accounts.
+
 ## Where things live
 
 ```
