@@ -229,7 +229,7 @@ class FakeGitHub:
             if rest[:2] == ["git", "commits"] and method == "GET":
                 return self.answer(200, {"tree": {"sha": "t-" + rest[2]}})
             if rest == ["git", "blobs"]:
-                sha = hashlib.sha1(base64.b64decode(data["content"])).hexdigest()
+                sha = hashlib.sha256(base64.b64decode(data["content"])).hexdigest()
                 self.blobs[sha] = base64.b64decode(data["content"])
                 return self.answer(201, {"sha": sha})
             if rest == ["git", "trees"]:
