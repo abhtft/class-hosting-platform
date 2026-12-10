@@ -615,10 +615,11 @@ function fakeNpm(root, { extra = {}, topVersion, onlyTop = false, fail = false }
   assert.equal(added.ok, true, added.message);
   assert.equal(readJson(root, 'platform.json').appBaseline, true);
   const tsx = readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8');
-  assert.match(tsx, /import site from '\.\/site\.json'\nimport \{ AppShell, Routes \} from '\.\/platform'/);
+  assert.match(tsx, /import site from '\.\/site\.json'\nimport \{ AppShell, Routes \} from '\.\/platform'\nimport \{ legalRoutes \} from '\.\/LegalPages'/);
   assert.ok(tsx.indexOf('<AppShell site={site}>') < tsx.indexOf('<main>') && tsx.indexOf('</main>') < tsx.indexOf('</AppShell>'), 'the old page is inside the shell');
-  assert.ok(/element: \(\n\s+<main>/.test(tsx) && /<\/main>\n\s+\) \}\]\} \/>\n\s+<\/AppShell>/.test(tsx), 'the old page becomes the home route');
+  assert.ok(/element: \(\n\s+<main>/.test(tsx) && /<\/main>\n\s+\) \}, \.\.\.legalRoutes\(site\)\]\} \/>\n\s+<\/AppShell>/.test(tsx), 'the old page becomes the home route');
   assert.equal(JSON.parse(readFileSync(join(root, 'frontend', 'src', 'site.json'), 'utf8')).name, 'My class project');
+  assert.ok(existsSync(join(root, 'frontend', 'src', 'LegalPages.tsx')), 'the About, Privacy, Terms and Contact pages come with it');
   assert.equal(addons.add(root, 'app-baseline').ok, true, 'adding twice changes nothing');
   assert.equal(readFileSync(join(root, 'frontend', 'src', 'App.tsx'), 'utf8'), tsx);
   assert.equal(addons.verify(root).ok, true, addons.verify(root).lines.join('\n'));

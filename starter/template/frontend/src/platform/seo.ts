@@ -23,12 +23,22 @@ function setMeta(name: string, content: string | null) {
   tag.content = content
 }
 
+function setProperty(property: string, content: string | undefined) {
+  if (content === undefined) return
+  const tag = document.head.querySelector<HTMLMetaElement>(`meta[property="${property}"]`)
+  if (tag) tag.content = content // only changes tags the page already has (index.html has them), so a link preview and the page agree
+}
+
 /** Sets the browser tab title and the description for the current page. Call it once in each page, or let <Routes> do it. */
 export function usePageMeta({ title, siteName, description, noindex }: Meta) {
   useEffect(() => {
     const full = title && siteName ? `${title} · ${siteName}` : title || siteName || document.title
     document.title = full
-    if (description !== undefined) setMeta('description', description)
+    setProperty('og:title', full)
+    if (description !== undefined) {
+      setMeta('description', description)
+      setProperty('og:description', description)
+    }
     setMeta('robots', noindex ? 'noindex' : null)
   }, [title, siteName, description, noindex])
 }

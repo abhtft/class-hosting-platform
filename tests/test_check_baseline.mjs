@@ -56,6 +56,37 @@ try {
   assert.ok(!find(results, 'baseline-shell'));
   say('an app with no not-found page fails the check');
 
+  // the other core items: the page language, the description and title, the privacy page
+  const noLang = join(work, 'no-lang');
+  buildKit(noLang);
+  edit(noLang, 'frontend/index.html', (t) => t.replace(/<html lang="en">/, '<html>'));
+  results = check(noLang);
+  assert.equal(find(results, 'baseline-lang')?.level, 'error');
+  const noDescription = join(work, 'no-description');
+  buildKit(noDescription);
+  edit(noDescription, 'frontend/src/site.json', (t) => t.replace('"description": "A project built in class."', '"description": ""'));
+  assert.equal(find(check(noDescription), 'baseline-meta')?.level, 'error');
+  const noTitle = join(work, 'no-title');
+  buildKit(noTitle);
+  edit(noTitle, 'frontend/index.html', (t) => t.replace(/<title>[\s\S]*?<\/title>/, '<title></title>'));
+  assert.equal(find(check(noTitle), 'baseline-meta')?.level, 'error');
+  const noPrivacy = join(work, 'no-privacy');
+  buildKit(noPrivacy);
+  edit(noPrivacy, 'frontend/src/App.tsx', (t) => t.replace(/\s*\.\.\.legalRoutes\(site\),[^\n]*/, '').replace("import { legalRoutes } from './LegalPages'\n", ''));
+  assert.equal(find(check(noPrivacy), 'baseline-privacy')?.level, 'error');
+  assert.ok(!find(check(noPrivacy), 'baseline-shell'));
+  say('a missing page language, description, title or privacy page each fail the check, with advice');
+
+  // warnings: share picture, image without alt text, clickable div
+  results = check(fresh);
+  assert.equal(find(results, 'baseline-share-image')?.level, 'warn', 'a kit without a made logo has no share picture');
+  writeFileSync(join(fresh, 'frontend', 'src', 'Gallery.tsx'), 'export default function G() { return <div onClick={() => 1}><img src="/a.png" /></div> }\n');
+  results = check(fresh);
+  assert.equal(find(results, 'baseline-img-alt')?.level, 'warn');
+  assert.equal(find(results, 'baseline-clickable-div')?.level, 'warn');
+  assert.ok(!results.some((x) => x.id.startsWith('baseline-') && x.level === 'error'));
+  say('a missing share picture, an image without alt text and a clickable div only warn');
+
   // a broken site.json only warns
   const broken = join(work, 'broken');
   buildKit(broken);

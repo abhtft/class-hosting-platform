@@ -6,8 +6,14 @@ import { UiProvider } from './ui'
 import type { NavLink, SiteConfig } from './types'
 import './platform.css'
 
-/** The links every app has in its footer. A page that does not exist yet simply shows "page not found" until the app adds it to its routes. */
-export const BASELINE_FOOTER: NavLink[] = [{ label: 'Help', path: '/help' }]
+/** The links every app can have in its footer. A link shows only when the app has that page (it is in the routes). */
+export const BASELINE_FOOTER: NavLink[] = [
+  { label: 'Help', path: '/help' },
+  { label: 'About', path: '/about' },
+  { label: 'Privacy', path: '/privacy' },
+  { label: 'Terms', path: '/terms' },
+  { label: 'Contact', path: '/contact' },
+]
 
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme()
@@ -42,7 +48,8 @@ function Nav({ links, label }: { links: NavLink[]; label: string }) {
 }
 
 function Frame({ site, actions, children }: { site: SiteConfig; actions?: ReactNode; children: ReactNode }) {
-  const footerLinks = [...BASELINE_FOOTER, ...(site.footer ?? [])]
+  const { known } = useRouter()
+  const footerLinks = [...BASELINE_FOOTER.filter((link) => known.includes(link.path)), ...(site.footer ?? [])]
   return (
     <>
       <a className="shell-skip" href="#main" onClick={() => document.getElementById('main')?.focus()}>
