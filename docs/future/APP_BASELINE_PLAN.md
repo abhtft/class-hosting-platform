@@ -181,15 +181,15 @@ Only phases C and E, and G if e-mail is chosen. Nothing here is applied from a c
 
 | # | Question | Recommended | Alternatives |
 |---|---|---|---|
-| D1 | How strict is `npm run check` about the must-haves? | **Block a short core list** (shell present, 404 page, title and description, `lang`, privacy page linked) like Help and Feedback today; warn for the rest | Warn only during beta; or block every must-have |
-| D2 | Where do profile and settings live? | **Class storage**, with a `localStorage` fallback and an honest note when storage is off | Switch class storage on automatically whenever sign-in is turned on (one fewer teacher step, more stored data) |
+| D1 | How strict is `npm run check` about the must-haves? **Decided by the owner 2026-12-10.** | **Block a short core list** (shell present, 404 page, title and description, `lang`, privacy page linked) like Help and Feedback today; warn for the rest | Warn only during beta; or block every must-have |
+| D2 | Where do profile and settings live? **Decided by the owner 2026-12-10.** | **Class storage**, with a `localStorage` fallback and an honest note when storage is off | Switch class storage on automatically whenever sign-in is turned on (one fewer teacher step, more stored data) |
 | D3 | Is the shell kit-managed or student-owned? | **Managed core** (`frontend/src/platform/`) with student-owned content (`site.json`, legal pages), so a kit update fixes every app | Copy the shell into the student's files (fully editable, but never updated) |
 | D4 | E-mail to visitors? | **Not in beta**: in-app notices only; reconsider after the pilot | SES in phase G with a daily cap |
 | D5 | Visit counts from where? | **CloudFront logs** (nothing added to the page, no cookies) | A tiny beacon script (live numbers, one more endpoint) |
 | D6 | Legal page wording | **Platform template in plain English** naming the student, the teacher's institute and what is stored, reviewed once by the owner | The owner supplies the institute's own text |
 | D7 | Enforce CSP or report only? | **Report only for one term**, then enforce with the student's own header able to override | Enforce from the start |
 
-D1 and D2 change how the feature feels to students and teachers, so they are asked on cards; D3 to D7 run on the recommended answer unless the owner says otherwise.
+D1 and D2 were decided by the owner on 2026-12-10, both on the recommended answer: `check` blocks the core five and warns for the rest; profile and settings live in class storage with the `localStorage` fallback. D3 to D7 run on the recommended answer unless the owner says otherwise.
 
 ## 12. Risks and honest notes
 
