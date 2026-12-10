@@ -6,6 +6,9 @@
 //   node admin.mjs list              show students and their site URLs
 //   node admin.mjs teacher-setup <username>   set (or reset) the web-portal teacher login
 //   node admin.mjs portal-publish    upload web/ (the portal pages) and clear the CDN cache
+//   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
+//                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
+//   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
 //
 // STACK_NAME (default "student-hosting") selects the deployed stack.
 import { execFileSync } from 'node:child_process';
@@ -138,8 +141,54 @@ if (command === 'add') {
   };
   aws('ssm', 'put-parameter', '--name', outputs.TeacherParameterName, '--type', 'String', '--overwrite', '--value', JSON.stringify(account));
   console.log(`Teacher login saved for "${username}" (takes effect within a minute).`);
+} else if (command === 'github-setup') {
+  // The Playground's GitHub App, stored as one SecureString. The key file and the secret never go on a command line: the value is written to a
+  // private temporary file, handed to the AWS CLI as file://, and deleted.
+  const [org, appId, clientId, keyFile, installationId] = names;
+  if (!org || !/^[A-Za-z0-9-]{1,39}$/.test(org) || !/^\d+$/.test(appId || '') || !/^[A-Za-z0-9.]{4,64}$/.test(clientId || '') || !keyFile || (installationId && !/^\d+$/.test(installationId))) {
+    console.error('Usage: node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]\n(see docs/PLAYGROUND.md, "Set it up")');
+    process.exit(1);
+  }
+  if (!outputs.GitHubParameterName) {
+    console.error('This stack has no GitHubParameterName output yet. Update the platform first (plan, then apply), then run this again.');
+    process.exit(1);
+  }
+  const privateKey = readFileSync(keyFile, 'utf8');
+  if (!/^-----BEGIN (RSA )?PRIVATE KEY-----/.test(privateKey.trim())) {
+    console.error(`${keyFile} is not a PEM private key. Use the .pem file GitHub downloaded when you made the App's private key.`);
+    process.exit(1);
+  }
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET || (await askHidden('The App\'s client secret: '));
+  if (!clientSecret || clientSecret.length < 20) {
+    console.error('That does not look like a client secret. Make one on the App\'s settings page (Client secrets, Generate a new client secret).');
+    process.exit(1);
+  }
+  const value = { org, app_id: appId, client_id: clientId, client_secret: clientSecret, private_key: privateKey };
+  if (installationId) value.installation_id = Number(installationId);
+  const dir = mkdtempSync(join(tmpdir(), 'gh-app-'));
+  const file = join(dir, 'value.json');
+  try {
+    writeFileSync(file, JSON.stringify(value), { mode: 0o600 });
+    aws('ssm', 'put-parameter', '--name', outputs.GitHubParameterName, '--type', 'SecureString', '--overwrite', '--value', `file://${file}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(`Saved the Playground's GitHub App for the organisation ${org} in ${outputs.GitHubParameterName} (takes effect within 5 minutes).`);
+  console.log('Next: the teacher page, Playground tab, shows whether the platform can reach it. Then switch the Playground on per project.');
+} else if (command === 'github-check') {
+  if (!outputs.GitHubParameterName) {
+    console.log('This stack has no GitHubParameterName output yet: update the platform first (plan, then apply).');
+    process.exit(1);
+  }
+  try {
+    const stored = JSON.parse(JSON.parse(aws('ssm', 'get-parameter', '--name', outputs.GitHubParameterName, '--with-decryption')).Parameter.Value || '{}');
+    const missing = ['org', 'app_id', 'client_id', 'client_secret', 'private_key'].filter((k) => !stored[k]);
+    console.log(missing.length ? `Stored, but missing: ${missing.join(', ')}. Run github-setup again.` : `Stored for the organisation ${stored.org} (app ${stored.app_id}). No secret is printed.`);
+  } catch {
+    console.log(`Nothing stored in ${outputs.GitHubParameterName} yet. Run: node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem>`);
+  }
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | portal-publish | verify-cleanup <zz-verify-name>');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check');
 }
 
 function askHidden(prompt) {

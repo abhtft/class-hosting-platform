@@ -325,4 +325,7 @@ SETTINGS = {
     "identity.peoplePerProject": {"type": "int", "default": 50, "min": 1, "max": 300, "env": None},
     "capabilities.scheduleEveryHours": {"type": "int", "default": 24, "min": 1, "max": 168, "env": None},
     "capabilities.queueRetentionHours": {"type": "int", "default": 96, "min": 1, "max": 336, "env": None},
+    "playground.reposPerHour": {"type": "int", "default": 20, "min": 1, "max": 50, "env": None},
+    "playground.deployTokenMinutes": {"type": "int", "default": 30, "min": 5, "max": 120, "env": None},
+    "install.githubParameter": {"type": "text", "default": "/student-deploy/github-app", "min": None, "max": None, "env": "GITHUB_PARAM"},
 }

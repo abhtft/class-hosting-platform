@@ -10,6 +10,8 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/extend     {days}
   POST /api/admin/tokens/{id}/offline    take the site offline now (archived, restorable)
   POST /api/admin/tokens/{id}/online     bring a taken-offline site back, expiry unchanged (409 if the token expired or is revoked: extend it instead)
+  GET  /api/admin/playground             the Playground: is the GitHub App set up, which projects have a repo (playground.py)
+  POST /api/admin/tokens/{id}/playground {enabled}, .../playground/archive|unarchive|release|delete {confirm}   a project's Playground repo
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
   POST /api/admin/tokens/{id}/deny       {reason?}
@@ -35,6 +37,7 @@ Student (the token itself is the login -> signed session, 12 h):
   GET  /api/student/me
   POST /api/student/regen-request        {note?}     only in the last WARN_DAYS before expiry, or after it
   POST /api/student/upload-url, /api/student/publish   deploy (handled in app.py)
+  POST /api/student/github-deploy        {id_token}  a Playground repo's GitHub OIDC token -> a short deploy token mdg_... (playground.py)
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
@@ -376,6 +379,7 @@ def view(item, now, site_url):
         "knowledge": knowledge_view(item, now),
         "traces": traces_view(item),
         "settings": student_settings_view(item, now),
+        "playground": playground_view(item),
         **master_token_view(item),
     }
 
@@ -383,6 +387,11 @@ def view(item, now, site_url):
 def master_token_view(item):
     import master_token
     return master_token.view_fields(item)
+
+
+def playground_view(item):
+    import playground
+    return playground.view(item)
 
 
 def backend_view(item, now):
@@ -521,6 +530,9 @@ def dispatch(method, path, body, event, now, site_url):
         if routed is None:
             return reply(404, error="Unknown route.")
         return reply(routed[0], **routed[1])
+    if (method, path) == ("POST", "/api/student/github-deploy"):  # a Playground repo's workflow trades GitHub's OIDC token for a short deploy token
+        import playground
+        return reply(200, **playground.deploy_token(body, now))
     if (method, path) == ("POST", "/api/feedback"):
         import feedback
         code, data = feedback.add_portal_feedback(event, body, now)
@@ -642,6 +654,16 @@ def dispatch(method, path, body, event, now, site_url):
         if people:
             import access
             routed = access.people_route(get_token(people.group(1)), method, bool(people.group(2)), body, now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            return reply(routed[0], **routed[1])
+        if (method, path) == ("GET", "/api/admin/playground"):  # the Playground: is the GitHub App set up, and which projects have a repo
+            import playground
+            return reply(200, **playground.admin_overview())
+        play = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/playground(?:/(archive|unarchive|release|delete))?", path)
+        if play:
+            import playground
+            routed = playground.admin_route(get_token(play.group(1)), play.group(2) or "", method, body, now, site_url)
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
@@ -871,12 +893,17 @@ def token_owner(token, now):
         found = access.credential_login(token_hash(token), now)
         if found:
             cred, item = found
+    if not item and token.startswith("mdg_"):  # a short deploy token traded for a Playground repo's GitHub OIDC token (playground.py)
+        import playground
+        found = playground.deploy_login(token_hash(token), now)
+        if found:
+            cred, item = found
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
     check_owner(item)
     subject = item["id"]
     if cred:  # the session names the personal token, so ending that token stops the session at once
-        subject = f"{item['id']}.{cred['cid']}"
+        subject = f"{item['id']}.{cred.get('subject') or cred['cid']}"
     return item, subject, cred
 
 
@@ -897,7 +924,11 @@ def site_for_subject(subject, now):
     item = db().get(f"tok#{site_id}")
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is no longer valid.")
-    if computer:
+    if computer.startswith("g"):  # a Playground deploy (playground.py): unbinding the repo or switching it off stops the session at once
+        import playground
+        if not playground.deploy_ok(computer[1:], site_id, now):
+            raise PortalError(401, "This deploy sign-in has ended. Run the workflow again.")
+    elif computer:
         import access
         if not access.credential_ok(computer, site_id, now):
             raise PortalError(401, "This sign-in has ended: the token was replaced or signed out, or you are no longer on the project. Sign in again.")
@@ -940,6 +971,9 @@ def sweep(now=None):
         try:
             take_offline(item, now)
             done.append(item["slug"])
+            if (item.get("playground") or {}).get("state") == "ready":  # its Playground repo stops deploying and is archived (best effort)
+                import playground
+                playground.on_closed(item, now)
         except Exception as e:  # one bad site must not stop the rest; it is retried tomorrow
             failed.append(f"{item['slug']}: {e}")
     removed = []
@@ -969,6 +1003,10 @@ def token_action(item, action, body, now, site_url):
     regen = item.get("regen") or {}
     if action == "revoke":
         item = db().update(item["pk"], {"revoked": True})
+        if (item.get("playground") or {}).get("state") == "ready":  # its Playground repo stops deploying and is archived (best effort)
+            import playground
+            playground.on_closed(item, now)
+            item = db().get(item["pk"])
     elif action == "offline":
         item = take_offline(item, now)
     elif action == "online":  # bring a taken-offline site back WITHOUT changing the expiry (an expired token needs an extension, or the sweeper would archive it again)
