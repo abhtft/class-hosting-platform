@@ -93,6 +93,13 @@ await step('master token: derived, hash is the id, shown only to the teacher, ne
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('playground: RS256 signing with the standard library (same as openssl), off until a GitHub App is stored and per project, connecting GitHub (one use, one account per student, no token kept), a private repo named after the site with the kit minus its PORTAL_TOKEN workflow plus the Playground workflow, resuming without a second repo, invitations, the OIDC deploy (bound repo, main only, audience, expiry, switched off), archive, hand over, delete, and the hooks on removing a person and revoking; the student card, the GitHub return page and the teacher drawer', () => {
+  const r = spawnSync(python, [join(here, 'test_playground.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_playground_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -7,6 +7,7 @@ import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { resourceRow } from './resource_requests.js';
 import { tokenRow } from './master_token.js';
+import { playgroundFeature } from './playground_admin.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -976,6 +977,7 @@ function drawerContent(t) {
     if (t.knowledge?.available) features.push(knowledgeFeature(t, live, btn));
     if (t.traces?.available) features.push(tracesFeature(t, live, btn));
   }
+  if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
