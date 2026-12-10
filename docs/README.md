@@ -83,6 +83,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages the AI can add; the safety rules; how a teacher adds one |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build: the teacher's one-time setup, the student's switch, what a visitor sees |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
+| [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status of sign in for student apps (built; remaining items in FUTURE) |
 | [INSTALLABLE_PLAN.md](INSTALLABLE_PLAN.md) | Design and status of installable sites (built; remaining items in FUTURE) |
@@ -98,7 +99,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/CONFIGURATION_PLAN.md](future/CONFIGURATION_PLAN.md) | Design: student project and shelf settings files inside the teacher's ranges |
 | [future/MIGRATION_PLAN.md](future/MIGRATION_PLAN.md) | Design: a migration assistant that says whether an existing app can move onto the platform |
 | [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md) | Design: student apps ask for extra AWS capabilities; the teacher approves, adjusts or denies; the platform provisions them |
-| [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub) |
+| [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
 
 ### 2.5 Background and project files
 

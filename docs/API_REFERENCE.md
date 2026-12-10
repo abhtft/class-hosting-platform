@@ -533,3 +533,24 @@ A personal token (paired computer or card) is used like any other: `POST /api/st
 | `POST /api/admin/tokens/{id}/people/remove` | `{sub}` or `{email}` | Take a person or a waiting invitation off. Their paired computers are deleted and their open sessions stop at the next request. Their other projects are not touched. |
 
 A member sees the project in `GET /api/student/google/home` (`sites[].people` counts the people on it) and pairs their own computers (up to 5 per person and project).
+
+## 9. Playground: a ready GitHub repo for a project (docs/PLAYGROUND.md)
+
+Every token view (`GET /api/admin/tokens`, `GET /api/student/me`, the student's home) carries `playground: {available, enabled, state (off | creating | ready | failed | archived | released), repo, url, error, step, people: {login: "invited" | "in"}, updated_at}`, plus `editors: {claude, codespaces, githubdev}` and `invitation_url` when `state` is `ready`. `available` only says the template parameter is set; `GET /api/admin/playground` and `GET /api/student/google/github` say whether the App is really stored. Never a token.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/student/google/github` (Google session) | | `{available, login, org}`: the student's connected GitHub account (`login` null when none) |
+| `POST /api/student/google/github/start` | | `{url}`: GitHub's sign-in page for the platform's App; the `state` in it is good for one use within 10 minutes |
+| `POST /api/student/google/github/finish` | `{code, state}` (from `github.html`) | `{login}`. 400 for a wrong, used or late `state`; 409 when that GitHub account is already another student's |
+| `POST /api/student/google/github/disconnect` | | `{login: null}`; the account is also taken off the repos of the student's projects |
+| `GET /api/student/google/sites/{id}/playground` | | `{playground, github}`; while the student is `invited`, checks once whether they accepted |
+| `POST /api/student/google/sites/{id}/playground` | | Make the repo, or resume a failed attempt, and invite every member who connected GitHub. `{playground, github}`; a failed step is `state: "failed"` with `error` (200). 403 when the Playground is off, 409 without a connected GitHub account, for an inactive project or while another press is working |
+| `POST /api/student/github-deploy` (no session) | `{id_token}`: the workflow's GitHub Actions OIDC token, audience = the portal address | `{token: "mdg_…", expires_at, site}`. The token signs in at `POST /api/student/login` like any token and lasts `playground.deployTokenMinutes`. 401 for a bad signature, audience or time; 403 for an unbound repo, another owner, a branch other than `main`, or the Playground off; 503 when it is not set up |
+| `GET /api/admin/playground` | | `{available, configured, org, portal_url, callback_url, projects: [{id, slug, ...playground}]}` |
+| `POST /api/admin/tokens/{id}/playground` | `{enabled: true|false}` | The switch. `{token}` |
+| `POST /api/admin/tokens/{id}/playground/archive` / `unarchive` | | Read-only on GitHub and unbound / back to normal. `{token}` |
+| `POST /api/admin/tokens/{id}/playground/release` | | Hand over: unbound, `state: "released"`. `{token, transfer_url}` (the repo's settings page, where the teacher transfers it) |
+| `POST /api/admin/tokens/{id}/playground/delete` | `{confirm: "<slug>"}` | Deletes the repo on GitHub. `{token}`; 400 when the name does not match |
+
+A new access request may ask for `features: {playground: {enabled: true}}`; accepting it switches the Playground on. Revoking a project, or the sweeper taking it offline, archives a ready repo (best effort: the revoke happens even if GitHub cannot be reached).

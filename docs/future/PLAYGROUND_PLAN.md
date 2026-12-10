@@ -1,6 +1,6 @@
 # Playground: one click from an approved project to a ready GitHub repo (plan)
 
-> **Status: plan only, nothing built.** Written 2026-12-10 for the owner's review. Decisions are in section 12, each with a recommended default. No live AWS or GitHub change is part of writing this plan. It is the "next step" that `docs/notes/STUDENT-SITE-BUTTON-PLAN.md` section 9 names (the portal creating the repo itself) and replaces that button plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
+> **Status: G1 to G4 built (not released, not tried on real GitHub or AWS).** Written 2026-12-10; the owner chose D1 (OIDC) and asked for everything as an add-on, with D2 to D9 on the recommended defaults. As built: **no kit change** was needed (the kit's `deploy.yml` is left out of Playground repos and the Playground's workflow is added, so the kit's `portal-deploy.mjs` runs unchanged with a short `mdg_` deploy token); hand-over unbinds the repo and the teacher transfers it on GitHub (an App cannot transfer repos); the work runs in the portal function, no queue. How to use it: [../PLAYGROUND.md](../PLAYGROUND.md). It is the "next step" that `docs/notes/STUDENT-SITE-BUTTON-PLAN.md` section 9 names (the portal creating the repo itself) and replaces that button plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
 
 ## 1. The idea, and the short answer
 

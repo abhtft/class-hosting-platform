@@ -171,14 +171,15 @@ Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects
 
 ## 17. Playground: a ready GitHub repo for an approved project
 
-Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md). On an approved project the student presses **Playground**; the platform creates a private repo in the class GitHub org from the teacher's current kit, binds it to the project (GitHub OIDC, no token in GitHub), invites the project's members, and offers Claude Code on the web, Codespaces or github.dev. Nothing is built; D1 to D9 are open.
+Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [PLAYGROUND.md](PLAYGROUND.md). On an approved project the student presses **Playground**; the platform creates a private repo in the class GitHub org from the teacher's current kit, binds it to the project (GitHub OIDC, no token in GitHub), invites the project's members, and offers Claude Code on the web, Codespaces or github.dev. **G1 to G4 built (not released, not tried on real GitHub or AWS)**; D1 decided by the owner (OIDC), D2 to D9 on the recommended answers. Left: G0 (the owner's GitHub App and org settings), a release, and the live test G5.
 
 | # | Item | Done when |
 |---|---|---|
-| G1 | OIDC deploy and repo binding, kit release. | A bound repo deploys with no `PORTAL_TOKEN`; an unbound repo or another branch is refused. |
-| G2 | GitHub App client, SSM parameter, **Connect GitHub**. | A test student's verified GitHub login shows on the portal. |
-| G3 | **Playground** button: repo, first commit, binding, invitations, editor links. | One click from a fresh approved project gives a repo that a merge publishes. |
-| G4 | Removal, archive, delete, hand over, caps. | Each path tested on a test repo. |
+| G1 | **Built:** OIDC deploy and repo binding (no kit change was needed: the workflow lives only in Playground repos). | A bound repo deploys with no `PORTAL_TOKEN`; an unbound repo or another branch is refused. |
+| G2 | **Built:** GitHub App client, SSM parameter, **Connect GitHub**. | A test student's verified GitHub login shows on the portal. |
+| G3 | **Built:** **Playground** button: repo, first commit, binding, invitations, editor links. | One click from a fresh approved project gives a repo that a merge publishes. |
+| G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
+| G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
 
 ## 13. Out of scope for now
 
