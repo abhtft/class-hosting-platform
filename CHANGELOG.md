@@ -34,6 +34,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Student side:** `npm run icons -- --idea "a leaf on a notebook" [--colors "#15803d,#bbf7d0"]` (through the new `portal-deploy.mjs logo-idea`) saves `brand/concepts/idea-N.svg` for the same contact sheet; `status` lists "Logo ideas" under "Features for you". `LOGO.md` says to ask the student before spending. Drawings between 50 and 150 KB are now a warning (model drawings are detailed); over 150 KB is refused.
 - **To apply:** nothing; the switch is off for everyone. No new AWS resource, no template change.
 
+### Chatwoot adapter: a business's logo for Studio
+
+- **`POST /admin/brand/logo`** (`lambda/chatwoot_logo.py`, worker kind `brand_logo`): one logo idea drawn as SVG by the business's own model (variant 1 a picture, 2 an abstract mark, 3 a monogram), or a revision of a chosen drawing with the owner's note. Counted against the business's monthly cap; the drawing is used only when it follows the same rules as the kit's `LOGO.md`. Studio's Logo card calls it. No new AWS resource.
+
 ### Portals
 
 - **Teacher page:** a published student's avatar shows their site's own `icon-192.png` (the initial stays if it does not load).

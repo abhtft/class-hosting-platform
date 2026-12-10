@@ -479,6 +479,7 @@ Every route needs the admin's signed-in session. Values are never returned, only
 - `GET` / `PUT /admin/agents/{name}/connection`: which of the three Chatwoot values are set (never the values); `PUT` keeps a value in the secret `chatwoot/<name>`, and an empty field keeps what is there.
 - `POST /admin/agents/{name}/media/link` `{key, name}`: two short-lived addresses of a file (inline and attachment); valid `chatwoot.mediaViewSeconds`.
 - `POST /admin/agents/{name}/media/describe`: a description of a photo drafted for the owner to check; the owner reviews it before it is used.
+- `POST /admin/brand/logo`: one logo idea for the business, drawn as SVG by the business's model (`{brief: {name, purpose?, mood?, colors?, symbol?}, variant: 1|2|3, revise?: {svg, note}, provider?, model?}` → `{svg, variant, spent_micro}`); Studio's Logo card. See `docs/CHATWOOT_ADAPTER.md`.
 - `POST /admin/agents/{name}/sheet/code`, `/sheet/confirm`, `/sheet/test`: link a Google Sheet to a business (see RUNBOOK, "Linking a Google Sheet to a business").
 - `GET /admin/projects`, `POST /admin/projects`, `GET /admin/projects/{id}`: a Studio project (a business with members). Owners and operators see the people and the revision.
 - `PUT /admin/projects/{id}/members` `{members, expected_rev, name?}`: owner or operator; 20 changes an hour, 50 people. `expected_rev` is the revision you read; if the project changed since, the call returns 409 `changed` and you reload.
