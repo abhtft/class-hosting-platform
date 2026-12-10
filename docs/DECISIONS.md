@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-10: Playground repos deploy with GitHub's OIDC token, not a stored token
+
+- **What.** An add-on (`lambda/playground.py`, `lambda/github_app.py`, `web/playground.js`, `web/playground_admin.js`, `web/github.html`; guide [PLAYGROUND.md](PLAYGROUND.md), plan [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md)). A teacher-owned GitHub App makes a private repo in the class org for a project, commits the current kit, binds the repo's numeric id to the project and invites the project's members with write access. The repo's own workflow trades GitHub's OIDC token for a 30-minute `mdg_` deploy token and runs the kit's unchanged `portal-deploy.mjs`.
+- **Why.** The owner asked for "one click and ready to build" with no setup for students, and chose (D1) GitHub's sign-in over putting the student's token in a repo secret: a repo secret is readable by any collaborator through a workflow, needs libsodium to write (the functions are standard-library only), and must be rewritten on every **New token** or member change. D2 to D9 took the plan's recommended answers: the existing org, a GitHub App (not a personal token), private repos with a $0-stop Actions budget, the site name (then `-2` to `-9`), archive on close and a manual transfer for hand-over, `main` only, a teacher switch per project (or with a request), Claude Code / Codespaces / github.dev.
+- **Built without changing the kit.** The kit's `deploy.yml` is left out of Playground repos (the kit's sync leaves a deleted file deleted) and the Playground's workflow is added instead, so there was no kit version bump and nothing changes for existing students.
+- **Cost.** One SSM SecureString and one `ssm:GetParameter` resource; no new function, table or key. The App's private key can create and administer repos in the org, so the org holds student repos only. GitHub does not let an App transfer a repo, so hand-over ends with the teacher's own click on GitHub. Actions minutes come from the org.
+
 ## 2026-12-09: Every new student app gets its own logo, made by the student's AI editor
 
 - **What.** Kit 2.19.0: `LOGO.md` (the playbook), `tools/icons.mjs` (`npm run icons`, `--sheet`, `--lint`), a logo section in `starter/rules/AGENTS.md`, logo questions in `INTERVIEW.md` and a `## Logo` line in `SPEC.md`, the MCP tool `make_icons` (returns the contact sheet as an image), logo rules in `tools/check.mjs`, a default `favicon.svg` and icon link in the starter, and the site's own icon as the student's avatar on the teacher page.

@@ -39,6 +39,11 @@ Parameters:
     Default: /student-deploy/auth-google
     AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
     Description: Name of the SecureString parameter holding the Google client id and secret for sign-in in student apps (docs/AUTH_PLAN.md). Stored once by the teacher; never written into this repository.
+  GitHubParameterName:
+    Type: String
+    Default: /student-deploy/github-app
+    AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
+    Description: Name of the SecureString parameter holding the Playground's GitHub App (organisation, app id, client id and secret, private key; docs/PLAYGROUND.md). Stored once by the teacher with `node admin.mjs github-setup`; never written into this repository. Until it is stored the Playground stays off.
   TenantDistributionId:
     Type: String
     Default: ''
@@ -2000,6 +2005,7 @@ Resources:
           WORKER_DISK_GB: !If [UseWorker, !Ref WorkerDiskGb, '']
           WORKER_MAX_MINUTES: !If [UseWorker, !Ref WorkerMaxMinutes, '']
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
+          GITHUB_PARAM: !Ref GitHubParameterName # the Playground's GitHub App (playground.py); read only when the teacher stored it
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
@@ -2055,6 +2061,7 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${KeysParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AuthGoogleParameterName}'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GitHubParameterName}'
             - Effect: Allow # sign-in for student apps (docs/AUTH_PLAN.md): the one shared user pool and each app's client. Cognito has no resource-level limits on creating pools, so this is account-wide
               Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateIdentityProvider]
               Resource: '*'
@@ -2612,3 +2619,5 @@ Outputs:
     Value: !Ref KeysParameterName
   TeacherParameterName:
     Value: !Ref TeacherParameterName
+  GitHubParameterName:
+    Value: !Ref GitHubParameterName

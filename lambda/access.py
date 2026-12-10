@@ -63,6 +63,7 @@ FEATURES = {
     "knowledge": ("enabled", "collections", "documents", "passages", "stored_mb", "upload_mb", "searches_limit", "searches_period", "embed_tokens"),
     "traces": ("enabled", "level", "retention_days", "student_view", "daily_limit"),
     "domain": ("enabled",),
+    "playground": ("enabled",),
 }
 TEXT_RE = re.compile(r"^[A-Za-z0-9_./:-]{1,60}$")
 ID_RE = re.compile(r"^[0-9a-f]{12}$")
@@ -253,7 +254,7 @@ def create_site(user, days, slug, now):
 
 
 def _apply_features(item, features, now, appliers):
-    import ai, backends, domains, knowledge, storage, traces
+    import ai, backends, domains, knowledge, playground, storage, traces
     table = appliers or {
         "backend": lambda i, b: backends.set_backend(i, b, now),
         "storage": lambda i, b: storage.set_storage(i, b, now),
@@ -261,8 +262,9 @@ def _apply_features(item, features, now, appliers):
         "ai": lambda i, b: ai.set_ai(i, b, now),
         "traces": lambda i, b: (traces.set_settings(i, b), db().get(i["pk"]))[1],
         "domain": lambda i, b: domains.set_access(i, b.get("enabled")) if "enabled" in b else i,
+        "playground": lambda i, b: playground.set_enabled(i, b.get("enabled"), now) if isinstance(b.get("enabled"), bool) else i,
     }
-    for name in ("backend", "storage", "knowledge", "ai", "traces", "domain"):  # the backend first: the others add to its function
+    for name in ("backend", "storage", "knowledge", "ai", "traces", "domain", "playground"):  # the backend first: the others add to its function
         if name in features:
             try:
                 item = table[name](item, features[name]) or db().get(item["pk"])
@@ -587,6 +589,9 @@ def card_route(user, level, site_id, action, now, site_url, request_id=None):
 # ---------- the routes ----------
 def student_route(method, path, body, user, level, now, site_url, request_id=None):
     """Returns (status, data) or None. `user` and `level` come from a checked Google session."""
+    if path.startswith("/api/student/google/github") or re.fullmatch(r"/api/student/google/sites/[0-9a-f]{64}/playground", path):
+        import playground  # the Playground: the student's GitHub account and a project's repo (playground.py)
+        return playground.student_route(method, path, body, user, level, now, site_url)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)
     if found and method == "POST":
         return card_route(user, level, found.group(1), found.group(2), now, site_url, request_id)
@@ -658,6 +663,9 @@ def erase_identity(sub):
         db().update(t["pk"], {"owner_sub": None, "revoked": True} if t.get("kind") == "personal" else {"owner_sub": None})
         counts["sites_unlinked"] += 1
     for t in db().list_prefix("tok#"):
+        if (t.get("playground") or {}).get("full_name"):  # their GitHub account loses the Playground repos too (best effort, before the account goes)
+            import playground
+            playground.on_person_removed(t, sub)
         if sub in (t.get("members") or {}):
             db().update(t["pk"], {"members": {k: v for k, v in t["members"].items() if k != sub}})
     db().delete(identity.USER_PREFIX + sub)
@@ -812,6 +820,9 @@ def remove_person(site, body, now):
             if c["owner"] == sub and c["site_id"] == site["id"]:
                 db().delete(c["pk"])
         db().delete(card_key(site["id"], sub))
+        if (site.get("playground") or {}).get("full_name"):  # their GitHub account loses the project's Playground repo too (best effort)
+            import playground
+            playground.on_person_removed(site, sub)
     else:
         db().update(site["pk"], {"invites": invites})
     return {"removed": removed or bool(address)}

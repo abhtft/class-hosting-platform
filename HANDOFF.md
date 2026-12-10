@@ -57,3 +57,29 @@ CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t temp
 ## 6. Private facts (not in this repository)
 
 The owner's AWS account numbers, profile names, domains and DNS records, and the state of the test accounts, are in a git-ignored file in the owner's private repository (`D:\Github_Codes\student-deploy\handoff.local`). Passwords and keys are recorded nowhere: they live in AWS Secrets Manager and in the owner's head.
+
+## 7. Waiting for the laptop: the Playground (unreleased, 2026-12-10)
+
+**What changed.** An add-on, off by default: the Playground (`lambda/playground.py`, `lambda/github_app.py`, `web/playground.js`, `web/playground_admin.js`, `web/github.html`, `web/github_return.js`; guide `docs/PLAYGROUND.md`). A student on a project you switched it on for connects GitHub and presses one button; the platform makes a private repo in your class org with the current kit, invites the project's people, and the repo deploys with GitHub's OIDC token (no token in GitHub). Tokens, the kit, its `deploy.yml` and every other feature are unchanged; **no kit version change**.
+
+**New in AWS.** One template parameter `GitHubParameterName` (default `/student-deploy/github-app`), the environment variable `GITHUB_PARAM` on the portal function, that parameter added to the portal function's existing `ssm:GetParameter` statement, and the output `GitHubParameterName`. No new function, table, bucket, key or role. The SecureString itself is written by you (step 6), not by the stack.
+
+**Laptop steps.**
+
+1. `git pull` on `main` (after the Playground PR is merged).
+2. `node tests/run.mjs` (optional; CI already ran it).
+3. `node setup.mjs plan --profile default > plan.txt` (redirect to a file; never pipe through `head`). Read it. Expect: the portal function's environment and policy change, a new parameter and output. **If it lists the removal of any live feature, stop** (stale local state, section 5).
+4. `node setup.mjs apply <plan id> --profile default` (this also republishes the portal pages, which now include `github.html`).
+5. In GitHub (browser): the org settings, the GitHub App and its installation, exactly as in `docs/PLAYGROUND.md`, "Set it up", steps 1 to 3 and 5. The App's callback URL is `https://<portal address>/github.html`.
+6. `node admin.mjs github-setup <org> <app-id> <client-id> path/to/key.pem`, then `node admin.mjs github-check`. Like the other `admin.mjs` commands it uses your default AWS profile (set `AWS_PROFILE` to choose another). Delete or lock away the `.pem` file.
+
+**Post-apply checklist.**
+
+- [ ] `node setup.mjs verify --user <name> --profile default` passes.
+- [ ] Teacher page, a Google-made test project's drawer: the **Playground** section says "GitHub organisation …" with the right callback URL.
+- [ ] Switch it on for the test project. As `test_claude` (signed in with Google): **Connect GitHub**, **Make my playground**, **Accept the invitation**.
+- [ ] The repo is private, named after the site, has `PLAYGROUND.md`, `.github/workflows/playground-deploy.yml` and no `deploy.yml`; it has no Actions secret.
+- [ ] Open it in a Codespace and in Claude Code on the web; make a small change on a branch, merge it into `main`: the Actions run is green, its log says "Signed in for <site>", and the site shows the change.
+- [ ] A run on another branch (workflow_dispatch on a branch) is refused with "Only the main branch publishes".
+- [ ] **Archive** in the drawer: the next run is refused; **Unarchive**: it works again.
+- [ ] Portal function logs: `playground_` lines present, no `AccessDenied`, no `github_config_unreadable`.
