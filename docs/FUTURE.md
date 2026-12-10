@@ -191,6 +191,20 @@ Design: [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md). An add-o
 | L2 | Convergence: people and dedupe, funnels, sources, the student's masked view, daily digest, "delete my details". | One phone on two sites shows as one person; funnel numbers match a scripted run. |
 | L3 | Reach: Google Sheets, Meta Conversions API, webhook, chat-agent labels, Turnstile, kit helper. | Each tested on a test site with the owner's accounts. |
 
+## 19. App baseline: standard features for every student app
+
+Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Phases A to G built** (E without visit counts) (not released; a real 404 status still open); D1 and D2 decided (block the core five; class storage with fallback), D3 to D7 open, recommended answers in the plan. Phases A to D before beta.
+
+| # | Item | Done when |
+|---|---|---|
+| B-A | **Built:** app shell in the kit (`frontend/src/platform/`, `site.json`), `app-baseline` add-on for old apps, core checks `baseline-shell` and `baseline-404`. | A fresh and an upgraded app show the shell; `check` passes; keyboard and axe checks clean. |
+| B-B | **Built:** legal pages, SEO and share tags, accessibility baseline checks (the real share address comes with B-C). | Lighthouse accessibility and SEO 90+ on a test site. |
+| B-C | **Built, except the real 404 status:** robots and sitemap, absolute share tags, headers, Report page. The real 404 needs a CloudFront KeyValueStore or per-page files and a test on real AWS (DECISIONS.md). *Needs a laptop apply.* | Unknown paths answer 404; old sites unchanged. |
+| B-D | `class_account`: Profile, Settings, My data, sign out everywhere. | A test visitor's data is fully exported and then fully deleted. |
+| B-E | Visit counts, front-end errors, performance budget, baseline score. | The teacher sees visits and a score per project. |
+| B-F | Forms helper, Contact page, in-app notices, app owner view. | A contact message reaches the owner view; honeypot spam is dropped. |
+| B-G | Optional add-ons: two languages, offline, search, onboarding, Lighthouse CI. | Each adds and removes cleanly. |
+
 ## 20. Student apps on Google Play
 
 Design: [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md). Publish selected student apps to the Play Store as Trusted Web Activities (the live site, full screen through Chrome, verified by `assetlinks.json`) from one institute organisation account. **Plan only**; decisions P1 to P6 open, recommended answers in the plan. Phase 0 (D-U-N-S, Play organisation account, service account) and Phase 1 (one app by hand) are the owner's.

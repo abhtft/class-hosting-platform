@@ -128,7 +128,7 @@ export function validateCatalog(catalog, read) {
       if (edits.length > MAX_APP_EDITS) add(id, `at most ${MAX_APP_EDITS} edits.`);
       for (const e of edits) {
         if (!EDITABLE.includes(e.file)) add(id, `${e.file} is not a file an add-on may edit (${EDITABLE.join(', ')}).`);
-        if (e.needs !== undefined && !/^(backend|frontend)\/[A-Za-z0-9_.-]+$/.test(e.needs)) add(id, `needs ${e.needs} is not a valid project file.`);
+        if (e.needs !== undefined && (!/^(backend|frontend)\/[A-Za-z0-9_./-]+$/.test(e.needs) || e.needs.includes('..'))) add(id, `needs ${e.needs} is not a valid project file.`);
         if (typeof e.find !== 'string' || !e.find || e.find.length > APP_LINE_LIMIT) add(id, 'every edit needs a find pattern (up to 300 characters).');
         else { try { new RegExp(e.find); } catch { add(id, `the find pattern ${e.find} is not valid.`); } }
         if (!['before', 'after'].includes(e.where)) add(id, 'every edit needs where: "before" or "after".');

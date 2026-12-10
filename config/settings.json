@@ -5552,6 +5552,22 @@
     {"code": "leads.MAX_INTERESTS", "reason": "The most \"interested in\" choices on one card (8): a longer list is a worse form."},
     {"code": "leads.MAX_TAGS", "reason": "The most tags on one lead (10): bounds item size."},
     {"code": "leads.MAX_BODY_BYTES", "reason": "The largest form the public API reads (8 KB): a real form is under 2 KB."},
-    {"code": "leads.MAX_HTML_BYTES", "reason": "HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish."}
+    {"code": "leads.MAX_HTML_BYTES", "reason": "HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish."},
+    {
+      "code": "site_baseline.MAX_ROUTES",
+      "reason": "The most pages the sitemap lists (500): a sitemap file may hold 50,000 addresses, a class site never needs more than a few dozen."
+    },
+    {
+      "code": "site_baseline.MAX_ROUTES_BYTES",
+      "reason": "The size of the build's _routes.json that publish will read (64 KB): a guard against a hand-made file, not a limit a teacher tunes."
+    },
+    {
+      "code": "site_reports.RATE_LIMIT_PER_HOUR",
+      "reason": "Site reports one address may send in an hour (5): protects the teacher's inbox from a flood; a person reporting needs one or two."
+    },
+    {
+      "code": "site_reports.MAX_DETAILS",
+      "reason": "The longest report text (800 characters): the same scale as portal feedback (1,000)."
+    }
   ]
 }

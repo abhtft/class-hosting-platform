@@ -19,6 +19,11 @@ Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI e
 | `charts-dashboard` | skill | Choosing the chart, readable charts, dashboard layout | " |
 | `forms` | skill | Form design, validation in the page and the backend, sending states | " |
 | `portfolio-page` | skill | A recipe for a personal page | " |
+| `two-languages` | skill | English and Hindi (or any two): one text file, a saved choice, the page language, dates and numbers | " |
+| `search-and-filter` | skill | A search box over a list, the query in the address, paging for long lists | " |
+| `onboarding` | skill | Empty, loading and error states, a short welcome shown once, when to ask permissions | " |
+| `offline-basics` | skill | Failing calmly on a weak signal: drafts, safe second tries, what to know before a service worker | " |
+| `performance` | skill | What to do about the speed warnings: pictures, lazy loading, fewer packages, how to measure | " |
 | `pico-css` | module | Plain HTML that looks good (`@picocss/pico` 2.1.1) | MIT |
 | `lucide-icons` | module | Icons as React components (`lucide-react` 1.61.0) | ISC |
 | `recharts` | module | Line, bar, area, pie, scatter charts (`recharts` 3.10.1, 39 packages) | MIT |
@@ -27,6 +32,7 @@ Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI e
 | `day-picker` | module | An accessible calendar (`react-day-picker` 10.0.2) | MIT |
 | `sign-in` | app | Sign in with Google for an app made before kit 2.9.0: two page files and four short edits in the starter's own files (`app.py` or `index.mjs`, `App.tsx`), see [SIGN_IN.md](SIGN_IN.md) | written for this platform |
 | `installable-app` | app | Install button and home-screen icon: a manifest, the install script and default icons, plus six lines in `index.html` (`frontend/public`, no store) | written for this platform |
+| `app-baseline` | app | Wraps an app made before kit 2.20.0 in the platform's shell (header, footer, routes, not-found page, crash screen, theme switch): `site.json` plus three short edits in `App.tsx`, see [APP_BASELINE.md](APP_BASELINE.md) | written for this platform |
 
 Each module was added to a fresh kit with real npm, built with TypeScript and Vite using exactly the code in its guide, and removed again, before it went in.
 
@@ -58,7 +64,7 @@ Phase 2 (a teacher tab with per-class switches and usage counts) and phase 3 (te
 |---|---|
 | `starter/template/tools/addons.mjs` | The command and the editor tools' engine: `list`, `show`, `add`, `remove`, `verify` |
 | `starter/template/tools/addons/catalog.json` | The approved add-ons |
-| `starter/template/tools/addons/skills/*.md` | The six skills |
+| `starter/template/tools/addons/skills/*.md` | The eleven skills |
 | `starter/addons/pin.mjs` | Maintainer tool that pins the catalogue (not part of the student kit) |
 | `starter/mcp/server.mjs` | The tools `list_addons`, `add_addon`, `remove_addon` |
 | `tests/test_addons.mjs` | The catalogue rules, add and remove, the refusals and rollbacks, the command from a built kit |

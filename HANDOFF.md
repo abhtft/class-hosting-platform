@@ -106,3 +106,31 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 - [ ] Status, tags, notes, **Export CSV** and **Delete a person…** work; the student page (Student view) shows **Leads from your site** with masked contacts.
 - [ ] Switch off: the block is gone from the live page and the card no longer opens.
 - [ ] Function logs (`LeadsFunction`, portal): `lead_form` and `leads_settings` lines, no names or phone numbers, no `AccessDenied`.
+
+## 9. Waiting for the laptop: the app baseline (kit 2.20.0, unreleased, 2026-12-10)
+
+**What changed.** Phases A to G of `docs/future/APP_BASELINE_PLAN.md` are built as seven stacked pull requests (24 to 29 and this one): a shell for every new app (header, footer, router, "page not found", crash screen, toasts, theme), About, Privacy, Terms and Contact pages from `site.json`, share tags, a Report link, publish-time `robots.txt` and `sitemap.xml`, an account area (Profile, Notices, Settings, My data, sign out everywhere, delete my account) over class storage, a public form helper with an owner page, speed warnings and a score in `npm run check`, and five optional guides. Guide: `docs/APP_BASELINE.md`. How to test it: `docs/testing/APP_BASELINE_TESTING.md`. Not built, on purpose: a real 404 status, visit counts, automatic front-end error reports, the score on the project card (reasons in `docs/APP_BASELINE.md` and `docs/DECISIONS.md`).
+
+**Merge order.** The pull requests are stacked: 23 (plan), 24 (A), 25 (B), 26 (C), 27 (D), 28 (E), 29 (F and G), 30 (testing doc and this section). Merge them in that order, each into `main` once the one before is in (GitHub then retargets the next one), with CI green each time. Nothing here is released: no tag, no kit publish. The kit version is 2.20.0 in the code but no release has been made; the recorded hash in `tests/kit-versions.json` is the unreleased content.
+
+**New in AWS.** One change, from phase C: the `StudentSitesHeadersPolicy` response headers policy in `template.yaml` gains a `CustomHeadersConfig` with `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups` and a **report-only** `Content-Security-Policy`, all with `Override: false` (a student's own header still wins). No new resources, no new permissions, no new parameters, no new outputs. The Lambda code changes (publish hook, the public `POST /api/site-report`) ride along with the normal apply. The new public route `/api/site-report` is limited to 5 reports an hour per address and needs no new IAM permission (it uses the portal function's existing DynamoDB table and SNS alert topic).
+
+**Laptop steps.**
+
+1. `git pull` on `main` (after the pull requests are merged).
+2. `node tests/run.mjs` (optional; CI already ran it).
+3. `node setup.mjs plan --profile default > plan.txt` (redirect to a file; never pipe through `head`). Read it. Expect: the headers policy gains custom headers, the portal and publish functions get new code, the portal pages are republished (`report.html`, `report.js`). **If it lists the removal of any live feature, stop** and tell the thread.
+4. `node setup.mjs apply <plan id> --profile default`.
+5. No new variables or secrets. Nothing to do on GitHub, Google or Cognito.
+
+**Post-apply checklist** (the full version is in `docs/testing/APP_BASELINE_TESTING.md`, section 3).
+
+- [ ] `node setup.mjs verify --user <name> --profile default` passes.
+- [ ] `curl -sI https://<a student site>/` shows `permissions-policy`, `cross-origin-opener-policy` and `content-security-policy-report-only` (not an enforced `content-security-policy`), and the old security headers are still present.
+- [ ] An existing student site still loads and works.
+- [ ] A new app made from a fresh kit (`node starter/build-kit.mjs <dir>`, then deploy it to a test project): `/robots.txt` and `/sitemap.xml` exist and the home page has an absolute `og:image`.
+- [ ] The footer **Report this site** opens the report page; a test report shows up in the teacher's Feedback tab.
+- [ ] A test app with sign-in and class storage on: Account, Notices, Settings, My data, Download, Delete, Sign out everywhere all work.
+- [ ] Portal function logs: no `AccessDenied`.
+
+**Open choices for you** (all on the recommended answer for now; tell the thread to change any): D3 managed shell, D4 no e-mail to visitors in beta, D5 visit counts later, D6 content security policy stays report-only, D7 legal wording is a plain template (not legal advice; have the institute read it before a public launch).

@@ -105,6 +105,8 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
 | [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
 | [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
+| [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) | Design: standard features for every student app (shell, 404, legal and SEO, profile, settings, my data, headers, visit counts), must-have vs optional, in phases. Built in phases: see [APP_BASELINE.md](APP_BASELINE.md) |
+| [APP_BASELINE.md](APP_BASELINE.md) | Guide: the standard frame every student app has (shell, routes, not-found page, crash screen, messages, theme, `site.json`) and what `npm run check` requires |
 
 ### 2.5 Background and project files
 

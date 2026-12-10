@@ -668,3 +668,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `leads.MAX_TAGS` | The most tags on one lead (10): bounds item size. |
 | `leads.MAX_BODY_BYTES` | The largest form the public API reads (8 KB): a real form is under 2 KB. |
 | `leads.MAX_HTML_BYTES` | HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish. |
+| `site_baseline.MAX_ROUTES` | The most pages the sitemap lists (500): a sitemap file may hold 50,000 addresses, a class site never needs more than a few dozen. |
+| `site_baseline.MAX_ROUTES_BYTES` | The size of the build's _routes.json that publish will read (64 KB): a guard against a hand-made file, not a limit a teacher tunes. |
+| `site_reports.RATE_LIMIT_PER_HOUR` | Site reports one address may send in an hour (5): protects the teacher's inbox from a flood; a person reporting needs one or two. |
+| `site_reports.MAX_DETAILS` | The longest report text (800 characters): the same scale as portal feedback (1,000). |

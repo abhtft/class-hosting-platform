@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-10: App baseline: a shell the kit keeps current, a mild platform layer, and no per-site 404 status yet
+
+- **What.** Phases A to C of [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) (guide [APP_BASELINE.md](APP_BASELINE.md)): the kit's managed folder `frontend/src/platform/` (shell, router, not-found, crash screen, messages, theme), the student's own `site.json` and `LegalPages.tsx`, core checks that block a deploy (shell, not-found page, title and description, language, privacy page; the owner's D1) and warnings for the rest, the `app-baseline` add-on for older apps, and at publish: absolute share picture, canonical address, `robots.txt` and `sitemap.xml` (only for a page with the kit's share tags), a public Report page, and three added headers on student sites.
+- **Why.** The shell is what a visitor and a reviewer meet first, and a managed folder lets one kit update improve every app. Everything keys on the `appBaseline` marker or the share tags, so no older app or hand-made site changes.
+- **Real 404 status is not built.** A student site's unknown address still answers 200 with the page (the not-found page says `noindex`). A real 404 needs the CloudFront function to know each site's pages: a CloudFront KeyValueStore written at publish (it needs a signing library the publish function does not have), or a published file for every page (which would break every older site on reload). Neither can be proven without a real AWS test, so it waits for the owner's decision after the pilot.
+- **Headers are mild.** `Permissions-Policy` turns off only payment, USB, serial and Bluetooth (camera, microphone and location stay as they are, in case a student builds a voice or camera app); the content security policy is report-only (it blocks nothing); a student's own header still wins (`Override: false`).
+- **Cost.** One edit to the student sites headers policy (an AWS apply), no new resource.
+
 ## 2026-12-10: Playground repos deploy with GitHub's OIDC token, not a stored token
 
 - **What.** An add-on (`lambda/playground.py`, `lambda/github_app.py`, `web/playground.js`, `web/playground_admin.js`, `web/github.html`; guide [PLAYGROUND.md](PLAYGROUND.md), plan [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md)). A teacher-owned GitHub App makes a private repo in the class org for a project, commits the current kit, binds the repo's numeric id to the project and invites the project's members with write access. The repo's own workflow trades GitHub's OIDC token for a 30-minute `mdg_` deploy token and runs the kit's unchanged `portal-deploy.mjs`.

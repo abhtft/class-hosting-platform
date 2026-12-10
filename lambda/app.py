@@ -166,13 +166,15 @@ def publish(name, tenant_id=None, leads_tag=None):
 
     entries = site_entries(archive)
     prefix = f"sites/{name}/"
+    overrides, added = baseline_touches(name, archive, entries)  # share tags, robots.txt, sitemap.xml for apps that asked for the baseline; never fails a publish
 
     with ThreadPoolExecutor(max_workers=16) as pool:
-        futures = [pool.submit(put_file, prefix + path, page_bytes(path, archive.read(info), leads_tag), path) for path, info in entries.items()]
+        futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag), path) for path, info in entries.items()]
+        futures += [pool.submit(put_file, prefix + path, data, path) for path, data in added.items()]
         for future in futures:
             future.result()
 
-    stale = [key for key in list_keys(prefix) if key[len(prefix):] not in entries]
+    stale = [key for key in list_keys(prefix) if key[len(prefix):] not in entries and key[len(prefix):] not in added]
     delete_keys(stale)
 
     cache_note = invalidate(name, tenant_id)
@@ -209,6 +211,21 @@ def apply_leads(name, tenant_id, on):
     if changed:
         invalidate(name, tenant_id)
     return changed
+
+
+def baseline_touches(name, archive, entries):
+    """({path: new bytes} for files to replace, {path: bytes} for files to add) for an app that carries the kit's share tags (site_baseline.py)."""
+    try:
+        import site_baseline
+        url = site_url(name)
+        index = archive.read(entries["index.html"])
+        routes = site_baseline.parse_routes(archive.read(entries["_routes.json"]) if "_routes.json" in entries else None)
+        patched = site_baseline.patch_index(index, url)
+        overrides = {"index.html": patched} if patched != index else {}
+        return overrides, site_baseline.extra_files(url, index, routes, set(entries))
+    except Exception as error:
+        print(f"baseline touches skipped for {name}: {type(error).__name__}")
+        return {}, {}
 
 
 def invalidate(name, tenant_id=None):

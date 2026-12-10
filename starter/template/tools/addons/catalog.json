@@ -754,6 +754,124 @@
           ]
         }
       ]
+    },
+    {
+      "id": "app-baseline",
+      "kind": "app",
+      "title": "App baseline: shell, pages, legal, 404, theme",
+      "description": "The standard frame for an older app: header and footer, page routes, a not-found page, a crash screen, messages and a light/dark switch.",
+      "license": "MIT",
+      "source": "written for this platform (docs/future/APP_BASELINE_PLAN.md, docs/APP_BASELINE.md)",
+      "marker": "appBaseline",
+      "howto": "Adds the app baseline to an app made before kit 2.20.0: the shell every app now starts with (a header with links, a footer, page routes, a 'page not found' page, a crash screen, messages and a light/dark switch). The shell's code is the platform folder frontend/src/platform/, which arrives with the kit: run npm run platform -- update --apply first. This add-on adds frontend/src/site.json (the app's name, description, owner, contact and what the app keeps: fill it in), frontend/src/LegalPages.tsx (the About, Privacy, Terms and Contact pages, written from site.json: make every sentence true for the app) and wraps the page in App.tsx with <AppShell site={site}> and <Routes>, so the whole old page becomes the home page. After adding it: (1) change the outer <main> of your old page to a <div>, because the shell already has the one <main>; (2) move the old Help toggle into a route (path /help showing <HelpPage />) and list it in site.json nav; (3) split other screens into more routes; (4) run npm run check and npm run dev and click every link and an address that does not exist. Keep HelpPage and FeedbackButton reachable.",
+      "after": "Fill in frontend/src/site.json, change the old page's outer <main> to a <div>, then run npm run check and npm run dev.",
+      "files": [
+        {
+          "from": "files/baseline/site.json",
+          "to": "frontend/src/site.json",
+          "sha256": "9e4290dd524e80c2db457cdb4ef9fecc6e08cdfb52e3ff5d15cdaa0ae79ffd27",
+          "bytes": 384
+        },
+        {
+          "from": "files/baseline/LegalPages.tsx",
+          "to": "frontend/src/LegalPages.tsx",
+          "sha256": "3cba239e2a0817ed0c5314faf17721d1ee61ec2e5ec72f2b320f2b3f5d36ad9b",
+          "bytes": 5269
+        }
+      ],
+      "edits": [
+        {
+          "file": "frontend/src/App.tsx",
+          "needs": "frontend/src/platform/AppShell.tsx",
+          "find": "^import .*from '\\./api'\\s*;?\\s*$",
+          "where": "after",
+          "lines": [
+            "import site from './site.json'",
+            "import { AppShell, Routes } from './platform'",
+            "import { legalRoutes } from './LegalPages'"
+          ]
+        },
+        {
+          "file": "frontend/src/App.tsx",
+          "needs": "frontend/src/platform/AppShell.tsx",
+          "find": "^\\s*return \\(\\s*$",
+          "where": "after",
+          "lines": [
+            "<AppShell site={site}>",
+            "<Routes siteName={site.name} description={site.description} routes={[{ path: '/', title: 'Home', element: ("
+          ]
+        },
+        {
+          "file": "frontend/src/App.tsx",
+          "needs": "frontend/src/platform/AppShell.tsx",
+          "find": "^\\s*\\)\\s*$",
+          "where": "before",
+          "lines": [
+            ") }, ...legalRoutes(site)]} />",
+            "</AppShell>"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-languages",
+      "kind": "skill",
+      "title": "Two languages (English and Hindi)",
+      "description": "Showing the app in two languages: one text file, a saved choice, the page language set, dates and numbers formatted for the language.",
+      "license": "MIT",
+      "source": "written for this platform",
+      "file": "skills/two-languages.md",
+      "with": [],
+      "sha256": "a5855a4f172e0371af33ca53e46591d24a5c71300af23be231ed6d96723f4ffc",
+      "sizeKb": 2
+    },
+    {
+      "id": "search-and-filter",
+      "kind": "skill",
+      "title": "Search and filter a list",
+      "description": "A search box that filters a list in the page, keeps the query in the address, and shows empty states; what to do when the list is long.",
+      "license": "MIT",
+      "source": "written for this platform",
+      "file": "skills/search-and-filter.md",
+      "with": [],
+      "sha256": "1db8ed9bb9b1874c385cd31aa385c078adf23dcf8429aec855059a927fac5941",
+      "sizeKb": 1
+    },
+    {
+      "id": "onboarding",
+      "kind": "skill",
+      "title": "First-use help and empty states",
+      "description": "Empty, loading and error states, a short welcome shown once, and when to ask for permissions.",
+      "license": "MIT",
+      "source": "written for this platform",
+      "file": "skills/onboarding.md",
+      "with": [],
+      "sha256": "38c84fe352e891897017540d8346bf8392d74532a0591fff646de03fc71b4c6e",
+      "sizeKb": 1
+    },
+    {
+      "id": "offline-basics",
+      "kind": "skill",
+      "title": "Working with a bad connection",
+      "description": "Failing calmly on a weak signal: keeping what was typed, drafts, safe second tries, and what to know before a service worker.",
+      "license": "MIT",
+      "source": "written for this platform",
+      "file": "skills/offline-basics.md",
+      "with": [],
+      "sha256": "bfb904fbb59af2b7b93f048150de4eac6b152de20cd1ae021b9c71c3eac50094",
+      "sizeKb": 2
+    },
+    {
+      "id": "performance",
+      "kind": "skill",
+      "title": "Keeping the app fast",
+      "description": "What to do about big pictures and a big bundle: sizes, lazy loading, fewer packages, and how to measure.",
+      "license": "MIT",
+      "source": "written for this platform",
+      "file": "skills/performance.md",
+      "with": [],
+      "sha256": "9521c4dde92daca484043c0bf808db053daa4301e7dc00a21a26d7a118fb2fd9",
+      "sizeKb": 2
     }
   ]
 }

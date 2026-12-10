@@ -121,6 +121,28 @@ function homePath(nextPath) {
 const query = (event) => Object.fromEntries(new URLSearchParams(event.rawQueryString || ''));
 
 // ---------- the user ----------
+const floorHook = { fn: null }; // an optional async function (user id -> a time): a session that began before it no longer counts ("sign out everywhere", see class_account)
+
+/** class_account uses this for "sign out everywhere". Without it nothing changes. */
+export function setSessionFloor(fn) {
+  floorHook.fn = fn;
+}
+
+/** The Set-Cookie value that ends this browser's session. */
+export const logoutCookie = () => cookie(SESSION_COOKIE, '', 0);
+
+/** A ready answer (used by class_account). */
+export { json as jsonAnswer };
+
+/** Like currentUser, but a session ended by "sign out everywhere" is refused. Use this (awaited) once the app uses class_account. */
+export async function currentUserChecked(event) {
+  const user = currentUser(event);
+  if (!user || !floorHook.fn) return user;
+  const session = unsign(cookies(event)[SESSION_COOKIE] ?? '');
+  const floor = Number(await floorHook.fn(user.id)) || 0;
+  return Number(session?.iat ?? 0) < floor ? null : user;
+}
+
 /** The signed-in visitor as { id, email, name }, or null. Always use this: never trust a user id the page sends. */
 export function currentUser(event) {
   if (mode() === 'off') return null;
@@ -138,7 +160,7 @@ export function requireUser(event) {
 
 function sessionCookie(user) {
   const seconds = days() * 86400;
-  return cookie(SESSION_COOKIE, sign({ id: user.id, email: user.email, name: user.name, exp: hooks.now() + seconds }), seconds);
+  return cookie(SESSION_COOKIE, sign({ id: user.id, email: user.email, name: user.name, iat: hooks.now(), exp: hooks.now() + seconds }), seconds);
 }
 
 // ---------- the Google sign-in (through the platform) ----------

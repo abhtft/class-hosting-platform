@@ -261,6 +261,83 @@ if (config.helpAndFeedback === true) {
   if (!hfMissing) add('ok', 'help-feedback-ok', 'Help page and feedback button are in place.');
 }
 
+// ---------- app baseline (kit 2.20.0+): the shell every app has. A short core list blocks a deploy; the rest only warns (docs/APP_BASELINE.md) ----------
+if (config.appBaseline === true && hasFrontend) {
+  const srcDir = join(frontendDir, 'src');
+  const srcFiles = walk(srcDir).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel));
+  const ownFiles = srcFiles.filter((f) => !/(^|\/)platform\//.test(f.rel));
+  const uses = (name) => ownFiles.some((f) => new RegExp(`\\b${name}\\b`).test(stripComments(readText(f) ?? '')));
+  let baselineOk = true;
+  const SHELL_FIX = 'Keep the app inside <AppShell> (from ./platform) in App.tsx, as the starter has it. Run  npm run platform -- update --apply  to restore src/platform/, or  npm run addons -- add app-baseline  for an older app.';
+  if (!existsSync(join(srcDir, 'platform', 'AppShell.tsx')) || !uses('AppShell')) {
+    baselineOk = false;
+    add('error', 'baseline-shell', `${FRONTEND}/src/ does not use the platform's <AppShell> (header, footer, page routes, crash screen).`, SHELL_FIX);
+  }
+  if (!uses('Routes') && !uses('NotFound')) {
+    baselineOk = false;
+    add('error', 'baseline-404', 'The app has no "page not found" page: an address that does not exist would show a blank or wrong page.', 'Render your pages with <Routes routes={...} /> (it shows the not-found page by itself), or render <NotFound /> for an unknown address.');
+  }
+  let site = null;
+  try { site = JSON.parse(readFileSync(join(srcDir, 'site.json'), 'utf8')); } catch { /* reported below */ }
+  if (!site || typeof site !== 'object') {
+    baselineOk = false;
+    add('warn', 'baseline-site-json', `${FRONTEND}/src/site.json is missing or is not valid JSON, so the shell has no app name or links.`, 'Restore it (npm run addons -- add app-baseline) and fill in the name, description and contact email.');
+  } else if (!site.name || site.name === 'My class project') {
+    baselineOk = false;
+    add('warn', 'baseline-site-name', `${FRONTEND}/src/site.json still has the starter's app name.`, 'Set "name" (and "description") to your app\'s own words.');
+  }
+  // the other core items: a description and title, the page language, a privacy page
+  const indexHtml = (() => { try { return readFileSync(join(frontendDir, 'index.html'), 'utf8'); } catch { return ''; } })();
+  const titleText = (indexHtml.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim();
+  if (!titleText || (site && typeof site === 'object' && (typeof site.description !== 'string' || !site.description.trim()))) {
+    baselineOk = false;
+    add('error', 'baseline-meta', `The app needs a page title (${FRONTEND}/index.html) and a one-sentence "description" in ${FRONTEND}/src/site.json: search results and link previews show them.`, 'Fill in "description" in site.json and keep a <title> in index.html (npm run icons sets the title from the logo brief).');
+  }
+  if (!/<html\b[^>]*\blang\s*=\s*["'][A-Za-z-]{2,}["']/i.test(indexHtml)) {
+    baselineOk = false;
+    add('error', 'baseline-lang', `${FRONTEND}/index.html has no language on <html> (for example <html lang="en">): screen readers and translation need it.`, 'Add lang="en" (or "hi") to the <html> tag, and the same code in site.json "language".');
+  }
+  if (!ownFiles.some((f) => !/(^|\/)LegalPages\.tsx$/.test(f.rel) && /legalRoutes\s*\(|path:\s*['"]\/privacy['"]/.test(stripComments(readText(f) ?? '')))) {
+    baselineOk = false;
+    add('error', 'baseline-privacy', 'The app has no Privacy page (a /privacy route), so visitors cannot see what it keeps or who to ask.', 'Add  ...legalRoutes(site)  to the routes in App.tsx (src/LegalPages.tsx writes About, Privacy, Terms and Contact from site.json), or write your own /privacy route.');
+  }
+  // warnings: the rest of the accessibility and sharing basics
+  if (!existsSync(join(frontendDir, 'public', 'og-image.png'))) add('warn', 'baseline-share-image', 'There is no share picture (public/og-image.png), so a link to the app shows no image in WhatsApp or social media.', 'Make the logo (LOGO.md) and run  npm run icons : it writes og-image.png.');
+  for (const f of ownFiles) {
+    const code = stripComments(readText(f) ?? '');
+    if (/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(code)) add('warn', 'baseline-img-alt', `${f.rel} has an <img> with no alt text: screen readers cannot say what the picture is.`, 'Add alt="a short description", or alt="" for a picture that is only decoration.');
+    if (/<(div|span)\b[^>]*\bonClick\s*=/.test(code) && !/\brole\s*=\s*["']button["']/.test(code)) add('warn', 'baseline-clickable-div', `${f.rel} makes a <div> or <span> clickable: it cannot be reached with the keyboard.`, 'Use a <button> (or a <Link> for another page) instead.');
+  }
+  // the account helper (kit 2.20.0+): the audience flag must agree in the page and the backend, and a visitor's records should go through save_for
+  if (hasBackend) {
+    const backendCode = walk(backendDir, new Set(['__pycache__', '.git']))
+      .filter((f) => /\.(py|mjs|js)$/.test(f.rel) && !/(^|\/)class_[a-z]+\.(py|mjs)$/.test(f.rel))
+      .map((f) => ({ rel: f.rel, code: stripComments(readText(f) ?? '') }));
+    const wanted = Boolean(site?.audience?.under18);
+    const found = backendCode.map((f) => f.code.match(/class_?[aA]ccount\.configure\(\s*(?:under_18\s*=\s*(True|False)|\{\s*under18\s*:\s*(true|false))/)).find(Boolean);
+    if (found && (found[1] ?? found[2]).toLowerCase() === 'true' !== wanted) {
+      add('warn', 'baseline-under18-mismatch', `The backend says under-18 visitors are ${wanted ? 'not ' : ''}allowed but ${FRONTEND}/src/site.json says the opposite ("audience": { "under18" }). The Privacy page and the account pages would promise the wrong thing.`, 'Make both say the same: class_account.configure(under_18=...) in the backend and audience.under18 in site.json.');
+    }
+    if (backendCode.some((f) => f.code.split('\n').some((line) => /\b(storage|classStorage)\.put\(/.test(line) && /\buser\b/.test(line))) && !backendCode.some((f) => /\b(save_for|saveFor)\b/.test(f.code))) {
+      add('warn', 'baseline-save-for', 'The backend saves a signed-in visitor\'s data with storage.put (a line that names the user) but never with class_account.save_for, so "Download my data" and "Delete my account" would miss it.', 'Save a visitor\'s own records with class_account.save_for(user, collection, id, value) (saveFor in Node); see AGENTS.md, "The app baseline".');
+    }
+  }
+  // speed: big pictures and a big built bundle make an app slow on a phone (warnings only)
+  {
+    const BIG_IMAGE = 500 * 1024;
+    const bigImages = walk(frontendDir, new Set(['node_modules', 'dist', '.git']))
+      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel))
+      .filter((f) => f.size > BIG_IMAGE);
+    if (bigImages.length) add('warn', 'baseline-big-image', `${bigImages.map((f) => f.rel).slice(0, 3).join(', ')} ${bigImages.length > 1 ? 'are' : 'is'} over 500 KB: pages with big pictures load slowly on a phone.`, 'Make the picture smaller (about 1600 pixels wide is plenty) or save it as .webp or .jpg, then run npm run check again.');
+    const assets = join(frontendDir, 'dist', 'assets');
+    if (existsSync(assets)) {
+      const jsBytes = readdirSync(assets).filter((n) => /\.js$/.test(n)).reduce((sum, n) => sum + statSync(join(assets, n)).size, 0);
+      if (jsBytes > 800 * 1024) add('warn', 'baseline-big-bundle', `The built JavaScript is ${(jsBytes / 1048576).toFixed(1)} MB: the first page will load slowly on a phone.`, 'Load big parts only when needed (React.lazy for a page or a chart) and remove packages you do not use.');
+    }
+  }
+  if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
+}
+
 // ---------- sign-in: use the platform's, never your own ----------
 // A login written by hand is the most common way a class project leaks its visitors' accounts. The platform gives every app "Sign in with Google"
 // (class_auth, AGENTS.md "Sign-in"), so these are warnings that say what to use instead.
@@ -333,11 +410,20 @@ else if (!existsSync(join(root, 'portal-deploy.mjs'))) add('warn', 'deploy-tool-
 else add('ok', 'workflow-ok', 'The deploy workflow is in place (add the PORTAL_TOKEN secret on GitHub once).');
 if (Number(process.versions.node.split('.')[0]) < 22) add('warn', 'node-version', `You are running Node ${process.versions.node}; the platform uses Node 22.`, 'Install Node 22 (npm run doctor).');
 
+// ---------- baseline score: how many of the nine baseline items are in place (shown in the report) ----------
+let baselineScore = null;
+if (config.appBaseline === true && hasFrontend) {
+  const failing = new Set(results.filter((r) => r.level !== 'ok').map((r) => r.id));
+  const items = [['baseline-shell'], ['baseline-404'], ['baseline-meta'], ['baseline-lang'], ['baseline-privacy'], ['baseline-site-name', 'baseline-site-json'], ['baseline-share-image'], ['baseline-img-alt', 'baseline-clickable-div'], ['baseline-big-image', 'baseline-big-bundle']];
+  baselineScore = { points: items.filter((ids) => !ids.some((id) => failing.has(id))).length, of: items.length };
+  add('ok', 'baseline-score', `App baseline score: ${baselineScore.points} of ${baselineScore.of}.`);
+}
+
 // ---------- report ----------
 const errors = results.filter((r) => r.level === 'error');
 const warnings = results.filter((r) => r.level === 'warn');
 if (asJson) {
-  console.log(JSON.stringify({ ok: errors.length === 0, errors: errors.length, warnings: warnings.length, results }, null, 2));
+  console.log(JSON.stringify({ ok: errors.length === 0, errors: errors.length, warnings: warnings.length, ...(baselineScore ? { baselineScore } : {}), results }, null, 2));
 } else {
   console.log('Platform check');
   for (const r of results) {

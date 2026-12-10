@@ -17,6 +17,8 @@ import json
 import time
 from urllib.parse import parse_qs
 
+import class_account  # profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
+import class_forms  # a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import class_auth  # the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import class_storage as storage  # the platform's helper for saving data (needs the teacher to switch class storage on)
 import feedback  # the app's feedback button route (POST /app-feedback)
@@ -49,6 +51,10 @@ def run_job(job):
     raise ValueError(f"No job called {job['name']}.")
 
 
+class_forms.configure(owner_emails=[])  # who may read the messages at /owner: the Google e-mail addresses of the app's owners, in quotes
+class_account.configure(under_18=False)  # set True when people under 18 may use the app (then keep audience.under18 in src/site.json the same)
+
+
 def handler(event, context):
     if "job" in event:  # a background job, not a web request
         return run_job(event["job"])
@@ -56,6 +62,12 @@ def handler(event, context):
     path = event["rawPath"]
 
     answer = class_auth.handle(event)  # the sign-in routes: /auth/login, /auth/callback, /auth/logout, /auth/me
+    if answer:
+        return answer
+    answer = class_forms.handle(event)  # POST /forms/<name> (the Contact form) and GET /forms/<name>/entries (the owner)
+    if answer:
+        return answer
+    answer = class_account.handle(event)  # the account routes: /account/profile, /account/settings, /account/export, /account/delete, /account/signout-all
     if answer:
         return answer
 

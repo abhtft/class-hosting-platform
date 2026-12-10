@@ -411,6 +411,20 @@ await step('sign-in helper for the app (Python and Node): three modes, the Googl
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('account helper for the app (Python and Node): profile, settings, download my data, delete my account, sign out everywhere (older sessions only), records saved with save_for found by export and delete, under-18 limits, storage off says so plainly, nobody signed in gets the 401', () => {
+  let r = spawnSync(python, [join(here, 'test_class_account.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_account.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('public form helper for the app (Python and Node): a good entry is saved, a filled honeypot keeps nothing, bad, empty, long and many fields refused, five entries an hour per visitor or address, only the owner reads the entries, storage off says so plainly', () => {
+  let r = spawnSync(python, [join(here, 'test_class_forms.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_forms.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run signin against a fake portal: the state, on and off, the app’s return address and the address the teacher registers on Google, the platform’s plain message when Google is not set up, an unknown word refused', () => {
   const r = spawnSync('node', [join(here, 'test_signin_command.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -418,6 +432,21 @@ await step('npm run signin against a fake portal: the state, on and off, the app
 
 await step('npm run check and the sign-in standard: a fresh kit has no login of its own, and a password field, a token in browser storage, a /signup route and password hashing are each flagged with the advice to use the platform’s sign-in', () => {
   const r = spawnSync('node', [join(here, 'test_check_signin.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('app baseline, platform side: publish adds absolute share tags, a canonical address, robots.txt and sitemap.xml only for apps with the kit’s share tags (an older site is published byte for byte, a failure never fails a publish); the public site report is validated, limited per address, saved for the Feedback tab', () => {
+  const r = spawnSync(python, [join(here, 'test_site_baseline.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('app baseline, static checks: the Report page, a report-only content security policy with nothing enforced and no camera or microphone limit, the kit build writing _routes.json', () => {
+  const r = spawnSync('node', [join(here, 'test_report_page.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('npm run check and the app baseline: a fresh kit has the shell, the not-found page and site.json; leaving the shell or the not-found page is an error with the way back; a broken site.json or the starter’s name only warns; an app without the appBaseline marker is not checked', () => {
+  const r = spawnSync('node', [join(here, 'test_check_baseline.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

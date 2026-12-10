@@ -540,6 +540,10 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("POST", "/api/student/github-deploy"):  # a Playground repo's workflow trades GitHub's OIDC token for a short deploy token
         import playground
         return reply(200, **playground.deploy_token(body, now))
+    if (method, path) == ("POST", "/api/site-report"):  # anyone may report a student site; the teacher reads it in the Feedback tab (site_reports.py)
+        import site_reports
+        code, data = site_reports.submit(event, body, now)
+        return reply(code, **data)
     if (method, path) == ("POST", "/api/feedback"):
         import feedback
         code, data = feedback.add_portal_feedback(event, body, now)
