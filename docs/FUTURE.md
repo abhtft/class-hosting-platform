@@ -181,6 +181,20 @@ Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [
 | G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
 | G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
 
+## 19. App baseline: standard features for every student app
+
+Design: [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md). A kit-managed app shell (header, footer, router, 404, error screen, toasts, theme), legal and SEO basics, Profile, Settings and My data (download, delete) when sign-in is on, and platform-side real 404s, `robots.txt`, `sitemap.xml`, stronger headers, a report link and visit counts. **Plan only**; D1 to D7 open, recommended answers in the plan. Phases A to D before beta.
+
+| # | Item | Done when |
+|---|---|---|
+| B-A | App shell in the kit, `app-baseline` add-on for old apps. | A fresh and an upgraded app show the shell; `check` passes; keyboard and axe checks clean. |
+| B-B | Legal pages, SEO and share tags, accessibility baseline. | Lighthouse accessibility and SEO 90+ on a test site. |
+| B-C | Platform: real 404, robots and sitemap, headers, `/report`. *Needs a laptop apply.* | Unknown paths answer 404; old sites unchanged. |
+| B-D | `class_account`: Profile, Settings, My data, sign out everywhere. | A test visitor's data is fully exported and then fully deleted. |
+| B-E | Visit counts, front-end errors, performance budget, baseline score. | The teacher sees visits and a score per project. |
+| B-F | Forms helper, Contact page, in-app notices, app owner view. | A contact message reaches the owner view; honeypot spam is dropped. |
+| B-G | Optional add-ons: two languages, offline, search, onboarding, Lighthouse CI. | Each adds and removes cleanly. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
