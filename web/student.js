@@ -5,6 +5,7 @@ import { renderGithub, stopGithub } from './github.js';
 import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
 import { renderLimits } from './limits.js';
+import { renderLeads } from './leads_student.js';
 
 const $ = (id) => document.getElementById(id);
 let token = null; // the latest token view from the server
@@ -67,6 +68,7 @@ function render() {
   renderPreviewBanner();
   renderStatus();
   renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
+  renderLeads($('leads'), token, { call });
   renderDeploy();
   renderDomain();
   renderBackend($('backend'), token, { call, setToken: (next) => { token = next; render(); } });

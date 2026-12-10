@@ -1,0 +1,49 @@
+# Lead analytics: a lead card on student sites and one Leads tab (unreleased)
+
+An add-on, **off by default twice over**: the platform part is installed only with `--enable leads`, and then the card appears only on the sites of projects you switch it on for. Design and the choices behind it: [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) (this is phase L1). Not yet tried on real AWS.
+
+## What it does
+
+- **On the student's site:** a small **Enquire** button in the corner, and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice.
+- **For you:** a **Leads** tab with every site's leads in one list, newest first: per-site numbers (total, new, this week, won), where leads came from (`utm_source` / `utm_campaign`, a Meta or Google click, the referring site), search, status (`new`, `contacted`, `qualified`, `won`, `lost`, `spam`), tags and notes, call / e-mail / WhatsApp links, **Export CSV**, delete one lead, and **Delete a person…** (every lead of one phone or e-mail on every site, for a "please delete my details" request).
+- **For the student:** a **Leads from your site** card on their page: totals, the last 14 days, sources, and the list with **masked** contacts (`Ri*** · +9198xxxxxx10`) unless you choose **Show students full contacts** for that project.
+
+## Turning it on
+
+1. Update the platform with the feature: `node setup.mjs plan --enable leads --profile <p> > plan.txt`, read it, `node setup.mjs apply <plan id> --profile <p>`. It adds the leads table, a small public API (`LeadsApiUrl` output) with its function, and two environment variables and one table permission on the portal function. Nothing else changes.
+2. Teacher page, **Leads** tab, **Edit the notice…**: your institute's name (it then appears on every card as one of those who may contact the visitor), an optional https link to your privacy page, and whether to offer the separate, unticked "Also send me news and offers from <institute>" box.
+3. Open a project, **Features**, switch **Lead card** on. The platform adds one script line to the site's live pages at once (the toast says how many pages changed) and to every later publish. **Edit card…** sets the business name, heading, the line under it, the "interested in" choices, when it opens and the wait. Switching off removes the line from the live pages at once.
+
+A page keeps the card off with `<meta name="lead-widget" content="off">` in its `<head>`.
+
+## The notice, consent and minors
+
+The card always says, in plain words: *By sending this form you agree that <business> [and <institute>] may contact you about your enquiry. Your details are kept for up to 180 days and you can ask for them to be deleted.* The visitor must tick *I am 18 or older, or a parent or guardian filling this in for a child.* The marketing box is separate and never ticked for them. Each lead keeps the version of the notice it was sent with, and the exact texts of each version are kept, so you can show what a visitor agreed to. A form shown with an older notice is refused with "reload the page".
+
+This is built for India's DPDP Act (most duties apply from about May 2027) and GDPR-style notices. It records the visitor's age declaration; it does not verify age itself. If you want to use leads for your own institute's marketing, name the institute in the notice first.
+
+## Spam and limits
+
+A hidden field (bots fill it), a minimum time between opening and sending (`leads.minFillMs`, 3 s), the visitor's page must be the site's own address (or its custom domain), at most 5 forms an hour from one connection, 3 a day from one phone or e-mail, 200 a day per site, field checks (no links in names or messages), and the same person on the same site within a day updates the first lead instead of adding another. The API has its own throttle (20 a second), so a flood cannot slow the portal. Every number is a setting (`docs/SETTINGS.md`, group *Lead analytics*).
+
+## Privacy
+
+Leads hold what visitors typed, so: their own table (`LeadsTable`), deleted automatically after `leads.retentionDays` (180), never in logs (a log line has the site, a lead id and an outcome code), the teacher's routes answer with `no-store`, the export is logged (row count only), and spreadsheet formulas in a cell are defused in the CSV. The CSV holds names and phone numbers: keep it safe.
+
+## How it is built
+
+| Part | Where |
+|---|---|
+| Rules: settings, the notice, checks, storage, the teacher's and student's views, the script line | `lambda/leads.py` |
+| The public API: `GET /v1/lead.js`, `GET /v1/config?site=`, `POST /v1/lead` | `lambda/leads_api.py` (template `LeadsApi`, `LeadsFunction`) |
+| The card (no cookies, Shadow DOM, about 9 KB) | `lambda/lead_widget.js` |
+| The script line at publish, and at once when the switch changes | `lambda/app.py` `page_bytes`, `apply_leads` |
+| Teacher tab and drawer switch | `web/leads_admin.js` |
+| Student card | `web/leads_student.js` |
+| Tests | `tests/test_leads.py` |
+
+Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
+
+## Not in this phase
+
+People merged across sites with a timeline and a warmth score, funnels (card shown, opened, sent), the daily digest e-mail, a public "delete my details" page, Hindi texts, and the integrations (Google Sheets, Meta Conversions API, webhook): phases L2 and L3 in [FUTURE.md](FUTURE.md) section 18.

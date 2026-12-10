@@ -31,6 +31,11 @@ await step('lambda: zip validation, content types, warnings', () => {
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('leads: lead analytics switch, notice, form checks, rate limits, teacher tab, student view, publish hook', () => {
+  const r = spawnSync(python, [join(here, 'test_leads.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sheets: keyless Google access (fake Google, AWS and clock)', () => {
   const r = spawnSync(python, [join(here, 'test_google_sheets_auth.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

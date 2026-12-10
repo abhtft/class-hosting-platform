@@ -83,6 +83,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages the AI can add; the safety rules; how a teacher adds one |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build: the teacher's one-time setup, the student's switch, what a visitor sees |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
+| [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, the notice and consent, the Leads tab, the student's view, spam limits |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status of sign in for student apps (built; remaining items in FUTURE) |
@@ -103,6 +104,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
 | [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
 | [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
+| [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
 
 ### 2.5 Background and project files
 

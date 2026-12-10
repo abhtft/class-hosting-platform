@@ -1,0 +1,72 @@
+"""The public side of lead analytics (docs/LEADS.md): the only part of the platform a site visitor's browser talks to for leads.
+
+  GET  /v1/lead.js           the lead card script (lead_widget.js), cached by the browser for an hour
+  GET  /v1/config?site=<s>   the card's texts and trigger for one site; {"enabled": false} when the teacher has not switched it on
+  POST /v1/lead              one form (JSON sent as text/plain, so the browser needs no preflight); checked by leads.accept
+
+Its own API with a low throttle (template LeadsApi), so a flood of fake forms cannot slow the portal. It reads the tokens table and writes only
+to the leads table. A form's contents are never logged: one line per form with the site and an outcome code.
+"""
+import base64
+import json
+import os
+import time
+
+import leads
+import portal
+
+_script = {}
+
+
+def widget():
+    if "text" not in _script:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead_widget.js"), encoding="utf8") as f:
+            _script["text"] = f.read()
+    return _script["text"]
+
+
+def reply(status, body, origin=None, cache="no-store"):
+    headers = {"content-type": "application/json", "cache-control": cache, "x-content-type-options": "nosniff", "vary": "Origin"}
+    if origin:
+        headers["access-control-allow-origin"] = origin
+    return {"statusCode": status, "headers": headers, "body": json.dumps(body)}
+
+
+def handler(event, context=None, now=None):
+    now = int(now if now is not None else time.time())
+    http = (event.get("requestContext") or {}).get("http") or {}
+    method, path = http.get("method", ""), event.get("rawPath", "")
+    headers = {str(k).lower(): v for k, v in (event.get("headers") or {}).items()}
+    origin = str(headers.get("origin") or "")
+    try:
+        if (method, path) == ("GET", "/v1/lead.js"):
+            return {"statusCode": 200, "body": widget(),
+                    "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600",
+                                "access-control-allow-origin": "*", "x-content-type-options": "nosniff"}}
+        if method == "OPTIONS":
+            return {"statusCode": 204, "body": "", "headers": {"access-control-allow-origin": origin or "*", "access-control-allow-methods": "GET, POST",
+                                                                  "access-control-allow-headers": "content-type", "access-control-max-age": "600", "vary": "Origin"}}
+        if (method, path) == ("GET", "/v1/config"):
+            item = leads.site_item((event.get("queryStringParameters") or {}).get("site", ""))
+            if not item or origin.lower() not in leads.allowed_origins(item):
+                return reply(200, {"enabled": False})
+            return reply(200, leads.public_config(item, now), origin, cache="public, max-age=300")
+        if (method, path) == ("POST", "/v1/lead"):
+            raw = event.get("body") or ""
+            if event.get("isBase64Encoded"):
+                raw = base64.b64decode(raw).decode("utf8", "replace")
+            if len(raw.encode("utf8")) > leads.MAX_BODY_BYTES:
+                return reply(413, {"error": "The form is too large."})
+            try:
+                body = json.loads(raw)
+            except ValueError:
+                return reply(400, {"error": "Send the form as JSON."})
+            slug = body.get("site") if isinstance(body, dict) else None
+            item = leads.site_item(slug)
+            status, data, outcome = leads.accept(item, body, origin, http.get("sourceIp", ""), now)
+            portal.log("lead_form", slug=slug if item else "", outcome=outcome)
+            allowed = origin if item and origin.lower() in leads.allowed_origins(item) else None
+            return reply(status, data, allowed)
+        return reply(404, {"error": "Not found."})
+    except portal.PortalError as e:
+        return reply(e.status, {"error": str(e)})

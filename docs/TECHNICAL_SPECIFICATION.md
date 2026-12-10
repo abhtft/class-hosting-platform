@@ -844,6 +844,10 @@ A webhook for Chatwoot Agent Bots, **off unless `ChatwootEnabled=true`** (it nee
 
 **Model providers.** The class AI offers three providers per student (OpenRouter, Gemini, Amazon Bedrock): the last two go through the platform's proxy (`ai_proxy.py`) with a private key and our own counter; `bedrock.py` speaks Converse to the US inference profile of Claude Haiku 5.5 or Sonnet 5.5 with the function's IAM role and returns an OpenAI-shaped answer, so every caller treats a refusal the same way. `gemini.chat` takes the Google keys in turns and moves a refused call on (then OpenRouter); the Chatwoot worker asks the version's provider first and the other as the spare. Tests: `test_bedrock.py`, `test_ai_gemini.py`, `test_chatwoot_runtime.py`.
 
+### 4.19 Lead analytics (unreleased, an add-on; [LEADS.md](LEADS.md))
+
+With `LeadsEnabled` the stack adds `LeadsTable` (key `pk`, TTL, point-in-time recovery), `LeadsApi` (throttle 20 a second, burst 40) and `LeadsFunction` (`leads_api.handler`; reads the tokens table, writes the leads table, never scans or deletes). A project's `leads` field holds the teacher's switch and card texts, off by default. When the switch changes, the portal rewrites the live `sites/<slug>/*.html` (adds or removes one marked `<script>` line before `</body>`, `leads.inject`) and clears the cache; every publish does the same through `app.page_bytes`. A form is accepted only from the site's own address or its custom domain, with the current notice version, the age line, a name and a phone or e-mail, inside the rate limits (`leads.*` settings); a filled hidden field or a form sent faster than `leads.minFillMs` is dropped with a normal answer. Leads expire after `leads.retentionDays`; logs never hold their contents. The teacher's routes are `/api/admin/leads*`, the student's is `GET /api/student/leads` (masked unless the teacher unmasks the project).
+
 ## 5. API summary
 
 Complete request and response shapes: [API_REFERENCE.md](API_REFERENCE.md). Routes at baseline (all `/api/...` portal routes need `Authorization: Bearer <session>` except the two logins):
@@ -1170,7 +1174,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
   "kitVersion": "2.19.1",
   "mcpPackage": { "version": "2.19.1" },
-  "testSteps": 86,
+  "testSteps": 87,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }

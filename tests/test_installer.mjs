@@ -115,7 +115,7 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   assert.throws(() => engine.normalise({ features: ['teleport'] }), /Unknown feature/);
   assert.throws(() => engine.normalise({ stack: '1bad' }), /stack name/);
   const config = engine.normalise({ features: ['ai'], domain: 'apps.example.com', certificateArn: 'arn:x' });
-  assert.deepEqual(engine.parametersFor(config), ['RootDomain=apps.example.com', 'CertificateArn=arn:x', 'PortalAlias=false', 'BackendEnabled=true', 'AiEnabled=true', 'AiGeminiEnabled=false', 'StorageEnabled=false', 'KnowledgeEnabled=false', 'TracesEnabled=false', 'WorkerEnabled=false', 'ConnectorEnabled=false', 'TenantDistributionId=', 'ConnectionGroupId=', 'RoutingEndpoint=']);
+  assert.deepEqual(engine.parametersFor(config), ['RootDomain=apps.example.com', 'CertificateArn=arn:x', 'PortalAlias=false', 'BackendEnabled=true', 'AiEnabled=true', 'AiGeminiEnabled=false', 'StorageEnabled=false', 'KnowledgeEnabled=false', 'TracesEnabled=false', 'WorkerEnabled=false', 'ConnectorEnabled=false', 'LeadsEnabled=false', 'TenantDistributionId=', 'ConnectionGroupId=', 'RoutingEndpoint=']);
   assert.ok(engine.parametersFor(config, { aliasOn: true }).includes('PortalAlias=true'));
   assert.ok(engine.parametersFor(engine.normalise({})).includes('PortalAlias=false') && engine.parametersFor(engine.normalise({})).includes('RootDomain='), 'try mode: no domain, no alias');
   assert.deepEqual(parseArgs(['install', '--profile', 'p', '--dry-run', '--features', 'ai']), { command: 'install', args: [], flags: { profile: 'p', 'dry-run': true, features: 'ai' } });
