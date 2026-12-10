@@ -98,6 +98,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/CONFIGURATION_PLAN.md](future/CONFIGURATION_PLAN.md) | Design: student project and shelf settings files inside the teacher's ranges |
 | [future/MIGRATION_PLAN.md](future/MIGRATION_PLAN.md) | Design: a migration assistant that says whether an existing app can move onto the platform |
 | [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md) | Design: student apps ask for extra AWS capabilities; the teacher approves, adjusts or denies; the platform provisions them |
+| [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub) |
 
 ### 2.5 Background and project files
 

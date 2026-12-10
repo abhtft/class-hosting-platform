@@ -169,6 +169,17 @@ Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects
 | M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
 | M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
 
+## 17. Playground: a ready GitHub repo for an approved project
+
+Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md). On an approved project the student presses **Playground**; the platform creates a private repo in the class GitHub org from the teacher's current kit, binds it to the project (GitHub OIDC, no token in GitHub), invites the project's members, and offers Claude Code on the web, Codespaces or github.dev. Nothing is built; D1 to D9 are open.
+
+| # | Item | Done when |
+|---|---|---|
+| G1 | OIDC deploy and repo binding, kit release. | A bound repo deploys with no `PORTAL_TOKEN`; an unbound repo or another branch is refused. |
+| G2 | GitHub App client, SSM parameter, **Connect GitHub**. | A test student's verified GitHub login shows on the portal. |
+| G3 | **Playground** button: repo, first commit, binding, invitations, editor links. | One click from a fresh approved project gives a repo that a merge publishes. |
+| G4 | Removal, archive, delete, hand over, caps. | Each path tested on a test repo. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
