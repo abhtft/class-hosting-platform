@@ -156,8 +156,8 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 |---|---|---|
 | R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
 | R2 | **Built in 2.18.0 (not released, not tried on real AWS):** provisioner, per-app roles and stacks, `schedule` and `queue`, plan-bound approval, adjust with a new plan. Left: a real-AWS run. | An approved schedule calls a student's backend on the test platform; a tampered plan is refused. |
-| R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
-| R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |
+| R3 | **Built in 2.19.0 (not released, not tried on real AWS):** monthly caps (app and class), 80% warning, pause at 100%, pause at expiry and removal later, teacher pause / resume / revoke / cap / move back to user, history. Left: a real-AWS run. | A capped queue pauses at 100 percent; every decision has an audit line. |
+| R4 | **Built in 2.19.0 (not released, not tried on real AWS):** `table`, `bucket`, `email` (off until a verified sender is set), proposals, extras the teacher adds to any project. Left: a real-AWS run; e-mail to the student when a request is answered. | A proposal becomes a catalogue entry and is then requested normally. |
 
 ## 16. The teacher can show every new project's master token
 
@@ -190,3 +190,9 @@ These were considered and set aside. Reopen only with a reason written down.
 - Student access to the compute worker, or a student job queue on the worker (background jobs already cover long student work).
 - Publishing to npm (a shorter install command). Decide after the pilot; needs a name check, provenance and the author's go-ahead.
 - Visitor sign-in beyond Google (item A7 covers it only on request).
+
+## 21. Beta readiness, ranked
+
+Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked list (Critical, Medium, Low) of what the beta and Google Play publishing still need, with effort and order. It ranks section 1 above together with the work added since 2.18.0; section 1 stays the list of record. Nothing in it is built.
+
+- **Done when:** every Critical item (C1 to C9) is done and the Play prerequisites P1 to P6 are ticked.

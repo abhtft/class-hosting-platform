@@ -241,7 +241,7 @@ def sweep(event, context):
     print(json.dumps(result))
     remind_about_traces()
     if result["failed"]:
-        raise RuntimeError(f"{len(result['failed'])} site(s) could not be archived: {result['failed']}")
+        raise RuntimeError(f"{len(result['failed'])} daily task(s) failed (sites, domains, AI keys or AWS extras): {result['failed']}")
     return result
 
 

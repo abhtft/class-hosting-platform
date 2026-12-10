@@ -15,7 +15,7 @@ def block(name):
 
 
 def actions(text):
-    found = re.findall(r"\b((?:logs|lambda|iam|dynamodb|s3|sts|ssm|cloudfront|acm|ec2|kms|secretsmanager|sqs|scheduler|cloudformation|\*):[A-Za-z*]+)", text)
+    found = re.findall(r"\b((?:logs|lambda|iam|dynamodb|s3|sts|ssm|cloudfront|acm|ec2|kms|secretsmanager|sqs|scheduler|cloudformation|ses|cloudwatch|\*):[A-Za-z*]+)", text)
     return sorted(set(found))
 
 
@@ -51,7 +51,13 @@ assert "Resource: '*'" not in provision and provision.count("role/sd-*") >= 3 an
 assert "cloudformation.amazonaws.com" in provision, "only CloudFormation can use it"
 extended = block("StudentExtendedBoundary")
 assert set(actions(extended)) == {"logs:CreateLogStream", "logs:PutLogEvents", "sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage",
-                                  "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes", "lambda:InvokeFunction"}, actions(extended)
+                                  "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes", "lambda:InvokeFunction",
+                                  "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query",
+                                  "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem", "dynamodb:ConditionCheckItem",
+                                  "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "ses:SendEmail", "ses:SendRawEmail"}, actions(extended)
+assert "dynamodb:DeleteTable" not in extended and "s3:DeleteBucket" not in extended and "table/sd-*" in extended and "s3:::sd-*" in extended
+assert "dynamodb:DeleteTable" not in provision and "s3:DeleteBucket\b" not in provision and not re.search(r"s3:DeleteBucket[,\]]", provision), \
+    "the provision role cannot delete a table or a bucket: data leaves the stack, never the account"
 assert "Resource: '*'" not in extended and ":sd-*" in extended
 assert "iam:*" not in deploy and "iam:CreateRole" not in deploy and "iam:AttachRolePolicy" not in deploy, "the Deploy Lambda must never create or change roles"
 assert deploy.count("lambda:InvokeFunction") == 1 and re.search(r"- UseKnowledge\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt KnowledgeWorkerFunction\.Arn", deploy), \
