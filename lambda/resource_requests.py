@@ -57,6 +57,11 @@ for _entry in CATALOGUE.values():
     _entry["kind"] = "feature"
 for _cid, _entry in capabilities.AWS_CATALOGUE.items():
     CATALOGUE[_cid] = dict(_entry, kind="aws")
+# Phase R4: something the catalogue does not have. Free text the teacher reads; it never creates anything. A good idea becomes a
+# catalogue entry through a platform release, and is then asked for like any other.
+CATALOGUE["proposal"] = {"title": "Proposal (not in the catalogue)", "kind": "proposal", "params": {},
+                         "what": "Describe an AWS service the app would need that is not listed. The teacher reads it; nothing is created."}
+MAX_SERVICE = 80
 
 
 def _log(what, **details):
@@ -93,6 +98,8 @@ def _is_on(item, cid, rows):
     spec = CATALOGUE[cid]
     if spec["kind"] == "aws":
         return cid in capabilities.grants(item)
+    if spec["kind"] == "proposal":
+        return False
     return bool(rows.get(spec["switch"], {}).get("value"))
 
 
@@ -109,13 +116,25 @@ def _param(item, cid, name, rows):
             "maximum": row.get("maximum"), "integer": row.get("integer", True), "unit": row.get("unit")}
 
 
+def _offered(cid):
+    """An aws capability needs provisioning on the platform; `email` also needs the teacher's verified sender."""
+    if CATALOGUE[cid]["kind"] != "aws":
+        return True
+    if not capabilities.available():
+        return False
+    if cid == "email":
+        import extras
+        return bool(extras.email_sender())
+    return True
+
+
 def catalogue_view(item, now):
     """Every capability with whether it is on for this project, its numbers now, and the ranges that may be asked for. An aws capability
     is listed only when the platform has provisioning (capabilities.available)."""
     rows = _rows(item, now)
     out = []
     for cid, entry in CATALOGUE.items():
-        if entry["kind"] == "aws" and not capabilities.available():
+        if not _offered(cid):
             continue
         out.append({"id": cid, "title": entry["title"], "what": entry["what"], "kind": entry["kind"], "on": _is_on(item, cid, rows),
                     "needs": entry.get("needs", []), "params": [_param(item, cid, n, rows) for n in entry["params"]]})
@@ -167,6 +186,15 @@ def _items(raw, item, now, allowed=None):
             raise _error(400, f"{cid} is named twice.")
         seen.add(cid)
         spec, params = CATALOGUE[cid], entry.get("params") or {}
+        if spec["kind"] == "proposal":
+            p = entry.get("proposal")
+            if not isinstance(p, dict):
+                raise _error(400, "A proposal is {capability: \"proposal\", proposal: {service, what}}.")
+            service, what = _text(p.get("service"), "the service's name", True), _text(p.get("what"), "what it would do", True)
+            if len(service) > MAX_SERVICE:
+                raise _error(400, f"The service's name is too long (max {MAX_SERVICE} characters).")
+            out.append({"capability": cid, "params": {}, "proposal": {"service": service, "what": what}, "est_monthly_micro": None})
+            continue
         if not isinstance(params, dict):
             raise _error(400, "params must be an object.")
         clean = {}
@@ -176,6 +204,8 @@ def _items(raw, item, now, allowed=None):
             clean[name] = student_limits._checked_number(spec["params"][name], value)
         if spec["kind"] == "aws" and not capabilities.available():
             raise _error(400, f"{cid} is not offered on this platform yet. Your teacher must update the platform first.")
+        if not _offered(cid):
+            raise _error(400, f"{cid} is not offered yet: your teacher has not set up a sender address. Ask without it, or send a proposal.")
         if _is_on(item, cid, rows) and not clean:
             raise _error(400, f"{spec['title']} is already on. Ask for a number to change, or leave it out.")
         out.append({"capability": cid, "params": {k: student_limits._to_store(spec["params"][k], v) for k, v in clean.items()},
@@ -262,7 +292,8 @@ def advance(entry, now):
     return entry
 
 
-OUTPUTS_OF = {"queue": ("QueueUrl", "QueueArn"), "schedule": ("ScheduleName",)}
+OUTPUTS_OF = {"queue": ("QueueUrl", "QueueArn"), "schedule": ("ScheduleName",), "table": ("TableName", "TableArn"),
+              "bucket": ("BucketName",), "email": ("EmailFrom",)}
 
 
 def _finish(entry, outputs, now):
@@ -277,6 +308,8 @@ def _finish(entry, outputs, now):
         grants[cid] = {"params": params, "outputs": {k: outputs[k] for k in OUTPUTS_OF.get(cid, ()) if k in outputs},
                        "granted_at": now if cid in asked else before.get("granted_at", now),
                        "request_id": entry["id"] if cid in asked else before.get("request_id", entry["id"])}
+        if before.get("paused"):  # a pause (teacher, cap, expiry) outlives a change of numbers
+            grants[cid].update(paused=before["paused"], paused_at=before.get("paused_at", now))
     item = portal.db().update(item["pk"], {"grants": grants, "category": "admin",
                                            "app_stack": {"stack": entry["plan"]["stack"], "outputs": outputs, "updated_at": now}})
     try:
@@ -287,6 +320,9 @@ def _finish(entry, outputs, now):
         applied = False
     _transition(entry, "approved", now, by="platform", functions_updated=applied)
     _log("provisioned", token_id=entry["token_id"], request_id=entry["id"])
+    import extras
+    for cid in sorted(asked & set(entry["plan"].get("wanted") or {})):
+        extras.audit("granted", item, now, by="teacher", capability=cid, request_id=entry["id"])
 
 
 def student_view(entry):
@@ -304,23 +340,32 @@ def _shown_items(items):
     for it in items:
         spec = CATALOGUE.get(it["capability"], {"params": {}, "title": it["capability"]})
         out.append({"capability": it["capability"], "title": spec["title"], "est_monthly_usd": _usd(it.get("est_monthly_micro")),
-                    "params": {k: student_limits._from_store(spec["params"].get(k, ""), v) for k, v in (it.get("params") or {}).items()}})
+                    "params": {k: student_limits._from_store(spec["params"].get(k, ""), v) for k, v in (it.get("params") or {}).items()},
+                    "proposal": it.get("proposal")})
     return out
 
 
 def student_list(item, now):
     entries = sorted(_expire_old(_own(item["id"]), now), key=lambda e: -e["created_at"])
     item = _db().get(item["pk"]) or item  # a request that just finished changed the grants and the category
-    return {"category": category(item), "capabilities": catalogue_view(item, now), "requests": [student_view(e) for e in entries[:20]]}
+    import extras
+    return {"category": category(item), "capabilities": catalogue_view(item, now), "requests": [student_view(e) for e in entries[:20]],
+            "extras": extras.student_view(item, now)}
 
 
-def submit(item, body, now):
-    """Student: send a request. Nothing changes until the teacher answers."""
+def submit(item, body, now, by_teacher=False):
+    """Student: send a request. Nothing changes until the teacher answers.
+
+    by_teacher (phase R4): the teacher adds an extra to a project themselves (their own `admin` app, or a student's), through the
+    same request, plan and approval, so it is checked and recorded the same way. No e-mail; the reason may be short."""
     if item.get("revoked"):
         raise _error(409, "This project is revoked, so nothing can be requested.")
     items = _items(body.get("items"), item, now)
+    if by_teacher:
+        goal = _text((body.get("justification") or {}).get("goal") or "Added by the teacher", "a goal", True)
+        body = dict(body, justification={"goal": goal, "why_needed": "The teacher added it."})
     justification = _justification(body)
-    drafted_by = body.get("drafted_by") if body.get("drafted_by") in ("ai", "student") else "student"
+    drafted_by = "teacher" if by_teacher else body.get("drafted_by") if body.get("drafted_by") in ("ai", "student") else "student"
     mine = _expire_old(_own(item["id"]), now)
     if any(e["state"] in OPEN + BUSY for e in mine):
         raise _error(409, "A request is already waiting for your teacher. Wait for the answer, or withdraw it first.")
@@ -331,16 +376,17 @@ def submit(item, body, now):
     plan = None
     if wanted is not None:
         import provisioner
-        plan = provisioner.start_plan(item["slug"], wanted, request_id)
+        plan = provisioner.start_plan(item["slug"], wanted, request_id, paused=capabilities.paused_ids(item))
     entry = {"pk": _key(item["id"], request_id), "id": request_id, "token_id": item["id"], "slug": item["slug"],
              "student_name": item.get("student_name", ""), "kind": "capabilities", "state": "awaiting_review", "rev": 1,
              "created_at": now, "updated_at": now, "items": items, "justification": justification, "drafted_by": drafted_by,
-             "history": [{"at": now, "from": None, "to": "awaiting_review", "by": "student"}]}
+             "history": [{"at": now, "from": None, "to": "awaiting_review", "by": "teacher" if by_teacher else "student"}]}
     if plan:
         entry["plan"] = plan
     _db().put(entry, if_absent=True)
     _log("submitted", token_id=item["id"], request_id=request_id, capabilities=[i["capability"] for i in items], drafted_by=drafted_by)
-    notify_teacher(item, items, now)
+    if not by_teacher:
+        notify_teacher(item, items, now)
     return entry
 
 
@@ -387,7 +433,7 @@ def teacher_view(entry, item, now):
             params.append({"name": name, "label": info["label"], "current": info["value"],
                            "asked": student_limits._from_store(key, asked) if asked is not None else None,
                            "minimum": info["minimum"], "maximum": info["maximum"], "integer": info["integer"], "unit": info["unit"]})
-        shown.append({"capability": it["capability"], "title": spec["title"], "what": spec["what"], "kind": spec["kind"],
+        shown.append({"capability": it["capability"], "title": spec["title"], "what": spec["what"], "kind": spec["kind"], "proposal": it.get("proposal"),
                       "on": _is_on(item or {}, it["capability"], rows), "est_monthly_usd": _usd(it.get("est_monthly_micro")), "params": params})
     review = entry.get("review") or {}
     plan = entry.get("plan")
@@ -434,6 +480,10 @@ def approve(item, request_id, body, now):
     entry = _open_for_teacher(item, request_id)
     items = entry.get("adjusted_items") or entry["items"]
     adjusted_from = entry["items"] if entry.get("adjusted_items") else None
+    if isinstance(body.get("items"), list):  # a kept proposal keeps its text (the page sends only ids and numbers)
+        texts = {i["capability"]: i.get("proposal") for i in entry["items"] if i.get("proposal")}
+        body = dict(body, items=[dict(r, proposal=r.get("proposal") or texts.get(r.get("capability"))) if isinstance(r, dict) and r.get("capability") in texts else r
+                                 for r in body["items"]])
     if body.get("items") is not None:
         new_items = _items(body["items"], item, now, allowed={i["capability"] for i in entry["items"]})
         if new_items != items:
@@ -442,7 +492,7 @@ def approve(item, request_id, body, now):
             old_wanted = (entry.get("plan") or {}).get("wanted")
             if wanted is not None and wanted != old_wanted:
                 attempt = int((entry.get("plan") or {}).get("attempt", 1)) + 1
-                plan = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt), attempt=attempt)
+                plan = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt, paused=capabilities.paused_ids(item)), attempt=attempt)
                 if not _save_fields(entry, now, plan=plan, adjusted_items=items).get("plan", {}).get("change_set_id") == plan["change_set_id"]:
                     raise _error(409, "This request changed just now. Look again.")
                 _log("replanned", token_id=item["id"], request_id=request_id)
@@ -452,6 +502,14 @@ def approve(item, request_id, body, now):
     wanted = _wanted(item, items)
     plan = entry.get("plan") if wanted is not None else None
     executed = None
+    if plan and plan.get("status") == "ready" and provisioner.is_stale(plan):
+        # the app's stack changed after this plan was made (a pause, a resume, another grant): make a new one to look at
+        attempt = int(plan.get("attempt", 1)) + 1
+        fresh = dict(provisioner.start_plan(item["slug"], wanted, request_id, attempt=attempt, paused=capabilities.paused_ids(item)), attempt=attempt)
+        if _save_fields(entry, now, plan=fresh, adjusted_items=items if adjusted_from else None).get("plan", {}).get("change_set_id") != fresh["change_set_id"]:
+            raise _error(409, "This request changed just now. Look again.")
+        _log("replanned_stale", token_id=item["id"], request_id=request_id)
+        return "replanned", portal.get_token(item["id"])
     if plan:
         plan = provisioner.read_plan(plan)
         executed = provisioner.execute(plan, body.get("plan_id"))
@@ -475,8 +533,11 @@ def approve(item, request_id, body, now):
         fields["plan"] = executed
     if not _transition(entry, "provisioning" if busy else "approved", now, by="teacher", **fields):
         raise _error(409, "This request changed just now. Look again.")
-    if not busy:
+    if not busy and any(CATALOGUE[i["capability"]]["kind"] != "proposal" for i in items):
         portal.db().update(item["pk"], {"category": "admin"})
+    if any(CATALOGUE[i["capability"]]["kind"] == "proposal" for i in items):
+        import extras
+        extras.audit("proposal_noted", item, now, by="teacher", request_id=request_id)
     _log("approved", token_id=item["id"], request_id=request_id, adjusted=bool(adjusted_from), provisioning=busy,
          capabilities=[i["capability"] for i in items])
     return ("provisioning" if busy else "approved"), portal.get_token(item["id"])

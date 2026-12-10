@@ -93,6 +93,13 @@ await step('master token: derived, hash is the id, shown only to the teacher, ne
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('playground: RS256 signing with the standard library (same as openssl), off until a GitHub App is stored and per project, connecting GitHub (one use, one account per student, no token kept), a private repo named after the site with the kit minus its PORTAL_TOKEN workflow plus the Playground workflow, resuming without a second repo, invitations, the OIDC deploy (bound repo, main only, audience, expiry, switched off), archive, hand over, delete, and the hooks on removing a person and revoking; the student card, the GitHub return page and the teacher drawer', () => {
+  const r = spawnSync(python, [join(here, 'test_playground.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_playground_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -115,6 +122,16 @@ await step('resource requests (R1): the catalogue a student sees, the server che
 
 await step('AWS extras for one app (R2): the app stack template (catalogue types only, bounded roles, per-resource permissions), plan checks, approval bound to the plan id, a tampered change set refused, adjust and re-plan, the grant with the app role and CLASS_RES variables, a failed stack, a blocked plan (fake CloudFormation and Lambda)', () => {
   const r = spawnSync(python, [join(here, 'test_provisioning.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('granted AWS extras after approval (R3): spend from CloudWatch, app and class caps (warn at 80%, pause at 100%, lift in the new month), pause at expiry and removal 30 days later, teacher pause / resume / revoke / cap / move back to user, a busy stack and a stuck function retried, the history', () => {
+  const r = spawnSync(python, [join(here, 'test_extras.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('more AWS extras (R4): table and bucket (encrypted, private, kept when removed), e-mail only from the teacher\'s SES-verified sender and off until it is set, proposals that create nothing, extras the teacher adds to a project themselves, revoking a table (fake CloudFormation, Lambda and SES)', () => {
+  const r = spawnSync(python, [join(here, 'test_more_extras.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

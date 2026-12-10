@@ -101,13 +101,46 @@ def verify_id_token(token, issuer, audience, keys, now=None):
     return claims
 
 
-def fetch_jwks(issuer, now=None, fetch=None):
-    """The pool's public keys, cached for an hour. `fetch(url)` returns the document text (tests pass their own)."""
+def verify_oidc(token, issuer, audience, keys, now=None):
+    """A workload identity token (GitHub Actions' OIDC token): the same strict checks as verify_id_token (RS256 only, key by id, signature,
+    issuer, exactly one audience, expiry, start time) without Cognito's token_use claim. Returns the claims."""
+    now = int(now if now is not None else time.time())
+    if not isinstance(token, str) or len(token) > MAX_TOKEN_CHARS or token.count(".") != 2:
+        raise TokenError("The sign-in token is malformed.")
+    head_b64, body_b64, sig_b64 = token.split(".")
+    header = _json(head_b64)
+    if header.get("alg") != "RS256":
+        raise TokenError("The sign-in token uses an unsupported signature type.")
+    key = next((k for k in keys or [] if isinstance(k, dict) and k.get("kid") == header.get("kid") and k.get("kty") == "RSA"), None)
+    if not key or not header.get("kid"):
+        raise TokenError("The sign-in token was not made by the expected service.")
+    try:
+        n, e = _int(key["n"]), _int(key["e"])
+    except (KeyError, TokenError):
+        raise TokenError("The sign-in token was not made by the expected service.")
+    if not rsa_verify(n, e, (head_b64 + "." + body_b64).encode("ascii"), _b64decode(sig_b64)):
+        raise TokenError("The sign-in token's signature is not valid.")
+    claims = _json(body_b64)
+    if claims.get("iss") != issuer:
+        raise TokenError("The sign-in token comes from another service.")
+    if claims.get("aud") != audience:
+        raise TokenError("The sign-in token was made for another address.")
+    exp, iat = claims.get("exp"), claims.get("iat")
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)) or exp <= now - LEEWAY_SECONDS:
+        raise TokenError("The sign-in token has expired.")
+    if isinstance(iat, bool) or not isinstance(iat, (int, float)) or iat > now + LEEWAY_SECONDS:
+        raise TokenError("The sign-in token is not valid yet.")
+    return claims
+
+
+def fetch_jwks(issuer, now=None, fetch=None, path="/.well-known/jwks.json"):
+    """The pool's public keys, cached for an hour. `fetch(url)` returns the document text (tests pass their own).
+    `path` is where the issuer publishes them (Cognito: /.well-known/jwks.json; GitHub Actions: /.well-known/jwks)."""
     now = int(now if now is not None else time.time())
     cached = _jwks_cache.get(issuer)
     if cached and 0 <= now - cached[0] < JWKS_CACHE_SECONDS:
         return cached[1]
-    url = issuer.rstrip("/") + "/.well-known/jwks.json"
+    url = issuer.rstrip("/") + path
     if not url.startswith("https://"):
         raise TokenError("The sign-in service address is not valid.")
     try:

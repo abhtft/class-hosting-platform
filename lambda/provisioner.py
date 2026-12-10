@@ -7,6 +7,9 @@ platform (installer/engine.mjs): a change set that is shown, bound to a plan id,
   execute      only with the plan id the teacher saw: describe again, hash again, refuse on any difference, then run it
   stack_state  is the stack done (and its outputs), still working, or failed
   apply        point the app's functions at its own role and add the CLASS_RES_* variables
+  sync         (phase R3) bring the stack in line with the grants as they are now: a pause, a resume, a revoked capability.
+               These only take access away or give back what the teacher already approved, so they run without a new plan.
+  remove       (phase R3) delete the app stack once the app is back on the sandbox role
 
 The portal's own role may only touch stacks named `<platform>-app-*`, and CloudFormation works with the provision role, which can
 create nothing but the catalogue's resource types, named `sd-*`, and roles under the app boundary.
@@ -48,7 +51,7 @@ def _stack_status(stack):
         raise
 
 
-def start_plan(slug, wanted, request_id, attempt=1):
+def start_plan(slug, wanted, request_id, attempt=1, paused=()):
     """Create the change set for the app stack holding exactly `wanted` ({id: params}). Returns the plan record to store."""
     if not capabilities.available():
         raise PortalError(503, "This platform has no provisioning yet. The teacher must update it (plan and apply) first.")
@@ -60,7 +63,7 @@ def start_plan(slug, wanted, request_id, attempt=1):
         if status and status.endswith("_IN_PROGRESS") and status != "REVIEW_IN_PROGRESS":
             raise PortalError(409, "This app's resources are being changed right now. Try again in a minute.")
         created = client("cloudformation").create_change_set(
-            StackName=stack, ChangeSetName=name, ChangeSetType=kind, TemplateBody=json.dumps(capabilities.render(slug, wanted)),
+            StackName=stack, ChangeSetName=name, ChangeSetType=kind, TemplateBody=json.dumps(capabilities.render(slug, wanted, paused, _email_from(wanted))),
             RoleARN=os.environ["PROVISION_ROLE_ARN"], Capabilities=["CAPABILITY_NAMED_IAM"],
             Tags=[{"Key": "class:app", "Value": slug}], Description=f"Resource request {request_id}")
     except ClientError as e:
@@ -68,6 +71,17 @@ def start_plan(slug, wanted, request_id, attempt=1):
     _log("planned", slug=slug, request_id=request_id, change_set=name, kind=kind)
     return {"status": "creating", "change_set_id": created["Id"], "stack": stack, "kind": kind,
             "wanted": wanted, "permissions": capabilities.permissions_text(wanted, slug)}
+
+
+def _email_from(wanted):
+    """The class's verified sender, for an app stack with `email` (phase R4). A refusal when the teacher has not set one."""
+    if "email" not in wanted:
+        return ""
+    import extras
+    sender = extras.email_sender()
+    if not sender:
+        raise PortalError(409, "E-mail is off: the teacher has not set a verified sender address yet.")
+    return sender
 
 
 def _items(described):
@@ -133,6 +147,54 @@ def execute(plan, shown_plan_id):
         raise PortalError(502, f"Could not apply the plan: {_aws_message(e)}")
     _log("executed", stack=plan["stack"], plan_id=shown_plan_id)
     return dict(plan, status="executed")
+
+
+def is_stale(plan):
+    """True when CloudFormation can no longer run this change set (the stack changed after it was made, e.g. a pause)."""
+    if not plan or not plan.get("change_set_id") or plan.get("no_change"):
+        return False
+    try:
+        described = client("cloudformation").describe_change_set(ChangeSetName=plan["change_set_id"])
+    except ClientError:
+        return True
+    return described.get("ExecutionStatus") in ("OBSOLETE", "UNAVAILABLE", "EXECUTE_FAILED")
+
+
+def sync(item):
+    """Update the app stack to the grants on the token item (their params, and which are paused). Returns "started", "unchanged",
+    "busy" (the stack is changing; try again later) or "none" (no stack). Never adds a capability that was not granted."""
+    stack = (item.get("app_stack") or {}).get("stack") or capabilities.stack_name(item["slug"])
+    try:
+        status = _stack_status(stack)
+        if status is None:
+            return "none"
+        if status.endswith("_IN_PROGRESS"):
+            return "busy"
+        client("cloudformation").update_stack(
+            StackName=stack, TemplateBody=json.dumps(capabilities.render(item["slug"], capabilities.granted_params(item), capabilities.paused_ids(item),
+                                                                         _email_from(capabilities.granted_params(item)))),
+            RoleARN=os.environ["PROVISION_ROLE_ARN"], Capabilities=["CAPABILITY_NAMED_IAM"], Tags=[{"Key": "class:app", "Value": item["slug"]}])
+    except ClientError as e:
+        message = _aws_message(e)
+        if "No updates are to be performed" in message:
+            return "unchanged"
+        if "_IN_PROGRESS state" in message:
+            return "busy"
+        raise PortalError(502, f"Could not change the app's resources: {message}")
+    _log("synced", stack=stack, paused=sorted(capabilities.paused_ids(item)))
+    return "started"
+
+
+def remove(stack):
+    """Delete an app stack. Data that must outlive it (phase R4: a table, a bucket) is kept by its DeletionPolicy."""
+    try:
+        if _stack_status(stack) is None:
+            return "none"
+        client("cloudformation").delete_stack(StackName=stack, RoleARN=os.environ["PROVISION_ROLE_ARN"])
+    except ClientError as e:
+        raise PortalError(502, f"Could not remove the app's resources: {_aws_message(e)}")
+    _log("removed", stack=stack)
+    return "started"
 
 
 def stack_state(stack):

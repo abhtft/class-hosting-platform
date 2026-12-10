@@ -156,8 +156,8 @@ Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second
 |---|---|---|
 | R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
 | R2 | **Built in 2.18.0 (not released, not tried on real AWS):** provisioner, per-app roles and stacks, `schedule` and `queue`, plan-bound approval, adjust with a new plan. Left: a real-AWS run. | An approved schedule calls a student's backend on the test platform; a tampered plan is refused. |
-| R3 | Cost caps, pause, expiry, revoke, audit list. | A capped queue pauses at 100 percent; every decision has an audit line. |
-| R4 | `table`, `bucket`, `email`, proposals, the teacher's own apps. | A proposal becomes a catalogue entry and is then requested normally. |
+| R3 | **Built in 2.19.0 (not released, not tried on real AWS):** monthly caps (app and class), 80% warning, pause at 100%, pause at expiry and removal later, teacher pause / resume / revoke / cap / move back to user, history. Left: a real-AWS run. | A capped queue pauses at 100 percent; every decision has an audit line. |
+| R4 | **Built in 2.19.0 (not released, not tried on real AWS):** `table`, `bucket`, `email` (off until a verified sender is set), proposals, extras the teacher adds to any project. Left: a real-AWS run; e-mail to the student when a request is answered. | A proposal becomes a catalogue entry and is then requested normally. |
 
 ## 16. The teacher can show every new project's master token
 
@@ -169,6 +169,18 @@ Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects
 | M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
 | M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
 
+## 17. Playground: a ready GitHub repo for an approved project
+
+Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [PLAYGROUND.md](PLAYGROUND.md). On an approved project the student presses **Playground**; the platform creates a private repo in the class GitHub org from the teacher's current kit, binds it to the project (GitHub OIDC, no token in GitHub), invites the project's members, and offers Claude Code on the web, Codespaces or github.dev. **G1 to G4 built (not released, not tried on real GitHub or AWS)**; D1 decided by the owner (OIDC), D2 to D9 on the recommended answers. Left: G0 (the owner's GitHub App and org settings), a release, and the live test G5.
+
+| # | Item | Done when |
+|---|---|---|
+| G1 | **Built:** OIDC deploy and repo binding (no kit change was needed: the workflow lives only in Playground repos). | A bound repo deploys with no `PORTAL_TOKEN`; an unbound repo or another branch is refused. |
+| G2 | **Built:** GitHub App client, SSM parameter, **Connect GitHub**. | A test student's verified GitHub login shows on the portal. |
+| G3 | **Built:** **Playground** button: repo, first commit, binding, invitations, editor links. | One click from a fresh approved project gives a repo that a merge publishes. |
+| G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
+| G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
@@ -178,3 +190,9 @@ These were considered and set aside. Reopen only with a reason written down.
 - Student access to the compute worker, or a student job queue on the worker (background jobs already cover long student work).
 - Publishing to npm (a shorter install command). Decide after the pilot; needs a name check, provenance and the author's go-ahead.
 - Visitor sign-in beyond Google (item A7 covers it only on request).
+
+## 21. Beta readiness, ranked
+
+Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked list (Critical, Medium, Low) of what the beta and Google Play publishing still need, with effort and order. It ranks section 1 above together with the work added since 2.18.0; section 1 stays the list of record. Nothing in it is built.
+
+- **Done when:** every Critical item (C1 to C9) is done and the Play prerequisites P1 to P6 are ticked.

@@ -72,6 +72,27 @@ Requests for more of the platform (`lambda/resource_requests.py`, plan: `docs/fu
 ### `POST /api/admin/tokens/{id}/resource-requests/{request}/approve`
 Body `{ "items": [ {capability, params} ]?, "reason": "..."?, "plan_id": "..."? }`. A request with an AWS capability needs the `plan_id` the teacher was shown: the change set is described and hashed again and runs only if it still matches (`409` otherwise, and `409` for a blocked plan); the request then becomes `provisioning` (`200 { "outcome": "provisioning" }`). An adjustment that changes the AWS part makes a new plan instead and answers `202 { "outcome": "replanned" }`: look again and approve that plan. Without `items`, approves as asked; with `items`, an **adjustment**: the same capabilities or fewer, numbers inside the registry ranges (adding a capability is `400`). Each item runs the feature's own save function (the switch first if it is off, then each number), the request becomes `approved` and the project's `category` becomes `admin`. → `200 { "token": <view> }`. `404` no such request; `409` already answered, changed at the same moment, or the project is revoked; a save function's own error otherwise (the request then stays waiting; what was already saved stays saved).
 
+### `GET /api/admin/extras`
+Granted AWS extras (`lambda/extras.py`, phase R3) → `200 { available, apps: [ {token_id, slug, student_name, category, expires_at, revoked, stack, pending, removing, grants: [ {capability, title, params, granted_at, request_id, paused (null | "teacher" | "cap" | "class_cap" | "expired"), paused_text, names} ], spend: {month, usd, cap_usd, cap_is_default, by_usd, measured_at}} ], class: {month, spend_usd, cap_usd, cap_is_default}, audit: [ {at, event, by, token_id, slug, capability?, reason?, ...} ] }`. Spend is measured once a day by the sweeper (CloudWatch for the queue, table and bucket; the schedule from its timetable) and priced at list prices without free tiers. `pending`: a stack change waits because AWS was busy (retried daily); `removing`: a removal waits for the app's functions to leave the app role.
+
+### `POST /api/admin/tokens/{id}/extras/{capability}/pause`, `/resume`, `/revoke`
+Pause keeps the resource and its data and takes the use away (a queue's permission leaves the app role; a schedule is disabled); the stack is updated without a new plan, since it only reduces access. Resume gives back what was approved, and is refused (`409`) while a cap or an expiry still applies. Revoke removes the capability from the stack and its `CLASS_RES_*` variable from the functions (a queue is deleted with its messages; a table or bucket is kept in the account); revoking the last one is the same as `move-to-user`. → `200` with the overview above. `404` if the app has no such extra.
+
+### `POST /api/admin/tokens/{id}/extras-cap`
+Body `{ "usd": 0.5..100 | "" }`: this app's monthly cap (empty = the class default `capabilities.appMonthlyCapUsd`). A cap above this month's spend resumes a cap pause at once. → `200` with the overview.
+
+### `POST /api/admin/tokens/{id}/move-to-user`
+Every extra is removed: the functions go back to the sandbox role (without the `CLASS_RES_*` variables), then the app stack is deleted; the category becomes `user`. Features the teacher switched on stay. → `200` with the overview.
+
+### `POST /api/admin/extras/email-sender`
+Body `{ "address": "..." | "" }` (phase R4): the one address apps with the `email` extra send from. Saved only when SES says the address, or its domain, is verified for sending (`409` otherwise); `email` is offered to students only once it is set. Empty switches e-mail off, refused (`409`) while an app still has it. Changing it updates the role of every app that has `email`. The address is not written into the history. → `200` with the overview (which carries `email_sender`).
+
+### `POST /api/admin/tokens/{id}/resource-requests`
+The teacher adds an extra to a project themselves, for example their own `admin` app (phase R4). Body `{ "items": [ ... ], "justification": { "goal"? } }`, the same items as a student's request. It becomes a request `drafted_by: "teacher"` with its plan, no e-mail is sent, and it is approved with its `plan_id` like any other. → `201 { "request": <teacher view> }`.
+
+### `POST /api/admin/extras/class-cap`
+Body `{ "usd": 1..1000 | "" }`: the monthly cap of all extras together (empty = `capabilities.classMonthlyCapUsd`). At the cap every app's extras are paused (`class_cap`). → `200` with the overview.
+
 ### `POST /api/admin/tokens/{id}/resource-requests/{request}/ask` and `/deny`
 Body `{ "reason": "..." }` (≤ 300; required for `ask`). `ask` sets `changes_requested`, `deny` sets `denied`; nothing is changed. → `200 { "token": <view> }`. `404` and `409` as above.
 
@@ -151,7 +172,7 @@ Body `{ "note": "..." }` (optional, ≤ 300). Allowed in the last 3 days before 
 Ask the teacher to change one setting shown in `token.settings.rows` (see `lambda/student_limits.py`). Body `{ "setting": "<key>", "value": <number>, "note": "..." }`; for a switch (`feature.*`) only `setting` and `note`, the value is always "on". Nothing changes until the teacher approves. → `200 { "token": <view> }`. `400` the setting cannot be requested, the value is outside the registry range, not a number, the same as now, or the note is over 300 characters; `409` a request for this setting is already waiting, or the project is revoked.
 
 ### `GET /api/student/resource-requests`
-→ `200 { "category": "user" | "admin", "capabilities": [ {id, title, what, on, needs, params: [ {name, label, value, minimum, maximum, integer, unit} ]} ], "requests": [ ... ] }`. The capabilities are the catalogue (`kind: "feature"`: `backend`, `jobs`, `ai`, `storage`, `knowledge`, `domain`; `kind: "aws"`: `schedule` (`everyHours`), `queue` (`retentionHours`), listed only on a platform with provisioning) with this project's values; `requests` are the student's own, newest first (at most 20), each `{ id, state, created_at, updated_at, items, justification, drafted_by, answer: {reason, at, adjusted, asked_items} }`. States: `awaiting_review`, `provisioning` (approved, AWS is creating it), `approved`, `changes_requested`, `denied`, `withdrawn`, `expired`, `failed` (with `error`).
+→ `200 { "category": "user" | "admin", "capabilities": [ {id, title, what, on, needs, params: [ {name, label, value, minimum, maximum, integer, unit} ]} ], "requests": [ ... ] }`. The capabilities are the catalogue (`kind: "feature"`: `backend`, `jobs`, `ai`, `storage`, `knowledge`, `domain`; `kind: "aws"`: `schedule` (`everyHours`), `queue` (`retentionHours`), `table`, `bucket` (`keepDays`), `email` (only once the teacher set a verified sender), listed only on a platform with provisioning; `kind: "proposal"`: `proposal`, an item `{capability: "proposal", proposal: {service, what}}` the teacher reads and that creates nothing) with this project's values; `requests` are the student's own, newest first (at most 20), each `{ id, state, created_at, updated_at, items, justification, drafted_by, answer: {reason, at, adjusted, asked_items} }`. States: `awaiting_review`, `provisioning` (approved, AWS is creating it), `approved`, `changes_requested`, `denied`, `withdrawn`, `expired`, `failed` (with `error`). `extras: { grants: [ {capability, title, params, paused, paused_text, ...} ], spend: {month, usd, cap_usd, ...} }` (phase R3): what is granted, whether each is paused and why, and the month's spend against the app's cap.
 
 ### `POST /api/student/resource-requests`
 Body `{ "items": [ {"capability": "<id>", "params": {"<name>": <number>}} ], "justification": {"goal", "why_needed", "alternatives"?, "data_touched"?}, "drafted_by": "ai" | "student" }`. Nothing changes until the teacher answers; the teacher gets an alert e-mail (at most one every 10 minutes for the class, with the project's name and the capability names only). → `201 { "request": ... }`. `400` an unknown capability or number, a number outside the registry range, a feature that is already on with no number asked, an AWS capability whose `needs` (the backend) is off and not in the same request, an AWS capability on a platform without provisioning, no justification or a field over 600 characters, more than 6 items; `409` a request is already waiting, or the project is revoked; `429` more than 5 requests in a day.
@@ -533,3 +554,24 @@ A personal token (paired computer or card) is used like any other: `POST /api/st
 | `POST /api/admin/tokens/{id}/people/remove` | `{sub}` or `{email}` | Take a person or a waiting invitation off. Their paired computers are deleted and their open sessions stop at the next request. Their other projects are not touched. |
 
 A member sees the project in `GET /api/student/google/home` (`sites[].people` counts the people on it) and pairs their own computers (up to 5 per person and project).
+
+## 9. Playground: a ready GitHub repo for a project (docs/PLAYGROUND.md)
+
+Every token view (`GET /api/admin/tokens`, `GET /api/student/me`, the student's home) carries `playground: {available, enabled, state (off | creating | ready | failed | archived | released), repo, url, error, step, people: {login: "invited" | "in"}, updated_at}`, plus `editors: {claude, codespaces, githubdev}` and `invitation_url` when `state` is `ready`. `available` only says the template parameter is set; `GET /api/admin/playground` and `GET /api/student/google/github` say whether the App is really stored. Never a token.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/student/google/github` (Google session) | | `{available, login, org}`: the student's connected GitHub account (`login` null when none) |
+| `POST /api/student/google/github/start` | | `{url}`: GitHub's sign-in page for the platform's App; the `state` in it is good for one use within 10 minutes |
+| `POST /api/student/google/github/finish` | `{code, state}` (from `github.html`) | `{login}`. 400 for a wrong, used or late `state`; 409 when that GitHub account is already another student's |
+| `POST /api/student/google/github/disconnect` | | `{login: null}`; the account is also taken off the repos of the student's projects |
+| `GET /api/student/google/sites/{id}/playground` | | `{playground, github}`; while the student is `invited`, checks once whether they accepted |
+| `POST /api/student/google/sites/{id}/playground` | | Make the repo, or resume a failed attempt, and invite every member who connected GitHub. `{playground, github}`; a failed step is `state: "failed"` with `error` (200). 403 when the Playground is off, 409 without a connected GitHub account, for an inactive project or while another press is working |
+| `POST /api/student/github-deploy` (no session) | `{id_token}`: the workflow's GitHub Actions OIDC token, audience = the portal address | `{token: "mdg_…", expires_at, site}`. The token signs in at `POST /api/student/login` like any token and lasts `playground.deployTokenMinutes`. 401 for a bad signature, audience or time; 403 for an unbound repo, another owner, a branch other than `main`, or the Playground off; 503 when it is not set up |
+| `GET /api/admin/playground` | | `{available, configured, org, portal_url, callback_url, projects: [{id, slug, ...playground}]}` |
+| `POST /api/admin/tokens/{id}/playground` | `{enabled: true|false}` | The switch. `{token}` |
+| `POST /api/admin/tokens/{id}/playground/archive` / `unarchive` | | Read-only on GitHub and unbound / back to normal. `{token}` |
+| `POST /api/admin/tokens/{id}/playground/release` | | Hand over: unbound, `state: "released"`. `{token, transfer_url}` (the repo's settings page, where the teacher transfers it) |
+| `POST /api/admin/tokens/{id}/playground/delete` | `{confirm: "<slug>"}` | Deletes the repo on GitHub. `{token}`; 400 when the name does not match |
+
+A new access request may ask for `features: {playground: {enabled: true}}`; accepting it switches the Playground on. Revoking a project, or the sweeper taking it offline, archives a ready repo (best effort: the revoke happens even if GitHub cannot be reached).

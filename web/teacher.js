@@ -5,8 +5,9 @@ import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
-import { resourceRow } from './resource_requests.js';
+import { extrasSection, resourceRow } from './resource_requests.js';
 import { tokenRow } from './master_token.js';
+import { playgroundFeature } from './playground_admin.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -18,6 +19,7 @@ let tokens = [];
 let requests = [];
 let limitRequests = []; // students' requests to change a setting (student_limits.py), listed in the requests tab too
 let resourceRequests = []; // requests for more of the platform drafted by a student's AI (resource_requests.py)
+let extrasData = null; // granted AWS extras: spend, caps, pauses, history (extras.py)
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
@@ -72,6 +74,7 @@ async function load() {
       call('/api/admin/requests'),
       googleTab.count(),
       call('/api/admin/resource-requests').then((r) => { resourceRequests = r.waiting; }).catch(() => { resourceRequests = []; }),
+      call('/api/admin/extras').then((r) => { extrasData = r; }).catch(() => { extrasData = null; }),
       call('/api/admin/feedback').then((f) => { feedbackData = f; }).catch(() => {}),
     ]);
     if (tab === 'storage' || (openId && tokens.find((t) => t.id === openId)?.storage?.enabled)) await loadOverview();
@@ -137,7 +140,7 @@ function render() {
     rows = previewTab();
   } else if (tab === 'requests') {
     const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
-    rows = waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')];
+    rows = [...(waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')]), ...extrasSection(extrasData, act, tokens)];
   } else if (tab === 'feedback') {
     rows = feedbackTab();
   } else if (tab === 'usage') {
@@ -976,6 +979,7 @@ function drawerContent(t) {
     if (t.knowledge?.available) features.push(knowledgeFeature(t, live, btn));
     if (t.traces?.available) features.push(tracesFeature(t, live, btn));
   }
+  if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
@@ -1320,7 +1324,7 @@ $('login-form').addEventListener('submit', async (e) => {
     $('login-error').textContent = err.message;
   }
 });
-$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = resourceRequests = []; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
+$('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = resourceRequests = []; extrasData = null; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
 if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({ page: 'teacher' }));
