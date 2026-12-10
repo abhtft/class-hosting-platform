@@ -4,13 +4,14 @@
 // Everything a person typed (names, notes) is shown as text, never as HTML.
 import { api, ApiError, ask, date, expiryBar, feedbackButton, fill, h, session, statusPill, toast } from './common.js';
 import { studentCards } from './cards.js';
+import { loadGitHub, playgroundRow } from './playground.js';
 
 const $ = (id) => document.getElementById(id);
 const PKCE_KEY = 'google-pkce';
 const bytes = (n) => crypto.getRandomValues(new Uint8Array(n));
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const DAYS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days']];
-const FEATURES = [['backend', 'A backend (server code)'], ['ai', 'The class AI'], ['storage', 'Storage for my app’s data'], ['knowledge', 'Knowledge (search my own books)'], ['traces', 'Traces'], ['domain', 'My own web address']];
+const FEATURES = [['backend', 'A backend (server code)'], ['ai', 'The class AI'], ['storage', 'Storage for my app’s data'], ['knowledge', 'Knowledge (search my own books)'], ['traces', 'Traces'], ['domain', 'My own web address'], ['playground', 'Playground (a ready GitHub repo, no setup)']];
 const MASK = 'mdp_' + '•'.repeat(24);
 const STATE = { pending: 'waiting for your teacher', approving: 'being set up', approved: 'approved', rejected: 'not approved', withdrawn: 'withdrawn' };
 
@@ -133,7 +134,7 @@ async function openProject(site) {
   location.reload();
 }
 
-function projectCard(s) {
+function projectCard(s, github, reload) {
   const revoked = s.status === 'revoked';
   return h('div', { class: 'card pcard stack' },
     h('div', {}, h('strong', {}, s.student_name || s.slug), ' ', statusPill(s)),
@@ -142,10 +143,11 @@ function projectCard(s) {
     s.people > 1 ? h('div', { class: 'small muted' }, `${s.people} people work on this project`) : null,
     revoked ? h('div', { class: 'notice bad' }, 'This project is revoked. Ask your teacher.') : [
       h('div', {}, worker('Open', () => openProject(s), 'primary')),
-      tokenRow(s)]);
+      tokenRow(s),
+      playgroundRow(s, github, reload)]);
 }
 
-function sections(home, reload) {
+function sections(home, reload, github = null) {
   const run = (fn, ok) => async (...args) => {
     try {
       await fn(...args);
@@ -167,7 +169,7 @@ function sections(home, reload) {
     out.push(card(h('div', {}, `Nothing is shared with ${home.user.email} yet. Ask your teacher to add this address.`)));
   }
   out.push(h('div', { class: 'cards', id: 'project-cards' },
-    projects.map(projectCard),
+    projects.map((s) => projectCard(s, github, reload)),
     waiting.map((r) => h('div', { class: 'card pcard stack waiting' },
       h('div', {}, h('strong', {}, r.kind === 'new_site' ? (r.requested.slug || 'New project') : `Join ${r.requested.project}`), ' ', h('span', { class: 'pill warn' }, STATE[r.state] || r.state)),
       h('div', { class: 'small muted' }, r.kind === 'new_site' ? `${r.requested.days} days · asked ${date(r.created_at)}` : `asked ${date(r.created_at)}`),
@@ -237,10 +239,11 @@ export async function initGoogle(tokenSignedIn) {
   if (session('user') && !tokenSignedIn) {
     const show = async () => {
       const home = await go('/api/student/google/home');
+      const github = await loadGitHub(home.level === 'member' ? home.sites : []);
       $('login').style.display = 'none';
       account.classList.remove('hidden');
       const signOut = () => { session('user', null); location.reload(); };
-      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show)));
+      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show, github)));
     };
     try {
       await show();

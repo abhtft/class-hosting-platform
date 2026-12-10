@@ -328,4 +328,7 @@ SETTINGS = {
     "capabilities.bucketKeepDays": {"type": "int", "default": 90, "min": 1, "max": 365, "env": None},
     "capabilities.appMonthlyCapUsd": {"type": "float", "default": 5.0, "min": 0.5, "max": 100.0, "env": None},
     "capabilities.classMonthlyCapUsd": {"type": "float", "default": 50.0, "min": 1.0, "max": 1000.0, "env": None},
+    "playground.reposPerHour": {"type": "int", "default": 20, "min": 1, "max": 50, "env": None},
+    "playground.deployTokenMinutes": {"type": "int", "default": 30, "min": 5, "max": 120, "env": None},
+    "install.githubParameter": {"type": "text", "default": "/student-deploy/github-app", "min": None, "max": None, "env": "GITHUB_PARAM"},
 }

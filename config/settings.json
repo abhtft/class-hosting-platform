@@ -121,6 +121,11 @@
       "id": "capabilities",
       "title": "AWS extras for an app (teacher-approved)",
       "help": "The ranges a student's request for an app's own AWS resources must stay inside. The teacher approves each request; these only bound what can be asked."
+    },
+    {
+      "id": "playground",
+      "title": "Playground (a ready GitHub repo for a project)",
+      "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the teacher stores a GitHub App and switches it on per project."
     }
   ],
   "settings": [
@@ -5017,6 +5022,47 @@
       "code": [
         "extras.CLASS_CAP_USD"
       ]
+    },
+    {
+      "key": "playground.reposPerHour",
+      "group": "playground",
+      "title": "New playground repos per hour (whole class)",
+      "help": "At most this many repos are made in the class GitHub organisation in one clock hour. GitHub itself allows about 50 an hour for content-creating calls; staying lower keeps the App clear of its limits.",
+      "unit": "repos",
+      "default": 20,
+      "min": 1,
+      "max": 50,
+      "scope": "runtime",
+      "risk": "careful",
+      "code": [
+        "playground.REPOS_PER_HOUR"
+      ]
+    },
+    {
+      "key": "playground.deployTokenMinutes",
+      "group": "playground",
+      "title": "How long a playground deploy sign-in lasts",
+      "help": "Minutes a deploy token made from a repo's GitHub sign-in keeps working. One workflow run needs a few minutes; a leaked one stops after this.",
+      "unit": "minutes",
+      "default": 30,
+      "min": 5,
+      "max": 120,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "playground.DEPLOY_MINUTES"
+      ]
+    },
+    {
+      "key": "install.githubParameter",
+      "group": "install",
+      "title": "Parameter holding the Playground's GitHub App",
+      "help": "The name of the AWS parameter (SecureString) that holds the Playground's GitHub App: organisation, app id, client id and secret, private key. The teacher stores it once with node admin.mjs github-setup. Empty means the Playground is off.",
+      "default": "/student-deploy/github-app",
+      "scope": "deploy",
+      "risk": "security",
+      "env": "GITHUB_PARAM",
+      "template": "Parameter:GitHubParameterName"
     }
   ],
   "fixed": [
@@ -5423,6 +5469,42 @@
     {
       "code": "logo_ideas.TIMEOUT_SECONDS",
       "reason": "How long the portal waits for the image model (25 s): fixed by the HTTP API's 30 s limit and the portal function's 29 s timeout."
+    },
+    {
+      "code": "playground.SIGN_IN_MINUTES",
+      "reason": "A GitHub sign-in started on the student page must be finished within 10 minutes, like Google's codes. Not a class limit."
+    },
+    {
+      "code": "playground.LOCK_SECONDS",
+      "reason": "A playground creation that died half way frees its project after 120 seconds; the next press resumes from the stored step."
+    },
+    {
+      "code": "playground.KIT_MAX_BYTES",
+      "reason": "The starter kit is about 1 MB; a download over 20 MB is refused rather than unpacked (a safety bound, not a limit to tune)."
+    },
+    {
+      "code": "playground.NAME_TRIES",
+      "reason": "A taken repo name is tried with -2 up to -9; after that the teacher chooses."
+    },
+    {
+      "code": "github_app.TIMEOUT_SECONDS",
+      "reason": "Each call to GitHub waits at most 10 seconds, so a slow GitHub never holds the portal function to its time limit."
+    },
+    {
+      "code": "github_app.CONFIG_SECONDS",
+      "reason": "The stored App settings are re-read from Systems Manager every 5 minutes, like the other stored settings."
+    },
+    {
+      "code": "github_app.TOKEN_MARGIN_SECONDS",
+      "reason": "An installation token (GitHub gives one hour) is renewed 5 minutes before it ends."
+    },
+    {
+      "code": "github_app.JWT_SECONDS",
+      "reason": "The App's own JWT lives 9 minutes; GitHub allows at most 10."
+    },
+    {
+      "code": "github_app.CLOCK_SKEW_SECONDS",
+      "reason": "The App's JWT is dated one minute back, as GitHub recommends for clock differences."
     }
   ]
 }

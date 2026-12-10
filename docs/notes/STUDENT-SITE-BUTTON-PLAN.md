@@ -1,6 +1,6 @@
 # "New student site" button (plan)
 
-Status: on hold (2026-12-08). Nothing built. For student self-service the owner chose a Claude connector instead (`CLAUDE-CONNECTOR-PLAN.md`). This button stays an option for GitHub users.
+Status: replaced by [../future/PLAYGROUND_PLAN.md](../future/PLAYGROUND_PLAN.md) (2026-12-10), where the portal creates the repo itself. Nothing built. For student self-service the owner chose a Claude connector instead (`CLAUDE-CONNECTOR-PLAN.md`). This button stays an option for GitHub users.
 
 ## 1. Goal
 

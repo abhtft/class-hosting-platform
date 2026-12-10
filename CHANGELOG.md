@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Playground: one click from an approved project to a ready GitHub repo (an add-on, off by default).** A Google-signed-in student connects GitHub once and presses **Make my playground** on a project you switched it on for: the platform makes a private repo in your class GitHub organisation, named after the site, with your current kit, and invites the people on the project (write access). They open it in Claude Code on the web, a Codespace or github.dev, and every merge into `main` publishes the site. The repo deploys with GitHub's own OIDC token traded for a 30-minute deploy token: **no token is stored in GitHub**. You archive, hand over or delete a repo from the project's drawer; revoking a project archives its repo. Guide: `docs/PLAYGROUND.md`.
+
+- **What you must do:** nothing unless you want it. To use it: update the platform (`plan`, review, `apply`: one new parameter `GitHubParameterName` and one more resource in the portal function's existing `ssm:GetParameter` statement, no new function or table), make a GitHub App for your org and store it with `node admin.mjs github-setup <org> <app-id> <client-id> <key.pem>` (steps in the guide), then switch the Playground on per project.
+- **Unchanged:** tokens, the kit and its `deploy.yml` with `PORTAL_TOKEN`, and every other feature. No kit version change.
+- **New settings:** `playground.reposPerHour` (20), `playground.deployTokenMinutes` (30), `install.githubParameter`.
+- **Tests:** `tests/test_playground.py` (a fake GitHub, RS256 checked against openssl, signed OIDC tokens), `tests/test_playground_page.mjs`.
+
 **Fill with AI (Studio's sparkle button).** New admin route `POST /admin/agents/{name}/assist` and worker kind `assist` (module `lambda/chatwoot_assist.py`): one model call drafts the empty fields of the agent's texts (instructions, fallback, hand-over, menu lines) or of one orchestrator department (name, description, welcome, keywords, examples) from what the owner already wrote, using the business's own provider and model and counted in its monthly cap. Nothing is saved. New setting `chatwoot.assistMaxTokens` (1200).
 
 - **What you must do:** deploy the stack as usual (code and settings only: no new AWS resource, no IAM change).
