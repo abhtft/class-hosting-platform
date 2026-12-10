@@ -181,6 +181,16 @@ Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [
 | G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
 | G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
 
+## 20. Student apps on Google Play
+
+Design: [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md). Publish selected student apps to the Play Store as Trusted Web Activities (the live site, full screen through Chrome, verified by `assetlinks.json`) from one institute organisation account. **Plan only**; decisions P1 to P6 open, recommended answers in the plan. Phase 0 (D-U-N-S, Play organisation account, service account) and Phase 1 (one app by hand) are the owner's.
+
+| # | Item | Done when |
+|---|---|---|
+| PS-2 | Android record, teacher **Android app** card, publish writes and keeps `.well-known/assetlinks.json`, the sweeper never archives a site with a Play app. | A test site keeps its `assetlinks.json` across deploys; an expired test site with an Android record stays up and the teacher is warned. |
+| PS-3 | `npm run check -- --play` (AI report button, offline page, tracker scan, minimum functionality prompt) and the `npm run play` listing kit (listing, graphics, screenshots, Data safety draft). | A fresh app passes the check and `play/` holds a complete listing draft. |
+| PS-4 | `android-apps` build repo: Bubblewrap with target API 36, upload to internal testing through the Publishing API, started from the portal; teacher review screen. | **Build Android app** puts an AAB in the internal track. |
+
 ## 13. Out of scope for now
 
 These were considered and set aside. Reopen only with a reason written down.
