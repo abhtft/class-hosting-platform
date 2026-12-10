@@ -84,10 +84,25 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 - [ ] **Archive** in the drawer: the next run is refused; **Unarchive**: it works again.
 - [ ] Portal function logs: `playground_` lines present, no `AccessDenied`, no `github_config_unreadable`.
 
-## 8. Lead analytics: plan only (2026-12-10)
+## 8. Waiting for the laptop: lead analytics, phase L1 (unreleased, 2026-12-10)
 
-**What changed.** A design, no code: [docs/future/LEAD_ANALYTICS_PLAN.md](docs/future/LEAD_ANALYTICS_PLAN.md) (a lead card on switched-on student sites, central leads with consent and source, one **Leads** tab for the teacher), linked from `docs/FUTURE.md` section 18 and `docs/README.md`.
+**What changed.** An add-on, off by default: a lead card on the sites of projects the teacher switches it on for, and a **Leads** tab with every site's leads (`lambda/leads.py`, `lambda/leads_api.py`, `lambda/lead_widget.js`, the publish hook in `lambda/app.py`, `web/leads_admin.js`, `web/leads_student.js`; guide `docs/LEADS.md`, design `docs/future/LEAD_ANALYTICS_PLAN.md`). Every other feature, the kit and publishing for projects with the card off are unchanged; **no kit version change**.
 
-**New in AWS.** Nothing yet. Phase L1 will add `LeadsTable`, `LeadsFunction` and `LeadsApi` (plan section 14); its PR will carry the laptop steps.
+**New in AWS (only with `--enable leads`).** Parameter `LeadsEnabled` (default `false`) and condition `UseLeads`; `LeadsTable` (DynamoDB, on demand, TTL, point-in-time recovery, retained on delete); `LeadsApi` (HTTP API, throttle 20/40) and `LeadsFunction` (256 MB, 10 s; `GetItem` on the tokens table, `GetItem`/`PutItem`/`UpdateItem` on the leads table); on the portal function the variables `LEADS_TABLE` and `LEADS_URL` and one statement (`GetItem`, `UpdateItem`, `DeleteItem`, `Scan` on the leads table); output `LeadsApiUrl`. No change to the sites distribution, the tokens table or any other resource.
 
-**Laptop steps.** `git pull` only. No `plan` or `apply` is needed for this change.
+**Laptop steps.**
+
+1. `git pull` on `main` (after the lead analytics PR is merged).
+2. `node tests/run.mjs` (optional; CI already ran it).
+3. `node setup.mjs plan --enable leads --profile default > plan.txt` (redirect to a file; never pipe through `head`). Read it. Expect: the new table, API, function, role and permission, the portal function's environment and policy, a new output. **If it lists the removal of any live feature, stop** (stale local state, section 5).
+4. `node setup.mjs apply <plan id> --profile default` (this also republishes the portal pages, which now include the Leads tab).
+
+**Post-apply checklist.**
+
+- [ ] `node setup.mjs verify --user <name> --profile default` passes.
+- [ ] Teacher page: a **Leads** tab; **Edit the notice…** saves the institute's name.
+- [ ] A test project's drawer: **Lead card** switch; on says "N pages updated"; the live page source has one `class-platform-leads` block before `</body>`.
+- [ ] On the test site (a private window): the card opens half-way down or after 20 s; sending without the age box is refused; a real send shows "Thank you!" and appears in the Leads tab within seconds, with `utm_source` when the page was opened with `?utm_source=test`.
+- [ ] Status, tags, notes, **Export CSV** and **Delete a person…** work; the student page (Student view) shows **Leads from your site** with masked contacts.
+- [ ] Switch off: the block is gone from the live page and the card no longer opens.
+- [ ] Function logs (`LeadsFunction`, portal): `lead_form` and `leads_settings` lines, no names or phone numbers, no `AccessDenied`.

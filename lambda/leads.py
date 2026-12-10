@@ -1,0 +1,622 @@
+"""Lead analytics for student sites (guide docs/LEADS.md; design docs/future/LEAD_ANALYTICS_PLAN.md).
+
+An add-on, off for every project until the teacher switches it on in the project's drawer. When it is on, the platform adds one script line to
+the site's pages (`inject`, at publish and at once when the switch changes), the visitor's browser loads the lead card from the leads API
+(`leads_api.py`), and a submission is checked here (`accept`) and kept in the leads table. The teacher reads every site's leads in the Leads tab;
+the student sees their own site's numbers and, unless the teacher unmasks them for that project, masked contacts.
+
+Unlike the chat agents' lead counters (chatwoot_leads.py, hashed on purpose), a form lead keeps the name, phone and e-mail the visitor typed:
+that is what the visitor asked for. So it has its own table, its own retention (`leads.retentionDays`, the item expires by TTL), it is never
+logged (log lines carry the site, the lead id and an outcome code only), and the consent text the visitor saw is stored once per version.
+
+Leads table items (string key `pk`):
+  lead#<slug>#<created, 10 digits>#<8 hex>   one lead
+  dup#<slug>#<contact hash>                  folds a second form from the same person on the same site within a day into the first lead
+  consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
+  rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
+Tokens table: the project's `leads` field (switch and card texts) and `leadcfg#class` (the institute's name and the privacy link).
+"""
+import csv
+import hashlib
+import io
+import json
+import os
+import re
+import secrets
+
+import platform_settings
+import portal
+from portal import PortalError
+
+RETENTION_DAYS = platform_settings.value("leads.retentionDays")
+MAX_PER_SITE_DAY = platform_settings.value("leads.maxPerSiteDay")
+PER_IP_HOUR = platform_settings.value("leads.perIpPerHour")
+PER_CONTACT_DAY = platform_settings.value("leads.perContactPerDay")
+MIN_FILL_MS = platform_settings.value("leads.minFillMs")
+LIST_MAX = platform_settings.value("leads.listMax")
+CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
+DAY = 86400
+HOUR = 3600
+FIELD_MAX = {"name": 80, "email": 120, "note": 300, "page": 200, "ref": 100, "utm": 100, "click": 200, "vid": 32, "lang": 10}
+TEXT_MAX = {"heading": 80, "intro": 200, "business": 80, "interest": 40, "institute": 80, "privacy_url": 200, "notes": 1000, "tag": 30}
+MAX_INTERESTS = 8
+MAX_TAGS = 10
+MAX_BODY_BYTES = 8192
+MAX_HTML_BYTES = 5 * 1024 * 1024
+
+STATUSES = ("new", "contacted", "qualified", "won", "lost", "spam")
+TRIGGERS = ("scroll", "time", "exit", "button")
+UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
+CLICK_KEYS = ("fbclid", "gclid")
+CLASS_KEY = "leadcfg#class"
+ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
+DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "unmask": False}
+LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
+LINK_RE = re.compile(r"(https?:|www\.|<|>)", re.I)
+MARK_START = b"<!-- class-platform-leads -->"
+MARK_END = b"<!-- /class-platform-leads -->"
+_BLOCK_RE = re.compile(re.escape(MARK_START) + rb".*?" + re.escape(MARK_END), re.S)
+_OPT_OUT_RE = re.compile(rb"<meta[^>]*name=[\"']lead-widget[\"'][^>]*content=[\"']off[\"']|<meta[^>]*content=[\"']off[\"'][^>]*name=[\"']lead-widget[\"']", re.I)
+
+_store = None
+
+
+def available():
+    return bool(os.environ.get("LEADS_TABLE"))
+
+
+def store():
+    """The leads table (same small interface as the tokens table; tests put a MemoryStore here)."""
+    global _store
+    if _store is None:
+        if not available():
+            raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
+        _store = portal.DynamoStore(os.environ["LEADS_TABLE"])
+    return _store
+
+
+def log(what, **details):
+    portal.log(what, **details)
+
+
+# ---------------------------------------------------------------- settings
+def settings(item):
+    return {**DEFAULTS, **(item.get("leads") or {})}
+
+
+def view(item):
+    """The project's lead settings for the portal pages (no lead data)."""
+    return {"available": available(), **settings(item)}
+
+
+def _text(body, key, limit=None, required=False):
+    value = body.get(key)
+    if value is None:
+        if required:
+            raise PortalError(400, f"{key} is required.")
+        return None
+    if not isinstance(value, str):
+        raise PortalError(400, f"{key} must be text.")
+    value = " ".join(value.split())
+    if len(value) > (limit or TEXT_MAX[key]):
+        raise PortalError(400, f"{key} is too long (at most {limit or TEXT_MAX[key]} characters).")
+    return value
+
+
+def validate_settings(body):
+    changes = {}
+    if "enabled" in body:
+        changes["enabled"] = body["enabled"] is True
+    if "unmask" in body:
+        changes["unmask"] = body["unmask"] is True
+    for key in ("business", "heading", "intro"):
+        value = _text(body, key)
+        if value is not None:
+            if LINK_RE.search(value):
+                raise PortalError(400, f"{key} may not contain links or angle brackets.")
+            changes[key] = value
+    if "interests" in body:
+        raw = body["interests"]
+        if isinstance(raw, str):
+            raw = [part for part in raw.split(",")]
+        if not isinstance(raw, list) or len(raw) > MAX_INTERESTS:
+            raise PortalError(400, f"interests is a list of at most {MAX_INTERESTS} choices.")
+        out = []
+        for entry in raw:
+            if not isinstance(entry, str):
+                raise PortalError(400, "Each interest is text.")
+            entry = " ".join(entry.split())
+            if not entry:
+                continue
+            if len(entry) > TEXT_MAX["interest"] or LINK_RE.search(entry):
+                raise PortalError(400, f"An interest has at most {TEXT_MAX['interest']} characters and no links.")
+            if entry not in out:
+                out.append(entry)
+        changes["interests"] = out
+    if "trigger" in body:
+        if body["trigger"] not in TRIGGERS:
+            raise PortalError(400, f"trigger is one of {', '.join(TRIGGERS)}.")
+        changes["trigger"] = body["trigger"]
+    if "delay" in body:
+        low, high = platform_settings.minimum("leads.cardDelaySeconds"), platform_settings.maximum("leads.cardDelaySeconds")
+        if not isinstance(body["delay"], int) or isinstance(body["delay"], bool) or not low <= body["delay"] <= high:
+            raise PortalError(400, f"delay is a whole number of seconds from {low} to {high}.")
+        changes["delay"] = body["delay"]
+    return changes
+
+
+def set_settings(item, body, now, apply_site=None):
+    """Save the project's switch and card texts. When the switch changes, `apply_site(slug, tenant_id, on)` (app.py) adds or removes the script
+    line in the published pages at once, so the switch takes effect without a new publish. Returns (item, pages changed)."""
+    if not available():
+        raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
+    before = settings(item)
+    merged = {**before, **validate_settings(body)}
+    item = portal.db().update(item["pk"], {"leads": merged})
+    changed = 0
+    if apply_site and merged["enabled"] != before["enabled"]:
+        changed = apply_site(item["slug"], item.get("tenant_id"), merged["enabled"])
+    log("leads_settings", slug=item["slug"], enabled=merged["enabled"], pages=changed, at=now)
+    return item, changed
+
+
+def class_settings():
+    item = portal.db().get(CLASS_KEY) or {}
+    return {"institute": item.get("institute", ""), "privacy_url": item.get("privacy_url", ""), "marketing": bool(item.get("marketing"))}
+
+
+def set_class_settings(body, now):
+    current = class_settings()
+    institute = _text(body, "institute")
+    if institute is not None:
+        if LINK_RE.search(institute):
+            raise PortalError(400, "The institute's name may not contain links or angle brackets.")
+        current["institute"] = institute
+    url = _text(body, "privacy_url")
+    if url is not None:
+        if url and not re.fullmatch(r"https://[^\s<>\"']+", url):
+            raise PortalError(400, "The privacy link must start with https://")
+        current["privacy_url"] = url
+    if "marketing" in body:
+        current["marketing"] = body["marketing"] is True
+    if current["marketing"] and not current["institute"]:
+        raise PortalError(400, "Give the institute's name before offering its news and offers on the card.")
+    portal.db().put({"pk": CLASS_KEY, **current, "updated_at": now})
+    return current
+
+
+# ---------------------------------------------------------------- the notice a visitor sees
+def business_name(item):
+    s = settings(item)
+    if s["business"]:
+        return s["business"]
+    root = os.environ.get("ROOT_DOMAIN", "")
+    return f"{item['slug']}.{root}" if root else item["slug"]
+
+
+def notice(item, cls=None):
+    """The texts on the card, and their version (a hash): a submission must carry the version it was shown, so the stored text is the text seen."""
+    cls = cls if cls is not None else class_settings()
+    who = business_name(item)
+    if cls["institute"] and cls["institute"].lower() != who.lower():
+        who = f"{who} and {cls['institute']}"
+    consent = (f"By sending this form you agree that {who} may contact you about your enquiry. "
+               f"Your details are kept for up to {RETENTION_DAYS} days and you can ask for them to be deleted.")
+    marketing = f"Also send me news and offers from {cls['institute']}." if cls["marketing"] and cls["institute"] else ""
+    version = hashlib.sha256(json.dumps([consent, ADULT_TEXT, marketing, cls["privacy_url"]]).encode()).hexdigest()[:12]
+    return {"consent": consent, "adult": ADULT_TEXT, "marketing": marketing, "privacy_url": cls["privacy_url"], "version": version}
+
+
+# ---------------------------------------------------------------- the public side (called by leads_api.py)
+def site_item(slug):
+    """The project behind a site name, or None."""
+    if not isinstance(slug, str) or not SLUG_RE.match(slug):
+        return None
+    lock = portal.db().get(f"slug#{slug}")
+    tid = (lock or {}).get("token")
+    item = portal.db().get(f"tok#{tid}") if isinstance(tid, str) and re.fullmatch(r"[0-9a-f]{64}", tid) else None
+    return item if item and item.get("slug") == slug else None
+
+
+def allowed_origins(item):
+    root, dist = os.environ.get("ROOT_DOMAIN", ""), os.environ.get("DISTRIBUTION_DOMAIN", "")
+    out = set()
+    if root:
+        out.add(f"https://{item['slug']}.{root}".lower())
+    elif dist:
+        out.add(f"https://{dist}".lower())
+    if item.get("domain"):
+        out.add(f"https://{item['domain']}".lower())
+    return out
+
+
+def live(item, now):
+    return bool(item) and settings(item)["enabled"] and portal.status_of(item, now) == "active"
+
+
+def public_config(item, now):
+    if not live(item, now):
+        return {"enabled": False}
+    s = settings(item)
+    return {"enabled": True, "business": business_name(item), "heading": s["heading"], "intro": s["intro"], "interests": s["interests"],
+            "trigger": s["trigger"], "delay": s["delay"], **notice(item)}
+
+
+def normalise_phone(raw):
+    """Digits with a country code (+91 for a 10-digit Indian mobile number), or None when it cannot be a phone number."""
+    if not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    digits = re.sub(r"\D", "", raw)
+    if not digits:
+        return None
+    if raw.startswith("+"):
+        pass
+    elif len(digits) == 10 and digits[0] in "6789":
+        digits = "91" + digits
+    elif len(digits) == 11 and digits[0] == "0" and digits[1] in "6789":
+        digits = "91" + digits[1:]
+    elif not (len(digits) == 12 and digits.startswith("91")):
+        return None
+    if not 8 <= len(digits) <= 15:
+        return None
+    return "+" + digits
+
+
+def contact_hash(phone, email):
+    return hashlib.sha256(f"{phone or ''}|{email or ''}".encode()).hexdigest()[:16]
+
+
+def _clean(value, limit):
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())[:limit]
+
+
+def _day(now):
+    return str(now // DAY)
+
+
+def _rate(key, limit, ttl, now):
+    return store().counter_add(key, 1, limit=limit, ttl=ttl, now=now) is not None
+
+
+def accept(item, body, origin, ip, now):
+    """Check one submission and keep it. Returns (http status, reply, outcome). A bot is answered like a person (it learns nothing)."""
+    if not live(item, now):
+        return 404, {"error": "This site is not collecting enquiries."}, "off"
+    if (origin or "").lower() not in allowed_origins(item):
+        return 403, {"error": "This form can only be sent from its own site."}, "origin"
+    if not isinstance(body, dict):
+        return 400, {"error": "Send the form as JSON."}, "shape"
+    if body.get("website"):  # the hidden field: people never see it, simple bots fill it
+        return 200, {"ok": True}, "honeypot"
+    try:
+        filled_ms = int(body.get("ms"))
+    except (TypeError, ValueError):
+        filled_ms = 0
+    if filled_ms < MIN_FILL_MS:
+        return 200, {"ok": True}, "too_fast"
+
+    s, shown = settings(item), notice(item)
+    if body.get("version") != shown["version"]:
+        return 409, {"error": "This form changed while it was open. Reload the page and send it again."}, "version"
+    if body.get("adult") is not True:
+        return 400, {"error": "Please confirm that you are 18 or older, or a parent or guardian."}, "adult"
+    name = _clean(body.get("name"), FIELD_MAX["name"] + 1)
+    if not name or len(name) > FIELD_MAX["name"] or LINK_RE.search(name):
+        return 400, {"error": "Please give your name (no links)."}, "name"
+    phone_raw = body.get("phone") or ""
+    phone = normalise_phone(phone_raw) if phone_raw else None
+    if phone_raw and not phone:
+        return 400, {"error": "That phone number does not look right. Use 10 digits, or start with + and the country code."}, "phone"
+    email = _clean(body.get("email"), FIELD_MAX["email"] + 1).lower()
+    if email and (len(email) > FIELD_MAX["email"] or not EMAIL_RE.match(email)):
+        return 400, {"error": "That e-mail address does not look right."}, "email"
+    if not phone and not email:
+        return 400, {"error": "Please give a phone number or an e-mail address."}, "contact"
+    interest = _clean(body.get("interest"), TEXT_MAX["interest"])
+    if s["interests"] and interest not in s["interests"]:
+        return 400, {"error": "Please choose what you are interested in."}, "interest"
+    if not s["interests"]:
+        interest = ""
+    note = _clean(body.get("note"), FIELD_MAX["note"])
+    if LINK_RE.search(note):
+        return 400, {"error": "Please leave links out of your message."}, "note"
+
+    who = contact_hash(phone, email)
+    ip_key = hashlib.sha256(str(ip or "").encode()).hexdigest()[:16]
+    if not _rate(f"rl#ip#{ip_key}#{now // HOUR}", PER_IP_HOUR, now + 2 * HOUR, now):
+        return 429, {"error": "Too many forms from this connection. Try again in an hour."}, "rate_ip"
+    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
+        return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
+    if not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
+        return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
+
+    source = {
+        "page": _clean(body.get("page"), FIELD_MAX["page"]),
+        "ref": _clean(body.get("ref"), FIELD_MAX["ref"]),
+        "utm": {k: _clean(body.get(k), FIELD_MAX["utm"]) for k in UTM_KEYS if _clean(body.get(k), FIELD_MAX["utm"])},
+        "click": {k: _clean(body.get(k), FIELD_MAX["click"]) for k in CLICK_KEYS if _clean(body.get(k), FIELD_MAX["click"])},
+        "vid": re.sub(r"[^0-9a-f]", "", str(body.get("vid") or ""))[:FIELD_MAX["vid"]],
+        "lang": re.sub(r"[^A-Za-z-]", "", str(body.get("lang") or ""))[:FIELD_MAX["lang"]],
+    }
+    marketing = body.get("marketing") is True and bool(shown["marketing"])
+    store().put({"pk": f"consent#{shown['version']}", "consent": shown["consent"], "adult": shown["adult"], "marketing": shown["marketing"],
+                 "privacy_url": shown["privacy_url"], "first_used_at": now}, if_absent=True)
+
+    dup_key = f"dup#{item['slug']}#{who}"
+    dup = store().get(dup_key)
+    if dup and dup.get("ttl", 0) > now:
+        existing = store().get(dup["lead"])
+        if existing:
+            interests = list(existing.get("interests") or [])
+            if interest and interest not in interests:
+                interests.append(interest)
+            fields = {"updated_at": now, "visits": int(existing.get("visits", 1)) + 1, "interests": interests[:MAX_INTERESTS]}
+            if note:
+                fields["note"] = note
+            if marketing:
+                fields["consent"] = {**(existing.get("consent") or {}), "marketing": True, "marketing_at": now}
+            store().update(existing["pk"], fields)
+            log("lead_merged", slug=item["slug"], lead=lead_id(existing["pk"]))
+            return 200, {"ok": True}, "merged"
+
+    pk = f"lead#{item['slug']}#{now:010d}#{secrets.token_hex(4)}"
+    store().put({
+        "pk": pk, "kind": "lead", "slug": item["slug"], "created_at": now, "updated_at": now,
+        "name": name, "phone": phone or "", "email": email, "interest": interest, "interests": [interest] if interest else [], "note": note,
+        **source, "consent": {"version": shown["version"], "adult": True, "marketing": marketing, "at": now},
+        "status": "new", "tags": [], "notes": "", "visits": 1, "ttl": now + RETENTION_DAYS * DAY,
+    })
+    store().put({"pk": dup_key, "lead": pk, "ttl": now + DAY})
+    log("lead_new", slug=item["slug"], lead=lead_id(pk))
+    return 201, {"ok": True}, "new"
+
+
+# ---------------------------------------------------------------- publishing: the one script line
+def script_tag(slug):
+    url = os.environ.get("LEADS_URL", "").rstrip("/")
+    if not url or not SLUG_RE.match(slug or ""):
+        return b""
+    return f'<script src="{url}/v1/lead.js" data-site="{slug}" defer></script>'.encode()
+
+
+def inject(data, tag):
+    """Remove the platform's block from an HTML page and, with a tag, add it again before </body>. A page with
+    <meta name="lead-widget" content="off"> is left without it. Pure bytes in, bytes out."""
+    if len(data) > MAX_HTML_BYTES:
+        return data
+    data = _BLOCK_RE.sub(b"", data)
+    if not tag or _OPT_OUT_RE.search(data):
+        return data
+    block = MARK_START + tag + MARK_END
+    at = data.lower().rfind(b"</body>")
+    return data[:at] + block + data[at:] if at >= 0 else data + block
+
+
+def tag_for(item):
+    """The tag a publish adds for this project, or None when lead analytics is off for it."""
+    return script_tag(item["slug"]) if available() and settings(item)["enabled"] else None
+
+
+# ---------------------------------------------------------------- the teacher's side
+def lead_id(pk):
+    _, slug, created, rand = pk.split("#")
+    return f"{slug}~{created}~{rand}"
+
+
+def pk_for(lid):
+    m = LEAD_ID_RE.match(lid or "")
+    if not m:
+        raise PortalError(404, "Lead not found.")
+    return f"lead#{m.group(1)}#{m.group(2)}#{m.group(3)}"
+
+
+def _lead_view(item, masked=False):
+    keep = ("slug", "created_at", "updated_at", "name", "phone", "email", "interest", "interests", "note", "page", "ref", "utm", "click",
+            "status", "tags", "notes", "visits")
+    out = {k: item.get(k) for k in keep}
+    out["id"] = lead_id(item["pk"])
+    out["marketing"] = bool((item.get("consent") or {}).get("marketing"))
+    out["consent_version"] = (item.get("consent") or {}).get("version", "")
+    if masked:
+        out.update(name=mask_name(out["name"]), phone=mask_phone(out["phone"]), email=mask_email(out["email"]), note="", notes="", click={})
+    return out
+
+
+def mask_name(name):
+    name = name or ""
+    return (name[:2] + "***") if name else ""
+
+
+def mask_phone(phone):
+    phone = phone or ""
+    return (phone[:5] + "x" * max(0, len(phone) - 7) + phone[-2:]) if len(phone) > 7 else ("x" * len(phone))
+
+
+def mask_email(email):
+    if not email or "@" not in email:
+        return ""
+    user, _, domain = email.partition("@")
+    return f"{user[:1]}***@{domain}"
+
+
+def _all(slug=None):
+    prefix = f"lead#{slug}#" if slug else "lead#"
+    return [i for i in store().list_prefix(prefix) if i.get("kind") == "lead"]
+
+
+def _matches(lead, status, q):
+    if status and lead.get("status") != status:
+        return False
+    if q:
+        hay = " ".join(str(lead.get(k) or "") for k in ("name", "phone", "email", "interest", "note", "notes", "slug", "page")).lower()
+        hay += " " + " ".join(lead.get("tags") or []).lower() + " " + " ".join((lead.get("utm") or {}).values()).lower()
+        return q.lower() in hay
+    return True
+
+
+def teacher_list(query, now):
+    if not available():
+        return {"available": False, "leads": [], "sites": [], "class": None}
+    slug = query.get("slug") or None
+    if slug and not SLUG_RE.match(slug):
+        raise PortalError(400, "That site name is not valid.")
+    status = query.get("status") or None
+    if status and status not in STATUSES:
+        raise PortalError(400, f"status is one of {', '.join(STATUSES)}.")
+    q = _clean(query.get("q"), FIELD_MAX["name"])
+    leads = _all(slug)
+    sites = {}
+    for lead in leads:
+        row = sites.setdefault(lead["slug"], {"slug": lead["slug"], "total": 0, "new": 0, "won": 0, "last_at": 0, "week": 0})
+        row["total"] += 1
+        row["new"] += lead.get("status") == "new"
+        row["won"] += lead.get("status") == "won"
+        row["week"] += lead.get("created_at", 0) >= now - 7 * DAY
+        row["last_at"] = max(row["last_at"], lead.get("created_at", 0))
+    switched = {i["slug"]: i for i in portal.db().list_prefix("tok#") if settings(i)["enabled"]}
+    for s in switched:
+        sites.setdefault(s, {"slug": s, "total": 0, "new": 0, "won": 0, "last_at": 0, "week": 0})
+    for s, row in sites.items():
+        row["enabled"] = s in switched
+    shown = [lead for lead in leads if _matches(lead, status, q)]
+    shown.sort(key=lambda lead: -lead.get("created_at", 0))
+    sources = {}
+    for lead in leads:
+        key = (lead.get("utm") or {}).get("utm_source") or ("meta" if (lead.get("click") or {}).get("fbclid") else "google" if (lead.get("click") or {}).get("gclid") else lead.get("ref") or "direct")
+        sources[key] = sources.get(key, 0) + 1
+    return {"available": True, "leads": [_lead_view(lead) for lead in shown[:LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
+            "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
+            "class": class_settings(), "retention_days": RETENTION_DAYS}
+
+
+def update_lead(lid, body, now):
+    pk = pk_for(lid)
+    current = store().get(pk)
+    if not current or current.get("kind") != "lead":
+        raise PortalError(404, "Lead not found.")
+    fields = {"updated_at": now}
+    if "status" in body:
+        if body["status"] not in STATUSES:
+            raise PortalError(400, f"status is one of {', '.join(STATUSES)}.")
+        fields["status"] = body["status"]
+    if "notes" in body:
+        notes = body["notes"]
+        if not isinstance(notes, str) or len(notes) > TEXT_MAX["notes"]:
+            raise PortalError(400, f"notes is text of at most {TEXT_MAX['notes']} characters.")
+        fields["notes"] = notes
+    if "tags" in body:
+        tags = body["tags"]
+        if isinstance(tags, str):
+            tags = tags.split(",")
+        if not isinstance(tags, list) or len(tags) > MAX_TAGS:
+            raise PortalError(400, f"tags is a list of at most {MAX_TAGS}.")
+        clean = []
+        for tag in tags:
+            tag = _clean(tag, TEXT_MAX["tag"] + 1).lower()
+            if len(tag) > TEXT_MAX["tag"]:
+                raise PortalError(400, f"A tag has at most {TEXT_MAX['tag']} characters.")
+            if tag and tag not in clean:
+                clean.append(tag)
+        fields["tags"] = clean
+    item = store().update(pk, fields)
+    log("lead_updated", lead=lid, fields=sorted(k for k in fields if k != "updated_at"))
+    return _lead_view(item)
+
+
+def delete_lead(lid):
+    pk = pk_for(lid)
+    if not store().get(pk):
+        raise PortalError(404, "Lead not found.")
+    store().delete(pk)
+    log("lead_deleted", lead=lid)
+    return {"deleted": 1}
+
+
+def forget(body):
+    """Delete every lead of one person (by phone or e-mail) on every site: the answer to "delete my details"."""
+    phone = normalise_phone(body.get("phone") or "") if body.get("phone") else None
+    email = _clean(body.get("email"), FIELD_MAX["email"]).lower()
+    if not phone and not email:
+        raise PortalError(400, "Give the person's phone number or e-mail address.")
+    gone = 0
+    for lead in _all():
+        if (phone and lead.get("phone") == phone) or (email and lead.get("email") == email):
+            store().delete(lead["pk"])
+            gone += 1
+    for key in {f"dup#{lead_slug}#{contact_hash(phone, email)}" for lead_slug in {i["slug"] for i in portal.db().list_prefix("tok#")}}:
+        store().delete(key)
+    log("leads_forgotten", deleted=gone)
+    return {"deleted": gone}
+
+
+CSV_COLUMNS = ("created", "site", "name", "phone", "email", "interest", "status", "tags", "visits", "page", "ref", "utm_source", "utm_medium",
+               "utm_campaign", "marketing_ok", "notes")
+
+
+def _cell(value):
+    text = str(value or "")
+    return "'" + text if text[:1] in ("=", "+", "-", "@") and not re.fullmatch(r"\+\d+", text) else text  # a spreadsheet must not run a cell
+
+
+def export_csv(query, now):
+    import datetime
+    data = teacher_list(query, now)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(CSV_COLUMNS)
+    for lead in data["leads"]:
+        utm = lead.get("utm") or {}
+        when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        writer.writerow([_cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
+                                            " ".join(lead.get("tags") or []), lead.get("visits"), lead["page"], lead["ref"], utm.get("utm_source"),
+                                            utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"])])
+    log("leads_export", rows=len(data["leads"]), slug=query.get("slug") or "")
+    return {"csv": out.getvalue(), "rows": len(data["leads"])}
+
+
+def admin_route(method, path, body, query, now, apply_site=None):
+    """Teacher routes under /api/admin/leads. Returns (status, data) or None."""
+    if (method, path) == ("GET", "/api/admin/leads"):
+        return 200, teacher_list(query, now)
+    if (method, path) == ("GET", "/api/admin/leads/export"):
+        return 200, export_csv(query, now)
+    if (method, path) == ("GET", "/api/admin/leads/settings"):
+        return 200, {"available": available(), "class": class_settings()}
+    if (method, path) == ("POST", "/api/admin/leads/settings"):
+        return 200, {"available": available(), "class": set_class_settings(body, now)}
+    if (method, path) == ("POST", "/api/admin/leads/forget"):
+        return 200, forget(body)
+    one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
+    if one and one.group(1) not in ("export", "settings", "forget"):
+        if method == "POST":
+            return 200, {"lead": update_lead(one.group(1), body, now)}
+        if method == "DELETE":
+            return 200, delete_lead(one.group(1))
+    return None
+
+
+# ---------------------------------------------------------------- the student's side
+def student_view(item, now):
+    s = settings(item)
+    if not available() or not s["enabled"]:
+        return {"enabled": False}
+    leads = sorted(_all(item["slug"]), key=lambda lead: -lead.get("created_at", 0))
+    days = {}
+    for lead in leads:
+        day = max(0, (now - lead.get("created_at", 0)) // DAY)
+        if day < 14:
+            days[day] = days.get(day, 0) + 1
+    statuses = {st: sum(1 for lead in leads if lead.get("status") == st) for st in STATUSES}
+    sources = {}
+    for lead in leads:
+        key = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
+        sources[key] = sources.get(key, 0) + 1
+    return {"enabled": True, "unmasked": s["unmask"], "total": len(leads), "statuses": statuses, "sources": sources,
+            "last14": [days.get(d, 0) for d in range(13, -1, -1)],
+            "leads": [_lead_view(lead, masked=not s["unmask"]) for lead in leads[:50]]}

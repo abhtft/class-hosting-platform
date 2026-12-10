@@ -72,6 +72,7 @@ def handler(event, context):
         import portal
         portal.legacy_names = lambda: set(load_keys())
         portal.restore_site, portal.archive_site = restore_site, archive_site
+        portal.apply_leads = apply_leads
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         return portal.handle(event, site_url)
@@ -103,7 +104,8 @@ def portal_deploy(portal, event, publish_now):
             raise portal.PortalError(403, "Your token has expired, so you can't deploy. Request regeneration from your dashboard.")
         if not publish_now:
             return upload_url(item["slug"])
-        result = publish(item["slug"], tenant_id=item.get("tenant_id"))
+        import leads
+        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item))
         if result["statusCode"] == 200:
             portal.db().update(item["pk"], {"last_deploy_at": now})
         return result
@@ -142,7 +144,9 @@ def upload_url(name):
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None):
+def publish(name, tenant_id=None, leads_tag=None):
+    """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
+    the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed."""
     zip_key = f"uploads/{name}.zip"
     try:
         size = s3.head_object(Bucket=BUCKET, Key=zip_key)["ContentLength"]
@@ -164,7 +168,7 @@ def publish(name, tenant_id=None):
     prefix = f"sites/{name}/"
 
     with ThreadPoolExecutor(max_workers=16) as pool:
-        futures = [pool.submit(put_file, prefix + path, archive.read(info), path) for path, info in entries.items()]
+        futures = [pool.submit(put_file, prefix + path, page_bytes(path, archive.read(info), leads_tag), path) for path, info in entries.items()]
         for future in futures:
             future.result()
 
@@ -179,6 +183,32 @@ def publish(name, tenant_id=None):
     if warning:
         result["warning"] = warning
     return reply(200, **result)
+
+
+def page_bytes(path, data, leads_tag):
+    if not path.lower().endswith((".html", ".htm")):
+        return data
+    import leads
+    return leads.inject(data, leads_tag)
+
+
+def apply_leads(name, tenant_id, on):
+    """The teacher switched lead analytics on or off: add or remove the script line in the live pages at once (no new publish needed).
+    Returns how many pages changed. Never touches anything but sites/<name>/*.html."""
+    import leads
+    tag = leads.script_tag(name) if on else None
+    prefix, changed = f"sites/{name}/", 0
+    for key in list_keys(prefix):
+        if not key.lower().endswith((".html", ".htm")):
+            continue
+        data = s3.get_object(Bucket=BUCKET, Key=key)["Body"].read()
+        updated = leads.inject(data, tag)
+        if updated != data:
+            put_file(key, updated, key[len(prefix):])
+            changed += 1
+    if changed:
+        invalidate(name, tenant_id)
+    return changed
 
 
 def invalidate(name, tenant_id=None):

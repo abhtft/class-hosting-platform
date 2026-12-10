@@ -126,7 +126,8 @@
       "id": "playground",
       "title": "Playground (a ready GitHub repo for a project)",
       "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the teacher stores a GitHub App and switches it on per project."
-    }
+    },
+    {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."}
   ],
   "settings": [
     {
@@ -4588,6 +4589,21 @@
       "template": "Parameter:TracesEnabled"
     },
     {
+      "key": "features.leads",
+      "group": "features",
+      "title": "Lead analytics",
+      "help": "A small enquiry card on the sites of projects you switch it on for, and one Leads tab for every site's leads. Creates the leads table, a small public API and its function. Does not need student backends.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Parameter:LeadsEnabled"
+    },
+    {
       "key": "features.worker",
       "group": "features",
       "title": "Compute worker",
@@ -5015,7 +5031,14 @@
       "risk": "security",
       "env": "GITHUB_PARAM",
       "template": "Parameter:GitHubParameterName"
-    }
+    },
+    {"key": "leads.retentionDays", "group": "leads", "title": "How long a lead is kept", "help": "Days a lead (name, phone, e-mail and where it came from) is kept before it expires by itself. The card tells the visitor this number.", "unit": "days", "default": 180, "min": 30, "max": 730, "scope": "runtime", "risk": "careful", "code": ["leads.RETENTION_DAYS"]},
+    {"key": "leads.maxPerSiteDay", "group": "leads", "title": "Most new leads per site per day", "help": "A site takes at most this many enquiries in one day (UTC); more are refused with a polite message. Bounds the damage of a spam run.", "unit": "leads", "default": 200, "min": 10, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.MAX_PER_SITE_DAY"]},
+    {"key": "leads.perIpPerHour", "group": "leads", "title": "Most forms from one connection per hour", "help": "A visitor connection (IP address) may send at most this many forms in one clock hour, across all sites.", "unit": "forms", "default": 5, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["leads.PER_IP_HOUR"]},
+    {"key": "leads.perContactPerDay", "group": "leads", "title": "Most forms from one phone or e-mail per day", "help": "The same phone number or e-mail address may send at most this many forms in one day (UTC).", "unit": "forms", "default": 3, "min": 1, "max": 50, "scope": "runtime", "risk": "low", "code": ["leads.PER_CONTACT_DAY"]},
+    {"key": "leads.minFillMs", "group": "leads", "title": "Fastest believable form", "help": "A form sent less than this many milliseconds after the card opened is treated as a bot and dropped silently.", "unit": "milliseconds", "default": 3000, "min": 0, "max": 30000, "scope": "runtime", "risk": "low", "code": ["leads.MIN_FILL_MS"]},
+    {"key": "leads.listMax", "group": "leads", "title": "Most leads in one Leads tab page", "help": "The teacher's Leads tab and the CSV export show at most this many leads at once (newest first); filter by site or status to see older ones.", "unit": "leads", "default": 500, "min": 50, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.LIST_MAX"]},
+    {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]}
   ],
   "fixed": [
     {
@@ -5437,6 +5460,14 @@
     {
       "code": "github_app.CLOCK_SKEW_SECONDS",
       "reason": "The App's JWT is dated one minute back, as GitHub recommends for clock differences."
-    }
+    },
+    {"code": "leads.DAY", "reason": "One day in seconds (86400): the unit of retention and of the daily counters."},
+    {"code": "leads.HOUR", "reason": "One hour in seconds (3600): the window of the per-connection counter."},
+    {"code": "leads.FIELD_MAX", "reason": "Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes."},
+    {"code": "leads.TEXT_MAX", "reason": "Length caps of the texts the teacher types (heading 80, intro 200, notes 1000 ...): bound the item size."},
+    {"code": "leads.MAX_INTERESTS", "reason": "The most \"interested in\" choices on one card (8): a longer list is a worse form."},
+    {"code": "leads.MAX_TAGS", "reason": "The most tags on one lead (10): bounds item size."},
+    {"code": "leads.MAX_BODY_BYTES", "reason": "The largest form the public API reads (8 KB): a real form is under 2 KB."},
+    {"code": "leads.MAX_HTML_BYTES", "reason": "HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish."}
   ]
 }

@@ -121,6 +121,14 @@ Parameters:
       Traces: a step-by-step record of every answer (the question, which book passages were found, what the AI was asked and answered, the cost),
       stored per student in its own table and deleted automatically after 30, 60 or 90 days. The teacher sets how much text is stored (nothing by
       default). Needs BackendEnabled='true'. Off by default; with it off nothing changes. See docs/TRACE_SCHEMA.md.
+  LeadsEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Lead analytics: a small enquiry card on the sites of projects the teacher switches it on for, and one Leads tab with every site's leads.
+      Creates the leads table, a small public API and its function. Does not need student backends. Off by default, and off for every project
+      until the teacher switches it on; with it off nothing changes. See docs/LEADS.md.
   BedrockKbEnabled:
     Type: String
     Default: 'false'
@@ -299,6 +307,7 @@ Conditions:
   UseStorage: !And [!Condition UseBackend, !Equals [!Ref StorageEnabled, 'true']]
   UseKnowledge: !And [!Condition UseBackend, !Equals [!Ref KnowledgeEnabled, 'true']]
   UseTraces: !And [!Condition UseBackend, !Equals [!Ref TracesEnabled, 'true']]
+  UseLeads: !Equals [!Ref LeadsEnabled, 'true']
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
@@ -478,6 +487,28 @@ Resources:
   # Deploy tokens, site-name locks and login-failure counters (see lambda/portal.py).
   TokensTable:
     Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  # Lead analytics (leads.py): one lead per item (lead#<slug>#<time>#<id>), plus the consent texts, the day's duplicate markers and the rate
+  # counters. Leads expire by themselves (ttl, leads.retentionDays). It holds what visitors typed (name, phone, e-mail), so it is its own table:
+  # only the leads function (writes) and the portal (the teacher's tab) may touch it. On-demand: idle costs nothing.
+  LeadsTable:
+    Type: AWS::DynamoDB::Table
+    Condition: UseLeads
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -1161,6 +1192,46 @@ Resources:
           Type: HttpApi
           Properties:
             ApiId: !Ref StorageApi
+            Path: /{proxy+}
+            Method: ANY
+
+  # ---------- Lead analytics (docs/LEADS.md) ----------
+  # Open to the whole internet (visitors of student sites send the form here), so it has its own API with a low throttle and its own function:
+  # a flood of fake forms cannot slow the portal. It reads a project's switch from the tokens table and writes only to the leads table.
+  LeadsApi:
+    Type: AWS::Serverless::HttpApi
+    Condition: UseLeads
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 40
+        ThrottlingRateLimit: 20
+
+  LeadsFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseLeads
+    Properties:
+      CodeUri: lambda/
+      Handler: leads_api.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          LEADS_TABLE: !Ref LeadsTable
+      Policies:
+        - Statement:
+            - Effect: Allow # the project behind a site name (slug#, tok#) and the class notice settings (leadcfg#): reads only
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+            - Effect: Allow # leads, consent texts, duplicate markers and rate counters; it never scans or deletes
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt LeadsTable.Arn
+      Events:
+        Any:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref LeadsApi
             Path: /{proxy+}
             Method: ANY
 
@@ -2006,6 +2077,8 @@ Resources:
           WORKER_MAX_MINUTES: !If [UseWorker, !Ref WorkerMaxMinutes, '']
           AUTH_GOOGLE_PARAM: !Ref AuthGoogleParameterName
           GITHUB_PARAM: !Ref GitHubParameterName # the Playground's GitHub App (playground.py); read only when the teacher stored it
+          LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # lead analytics (leads.py): the teacher's Leads tab and the student's numbers
+          LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the script line a publish adds
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
@@ -2118,6 +2191,12 @@ Resources:
               - Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt KnowledgeWorkerFunction.Arn
+              - !Ref AWS::NoValue
+            - !If # lead analytics: the teacher's Leads tab (list, status, notes, delete, export) and the student's own numbers
+              - UseLeads
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
+                Resource: !GetAtt LeadsTable.Arn
               - !Ref AWS::NoValue
             - !If # traces: the teacher's list, one trace and delete (reads and deletes only; steps are written by the AI and knowledge functions)
               - UseTraces
@@ -2581,6 +2660,10 @@ Outputs:
     Condition: UseStorage
     Description: Class storage API (given to student functions as CLASS_STORAGE_URL)
     Value: !Sub 'https://${StorageApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  LeadsApiUrl:
+    Condition: UseLeads
+    Description: Lead analytics API (the lead card on student sites loads its script, its texts and sends the form here)
+    Value: !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   KnowledgeApiUrl:
     Condition: UseKnowledge
     Description: Class knowledge API (given to student functions as CLASS_KNOWLEDGE_URL)

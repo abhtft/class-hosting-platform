@@ -8,6 +8,7 @@ import { shown } from './limits.js';
 import { resourceRow } from './resource_requests.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
+import { createLeadsTab, leadsFeature } from './leads_admin.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -23,6 +24,7 @@ let overview = null; // storage across the class (null until loaded, {unavailabl
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
+const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
 let filterBy = 'all';
 let sortBy = 'recent';
@@ -126,7 +128,7 @@ function render() {
   $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'preview', 'requests', 'feedback', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['students', 'preview', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -143,6 +145,8 @@ function render() {
     rows = feedbackTab();
   } else if (tab === 'usage') {
     rows = usageTab();
+  } else if (tab === 'leads') {
+    rows = leadsTab.view();
   } else if (tab === 'library') {
     rows = libraryTab();
   } else if (tab === 'traces') {
@@ -978,6 +982,7 @@ function drawerContent(t) {
     if (t.traces?.available) features.push(tracesFeature(t, live, btn));
   }
   if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
+  if (t.leads?.available) features.push(leadsFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-leads').click(); } }));
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
@@ -1336,6 +1341,7 @@ $('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };
+$('tab-leads').onclick = async () => { tab = 'leads'; render(); await leadsTab.load(); };
 $('tab-storage').onclick = async () => { tab = 'storage'; render(); await loadOverview(); render(); };
 $('tab-library').onclick = async () => { tab = 'library'; render(); await loadLibrary(); render(); };
 $('tab-traces').onclick = async () => { tab = 'traces'; render(); await loadTraces(); render(); };

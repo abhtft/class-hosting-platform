@@ -262,6 +262,7 @@ legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
+apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
 
 
 def db():
@@ -380,6 +381,7 @@ def view(item, now, site_url):
         "traces": traces_view(item),
         "settings": student_settings_view(item, now),
         "playground": playground_view(item),
+        "leads": leads_view(item),
         **master_token_view(item),
     }
 
@@ -392,6 +394,11 @@ def master_token_view(item):
 def playground_view(item):
     import playground
     return playground.view(item)
+
+
+def leads_view(item):
+    import leads
+    return leads.view(item)
 
 
 def backend_view(item, now):
@@ -559,6 +566,9 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and withdraw:
             return reply(200, request=resource_requests.student_view(resource_requests.withdraw(item, withdraw.group(1), now)))
         return reply(404, error="Unknown route.")
+    if (method, path) == ("GET", "/api/student/leads"):  # the student's own site's leads: numbers, sources, masked contacts (leads.py)
+        import leads
+        return reply(200, **leads.student_view(student_token(event, now), now))
     if (method, path) == ("GET", "/api/student/me"):
         return reply(200, token=view(student_token(event, now), now, site_url))
     if path == "/api/student/backend" or path.startswith("/api/student/backend/"):
@@ -657,6 +667,19 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
+        if path == "/api/admin/leads" or path.startswith("/api/admin/leads/"):  # lead analytics: every site's leads (leads.py)
+            import leads
+            routed = leads.admin_route(method, path, body, event.get("queryStringParameters") or {}, now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            result = reply(routed[0], **routed[1])
+            result["headers"]["cache-control"] = "no-store"  # names and phone numbers
+            return result
+        leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
+        if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
+            import leads
+            item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads)
+            return reply(200, token=view(item, now, site_url), pages=pages)
         if (method, path) == ("GET", "/api/admin/playground"):  # the Playground: is the GitHub App set up, and which projects have a repo
             import playground
             return reply(200, **playground.admin_overview())
