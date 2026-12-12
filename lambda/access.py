@@ -592,7 +592,7 @@ def card_route(user, level, site_id, action, now, site_url, request_id=None):
 # ---------- the routes ----------
 def student_route(method, path, body, user, level, now, site_url, request_id=None):
     """Returns (status, data) or None. `user` and `level` come from a checked Google session."""
-    if path.startswith("/api/student/google/github") or re.fullmatch(r"/api/student/google/sites/[0-9a-f]{64}/playground", path):
+    if path.startswith("/api/student/google/github") or re.fullmatch(r"/api/student/google/sites/[0-9a-f]{64}/playground(/check)?", path):
         import playground  # the Playground: the student's GitHub account and a project's repo (playground.py)
         return playground.student_route(method, path, body, user, level, now, site_url)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)

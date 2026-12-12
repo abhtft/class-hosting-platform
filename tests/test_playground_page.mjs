@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
-const { playgroundPlan, projectPagePlan, githubReturnNotice } = await import('../web/playground.js');
+const { playgroundPlan, projectPagePlan, githubReturnNotice, openHelp } = await import('../web/playground.js');
 const { finishGitHub } = await import('../web/github_return.js');
 const { setupText } = await import('../web/playground_admin.js');
 
@@ -31,6 +31,13 @@ assert.deepEqual(playgroundPlan({ ...ready, people: { 'ann-gh': 'invited' } }, g
 const open = playgroundPlan({ ...ready, people: { 'ann-gh': 'in' } }, gh);
 assert.equal(open.kind, 'open');
 assert.equal(open.editors.codespaces, ready.editors.codespaces);
+assert.equal(open.login, 'ann-gh', 'the open row knows which GitHub account the repo opens for');
+const help = openHelp(open).join(' ');
+assert.match(help, /private.*signed in to GitHub as ann-gh/, 'says the repo opens only for the connected account');
+assert.match(help, /not a normal Claude chat/, 'says a plain Claude chat cannot open it');
+assert.match(help, /Claude GitHub App to org/, 'says who adds the Claude GitHub App and where');
+assert.match(help, /Check my access/);
+assert.doesNotMatch(openHelp({ ...open, editors: { codespaces: 'x' } }).join(' '), /Claude Code/, 'no Claude Code advice when the teacher hid that editor');
 for (const state of ['archived', 'released']) assert.equal(playgroundPlan({ ...ready, state }, gh).kind, 'note');
 
 // the project page (token session or "Open"): state and editor links, never the GitHub actions (they need the Google sign-in)

@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Playground: clearer help when a repo will not open, and a Check my access button (no AWS change).** The student card now says the repo is private, opens only for the connected GitHub account, and opens in Claude Code (claude.ai/code), not a normal Claude chat, once the Claude GitHub App is on the class org. **Check my access** follows a renamed repo, re-invites a student who lost access, and says plainly when the repo was deleted. **What you must do:** install the Claude GitHub App on the class org for All repositories if students use Claude Code; then the usual `plan`, review, `apply`.
+
 **Student kit phase 2: a stronger backbone for every student app (kit 2.20.0, no AWS change).** Plan: `docs/future/KIT_PHASE2_PLAN.md`; guide: `docs/KIT_PHASE2.md`.
 
 - **K1, toolchain:** the starter is on React 19.3, Vite 8 (Rolldown) and `@vitejs/plugin-react` 6; TypeScript stays 5.9 for one term. A kit-managed `frontend/.npmrc` installs the site's packages with install scripts off and exact versions; Dependabot waits 3 days before proposing a new version. `npm run check` warns when an app is still on React 18 (with the one command that moves it up) and names APIs React 19 removed (`ReactDOM.render`, `findDOMNode`, `propTypes`, string refs). Kit-managed code stays compatible with React 18, so an older app keeps building after a kit sync.

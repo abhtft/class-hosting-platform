@@ -224,3 +224,27 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] Leads (if enabled, section 8): card on a switched-on test site, a send appears in the Leads tab, CSV export, switch off removes it.
 - [ ] Playground (`docs/testing/PLAYGROUND_TESTING.md`): make a playground, merge a change on `main`, the Actions run shows a "Tests" step and a green deploy, the site shows the change.
 - [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 15. Fix: Playground "Open" gave 404 / "could not read Username" (code only, unreleased, 2026-12-12)
+
+**What was seen.** repo2's card showed the open buttons and "connected as abhtft", but a Claude chat trying `margdarshak-sites/repo2` got "could not read Username" and a 404.
+
+**Cause.** The Playground repo is **private** by design. A normal Claude chat (claude.ai, not claude.ai/code) has no GitHub sign-in, so GitHub answers 404 for any private repo. The card never said the repo is private, which account it opens for, or that only Claude Code (with the Claude GitHub App on the org) can open it. If the card shows the buttons, the platform had already given `abhtft` access (GitHub answered "has access").
+
+**What changed (no AWS change, no template change, no kit change).**
+- Student card (`web/playground.js`): under the open buttons it now says the repo is private and opens only for the connected GitHub account; to use Claude Code, not a normal chat; and if the repo is missing from Claude Code's list, the teacher adds the Claude GitHub App to the org. New **Check my access** button.
+- New route `POST /api/student/google/sites/{id}/playground/check` (`lambda/playground.py` `check_access`): finds the repo by its GitHub id (so a renamed repo is followed and its name fixed), checks the student is a collaborator and re-invites if not, and says plainly when the repo was deleted or moved. Logs `access_checked` with `result` (`ok`, `reinvited`, `repo_missing`).
+- Project page help text and `docs/testing/PLAYGROUND_TESTING.md` troubleshooting rows updated. Tests added; `node tests/run.mjs` passes.
+
+**One-time owner step (browser, no plan needed).** Make sure the Claude GitHub App is installed on the `margdarshak-sites` org for **All repositories**: https://github.com/apps/claude/installations/select_target, then pick the org. Without it, repo2 never shows in claude.ai/code.
+
+**Laptop steps.**
+1. `git checkout main && git pull`.
+2. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if you use section 14's lead analytics). The plan should show code updates only for the portal function and republished portal pages (`playground.js`); **no** new resource, permission or parameter. Stop if it removes anything.
+3. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] student.html, repo2 card: the new text ("The repo margdarshak-sites/repo2 is private...") and **Check my access** show.
+- [ ] Press **Check my access**: a green toast "Your access is fine..." (or a new invitation to accept).
+- [ ] Open https://github.com/margdarshak-sites/repo2 in a browser signed in to GitHub as `abhtft`: it opens (not 404).
+- [ ] **Open in Claude Code** -> claude.ai/code, signed in with GitHub as `abhtft`: `margdarshak-sites/repo2` is in the repo list; ask for a small change, merge the PR, the site updates.
