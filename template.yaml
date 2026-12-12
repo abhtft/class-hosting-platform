@@ -429,6 +429,13 @@ Resources:
           - Id: CleanUpDeleteMarkers
             Status: Enabled
             ExpiredObjectDeleteMarker: true
+          # feedback screenshots (lambda/feedback.py): the feedback item itself expires after 180 days, so its picture does too
+          - Id: ExpireFeedbackImages
+            Prefix: feedback/
+            Status: Enabled
+            ExpirationInDays: 180
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
 
   SitesBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -2153,6 +2160,9 @@ Resources:
             - Effect: Allow # the teacher's "clear this student's files" only deletes; it never reads or writes a student's stored files
               Action: s3:DeleteObject
               Resource: !Sub '${SitesBucket.Arn}/userdata/*'
+            - Effect: Allow # feedback screenshots: upload forms, checking an upload arrived, the teacher's view links, and removal with old feedback (lambda/feedback.py)
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+              Resource: !Sub '${SitesBucket.Arn}/feedback/*'
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SitesBucket.Arn

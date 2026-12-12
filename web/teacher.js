@@ -241,6 +241,28 @@ async function markFeedbackDone(id) {
   }
 }
 
+const TYPE_LABEL = { bug: 'Bug', idea: 'Idea', ux: 'UX', other: 'Other' };
+
+/** One portal feedback item: type, summary, area and sender, then details, screen details and the screenshot (structured form, lambda/feedback.py). */
+function feedbackRow(item) {
+  const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
+  const meta = [item.kind === 'student' ? item.slug : null, `${item.page} page`, item.area || null, date(item.created_at)].filter(Boolean).join(' · ');
+  const ctx = item.context ? [item.context.project && `Project: ${item.context.project}`, item.context.screen && `Screen: ${item.context.screen}`,
+    item.context.viewport && item.context.viewport.replace('x', '×')].filter(Boolean).join(' · ') : '';
+  return h('div', { class: 'feedback-item' },
+    h('div', { class: 'student-main' },
+      h('div', {}, h('span', { class: `fb-type fb-${item.type || 'other'}` }, TYPE_LABEL[item.type] || 'Other'), ' ',
+        h('span', { class: 'title' }, item.summary || item.message), ' ',
+        item.done ? h('span', { class: 'pill offline' }, 'Done') : h('span', { class: 'pill warn' }, 'Open')),
+      h('div', { class: 'small muted' }, `${who} · ${meta}`),
+      item.details ? h('p', { class: 'feedback-msg' }, item.details) : null,
+      ctx ? h('div', { class: 'small muted' }, ctx) : null,
+      item.image_url ? h('a', { class: 'fb-shot', href: item.image_url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the screenshot (link works for 15 minutes)' },
+        h('img', { src: item.image_url, alt: `Screenshot for: ${item.summary || 'feedback'}`, loading: 'lazy' }))
+        : item.has_image ? h('div', { class: 'small muted' }, 'Screenshot attached (reload to view).') : null),
+    item.done ? h('span') : h('button', { class: 'small primary', onclick: () => markFeedbackDone(item.id) }, 'Mark done'));
+}
+
 function feedbackTab() {
   if (!feedbackData) return [h('div', { class: 'empty' }, 'Loading feedback…')];
   const portalItems = feedbackData.portal || [];
@@ -254,16 +276,7 @@ function feedbackTab() {
   if (!portalItems.length) {
     out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
   } else {
-    for (const item of portalItems) {
-      const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
-      const meta = `${item.kind === 'student' ? `${item.slug} · ` : ''}${item.page} page · ${date(item.created_at)}`;
-      out.push(h('div', { class: 'feedback-item' },
-        h('div', { class: 'student-main' },
-          h('div', {}, h('span', { class: 'title' }, who), ' ', item.done ? h('span', { class: 'pill offline' }, 'Done') : h('span', { class: 'pill warn' }, 'Open')),
-          h('div', { class: 'small muted' }, meta),
-          h('p', { class: 'feedback-msg' }, item.message)),
-        item.done ? h('span') : h('button', { class: 'small primary', onclick: () => markFeedbackDone(item.id) }, 'Mark done')));
-    }
+    for (const item of portalItems) out.push(feedbackRow(item));
   }
   out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
   out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));
@@ -1334,7 +1347,11 @@ $('login-form').addEventListener('submit', async (e) => {
 $('logout').onclick = () => { session('teacher', null); tokens = requests = limitRequests = resourceRequests = []; extrasData = null; overview = null; feedbackData = null; library = null; peopleBy = {}; libraryBooks = {}; traceList = null; traceOpen = null; closeDrawer(); $('created').classList.add('hidden'); show(false); };
 $('refresh').onclick = load;
 $('new-token').onclick = newToken;
-if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({ page: 'teacher' }));
+if ($('teacher-feedback')) $('teacher-feedback').replaceChildren(feedbackButton({
+  page: 'teacher',
+  project: () => tokens.find((t) => t.id === openId)?.slug || '', // the project whose panel is open, if any
+  onInbox: () => $('tab-feedback').click(),
+}));
 $('search').addEventListener('input', (e) => { query = e.target.value; render(); });
 $('filter').replaceChildren(...FILTERS.map(([v, l]) => h('option', { value: v }, l)));
 $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l)));

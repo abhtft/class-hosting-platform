@@ -175,40 +175,5 @@ export function ask({ title, text, fields = [], confirm = 'OK', danger = false }
   });
 }
 
-/** Feedback button for portal pages (student, teacher, help). Sends only the page name and message. */
-export function feedbackButton({ page, label = 'Feedback', cls = '' } = {}) {
-  return h('button', {
-    type: 'button',
-    class: cls,
-    onclick: async () => {
-      const r = await ask({
-        title: 'Send feedback',
-        text: 'Tell the people who run this platform what worked or what got in your way.',
-        fields: [{
-          name: 'message',
-          label: 'Message (up to 1000 characters)',
-          type: 'textarea',
-          rows: 4,
-          maxlength: 1000,
-          required: true,
-          placeholder: 'What happened or what would help?',
-        }],
-        confirm: 'Send',
-      });
-      if (!r) return;
-      const message = String(r.message || '').trim();
-      if (!message) { toast('Write a short message first.'); return; }
-      try {
-        if (session('student')) {
-          await api('/api/student/feedback', { method: 'POST', role: 'student', body: { page, message } });
-        } else {
-          const role = session('teacher') ? 'teacher' : session('user') ? 'user' : undefined;
-          await api('/api/feedback', { method: 'POST', role, body: { page, message } });
-        }
-        toast('Feedback sent. Thank you!');
-      } catch (e) {
-        toast(e.message);
-      }
-    },
-  }, label);
-}
+/** Feedback button for portal pages (student, teacher, help): the structured Send feedback form lives in feedback.js. */
+export { feedbackButton } from './feedback.js';

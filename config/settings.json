@@ -5489,6 +5489,38 @@
       "reason": "Abuse brake for non-teacher portal feedback submissions per IP per hour (20)."
     },
     {
+      "code": "feedback.MAX_SUMMARY_CHARS",
+      "reason": "Feedback form summary cap (140 characters): one short line, as in the form's placeholder."
+    },
+    {
+      "code": "feedback.MAX_DETAILS_CHARS",
+      "reason": "Feedback form details cap (2,000 characters) so 50 entries still fit well inside one DynamoDB token item."
+    },
+    {
+      "code": "feedback.MAX_AREA_CHARS",
+      "reason": "Feedback form area name cap (40 characters): a screen name such as Overview."
+    },
+    {
+      "code": "feedback.MAX_CONTEXT_CHARS",
+      "reason": "Cap on each screen detail (project, screen) sent with feedback (80 characters)."
+    },
+    {
+      "code": "feedback.MAX_IMAGE_BYTES",
+      "reason": "Feedback screenshot size cap (5 MB), shown in the form and enforced by the S3 upload form."
+    },
+    {
+      "code": "feedback.UPLOAD_SECONDS",
+      "reason": "How long a feedback screenshot upload form stays valid (5 minutes)."
+    },
+    {
+      "code": "feedback.VIEW_SECONDS",
+      "reason": "How long the teacher's link to a feedback screenshot stays valid (15 minutes)."
+    },
+    {
+      "code": "feedback.IMAGE_UPLOADS_PER_HOUR",
+      "reason": "Abuse brake: feedback screenshot upload forms per sender per hour (20), the same as text feedback."
+    },
+    {
       "code": "logo_ideas.PER_DAY",
       "reason": "The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets."
     },
