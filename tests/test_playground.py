@@ -200,6 +200,9 @@ class FakeGitHub:
             return self.answer(201, {"token": "ghs_installation", "expires_at": "2027-01-15T08:00:00Z"})
         assert auth == "Bearer ghs_installation", f"an App call without the installation token: {method} {path}"
         parts = path.strip("/").split("/")
+        if method == "GET" and parts[0] == "repositories" and len(parts) == 2:
+            found = [r for r in self.repos.values() if str(r["id"]) == parts[1]]
+            return self.answer(200, found[0]) if found else self.answer(404, {"message": "Not Found"})
         if method == "POST" and path == f"/orgs/{ORG}/repos":
             full = f"{ORG}/{data['name']}"
             if full in self.repos:
@@ -387,6 +390,33 @@ status, data = call("POST", f"/api/student/google/sites/{site_id}/playground", {
 assert data["playground"]["state"] == "ready" and len([c for c in gh.calls if c == ("POST", f"/orgs/{ORG}/repos")]) == created, "pressing again changes nothing"
 gh.accept(f"{ORG}/robot-club-2", "ann-gh")
 assert call("GET", f"/api/student/google/sites/{site_id}/playground", session=ann)[1]["playground"]["people"] == {"ann-gh": "in"}
+
+# "Check my access": ok when on the repo; a lost access is re-invited; a renamed repo is followed by id; a deleted one says what to do
+check = f"/api/student/google/sites/{site_id}/playground/check"
+status, data = call("POST", check, {}, ann)
+assert status == 200 and data["playground"]["access"] == "ok" and "signed in to GitHub as ann-gh" in data["playground"]["message"], data
+assert "normal Claude chat" in data["playground"]["message"]
+assert call("GET", check, session=ann)[0] in (404, 405), "check is POST only"
+gh.collaborators[f"{ORG}/robot-club-2"].discard("ann-gh")
+status, data = call("POST", check, {}, ann)
+assert data["playground"]["access"] == "reinvited" and data["playground"]["people"]["ann-gh"] == "invited", data
+assert "new invitation" in data["playground"]["message"]
+gh.accept(f"{ORG}/robot-club-2", "ann-gh")
+moved = gh.repos.pop(f"{ORG}/robot-club-2")
+moved.update(full_name=f"{ORG}/robot-club-new", html_url=f"https://github.com/{ORG}/robot-club-new")
+gh.repos[f"{ORG}/robot-club-new"] = moved
+gh.collaborators[f"{ORG}/robot-club-new"] = set(gh.collaborators[f"{ORG}/robot-club-2"])
+status, data = call("POST", check, {}, ann)
+assert data["playground"]["repo"] == f"{ORG}/robot-club-new" and data["playground"]["access"] == "ok", data
+assert data["playground"]["editors"]["codespaces"].endswith("/robot-club-new"), "the editor links follow the new name"
+gone = gh.repos.pop(f"{ORG}/robot-club-new")
+status, data = call("POST", check, {}, ann)
+assert data["playground"]["access"] == "repo_missing" and "ask your teacher" in data["playground"]["message"], data
+gh.repos[f"{ORG}/robot-club-2"] = {**gone, "full_name": f"{ORG}/robot-club-2", "html_url": f"https://github.com/{ORG}/robot-club-2"}
+gh.collaborators[f"{ORG}/robot-club-2"] = set(gh.collaborators[f"{ORG}/robot-club-new"])
+assert call("POST", check, {}, ann)[1]["playground"]["repo"] == f"{ORG}/robot-club-2", "renamed back: followed again"
+assert call("POST", check, {}, bob)[0] == 404, "not on the project"
+print("  ok  check my access: ok, re-invite, a renamed repo followed by id, a deleted repo explained")
 # a second person on the project connects later and is added with the next press
 status, _ = call("POST", f"/api/admin/tokens/{site_id}/people", {"emails": ["bob" + AT + "school.edu"]}, admin)
 assert status == 200

@@ -175,6 +175,8 @@ These are covered by automated tests; test them live only if you plan to use the
 | The run fails at "Sign in to the class platform with GitHub" | The platform refused the repo; the red line says why | `deploy_refused` in the logs: `token` (audience or time; check the portal address), `not_bound`, `branch`, `switched_off` |
 | The run fails at "Platform check" or "Deploy" | The student's code, not the Playground | Read the red message, as with any kit deploy |
 | A Claude Code session cannot see the repo | The Claude GitHub App is not on **All repositories** | Step 2.4 |
+| A normal Claude chat (claude.ai, not claude.ai/code) says "could not read Username" or 404 for `<org>/<repo>` | The repo is private and a plain chat has no GitHub sign-in, so this is expected | Use **Open in Claude Code** (claude.ai/code), signed in to GitHub as the connected account, with the Claude GitHub App on the org (step 2.4) |
+| github.com or github.dev says Not Found for the repo | The browser is signed in to GitHub as another account, the invitation is not accepted, or the repo was renamed or deleted | Press **Check my access** on the card: it follows a renamed repo, re-invites a lost account, and says when the repo is gone (logs `access_checked` with `result`) |
 
 Where the logs are: the portal function's CloudWatch logs. Every Playground line starts `{"playground": `. The full list is in [../PLAYGROUND.md](../PLAYGROUND.md), "Debugging". Also look for `AccessDenied`.
 

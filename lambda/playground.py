@@ -490,6 +490,52 @@ def refresh_person(site, user, now):
     return view(site)
 
 
+def check_access(site, user, now):
+    """The card's "Check my access" button: is the repo still there, under the same name, and can this student's GitHub account reach it?
+    Fixes what it can (a renamed repo, a lost invitation) and otherwise says plainly what to do. Returns the view plus `access`."""
+    p = state_of(site)
+    login = user.get("github_login")
+    if p.get("state") != "ready" or not p.get("repo_id"):
+        raise PortalError(409, "This project has no playground repo yet. Press Make my playground first.")
+    if not login:
+        raise PortalError(409, "Connect your GitHub account first.")
+    org = github_app.org()
+    try:
+        # by id, so a repo renamed or moved on GitHub is still found (its name here is then corrected)
+        repo = github_app.app("GET", f"/repositories/{p['repo_id']}", accept=(200,), now=now)
+    except GitHubError as e:
+        if e.status != 404:
+            return {**view(site), "access": "unknown", "message": "GitHub did not answer. Try again in a minute."}
+        msg = (f"GitHub has no repo {p.get('full_name')} any more: it was deleted, or moved out of {org}. "
+               "Nothing to fix on your side: ask your teacher to restore it on GitHub, or to delete this playground so a new one can be made.")
+        site = _save(site, error=msg[:300], updated_at=now)
+        log("access_checked", site_id=site["id"], github_login=login, result="repo_missing")
+        return {**view(site), "access": "repo_missing", "message": msg}
+    if repo.get("full_name") and repo["full_name"] != p.get("full_name"):
+        log("repo_renamed", site_id=site["id"], old=p.get("full_name"), new=repo["full_name"])
+        site = _save(site, full_name=repo["full_name"], html_url=repo.get("html_url") or p.get("html_url"), updated_at=now)
+        p = state_of(site)
+    full = p["full_name"]
+    try:
+        if _is_collaborator(full, login, now):
+            site = _save(site, people={**(p.get("people") or {}), login: "in"}, error="", updated_at=now)
+            result, msg = "ok", (f"Your access is fine: GitHub says {login} can open {full}. The repo is private, so it opens only when you are "
+                                 f"signed in to GitHub as {login}; if a page says Not Found, sign out of GitHub in that browser and sign in as "
+                                 f"{login}. A normal Claude chat cannot open a private repo: use Claude Code (claude.ai/code), signed in with GitHub "
+                                 f"as {login}.")
+        else:
+            state = "invited" if _put_collaborator(full, login, now) == 201 else "in"
+            site = _save(site, people={**(p.get("people") or {}), login: state}, error="", updated_at=now)
+            result = "reinvited" if state == "invited" else "ok"
+            msg = (f"{login} had no access to {full}, so GitHub sent a new invitation. Accept it, then open the repo again."
+                   if state == "invited" else f"{login} now has access to {full}.")
+    except GitHubError as e:
+        log("access_check_failed", level="warning", site_id=site["id"], status=e.status)
+        return {**view(site), "access": "unknown", "message": "GitHub did not let the platform check or fix your access. Ask your teacher."}
+    log("access_checked", site_id=site["id"], github_login=login, result=result)
+    return {**view(site), "access": result, "message": msg}
+
+
 def _remove_login(site, login):
     p = state_of(site)
     full = p.get("full_name")
@@ -628,12 +674,14 @@ def student_route(method, path, body, user, level, now, site_url):
         return 200, finish_sign_in(user, body, now)
     if path == "/api/student/google/github/disconnect" and method == "POST":
         return 200, disconnect(user, now)
-    found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/playground", path)
-    if found and method in ("GET", "POST"):
+    found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/playground(/check)?", path)
+    if found and (method in ("GET", "POST") if not found.group(2) else method == "POST"):
         import access
         site = db().get("tok#" + found.group(1))
         if not site or not access.is_member(site, user["sub"]):
             raise PortalError(404, "No such project.")
+        if found.group(2):
+            return 200, {"playground": check_access(site, user, now), "github": account_view(user)}
         if method == "GET":
             return 200, {"playground": refresh_person(site, user, now), "github": account_view(user)}
         return 200, {"playground": create(site, user, site_url, now), "github": account_view(user)}

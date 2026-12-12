@@ -21,7 +21,19 @@ export function playgroundPlan(p, github) {
   const me = (p.people || {})[github.login];
   if (!me) return { kind: 'join', error: p.error || '' };
   if (me === 'invited') return { kind: 'accept', url: p.invitation_url || p.url };
-  return { kind: 'open', repo: p.repo, url: p.url, editors: p.editors || {} };
+  return { kind: 'open', repo: p.repo, url: p.url, editors: p.editors || {}, login: github.login };
+}
+
+/** The help under the editor buttons: the repo is private, so it opens only for the connected GitHub account, and only in Claude Code
+ * (not a normal Claude chat, which cannot reach a private repo). Pure, so the wording is tested. */
+export function openHelp(plan) {
+  const org = String(plan.repo || '').split('/')[0];
+  const lines = [`The repo ${plan.repo} is private: it opens only when you are signed in to GitHub as ${plan.login}.`];
+  if (plan.editors && plan.editors.claude) {
+    lines.push(`Use Claude Code (claude.ai/code), not a normal Claude chat, and pick ${plan.repo} there. If it is not in Claude Code's list, ask your teacher to add the Claude GitHub App to ${org} (All repositories).`);
+  }
+  lines.push('Merge your change into main and the site updates by itself. If GitHub says Not Found, press Check my access.');
+  return lines;
 }
 
 function button(label, work, cls = 'small') {
@@ -72,7 +84,12 @@ export function playgroundRow(site, github, reload) {
   } else {
     body = [h('div', { class: 'btns' }, ...EDITORS.filter(([k]) => plan.editors[k]).map(([k, label], i) => link(plan.editors[k], label, i === 0 ? 'btn small primary' : 'btn small')),
       link(plan.url, 'Repository')),
-    h('div', { class: 'small muted' }, `${plan.editors.claude ? `In Claude Code, choose ${plan.repo}. ` : ''}Merge your change into main and the site updates by itself.`)];
+    ...openHelp(plan).map((line) => h('div', { class: 'small muted' }, line)),
+    h('div', { class: 'btns' }, button('Check my access', async () => {
+      const d = await go(`${base}/check`, { method: 'POST', body: {} });
+      toast(d.playground.message || 'Checked.');
+      await reload();
+    }))];
   }
   return h('div', { class: 'stack', style: 'gap:6px;border-top:1px solid var(--line,#ddd);padding-top:8px' }, head, body, accountLine(github, reload));
 }
@@ -125,7 +142,7 @@ export function renderPlaygroundCard(box, token, { fromProjects = false } = {}) 
     body = [h('div', { class: 'small' }, 'Repo ', h('strong', {}, plan.repo), '. Every change merged into main publishes this site.'),
       h('div', { class: 'btns' }, ...EDITORS.filter(([k]) => plan.editors[k]).map(([k, label], i) => link(plan.editors[k], label, i === 0 ? 'btn small primary' : 'btn small')),
         link(plan.url, 'Repository'), plan.url ? link(`${plan.url}/actions`, 'Deploy runs') : null),
-      h('div', { class: 'small muted' }, `If GitHub says the page is not found, you have not accepted the invitation yet, or you have not connected GitHub. ${plan.where}`)];
+      h('div', { class: 'small muted' }, `The repo is private. If GitHub says the page is not found: you have not accepted the invitation yet, you are signed in to GitHub as another account, or you have not connected GitHub. A normal Claude chat cannot open it; use Claude Code (claude.ai/code). To check and fix your access, press Check my access on the project’s card. ${plan.where}`)];
   }
   fill(box, head, body);
 }
