@@ -248,3 +248,7 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] Press **Check my access**: a green toast "Your access is fine..." (or a new invitation to accept).
 - [ ] Open https://github.com/margdarshak-sites/repo2 in a browser signed in to GitHub as `abhtft`: it opens (not 404).
 - [ ] **Open in Claude Code** -> claude.ai/code, signed in with GitHub as `abhtft`: `margdarshak-sites/repo2` is in the repo list; ask for a small change, merge the PR, the site updates.
+
+## 16. Docs only: token way vs Playground way explained (2026-12-12)
+
+`docs/future/PLAYGROUND_PLAN.md` gains section 0 with a side-by-side table and two diagrams (token paste vs the tokenless Playground), and notes the owner's decision: Playground **parked** (built, switched off, on per project only when useful), token paste is the main way. Decision log row added in `docs/learning/LEARNING.md` section 7. **No AWS change, no plan or apply needed.**
