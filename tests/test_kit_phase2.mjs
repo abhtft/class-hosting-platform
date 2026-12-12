@@ -2,7 +2,7 @@
 // K1: React 19 and Vite 8 in the starter; safer installs (frontend/.npmrc); npm run check warns on an app still on React 18 and on APIs React 19 removed.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -109,6 +109,44 @@ try {
   assert.ok(!/useActionState|\buse\(/.test(pageFiles), 'kit-managed code stays React 18 compatible');
   assert.match(readFileSync(join(fresh, 'AGENTS.md'), 'utf8'), /## Data shapes and loading data/);
   say('useApi, useSend, useForm and the schema helpers are exported from ./platform and documented in the AI rules');
+
+  // K6: npm test
+  const kit6 = join(work, 'k6');
+  buildKit(kit6);
+  const test = (cwd, ...a) => spawnSync(process.execPath, [join('tools', 'test.mjs'), ...a], { cwd, encoding: 'utf8' });
+  assert.equal(json(kit6, 'package.json').scripts.test, 'node tools/test.mjs');
+  assert.ok(json(kit6, 'platform.json').managedScripts.includes('test'));
+  assert.ok(json(kit6, 'frontend/package.json').devDependencies.vitest, 'Vitest is in the starter');
+  let r = test(kit6);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /✔ Backend \(Python\): passed/);
+  assert.match(r.stdout, /Frontend: skipped \(the frontend's packages are not installed/, 'no node_modules: a plain hint, not a crash');
+  assert.ok(!existsSync(join(kit6, 'backend', '.class-storage')) && !existsSync(join(kit6, '.class-storage')), 'the tests leave no data behind');
+  writeFileSync(join(kit6, 'backend', 'tests', 'test_app.py'), readFileSync(join(kit6, 'backend', 'tests', 'test_app.py'), 'utf8').replace('(200, {"ok": True})', '(200, {"ok": False})'));
+  r = test(kit6, '--backend');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /✖ Backend \(Python\): failed[\s\S]*Backend \(Python\) failed\. Read the first failure/);
+  say('npm test runs the Python backend examples, exits 1 with a plain sentence when one fails, and explains a missing frontend install');
+
+  const node6 = join(work, 'k6-node');
+  cpSync(kit6, node6, { recursive: true });
+  for (const f of readdirSync(join(node6, 'backend'))) if (f.endsWith('.py')) rmSync(join(node6, 'backend', f));
+  rmSync(join(node6, 'backend', 'tests', 'test_app.py'));
+  cpSync(join(node6, 'variants', 'node-backend'), join(node6, 'backend'), { recursive: true });
+  r = test(node6, '--backend');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /✔ Backend \(Node\): passed/);
+  const pkg6 = json(node6, 'frontend/package.json');
+  delete pkg6.devDependencies.vitest;
+  writeFileSync(join(node6, 'frontend', 'package.json'), JSON.stringify(pkg6));
+  assert.match(test(node6, '--frontend').stdout, /Vitest is not in this app yet\. Add it once with: {2}npm --prefix frontend install -D vitest/);
+  say('the Node backend examples pass with node --test; an older app without Vitest gets the one command that adds it');
+
+  const deploySrc = readFileSync(join(kit6, 'portal-deploy.mjs'), 'utf8');
+  assert.match(deploySrc, /\^\(tests\|\\\.class-storage\(-test\)\?\)\\\//, 'backend tests are never uploaded');
+  assert.match(readFileSync(join(kit6, '.github', 'workflows', 'deploy.yml'), 'utf8'), /continue-on-error: true\n\s+run: node tools\/test\.mjs/);
+  assert.match(readFileSync(join(kit6, 'AGENTS.md'), 'utf8'), /add a test like the examples/);
+  say('backend tests stay out of the upload; the GitHub Action shows test failures without stopping the deploy (warn first); the AI rules ask for a test per route or form');
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

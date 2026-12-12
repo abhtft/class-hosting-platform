@@ -40,3 +40,11 @@
 - New `class_log.py|.mjs`: one JSON line per message (`time`, `level`, `msg`, fields), fields named like a secret shown as `[hidden]`, values cut to 300 characters, `debug` only with `LOG_LEVEL=debug`; `error` inside `except` adds the error type and the file and line. Requests slower than 3 s log a warning.
 - The starter's `/health`, `/hello`, `/echo`, `/ask` and `/notes` use the table (Python and Node); `/private` stays an `if` route because the sign-in add-on inserts it into older apps in that shape. AGENTS.md "Backend routes" replaces the two "Backend pattern" sections.
 - Tests: `tests/test_class_app.mjs` runs 17 requests through both languages and checks identical bodies, the log lines and the start-up schema check.
+
+## K6. Tests a student can run
+
+- `npm test` (`tools/test.mjs`, managed script): the backend with Python `unittest` (`backend/tests/test_*.py`) or `node --test` (`backend/tests/*.test.mjs`), the page with Vitest (`frontend/src/**/*.test.ts(x)`). `-- --backend` / `-- --frontend`. A plain summary; exit 1 on a failure. Missing Python, an app without Vitest (older apps) or no tests yet is reported as skipped with the one command that fixes it.
+- Examples: `backend/tests/test_app.py` and `variants/node-backend/tests/app.test.mjs` (health, a 400 with the field problem, a saved note listed, 404), each with its own temporary storage folder; `frontend/src/notes.test.tsx` (the shared schema, a field error wired for screen readers, a button) rendered with `react-dom/server`, so no DOM package is needed. Vitest 5 is a frontend devDependency.
+- Backend tests are never uploaded (`portal-deploy.mjs` skips `backend/tests/` and the local storage folders).
+- The kit's GitHub Action and the Playground workflow run `npm test` after installing packages, as a warning only (decision K-D5: warn first, block after a term).
+- `vite.config.ts` imports JSON with `with { type: 'json' }` (Vite 8's warning is gone).

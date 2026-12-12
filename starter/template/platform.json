@@ -28,7 +28,8 @@
     "eval",
     "icons",
     "deploy",
-    "types"
+    "types",
+    "test"
   ],
   "managed": [
     "frontend/src/platform/",

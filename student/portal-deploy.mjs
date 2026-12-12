@@ -453,7 +453,7 @@ async function deployBackend(session, dir) {
   const entry = BACKEND_ENTRIES.filter((e) => existsSync(join(dir, e)));
   if (entry.length === 0) fail(`No entry file in ${dir}/. Add index.mjs (Node 22) or app.py (Python 3.12) at its top level.`);
   if (entry.some((e) => e.endsWith('.py')) && entry.some((e) => !e.endsWith('.py'))) fail(`Include only one entry file in ${dir}/: index.mjs or app.py, not both.`);
-  const files = listFiles(dir).filter((f) => !JUNK.test(relative(dir, f).split(sep).join('/')));
+  const files = listFiles(dir).filter((f) => { const rel = relative(dir, f).split(sep).join('/'); return !JUNK.test(rel) && !/^(tests|\.class-storage(-test)?)\//.test(rel); }); // the app's own tests (npm test) stay on the computer
   const secrets = files.filter((f) => /(^|[\\/])\.env(\..*)?$/.test(f));
   if (secrets.length) fail(`Remove ${secrets.slice(0, 3).join(', ')} from ${dir}/. Secrets are set as environment variables on the portal (Backend card), not shipped in the code.`);
   const zip = zipFiles(dir, files);

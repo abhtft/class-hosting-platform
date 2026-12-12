@@ -296,6 +296,10 @@ jobs:
         run: |
           if [ -f frontend/package-lock.json ]; then (cd frontend && npm ci)
           else (cd frontend && npm install); fi
+      - name: Tests (npm test; a failure is shown but does not stop the deploy yet)
+        if: hashFiles('tools/test.mjs') != ''
+        continue-on-error: true
+        run: node tools/test.mjs
       - name: Sign in to the class platform with GitHub
         env:
           PORTAL: {portal}
