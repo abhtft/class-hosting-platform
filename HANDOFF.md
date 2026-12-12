@@ -155,3 +155,14 @@ Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground
 - [ ] `https://<portal>/version.json` answers with a version and `cache-control: no-cache` (portal) and a published site's `/version.json` with `no-store`.
 - [ ] Open the teacher page installed on a phone, publish again, come back to the app: the bar appears, a tap shows the new version.
 - [ ] Optional: publish with `PORTAL_FORCE_REFRESH=1` once and see the "This app was updated" screen, then publish normally.
+
+## 11. Fix: kit build failed on `process` in `vite.config.ts` (kit 2.20.0, unreleased, 2026-12-12)
+
+**What changed.** The new-version bar (section 10) read `process.env.FORCE_REFRESH` in the kit's `vite.config.ts`, but the kit has no `@types/node`, so `tsc --noEmit` in `npm run build` failed with "Cannot find name 'process'" and CI on main went red (student kit end-to-end test). The config now declares the one piece of `process` it reads. Behaviour is unchanged: `FORCE_REFRESH=1` still sets `minVersion` in `version.json`. The kit 2.20.0 hash in `tests/kit-versions.json` was re-recorded.
+
+**New AWS resources or permissions:** none.
+
+**Laptop steps.** Nothing extra: this rides with section 10. `git pull`, `node setup.mjs plan --profile default`, review (Lambda code change only), `node setup.mjs apply <plan id> --profile default` republishes the fixed kit.
+
+**After apply, check.**
+- [ ] In a freshly downloaded kit, `npm run build` in `frontend/` passes, and `FORCE_REFRESH=1 npm run build` writes a `dist/version.json` whose `minVersion` equals `version`.
