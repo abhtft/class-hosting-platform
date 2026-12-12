@@ -252,3 +252,7 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 ## 16. Docs only: token way vs Playground way explained (2026-12-12)
 
 `docs/future/PLAYGROUND_PLAN.md` gains section 0 with a side-by-side table and two diagrams (token paste vs the tokenless Playground), and notes the owner's decision: Playground **parked** (built, switched off, on per project only when useful), token paste is the main way. Decision log row added in `docs/learning/LEARNING.md` section 7. **No AWS change, no plan or apply needed.**
+
+## 17. Plan only: Docker export of a student app (2026-12-12)
+
+New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.
