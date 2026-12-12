@@ -31,6 +31,7 @@
   ],
   "managed": [
     "frontend/src/platform/",
+    "frontend/.npmrc",
     "AGENTS.md",
     "GEMINI.md",
     "CLAUDE.md",

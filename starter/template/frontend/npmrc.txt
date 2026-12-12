@@ -1,0 +1,5 @@
+# Kit-managed (it ships as frontend/.npmrc). Safer installs for the site's packages:
+# packages never run their own install scripts (the way the 2025 npm worms spread), and the lockfile decides the versions.
+ignore-scripts=true
+save-exact=true
+fund=false

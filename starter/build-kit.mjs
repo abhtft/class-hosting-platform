@@ -54,6 +54,8 @@ export function buildKit(out, { force = false, portalUrl = '', signingKey = '' }
   cpSync(join(here, 'template'), out, { recursive: true });
   // npm never packs a file named .gitignore, so the template keeps it as gitignore.txt: a kit built from the released teacher package would otherwise lack it
   renameSync(join(out, 'gitignore.txt'), join(out, '.gitignore'));
+  // the same for .npmrc (npm never packs it): safer installs for the site's packages (no install scripts, exact versions)
+  renameSync(join(out, 'frontend', 'npmrc.txt'), join(out, 'frontend', '.npmrc'));
 
   const copy = (from, to) => {
     mkdirSync(dirname(join(out, to)), { recursive: true });
