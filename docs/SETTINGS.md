@@ -577,6 +577,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `chatwoot_memory.MAX_SENT` | How many sent media keys one conversation remembers (60): a business has at most 100 items and a conversation never sends this many, so it only keeps the record small; not a limit anyone tunes. |
 | `chatwoot_registry.MAX_DISPLAY_NAME` | The longest name people see for an agent (60 characters): what fits a heading and a list line, not a limit anyone tunes. |
 | `chatwoot_books.UPLOAD_SECONDS` | How long an upload form stays valid (15 minutes): the time to send one file, not a limit anyone tunes. |
+| `chatwoot_books.ORIGINAL_SECONDS` | How long a view or download address of a book's original file works (10 minutes): the time to open it once, not a limit anyone tunes. |
+| `chatwoot_books.ORIGINAL_TEXT_BYTES` | The largest text, Markdown or HTML original also sent as text (400 KB): keeps the answer well under the 1 MB a Studio response may carry; bigger files still open by their address. |
 | `chatwoot_consistency.FIELD_CHARS` | A text is cut to the longest length the platform accepts for any field (the instructions) before the model reads it: the limit of the fields themselves, not a separate choice. |
 | `chatwoot_assist.FORMS` | The fields Fill with AI may write and their lengths: the platform's own limits of those fields (instructions, fixed texts, department parts), not a separate choice. |
 | `chatwoot_assist.CONTEXT_CHARS` | How much of each piece of context Fill with AI reads (1500 characters): enough for the gist of a field, a detail of the prompt, not a limit anyone tunes. |

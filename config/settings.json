@@ -5214,6 +5214,14 @@
       "reason": "How long an upload form stays valid (15 minutes): the time to send one file, not a limit anyone tunes."
     },
     {
+      "code": "chatwoot_books.ORIGINAL_SECONDS",
+      "reason": "How long a view or download address of a book's original file works (10 minutes): the time to open it once, not a limit anyone tunes."
+    },
+    {
+      "code": "chatwoot_books.ORIGINAL_TEXT_BYTES",
+      "reason": "The largest text, Markdown or HTML original also sent as text (400 KB): keeps the answer well under the 1 MB a Studio response may carry; bigger files still open by their address."
+    },
+    {
       "code": "chatwoot_consistency.FIELD_CHARS",
       "reason": "A text is cut to the longest length the platform accepts for any field (the instructions) before the model reads it: the limit of the fields themselves, not a separate choice."
     },
