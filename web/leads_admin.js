@@ -1,6 +1,7 @@
 // Lead analytics on the teacher page (docs/LEADS.md): the Leads tab (every site's leads in one list, per-site numbers, sources, status, notes,
 // CSV export, forget a person) and the switch in a project's drawer. Lead contents (names, phones, e-mails) appear only here and in the export.
 import { ask, date, h, toast } from './common.js';
+import { download } from './exports.js';
 
 const STATUS_LABELS = { new: 'New', contacted: 'Contacted', qualified: 'Qualified', won: 'Won', lost: 'Lost', spam: 'Spam' };
 const TRIGGERS = [['scroll', 'Half-way down the page, or after the wait'], ['time', 'After the wait'], ['exit', 'When leaving the page (desktop), else half-way down'], ['button', 'Only the Enquire button, never by itself']];
@@ -137,6 +138,8 @@ export function createLeadsTab({ call, render, openDrawer, tokens }) {
       onkeydown: (e) => { if (e.key === 'Enter') { filter.q = e.target.value; load(); } } });
     const bar = h('div', { class: 'btns', style: 'padding:12px 16px' }, siteSelect, statusSelect, search,
       h('button', { class: 'small', onclick: load }, 'Refresh'), h('button', { class: 'small', onclick: exportCsv }, 'Export CSV'),
+      h('button', { class: 'small', title: 'Nine columns for calling people back; follows the site, status and search above', onclick: () => download(call, 'leads-short', { params: filter, personal: true }) }, 'Short CSV'),
+      h('button', { class: 'small', title: 'One row per site: counts only, no contact details', onclick: () => download(call, 'leads-sites', { label: 'sites' }) }, 'Per-site CSV'),
       h('button', { class: 'small danger', onclick: forget }, 'Delete a person…'), busy ? h('span', { class: 'small muted' }, 'Loading…') : null);
     const sites = data.sites.length ? h('div', { class: 'stable' }, ...data.sites.map((s) => {
       const t = tokens().find((x) => x.slug === s.slug);

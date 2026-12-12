@@ -245,6 +245,6 @@ Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of curr
 
 ## 25. Teacher portal exports
 
-Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. **Plan only**; decisions D1 to D7 open.
+Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. Phase X1 is **built** ([EXPORTS.md](EXPORTS.md)); X2 and X3 are not; decisions D1 to D7 were taken as the recommended defaults.
 
 - **Done when:** the sites status file marks a live site Working, a deleted `index.html` Not working, a new token Not published and a revoked one Offline, and every file opens cleanly in Excel and Google Sheets.

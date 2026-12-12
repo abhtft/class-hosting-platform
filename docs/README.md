@@ -86,6 +86,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build: the teacher's one-time setup, the student's switch, what a visitor sees |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, the notice and consent, the Leads tab, the student's view, spam limits |
+| [EXPORTS.md](EXPORTS.md) | Teacher exports: the Exports tab, sites status (what "working" means), short leads, leads per site, safety and limits |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
 | [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md) | Step-by-step test of the Playground on real GitHub and AWS: setup, the teacher switch, the student flow, the teacher buttons, and what to check when something fails |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
@@ -113,7 +114,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
 | [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
 | [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) | Design: standard features for every student app (shell, 404, legal and SEO, profile, settings, my data, headers, visit counts), must-have vs optional, in phases. Built in phases: see [APP_BASELINE.md](APP_BASELINE.md) |
-| [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md) | Design: teacher portal exports (sites status with a working / not working check, short leads, leads per site, usage, feedback, requests, people, one workbook); privacy, limits, phases X1 to X3. Plan only |
+| [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md) | Design: teacher portal exports (sites status with a working / not working check, short leads, leads per site, usage, feedback, requests, people, one workbook); privacy, limits, phases X1 to X3. Phase X1 built: see [EXPORTS.md](EXPORTS.md) |
 | [APP_BASELINE.md](APP_BASELINE.md) | Guide: the standard frame every student app has (shell, routes, not-found page, crash screen, messages, theme, `site.json`) and what `npm run check` requires |
 
 ### 2.5 Background and project files

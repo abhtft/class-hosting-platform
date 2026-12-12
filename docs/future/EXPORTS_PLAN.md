@@ -1,6 +1,6 @@
 # Teacher portal exports: plan
 
-> Plan only, nothing built. Asked by the owner on 2026-12-12: "export in a tabular way the essential data to explore, for example an Excel sheet of which sites are deployed and working and which are not, a short lead export, and a few others."
+> Phase X1 built (2026-12-12, owner said "execute plan", recommended defaults used); X2 and X3 not built. Guide: [../EXPORTS.md](../EXPORTS.md). Asked by the owner on 2026-12-12: "export in a tabular way the essential data to explore, for example an Excel sheet of which sites are deployed and working and which are not, a short lead export, and a few others."
 
 ## 0. One-screen summary
 
@@ -47,7 +47,7 @@ Nothing exports **site status**, students, usage, feedback or requests. The port
 | **Working, attention** | passes, but expires in 7 days or less, slow (over 3 s), backend in error, or custom domain not live | "Expires in 4 days" |
 | **Not working** | published, active, but the live check fails | "Site returns 404", "No index.html", "Timed out" |
 | **Not published** | active, never deployed | "No deploy yet" |
-| **Offline (expected)** | expired, taken offline, or revoked | "Taken offline by teacher on 2026-12-01" |
+| **Offline (expected)** | past its grace days, taken offline, or revoked. An expired token still in its grace days is **Working, attention** ("site goes offline on ..."), because the site is still served | "Taken offline on 2026-12-01" |
 
 ### Checks, cheapest first (stop at the first that fails)
 
@@ -73,7 +73,7 @@ Never in it: tokens, token hints, master-token fields, signing nonces, env varia
 ## 3. E2 and E3 Leads
 
 - **E2 short** (for calling people back): `date, site, name, phone, email, interest, status, marketing_ok, source` where *source* is `utm_source`, else the referrer's host, else "direct". Same filters as the tab. Reuses `teacher_list` and `_cell`; only the column list changes.
-- **E3 per site** (for the teacher's overview, no contacts): `site, student_name, lead_card_on, total, last_7_days, last_30_days, new, contacted, converted, lost, marketing_ok_share, top_source, last_lead`.
+- **E3 per site** (for the teacher's overview, no contacts): `site, student_name, lead_card_on, total, last_7_days, last_30_days, new, contacted, qualified, won, lost, spam, marketing_ok_share, top_source, last_lead`.
 - The **full** CSV stays as it is.
 - Later (X3): a **Meta audience** preset (e-mail and phone in Meta's upload format, **only** people who ticked marketing) and a Google Sheets push, as in the lead analytics plan phase L3.
 

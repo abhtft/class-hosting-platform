@@ -282,11 +282,24 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] Portal function logs: `upload_form` and `saved` lines with `type`, no feedback text, no `AccessDenied`.
 - [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
 
-## 19. Plan only: teacher portal exports (2026-12-12)
+## 19. Built: teacher portal exports, phase X1 (code only, unreleased, 2026-12-12)
 
-`docs/future/EXPORTS_PLAN.md` (FUTURE.md section 25): what the portal exports today (Leads CSV, traces archive only), an **Exports** tab, a **sites status** export that says Working / Not working / Not published / Offline with the reason, a short leads export and a per-site leads summary, then usage, feedback, requests, people and one Excel workbook. Decisions D1 to D7 open, recommended answers in the plan. **No AWS change, no plan or apply needed** for this PR. Phase X1 (when built) needs no new AWS resource or permission; X2 may add `s3:GetObject` on `sites/*` to the sweeper.
+Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-platform/pull/55) (plan `docs/future/EXPORTS_PLAN.md`, guide `docs/EXPORTS.md`), so decisions D1 to D7 use the recommended defaults. New **Exports** tab with three CSV files: **sites status** (Working / Working, attention / Not working / Not published / Offline (expected) with the reason, from the record, the bucket and one live request per site), **short leads** (9 columns) and **leads per site**; plus **Short CSV** and **Per-site CSV** buttons in the Leads tab. Code: `lambda/exports.py`, `web/exports.js`, route `GET /api/admin/exports[/{name}]`, four settings (group "Teacher exports"). Tests: `tests/test_exports.py`, `tests/test_exports_page.mjs`. X2 (usage, feedback, requests, people, workbook, nightly check) and X3 are not built.
 
-**Laptop steps.** `git checkout main && git pull`. Nothing to plan or apply.
+**AWS: no new resource and no new permission.** The portal function already reads `sites/*` (the `index.html` check), the tokens table and the leads table. The only change is the portal function code and the portal pages (`exports.js`, `teacher.js`, `teacher.html`, `leads_admin.js`) and the new settings in the generated settings file.
 
-**Post-merge checklist.**
-- [ ] Read section 0 of the plan and answer D1 to D7 in the thread (or reply "defaults").
+**Laptop steps.**
+1. `git checkout main && git pull` (after PR 55 is merged, in order with the others in section 14).
+2. Optional: `node tests/run.mjs`.
+3. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if lead analytics is on). Never pipe it through `head`. Expect: portal function code updated, portal pages republished. **Stop if it removes any live resource** (section 5).
+4. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the teacher page (Ctrl+F5): an **Exports** tab appears after Usage.
+- [ ] **Sites status → Download CSV**: opens in Excel or Google Sheets without garbled characters; a site you know is live says **Working** with HTTP code 200 and a response time; a token that was never deployed says **Not published**; a revoked one says **Offline (expected)**.
+- [ ] Break one test site on purpose (delete its `sites/<name>/index.html` copy or use a throwaway project that failed to deploy): it says **Not working** with the reason. Restore it.
+- [ ] **Without the live check** downloads fast and the reason column says "Not checked".
+- [ ] Leads tab: **Short CSV** has 9 columns and follows the filters; **Per-site CSV** has counts only.
+- [ ] The Exports tab shows "Last downloaded" under each file after the first download.
+- [ ] Portal function logs: `"portal": "export"` lines with `name`, `rows`, `total`, no names or phones, no `AccessDenied`.
+- [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
