@@ -29,6 +29,9 @@ function routesFile(): Plugin {
  * the bar's script (public/app-update.js) to the page. `FORCE_REFRESH=1 npm run deploy` also sets "minVersion", which makes every copy of the
  * app that is still open on an older version show a "This app was updated" screen (for a security fix or a breaking change only).
  */
+// vite.config.ts runs in Node, but the kit has no @types/node (tsc checks this file too): declare just the bit of `process` we read
+declare const process: { env: Record<string, string | undefined> }
+
 function appUpdate(): Plugin {
   const version = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
   return {
