@@ -81,7 +81,9 @@ def view(item):
     p = state_of(item)
     out = {"available": bool(github_app.parameter_name()), "enabled": bool(p.get("enabled")), "state": p.get("state") or "off",
            "repo": p.get("full_name") or "", "url": p.get("html_url") or "", "error": p.get("error") or "", "step": p.get("step") or "",
-           "people": dict(p.get("people") or {}), "updated_at": p.get("updated_at")}
+           "people": dict(p.get("people") or {}), "updated_at": p.get("updated_at"),
+           # how many people on the project signed in with Google: only they can connect GitHub and make the repo (0 for a token-only project)
+           "google_people": len(set(item.get("members") or {}) | ({item["owner_sub"]} if item.get("owner_sub") else set()))}
     if out["repo"] and out["state"] == "ready":
         out["editors"] = editors(out["repo"])
         out["invitation_url"] = f"{out['url']}/invitations" if out["url"] else ""

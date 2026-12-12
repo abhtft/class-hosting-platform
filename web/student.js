@@ -6,6 +6,7 @@ import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
 import { renderLimits } from './limits.js';
 import { renderLeads } from './leads_student.js';
+import { renderPlaygroundCard } from './playground.js';
 
 const $ = (id) => document.getElementById(id);
 let token = null; // the latest token view from the server
@@ -72,6 +73,7 @@ function render() {
   renderDeploy();
   renderDomain();
   renderBackend($('backend'), token, { call, setToken: (next) => { token = next; render(); } });
+  renderPlaygroundCard($('playground'), token, { fromProjects: Boolean(session('user')) });
   renderGithub($('github'), token);
 }
 

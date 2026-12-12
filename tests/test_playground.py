@@ -316,10 +316,12 @@ site = db().get("tok#" + site_id)
 assert site["playground"]["enabled"] is True and site["slug"] == "robot-club"
 home = call("GET", "/api/student/google/home", session=ann)[1]
 assert home["sites"][0]["playground"]["enabled"] is True and home["sites"][0]["playground"]["state"] == "off"
+assert home["sites"][0]["playground"]["google_people"] == 1, "the Google-made project counts its signed-in person"
 # a project the teacher made the old way, with no playground: untouched, and its card token still works
 status, made = call("POST", "/api/admin/tokens", {"days": 30, "student_name": "Old"}, admin)
 old_id, old_token = made["item"]["id"], made["token"]
 assert made["item"]["playground"]["enabled"] is False and made["item"]["playground"]["state"] == "off"
+assert made["item"]["playground"]["google_people"] == 0, "a token-only project has nobody who can use the Playground"
 assert call("POST", "/api/student/login", {"token": old_token})[0] == 200, "the old token way is unchanged"
 print("  ok  off until the GitHub App is stored; granted with a request (feature playground) or by the teacher; other projects untouched")
 

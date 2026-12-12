@@ -562,7 +562,7 @@ A member sees the project in `GET /api/student/google/home` (`sites[].people` co
 
 ## 9. Playground: a ready GitHub repo for a project (docs/PLAYGROUND.md)
 
-Every token view (`GET /api/admin/tokens`, `GET /api/student/me`, the student's home) carries `playground: {available, enabled, state (off | creating | ready | failed | archived | released), repo, url, error, step, people: {login: "invited" | "in"}, updated_at}`, plus `editors: {claude, codespaces, githubdev}` and `invitation_url` when `state` is `ready`. `available` only says the template parameter is set; `GET /api/admin/playground` and `GET /api/student/google/github` say whether the App is really stored. Never a token.
+Every token view (`GET /api/admin/tokens`, `GET /api/student/me`, the student's home) carries `playground: {available, enabled, state (off | creating | ready | failed | archived | released), repo, url, error, step, people: {login: "invited" | "in"}, updated_at, google_people}` (`google_people`: how many people on the project signed in with Google; 0 means the Playground cannot be used from it), plus `editors: {claude, codespaces, githubdev}` and `invitation_url` when `state` is `ready`. `available` only says the template parameter is set; `GET /api/admin/playground` and `GET /api/student/google/github` say whether the App is really stored. Never a token.
 
 | Route | Body | Answer |
 |---|---|---|

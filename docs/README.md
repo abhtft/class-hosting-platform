@@ -85,6 +85,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, the notice and consent, the Leads tab, the student's view, spam limits |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
+| [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md) | Step-by-step test of the Playground on real GitHub and AWS: setup, the teacher switch, the student flow, the teacher buttons, and what to check when something fails |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status of sign in for student apps (built; remaining items in FUTURE) |
 | [INSTALLABLE_PLAN.md](INSTALLABLE_PLAN.md) | Design and status of installable sites (built; remaining items in FUTURE) |

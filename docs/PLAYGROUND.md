@@ -53,6 +53,14 @@ The drawer shows the repo, who has access and who is still invited, and:
 3. Build with the AI editor. The repo's `PLAYGROUND.md` says where to start; the kit's `AGENTS.md` and `INTERVIEW.md` guide the AI as usual.
 4. Merge into `main`: the **Actions** tab shows the deploy, and the site updates.
 
+Where the student sees it:
+
+- **"Your projects"** (signed in with Google): the Playground row on each project card. Everything happens here: connect GitHub, make the repo, accept the invitation, open an editor. Under it, "GitHub: connected as …" with **Use another account** (forgets the account and takes it off the project's repos). When the Playground is off for a project, the card says so in one line, but only once the GitHub App is stored.
+- **The project page** (a token sign-in, or **Open** on a project card): a **Playground** card with the repo, the editor buttons and **Deploy runs** when it is ready; otherwise it says what to do and that it is done on "Your projects". A token session cannot connect GitHub, because only the Google sign-in says who the person is.
+- A project made with a token only (nobody on it signed in with Google) cannot use the Playground: the teacher drawer shows a yellow note, and the student's card says to ask for their Google address to be added under People.
+
+How to test all of it: [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md).
+
 Editors: Claude Code on the web needs a paid Claude plan (Pro, Max, Team or an Enterprise seat). Codespaces is free within GitHub's personal allowance (120 core-hours a month on a free account) and has Copilot; github.dev is free with no AI agent. The repo also works in any editor on a computer.
 
 Everyone on the project who has connected GitHub gets **write** access (never admin: they cannot change settings, make the repo public or delete it). Taking a person off the project, or erasing their account, takes them off the repo.
