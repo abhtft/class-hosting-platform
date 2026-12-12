@@ -5069,6 +5069,9 @@
         "playground.DEPLOY_MINUTES"
       ]
     },
+    {"key": "playground.repoPrefix", "group": "playground", "title": "Prefix for playground repo names", "help": "Put in front of every new playground repo's name, for example 2027- makes 2027-robot-club. Empty (the default) names the repo after the site. Lowercase letters, digits and dashes, at most 12 characters; anything else is ignored. Only affects repos made after you change it.", "default": "", "scope": "runtime", "risk": "low", "code": ["playground.REPO_PREFIX"]},
+    {"key": "playground.autoOn", "group": "playground", "title": "Switch the Playground on for every accepted request", "help": "false (default): a project gets the Playground only when the student asks for it and you accept, or you switch it on in the drawer. true: every new project made by accepting a request has it on. Projects that exist already are not changed.", "default": "false", "choices": ["false", "true"], "scope": "runtime", "risk": "low", "code": ["playground.AUTO_ON"]},
+    {"key": "playground.editors", "group": "playground", "title": "Editors offered on a playground", "help": "Which buttons a student sees once the repo is ready, separated by commas: claude (Claude Code on the web), codespaces, githubdev. Remove one to hide it. Claude Code needs a paid Claude plan for each student, so you may want to hide it.", "default": "claude,codespaces,githubdev", "scope": "runtime", "risk": "low", "code": ["playground.EDITORS_SHOWN"]},
     {
       "key": "install.githubParameter",
       "group": "install",

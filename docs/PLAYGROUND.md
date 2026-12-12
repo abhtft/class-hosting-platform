@@ -31,6 +31,18 @@ You need: Google sign-in turned on (the Playground uses the portal address saved
 5. **Claude Code on the web** (optional, for students with a paid Claude plan): install the Claude GitHub App on the organisation for **All repositories**, so new repos appear in claude.ai/code without a step.
 6. Open the teacher page, any project's drawer: the **Playground** section says whether the App is reachable.
 
+## Class-wide choices (settings)
+
+Three runtime settings (the registry in `config/settings.json`, reference in [SETTINGS.md](SETTINGS.md)); the defaults are the plan's recommended answers:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `playground.repoPrefix` | empty | Put in front of new repo names (`2027-` gives `2027-robot-club`). Lowercase letters, digits, dashes, at most 12; anything else is ignored. Only new repos |
+| `playground.autoOn` | `false` | `true`: every project made by accepting a request has the Playground on, even when the student did not tick it. Existing projects are unchanged |
+| `playground.editors` | `claude,codespaces,githubdev` | The editor buttons students see. Remove `claude` if students have no paid Claude plan |
+
+Today they change the way every runtime setting does ([SETTINGS.md](SETTINGS.md), "How to change a setting today"): edit the `default` in `config/settings.json`, run `python tools/gen_settings.py`, then `node setup.mjs upgrade`. A page to change them without a release is a later step of the settings plan.
+
 ## Per project
 
 - **With a request:** the student ticks *Playground* when asking for a project; accepting the request switches it on.
@@ -52,6 +64,14 @@ The drawer shows the repo, who has access and who is still invited, and:
 2. **Make my playground.** A few seconds later the card offers **Accept the invitation** (GitHub asks once), then **Open in Claude Code**, **Open in Codespaces**, **Open on github.dev** and **Repository**.
 3. Build with the AI editor. The repo's `PLAYGROUND.md` says where to start; the kit's `AGENTS.md` and `INTERVIEW.md` guide the AI as usual.
 4. Merge into `main`: the **Actions** tab shows the deploy, and the site updates.
+
+Where the student sees it:
+
+- **"Your projects"** (signed in with Google): the Playground row on each project card. Everything happens here: connect GitHub, make the repo, accept the invitation, open an editor. Under it, "GitHub: connected as …" with **Use another account** (forgets the account and takes it off the project's repos). When the Playground is off for a project, the card says so in one line, but only once the GitHub App is stored.
+- **The project page** (a token sign-in, or **Open** on a project card): a **Playground** card with the repo, the editor buttons and **Deploy runs** when it is ready; otherwise it says what to do and that it is done on "Your projects". A token session cannot connect GitHub, because only the Google sign-in says who the person is.
+- A project made with a token only (nobody on it signed in with Google) cannot use the Playground: the teacher drawer shows a yellow note, and the student's card says to ask for their Google address to be added under People.
+
+How to test all of it: [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md).
 
 Editors: Claude Code on the web needs a paid Claude plan (Pro, Max, Team or an Enterprise seat). Codespaces is free within GitHub's personal allowance (120 core-hours a month on a free account) and has Copilot; github.dev is free with no AI agent. The repo also works in any editor on a computer.
 

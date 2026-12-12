@@ -4,7 +4,7 @@
 // Everything a person typed (names, notes) is shown as text, never as HTML.
 import { api, ApiError, ask, date, expiryBar, feedbackButton, fill, h, session, statusPill, toast } from './common.js';
 import { studentCards } from './cards.js';
-import { loadGitHub, playgroundRow } from './playground.js';
+import { githubReturnNotice, loadGitHub, playgroundRow } from './playground.js';
 
 const $ = (id) => document.getElementById(id);
 const PKCE_KEY = 'google-pkce';
@@ -247,6 +247,7 @@ export async function initGoogle(tokenSignedIn) {
     };
     try {
       await show();
+      githubReturnNotice();
       return;
     } catch (e) {
       session('user', null);

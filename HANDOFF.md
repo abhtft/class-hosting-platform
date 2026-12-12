@@ -62,6 +62,10 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 
 **What changed.** An add-on, off by default: the Playground (`lambda/playground.py`, `lambda/github_app.py`, `web/playground.js`, `web/playground_admin.js`, `web/github.html`, `web/github_return.js`; guide `docs/PLAYGROUND.md`). A student on a project you switched it on for connects GitHub and presses one button; the platform makes a private repo in your class org with the current kit, invites the project's people, and the repo deploys with GitHub's OIDC token (no token in GitHub). Tokens, the kit, its `deploy.yml` and every other feature are unchanged; **no kit version change**.
 
+**Follow-up (2026-12-12): the student side made easier to find.** The owner saw the switch in the teacher drawer but almost nothing on the student side. Reason: the student's Playground row only appears on "Your projects" (Google sign-in), and until the GitHub App is stored it is one grey line. Added, nothing removed: a **Playground** card on the project page (token sign-in or **Open**), a one-line "off" hint on project cards once the App is stored, "GitHub: connected as …" with **Use another account**, a toast after connecting, and a yellow note in the drawer for a project nobody signed in to with Google (`playground.google_people` in token views). No AWS change beyond what is listed below; the code rides along with the same apply. **How to test: `docs/testing/PLAYGROUND_TESTING.md`** (also in the project files under `testing/`).
+
+Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground.repoPrefix`, `playground.autoOn`, `playground.editors`; runtime settings, no AWS change, defaults unchanged). Still not built: Actions use per repo on the teacher page.
+
 **New in AWS.** One template parameter `GitHubParameterName` (default `/student-deploy/github-app`), the environment variable `GITHUB_PARAM` on the portal function, that parameter added to the portal function's existing `ssm:GetParameter` statement, and the output `GitHubParameterName`. No new function, table, bucket, key or role. The SecureString itself is written by you (step 6), not by the stack.
 
 **Laptop steps.**
@@ -73,9 +77,10 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 5. In GitHub (browser): the org settings, the GitHub App and its installation, exactly as in `docs/PLAYGROUND.md`, "Set it up", steps 1 to 3 and 5. The App's callback URL is `https://<portal address>/github.html`.
 6. `node admin.mjs github-setup <org> <app-id> <client-id> path/to/key.pem`, then `node admin.mjs github-check`. Like the other `admin.mjs` commands it uses your default AWS profile (set `AWS_PROFILE` to choose another). Delete or lock away the `.pem` file.
 
-**Post-apply checklist.**
+**Post-apply checklist** (full steps and a "what to check if it fails" table: `docs/testing/PLAYGROUND_TESTING.md`).
 
 - [ ] `node setup.mjs verify --user <name> --profile default` passes.
+- [ ] Before the App is stored: a Google-made project with the switch on shows the student "the class GitHub App is not connected to the platform yet"; its project page (**Open**) shows the Playground card.
 - [ ] Teacher page, a Google-made test project's drawer: the **Playground** section says "GitHub organisation …" with the right callback URL.
 - [ ] Switch it on for the test project. As `test_claude` (signed in with Google): **Connect GitHub**, **Make my playground**, **Accept the invitation**.
 - [ ] The repo is private, named after the site, has `PLAYGROUND.md`, `.github/workflows/playground-deploy.yml` and no `deploy.yml`; it has no Actions secret.
