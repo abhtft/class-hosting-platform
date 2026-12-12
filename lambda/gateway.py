@@ -58,6 +58,8 @@ def handler(event, context=None, now=None):
         return reply(413, error="payload_too_large", message="The request body is too large.")
 
     item = load_token(slug, now)
+    if item:
+        slug = item["slug"]  # a public name (alias.py) reaches the same site: its allowance and counters belong to the real name
     b = backends.settings(item) if item else {}
     if not item or not b.get("function_name") or b.get("state") != "ready":
         return reply(404, error="no_backend", message="This site has no backend.")

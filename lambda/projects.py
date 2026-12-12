@@ -314,8 +314,10 @@ def _members(value):
         raise PortalError(400, f"members is a list of up to {MAX_MEMBERS} student sites (their slug).")
     slugs = []
     for slug in value:
-        if not isinstance(slug, str) or not portal.SLUG_RE.match(slug) or not db().get(f"slug#{slug}"):
+        lock = db().get(f"slug#{slug}") if isinstance(slug, str) and portal.SLUG_RE.match(slug) else None
+        if not lock:
             raise PortalError(400, f"No student site called {str(slug)[:40]!r}.")
+        slug = lock.get("alias_of") or slug  # a public name (alias.py) means the project's real name, which is what membership uses
         if slug not in slugs:
             slugs.append(slug)
     return slugs
