@@ -403,7 +403,7 @@ if (hasFrontend) {
       const a = segs(k); const b = segs(call);
       return a.length === b.length && a.every((s, i) => s === b[i] || wild(s) || b[i] === '*');
     });
-    const callRe = /\b(?:api|useApi)\s*(?:<[^>()]*(?:<[^>]*>[^>()]*)*>)?\(\s*(['"`])(\/[^'"`]*)\1|\buseSend\s*(?:<[^>()]*>)?\(\s*['"][A-Z]+['"]\s*,\s*(['"`])(\/[^'"`]*)\3/g;
+    const callRe = /\b(?:api|useApi)\s*(?:<[^()]*>)?\(\s*(['"`])(\/[^'"`]*)\1|\buseSend\s*(?:<[^()]*>)?\(\s*['"][A-Z]+['"]\s*,\s*(['"`])(\/[^'"`]*)\3/g;
     const seen = new Set();
     if (known.length > 1) for (const f of walk(join(frontendDir, 'src')).filter((x) => /\.(tsx?|jsx?)$/.test(x.rel))) {
       for (const m of stripComments(readText(f) ?? '').matchAll(callRe)) {
