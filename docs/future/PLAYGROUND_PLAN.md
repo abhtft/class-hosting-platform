@@ -2,6 +2,82 @@
 
 > **Status: G1 to G4 built (not released, not tried on real GitHub or AWS).** Written 2026-12-10; the owner chose D1 (OIDC) and asked for everything as an add-on, with D2 to D9 on the recommended defaults. As built: **no kit change** was needed (the kit's `deploy.yml` is left out of Playground repos and the Playground's workflow is added, so the kit's `portal-deploy.mjs` runs unchanged with a short `mdg_` deploy token); hand-over unbinds the repo and the teacher transfers it on GitHub (an App cannot transfer repos); the work runs in the portal function, no queue. How to use it: [../PLAYGROUND.md](../PLAYGROUND.md). It is the "next step" that `docs/notes/STUDENT-SITE-BUTTON-PLAN.md` section 9 names (the portal creating the repo itself) and replaces that button plan. When built, the behaviour moves to `TECHNICAL_SPECIFICATION.md`, `API_REFERENCE.md` and `DECISIONS.md`, and this file becomes a design note.
 
+> **Update 2026-12-12: parked.** After a live test the owner chose **token paste as the main way** and keeps the Playground built but switched off (no revert). It is switched on per project only when a student has no laptop setup or wants GitHub experience. Section 0 below explains both ways side by side.
+
+## 0. Read this first: the token way and the Playground (tokenless) way
+
+**Short answer: yes, in the Playground way every student needs their own GitHub account.** The teacher never shares theirs. The teacher owns the class organisation (`margdarshak-sites`) and the platform's GitHub App; each student signs in with their own free account and is invited to one private repo, with write access but not admin.
+
+### Who needs what
+
+| | Token way (today's main way) | Playground way (tokenless) |
+|---|---|---|
+| Student needs | A computer with Node, the kit folder, the token from the card | A browser and their own GitHub account (and a paid Claude plan only if they want Claude Code) |
+| Teacher needs, once | Nothing extra | A GitHub org, the platform's GitHub App on it, `node admin.mjs github-setup`; the Claude GitHub App on the org if students use Claude Code |
+| Where the code lives | On the student's computer (plus project sync, if they use it) | In a private GitHub repo in the class org, with full history |
+| What publishes the site | The student runs `npm run deploy` | Merging into `main` on GitHub (GitHub Actions runs the deploy) |
+| Long-lived secret | The `mdp_` token, saved on the student's computer | None. GitHub proves which repo is deploying, each time |
+| Parties involved | 2: student's computer, platform | 3: student, GitHub, platform |
+| Steps for a student, first time | Copy token, `npm run login`, paste, `npm run deploy` | Connect GitHub, Make my playground, accept invitation, open editor, merge |
+
+### Token way
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Student (own computer)
+    participant P as Platform (portal)
+    participant W as Student site
+    S->>P: Sign in, open project card
+    P-->>S: Card shows token mdp_...
+    S->>S: npm run login, paste token (saved in the kit folder)
+    S->>S: Edit code locally (any editor, any AI)
+    S->>P: npm run deploy (sends files + token)
+    P->>P: Check token: project active, person still on it
+    P->>W: Publish
+    W-->>S: Site live
+```
+
+One secret (the token) does everything. Simple, but the token sits on the student's computer: if it leaks, anyone can deploy until **New token** is pressed.
+
+### Playground way (tokenless)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Student (browser)
+    participant G as GitHub (class org)
+    participant P as Platform (portal)
+    participant W as Student site
+    Note over S,P: Once per student
+    S->>P: Connect GitHub
+    P->>G: Sign-in with the student's OWN GitHub account
+    G-->>P: Verified login (e.g. ann-gh), no token kept
+    Note over S,G: Once per project
+    S->>P: Make my playground
+    P->>G: GitHub App: create private repo, commit the kit
+    P->>P: Bind repo id to the project
+    P->>G: Invite ann-gh (write access)
+    S->>G: Accept the invitation
+    Note over S,W: Every change
+    S->>G: Edit in Codespaces / github.dev / Claude Code, merge into main
+    G->>G: GitHub Actions starts the deploy
+    G->>P: "I am repo #123, branch main" (GitHub-signed OIDC token, minutes long)
+    P->>P: Check signature, repo bound to an active project, branch main
+    P-->>G: Short deploy token mdg_ (30 minutes)
+    G->>W: portal-deploy.mjs publishes
+```
+
+### The one idea that makes it "tokenless"
+
+In the token way, the platform trusts **a secret the student holds**. In the Playground way, the platform trusts **GitHub's signature** saying "this run comes from repo #123, branch main", and it remembers that repo #123 belongs to this project. There is nothing to copy, paste, leak or rotate, but in return the student must live on GitHub (account, invitation, merge), which is why it feels heavier.
+
+### Which to use
+
+- **Token way** (default): students have laptops, want the shortest path, or don't want GitHub.
+- **Playground**, switched on for that one project: no laptop or a locked school PC (works in a browser), the teacher wants to review code on GitHub, or the student wants a GitHub portfolio.
+- Common trip-ups in the Playground way: the repo is private, so a normal Claude chat cannot open it (use Claude Code); the browser must be signed in to GitHub as the connected account; **Check my access** on the card checks and fixes access (PR #48).
+
 ## 1. The idea, and the short answer
 
 **The owner's idea.** A student signs in, asks for a project, the teacher approves it. On the project card the student presses **Playground**. The platform creates a GitHub repo with the name the student asked for, already wired to that project, and the student starts building at once in an online AI editor (Claude Code on the web or similar). No setup on the student's side.
