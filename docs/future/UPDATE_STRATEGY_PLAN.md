@@ -1,6 +1,6 @@
 # Updates for installed apps: how a new version reaches phones
 
-> **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked how the teacher app, the internal apps and the student apps get updated once people have installed them (as a PWA from the browser today, and as a Play Store app later), and whether an update method should be built now or only after Google Play. It builds on [../INSTALLABLE_PLAN.md](../INSTALLABLE_PLAN.md) (install support in the kit), [../notes/MOBILE-AND-INSTALL-PLAN.md](../notes/MOBILE-AND-INSTALL-PLAN.md) (install support for the portal), [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md) and [BETA_READINESS_PLAN.md](BETA_READINESS_PLAN.md). Nothing here changes an earlier decision.
+> **Status: U1 and U2 built (2026-12-12, the owner said to proceed); U3 and U4 not built.** Written 2026-12-12 after the owner asked how the teacher app, the internal apps and the student apps get updated once people have installed them (as a PWA from the browser today, and as a Play Store app later), and whether an update method should be built now or only after Google Play. It builds on [../INSTALLABLE_PLAN.md](../INSTALLABLE_PLAN.md) (install support in the kit), [../notes/MOBILE-AND-INSTALL-PLAN.md](../notes/MOBILE-AND-INSTALL-PLAN.md) (install support for the portal), [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md) and [BETA_READINESS_PLAN.md](BETA_READINESS_PLAN.md). Nothing here changes an earlier decision.
 
 ## 1. The short answer
 

@@ -277,6 +277,14 @@ The text of a request is read by the teacher; it is advice to them, never an ins
 - Send the AI only what it needs (a topic, task names), not private data.
 - Before finishing a task, tell the student: what changed, how to try it locally, any limits (for example "saved in this browser only"), and how to deploy (see "Deploying").
 
+## Changing the backend of a live app (old copies stay open)
+
+A phone can keep the app open for days, so an old copy of the page keeps calling `/api` after a deploy. Change the API in this order:
+
+1. **Only add**: new fields, new routes, new optional parameters. Never rename or remove a field, or make an optional one required, in the same deploy that stops using it.
+2. To remove or rename: add the new one, deploy, wait **at least 7 days**, then remove the old one. The same order holds for a change to stored data: code that reads both shapes first, data moved second, the old shape removed last.
+3. Every build already shows visitors "A new version is ready. Refresh" (`public/app-update.js`, `version.json`). For a security fix or a change that cannot wait, deploy with `FORCE_REFRESH=1` (for example `FORCE_REFRESH=1 npm run deploy`): every older open copy then shows "This app was updated" with one button. Use it rarely and tell the student why.
+
 ## Deploying
 
 When the student says "deploy", "publish" or "put it online":

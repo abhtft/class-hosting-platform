@@ -360,7 +360,9 @@ CDN_SECONDS = platform_settings.value("frontend.cdnCacheSeconds")  # CloudFront 
 
 
 def cache_control(path):
-    # browsers always revalidate HTML and keep other files for 5 minutes.
+    # browsers always revalidate HTML and keep other files for 5 minutes. version.json (the "new version" bar's check) is never kept anywhere.
+    if path.rsplit("/", 1)[-1] == "version.json":
+        return "no-store"
     if path.endswith(".html"):
         return f"public, max-age=0, must-revalidate, s-maxage={CDN_SECONDS}"
     return f"public, max-age=300, s-maxage={CDN_SECONDS}"

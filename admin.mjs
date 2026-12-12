@@ -88,7 +88,7 @@ if (command === 'add') {
   // before 2.1) publishes unsigned until `upgrade` adds it.
   const signer = outputs.KitSigningKeyId ? kmsSigner(aws, outputs.KitSigningKeyId) : null;
   if (!signer) console.log('Note: this stack has no kit signing key yet, so the kit is published unsigned. Run the upgrade to add it.');
-  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages });
+  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH) });
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
   const kit = { version: built.kitVersion };
   const files = uploads.map(([name]) => name);

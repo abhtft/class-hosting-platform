@@ -334,6 +334,11 @@ await step('installable starter: the manifest, three real PNG icons of the sizes
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('update bar (update plan U1 and U2): the script shows a refresh bar for a new version and a blocking screen under minVersion, stores nothing; the kit build stamps the page and writes version.json; the portal publish writes and signs it; publish serves it no-store; the API rule is written down', () => {
+  const r = spawnSync('node', [join(here, 'test_app_update.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('app logo (LOGO.md): the drawing rules refuse scripts, outside links, text and non-square drawings; npm run icons fetches the pinned renderer by fingerprint, draws a contact sheet and every icon at its size, updates the manifest and index.html only where needed; the check warns about placeholder and stale icons and refuses an SVG that runs a script', () => {
   const r = spawnSync('node', [join(here, 'test_icons.mjs')], { encoding: 'utf8', timeout: 600000 });
   assert.equal(r.status, 0, r.stderr || r.stdout);
