@@ -124,6 +124,42 @@ code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: .
 .feedback-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: start; padding: 14px 16px; }
 .feedback-item + .feedback-item { border-top: 1px solid var(--line); }
 .feedback-msg { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; }
+.fb-shot { display: inline-block; margin-top: 6px; }
+.fb-shot img { max-width: 240px; max-height: 160px; border: 1px solid var(--line); border-radius: 6px; display: block; }
+/* the Send feedback form (web/feedback.js) */
+dialog.fb-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; }
+.fb-dialog form, .fb-dialog { display: grid; gap: 14px; }
+.fb-dialog:not([open]) { display: none; }
+.fb-head { display: flex; gap: 12px; align-items: flex-start; }
+.fb-title { flex: 1; min-width: 0; }
+.fb-title h2 { margin: 0 0 2px; }
+.fb-title p { margin: 0; }
+.fb-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.fb-inbox { flex: none; font-weight: 600; padding: 10px 14px; }
+.fb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fb-field { display: grid; gap: 6px; align-content: start; color: var(--muted); }
+.fb-label { color: var(--text); font-weight: 700; font-size: 14px; }
+.fb-seg { display: inline-flex; width: max-content; border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 2px; background: var(--bg); }
+.fb-seg label { display: block; color: var(--text); font-size: 14px; }
+.fb-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fb-seg span { display: block; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.fb-seg input:checked + span { background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 700; }
+.fb-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-drop { border: 1px dashed var(--line); border-radius: 8px; padding: 16px; display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text); font-size: 14px; }
+.fb-drop.fb-drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.fb-drop-off { padding: 12px; }
+.fb-drop-text { display: inline-flex; align-items: center; gap: 8px; }
+.fb-preview { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.fb-preview img { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.fb-preview > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fb-check { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: 14px; }
+.fb-check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.fb-type { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; background: var(--off-bg); color: var(--off); }
+.fb-type.fb-bug { background: var(--bad-bg); color: var(--bad); }
+.fb-type.fb-idea { background: var(--ok-bg); color: var(--ok); }
+.fb-type.fb-ux { background: var(--warn-bg); color: var(--warn); }
+.fb-list { display: grid; }
+.fb-row { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
 .help-grid { display: grid; gap: 12px; }
 .help-section { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px; }
 .help-section:first-of-type { border-top: 0; padding-top: 0; }
@@ -131,6 +167,8 @@ code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: .
 .help-section p { margin: 0; }
 @media (max-width: 680px) {
   .feedback-item { grid-template-columns: 1fr; }
+  .fb-grid { grid-template-columns: 1fr; }
+  .fb-head { flex-wrap: wrap; }
 }
 
 /* ---------- teacher dashboard: summary tiles, student list, detail panel ---------- */

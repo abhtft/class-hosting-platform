@@ -409,6 +409,11 @@ await step('feedback form backend: type, area, summary, details, screen details,
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('feedback form page: current screen, screen details, image checks, request body', () => {
+  const r = spawnSync('node', [join(here, 'test_feedback_form.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run login -- --google: the computer makes its own token and sends only a hash, shows a code, waits for the student, saves the token in .env.local and never prints it; a refusal saves nothing', () => {
   const r = spawnSync('node', [join(here, 'test_pair_cli.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
