@@ -166,3 +166,15 @@ Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground
 
 **After apply, check.**
 - [ ] In a freshly downloaded kit, `npm run build` in `frontend/` passes, and `FORCE_REFRESH=1 npm run build` writes a `dist/version.json` whose `minVersion` equals `version`.
+
+## 12. Plan only: student kit phase 2 and the merged priority list (2026-12-12)
+
+**What changed.** A plan, no code: [docs/future/KIT_PHASE2_PLAN.md](docs/future/KIT_PHASE2_PLAN.md) (copy in the project files, `plans/KIT_PHASE2_PLAN.md`) and FUTURE.md section 23. It researches current open-source tools for student sites, proposes kit phase 2A (K1 to K7, kit 2.21.0) and 2B (K8 to K12), and merges every earlier plan into one Critical, Medium, Low list (section 8). Decisions K-D1 to K-D9 are open with recommended answers.
+
+**New AWS resources or permissions:** none (2A and 2B need no AWS change).
+
+**Laptop steps.** Nothing for this plan. The plan recommends doing the waiting laptop work first, before kit phase 2 lands: `git pull`, `node setup.mjs plan --profile default`, review, `node setup.mjs apply <plan id> --profile default` for sections 7 to 11, then the test guides. In parallel (owner, console): ask AWS to raise the Lambda concurrency limit, move the account off the Free plan, turn on branch protection and secret scanning.
+
+**After reading, check.**
+- [ ] Answer K-D1 to K-D9 (plan section 11), or say "defaults".
+- [ ] Sections 7 to 11 applied and their checklists ticked before the first kit 2.21.0 PR is merged.
