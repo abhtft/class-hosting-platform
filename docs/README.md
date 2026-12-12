@@ -103,6 +103,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [ADMIN_APPROVAL_LIVE_TEST.md](ADMIN_APPROVAL_LIVE_TEST.md) | Live test guide for the teacher-approved AWS extras (phases R1 to R4), to run after deployment |
 | [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
 | [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
+| [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md) | Plan: how installed apps (PWA and Play) get new versions, what to build now and what with Play |
 | [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
 | [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
 | [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) | Design: standard features for every student app (shell, 404, legal and SEO, profile, settings, my data, headers, visit counts), must-have vs optional, in phases. Built in phases: see [APP_BASELINE.md](APP_BASELINE.md) |
