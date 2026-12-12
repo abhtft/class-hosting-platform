@@ -139,3 +139,19 @@ Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground
 - [ ] Portal function logs: no `AccessDenied`.
 
 **Open choices for you** (all on the recommended answer for now; tell the thread to change any): D3 managed shell, D4 no e-mail to visitors in beta, D5 visit counts later, D6 content security policy stays report-only, D7 legal wording is a plain template (not legal advice; have the institute read it before a public launch).
+
+## 10. Waiting for the laptop: the new-version bar (U1 and U2, kit 2.20.0, unreleased, 2026-12-12)
+
+**What changed (PR 34).** Every new app build and the two portal pages show "A new version is ready. Refresh" to a visitor who returns to an open app. `version.json` is written by the kit build (Vite plugin in `vite.config.ts`) and by the portal publish (`starter/publish-files.mjs`, listed in the signed file hashes). `FORCE_REFRESH=1` (site build) or `PORTAL_FORCE_REFRESH=1` (portal publish) shows a blocking "This app was updated" screen on older copies. The Lambda serves any `version.json` as `no-store`. The API rule (add first, remove after 7 days) is in the kit `AGENTS.md` and `docs/API_REFERENCE.md` section 11. Design: `docs/future/UPDATE_STRATEGY_PLAN.md` (U3 service worker and U4 Play routine are not built).
+
+**New AWS resources or permissions:** none.
+
+**Laptop steps.**
+1. `git pull`, then `node setup.mjs plan --profile default`. Expect only the Lambda code change (`cache_control`), no template change. Review it.
+2. `node setup.mjs apply <plan id> --profile default`, then publish the portal pages and kit as usual (`node admin.mjs publish ...`, as in section 9).
+3. Kit 2.20.0 is still unreleased, so its hash in `tests/kit-versions.json` was re-recorded; if 2.20.0 was already published, bump the kit version instead.
+
+**After apply, check.**
+- [ ] `https://<portal>/version.json` answers with a version and `cache-control: no-cache` (portal) and a published site's `/version.json` with `no-store`.
+- [ ] Open the teacher page installed on a phone, publish again, come back to the app: the bar appears, a tap shows the new version.
+- [ ] Optional: publish with `PORTAL_FORCE_REFRESH=1` once and see the "This app was updated" screen, then publish normally.
