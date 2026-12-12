@@ -148,7 +148,7 @@ Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground
 
 **Laptop steps.**
 1. `git pull`, then `node setup.mjs plan --profile default`. Expect only the Lambda code change (`cache_control`), no template change. Review it.
-2. `node setup.mjs apply <plan id> --profile default`, then publish the portal pages and kit as usual (`node admin.mjs publish ...`, as in section 9).
+2. `node setup.mjs apply <plan id> --profile default` (this also republishes the portal pages and the kit, including `app-update.js` and `version.json`).
 3. Kit 2.20.0 is still unreleased, so its hash in `tests/kit-versions.json` was re-recorded; if 2.20.0 was already published, bump the kit version instead.
 
 **After apply, check.**
