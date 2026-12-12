@@ -236,3 +236,9 @@ Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked
 Design: [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md). How a new version reaches an installed app (browser install today, Play Store TWA later). Installed apps already load the live site because there is no service worker, so the plan adds only the edges: a "new version, tap to refresh" notice with a `minVersion` switch and an API compatibility rule now (U1, U2), and a safe service worker plus the Play shell release routine with Play phases 3 and 4 (U3, U4). U1 and U2 are built (kit 2.20.0, unreleased); U3 and U4 are not.
 
 - **Done when:** U1 and U2 are built and tested on a phone before beta; U3 and U4 ship with the Play work.
+
+## 23. Student kit phase 2: a stronger backbone, and one merged priority list
+
+Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of current open-source tools for student sites and the kit items that follow from it: React 19 and Vite 8 under a supply-chain guard (K1), design tokens and accessible components (K2), one schema per data shape shared by page and backend (K3), a data hook and an API contract check (K4), a standard-library route, validation and log helper for the backend (K5), tests a student can run (K6), AI rules split into skills (K7); then router parameters, speed, two languages, error reports and new add-ons (K8 to K12). Section 8 of the plan merges every earlier plan into one Critical, Medium, Low list. **Plan only**; decisions K-D1 to K-D9 open, recommended answers in the plan.
+
+- **Done when:** phase 2A (K1 to K7) is released as a kit version, a fresh and an upgraded older app pass `check` and `npm test`, and the AI-editor evals score at least as well as before.
