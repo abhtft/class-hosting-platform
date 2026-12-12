@@ -53,7 +53,8 @@ for (const [from, to] of [['student/portal-deploy.mjs', 'portal-deploy.mjs'], ['
   ['student/class_quality.py', 'backend/class_quality.py'], ['student/class_quality.mjs', 'variants/node-backend/class_quality.mjs'],
   ['student/class_auth.py', 'backend/class_auth.py'], ['student/class_auth.mjs', 'variants/node-backend/class_auth.mjs'],
   ['student/class_account.py', 'backend/class_account.py'], ['student/class_account.mjs', 'variants/node-backend/class_account.mjs'],
-  ['student/class_forms.py', 'backend/class_forms.py'], ['student/class_forms.mjs', 'variants/node-backend/class_forms.mjs']]) {
+  ['student/class_forms.py', 'backend/class_forms.py'], ['student/class_forms.mjs', 'variants/node-backend/class_forms.mjs'],
+  ['student/class_schema.py', 'backend/class_schema.py'], ['student/class_schema.mjs', 'variants/node-backend/class_schema.mjs']]) {
   assert.equal(read(join(kit, to)), lf(join(repo, from)), `${to} must be the platform's ${from} (line endings normalised to LF)`);
 }
 const manifest = JSON.parse(read(join(kit, 'kit-manifest.json')));

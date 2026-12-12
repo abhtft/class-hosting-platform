@@ -1,0 +1,345 @@
+{
+ "schema": {
+  "title": "Note",
+  "type": "object",
+  "required": [
+   "title"
+  ],
+  "additionalProperties": false,
+  "properties": {
+   "title": {
+    "type": "string",
+    "title": "Title",
+    "minLength": 2,
+    "maxLength": 10
+   },
+   "email": {
+    "type": "string",
+    "title": "E-mail",
+    "format": "email"
+   },
+   "site": {
+    "type": "string",
+    "title": "Website",
+    "format": "url"
+   },
+   "due": {
+    "type": "string",
+    "title": "Due date",
+    "format": "date"
+   },
+   "at": {
+    "type": "string",
+    "title": "Time",
+    "format": "date-time"
+   },
+   "stars": {
+    "type": "integer",
+    "title": "Stars",
+    "minimum": 1,
+    "maximum": 5
+   },
+   "price": {
+    "type": "number",
+    "title": "Price",
+    "minimum": 0
+   },
+   "done": {
+    "type": "boolean",
+    "title": "Done"
+   },
+   "level": {
+    "type": "string",
+    "title": "Level",
+    "enum": [
+     "easy",
+     "hard"
+    ]
+   },
+   "code": {
+    "type": "string",
+    "title": "Code",
+    "pattern": "^[A-Z]{3}$"
+   },
+   "tags": {
+    "type": "array",
+    "title": "Tags",
+    "maxItems": 2,
+    "items": {
+     "type": "string",
+     "maxLength": 5
+    }
+   },
+   "note": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "title": "Note"
+   },
+   "meta": {
+    "type": "object",
+    "title": "Details",
+    "required": [
+     "by"
+    ],
+    "properties": {
+     "by": {
+      "type": "string",
+      "title": "Author"
+     }
+    }
+   }
+  }
+ },
+ "cases": [
+  [
+   "valid",
+   {
+    "title": "Hello"
+   },
+   {}
+  ],
+  [
+   "missing required",
+   {},
+   {
+    "title": "Title is required."
+   }
+  ],
+  [
+   "blank required",
+   {
+    "title": "   "
+   },
+   {
+    "title": "Title is required."
+   }
+  ],
+  [
+   "too short",
+   {
+    "title": "a"
+   },
+   {
+    "title": "Title must be at least 2 characters."
+   }
+  ],
+  [
+   "too long (code points)",
+   {
+    "title": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+   },
+   {
+    "title": "Title must be at most 10 characters."
+   }
+  ],
+  [
+   "wrong type",
+   {
+    "title": 5
+   },
+   {
+    "title": "Title must be text."
+   }
+  ],
+  [
+   "email",
+   {
+    "title": "ok",
+    "email": "nope"
+   },
+   {
+    "email": "E-mail must be an e-mail address."
+   }
+  ],
+  [
+   "optional empty is fine",
+   {
+    "title": "ok",
+    "email": ""
+   },
+   {}
+  ],
+  [
+   "url",
+   {
+    "title": "ok",
+    "site": "ftp://x"
+   },
+   {
+    "site": "Website must be a web address starting with https://."
+   }
+  ],
+  [
+   "date bad day",
+   {
+    "title": "ok",
+    "due": "2026-02-30"
+   },
+   {
+    "due": "Due date must be a date like 2026-01-31."
+   }
+  ],
+  [
+   "date ok",
+   {
+    "title": "ok",
+    "due": "2024-02-29",
+    "at": "2026-01-31T14:30"
+   },
+   {}
+  ],
+  [
+   "date-time bad",
+   {
+    "title": "ok",
+    "at": "2026-01-31 14:30"
+   },
+   {
+    "at": "Time must be a date and time like 2026-01-31T14:30."
+   }
+  ],
+  [
+   "integer",
+   {
+    "title": "ok",
+    "stars": 2.5
+   },
+   {
+    "stars": "Stars must be a whole number."
+   }
+  ],
+  [
+   "min max",
+   {
+    "title": "ok",
+    "stars": 9,
+    "price": -1
+   },
+   {
+    "stars": "Stars must be at most 5.",
+    "price": "Price must be at least 0."
+   }
+  ],
+  [
+   "boolean",
+   {
+    "title": "ok",
+    "done": "yes"
+   },
+   {
+    "done": "Done must be true or false."
+   }
+  ],
+  [
+   "enum",
+   {
+    "title": "ok",
+    "level": "mid"
+   },
+   {
+    "level": "Level must be one of: easy, hard."
+   }
+  ],
+  [
+   "pattern",
+   {
+    "title": "ok",
+    "code": "ab1"
+   },
+   {
+    "code": "Code is not in the right form."
+   }
+  ],
+  [
+   "array items",
+   {
+    "title": "ok",
+    "tags": [
+     "a",
+     "toolong"
+    ]
+   },
+   {
+    "tags.1": "Item 2 of tags must be at most 5 characters."
+   }
+  ],
+  [
+   "array size",
+   {
+    "title": "ok",
+    "tags": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   {
+    "tags": "Tags must have at most 2 items."
+   }
+  ],
+  [
+   "nullable",
+   {
+    "title": "ok",
+    "note": null
+   },
+   {}
+  ],
+  [
+   "nullable wrong",
+   {
+    "title": "ok",
+    "note": 3
+   },
+   {
+    "note": "Note must be text."
+   }
+  ],
+  [
+   "nested",
+   {
+    "title": "ok",
+    "meta": {}
+   },
+   {
+    "meta.by": "Author is required."
+   }
+  ],
+  [
+   "extra field",
+   {
+    "title": "ok",
+    "hack": 1
+   },
+   {
+    "hack": "hack is not an allowed field."
+   }
+  ],
+  [
+   "not an object",
+   "hi",
+   {
+    "": "Note must be a group of fields."
+   }
+  ]
+ ],
+ "bad_schemas": [
+  {
+   "type": "string",
+   "minlength": 3
+  },
+  {
+   "type": "object",
+   "additionalProperties": true
+  },
+  {
+   "properties": {
+    "a": {
+     "oneOf": []
+    }
+   }
+  }
+ ]
+}

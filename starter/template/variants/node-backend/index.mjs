@@ -15,6 +15,7 @@
 import { AiError, ask } from './class_ai.mjs'; // the platform's helper for the class AI: two lines are all you need
 import * as storage from './class_storage.mjs'; // the platform's helper for saving data (needs the teacher to switch class storage on)
 import * as classAccount from './class_account.mjs'; // profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
+import * as classSchema from './class_schema.mjs'; // one description of each kind of data (backend/schemas/*.json), the same rules the page checks (see AGENTS.md, "Data shapes")
 import * as classForms from './class_forms.mjs'; // a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import * as classAuth from './class_auth.mjs'; // the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import * as feedback from './feedback.mjs'; // the app's feedback button route (POST /app-feedback)
@@ -91,9 +92,10 @@ export const handler = async (event) => {
   if (path === '/notes' && (method === 'GET' || method === 'POST')) {
     try {
       if (method === 'GET') return json(200, { notes: (await storage.items('notes')).map((row) => row.value).slice(-20) }); // ids start with the time: oldest first
-      const text = String(readJson(event).text ?? '').trim();
-      if (!text || text.length > 200) return json(400, { error: 'bad_request', message: 'Send a note of 1 to 200 characters.' });
-      const note = { id: String(Date.now()).padStart(13, '0'), text };
+      const body = readJson(event);
+      const problems = classSchema.validate('note', body); // backend/schemas/note.json: the page checks the same file before sending
+      if (Object.keys(problems).length) return classSchema.problemResponse(problems); // 400 with every field's problem, in words the page can show
+      const note = { id: String(Date.now()).padStart(13, '0'), text: body.text.trim() };
       await storage.put('notes', note.id, note); // THE storage call: collection, id, any JSON
       return json(201, note);
     } catch (error) {

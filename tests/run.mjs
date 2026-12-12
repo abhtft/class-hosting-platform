@@ -455,6 +455,11 @@ await step('npm run check and the app baseline: a fresh kit has the shell, the n
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('class_schema: the page, the Python and the Node backend give the same problems in the same words for every shared case; unsupported schema words are refused', () => {
+  const r = spawnSync('node', [join(here, 'test_class_schema.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit phase 2: React 19 and Vite 8 in the starter, safe installs, and the checks for older apps; each later step adds its part', () => {
   const r = spawnSync('node', [join(here, 'test_kit_phase2.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

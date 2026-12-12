@@ -9,8 +9,9 @@
  */
 
 /** A failed call. `status` is 0 when the server could not be reached. `message` is safe to show to the user. */
+/** `fields` holds one message per form field when the backend refused the data (class_schema: { title: 'Title is required.' }). */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public fields: Record<string, string> = {}) {
     super(message)
     this.name = 'ApiError'
   }
@@ -69,7 +70,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
         await sleep(Math.min(Number.isFinite(asked) && asked > 0 ? asked : 400 * 2 ** attempt, 4000) + Math.random() * 300)
         continue
       }
-      throw new ApiError(response.status, code, FRIENDLY[code] ?? String(body?.message ?? `Something went wrong (${response.status}).`))
+      throw new ApiError(response.status, code, FRIENDLY[code] ?? String(body?.message ?? `Something went wrong (${response.status}).`), body?.fields && typeof body.fields === 'object' ? body.fields : {})
     }
     return body as T
   }

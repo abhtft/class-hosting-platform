@@ -72,6 +72,43 @@ try {
   assert.match(readFileSync(join(fresh, 'frontend', 'src', 'platform', 'Routes.tsx'), 'utf8'), /isDev && path === '\/_kit'/, 'the gallery exists only in npm run dev');
   assert.match(readFileSync(join(fresh, 'AGENTS.md'), 'utf8'), /Build pages from the platform's components/);
   say('design tokens and 19 accessible components ship in src/platform/ (no package); fields wire labels and errors; /_kit only in dev; the AI rules point to them');
+
+  // ---- K3 and K4 ----
+  assert.ok(json(fresh, 'platform.json').managed.includes('backend/class_schema.py'));
+  assert.equal(json(fresh, 'package.json').scripts.types, 'node tools/types.mjs');
+  assert.ok(json(fresh, 'platform.json').managedScripts.includes('types'));
+  assert.deepEqual(json(fresh, 'backend/schemas/note.json').required, ['text']);
+  assert.match(readFileSync(join(fresh, 'backend', 'app.py'), 'utf8'), /class_schema\.validate\("note", body\)/);
+  assert.match(readFileSync(join(fresh, 'variants', 'node-backend', 'index.mjs'), 'utf8'), /classSchema\.validate\('note', body\)/);
+  assert.match(readFileSync(join(fresh, 'frontend', 'vite.config.ts'), 'utf8'), /'@schemas': schemasDir/);
+  assert.deepEqual(json(fresh, 'frontend/tsconfig.json').compilerOptions.paths, { '@schemas/*': ['../backend/schemas/*'] });
+  const before = readFileSync(join(fresh, 'frontend', 'src', 'types.gen.ts'), 'utf8');
+  const gen = spawnSync(process.execPath, [join('tools', 'types.mjs')], { cwd: fresh, encoding: 'utf8' });
+  assert.equal(gen.status, 0, gen.stderr);
+  assert.equal(readFileSync(join(fresh, 'frontend', 'src', 'types.gen.ts'), 'utf8'), before, 'the shipped types.gen.ts is what npm run types writes');
+  assert.match(before, /export type Note = \{\n[\s\S]*text: string/);
+  writeFileSync(join(fresh, 'backend', 'schemas', 'booking.json'), JSON.stringify({ type: 'object', required: ['day'], properties: { day: { type: 'string', format: 'date' }, seats: { type: 'integer' }, level: { enum: ['a', 'b'] }, tags: { type: 'array', items: { type: ['string', 'null'] } } } }));
+  spawnSync(process.execPath, [join('tools', 'types.mjs')], { cwd: fresh, encoding: 'utf8' });
+  assert.match(readFileSync(join(fresh, 'frontend', 'src', 'types.gen.ts'), 'utf8'), /export type Booking = \{\n  day: string\n  seats\?: number\n  level\?: "a" \| "b"\n  tags\?: \(string \| null\)\[\]\n\}/);
+  say('backend/schemas/note.json is checked by the starter backend (Python and Node); @schemas resolves in Vite and TypeScript; npm run types writes one type per schema');
+
+  results = check(fresh);
+  assert.equal(find(results, 'schema-invalid').length, 0);
+  assert.equal(find(results, 'api-route-unknown').length, 0, 'the starter calls only addresses its backend answers (helpers and /_jobs included)');
+  writeFileSync(join(fresh, 'backend', 'schemas', 'broken.json'), JSON.stringify({ type: 'string', minlength: 3 }));
+  writeFileSync(join(fresh, 'frontend', 'src', 'Tasks.tsx'), "import { api } from './api'\nimport { useApi, useSend } from './platform'\nexport function T() { useApi<{ a: number }>('/tasks'); useSend('POST', '/tasks/add'); api(`/notes/${1}`); api('/notes?x=1'); api(`/forms/${'x'}/entries`); return null }\n");
+  results = check(fresh);
+  assert.equal(find(results, 'schema-invalid')[0]?.level, 'error');
+  assert.match(find(results, 'schema-invalid')[0].text, /broken\.json.*minlength/);
+  const unknown = find(results, 'api-route-unknown').map((r) => r.text);
+  assert.equal(unknown.length, 3, unknown.join('\n'));
+  assert.ok(unknown.some((t) => t.includes('/api/tasks,')) && unknown.some((t) => t.includes('/api/tasks/add')) && unknown.some((t) => t.includes('/api/notes/*')));
+  say('a schema with an unknown word stops the deploy; a page calling an address no backend route answers gets a warning naming the file');
+
+  const pageFiles = ['data.ts', 'schema.ts', 'useForm.ts'].map((f) => readFileSync(join(fresh, 'frontend', 'src', 'platform', f), 'utf8')).join('\n');
+  assert.ok(!/useActionState|\buse\(/.test(pageFiles), 'kit-managed code stays React 18 compatible');
+  assert.match(readFileSync(join(fresh, 'AGENTS.md'), 'utf8'), /## Data shapes and loading data/);
+  say('useApi, useSend, useForm and the schema helpers are exported from ./platform and documented in the AI rules');
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

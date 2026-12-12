@@ -46,8 +46,12 @@ function appUpdate(): Plugin {
   }
 }
 
+// '@schemas/note.json' is backend/schemas/note.json: one description of each kind of data, checked by the page and the backend (AGENTS.md, "Data shapes")
+const schemasDir = decodeURIComponent(new URL('../backend/schemas', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1')
+
 export default defineConfig({
   plugins: [react(), routesFile(), appUpdate()],
+  resolve: { alias: { '@schemas': schemasDir } },
   // the portal's address (from platform.json), for the footer's "Report this site" link
   define: { __PORTAL_URL__: JSON.stringify((platform as { portal?: string }).portal ?? '') },
   build: {
@@ -56,6 +60,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    fs: { allow: ['.', schemasDir] }, // the dev server may read the schemas next to the backend
     proxy: {
       '/api': 'http://127.0.0.1:8788',
     },
