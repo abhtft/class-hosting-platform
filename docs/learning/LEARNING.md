@@ -246,6 +246,8 @@ Key ideas: the AI's text is shown to the teacher as **quoted student text, never
 
 ### 5.8 Playground (GitHub mode, and the planned AWS mode)
 
+Deep dive (theory, the real GitHub calls, lessons, exercises): [PLAYGROUND_LEARNING.md](PLAYGROUND_LEARNING.md).
+
 - **GitHub mode (built, #21, #33):** teacher-owned GitHub App -> private repo in the class org named after the site -> kit committed -> members invited -> the repo's workflow trades GitHub's OIDC token at `POST /api/student/github-deploy` for a 30-minute `mdg_` token and runs the unchanged `portal-deploy.mjs`. Hand-over only unbinds (a GitHub App cannot transfer repos). Not yet tried on real GitHub and AWS.
 - **AWS mode (plan only, #36):** per-project toggle "save in GitHub or AWS"; phase A = project sync + `npm run login` / `pull` + desktop editors, no AWS change. GitHub mode is never removed.
 

@@ -67,6 +67,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [SETTINGS.md](SETTINGS.md) | Generated from `config/settings.json`: every platform limit, with its default, range, scope and risk |
 | [AWS_LEARNINGS.md](AWS_LEARNINGS.md) | A learning guide to the AWS ideas in this project (not instructions) |
 | [learning/LEARNING.md](learning/LEARNING.md) | A learning guide to how the product was planned and decided: timeline, plan A to B switches, building blocks, decision log, 100 questions with answers |
+| [learning/PLAYGROUND_LEARNING.md](learning/PLAYGROUND_LEARNING.md) | Study guide to the Playground's architecture: GitHub App, OAuth, OIDC keyless deploys, the real calls, lessons, GitHub vs AWS mode, exercises |
 
 ### 2.3 Built features
 
