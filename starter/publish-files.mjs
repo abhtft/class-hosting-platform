@@ -42,7 +42,7 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
  * kit or editor package is found by `verify` (and by anything else that checks the signature) even by someone who can write the portal's files but
  * cannot use the signing key. The manifest cannot list itself or its signature.
  */
-export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000) } = {}) {
+export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000), forceRefresh = false } = {}) {
   const base = String(portalUrl).replace(/\/$/, '');
   mkdirSync(dir, { recursive: true });
   const kit = buildKitZip(join(dir, 'starter-kit.zip'), { portalUrl: base, signingKey: signer?.publicKeyPem ?? '' });
@@ -51,7 +51,10 @@ export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], n
   copyFileSync(join(dir, pinned), join(dir, 'class-platform-mcp.tgz'));
   writeFileSync(join(dir, 'mcp-version.json'), `${JSON.stringify({ version: pack.version, url: `${base}/${pinned}`, alias: `${base}/class-platform-mcp.tgz`, sha256: pack.sha256, kitVersion: pack.kitVersion }, null, 2)}\n`);
   if (signer) writeFileSync(join(dir, 'signing-key.pub'), signer.publicKeyPem);
-  const listed = [...pages.map(([name, path]) => [name, path]), ...['starter-kit.zip', pinned, 'class-platform-mcp.tgz', 'mcp-version.json', ...(signer ? ['signing-key.pub'] : [])].map((name) => [name, join(dir, name)])];
+  // the portal's own "new version" check (web/app-update.js): the stamp is the publish time; forceRefresh sets minVersion (PORTAL_FORCE_REFRESH=1 in admin.mjs)
+  const stamp = new Date(now() * 1000).toISOString().replace(/\D/g, '').slice(0, 14);
+  writeFileSync(join(dir, 'version.json'), JSON.stringify({ version: stamp, minVersion: forceRefresh ? stamp : '' }));
+  const listed = [...pages.map(([name, path]) => [name, path]), ...['starter-kit.zip', 'version.json', pinned, 'class-platform-mcp.tgz', 'mcp-version.json', ...(signer ? ['signing-key.pub'] : [])].map((name) => [name, join(dir, name)])];
   const portalFiles = Object.fromEntries(listed.map(([name, path]) => [name, sha256(readFileSync(path))]).sort(([a], [b]) => (a < b ? -1 : 1)));
   // serial: every publish has a higher one than the one before (a teacher's rollback included), so a replayed old manifest is told apart from a rollback
   const signed = signer ? { serial: now(), keyId: fingerprint(signer.publicKeyPem) } : {};
@@ -62,7 +65,7 @@ export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], n
     if (!verifyBytes(manifest, signature, signer.publicKeyPem)) throw new Error('The kit signature does not verify with the signing key, so nothing was published.');
     writeFileSync(join(dir, 'kit-version.json.sig'), `${signature}\n`);
   }
-  const files = ['starter-kit.zip', 'kit-version.json', ...(signer ? ['kit-version.json.sig', 'signing-key.pub'] : []), pinned, 'class-platform-mcp.tgz', 'mcp-version.json'];
+  const files = ['starter-kit.zip', 'version.json', 'kit-version.json', ...(signer ? ['kit-version.json.sig', 'signing-key.pub'] : []), pinned, 'class-platform-mcp.tgz', 'mcp-version.json'];
   return { files, kitVersion: kit.version, mcpVersion: pack.version, signed: Boolean(signer), portalFiles };
 }
 

@@ -603,3 +603,11 @@ The public API (`LeadsApiUrl` output; no session, throttle 20 a second):
 | `GET /v1/lead.js` | The card script, cached an hour |
 | `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
 | `POST /v1/lead` | Body (sent as text/plain JSON): `site, version, name, phone, email, interest, note, adult, marketing, website (hidden), ms, page, ref, utm_*, fbclid, gclid, vid, lang`. 201 new, 200 merged or silently dropped (hidden field filled, sent too fast), 400 a field, 403 another origin, 404 off, 409 an older notice, 413 too large, 429 a rate limit |
+
+## 11. Changing the API while old copies of an app are open (docs/future/UPDATE_STRATEGY_PLAN.md, U2)
+
+Installed apps and open tabs run the code they loaded, sometimes for days, so the platform's routes and the kit's backend follow *expand, then contract*:
+
+- **Only add** fields, routes and optional parameters; never make an optional field required.
+- **Remove or rename** in two deploys at least **7 days** apart: first the new name beside the old one, later the removal. Stored data follows the same order (read both shapes, move the data, drop the old shape).
+- Pages and the portal publish `version.json` (`{version, minVersion}`, served `no-store`); an open copy on an older version shows a refresh bar. `minVersion` (set by `FORCE_REFRESH=1` on a site build, `PORTAL_FORCE_REFRESH=1` on a portal publish) turns the bar into a "This app was updated" screen, for a security fix or a breaking change only.

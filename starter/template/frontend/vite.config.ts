@@ -24,8 +24,27 @@ function routesFile(): Plugin {
   }
 }
 
+/**
+ * The "new version" bar: stamps each build with its time (YYYYMMDDHHMMSS), writes `version.json` next to index.html and adds the stamp and
+ * the bar's script (public/app-update.js) to the page. `FORCE_REFRESH=1 npm run deploy` also sets "minVersion", which makes every copy of the
+ * app that is still open on an older version show a "This app was updated" screen (for a security fix or a breaking change only).
+ */
+function appUpdate(): Plugin {
+  const version = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
+  return {
+    name: 'app-update',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { name: 'app-version', content: version }, injectTo: 'head' },
+      { tag: 'script', attrs: { src: '/app-update.js', defer: true }, injectTo: 'body' },
+    ],
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, minVersion: process.env.FORCE_REFRESH ? version : '' }) })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), routesFile()],
+  plugins: [react(), routesFile(), appUpdate()],
   // the portal's address (from platform.json), for the footer's "Report this site" link
   define: { __PORTAL_URL__: JSON.stringify((platform as { portal?: string }).portal ?? '') },
   build: {

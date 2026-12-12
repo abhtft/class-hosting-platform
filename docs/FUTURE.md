@@ -227,12 +227,12 @@ These were considered and set aside. Reopen only with a reason written down.
 
 ## 21. Beta readiness, ranked
 
-Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked list (Critical, Medium, Low) of what the beta and Google Play publishing still need, with effort and order. It ranks section 1 above together with the work added since 2.18.0; section 1 stays the list of record. Nothing in it is built.
+Design: [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md). A ranked list (Critical, Medium, Low) of what the beta and Google Play publishing still need, with effort and order. It ranks section 1 above together with the work added since 2.18.0; section 1 stays the list of record. U1 and U2 are built (kit 2.20.0, unreleased); U3 and U4 are not.
 
 - **Done when:** every Critical item (C1 to C9) is done and the Play prerequisites P1 to P6 are ticked.
 
 ## 22. Updates for installed apps (PWA and Play)
 
-Design: [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md). How a new version reaches an installed app (browser install today, Play Store TWA later). Installed apps already load the live site because there is no service worker, so the plan adds only the edges: a "new version, tap to refresh" notice with a `minVersion` switch and an API compatibility rule now (U1, U2), and a safe service worker plus the Play shell release routine with Play phases 3 and 4 (U3, U4). Nothing in it is built.
+Design: [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md). How a new version reaches an installed app (browser install today, Play Store TWA later). Installed apps already load the live site because there is no service worker, so the plan adds only the edges: a "new version, tap to refresh" notice with a `minVersion` switch and an API compatibility rule now (U1, U2), and a safe service worker plus the Play shell release routine with Play phases 3 and 4 (U3, U4). U1 and U2 are built (kit 2.20.0, unreleased); U3 and U4 are not.
 
 - **Done when:** U1 and U2 are built and tested on a phone before beta; U3 and U4 ship with the Play work.
