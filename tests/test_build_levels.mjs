@@ -317,6 +317,41 @@ try {
   assert.equal(buildLevelLine(oldDir), null);
   say('the status command prints one build level line, and nothing for an older project');
 
+  // ---- the teacher's limits reach the kit, and the deploy reports the level ----
+  const deploy = await import(`${pathToFileURL(join(repo, 'student', 'portal-deploy.mjs')).href}?levelline`);
+  const limitsDir = fresh('limits');
+  assert.equal(deploy.saveBuildLimits({ build_levels: { floor: 'medium', ceiling: 'high' } }, limitsDir), true);
+  assert.deepEqual(JSON.parse(read(limitsDir, '.build-limits.json')), { floor: 'medium', ceiling: 'high' });
+  assert.equal(level(limitsDir, 'set', 'critical', '--editor', 'cursor').status, 1, 'above the teacher\'s highest level is refused');
+  assert.equal(level(limitsDir, 'set', 'low', '--editor', 'cursor').status, 1, 'below the teacher\'s lowest level is refused');
+  assert.equal(level(limitsDir, 'set', 'high', '--editor', 'cursor').status, 0);
+  assert.equal(deploy.saveBuildLimits({ build_levels: { floor: 'x' } }, limitsDir), false, 'a reply without limits writes nothing');
+  assert.equal(deploy.saveBuildLimits({}, limitsDir), false);
+  const oldProject = fresh('limits-old');
+  edit(oldProject, 'platform.json', (t) => t.replace('"buildLevels": true,', ''));
+  assert.equal(deploy.saveBuildLimits({ build_levels: { floor: 'low', ceiling: 'high' } }, oldProject), false, 'a project that never uses build levels gets no file');
+  const { createServer } = await import('node:http');
+  const seen = [];
+  const server = createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { seen.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"recorded":true}'); }); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const { spawn } = await import('node:child_process');
+  const runReport = (dir, url) => new Promise((resolve) => {
+    const child = spawn('node', ['--input-type=module', '-e', `process.env.PORTAL_DEPLOY_NO_MAIN='1'; const m = await import(${JSON.stringify(pathToFileURL(join(repo, 'student', 'portal-deploy.mjs')).href)}); console.log(await m.reportBuildLevel('sess123', ${JSON.stringify(dir)}));`], { env: { ...process.env, PORTAL_URL: url } });
+    let out = '';
+    child.stdout.on('data', (c) => { out += c; });
+    child.on('close', () => resolve(out));
+  });
+  const reported = await runReport(limitsDir, `http://127.0.0.1:${port}`);
+  server.close();
+  assert.match(reported, /true/);
+  assert.equal(seen[0].url, '/api/student/build-level');
+  assert.equal(seen[0].auth, 'Bearer sess123');
+  assert.equal(seen[0].body.level, 'high');
+  assert.equal(seen[0].body.editor, 'cursor');
+  assert.match(await runReport(oldProject, 'http://127.0.0.1:1'), /false/, 'no build-state.json, nothing reported, no failure');
+  say('the teacher\'s limits are written to .build-limits.json and honoured; a deploy reports the level (best effort, never fails)');
+
   // ---- the guide says what the tool does ----
   const guide = read(kit, 'LEVELS.md');
   for (const word of ['Step 1', 'Step 2', 'Step 3', 'Step 4', 'Step 5', 'Low (about 10 minutes)', 'Medium (about 30 minutes)', 'High (about 90 minutes)', 'Critical (up to 3 hours)', 'PLAN.md', 'TASKS.md', 'REVIEW.md', 'independent review', 'never lowers']) {

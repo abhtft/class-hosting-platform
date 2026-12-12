@@ -1,6 +1,6 @@
-# Testing build levels (phases L1 and L2)
+# Testing build levels (phases L1, L2 and L3)
 
-What to test, in what order, and what "good" looks like. Nothing here needs an AWS change: the code is in the student kit, so you test with a kit you build or download. How it works: [../BUILD_LEVELS.md](../BUILD_LEVELS.md).
+What to test, in what order, and what "good" looks like. Sections 0 to 6 need only the student kit (build one, no AWS change). Section 7 (the teacher's limits) needs the portal code applied to AWS (HANDOFF section 21, a code-only update). How it works: [../BUILD_LEVELS.md](../BUILD_LEVELS.md).
 
 Tell the thread what failed (copy the red message or the AI's exact words) and which editor and model you used; fixes come as new PRs.
 
@@ -8,7 +8,7 @@ Tell the thread what failed (copy the red message or the AI's exact words) and w
 
 **Without applying anything:** in the repository, `git pull`, then
 `node starter/build-kit.mjs C:\temp\levels-test` (any empty folder). Open that folder in your editor.
-**From the portal:** after the laptop apply (HANDOFF section 14 and the new section 20), download the kit from the portal as usual.
+**From the portal:** after the laptop apply (HANDOFF section 14 and the new section 21), download the kit from the portal as usual.
 
 Then in that folder: `npm ci --prefix frontend` once, so build and tests can run.
 
@@ -93,6 +93,16 @@ Ask the AI: *"Which build level is this project at?"* It should call `build_leve
 
 Take a project made before this change (no `buildLevels` in `platform.json`). `npm run check` shows **no** new level result. Run `npm run platform -- update --apply` (or deploy: the kit syncs itself): `LEVELS.md` and `npm run level` arrive; a new AI session in that project runs the level questions because no level is set, and only then do level results start to appear.
 
-## 7. What to report
+## 7. The teacher's limits (after the portal apply)
+
+1. Open a project's drawer in the teacher portal. A **Build level** section shows "May choose: Low to Critical (class setting)" and "No level recorded yet".
+2. **Class levels...**: set Medium to High and save. The section now says Medium to High (class setting).
+3. In the student's kit run `npm run status` (it signs in and writes `.build-limits.json`). Then `npm run level -- set critical --editor cursor` must be refused and `set low` too; `set high` works. `npm run level` shows "Teacher limits".
+4. **Set this student's levels...**: set the highest to Critical for this project only. Status again, then `set critical` works. Choose "Same as the class" for both and it goes back to Medium to High.
+5. Try a lowest above the highest: the portal says no.
+6. Build and deploy (`npm run deploy`). The drawer's **Last deploy** now shows the level, the editor, the minutes, the questions and "checks passed" or "not verified".
+7. A revoked project shows the section but no buttons.
+
+## 8. What to report
 
 A short list is enough: editor and model, level, minutes, questions, what was skipped, any wrong model name, any step where the AI did something the guide does not say. If a whole level feels wrong (too many questions at Medium, too few at High), say which and what you would change; the numbers are data in `tools/build-levels.json`.

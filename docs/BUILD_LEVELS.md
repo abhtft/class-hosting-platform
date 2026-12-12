@@ -1,6 +1,6 @@
 # Build levels: how much care an AI gives a student's app
 
-**Status:** phases L1 and L2 built (kit 2.20.0, unreleased, no AWS change). Phase L3 (teacher limits in the portal) and L4 (the teacher approves the first public deploy of a Critical app) are in [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md). How to test it: [testing/BUILD_LEVELS_TESTING.md](testing/BUILD_LEVELS_TESTING.md).
+**Status:** phases L1, L2 and L3 built (kit 2.20.0, unreleased; L3 is portal code only, no new AWS resource or permission). Phase L4 (the teacher approves the first public deploy of a Critical app) are in [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md). How to test it: [testing/BUILD_LEVELS_TESTING.md](testing/BUILD_LEVELS_TESTING.md).
 
 ## 1. What it is, in plain words
 
@@ -33,7 +33,7 @@ Students use different editors: Antigravity, Cursor, Claude Code, GitHub Copilot
 The student **chooses**. The checklist and the teacher set limits:
 
 - **The app's lowest level** (from the checklist): keeping visitors' data means at least Medium; sign-in with data, data of people who may be under 18, or an AI that acts alone means at least High. It is remembered, so a later `set` cannot go lower.
-- **The teacher's floor and ceiling** (phase L3): read from `.build-limits.json` when present. L1 and L2 only read the file; the portal does not write it yet.
+- **The teacher's floor and ceiling** (phase L3): read from `.build-limits.json` when present. the kit writes it on every sign-in (`portal-deploy.mjs status` or a deploy) from the portal's answer, so it is at most one status or deploy old. Without it (offline, never signed in) there are no limits.
 
 ## 3. The files
 
@@ -96,9 +96,18 @@ Building is paid from the **student's own editor plan**, not the class AI allowa
 - **Effort mapping** (Anthropic's effort levels, <https://platform.claude.com/docs/en/build-with-claude/effort>): Low `low`, Medium `medium`, High `high`, Critical `xhigh`; never `max`, which Anthropic says tends to overthink ordinary tasks. Gemini editors use the same four steps through their thinking level; Antigravity's plan mode is suggested at High and Critical.
 - **Tests:** `tests/test_build_levels.mjs` (table, checklist, `set`, the gates step by step, block mode, older apps, the clock, the live-eval caps, the guides) and the `build_level` part of `tests/test_mcp.mjs`.
 
-## 8. Not built yet
+## 8. The teacher's side (phase L3)
 
-- **L3:** the teacher's floor and ceiling per class and per project in the portal, the level and the gates sent with each deploy, a column in the Sites table.
+Code: `lambda/build_levels.py`, three portal routes, `web/build_levels.js` (the **Build level** section of a project's drawer). No new table, resource or permission: it uses items in the tokens table.
+
+- **Limits.** A lowest and a highest level a student may choose. The class has one pair (`buildlevels#class`; nothing set means Low to Critical, so nothing is limited until the teacher decides); a project may have its own, and its own value wins. An empty value inherits the class. A range is always valid: the portal refuses a lowest above a highest, and if the class later changes so that a project's own value no longer fits, the project's own value wins and the other end follows it.
+- **Where they act.** The student's kit reads them (`.build-limits.json`): `npm run level -- set` refuses a level outside the range, and the checklist minimum still applies on top (the highest of the two lowest bounds). They are advice with teeth in the kit, not a security boundary: a student can edit local files. The teacher's record is the report below.
+- **The report.** After every deploy the kit sends the level, the editor, the minutes, the number of questions asked, and whether the tests passed. The portal keeps only the last one on the project and shows it in the drawer ("Last deploy"). A bad report is ignored, never an error, and a failing report never stops a deploy.
+- **Routes.** `POST /api/admin/tokens/{id}/build-levels {floor?, ceiling?}`, `GET|POST /api/admin/build-levels` (class), `POST /api/student/build-level` (report). The student's own token view (`GET /api/student/me`) and the teacher's token list both carry `build_levels`.
+
+## 9. Not built yet
+
+- **L3 follow-ups:** a column in the Sites table, the gate summary in the deploy report (the report today carries level, editor, minutes, questions and whether tests passed), a push of the limits to students who are not signed in.
 - **L4:** the teacher approves the first public deploy of a Critical app; the gates flip from warn to block.
 - **A platform-hosted builder** that picks the model itself (not recommended now).
 - The kit's own AI evaluation (`starter/eval`) does not yet have one scenario per level.

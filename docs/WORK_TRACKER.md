@@ -8,7 +8,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
-| 12 Dec | Build levels (Low, Medium, High, Critical) for the AI that builds an app: level questions, per-editor suggestions, gates | this PR (L1, L2); L3 next | Built, PR open | Laptop apply with HANDOFF 14 (kit republish), then `docs/testing/BUILD_LEVELS_TESTING.md`; answer CL-D2, D3, D4, D6 to D9 or say defaults |
+| 12 Dec | Build levels (Low, Medium, High, Critical) for the AI that builds an app: level questions, per-editor suggestions, gates | PR #58 (L1, L2, L3); L4 not built | Built, PR open | Laptop apply with HANDOFF 14 (kit and portal code, no new resource), then `docs/testing/BUILD_LEVELS_TESTING.md`; answer CL-D2, D3, D4, D6 to D9 or say defaults |
 | 12 Dec | Teacher portal exports (sites status, leads), plan and phase X1 | 55 | Built, PR open, CI green, **conflicts with main** | Answer the plan's questions; merge once the conflict is fixed |
 | 12 Dec | Docker export of a student app | 53 | Planned, PR open, CI green | Answer X1 to X10; merge |
 | 12 Dec | Structured feedback form (type, area, screenshot) | 52, 54 | Merged | Laptop apply (HANDOFF 17), then its checklist |

@@ -112,6 +112,13 @@ await step('public name for a project: claimed like a site name, the site copied
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('build levels, teacher side: class and per-project lowest and highest level (own wins, inherit when empty, range always valid, students refused), the kit\'s deploy report kept and cleaned, shown in the teacher list; the drawer section', () => {
+  const r = spawnSync(python, [join(here, 'test_build_levels_portal.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_build_levels_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
