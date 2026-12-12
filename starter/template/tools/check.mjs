@@ -392,7 +392,7 @@ if (hasFrontend) {
     // what the backend answers: every quoted address in its code ("/notes", "/notes/{id}", the helpers' "/forms/" prefixes)
     const known = [];
     for (const f of walk(backendDir, new Set(['__pycache__', '.git', 'node_modules', 'schemas']))) {
-      if (!/\.(py|mjs|js)$/.test(f.rel)) continue;
+      if (!/\.(py|mjs|js)$/.test(f.rel) || /(^|\/)class_(app|log)\.(py|mjs)$/.test(f.rel)) continue; // the route table's own examples answer nothing
       for (const m of (readText(f) ?? '').matchAll(/["'`]\^?(\/[A-Za-z0-9_\-/{}:.$]*)/g)) known.push(m[1].replace(/\$\{[^}]*\}|\$.*$/g, ''));
     }
     known.push('/_jobs/'); // background jobs are answered by the platform itself

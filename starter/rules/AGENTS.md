@@ -39,7 +39,7 @@ route, `localStorage`, class storage (`class_storage`) or an external HTTP servi
 6. **Backend limits:** 27 seconds per request (the same while the class AI is on; anything longer is a **background job**, see below), 3008 MB of memory, request and response at most 1 MB, the backend folder at most 500 files and 50 MB zipped (250 MB unzipped). Keep text answers short (`max_tokens` 200-400); lists or JSON may need up to 800.
 7. **Secrets:** a backend secret (a database URL, another service's key) is set by the student in the portal (Backend card > Environment variables) and read with `os.environ["NAME"]` / `process.env.NAME`. Never write a secret into any file, never create `.env` inside `backend/`. For local runs only, `.env.local` at the project root is allowed (it is git-ignored).
 8. **The portal token lives in exactly two places:** the GitHub repository secret `PORTAL_TOKEN`, and `.env.local` (git-ignored), which only `npm run login` writes. Never write it into any other file, never print it, **never open or read `.env.local`**, and never ask the student to paste it to you. **If the student pastes a real key or token into the chat, do not use it and do not store it anywhere**; tell them to revoke or regenerate it (an AI key at its provider, the portal token via the teacher) and explain where such a value belongs.
-9. **One backend language.** `app.py` **or** `index.mjs`, not both. To switch to Node: delete `backend/app.py`, `backend/class_ai.py`, `backend/class_storage.py`, `backend/class_knowledge.py`, `backend/class_agent.py`, `backend/class_quality.py`, `backend/class_auth.py`, `backend/class_account.py`, `backend/class_forms.py`, `backend/class_schema.py`, `backend/feedback.py` and `backend/study.py` (keep `backend/schemas/`), then move the files from `variants/node-backend/` into `backend/` (and delete the `variants/` folder).
+9. **One backend language.** `app.py` **or** `index.mjs`, not both. To switch to Node: delete `backend/app.py`, `backend/class_ai.py`, `backend/class_storage.py`, `backend/class_knowledge.py`, `backend/class_agent.py`, `backend/class_quality.py`, `backend/class_auth.py`, `backend/class_account.py`, `backend/class_forms.py`, `backend/class_schema.py`, `backend/class_app.py`, `backend/class_log.py`, `backend/feedback.py` and `backend/study.py` (keep `backend/schemas/`), then move the files from `variants/node-backend/` into `backend/` (and delete the `variants/` folder).
 10. **Do not edit** `.github/workflows/deploy.yml`, `portal-deploy.mjs`, `tools/` or `platform.json` unless the student's teacher asked for it.
 
 ## Start with the student's idea (new app or big change)
@@ -63,34 +63,31 @@ The teacher switches class AI, class storage, background jobs, the backend and a
 - Check again before a deploy if the student has been working for a while: `deploy` warns when the backend uses `class_ai`, `class_storage` or `class_knowledge` and that feature is off now.
 - If you cannot reach the portal (no token yet, no internet), say so and ask the student before relying on any of these features.
 
-## Backend pattern (Python)
+## Backend routes (Python `backend/app.py`, Node `backend/index.mjs`)
+
+Add each route to the **route table** (`class_app`), next to the starter's examples. It answers every route the same way, so the page's `api()`, `useApi` and `useSend` always understand the answer.
 
 ```python
-def handler(event, context):
-    method = event["requestContext"]["http"]["method"]
-    path = event["rawPath"]            # "/items" for the call /api/items
-    ...
-    return {"statusCode": 200, "headers": {"content-type": "application/json"}, "body": json.dumps(data)}
+@app.get("/items/{id}")                               # {id} matches one part of the address: req.params["id"]
+def one_item(req):
+    item = storage.get("items", req.params["id"])
+    if not item:
+        raise class_app.HttpError(404, "No item with that id.")   # {"error": "not_found", "message": ...}
+    return item                                       # a dict or list: 200 JSON
+
+@app.post("/items", schema="item", status=201)        # the body is checked against backend/schemas/item.json first (400 with fields)
+def add_item(req):
+    ...                                               # req.body, req.query, req.user, req.require_user(), req.request_id
 ```
-Add new routes **inside `handler`, next to the examples** (one `if method == ... and path == ...` per route). Return JSON with a string `body`.
-Validate input (types and lengths) and answer `400` with `{"error": "...", "message": "..."}` when it is wrong. Keep `/health`; you may delete
-the other starter routes (`/hello`, `/echo`, `/ask`) when the app does not use them. `backend/app.py` and `variants/node-backend/index.mjs`
-are working examples.
-
-## Backend pattern (Node, `backend/index.mjs`)
-
 ```js
-export const handler = async (event) => {
-  const { method } = event.requestContext.http;
-  const path = event.rawPath;                       // "/items" for the call /api/items
-  if (method === 'POST' && path === '/items') {
-    const body = JSON.parse(event.body || '{}');    // validate it before use
-    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ok: true }) };
-  }
-  return { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'not_found' }) };
-};
+app.get('/items/{id}', async (req) => { ... });                       // throw new HttpError(404, 'No item with that id.')
+app.post('/items', { schema: 'item', status: 201 }, async (req) => { ... });
+app.get('/me', { signedIn: true }, (req) => req.user);               // Python: @app.get("/me", signed_in=True)
 ```
-When you switch the backend to Node, also update the text in the frontend and README that names `backend/app.py`.
+- Errors are always `{"error": "<kind>", "message": "<words a visitor can read>"}`: bad JSON is 400, a wrong method is 405, `StorageError` and `AiError` become 503 with their own message, and any other exception is a 500 that names a short code and is logged (never show the exception to the visitor). Do not catch errors only to rebuild these answers.
+- Log with `class_log` (Node: `import * as log from './class_log.mjs'`): `class_log.info("note saved", id=note_id)`. One JSON line each, shown in the portal's Logs page. Never log a password, a token, or what a visitor wrote.
+- `handler` keeps its order: a background job, then the helpers (`class_auth`, `class_forms`, `class_account`), then `app.handle(event)`, then the older `if method == ... and path == ...` routes. Older routes keep working; move them into the table when you touch them. Keep `/health`; you may delete `/hello`, `/echo` and `/ask` when the app does not use them.
+- When you switch the backend to Node, also update the text in the frontend and README that names `backend/app.py`.
 
 ## Structured AI answers (JSON)
 
@@ -150,7 +147,7 @@ Every app built from this kit has a **shell** (`frontend/src/platform/`, platfor
 
 Describe each kind of data the app saves or sends **once**, as a small JSON file in `backend/schemas/` (`note.json`, `booking.json`; a subset of JSON Schema: `type`, `properties`, `required`, `additionalProperties: false`, `title`, `minLength`, `maxLength`, `pattern`, `format` email/url/date/date-time, `minimum`, `maximum`, `enum`, `items`, `minItems`, `maxItems`). The page and the backend check the same file and give the same messages, so they never disagree.
 
-- **Backend:** `problems = class_schema.validate("note", body)`; when there are problems `return class_schema.problem_response(problems)` (Node: `classSchema.validate('note', body)`, `classSchema.problemResponse(problems)`). Never write the same checks again by hand.
+- **Backend:** name the schema on the route: `@app.post("/notes", schema="note", status=201)` (Node: `app.post('/notes', { schema: 'note', status: 201 }, ...)`), and a bad body gets a 400 with every field's problem before your function runs. Outside the route table: `problems = class_schema.validate("note", body)`, then `return class_schema.problem_response(problems)`. Never write the same checks again by hand.
 - **Page:** `import note from '@schemas/note.json'`, then `const form = useForm(note, async (data, done) => { if (await save.send(data)) done() })` and `<form onSubmit={form.onSubmit} noValidate>` with `<Input name="text" error={form.errors.text ?? save.fields.text} />`. Run `npm run types` after changing a schema and import the type from `./types.gen`.
 - **Loading:** `const notes = useApi<{ notes: Note[] }>('/notes')` gives `loading`, `error`, `data`, `reload`; show `Skeleton`, `Alert` and `EmptyState` for the three states. **Sending:** `const save = useSend('POST', '/notes', { reload: ['/notes'] })`. Use these instead of `useEffect` + `fetch` by hand (the starter's "Save a note" card is the model).
 - Every `/api/...` address the page calls must have a backend route with the same address; `npm run check` warns about one that does not (`api-route-unknown`) and stops a schema it cannot read (`schema-invalid`).

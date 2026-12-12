@@ -12,10 +12,11 @@
 // (never in code or a .env file inside backend/).
 //
 // Run it on your computer with `npm run dev` (or `npm run dev -- --backend-only`).
-import { AiError, ask } from './class_ai.mjs'; // the platform's helper for the class AI: two lines are all you need
+import { ask } from './class_ai.mjs'; // the platform's helper for the class AI: two lines are all you need
 import * as storage from './class_storage.mjs'; // the platform's helper for saving data (needs the teacher to switch class storage on)
 import * as classAccount from './class_account.mjs'; // profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
-import * as classSchema from './class_schema.mjs'; // one description of each kind of data (backend/schemas/*.json), the same rules the page checks (see AGENTS.md, "Data shapes")
+import { App, HttpError } from './class_app.mjs'; // the route table: app.get('/notes'), {id} parts, checked bodies, one error shape (see AGENTS.md, "Backend routes")
+import * as log from './class_log.mjs'; // one JSON line per log message, secrets hidden (see AGENTS.md, "Backend routes")
 import * as classForms from './class_forms.mjs'; // a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import * as classAuth from './class_auth.mjs'; // the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import * as feedback from './feedback.mjs'; // the app's feedback button route (POST /app-feedback)
@@ -26,6 +27,7 @@ classAccount.configure({ under18: false }); // set true when people under 18 may
 
 const json = (statusCode, data) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
+/** The request body as an object ({} when empty or not JSON). Routes on `app` get it checked as req.body instead. */
 function readJson(event) {
   let raw = event.body || '';
   if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf8');
@@ -36,6 +38,32 @@ function readJson(event) {
     return {};
   }
 }
+
+const app = new App(); // the route table: one line per route, the same error shape everywhere (see AGENTS.md, "Backend routes")
+
+app.get('/health', () => ({ ok: true }));
+
+app.get('/hello', (req) => ({ message: `Hello, ${req.query.name || 'world'}!` }));
+
+app.post('/echo', (req) => ({ youSent: req.body }));
+
+app.post('/ask', async (req) => {
+  const prompt = String(req.body.prompt ?? '').trim();
+  if (!prompt || prompt.length > 500) throw new HttpError(400, 'Send a prompt of 1 to 500 characters.');
+  // THE class AI call. `ask` returns the answer text, or throws AiError, which class_app turns into a 503 with a friendly message.
+  return { answer: await ask(prompt, { system: 'You are a friendly helper for a school project. Answer in at most three sentences.', maxTokens: 200 }) };
+});
+
+// the newest 20 notes (ids start with the time, so they come back oldest first)
+app.get('/notes', async () => ({ notes: (await storage.items('notes')).map((row) => row.value).slice(-20) }));
+
+// backend/schemas/note.json: the page checks the same file before sending; a bad body gets 400 with every field's problem
+app.post('/notes', { schema: 'note', status: 201 }, async (req) => {
+  const note = { id: String(Date.now()).padStart(13, '0'), text: req.body.text.trim() };
+  await storage.put('notes', note.id, note); // THE storage call: collection, id, any JSON (StorageError becomes a 503 with a friendly message)
+  log.info('note saved', { id: note.id, request_id: req.requestId }); // one JSON line in the Logs page; never log the text a visitor wrote
+  return note;
+});
 
 /** A BACKGROUND JOB: work that takes longer than a web request (a chain of AI calls, a report). `job` is { id, name, payload }; whatever you return
  *  (JSON, at most 100 KB) is the result the page reads. Needs the teacher to switch jobs on; see AGENTS.md ("Work that takes longer"). */
@@ -66,43 +94,10 @@ export const handler = async (event) => {
     if (!user) return new classAuth.SignInRequired().response;
     return json(200, { message: `Hello, ${user.name}. Only you can see this.` });
   }
+  // (the same with the route table: app.get('/private', { signedIn: true }, (req) => ...), then req.user in the function)
 
-  if (method === 'GET' && path === '/health') return json(200, { ok: true });
-
-  if (method === 'GET' && path === '/hello') {
-    const name = new URLSearchParams(event.rawQueryString || '').get('name') || 'world';
-    return json(200, { message: `Hello, ${name}!` });
-  }
-
-  if (method === 'POST' && path === '/echo') return json(200, { youSent: readJson(event) });
-
-  if (method === 'POST' && path === '/ask') {
-    const prompt = String(readJson(event).prompt ?? '').trim();
-    if (!prompt || prompt.length > 500) return json(400, { error: 'bad_request', message: 'Send a prompt of 1 to 500 characters.' });
-    try {
-      // THE class AI call. `ask` returns the answer text, or throws AiError with a friendly message.
-      const answer = await ask(prompt, { system: 'You are a friendly helper for a school project. Answer in at most three sentences.', maxTokens: 200 });
-      return json(200, { answer });
-    } catch (error) {
-      if (error instanceof AiError) return json(503, { error: error.kind, message: error.message });
-      throw error;
-    }
-  }
-
-  if (path === '/notes' && (method === 'GET' || method === 'POST')) {
-    try {
-      if (method === 'GET') return json(200, { notes: (await storage.items('notes')).map((row) => row.value).slice(-20) }); // ids start with the time: oldest first
-      const body = readJson(event);
-      const problems = classSchema.validate('note', body); // backend/schemas/note.json: the page checks the same file before sending
-      if (Object.keys(problems).length) return classSchema.problemResponse(problems); // 400 with every field's problem, in words the page can show
-      const note = { id: String(Date.now()).padStart(13, '0'), text: body.text.trim() };
-      await storage.put('notes', note.id, note); // THE storage call: collection, id, any JSON
-      return json(201, note);
-    } catch (error) {
-      if (error instanceof storage.StorageError) return json(503, { error: error.kind, message: error.message }); // not switched on, full, allowance used...
-      throw error;
-    }
-  }
+  const mine = await app.handle(event); // the routes above (app.get, app.post ...)
+  if (mine) return mine;
 
   const fb = await feedback.route(method, path, event, readJson(event)); // app-wide feedback button: POST /app-feedback
   if (fb) return json(...fb);
