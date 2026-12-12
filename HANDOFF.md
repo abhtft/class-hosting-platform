@@ -8,6 +8,7 @@ For a new session or a new maintainer. Read this first, then [docs/STATUS.md](do
 - **Release:** see `VERSION` and the Releases page. Each release has `class-platform-teacher-<version>.tgz`, the alias `class-platform-teacher.tgz`, `sha256sums.txt` and Sigstore signatures (how to verify: `SECURITY.md`). One number covers the platform, the student kit and the editor package.
 - **Layout:** `template.yaml` and `lambda/` (the platform), `web/` (portal pages), `starter/` and `student/` (the student kit and helpers), `setup.mjs` and `installer/` (teacher tooling), `teacher-mcp/` (teacher editor tools), `worker/` (compute worker runner), `custom-domain/`, `tests/`, `docs/`.
 - **Decisions that shape the code:** the student token lives only in the project's `.env.local` (no computer-wide file); the teacher's portal is the only authority on versions (the kit syncs itself to the teacher's version, replaced files go to `.kit-backup/`); every feature is installed once and **off per student** until the teacher switches it on, enforced on the server.
+- **Learning guide (2026-12-12, docs only, no AWS change, nothing to apply):** [docs/learning/LEARNING.md](docs/learning/LEARNING.md) retells how the product was planned and decided (timeline, plan A to B switches, building blocks, decision log, 100 questions). Keep it in step when a plan changes direction: add the switch to its section 4 and the decision to section 7.
 
 ## 2. How to work
 

@@ -66,6 +66,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [MCP.md](MCP.md) | The student tool server and the `class-platform-mcp` package |
 | [SETTINGS.md](SETTINGS.md) | Generated from `config/settings.json`: every platform limit, with its default, range, scope and risk |
 | [AWS_LEARNINGS.md](AWS_LEARNINGS.md) | A learning guide to the AWS ideas in this project (not instructions) |
+| [learning/LEARNING.md](learning/LEARNING.md) | A learning guide to how the product was planned and decided: timeline, plan A to B switches, building blocks, decision log, 100 questions with answers |
 
 ### 2.3 Built features
 
