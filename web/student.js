@@ -421,7 +421,7 @@ $('logout').onclick = () => {
   signOut();
 };
 $('my-projects').onclick = leaveProject;
-if ($('student-feedback')) $('student-feedback').replaceChildren(feedbackButton({ page: 'student' }));
+if ($('student-feedback')) $('student-feedback').replaceChildren(feedbackButton({ page: 'student', project: () => token?.slug || '' }));
 setInterval(() => { if (session('student') && !busy && !document.hidden) refresh(); }, 60000);
 if (previewMode) {
   document.body.classList.add('preview-mode'); // hides the sign-in form and the Google part, see shared.css

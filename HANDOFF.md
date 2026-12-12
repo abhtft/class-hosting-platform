@@ -253,6 +253,35 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 
 `docs/future/PLAYGROUND_PLAN.md` gains section 0 with a side-by-side table and two diagrams (token paste vs the tokenless Playground), and notes the owner's decision: Playground **parked** (built, switched off, on per project only when useful), token paste is the main way. Decision log row added in `docs/learning/LEARNING.md` section 7. **No AWS change, no plan or apply needed.**
 
-## 17. Plan only: Docker export of a student app (2026-12-12)
+## 17. Waiting for the laptop: the structured feedback form (unreleased, 2026-12-12)
+
+**What changed.** The portal's **Feedback** button (student, teacher and help pages, and the Google home) opens a **Send feedback** form instead of one text box: Type (Bug, Idea, UX, Other; Bug first), Area (defaults to the screen in view: the teacher's tab or the student/help section), Summary (required, 140), Details (optional, 2,000), a screenshot (PNG, JPEG or WebP up to 5 MB; choose, drop or paste; signed-in people only) and **Include current screen details** (project, screen, window size; on by default). An **Inbox (n)** button shows the teacher's open feedback (and opens the Feedback tab) or the student's own sent items. The teacher's Feedback tab shows type, summary, area, details, screen details and the screenshot. Code: `web/feedback.js` (new), `web/common.js` (re-export), `web/teacher.js`, `web/student.js`, `web/shared.css`, `lambda/feedback.py`, `lambda/portal.py`. PRs 52 (backend) and 54 (form); merge in that order.
+
+**Old data.** Nothing stored is changed or deleted. Old items have only `message`; they show as type **Other** with the message as summary. New items still write `message` (= the summary). The old `{page, message}` request is still accepted, so a cached old page keeps working.
+
+**New in AWS (template).** No new resource or parameter. Two edits to existing resources:
+- `SitesBucket`: lifecycle rule `ExpireFeedbackImages` (prefix `feedback/`, 180 days, same as the feedback rows).
+- Portal function role (`DeployFunction`): `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on `${SitesBucket}/feedback/*` only. Screenshots go from the browser straight to S3 with a 5-minute upload form; the teacher sees them through 15-minute links. Until this is applied, everything works except attaching a screenshot (the form says it did not upload).
+- New routes (code only): `GET /api/student/feedback`, `POST /api/student/feedback/upload`, `POST /api/feedback/upload`.
+
+**Laptop steps.**
+1. `git checkout main && git pull` (after PRs 52 and 54 are merged).
+2. Optional: `node tests/run.mjs`.
+3. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if lead analytics is on, section 14). Never pipe it through `head`. Expect: `SitesBucket` modified (lifecycle rule), the portal function's role policy modified (one statement), portal function code updated, portal pages republished (`feedback.js`, `common.js`, `teacher.js`, `student.js`, `shared.css`). **Stop if it removes any live resource** (section 5).
+4. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the portal (Ctrl+F5) so the new `feedback.js` loads.
+- [ ] Student page (a test token): **Feedback** opens **Send feedback**; Area shows Overview at the top of the page; the screen-details line reads `Project: <slug> · Screen: student#status · <width>×<height>`.
+- [ ] Send a Bug with a summary, two lines of details and a pasted screenshot (Ctrl/⌘+V): toast "Feedback sent", **Inbox (1)** on the next open lists it as Open.
+- [ ] Try a 6 MB image or a GIF: refused in the form before upload.
+- [ ] Teacher page: **Feedback** → **Inbox (n)** opens the Feedback tab; the item shows the Bug label, summary, area, details, screen details and the screenshot (click opens it full size). **Mark done**; the student's Inbox shows it as Done.
+- [ ] Untick **Include current screen details** and send: no screen line on that item.
+- [ ] An old feedback item from before the change still shows (as Other).
+- [ ] Help page signed out: the form works without a screenshot ("Sign in to attach a screenshot").
+- [ ] Portal function logs: `upload_form` and `saved` lines with `type`, no feedback text, no `AccessDenied`.
+- [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 18. Plan only: Docker export of a student app (2026-12-12)
 
 New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.

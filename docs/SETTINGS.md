@@ -648,6 +648,14 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `feedback.MAX_TOKEN_ITEMS` | Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small. |
 | `feedback.MAX_PORTAL_ITEMS` | Cap on non-token portal feedback items (newest 100) in TokensTable. |
 | `feedback.RATE_LIMIT_PER_HOUR` | Abuse brake for non-teacher portal feedback submissions per IP per hour (20). |
+| `feedback.MAX_SUMMARY_CHARS` | Feedback form summary cap (140 characters): one short line, as in the form's placeholder. |
+| `feedback.MAX_DETAILS_CHARS` | Feedback form details cap (2,000 characters) so 50 entries still fit well inside one DynamoDB token item. |
+| `feedback.MAX_AREA_CHARS` | Feedback form area name cap (40 characters): a screen name such as Overview. |
+| `feedback.MAX_CONTEXT_CHARS` | Cap on each screen detail (project, screen) sent with feedback (80 characters). |
+| `feedback.MAX_IMAGE_BYTES` | Feedback screenshot size cap (5 MB), shown in the form and enforced by the S3 upload form. |
+| `feedback.UPLOAD_SECONDS` | How long a feedback screenshot upload form stays valid (5 minutes). |
+| `feedback.VIEW_SECONDS` | How long the teacher's link to a feedback screenshot stays valid (15 minutes). |
+| `feedback.IMAGE_UPLOADS_PER_HOUR` | Abuse brake: feedback screenshot upload forms per sender per hour (20), the same as text feedback. |
 | `logo_ideas.PER_DAY` | The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets. |
 | `logo_ideas.MAX_PROMPT` | The longest description of a logo idea (600 characters): a logo is described in a sentence, and the platform adds its own design brief. |
 | `logo_ideas.MAX_SVG_BYTES` | The largest SVG accepted from the image model (400 KB): far above a usable logo, a bound on the portal's response, not a setting. |
