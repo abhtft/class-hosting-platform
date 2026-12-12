@@ -176,5 +176,50 @@ Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground
 **Laptop steps.** Nothing for this plan. The plan recommends doing the waiting laptop work first, before kit phase 2 lands: `git pull`, `node setup.mjs plan --profile default`, review, `node setup.mjs apply <plan id> --profile default` for sections 7 to 11, then the test guides. In parallel (owner, console): ask AWS to raise the Lambda concurrency limit, move the account off the Free plan, turn on branch protection and secret scanning.
 
 **After reading, check.**
-- [ ] Answer K-D1 to K-D9 (plan section 11), or say "defaults".
+- [x] K-D1 to K-D9: the owner said "proceed" on 2026-12-12, so the recommended defaults apply (section 13).
 - [ ] Sections 7 to 11 applied and their checklists ticked before the first kit 2.21.0 PR is merged.
+
+## 13. Built: student kit phase 2A, K1 to K6 (kit 2.20.0, unreleased, 2026-12-12)
+
+**What changed.** Pull requests 40 (K1), 41 (K2), 43 (K3 and K4), 44 (K5), 45 (K6), merged in that order. Guide: `docs/KIT_PHASE2.md`; CHANGELOG "Student kit phase 2". Every change is in the student kit; older apps keep working and take the new parts at their next kit sync.
+
+- **K1 toolchain:** React 19.3, Vite 8, `@vitejs/plugin-react` 6, TypeScript 5.9; a kit-managed `frontend/.npmrc` (no install scripts, exact versions); `npm run check` warns about React 18 and removed React APIs. Dependabot PR 1 is replaced by this (K-D9).
+- **K2 design system:** `src/platform/tokens.css` (light and dark) and 19 accessible components in `src/platform/components/`; `/_kit` gallery in `npm run dev`.
+- **K3 and K4 data:** one JSON schema per data shape in `backend/schemas/`, checked the same way by the page and the backend (`class_schema`); `useApi`, `useSend`, `useForm`; `npm run types`; check stops a bad schema and warns about an `/api` address no route answers.
+- **K5 backend:** `class_app` route table (decorators, `{id}`, schema on the route, one error shape, request id) and `class_log` (JSON log lines, secrets hidden).
+- **K6 tests:** `npm test` (unittest or node --test, Vitest) with starter examples; the GitHub Action and the Playground workflow show failures without blocking (K-D5).
+
+**Not built yet:** K7 (AI rules split into skills, eval re-run) and 2B (K8 to K12). Kit version stays 2.20.0 until you say "release"; its hash in `tests/kit-versions.json` is re-recorded on each change.
+
+**New AWS resources or permissions:** none. The apply republishes the kit; `lambda/playground.py` gets one more workflow step (only new Playground repos get it).
+
+**Laptop steps:** in section 14 (one sequence for everything waiting).
+
+## 14. One laptop sequence for everything waiting (sections 7 to 13, 2026-12-12)
+
+Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing from this list has been applied yet.
+
+**What the plan should show (and nothing else):**
+- Template: the parameter `GitHubParameterName`, its output, the env var `GITHUB_PARAM` and one more resource in the portal function's `ssm:GetParameter` (Playground, section 7); with `--enable leads`: `LeadsTable`, `LeadsApi`, `LeadsFunction` and its role, `LEADS_TABLE` and `LEADS_URL` on the portal function, one policy statement, output `LeadsApiUrl` (section 8); `StudentSitesHeadersPolicy` gains three custom headers, report-only CSP (section 9).
+- Code only: the portal, publish and Playground functions (`site-report`, `version.json` no-store, the Playground workflow step).
+- Republished: the portal pages (`github.html`, Leads tab, `report.html`, `app-update.js`, `version.json`) and the kit (2.20.0 with K1 to K6).
+- **Stop if the plan removes any live resource** (stale local state, section 5).
+
+**Steps.**
+1. `git checkout main && git pull`.
+2. Optional: `node tests/run.mjs` (CI already ran it; on a laptop the end-to-end steps work, unlike in cloud sessions).
+3. `node setup.mjs plan --enable leads --profile default > plan.txt` (leave out `--enable leads` to keep lead analytics off for now). Never pipe it through `head`. Read `plan.txt` against the list above.
+4. `node setup.mjs apply <plan id> --profile default`.
+5. Playground only, in the browser and terminal: section 7, steps 5 and 6 (GitHub org and App, then `node admin.mjs github-setup ...` and `node admin.mjs github-check`).
+6. Close Dependabot PR 1 on GitHub if it is still open (K1 replaced it).
+
+**Combined post-apply and testing checklist** (details in the guides named).
+- [ ] `node setup.mjs verify --user <name> --profile default` passes; portal and publish function logs show no `AccessDenied`.
+- [ ] Old sites: an existing student site still loads; `curl -sI https://<site>/` shows `permissions-policy`, `cross-origin-opener-policy`, `content-security-policy-report-only` (section 9).
+- [ ] New kit (download it from the portal, or `node starter/build-kit.mjs <dir>`): `npm ci` in `frontend/`, then `npm run check`, `npm test` (backend and Vitest pass), `npm run build` (no warnings about JSON imports), `npm run dev`: the home page shows "Save a note"; an empty save shows "Note is required." under the field; `/_kit` shows the components in light and dark.
+- [ ] Deploy that kit to a test project: `/robots.txt`, `/sitemap.xml`, `/version.json` (`no-store`) exist; `/api/health` answers with an `x-request-id` header; `/api/notes` works with class storage on (503 with a friendly message when off); `npm run logs` shows the `note saved` JSON line.
+- [ ] App baseline (`docs/testing/APP_BASELINE_TESTING.md`): Report link reaches the Feedback tab; Account, Notices, Settings, My data, Delete, Sign out everywhere work with sign-in and storage on.
+- [ ] New-version bar (section 10): publish twice; a reopened app (also installed on a phone) shows the bar; a tap loads the new version.
+- [ ] Leads (if enabled, section 8): card on a switched-on test site, a send appears in the Leads tab, CSV export, switch off removes it.
+- [ ] Playground (`docs/testing/PLAYGROUND_TESTING.md`): make a playground, merge a change on `main`, the Actions run shows a "Tests" step and a green deploy, the site shows the change.
+- [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
