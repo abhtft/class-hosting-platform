@@ -73,6 +73,7 @@ def handler(event, context):
         portal.legacy_names = lambda: set(load_keys())
         portal.restore_site, portal.archive_site = restore_site, archive_site
         portal.apply_leads = apply_leads
+        portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         return portal.handle(event, site_url)
@@ -105,7 +106,7 @@ def portal_deploy(portal, event, publish_now):
         if not publish_now:
             return upload_url(item["slug"])
         import leads
-        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item))
+        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"))
         if result["statusCode"] == 200:
             portal.db().update(item["pk"], {"last_deploy_at": now})
         return result
@@ -144,9 +145,12 @@ def upload_url(name):
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None, leads_tag=None):
+def publish(name, tenant_id=None, leads_tag=None, alias=None):
     """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
-    the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed."""
+    the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed.
+    With `alias` (the project's public name, alias.py) the finished folder is also copied to sites/<alias>/, and the share tags and the answer
+    carry the public address."""
+    public = alias or name
     zip_key = f"uploads/{name}.zip"
     try:
         size = s3.head_object(Bucket=BUCKET, Key=zip_key)["ContentLength"]
@@ -166,7 +170,7 @@ def publish(name, tenant_id=None, leads_tag=None):
 
     entries = site_entries(archive)
     prefix = f"sites/{name}/"
-    overrides, added = baseline_touches(name, archive, entries)  # share tags, robots.txt, sitemap.xml for apps that asked for the baseline; never fails a publish
+    overrides, added = baseline_touches(public, archive, entries)  # share tags, robots.txt, sitemap.xml for apps that asked for the baseline; never fails a publish
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag), path) for path, info in entries.items()]
@@ -178,10 +182,17 @@ def publish(name, tenant_id=None, leads_tag=None):
     delete_keys(stale)
 
     cache_note = invalidate(name, tenant_id)
+    alias_note = ""
+    if alias:  # the public name's folder is a copy; a failed copy never fails the publish (the real address is already live)
+        try:
+            mirror_site(name, alias)
+        except Exception as e:
+            print(f"public name copy failed for {name} -> {alias}: {e}")
+            alias_note = f"Your site is published at {site_url(name)}, but the copy for {site_url(alias)} could not be refreshed. Publish again in a few minutes."
     s3.delete_object(Bucket=BUCKET, Key=zip_key)
 
-    result = {"url": site_url(name), "files": len(entries), "removed": len(stale)}
-    warning = " ".join(w for w in (base_path_warning(name, archive.read(entries["index.html"])), cache_note) if w)
+    result = {"url": site_url(public), "files": len(entries), "removed": len(stale)}
+    warning = " ".join(w for w in (base_path_warning(public, archive.read(entries["index.html"])), cache_note, alias_note) if w)
     if warning:
         result["warning"] = warning
     return reply(200, **result)
@@ -210,6 +221,9 @@ def apply_leads(name, tenant_id, on):
             changed += 1
     if changed:
         invalidate(name, tenant_id)
+        alias = alias_of(name)
+        if alias:
+            mirror_site(name, alias)
     return changed
 
 
@@ -268,6 +282,9 @@ def restore_site(name, tenant_id=None):
         s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
     delete_keys(keys)
     invalidate(name, tenant_id)
+    alias = alias_of(name)
+    if alias:
+        mirror_site(name, alias)
 
 
 def archive_site(name, tenant_id=None):
@@ -279,6 +296,44 @@ def archive_site(name, tenant_id=None):
     delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])  # leftovers of an older archive
     delete_keys(keys)
     invalidate(name, tenant_id)
+    alias = alias_of(name)
+    if alias:  # the public name's copy goes offline with the site (it is made again when the site comes back)
+        drop_alias_files(alias)
+
+
+def alias_of(name):
+    """The public name of the project whose real name is `name`, or None. The alias's own lock never matches (its project's name differs)."""
+    import portal
+    lock = portal.db().get(f"slug#{name}")
+    item = portal.db().get(f"tok#{lock['token']}") if lock else None
+    return (item.get("alias") or None) if item and item.get("slug") == name else None
+
+
+def mirror_site(name, alias, fresh=False):
+    """Make sites/<alias>/ an exact copy of sites/<name>/ (copy, then remove what the real folder no longer has) and clear the CDN copies.
+    With `fresh` a folder that already holds files is refused: the name may belong to something else. Returns how many files were copied."""
+    src, dst = f"sites/{name}/", f"sites/{alias}/"
+    existing = list_keys(dst)
+    if fresh and existing:
+        raise DeployError(f"A site folder named {alias} already exists on the platform. Choose another public name.")
+    keys = list_keys(src)
+
+    def copy(key):
+        s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for future in [pool.submit(copy, key) for key in keys]:
+            future.result()
+    wanted = {dst + key[len(src):] for key in keys}
+    delete_keys([key for key in existing if key not in wanted])
+    invalidate(alias)
+    return len(keys)
+
+
+def drop_alias_files(alias):
+    """Delete sites/<alias>/ (a public name was removed, or its site went offline) and clear the CDN copies."""
+    delete_keys(list_keys(f"sites/{alias}/"))
+    invalidate(alias)
 
 
 def sweep(event, context):
