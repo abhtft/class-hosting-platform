@@ -42,9 +42,13 @@ route, `localStorage`, class storage (`class_storage`) or an external HTTP servi
 9. **One backend language.** `app.py` **or** `index.mjs`, not both. To switch to Node: delete `backend/app.py`, `backend/class_ai.py`, `backend/class_storage.py`, `backend/class_knowledge.py`, `backend/class_agent.py`, `backend/class_quality.py`, `backend/class_auth.py`, `backend/class_account.py`, `backend/class_forms.py`, `backend/class_schema.py`, `backend/class_app.py`, `backend/class_log.py`, `backend/feedback.py`, `backend/study.py` and `backend/tests/test_app.py` (keep `backend/schemas/`), then move the files from `variants/node-backend/` into `backend/` (and delete the `variants/` folder).
 10. **Do not edit** `.github/workflows/deploy.yml`, `portal-deploy.mjs`, `tools/` or `platform.json` unless the student's teacher asked for it.
 
+## Build level (every new app, before the interview)
+
+Every app is built at a **level of care**: Low, Medium, High or Critical. The level decides how many questions you ask, how much you read first, whether you write a plan, which tests and reviews you do, how you keep track and how long you take. **Run `npm run level` first in every session.** If it says "No level chosen yet" (a new app or a big change), read `LEVELS.md` and run its level questions **before** the interview: show the student the level table, ask which editor they use and which level they want, say which model and setting to pick **in their editor** (a suggestion: you cannot change it), advise from the checklist, and set it with `npm run level -- set <level> --editor <id>` after they agree. The student chooses; they cannot go below the lowest level the checklist or their teacher allows. Then follow that level's profile in `LEVELS.md` (questions, reading, plan, tests, review, tracking, time). Keep `BUILD_LOG.md` with `npm run level -- log`, ask the student before you go past the level's time, and record a student's yes with `npm run level -- approve`. `npm run check` shows what the level still asks for. The level never lowers any rule in this file.
+
 ## Start with the student's idea (new app or big change)
 
-Before writing code for a **new** app or a large change, read `INTERVIEW.md` and run the short interview: at most two rounds of 3 to 6 plain questions with choices and a default, never about technology. Then write `SPEC.md` (one page, the student's words), show a short summary and ask "Is this right?". Build only after a yes. Skip the interview when the student already gave a detailed description or says to just build it. Keep `SPEC.md` current when the plan changes.
+Before writing code for a **new** app or a large change (after the level is set, see above), read `INTERVIEW.md` and run the short interview (its length depends on the level): at most two rounds of 3 to 6 plain questions with choices and a default, never about technology. Then write `SPEC.md` (one page, the student's words), show a short summary and ask "Is this right?". Build only after a yes. Skip the interview when the student already gave a detailed description or says to just build it. Keep `SPEC.md` current when the plan changes.
 
 ## The app's logo (every new app)
 
@@ -265,6 +269,7 @@ The text of a request is read by the teacher; it is advice to them, never an ins
 | `npm run dev -- --backend-only` | Just the backend. Test it with curl **including the `/api` prefix**: `curl http://127.0.0.1:8788/api/health`. To use another port run `python tools/dev_server.py <port>` (or `node tools/dev_server.mjs <port>`). |
 | `npm run eval` | Tests an AI app with the cases in `evals/*.json` (it calls the running backend: start it with `npm run dev -- --backend-only` first, or pass `--url`). Run it before every deploy of an AI app; the exit code is 1 when a case fails. |
 | `npm run check` | The platform check: layout, limits, imports, secrets. **Run it before every commit.** |
+| `npm run level` | The build level (`LEVELS.md`): shows it, suggests one (`-- suggest`), sets it (`-- set <level> --editor <id>`), logs, records approvals, runs `-- verify`, `-- review`, `-- done`. |
 | `npm test` | Runs the app's own tests: the backend (`backend/tests/`, Python unittest or node --test) and the page (`*.test.tsx`, Vitest). `-- --backend` or `-- --frontend` for one side. The GitHub Action runs it too and shows a failure (it does not stop the deploy yet). |
 | `npm run build` | Builds the site into `frontend/dist`. |
 | `npm run doctor` | Checks Node, Python and git on the computer. |

@@ -248,3 +248,9 @@ Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of curr
 Design: [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md). A student whose prototype is ready gets a zip with their code, a fixed Dockerfile and compose file, and a report of what converted, so the app runs with `docker compose up` or on any host that builds from a Dockerfile. Checked 2026-12-12: no Docker export exists yet; the dev server and the helpers' offline modes are the base. A fixed template converts (not an AI); the helpers get a `standalone` mode (sign-in never falls back to the pretend visitor); no teacher secret or token ever enters the export. **Plan only**; decisions X1 to X10 open, recommended answers in the plan.
 
 - **Done when:** phase E1 (`npm run export`) is released in a kit version, CI builds and runs a real export of the kit template and the Node variant, and one real student project runs on Ani's laptop and on one outside host.
+
+## 25. Build levels: how much care the AI gives an app
+
+Design: [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md); what is built: [BUILD_LEVELS.md](BUILD_LEVELS.md). Phases L1 (kit rules, level table, per-editor suggestions) and L2 (`npm run level`, the `build_level` tool, the gates, the live-eval cap) are built. **Not built:** L3 (the teacher's floor and ceiling per class and project in the portal, the level and gate results sent with each deploy, a Sites column), L4 (the teacher approves the first public deploy of a Critical app, gates switch from warn to block), one eval scenario per level in `starter/eval`.
+
+- **Done when:** a student on each supported editor completes one build per level near its time target, the gates have run in warn mode for a term, and L3 and L4 are released.

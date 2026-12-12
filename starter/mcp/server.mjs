@@ -11,6 +11,7 @@
 //   make_icons      the app's logo (LOGO.md): a contact sheet of the logo ideas, returned as a picture, or every icon from brand/logo.svg
 //   check_capabilities / draft_resource_request / submit_resource_request / request_status   ask the teacher for more of the platform
 //                   (a draft is a file in infra/requests/; sending it asks the student for a yes first; nothing changes until the teacher answers)
+//   build_level     the build level (LEVELS.md): show the level table and the editor's model suggestion, run the checklist, set the level, log, verify, review
 //   update_kit      bring the kit's own files up to date (it asks you for a yes first; same as `npm run platform -- update --apply`)
 //
 // This one file runs in two places: inside a kit project as tools/mcp.mjs, and as the entry of the `class-platform-mcp` package that the editor
@@ -52,7 +53,7 @@ function projectRoot(given) {
 
 /** The project's own copy of a script if it has one (the kit), else the copy bundled with this package. */
 function scriptFor(root, name) {
-  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs'), icons: join('tools', 'icons.mjs') }[name];
+  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs'), icons: join('tools', 'icons.mjs'), level: join('tools', 'level.mjs') }[name];
   if (existsSync(join(root, own))) return join(root, own);
   const bundled = { check: 'check.mjs', deploy: 'portal-deploy.mjs' }[name];
   return bundled && existsSync(join(here, bundled)) ? join(here, bundled) : null;
@@ -322,6 +323,55 @@ const TOOLS = [
     description: 'Requests for more of the platform: the state of the student\u2019s requests (awaiting review, approved, changes requested, denied, withdrawn, expired) and the teacher\u2019s note. When one is approved the features are on now: continue building (an adjusted approval may give less than asked: follow what was approved). When the teacher asked for changes, read the note and draft a new request or another approach.',
     inputSchema: { type: 'object', properties: { path: PATH_PROPERTY }, additionalProperties: false },
     run: ({ path } = {}) => { const root = projectRoot(path); return run(scriptFor(root, 'deploy'), ['requests'], 60000, root); },
+  },
+  {
+    name: 'build_level',
+    description: 'Build levels (read LEVELS.md first): how much care this app gets (Low, Medium, High, Critical). Use at the START of a new app, before the interview: action "table" (with the student\'s editor) to show the levels and which model and setting to pick in their editor, "suggest" with the checklist answers, then "set" ONLY after the student chose and agreed. Also "show" (the level and the time so far; call it first in every session), "log", "approve" (only after the student said yes), "verify" (runs the check and the tests, and the AI eval with eval=true), "review" (after writing REVIEW.md) and "done". The student chooses the level; you suggest. It never changes the editor\'s model.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['show', 'table', 'suggest', 'set', 'log', 'approve', 'verify', 'review', 'done'] },
+        level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'], description: 'for set' },
+        editor: { type: 'string', enum: ['antigravity', 'cursor', 'claude-code', 'copilot', 'gemini-cli', 'other'], description: 'the student\'s editor, for table and set' },
+        answers: { type: 'array', items: { type: 'string', enum: ['others', 'data', 'signin', 'under18', 'agent', 'extras', 'org', 'none'] }, description: 'the checklist items that are YES, for suggest and set' },
+        kind: { type: 'string', enum: ['note', 'milestone', 'question'], description: 'for log' },
+        text: { type: 'string', description: 'for log note and milestone' },
+        count: { type: 'integer', description: 'for log question: how many questions were asked' },
+        what: { type: 'string', enum: ['plan', 'criteria', 'demo', 'signoff'], description: 'for approve' },
+        eval: { type: 'boolean', description: 'for verify: also run the AI eval (the backend must be running)' },
+        must_fix: { type: 'integer', description: 'for review: how many must-fix items are still open' },
+        confirm: { type: 'boolean', description: 'true only after the student agreed (needed for set and approve)' },
+        path: PATH_PROPERTY,
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    async run({ action, level, editor, answers, kind, text, count, what, eval: withEval, must_fix: mustFix, confirm, path } = {}) {
+      const root = projectRoot(path);
+      const file = scriptFor(root, 'level');
+      if (!file) return { ok: false, text: 'This folder has no build levels (tools/level.mjs). Update the kit first: update_kit.' };
+      const flags = (Array.isArray(answers) ? answers : []).filter((a) => ['others', 'data', 'signin', 'under18', 'agent', 'extras', 'org', 'none'].includes(a)).map((a) => `--${a}`);
+      const editorArgs = editor ? ['--editor', String(editor)] : [];
+      switch (action) {
+        case 'show': return run(file, [], 30000, root);
+        case 'table': return run(file, ['table', ...editorArgs], 30000, root);
+        case 'suggest': return run(file, ['suggest', ...flags], 30000, root);
+        case 'set':
+          if (confirm !== true) return { ok: false, text: 'Not set. Show the student the table and their editor\'s row, ask which level they want, and call build_level again with action "set" and confirm=true only after they say yes.' };
+          return run(file, ['set', String(level ?? ''), ...editorArgs, ...flags], 30000, root);
+        case 'log':
+          if (kind === 'question') return run(file, ['log', 'question', String(Number.isInteger(count) && count > 0 ? count : 1)], 30000, root);
+          if (kind === 'note' || kind === 'milestone') return run(file, ['log', kind, String(text ?? '').slice(0, 300)], 30000, root);
+          return { ok: false, text: 'For log say kind: note, milestone or question.' };
+        case 'approve':
+          if (confirm !== true) return { ok: false, text: 'Not recorded. Call approve with confirm=true only after the student said yes to that step.' };
+          return run(file, ['approve', String(what ?? '')], 30000, root);
+        case 'verify': return run(file, ['verify', ...(withEval === true ? ['--eval'] : [])], 600000, root);
+        case 'review': return run(file, ['review', String(Number.isInteger(mustFix) ? mustFix : -1)], 30000, root);
+        case 'done': return run(file, ['done'], 30000, root);
+        default: return { ok: false, text: 'Unknown action.' };
+      }
+    },
   },
   {
     name: 'update_kit',

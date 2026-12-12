@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "note": "Kit-managed data for build levels (LEVELS.md, npm run level, npm run check). Edited by the platform, refreshed with the kit. Model names are suggestions for the student to pick in their own editor; nothing here sets a model.",
+  "gates": {
+    "mode": "warn",
+    "note": "warn: the level's checks show as warnings. block: for High and Critical they stop a deploy. The platform flips this in a kit update after a term of warnings."
+  },
+  "levels": {
+    "low": {
+      "label": "Low",
+      "order": 1,
+      "tier": "fast",
+      "goodFor": "A personal page, a one-screen tool, a quick visual change.",
+      "minutes": 10,
+      "overMinutes": 20,
+      "questions": "0 to 3, one message, no \"Is this right?\" unless you ask",
+      "rounds": 1,
+      "exploration": "Only the files it changes, plus the status tool.",
+      "plan": "None: it just builds.",
+      "tests": "npm run check and npm run build.",
+      "review": "None. It tells you what changed.",
+      "tracking": "A one-line summary.",
+      "effort": "low"
+    },
+    "medium": {
+      "label": "Medium",
+      "order": 2,
+      "tier": "balanced",
+      "goodFor": "A normal class project: a few pages, maybe class AI or class storage.",
+      "minutes": 30,
+      "overMinutes": 45,
+      "questions": "3 to 6 in one round (a second round only if something important is unclear), then a one-page SPEC.md",
+      "rounds": 2,
+      "exploration": "The files it changes, the add-ons that fit, and the guides for what you ask for.",
+      "plan": "A short plan (3 to 6 lines) in the reply.",
+      "tests": "npm run check, npm run build, and a test for each new route or form (npm test).",
+      "review": "A self-check summary: what changed and how to try it.",
+      "tracking": "BUILD_LOG.md: start, end, what was done.",
+      "effort": "medium"
+    },
+    "high": {
+      "label": "High",
+      "order": 3,
+      "tier": "strong",
+      "goodFor": "Other people use it, it keeps their data or has sign-in, or an AI answer matters.",
+      "minutes": 90,
+      "overMinutes": 120,
+      "questions": "Two rounds, then acceptance criteria and a written plan for you to approve; a short check-in after each milestone",
+      "rounds": 2,
+      "exploration": "All of the app's existing code and SPEC.md, every platform feature it relies on, and the guides for accessibility and forms.",
+      "plan": "A written PLAN.md that you approve before it builds.",
+      "tests": "Tests for every route and form including the error paths, npm run eval for an AI app, and it runs the app and looks at it.",
+      "review": "It checks its own work against SPEC.md with proof (the commands and their output) and shows you a demo.",
+      "tracking": "BUILD_LOG.md with phases, times and the questions asked.",
+      "effort": "high"
+    },
+    "critical": {
+      "label": "Critical",
+      "order": 4,
+      "tier": "strongest",
+      "goodFor": "A real institute or business app, people under 18, e-mail or other AWS extras, an AI that acts on its own, or anything that would embarrass the school if it were wrong.",
+      "minutes": 180,
+      "overMinutes": 180,
+      "questions": "Two to three rounds, acceptance criteria, a list of risks and data, a plan you approve, check-ins at every milestone and your sign-off at the end",
+      "rounds": 3,
+      "exploration": "Everything at High, plus a pass over where data flows and who can see it, and the security and accessibility guides.",
+      "plan": "PLAN.md with milestones, approved by you, and a TASKS.md checklist ticked as it goes.",
+      "tests": "Everything at High, plus edge cases, an AI eval of at least 10 cases, and a note on how to undo a bad deploy.",
+      "review": "An independent review against SPEC.md by someone who did not build it (a fresh chat or a subagent), you sign off, and (later) your teacher approves the first public deploy.",
+      "tracking": "TASKS.md ticked live, BUILD_LOG.md, DECISIONS.md. It checkpoints every 30 minutes and asks before it goes over 3 hours.",
+      "effort": "xhigh"
+    }
+  },
+  "editors": {
+    "antigravity": {
+      "name": "Antigravity",
+      "where": "the model picker in the agent panel",
+      "tiers": {
+        "fast": { "model": "a Gemini Flash model", "setting": "thinking low (if shown)", "mode": "Auto: let it build" },
+        "balanced": { "model": "a Gemini Flash model", "setting": "thinking medium (if shown)", "mode": "Default: review each change it makes" },
+        "strong": { "model": "the strongest Gemini Pro model it offers", "setting": "thinking high (if shown)", "mode": "Plan mode first, then review each change" },
+        "strongest": { "model": "the strongest Gemini Pro model it offers", "setting": "thinking high", "mode": "Plan mode first, review every change, and keep a second chat for the review" }
+      }
+    },
+    "cursor": {
+      "name": "Cursor",
+      "where": "the model picker in the chat box",
+      "tiers": {
+        "fast": { "model": "Auto or a fast model", "setting": "thinking off", "mode": "Agent" },
+        "balanced": { "model": "its default model", "setting": "default", "mode": "Agent" },
+        "strong": { "model": "the strongest model you have", "setting": "thinking on", "mode": "Plan mode first, then Agent" },
+        "strongest": { "model": "the strongest model you have", "setting": "thinking on (the highest it offers)", "mode": "Plan mode first, then Agent; use a new chat for the review" }
+      }
+    },
+    "claude-code": {
+      "name": "Claude Code",
+      "where": "/model in the session",
+      "tiers": {
+        "fast": { "model": "Sonnet (Haiku if that is all your plan has)", "setting": "/effort low", "mode": "Just build" },
+        "balanced": { "model": "Sonnet", "setting": "/effort medium", "mode": "Just build" },
+        "strong": { "model": "Opus", "setting": "/effort high", "mode": "Plan mode first (Shift+Tab)" },
+        "strongest": { "model": "Opus (Fable if your plan has it); /model opusplan is a cheaper choice", "setting": "/effort xhigh", "mode": "Plan mode first (Shift+Tab); review in a new session or with a subagent" }
+      }
+    },
+    "copilot": {
+      "name": "VS Code with GitHub Copilot",
+      "where": "the model picker in the Chat view",
+      "tiers": {
+        "fast": { "model": "Auto or a fast model", "setting": "default", "mode": "Agent" },
+        "balanced": { "model": "its default model", "setting": "default", "mode": "Agent" },
+        "strong": { "model": "the strongest model it offers", "setting": "default", "mode": "Plan first, then Agent" },
+        "strongest": { "model": "the strongest model it offers", "setting": "the highest reasoning it offers", "mode": "Plan first, then Agent; use a new chat for the review" }
+      }
+    },
+    "gemini-cli": {
+      "name": "Gemini CLI",
+      "where": "/model in the session",
+      "tiers": {
+        "fast": { "model": "a Flash model", "setting": "default", "mode": "Just build" },
+        "balanced": { "model": "a Flash model", "setting": "default", "mode": "Just build" },
+        "strong": { "model": "a Pro model", "setting": "default", "mode": "Plan first (ask for a plan before code)" },
+        "strongest": { "model": "a Pro model", "setting": "default", "mode": "Plan first; use a new session for the review" }
+      }
+    },
+    "other": {
+      "name": "Another editor",
+      "where": "its model picker",
+      "tiers": {
+        "fast": { "model": "the fastest model it offers", "setting": "lowest thinking or effort", "mode": "Just build" },
+        "balanced": { "model": "its default model", "setting": "default", "mode": "Just build" },
+        "strong": { "model": "the strongest model it offers", "setting": "high thinking or effort", "mode": "Ask for a plan first" },
+        "strongest": { "model": "the strongest model it offers", "setting": "the highest thinking or effort", "mode": "Ask for a plan first; use a new chat for the review" }
+      }
+    }
+  },
+  "checklist": [
+    { "id": "others", "ask": "Will people other than you use it (your class, or anyone online)?" },
+    { "id": "data", "ask": "Does it keep anything about visitors (saved notes, a form, a contact list)?" },
+    { "id": "signin", "ask": "Do visitors sign in?" },
+    { "id": "under18", "ask": "Could people under 18 use it?" },
+    { "id": "agent", "ask": "Does an AI decide things or do things by itself (save, send, delete)?" },
+    { "id": "extras", "ask": "Does it need e-mail, a timer, or another extra from your teacher?" },
+    { "id": "org", "ask": "Is it for a real organisation (the school, a shop, an event with real guests)?" }
+  ]
+}

@@ -2,7 +2,7 @@
 // whole dev portal (real portal, gateway and Lambda code on in-memory AWS). Only the backend is deployed here, so no npm install is needed.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -86,7 +86,7 @@ try {
   assert.equal(init.result.serverInfo.name, 'class-platform');
   mcp.notify('notifications/initialized');
   const tools = (await mcp.call('tools/list')).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'make_icons', 'check_capabilities', 'draft_resource_request', 'submit_resource_request', 'request_status', 'update_kit']);
+  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'make_icons', 'check_capabilities', 'draft_resource_request', 'submit_resource_request', 'request_status', 'build_level', 'update_kit']);
   assert.deepEqual(tools.find((t) => t.name === 'update_kit').inputSchema.required, ['confirm']);
   assert.deepEqual(tools.find((t) => t.name === 'deploy').inputSchema.required, ['confirm']);
   for (const name of ['pull_project', 'push_project']) assert.match(tools.find((t) => t.name === name).description, /ask the student first[\s\S]*confirm=true/i, `${name} asks before it acts`);
@@ -94,6 +94,28 @@ try {
   assert.equal((await mcp.call('tools/call', { name: 'nope' })).error.code, -32602);
   assert.deepEqual((await mcp.call('ping')).result, {});
   say('handshake, tool list (check_project, deploy, status), unknown method and tool answered with JSON-RPC errors');
+
+  // build levels: the table with the editor's row, the checklist, a refusal without the student's yes, and a set that writes the state
+  const table = await mcp.tool('build_level', { action: 'table', editor: 'cursor' });
+  assert.equal(table.isError, false, table.content[0].text);
+  assert.match(table.content[0].text, /Cursor[\s\S]*LOW[\s\S]*CRITICAL/);
+  const suggestion = await mcp.tool('build_level', { action: 'suggest', answers: ['data', 'signin'] });
+  assert.match(suggestion.content[0].text, /Suggested level: High/);
+  const levelRefused = await mcp.tool('build_level', { action: 'set', level: 'medium', editor: 'cursor' });
+  assert.equal(levelRefused.isError, true);
+  assert.match(levelRefused.content[0].text, /confirm=true/);
+  assert.equal(existsSync(join(kit, 'build-state.json')), false, 'nothing is written without the student\'s yes');
+  const tooLow = await mcp.tool('build_level', { action: 'set', level: 'low', editor: 'cursor', answers: ['data', 'signin'], confirm: true });
+  assert.equal(tooLow.isError, true);
+  assert.match(tooLow.content[0].text, /at least High/);
+  const chosen = await mcp.tool('build_level', { action: 'set', level: 'medium', editor: 'cursor', answers: ['data'], confirm: true });
+  assert.equal(chosen.isError, false, chosen.content[0].text);
+  assert.match((await mcp.tool('build_level', { action: 'show' })).content[0].text, /Build level: Medium/);
+  assert.equal((await mcp.tool('build_level', { action: 'approve', what: 'plan' })).isError, true, 'approve needs the student\'s yes too');
+  assert.equal((await mcp.tool('build_level', { action: 'log', kind: 'note', text: 'hello' })).isError, false);
+  rmSync(join(kit, 'build-state.json'));
+  rmSync(join(kit, 'BUILD_LOG.md'));
+  say('build_level: the table, the checklist, set and approve refuse without confirm=true, the minimum holds, and show reads the state');
 
   const checked = await mcp.tool('check_project');
   assert.equal(checked.isError, false, checked.content[0].text);

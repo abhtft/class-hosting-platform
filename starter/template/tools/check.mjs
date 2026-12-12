@@ -497,6 +497,17 @@ if (config.appBaseline === true && hasFrontend) {
   add('ok', 'baseline-score', `App baseline score: ${baselineScore.points} of ${baselineScore.of}.`);
 }
 
+// ---------- build level (LEVELS.md): what the chosen level still asks for (skipped with --no-level, which `npm run level -- verify` uses) ----------
+if (!args.includes('--no-level')) {
+  try {
+    const { evaluateGates, readState } = await import('./level.mjs');
+    const gates = evaluateGates(root);
+    for (const g of gates) add(g.level, g.id, g.text, g.fix);
+    const state = readState(root);
+    if (state && !gates.some((g) => g.level !== 'ok')) add('ok', 'level-ok', `Build level ${state.level}: everything it asks for is in place.`);
+  } catch { /* no level.mjs next to this check (the copy bundled in the editor package): nothing to add */ }
+}
+
 // ---------- report ----------
 const errors = results.filter((r) => r.level === 'error');
 const warnings = results.filter((r) => r.level === 'warn');

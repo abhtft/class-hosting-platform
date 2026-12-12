@@ -217,6 +217,18 @@ async function syncKit() {
   return true;
 }
 
+/** The project's build level (LEVELS.md) as one status line, from build-state.json; null for an older project that never asked for build levels. */
+export function buildLevelLine(dir = process.cwd()) {
+  const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); } catch { return null; } };
+  const state = read('build-state.json');
+  const label = (id) => (typeof id === 'string' && id ? id[0].toUpperCase() + id.slice(1) : '');
+  if (state?.level) {
+    const minutes = Math.max(0, Math.round(((state.endedAt ? new Date(state.endedAt) : new Date()) - new Date(state.startedAt)) / 60000)) || 0;
+    return `Build level: ${label(state.level)} (${minutes} minute${minutes === 1 ? '' : 's'}${state.endedAt ? ', finished' : ' so far'}). npm run level shows what it asks for.`;
+  }
+  return read('platform.json')?.buildLevels === true ? 'Build level: not chosen yet. The AI assistant asks at the start of a new app (LEVELS.md); npm run level shows the choices.' : null;
+}
+
 /** `status`: signs in with the saved token and says how long it is valid. Deploys nothing. */
 async function status() {
   const saved = readToken();
@@ -225,6 +237,8 @@ async function status() {
   const { token } = info;
   console.log(`Signed in as ${info.name} (${info.slug}). Token status: ${token.status}; valid for ${info.daysLeft} more day${info.daysLeft === 1 ? '' : 's'}; ${token.can_deploy ? 'it can deploy.' : 'it CANNOT deploy right now: ask your teacher.'} Token from ${tokenSource}.`);
   for (const line of featureLines(token)) console.log(line);
+  const levelLine = buildLevelLine();
+  if (levelLine) console.log(levelLine);
   try { // project sync: say whether this project is saved on the platform (the editor tool reads this and asks the student once)
     const tool = await loadProjectTool();
     if (tool) {

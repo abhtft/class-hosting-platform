@@ -308,3 +308,21 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 ## 19. Plan only: Docker export of a student app (2026-12-12)
 
 New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.
+
+## 20. Built: build levels, phases L1 and L2 (kit 2.20.0, no AWS change, unreleased, 2026-12-12)
+
+**What it is.** Every project can have a build level (Low, Medium, High, Critical) that decides how many questions the AI asks, how much it reads, whether it plans, which tests and reviews it does and how long it takes (about 10, 30, 90, 180 minutes). The **student chooses** at the start of a new app from a table that also says which model, setting and mode to pick in **their own editor** (Antigravity, Cursor, Claude Code, Copilot, Gemini CLI, others); the kit sets no editor setting and forces no model. Guide: `docs/BUILD_LEVELS.md`; plan: `docs/future/CRITICALITY_LEVELS_PLAN.md`; testing: `docs/testing/BUILD_LEVELS_TESTING.md`.
+
+**What changed (kit only; no AWS resource, permission, parameter or template change).** New kit files `LEVELS.md`, `tools/build-levels.json`, `tools/level.mjs` (`npm run level`); `AGENTS.md`, `INTERVIEW.md` and `PROMPTS.md` send the AI to the level questions first; `tools/check.mjs` reads `build-state.json` and shows what the level still asks for (warnings only: `gates.mode` is `warn`); `tools/eval.mjs` refuses a live-site run below High and caps it at 5 (High) and 20 (Critical) cases; the `build_level` editor tool (`starter/mcp/server.mjs`); `portal-deploy.mjs status` prints one build level line; project sync skips `.build-limits.json`. `platform.json` gets `buildLevels: true` (new apps) and `LEVELS.md` joins `managed`. An older app sees nothing new until it chooses a level. Kit 2.20.0 is still unreleased, so its hash in `tests/kit-versions.json` was re-recorded.
+
+**Laptop steps.** None of its own. It rides on the kit republish in section 14 (`plan`, review, `apply`); if section 14 is already applied, run the same `plan` and `apply` again: the plan should show **only the republished kit** and nothing else. Then build a test kit (`node starter/build-kit.mjs <dir>`) or download it from the portal and follow `docs/testing/BUILD_LEVELS_TESTING.md`.
+
+**Post-apply checklist.**
+- [ ] `npm run level` in a downloaded kit prints "No level chosen yet" and the table; `npm run level -- table --editor cursor` shows a model, setting and mode per level.
+- [ ] In each editor you use, "Start a new app..." makes the AI show the table, ask the editor and level, advise, and set the level before the interview (testing guide section 2).
+- [ ] One build per level lands near 10, 30, 90 and 180 minutes; note the real minutes (testing guide section 3).
+- [ ] `npm run check` in a High or Critical project lists what is missing and still passes (warn mode).
+- [ ] Model names in `tools/build-levels.json` match what each editor offers today; report any that do not.
+
+**Not built.** L3 (teacher floor and ceiling in the portal, level and gates recorded at deploy), L4 (teacher approves the first public deploy of a Critical app; gates warn to block), one eval scenario per level. Open decisions in the plan: CL-D2 (default level), CL-D3 (warn then block), CL-D4, CL-D6 to CL-D9; all on their recommended defaults.
+

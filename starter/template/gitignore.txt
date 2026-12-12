@@ -27,6 +27,7 @@ __pycache__/
 .class-knowledge/
 .platform-notice.json
 .kit-backup/
+.build-limits.json
 
 # the logo tool's renderer and contact sheet (npm run icons, LOGO.md): made again when needed
 .cache/
