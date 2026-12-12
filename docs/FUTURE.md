@@ -242,3 +242,9 @@ Design: [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md). How a 
 Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of current open-source tools for student sites and the kit items that follow from it: React 19 and Vite 8 under a supply-chain guard (K1), design tokens and accessible components (K2), one schema per data shape shared by page and backend (K3), a data hook and an API contract check (K4), a standard-library route, validation and log helper for the backend (K5), tests a student can run (K6), AI rules split into skills (K7); then router parameters, speed, two languages, error reports and new add-ons (K8 to K12). Section 8 of the plan merges every earlier plan into one Critical, Medium, Low list. **Plan only**; decisions K-D1 to K-D9 open, recommended answers in the plan.
 
 - **Done when:** phase 2A (K1 to K7) is released as a kit version, a fresh and an upgraded older app pass `check` and `npm test`, and the AI-editor evals score at least as well as before.
+
+## 24. Take your app with you: Docker export
+
+Design: [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md). A student whose prototype is ready gets a zip with their code, a fixed Dockerfile and compose file, and a report of what converted, so the app runs with `docker compose up` or on any host that builds from a Dockerfile. Checked 2026-12-12: no Docker export exists yet; the dev server and the helpers' offline modes are the base. A fixed template converts (not an AI); the helpers get a `standalone` mode (sign-in never falls back to the pretend visitor); no teacher secret or token ever enters the export. **Plan only**; decisions X1 to X10 open, recommended answers in the plan.
+
+- **Done when:** phase E1 (`npm run export`) is released in a kit version, CI builds and runs a real export of the kit template and the Node variant, and one real student project runs on Ani's laptop and on one outside host.
