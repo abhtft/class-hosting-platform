@@ -51,6 +51,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [TEACHER_SETUP.md](TEACHER_SETUP.md) | teachers | The complete guide: install, first class, features, alerts, updates, backups, destroy, troubleshooting |
 | [../student/README.md](../student/README.md) | students | The student guide |
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
+| [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of parallel plans and features since 9 Dec 2026, their PRs, state (planned, built, merged, applied, tested) and the owner's next step |
 | [FUTURE.md](FUTURE.md) | maintainers, the author | **What is not built yet**, grouped by theme, with the test for "done" |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
 | [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas |
