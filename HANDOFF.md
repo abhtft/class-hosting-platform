@@ -281,3 +281,12 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] Help page signed out: the form works without a screenshot ("Sign in to attach a screenshot").
 - [ ] Portal function logs: `upload_form` and `saved` lines with `type`, no feedback text, no `AccessDenied`.
 - [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 19. Plan only: teacher portal exports (2026-12-12)
+
+`docs/future/EXPORTS_PLAN.md` (FUTURE.md section 25): what the portal exports today (Leads CSV, traces archive only), an **Exports** tab, a **sites status** export that says Working / Not working / Not published / Offline with the reason, a short leads export and a per-site leads summary, then usage, feedback, requests, people and one Excel workbook. Decisions D1 to D7 open, recommended answers in the plan. **No AWS change, no plan or apply needed** for this PR. Phase X1 (when built) needs no new AWS resource or permission; X2 may add `s3:GetObject` on `sites/*` to the sweeper.
+
+**Laptop steps.** `git checkout main && git pull`. Nothing to plan or apply.
+
+**Post-merge checklist.**
+- [ ] Read section 0 of the plan and answer D1 to D7 in the thread (or reply "defaults").

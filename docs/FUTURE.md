@@ -242,3 +242,9 @@ Design: [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md). How a 
 Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of current open-source tools for student sites and the kit items that follow from it: React 19 and Vite 8 under a supply-chain guard (K1), design tokens and accessible components (K2), one schema per data shape shared by page and backend (K3), a data hook and an API contract check (K4), a standard-library route, validation and log helper for the backend (K5), tests a student can run (K6), AI rules split into skills (K7); then router parameters, speed, two languages, error reports and new add-ons (K8 to K12). Section 8 of the plan merges every earlier plan into one Critical, Medium, Low list. **Plan only**; decisions K-D1 to K-D9 open, recommended answers in the plan.
 
 - **Done when:** phase 2A (K1 to K7) is released as a kit version, a fresh and an upgraded older app pass `check` and `npm test`, and the AI-editor evals score at least as well as before.
+
+## 25. Teacher portal exports
+
+Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. **Plan only**; decisions D1 to D7 open.
+
+- **Done when:** the sites status file marks a live site Working, a deleted `index.html` Not working, a new token Not published and a revoked one Offline, and every file opens cleanly in Excel and Google Sheets.
