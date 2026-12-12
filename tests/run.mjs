@@ -460,6 +460,11 @@ await step('class_schema: the page, the Python and the Node backend give the sam
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('class_app and class_log: the Python and Node route tables answer every case the same way (params, schema 400, bad JSON, 405, 401, 503, 500 with a request code); log lines are JSON with secrets hidden', () => {
+  const r = spawnSync('node', [join(here, 'test_class_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit phase 2: React 19 and Vite 8 in the starter, safe installs, and the checks for older apps; each later step adds its part', () => {
   const r = spawnSync('node', [join(here, 'test_kit_phase2.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -15,16 +15,19 @@ Run it on your computer with `npm run dev` (or `npm run dev -- --backend-only`).
 import base64
 import json
 import time
-from urllib.parse import parse_qs
 
+import class_app  # the route table: @app.get("/notes"), {id} parts, checked bodies, one error shape (see AGENTS.md, "Backend routes")
+import class_log  # one JSON line per log message, secrets hidden (see AGENTS.md, "Backend routes")
 import class_account  # profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
-import class_schema  # one description of each kind of data (backend/schemas/*.json), the same rules the page checks (see AGENTS.md, "Data shapes")
 import class_forms  # a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import class_auth  # the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import class_storage as storage  # the platform's helper for saving data (needs the teacher to switch class storage on)
 import feedback  # the app's feedback button route (POST /app-feedback)
 import study  # EXAMPLE routes for the AI patterns (answer from books, feedback, an agent): read them, copy what you need, delete what you do not (see PATTERNS.md)
-from class_ai import AiError, ask  # the platform's helper for the class AI: two lines are all you need
+from class_ai import ask  # the platform's helper for the class AI: two lines are all you need
+
+
+app = class_app.App()  # the route table: one decorator per route, the same error shape everywhere (see AGENTS.md, "Backend routes")
 
 
 def respond(status, data):
@@ -32,7 +35,7 @@ def respond(status, data):
 
 
 def read_json(event):
-    """The request body as a dict ({} when empty or not JSON)."""
+    """The request body as a dict ({} when empty or not JSON). Routes on `app` get it checked as req.body instead."""
     raw = event.get("body") or ""
     if event.get("isBase64Encoded"):
         raw = base64.b64decode(raw).decode("utf-8", "replace")
@@ -41,6 +44,43 @@ def read_json(event):
     except ValueError:
         return {}
     return data if isinstance(data, dict) else {}
+
+
+@app.get("/health")
+def health(req):
+    return {"ok": True}
+
+
+@app.get("/hello")
+def hello(req):
+    return {"message": f"Hello, {req.query.get('name', 'world')}!"}
+
+
+@app.post("/echo")
+def echo(req):
+    return {"youSent": req.body}
+
+
+@app.post("/ask")
+def ask_ai(req):
+    prompt = str(req.body.get("prompt", "")).strip()
+    if not prompt or len(prompt) > 500:
+        raise class_app.HttpError(400, "Send a prompt of 1 to 500 characters.")
+    # THE class AI call. `ask` returns the answer text, or raises AiError, which class_app turns into a 503 with a friendly message.
+    return {"answer": ask(prompt, system="You are a friendly helper for a school project. Answer in at most three sentences.", max_tokens=200)}
+
+
+@app.get("/notes")
+def list_notes(req):  # the newest 20 notes (ids start with the time, so they come back oldest first)
+    return {"notes": [row["value"] for row in storage.items("notes")][-20:]}
+
+
+@app.post("/notes", schema="note", status=201)  # backend/schemas/note.json: the page checks the same file before sending; a bad body gets 400 with every field's problem
+def add_note(req):
+    note = {"id": f"{int(time.time() * 1000):013d}", "text": req.body["text"].strip()}
+    storage.put("notes", note["id"], note)  # THE storage call: collection, id, any JSON (StorageError becomes a 503 with a friendly message)
+    class_log.info("note saved", id=note["id"], request_id=req.request_id)  # one JSON line in the Logs page; never log the text a visitor wrote
+    return note
 
 
 def run_job(job):
@@ -78,41 +118,11 @@ def handler(event, context):
         except class_auth.SignInRequired as stop:
             return stop.response
         return respond(200, {"message": f"Hello, {user['name']}. Only you can see this."})
+    # (the same with the route table: @app.get("/private", signed_in=True), then req.user in the function)
 
-    if method == "GET" and path == "/health":
-        return respond(200, {"ok": True})
-
-    if method == "GET" and path == "/hello":
-        name = parse_qs(event.get("rawQueryString", "")).get("name", ["world"])[0]
-        return respond(200, {"message": f"Hello, {name}!"})
-
-    if method == "POST" and path == "/echo":
-        return respond(200, {"youSent": read_json(event)})
-
-    if method == "POST" and path == "/ask":
-        prompt = str(read_json(event).get("prompt", "")).strip()
-        if not prompt or len(prompt) > 500:
-            return respond(400, {"error": "bad_request", "message": "Send a prompt of 1 to 500 characters."})
-        try:
-            # THE class AI call. `ask` returns the answer text, or raises AiError with a friendly message.
-            answer = ask(prompt, system="You are a friendly helper for a school project. Answer in at most three sentences.", max_tokens=200)
-        except AiError as error:
-            return respond(503, {"error": error.kind, "message": error.message})
-        return respond(200, {"answer": answer})
-
-    if path == "/notes" and method in ("GET", "POST"):
-        try:
-            if method == "GET":  # the newest 20 notes (ids start with the time, so they come back oldest first)
-                return respond(200, {"notes": [row["value"] for row in storage.items("notes")][-20:]})
-            body = read_json(event)
-            problems = class_schema.validate("note", body)  # backend/schemas/note.json: the page checks the same file before sending
-            if problems:
-                return class_schema.problem_response(problems)  # 400 with every field's problem, in words the page can show
-            note = {"id": f"{int(time.time() * 1000):013d}", "text": body["text"].strip()}
-            storage.put("notes", note["id"], note)  # THE storage call: collection, id, any JSON
-            return respond(201, note)
-        except storage.StorageError as error:  # not switched on, full, allowance used... a friendly message and a kind
-            return respond(503, {"error": error.kind, "message": str(error)})
+    answer = app.handle(event)  # the routes above (@app.get, @app.post ...)
+    if answer:
+        return answer
 
     fb = feedback.route(method, path, event, read_json(event))  # app-wide feedback button: POST /app-feedback
     if fb:

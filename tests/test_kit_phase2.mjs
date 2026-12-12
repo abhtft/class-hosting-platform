@@ -78,8 +78,8 @@ try {
   assert.equal(json(fresh, 'package.json').scripts.types, 'node tools/types.mjs');
   assert.ok(json(fresh, 'platform.json').managedScripts.includes('types'));
   assert.deepEqual(json(fresh, 'backend/schemas/note.json').required, ['text']);
-  assert.match(readFileSync(join(fresh, 'backend', 'app.py'), 'utf8'), /class_schema\.validate\("note", body\)/);
-  assert.match(readFileSync(join(fresh, 'variants', 'node-backend', 'index.mjs'), 'utf8'), /classSchema\.validate\('note', body\)/);
+  assert.match(readFileSync(join(fresh, 'backend', 'app.py'), 'utf8'), /@app\.post\("\/notes", schema="note", status=201\)/);
+  assert.match(readFileSync(join(fresh, 'variants', 'node-backend', 'index.mjs'), 'utf8'), /app\.post\('\/notes', \{ schema: 'note', status: 201 \}/);
   assert.match(readFileSync(join(fresh, 'frontend', 'vite.config.ts'), 'utf8'), /'@schemas': schemasDir/);
   assert.deepEqual(json(fresh, 'frontend/tsconfig.json').compilerOptions.paths, { '@schemas/*': ['../backend/schemas/*'] });
   const before = readFileSync(join(fresh, 'frontend', 'src', 'types.gen.ts'), 'utf8');

@@ -54,7 +54,9 @@ for (const [from, to] of [['student/portal-deploy.mjs', 'portal-deploy.mjs'], ['
   ['student/class_auth.py', 'backend/class_auth.py'], ['student/class_auth.mjs', 'variants/node-backend/class_auth.mjs'],
   ['student/class_account.py', 'backend/class_account.py'], ['student/class_account.mjs', 'variants/node-backend/class_account.mjs'],
   ['student/class_forms.py', 'backend/class_forms.py'], ['student/class_forms.mjs', 'variants/node-backend/class_forms.mjs'],
-  ['student/class_schema.py', 'backend/class_schema.py'], ['student/class_schema.mjs', 'variants/node-backend/class_schema.mjs']]) {
+  ['student/class_schema.py', 'backend/class_schema.py'], ['student/class_schema.mjs', 'variants/node-backend/class_schema.mjs'],
+  ['student/class_app.py', 'backend/class_app.py'], ['student/class_app.mjs', 'variants/node-backend/class_app.mjs'],
+  ['student/class_log.py', 'backend/class_log.py'], ['student/class_log.mjs', 'variants/node-backend/class_log.mjs']]) {
   assert.equal(read(join(kit, to)), lf(join(repo, from)), `${to} must be the platform's ${from} (line endings normalised to LF)`);
 }
 const manifest = JSON.parse(read(join(kit, 'kit-manifest.json')));
@@ -279,12 +281,12 @@ const exercise = async (call, hotReloadFile, marker) => {
 };
 const pyKit = join(work, 'dev-py');
 cpSync(kit, pyKit, { recursive: true });
-await withServer(pyKit, 'dev_server.py', 18941, (call) => exercise(call, join(pyKit, 'backend', 'app.py'), ['f"Hello, {name}!"', 'f"HOT RELOAD {name}!"']));
+await withServer(pyKit, 'dev_server.py', 18941, (call) => exercise(call, join(pyKit, 'backend', 'app.py'), ['f"Hello, {req.query', 'f"HOT RELOAD {req.query']));
 say('Python dev server: routes, offline AI mock, 400/404, hot reload');
 const nodeKit = join(work, 'dev-node');
 cpSync(kit, nodeKit, { recursive: true });
 toNode(nodeKit);
-await withServer(nodeKit, 'dev_server.mjs', 18942, (call) => exercise(call, join(nodeKit, 'backend', 'index.mjs'), ['`Hello, ${name}!`', '`HOT RELOAD ${name}!`']));
+await withServer(nodeKit, 'dev_server.mjs', 18942, (call) => exercise(call, join(nodeKit, 'backend', 'index.mjs'), ['`Hello, ${req.query', '`HOT RELOAD ${req.query']));
 say('Node dev server: routes, offline AI mock, 400/404, hot reload');
 
 // ---- 4. doctor runs ----
