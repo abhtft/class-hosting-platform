@@ -8,6 +8,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
+| 12 Dec | Teacher portal exports (sites status, leads) | 55 | Planned, PR open | Read the plan and answer its questions |
 | 12 Dec | Docker export of a student app | 53 | Planned, PR open, CI green, **conflicts with main** | Answer X1 to X10; merge once the conflict is fixed |
 | 12 Dec | Structured feedback form (type, area, screenshot) | 52, 54 | Merged | Laptop apply (HANDOFF 17), then its checklist |
 | 12 Dec | Public name (second address for a site) | 51 | Built, PR open, CI green | Review and merge; code-only apply |
@@ -28,4 +29,4 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 - **Merge:** PR 51 (public name), then PR 53 (Docker plan, after its conflict with HANDOFF section 17 is fixed).
 - **Laptop, once:** `git pull`, `node setup.mjs plan --enable leads --profile default > plan.txt`, review, `node setup.mjs apply <plan id> --profile default`. One apply covers every merged row (HANDOFF 14 and 17). Then the checklists in HANDOFF 14 and 17.
 - **Console:** raise the Lambda concurrency limit, move off the Free plan, turn on branch protection and secret scanning.
-- **Open decisions:** Docker X1 to X10, beta B1 to B5, Play P1 to P6, Playground AWS mode phase A.
+- **Open decisions:** portal exports (PR 55), Docker X1 to X10, beta B1 to B5, Play P1 to P6, Playground AWS mode phase A.
