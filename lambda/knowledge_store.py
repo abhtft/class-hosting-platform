@@ -82,6 +82,9 @@ class MemoryBucket:
     def presigned_post(self, key, max_bytes, expires=300):
         return {"url": "memory://upload", "fields": {"key": key}, "max_bytes": max_bytes, "expires_in": expires}
 
+    def link(self, key, seconds, filename=None, mime=None, download=False):
+        return f"memory://{key}?{'download' if download else 'view'}&type={mime or ''}&expires={int(seconds)}"
+
     def delete_prefix(self, prefix):
         for key in [k for k in self.objects if k.startswith(prefix)]:
             del self.objects[key]
@@ -132,6 +135,15 @@ class S3Bucket:
             if code in ("404", "NoSuchKey", "NotFound"):
                 return None
             raise
+
+    def link(self, key, seconds, filename=None, mime=None, download=False):
+        """A short-lived address of one object. With a file name the browser is told to show it (inline) or save it (attachment) under that name, with the given type."""
+        params = {"Bucket": self.bucket, "Key": key}
+        if filename:
+            params["ResponseContentDisposition"] = f'{"attachment" if download else "inline"}; filename="{filename}"'  # the caller made the name safe: letters, digits . _ -
+        if mime:
+            params["ResponseContentType"] = mime
+        return self.s3.generate_presigned_url("get_object", Params=params, ExpiresIn=int(seconds))
 
     def presigned_post(self, key, max_bytes, expires=300):
         post = self.s3.generate_presigned_post(Bucket=self.bucket, Key=key, Fields={}, Conditions=[["content-length-range", 1, max_bytes]], ExpiresIn=expires)

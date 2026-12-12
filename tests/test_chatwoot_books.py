@@ -214,6 +214,22 @@ for bad in ({"shelves": [], "query": "x"}, {"shelves": ["library"]}, {"shelves":
     assert call("POST", "/admin/books/search", bad, invoke=worker)[0] == 400, bad
 print("  ok  a book's first passages are shown; a question to the shelves is forwarded with the tenant of the key and only valid shelf names")
 
+# ---- the original file, as the owner wrote it
+library = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "library")
+doc = library["books"][0]["id"]
+status, orig = call("GET", f"/admin/books/library/{doc}/original")
+assert status == 200 and orig["type"] == "txt" and orig["mime"] == "text/plain" and orig["size"] == len(orig["text"].encode()) and "seat" in orig["text"], orig
+assert orig["name"] == "Library_fees.txt" and orig["view_url"].startswith("memory://") and "download" in orig["download_url"] and orig["expires_in"] == books.ORIGINAL_SECONDS
+assert call("GET", "/admin/books/library/dnotthere/original")[0] == 404
+assert call("POST", f"/admin/books/library/{doc}/original")[0] == 405
+kept = f"{ks.base_of('tenant', 'acme', 'library')}/docs/{doc}/original.txt"
+assert kept in bucket.objects
+saved = bucket.objects.pop(kept)
+status, missing = call("GET", f"/admin/books/library/{doc}/original")
+assert status == 404 and missing["error"] == "no_original" and "Update with a new version" in missing["message"], missing
+bucket.objects[kept] = saved
+print("  ok  a book's original file is kept next to its passages and given back as short-lived view and download addresses (and as text for a text file); an older book without one says how to get it")
+
 # the worker side of the search: which passages, how sure, what it cost, and the refusals
 class Runtime:
     def search(self, tenant, collections, query):
