@@ -12,6 +12,7 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/online     bring a taken-offline site back, expiry unchanged (409 if the token expired or is revoked: extend it instead)
   GET  /api/admin/playground             the Playground: is the GitHub App set up, which projects have a repo (playground.py)
   POST /api/admin/tokens/{id}/playground {enabled}, .../playground/archive|unarchive|release|delete {confirm}   a project's Playground repo
+  POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
   POST /api/admin/tokens/{id}/deny       {reason?}
@@ -263,6 +264,9 @@ legacy_names = lambda: set()  # noqa: E731
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
+# A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
+mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)
+drop_alias = lambda alias: None  # noqa: E731  (deletes sites/<alias>/)
 
 
 def db():
@@ -361,13 +365,19 @@ def status_of(item, now):
     return "offline"
 
 
+def public_slug(item):
+    """The name in the site's address that people are shown: the teacher's public name when one is set, otherwise the real name."""
+    return item.get("alias") or item["slug"]
+
+
 def view(item, now, site_url):
     status = status_of(item, now)
     regen = item.get("regen") or {"state": "none"}
     return {
         "id": item["id"], "slug": item["slug"], "student_name": item.get("student_name", ""), "hint": item["hint"], "kind": item.get("kind", "universal"),
         "linked": bool(item.get("owner_sub")),
-        "url": site_url(item["slug"]), "status": status, "created_at": item["created_at"],
+        "url": site_url(public_slug(item)), "alias": item.get("alias") or "", "original_url": site_url(item["slug"]),
+        "status": status, "created_at": item["created_at"],
         "expires_at": item["expires_at"], "offline_at": item["expires_at"] + GRACE_DAYS * DAY,
         "last_deploy_at": item.get("last_deploy_at"), "can_deploy": status == "active",
         "warn_at": item["expires_at"] - WARN_DAYS * DAY, "regen": regen, "archived": bool(item.get("archived")),
@@ -679,6 +689,10 @@ def dispatch(method, path, body, event, now, site_url):
             result = reply(routed[0], **routed[1])
             result["headers"]["cache-control"] = "no-store"  # names and phone numbers
             return result
+        name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
+        if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
+            import alias
+            return reply(200, token=view(alias.set_name(get_token(name_set.group(1)), body, now), now, site_url))
         leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads

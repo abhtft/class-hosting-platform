@@ -8,6 +8,7 @@ import { shown } from './limits.js';
 import { extrasSection, resourceRow } from './resource_requests.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
+import { publicNameSection } from './public_name.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1003,6 +1004,7 @@ function drawerContent(t) {
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
         h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never')),
       live ? h('div', { class: 'btns' }, studentViewButton(t), btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
+    publicNameSection(t, { live, call, reload: load }),
     peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),

@@ -194,7 +194,8 @@ def business_name(item):
     if s["business"]:
         return s["business"]
     root = os.environ.get("ROOT_DOMAIN", "")
-    return f"{item['slug']}.{root}" if root else item["slug"]
+    name = portal.public_slug(item)
+    return f"{name}.{root}" if root else name
 
 
 def notice(item, cls=None):
@@ -226,6 +227,8 @@ def allowed_origins(item):
     out = set()
     if root:
         out.add(f"https://{item['slug']}.{root}".lower())
+        if item.get("alias"):  # the project's public name (alias.py) serves the same site
+            out.add(f"https://{item['alias']}.{root}".lower())
     elif dist:
         out.add(f"https://{dist}".lower())
     if item.get("domain"):

@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**A public name for a project (no AWS change).** The teacher can give a project a second, public address (`basera.<your domain>` for a project that started as `claude1`) in the drawer's new **Public address** section. Nothing moves: the real name keeps keying the files, storage, backend, leads and project sync. The site is copied to the new name and kept in step on every publish, the backend answers on both names with one allowance, and both addresses keep working. Student cards, the Playground card and a publish now show the public address. Guide: `docs/PUBLIC_NAME.md`. **What you must do:** the usual `plan` (code only), review, `apply`; then set a name on a project and open both addresses.
+
 **Playground: clearer help when a repo will not open, and a Check my access button (no AWS change).** The student card now says the repo is private, opens only for the connected GitHub account, and opens in Claude Code (claude.ai/code), not a normal Claude chat, once the Claude GitHub App is on the class org. **Check my access** follows a renamed repo, re-invites a student who lost access, and says plainly when the repo was deleted. **What you must do:** install the Claude GitHub App on the class org for All repositories if students use Claude Code; then the usual `plan`, review, `apply`.
 
 **Student kit phase 2: a stronger backbone for every student app (kit 2.20.0, no AWS change).** Plan: `docs/future/KIT_PHASE2_PLAN.md`; guide: `docs/KIT_PHASE2.md`.
