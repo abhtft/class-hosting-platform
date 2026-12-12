@@ -282,3 +282,25 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] Help page signed out: the form works without a screenshot ("Sign in to attach a screenshot").
 - [ ] Portal function logs: `upload_form` and `saved` lines with `type`, no feedback text, no `AccessDenied`.
 - [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 18. Built: a public name for a project (code only, unreleased, 2026-12-12)
+
+**What it is.** The teacher can give a project a second, public address (a student started as `claude1`, the site is `basera`). The real name never changes; the site's files are copied to `sites/<public name>/` and kept in step. Both addresses work. Guide: `docs/PUBLIC_NAME.md`. Chosen over a CloudFront KeyValueStore because the functions cannot write one (see `docs/DECISIONS.md`, the real 404 entry) and a router change would touch every student site.
+
+**What changed (no new AWS resource, permission, parameter or template change).** `lambda/alias.py` (new), `lambda/app.py` (copy on set, publish, leads change, offline, online), `lambda/portal.py` (route `POST /api/admin/tokens/{id}/public-name`, `url`, `alias` and `original_url` in the project view), `lambda/gateway.py` (counters under the real name), `lambda/leads.py` and `lambda/connector.py` and `lambda/playground.py` (public address shown), `web/public_name.js` and `web/teacher.js` (drawer section). Tests: `tests/test_alias.py`, `tests/test_public_name_page.mjs`.
+
+**Laptop steps (join them to section 14 if it is not applied yet).**
+1. `git checkout main && git pull`.
+2. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if you use it). The plan should show **code updates only**: the portal and publish function and the gateway, plus republished portal pages (`public_name.js`, `teacher.js`). **No** new resource, permission or parameter. Stop if it shows anything else.
+3. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Teacher page, a test project's drawer: the **Public address** section shows the real address.
+- [ ] **Set public name…** `basera` (or any free name). A few seconds later `https://basera.<your domain>/` shows the same site as `https://claude1.<your domain>/` (hard refresh if CloudFront still shows the old page).
+- [ ] The student's page and card now show the public address; the old address still works.
+- [ ] If the site has a backend: `https://basera.<your domain>/api/...` answers like the old address, and the run counter in the drawer goes up by one per call on either address.
+- [ ] The student publishes again: both addresses show the new version.
+- [ ] If lead analytics is on: the lead card shows on the public address and a send reaches the Leads tab.
+- [ ] **Take offline…** then **Bring online**: the public address stops, then works again.
+- [ ] **Remove public name…**: the public address stops (404), the real address still works.
+- [ ] Try a name that is taken or reserved (`api`, another project's name): the teacher page shows the reason and nothing changes.

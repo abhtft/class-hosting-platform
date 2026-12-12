@@ -340,7 +340,7 @@ def site_status(item, now, site_url):
     last = item.get("last_deploy_at")
     lines = [
         f"Site name: {item['slug']}",
-        f"Site address: {site_url(item['slug'])}",
+        f"Site address: {site_url(portal.public_slug(item))}",
         f"Token: {portal.status_of(item, now)}, expires on {day(item['expires_at'])} (UTC)",
         f"Last publish: {day(last) + ' (UTC)' if last else 'never'}",
         f"Backend: {'switched on' if backends.settings(item).get('enabled') else 'not switched on'} by the teacher",
