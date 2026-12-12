@@ -198,7 +198,7 @@ log.warn('careful', { n: 3 });
   say('class_log: one JSON line per message in Python and Node, secrets hidden, values cut to 300 characters, debug only with LOG_LEVEL=debug');
 
   // a route with a schema that does not exist fails at start, not on the first visitor
-  writeFileSync(join(work, 'bad.py'), `import sys; sys.path.insert(0, ${JSON.stringify(work)})\nimport class_app\napp = class_app.App()\n@app.post("/x", schema="nope")\ndef x(req): return {}\n`);
+  writeFileSync(join(work, 'bad.py'), [`import sys; sys.path.insert(0, ${JSON.stringify(work)})`, 'import class_app', 'app = class_app.App()', '@app.post("/x", schema="nope")', 'def x(req): return {}', ''].join('\n'));
   assert.match(spawnSync(python, [join(work, 'bad.py')], { encoding: 'utf8' }).stderr, /no backend\/schemas\/nope\.json|nope/i);
   writeFileSync(join(work, 'bad.mjs'), `import { App } from ${JSON.stringify(pathToFileURL(join(work, 'class_app.mjs')).href)};\nnew App().post('/x', { schema: 'nope' }, () => ({}));\n`);
   assert.match(spawnSync(process.execPath, [join(work, 'bad.mjs')], { encoding: 'utf8' }).stderr, /nope/);
