@@ -6,7 +6,8 @@ import FeedbackButton from './FeedbackButton'
 import HelpPage from './HelpPage'
 import { legalRoutes } from './LegalPages'
 import StudyPanel from './StudyPanel'
-import { AccountLink, Alert, AppShell, Button, Card, Routes, Textarea, accountRoutes, ownerRoutes, type Route } from './platform'
+import note from '@schemas/note.json'
+import { AccountLink, Alert, AppShell, Button, Card, EmptyState, Input, Routes, Skeleton, Textarea, accountRoutes, ownerRoutes, useApi, useForm, useSend, type Route } from './platform'
 import site from './site.json'
 
 /**
@@ -17,6 +18,42 @@ import site from './site.json'
  *  - calling your backend:  api('/health')          -> GET  /api/health
  *  - calling the class AI:  api('/ask', {...})      -> POST /api/ask   (the BACKEND talks to the AI; the key never reaches the browser)
  */
+import type { Note } from './types.gen' // written by npm run types from backend/schemas/note.json
+
+type SavedNote = Note & { id: string }
+
+/**
+ * 3. Saving data, the platform way: the shape is described once in backend/schemas/note.json, the page checks it before sending (useForm),
+ * the backend checks it again (class_schema), and the list shows loading, empty and error states (useApi). Needs class storage switched on.
+ */
+function Notes() {
+  const notes = useApi<{ notes: SavedNote[] }>('/notes')
+  const save = useSend<SavedNote>('POST', '/notes', { reload: ['/notes'] })
+  const form = useForm<Note>(note, async (data, done) => {
+    if (await save.send(data)) done()
+  })
+  return (
+    <Card title="3. Save a note">
+      <form onSubmit={form.onSubmit} noValidate className="ui-stack" style={{ gap: 'var(--ui-space-3)' }}>
+        <Input label="Note" name="text" maxLength={200} error={form.errors.text ?? save.fields.text} />
+        <div>
+          <Button type="submit" variant="primary" loading={save.busy}>Save</Button>
+        </div>
+      </form>
+      {save.error && !Object.keys(save.fields).length && <Alert tone="danger" title="Not saved">{save.error}</Alert>}
+      {notes.loading ? (
+        <Skeleton lines={2} />
+      ) : notes.error ? (
+        <Alert tone="info" title="Notes are not available" action={<Button size="sm" onClick={notes.reload}>Try again</Button>}>{notes.error}</Alert>
+      ) : !notes.data?.notes.length ? (
+        <EmptyState title="No notes yet">Your notes appear here.</EmptyState>
+      ) : (
+        <ul>{notes.data.notes.map((n) => <li key={n.id}>{n.text}</li>)}</ul>
+      )}
+    </Card>
+  )
+}
+
 function Home() {
   const [status, setStatus] = useState('')
   const [prompt, setPrompt] = useState('Give me one idea for a school project.')
@@ -68,6 +105,8 @@ function Home() {
       </Card>
 
       {error && <Alert tone="danger" title="Something went wrong">{error}</Alert>}
+
+      <Notes />
 
       <StudyPanel />
       <AgentPanel />

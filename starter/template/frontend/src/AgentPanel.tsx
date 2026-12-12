@@ -105,7 +105,7 @@ export default function AgentPanel() {
 
   return (
     <section aria-labelledby="agent-title">
-      <h2 id="agent-title">4. An agent that asks first</h2>
+      <h2 id="agent-title">5. An agent that asks first</h2>
       <p className="muted">It looks things up in the books on its own. Before it saves anything, it asks you. Try: “Find who the chief advisor is, then save a note with their name.”</p>
       <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} maxLength={300} placeholder="What should the agent do?" aria-label="The agent's goal" />
       <button onClick={start} disabled={busy || !goal.trim()}>{busy && !result ? 'Working…' : 'Start'}</button>

@@ -18,3 +18,17 @@
 - `/_kit` (only in `npm run dev`; a separate file the published app never loads) shows every component; the shell's header, footer, toasts and confirm dialog now use the tokens. The starter's home page and `styles.css` use them (new apps only; `styles.css` is the student's own).
 - Checked: axe-core finds no violation on `/_kit` and `/` in light and dark; the platform folder type-checks with React 18 types too.
 - AGENTS.md: build pages from these components, change the look with tokens, give every list a loading, empty and error state.
+
+## K3. One schema per data shape, shared by the page and the backend
+
+- `backend/schemas/<name>.json`: a documented subset of JSON Schema (type, properties, required, additionalProperties false, title, description, default, examples, minLength, maxLength, pattern, format email/url/date/date-time, minimum, maximum, enum, items, minItems, maxItems). An unsupported word is refused loudly everywhere.
+- Three validators, one behaviour: `src/platform/schema.ts` (page), `student/class_schema.py` and `student/class_schema.mjs` (backend helpers, copied into the kit and kit-managed). `tests/test_class_schema.mjs` runs the shared cases in `tests/fixtures/schema_cases.json` through all three and requires the same problems in the same words.
+- Backend: `class_schema.validate("note", body)` and `class_schema.problem_response(problems)` (400, `{error: "invalid", message, fields}`); the starter's `/notes` route uses it (Python and Node).
+- Page: `import note from '@schemas/note.json'` (alias in `vite.config.ts`, `paths` in `tsconfig.json`; both are the student's files, so only new apps have them), `validate`, `fromForm`, and `useForm(schema, onValid)` (field errors, focus on the first wrong field). `ApiError.fields` carries the backend's field problems.
+- `npm run types` (`tools/types.mjs`) writes `src/types.gen.ts`, one type per schema.
+
+## K4. Loading data and the API address check
+
+- `src/platform/data.ts`: `useApi(path)` (loading, error, data, reload; a 30-second cache per address so going back shows data at once), `useSend(method, path, { reload })` (busy, error, field problems), `reloadApi(...)`.
+- The starter's home page has a "Save a note" card that uses the schema, `useForm`, `useSend` and `useApi` with skeleton, empty and error states: the model for AI editors.
+- `npm run check`: `schema-invalid` (error) for a schema the helpers cannot read; `types-stale` (warning) when `types.gen.ts` is older than a schema; `api-route-unknown` (warning) when the page calls `/api/...` with an address no backend code mentions (helper prefixes such as `/forms/` and the platform's `/_jobs/` count).

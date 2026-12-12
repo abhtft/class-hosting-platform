@@ -18,6 +18,7 @@ import time
 from urllib.parse import parse_qs
 
 import class_account  # profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
+import class_schema  # one description of each kind of data (backend/schemas/*.json), the same rules the page checks (see AGENTS.md, "Data shapes")
 import class_forms  # a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import class_auth  # the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import class_storage as storage  # the platform's helper for saving data (needs the teacher to switch class storage on)
@@ -103,10 +104,11 @@ def handler(event, context):
         try:
             if method == "GET":  # the newest 20 notes (ids start with the time, so they come back oldest first)
                 return respond(200, {"notes": [row["value"] for row in storage.items("notes")][-20:]})
-            text = str(read_json(event).get("text", "")).strip()
-            if not text or len(text) > 200:
-                return respond(400, {"error": "bad_request", "message": "Send a note of 1 to 200 characters."})
-            note = {"id": f"{int(time.time() * 1000):013d}", "text": text}
+            body = read_json(event)
+            problems = class_schema.validate("note", body)  # backend/schemas/note.json: the page checks the same file before sending
+            if problems:
+                return class_schema.problem_response(problems)  # 400 with every field's problem, in words the page can show
+            note = {"id": f"{int(time.time() * 1000):013d}", "text": body["text"].strip()}
             storage.put("notes", note["id"], note)  # THE storage call: collection, id, any JSON
             return respond(201, note)
         except storage.StorageError as error:  # not switched on, full, allowance used... a friendly message and a kind

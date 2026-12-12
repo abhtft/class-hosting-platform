@@ -1,0 +1,10 @@
+{
+  "title": "Note",
+  "description": "One short note. The page (src/platform/schema.ts) and the backend (class_schema) both check it with this file.",
+  "type": "object",
+  "required": ["text"],
+  "additionalProperties": false,
+  "properties": {
+    "text": { "type": "string", "title": "Note", "minLength": 1, "maxLength": 200 }
+  }
+}

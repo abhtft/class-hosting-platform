@@ -324,6 +324,10 @@ class FakeLambda:
                 os.environ.clear()
                 os.environ.update(saved_env)
                 sys.path[:] = saved_path
+                # forget the modules this run imported from its own folder (it is deleted next): the next run loads the new zip's files, like a new container
+                for name, mod in list(sys.modules.items()):
+                    if (getattr(mod, "__file__", None) or "").startswith(folder):
+                        del sys.modules[name]
         return result, out.getvalue()
 
     def _run_node(self, function, event):

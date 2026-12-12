@@ -23,6 +23,7 @@
     "requests": "node portal-deploy.mjs requests",
     "eval": "node tools/eval.mjs",
     "icons": "node tools/icons.mjs",
-    "deploy": "node portal-deploy.mjs"
+    "deploy": "node portal-deploy.mjs",
+    "types": "node tools/types.mjs"
   }
 }

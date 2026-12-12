@@ -36,7 +36,7 @@ export default function StudyPanel() {
 
   return (
     <section aria-labelledby="study-title">
-      <h2 id="study-title">3. Ask the books</h2>
+      <h2 id="study-title">4. Ask the books</h2>
       <p className="muted">Answers come only from the books your teacher added. When they do not say, you are told so. Answers are recorded so your teacher can check their quality.</p>
       <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={500} placeholder="What does the book say about…?" aria-label="Your question" />
       <button onClick={ask} disabled={busy || !question.trim()}>{busy ? 'Looking in the books…' : 'Ask the books'}</button>

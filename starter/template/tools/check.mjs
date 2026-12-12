@@ -361,6 +361,61 @@ if (hasFrontend) {
   }
 }
 
+// ---------- data shapes and API addresses (kit 2.20.0+, docs/KIT_PHASE2.md) ----------
+// A schema in backend/schemas/ that the helpers cannot read would make every request that uses it fail, so it is an error. A page that calls
+// an /api address no backend route answers is the most common AI-editor slip, so it is a warning that names the file.
+{
+  const SCHEMA_WORDS = new Set(['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'minLength', 'maxLength', 'pattern', 'format', 'minimum', 'maximum', 'enum', 'items', 'minItems', 'maxItems', 'default', 'examples', '$schema', '$id']);
+  const schemaProblem = (schema, at) => {
+    if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return `${at} is not a JSON object`;
+    const bad = Object.keys(schema).find((k) => !SCHEMA_WORDS.has(k));
+    if (bad) return `${at} uses "${bad}", which the platform's schemas do not support`;
+    if (schema.additionalProperties !== undefined && schema.additionalProperties !== false) return `${at}: additionalProperties may only be false`;
+    for (const [name, child] of Object.entries(schema.properties ?? {})) { const p = schemaProblem(child, `${at}.${name}`); if (p) return p; }
+    return schema.items ? schemaProblem(schema.items, `${at}[]`) : null;
+  };
+  const schemaDir = join(backendDir, 'schemas');
+  const schemaFiles = existsSync(schemaDir) ? readdirSync(schemaDir).filter((n) => n.endsWith('.json')) : [];
+  for (const name of schemaFiles) {
+    let problem;
+    try { problem = schemaProblem(JSON.parse(readFileSync(join(schemaDir, name), 'utf8')), name.replace(/\.json$/, '')); } catch { problem = 'it is not valid JSON'; }
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}\.json$/.test(name)) problem = 'its name must use lowercase letters, digits, - and _';
+    if (problem) add('error', 'schema-invalid', `${BACKEND}/schemas/${name}: ${problem}, so every request that checks it would fail.`, 'Use only the words listed at the top of src/platform/schema.ts (type, properties, required, minLength, maxLength, pattern, format, minimum, maximum, enum, items ...).');
+  }
+  const typesFile = join(frontendDir, 'src', 'types.gen.ts');
+  if (schemaFiles.length && hasFrontend) {
+    const newest = Math.max(...schemaFiles.map((n) => statSync(join(schemaDir, n)).mtimeMs));
+    if (!existsSync(typesFile) || statSync(typesFile).mtimeMs + 1000 < newest) add('warn', 'types-stale', `${FRONTEND}/src/types.gen.ts is missing or older than a schema in ${BACKEND}/schemas/, so the page's types may not match the data.`, 'Run  npm run types .');
+  }
+
+  if (hasFrontend && hasBackend) {
+    // what the backend answers: every quoted address in its code ("/notes", "/notes/{id}", the helpers' "/forms/" prefixes)
+    const known = [];
+    for (const f of walk(backendDir, new Set(['__pycache__', '.git', 'node_modules', 'schemas']))) {
+      if (!/\.(py|mjs|js)$/.test(f.rel)) continue;
+      for (const m of (readText(f) ?? '').matchAll(/["'`]\^?(\/[A-Za-z0-9_\-/{}:.$]*)/g)) known.push(m[1].replace(/\$\{[^}]*\}|\$.*$/g, ''));
+    }
+    known.push('/_jobs/'); // background jobs are answered by the platform itself
+    const segs = (p) => p.split('/').filter(Boolean);
+    const wild = (s) => /^[{:]|^\*$/.test(s);
+    const answers = (call) => known.some((k) => {
+      if (k.length > 1 && k.endsWith('/') && call.startsWith(k)) return true;
+      const a = segs(k); const b = segs(call);
+      return a.length === b.length && a.every((s, i) => s === b[i] || wild(s) || b[i] === '*');
+    });
+    const callRe = /\b(?:api|useApi)\s*(?:<[^>()]*(?:<[^>]*>[^>()]*)*>)?\(\s*(['"`])(\/[^'"`]*)\1|\buseSend\s*(?:<[^>()]*>)?\(\s*['"][A-Z]+['"]\s*,\s*(['"`])(\/[^'"`]*)\3/g;
+    const seen = new Set();
+    if (known.length > 1) for (const f of walk(join(frontendDir, 'src')).filter((x) => /\.(tsx?|jsx?)$/.test(x.rel))) {
+      for (const m of stripComments(readText(f) ?? '').matchAll(callRe)) {
+        const call = (m[2] ?? m[4]).split(/[?#]/)[0].replace(/\$\{[^}]*\}/g, '*');
+        if (call === '/' || seen.has(`${f.rel} ${call}`) || answers(call)) continue;
+        seen.add(`${f.rel} ${call}`);
+        add('warn', 'api-route-unknown', `${f.rel} calls /api${call}, but no route in ${BACKEND}/ answers that address: the page would get "No such route".`, `Add the route to the backend (the same address and method), or fix the address in ${f.rel}.`);
+      }
+    }
+  }
+}
+
 // ---------- sign-in: use the platform's, never your own ----------
 // A login written by hand is the most common way a class project leaks its visitors' accounts. The platform gives every app "Sign in with Google"
 // (class_auth, AGENTS.md "Sign-in"), so these are warnings that say what to use instead.

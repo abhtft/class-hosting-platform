@@ -78,6 +78,8 @@ export function buildKit(out, { force = false, portalUrl = '', signingKey = '' }
   copy('student/class_account.mjs', 'variants/node-backend/class_account.mjs');
   copy('student/class_forms.py', 'backend/class_forms.py'); // a safe public form: honeypot, limits, owner-only list (docs/APP_BASELINE.md)
   copy('student/class_forms.mjs', 'variants/node-backend/class_forms.mjs');
+  copy('student/class_schema.py', 'backend/class_schema.py'); // one description per kind of data, checked the same way by the page (docs/KIT_PHASE2.md)
+  copy('student/class_schema.mjs', 'variants/node-backend/class_schema.mjs');
   copy('starter/mcp/server.mjs', 'tools/mcp.mjs'); // the MCP server: one source, also the entry of the class-platform-mcp package
   mkdirSync(join(out, 'tools'), { recursive: true });
   cpSync(join(here, 'zip.mjs'), join(out, 'tools', 'zip.mjs')); // `platform update` reads the kit zip with it
