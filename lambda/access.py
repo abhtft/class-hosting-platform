@@ -313,6 +313,9 @@ def decide(rid, body, now, site_url, appliers=None):
                 r = db().update(r["pk"], {"site_id": item["id"], "site_slug": item["slug"]})
             if granted.get("features"):
                 _apply_features(item, granted["features"], now, appliers)
+            import playground
+            if playground.AUTO_ON and "playground" not in (granted.get("features") or {}):  # the teacher's class-wide choice: every accepted project has it on
+                item = playground.set_enabled(item, True, now)
             if not user.get("granted"):
                 db().update(user["pk"], {"granted": True})  # an approved student is let in even if their address is not on a list
         else:

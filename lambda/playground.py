@@ -38,6 +38,9 @@ from portal import PortalError, db
 
 REPOS_PER_HOUR = platform_settings.value("playground.reposPerHour")
 DEPLOY_MINUTES = platform_settings.value("playground.deployTokenMinutes")
+REPO_PREFIX = platform_settings.value("playground.repoPrefix")
+AUTO_ON = platform_settings.value("playground.autoOn") == "true"
+EDITORS_SHOWN = platform_settings.value("playground.editors")
 SIGN_IN_MINUTES = 10  # a GitHub sign-in started on the student page must be finished within this time
 LOCK_SECONDS = 120  # a creation that died half way frees the project after this long; the next press resumes from the step stored
 KIT_MAX_BYTES = 20 * 1024 * 1024  # the kit zip is about 1 MB; anything far larger is refused rather than unpacked
@@ -73,7 +76,16 @@ def state_of(item):
 
 
 def editors(full_name):
-    return {"claude": "https://claude.ai/code", "codespaces": f"https://codespaces.new/{full_name}", "githubdev": f"https://github.dev/{full_name}"}
+    """The editor links the teacher chose to offer (setting playground.editors); an empty or unreadable list offers all three."""
+    every = {"claude": "https://claude.ai/code", "codespaces": f"https://codespaces.new/{full_name}", "githubdev": f"https://github.dev/{full_name}"}
+    chosen = [n.strip() for n in str(EDITORS_SHOWN or "").split(",") if n.strip() in every]
+    return {n: every[n] for n in (chosen or every)}
+
+
+def repo_prefix():
+    """The teacher's optional name prefix: lowercase letters, digits and dashes, at most 12. Anything else is ignored rather than trusted."""
+    value = str(REPO_PREFIX or "").strip()
+    return value if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,11}", value) else ""
 
 
 def view(item):
@@ -193,8 +205,9 @@ def _bound_site(repo_id):
 def _make_repo(site, now):
     """Find or make the repo. A name taken in the org by a repo that is not this project's is never used: the next free name is."""
     org = github_app.org()
+    base = repo_prefix() + site["slug"]
     for n in range(1, NAME_TRIES + 1):
-        name = site["slug"] if n == 1 else f"{site['slug']}-{n}"
+        name = base if n == 1 else f"{base}-{n}"
         try:
             found = github_app.app("GET", f"/repos/{org}/{name}", accept=(200,), now=now)
         except GitHubError as e:
@@ -217,7 +230,7 @@ def _make_repo(site, now):
         db().put({"pk": f"ghrepo#{made['id']}", "site_id": site["id"], "full_name": made["full_name"], "bound_at": now})
         log("repo_made", site_id=site["id"], slug=site["slug"], repo=made["full_name"], repo_id=made["id"])
         return made
-    raise PortalError(409, f"The names {site['slug']} to {site['slug']}-{NAME_TRIES} are all taken in the class GitHub organisation. Ask your teacher.")
+    raise PortalError(409, f"The names {base} to {base}-{NAME_TRIES} are all taken in the class GitHub organisation. Ask your teacher.")
 
 
 def fetch_kit(url=None):

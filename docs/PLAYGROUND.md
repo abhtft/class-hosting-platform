@@ -31,6 +31,18 @@ You need: Google sign-in turned on (the Playground uses the portal address saved
 5. **Claude Code on the web** (optional, for students with a paid Claude plan): install the Claude GitHub App on the organisation for **All repositories**, so new repos appear in claude.ai/code without a step.
 6. Open the teacher page, any project's drawer: the **Playground** section says whether the App is reachable.
 
+## Class-wide choices (settings)
+
+Three runtime settings (the registry in `config/settings.json`, reference in [SETTINGS.md](SETTINGS.md)); the defaults are the plan's recommended answers:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `playground.repoPrefix` | empty | Put in front of new repo names (`2027-` gives `2027-robot-club`). Lowercase letters, digits, dashes, at most 12; anything else is ignored. Only new repos |
+| `playground.autoOn` | `false` | `true`: every project made by accepting a request has the Playground on, even when the student did not tick it. Existing projects are unchanged |
+| `playground.editors` | `claude,codespaces,githubdev` | The editor buttons students see. Remove `claude` if students have no paid Claude plan |
+
+Today they change the way every runtime setting does ([SETTINGS.md](SETTINGS.md), "How to change a setting today"): edit the `default` in `config/settings.json`, run `python tools/gen_settings.py`, then `node setup.mjs upgrade`. A page to change them without a release is a later step of the settings plan.
+
 ## Per project
 
 - **With a request:** the student ticks *Playground* when asking for a project; accepting the request switches it on.

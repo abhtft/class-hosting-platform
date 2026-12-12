@@ -72,7 +72,7 @@ export function playgroundRow(site, github, reload) {
   } else {
     body = [h('div', { class: 'btns' }, ...EDITORS.filter(([k]) => plan.editors[k]).map(([k, label], i) => link(plan.editors[k], label, i === 0 ? 'btn small primary' : 'btn small')),
       link(plan.url, 'Repository')),
-    h('div', { class: 'small muted' }, `In Claude Code, choose ${plan.repo}. Merge your change into main and the site updates by itself.`)];
+    h('div', { class: 'small muted' }, `${plan.editors.claude ? `In Claude Code, choose ${plan.repo}. ` : ''}Merge your change into main and the site updates by itself.`)];
   }
   return h('div', { class: 'stack', style: 'gap:6px;border-top:1px solid var(--line,#ddd);padding-top:8px' }, head, body, accountLine(github, reload));
 }

@@ -57,7 +57,7 @@ node admin.mjs github-check
 
 Or test the request path: as the student, open **＋ Request a new project**, tick **Playground (a ready GitHub repo, no setup)**, send. As the teacher, accept it. The new project's drawer shows the switch already on.
 
-## 5. Student: the main flow
+## 5. Student: the main flow (case A)
 
 Use a test student signed in **with Google** (a private browser window), and a test GitHub account.
 
@@ -65,7 +65,7 @@ Use a test student signed in **with Google** (a private browser window), and a t
 |---|---|---|
 | 1 | Open the student page, sign in with Google | "Your projects", with the test project's card. Under the token row: "Playground: a ready GitHub repo for this project…" and **Connect GitHub** |
 | 2 | Press **Connect GitHub** | GitHub asks to authorise "Class Playground". Approve |
-| 3 | You come back | "Connecting your GitHub account", then back on "Your projects" with a toast "GitHub connected…". The card shows **Make my playground** and "GitHub: connected as <login>" |
+| 3 | You come back | "Connecting your GitHub account", then back on "Your projects" with a message "GitHub connected…". The card shows **Make my playground** and "GitHub: connected as <login>" |
 | 4 | Press **Make my playground** | A few seconds. The card shows "GitHub sent you an invitation" with **Accept the invitation** |
 | 5 | Press **Accept the invitation**, accept on GitHub, come back, press **I accepted it** | The card shows **Open in Claude Code**, **Open in Codespaces**, **Open on github.dev**, **Repository** |
 | 6 | Press **Repository** | A **private** repo in your org named after the site. It has `PLAYGROUND.md`, `.github/workflows/playground-deploy.yml`, `.devcontainer/`, and **no** `deploy.yml`. Settings, Secrets: **no** secrets |
@@ -73,23 +73,92 @@ Use a test student signed in **with Google** (a private browser window), and a t
 | 8 | Press **Open in Codespaces** (or Claude Code). Make a small visible change on a branch, open a pull request, merge it into `main` | A new Actions run, green; the live site shows the change |
 | 9 | Press **Open** on the project card (the project page) | A **Playground** card with the repo, the editor buttons and **Deploy runs** |
 
-## 6. A second person on the project (optional)
+## 6. Every other case
 
-Add a second Google test account to the project (drawer, People), sign in as them, **Connect GitHub** with a second GitHub account, then **Get access to the repo**. Expected: an invitation, then the editor buttons. The teacher drawer lists both logins ("has access" or "invited").
+Tick each one. "Teacher" means the teacher page; "student" means the Google "Your projects" page unless it says otherwise.
 
-## 7. Teacher buttons and refusals
+### 6.1 States before the repo exists
 
-| Test | Expected |
-|---|---|
-| Run the workflow on another branch (Actions, the workflow, **Run workflow**, choose a branch other than `main`) | The run fails at "Sign in to the class platform with GitHub" with "Only the main branch publishes" |
-| Drawer: **Archive** | Repo read-only on GitHub; the student card says it is archived; a new run (if you can start one) is refused |
-| Drawer: **Unarchive** | Back to normal; a merge publishes again |
-| Switch the Playground **off**, re-run the workflow on `main` | Refused with "The Playground is switched off for this project"; switch it on again and it works |
-| **Use another account** on the student card | The card goes back to **Connect GitHub**; the login is taken off the repo |
-| Drawer: **Hand over…** (use a throwaway project) | The repo's settings page opens; the drawer says "handed over"; runs are refused. Transfer it on GitHub by hand if you want |
-| Drawer: **Delete repo…** (throwaway project), type the project name | The repo is gone on GitHub; the student card offers **Make my playground** again |
+| # | Case | How | Expected |
+|---|---|---|---|
+| B1 | Switch off, App **not** stored | Use a project with the switch off before step 3 of section 3 | The student's card shows nothing about the Playground |
+| B2 | Switch off, App stored | A project with the switch off | One grey line: "Playground … is off. Ask your teacher if you would like it." |
+| B3 | Switch **on**, App **not** stored | Before section 3, switch it on | Student card: "…the class GitHub App is not connected to the platform yet…ask your teacher"; the project page (**Open**) shows the same kind of note |
+| B4 | Token-only project | A project the teacher made with **New token** (no Google person), switch on | Drawer: yellow "Nobody on this project has signed in with Google yet". A token sign-in shows a Playground card saying to connect GitHub on "Your projects" |
+| B5 | Student asks for it | Request a new project with **Playground** ticked; teacher accepts | The drawer switch is already on |
+| B6 | Request without the tick | Request without it; teacher accepts | Switch is off (unless `playground.autoOn` is `true`, see 6.8) |
 
-## 8. If something fails
+### 6.2 Connecting GitHub
+
+| # | Case | How | Expected |
+|---|---|---|---|
+| C1 | Cancel on GitHub | Press **Connect GitHub**, then **Cancel** on GitHub | The return page says the sign-in was cancelled and links back; nothing is stored |
+| C2 | Open the return page by hand | Visit `<portal>/github.html` with no code | "This page is only used while connecting GitHub" |
+| C3 | Reuse a link | Press Back on the GitHub return and reload it | A refusal ("Start again"); the one-time code never works twice |
+| C4 | Another student's GitHub account | Connect the same GitHub account on a second student | "This GitHub account is already connected to another student" |
+| C5 | Switch account | **Use another account** | Card goes back to **Connect GitHub**; the old login leaves the repo (drawer People) |
+| C6 | Not a member | A signed-in account the teacher has not let in | "Your teacher has not given this account access yet" |
+
+### 6.3 Making the repo
+
+| # | Case | How | Expected |
+|---|---|---|---|
+| D1 | Press twice | Double-click **Make my playground** | One repo only |
+| D2 | Name already taken | Create an empty repo in the org named like the site first | The platform makes `<name>-2` and never touches yours |
+| D3 | A step fails | Temporarily remove the App's **Contents** permission, press the button | A red reason and **Try again**; restore the permission, press **Try again**: it resumes with no second repo |
+| D4 | Hourly cap | Make more than 20 in an hour (or lower `playground.reposPerHour`) | "…hour…" message; works again the next hour |
+| D5 | App removed from the org | Uninstall the App, press the button | A clear failure, not a hang; reinstall and retry works |
+| D6 | Inactive project | Revoke the project, then look at the card | No button; the revoked notice. A ready repo is archived |
+
+### 6.4 Invitations and people
+
+| # | Case | How | Expected |
+|---|---|---|---|
+| E1 | Not accepted yet | Make the repo, do not accept | Card: **Accept the invitation**; drawer People: "invited" |
+| E2 | Accepted | Accept, press **I accepted it** | Card shows the editors; drawer People: "has access" |
+| E3 | Second person | Add another Google student to the project; they connect GitHub and press **Get access to the repo** | They are invited with write access; they can push to a branch but cannot change settings |
+| E4 | Person leaves | Teacher removes them from the project | They lose access on GitHub; the others keep deploying |
+| E5 | Erase account | Teacher erases that student (Google tab) | Their GitHub login is forgotten and removed from the repos |
+
+### 6.5 Deploying
+
+| # | Case | How | Expected |
+|---|---|---|---|
+| F1 | Merge to `main` | Section 5 step 8 | Green run; site updates |
+| F2 | Other branch | Actions, **Run workflow**, choose another branch | Fails at the sign-in step: "Only the main branch publishes" |
+| F3 | Switched off | Drawer: switch off, re-run on `main` | Fails: "The Playground is switched off for this project"; switch on and it works |
+| F4 | Archived | Drawer: **Archive** | Repo read-only on GitHub; card says archived; runs refused. **Unarchive** restores it |
+| F5 | Offline project | Let a test project's token expire past the grace days (or revoke) | Repo archived; deploys refused |
+| F6 | Student's own code breaks | Add a typo to the app and merge | Run fails at "Platform check" or "Deploy", not at the sign-in step; the site keeps its last good version |
+| F7 | Old token path unchanged | On any non-Playground project, deploy with `PORTAL_TOKEN` as before | Still works |
+
+### 6.6 Teacher buttons
+
+| # | Case | How | Expected |
+|---|---|---|---|
+| G1 | Hand over | Drawer: **Hand over…** on a throwaway project | The repo's settings page opens; drawer says handed over; runs refused; the student card says it was handed over. Transfer on GitHub by hand if you want |
+| G2 | Delete | Drawer: **Delete repo…** on a throwaway project, type the wrong name, then the right one | Wrong name refused; right name deletes the repo on GitHub; the student card offers **Make my playground** again |
+
+### 6.7 Student pages
+
+| # | Case | Expected |
+|---|---|---|
+| H1 | Project page after the repo is ready | **Playground** card: repo, editor buttons, **Repository**, **Deploy runs** |
+| H2 | Project page opened by a token sign-in | Same card, plus a line that connecting and making happen on "Your projects" |
+| H3 | Project page while the repo is failed / being made | A note with the reason or "Reload in a few seconds" |
+| H4 | Phone-size screen | Buttons wrap; nothing overflows |
+
+### 6.8 Class-wide settings (needs a release to change, see PLAYGROUND.md)
+
+These are covered by automated tests; test them live only if you plan to use them. Change the default in `config/settings.json`, run `python tools/gen_settings.py`, then `node setup.mjs upgrade`.
+
+| # | Setting | Try | Expected |
+|---|---|---|---|
+| S1 | `playground.repoPrefix` = `2027-` | Make a playground on a new project | Repo is `2027-<name>`; older repos keep their name |
+| S2 | `playground.autoOn` = `true` | Accept a request that did not tick Playground | Switch is on in the drawer |
+| S3 | `playground.editors` = `codespaces,githubdev` | Open a ready card | No **Open in Claude Code** button |
+
+## 7. If something fails
 
 | What you see | Most likely reason | What to check |
 |---|---|---|
@@ -109,7 +178,7 @@ Add a second Google test account to the project (drawer, People), sign in as the
 
 Where the logs are: the portal function's CloudWatch logs. Every Playground line starts `{"playground": `. The full list is in [../PLAYGROUND.md](../PLAYGROUND.md), "Debugging". Also look for `AccessDenied`.
 
-## 9. Done when
+## 8. Done when (the minimum)
 
 - [ ] A Google-signed-in test student went from **Connect GitHub** to a merged change on the live site without touching a token.
 - [ ] The repo is private, has no secret and no `deploy.yml`.

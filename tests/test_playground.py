@@ -492,5 +492,36 @@ status, data = call("POST", "/api/student/google/github/disconnect", {}, ann)
 assert status == 200 and data == {"login": None} and db().get("usr#sub-ann")["github_login"] is None
 print("  ok  the class-wide hourly cap; disconnecting GitHub forgets the account")
 
+# ---------------------------------------------------------------- the teacher's three class-wide choices (settings): name prefix, auto-on, which editors
+saved = (playground.REPO_PREFIX, playground.AUTO_ON, playground.EDITORS_SHOWN)
+try:
+    playground.EDITORS_SHOWN = "codespaces,githubdev"
+    assert sorted(playground.editors("o/r")) == ["codespaces", "githubdev"], "a hidden editor is not offered"
+    playground.EDITORS_SHOWN = "nonsense"
+    assert sorted(playground.editors("o/r")) == ["claude", "codespaces", "githubdev"], "an unreadable list offers all three"
+    playground.EDITORS_SHOWN = saved[2]
+    for bad in ("Robot Club", "../x", "-x", "a" * 13, "UP"):
+        playground.REPO_PREFIX = bad
+        assert playground.repo_prefix() == "", f"{bad!r} is ignored"
+    playground.REPO_PREFIX = "2027-"
+    assert playground.repo_prefix() == "2027-"
+    status, data = call("POST", "/api/student/google/requests", {"kind": "new_site", "days": 10, "slug": "prefixed"}, cat)
+    assert status == 201
+    playground.AUTO_ON = True
+    status, data = call("POST", f"/api/admin/access-requests/{data['request']['id']}/decide", {"action": "accept"}, admin)
+    assert status == 200, data
+    made_site = db().get("tok#" + access.get_request(data["request"]["id"])["site_id"])
+    assert made_site["playground"]["enabled"] is True, "auto-on: an accepted request that did not ask has it on"
+    playground.AUTO_ON = False
+    status, data = call("POST", "/api/student/google/requests", {"kind": "new_site", "days": 10, "slug": "plain"}, cat)
+    status, data = call("POST", f"/api/admin/access-requests/{data['request']['id']}/decide", {"action": "accept"}, admin)
+    assert db().get("tok#" + access.get_request(data["request"]["id"])["site_id"]).get("playground", {}).get("enabled") in (None, False), "auto-on off: unchanged"
+    # the prefix reaches the repo name (the repo is made directly so the test needs no second GitHub account)
+    repo = playground._make_repo(made_site, T0)
+    assert repo["full_name"] == f"{ORG}/2027-prefixed", repo["full_name"]
+finally:
+    playground.REPO_PREFIX, playground.AUTO_ON, playground.EDITORS_SHOWN = saved
+print("  ok  class-wide choices: repo name prefix, Playground on for every accepted request, hiding an editor")
+
 github_app.set_transport(None)
 print("test_playground.py: all checks passed")

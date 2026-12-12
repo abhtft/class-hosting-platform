@@ -64,6 +64,8 @@ The owner's AWS account numbers, profile names, domains and DNS records, and the
 
 **Follow-up (2026-12-12): the student side made easier to find.** The owner saw the switch in the teacher drawer but almost nothing on the student side. Reason: the student's Playground row only appears on "Your projects" (Google sign-in), and until the GitHub App is stored it is one grey line. Added, nothing removed: a **Playground** card on the project page (token sign-in or **Open**), a one-line "off" hint on project cards once the App is stored, "GitHub: connected as …" with **Use another account**, a toast after connecting, and a yellow note in the drawer for a project nobody signed in to with Google (`playground.google_people` in token views). No AWS change beyond what is listed below; the code rides along with the same apply. **How to test: `docs/testing/PLAYGROUND_TESTING.md`** (also in the project files under `testing/`).
 
+Also in this follow-up: three settings for the plan's D5, D8 and D9 (`playground.repoPrefix`, `playground.autoOn`, `playground.editors`; runtime settings, no AWS change, defaults unchanged). Still not built: Actions use per repo on the teacher page.
+
 **New in AWS.** One template parameter `GitHubParameterName` (default `/student-deploy/github-app`), the environment variable `GITHUB_PARAM` on the portal function, that parameter added to the portal function's existing `ssm:GetParameter` statement, and the output `GitHubParameterName`. No new function, table, bucket, key or role. The SecureString itself is written by you (step 6), not by the stack.
 
 **Laptop steps.**
