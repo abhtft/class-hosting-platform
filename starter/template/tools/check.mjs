@@ -338,6 +338,29 @@ if (config.appBaseline === true && hasFrontend) {
   if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
 }
 
+// ---------- React 19 (kit 2.20.0+): the kit builds on React 19 and Vite 8; an older app keeps working, but should move up ----------
+if (hasFrontend) {
+  let pkg = {};
+  try { pkg = JSON.parse(readFileSync(join(frontendDir, 'package.json'), 'utf8')); } catch { /* the build reports a broken package.json */ }
+  const reactRange = pkg.dependencies?.react ?? '';
+  const major = Number((reactRange.match(/(\d+)/) ?? [])[1]);
+  if (reactRange && major && major < 19) {
+    add('warn', 'react-old', `${FRONTEND}/package.json uses React ${major}; the kit is built and tested on React 19 and Vite 8.`, `Move up once (it keeps your code): cd ${FRONTEND} && npm install react@^19.3.1 react-dom@^19.3.1 && npm install -D @types/react@^19.3.3 @types/react-dom@^19.3.0 @vitejs/plugin-react@^6.3.1 vite@^8.4.2 , then npm run build and npm run check.`);
+  }
+  const REMOVED = [
+    [/\bReactDOM\.(render|hydrate|unmountComponentAtNode)\s*\(/, 'ReactDOM.render / hydrate / unmountComponentAtNode', "use createRoot(...).render(...) from 'react-dom/client' (main.tsx in the kit shows it)"],
+    [/\bfindDOMNode\s*\(/, 'findDOMNode', 'use a ref (useRef) on the element instead'],
+    [/\.propTypes\s*=/, 'propTypes', 'describe the props with a TypeScript type instead'],
+    [/\bref\s*=\s*["'][A-Za-z_]/, 'a string ref (ref="name")', 'use const box = useRef(null) and ref={box}'],
+  ];
+  for (const f of walk(join(frontendDir, 'src')).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel))) {
+    const code = stripComments(readText(f) ?? '');
+    for (const [pattern, what, fix] of REMOVED) {
+      if (pattern.test(code)) add('warn', 'react-removed-api', `${f.rel} uses ${what}, which React 19 removed: the page will break.`, `In ${f.rel}, ${fix}.`);
+    }
+  }
+}
+
 // ---------- sign-in: use the platform's, never your own ----------
 // A login written by hand is the most common way a class project leaks its visitors' accounts. The platform gives every app "Sign in with Google"
 // (class_auth, AGENTS.md "Sign-in"), so these are warnings that say what to use instead.

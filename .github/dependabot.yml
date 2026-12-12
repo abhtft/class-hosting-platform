@@ -12,6 +12,8 @@ updates:
     directory: /starter/template/frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3 # a version must be 3 days old: most hijacked releases are pulled within hours
     open-pull-requests-limit: 5
     groups:
       student-frontend:

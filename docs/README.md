@@ -104,6 +104,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [ADMIN_APPROVAL_LIVE_TEST.md](ADMIN_APPROVAL_LIVE_TEST.md) | Live test guide for the teacher-approved AWS extras (phases R1 to R4), to run after deployment |
 | [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
 | [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
+| [KIT_PHASE2.md](KIT_PHASE2.md) | What student kit phase 2 built so far (toolchain, design system, schemas, data, backend helpers, tests, AI skills) |
 | [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md) | Plan: student kit phase 2 (tools research, tokens and components, shared schemas, backend helpers, tests, AI rules as skills) and one merged Critical, Medium, Low list of all plans |
 | [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md) | Plan: how installed apps (PWA and Play) get new versions, what to build now and what with Play |
 | [future/PLAYGROUND_AWS_MODE_PLAN.md](future/PLAYGROUND_AWS_MODE_PLAN.md) | Plan: a second Playground mode that saves the project in AWS (project sync) instead of GitHub; phases, cost, risks |
