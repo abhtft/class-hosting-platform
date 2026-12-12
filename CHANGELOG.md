@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased
 
+**Studio books: the owner can open a book as it was written.** Once a book is read, the books function keeps a copy of the owner's file next to its passages (`knowledge/tenant/<tenant>/<shelf>/docs/<doc>/original.<ext>`); it is removed with the book, its shelf, or when the book is replaced. The new admin route `GET /admin/books/<shelf>/<doc>/original` returns 10-minute view and download addresses (and the text itself for a text, Markdown or HTML file up to 400 KB; an HTML file's view address is served as plain text so it never runs). A book read before this change answers `404 no_original` with how to get one: update it with the same file.
+
+- **What you must do:** update the platform (`plan`, review, `apply`). No AWS permission changes: the books function already reads and writes `knowledge/tenant/`, which the sites distribution never serves. Storage grows by the size of each book file (up to the book size limit).
+- **Tests:** `tests/test_chatwoot_books.py` (the original kept, linked, given as text, refused for a missing book, and the `no_original` answer).
+
 **App baseline, phases A to G: the shell, standard pages, account, forms and guides (kit 2.20.0).** New apps get a header, footer, page routes, a "page not found" page, a crash screen, messages, a confirm dialog and a light/dark switch from the platform's own folder `frontend/src/platform/` (kept current by a kit update), plus a small file of their own details, `frontend/src/site.json`. Design: `docs/future/APP_BASELINE_PLAN.md`; guide: `docs/APP_BASELINE.md`. An add-on, nothing removed: an app that does not have `appBaseline` in `platform.json` is not checked.
 
 - **What you must do:** update the platform (`plan`, review, `apply`): the only AWS change is three extra headers on the student sites headers policy (Permissions-Policy, COOP, a report-only content security policy: nothing is blocked). Then publish the kit as usual; older apps adopt the shell with `npm run platform -- update --apply` then `npm run addons -- add app-baseline`.

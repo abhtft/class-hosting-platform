@@ -92,6 +92,7 @@ BOOKS_MIGRATE_ESTIMATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0
 BOOKS_MIGRATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})/migrate")
 BOOKS_DOC = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})")
 BOOKS_PASSAGES = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/passages")
+BOOKS_ORIGINAL = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/original")
 ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
@@ -1072,7 +1073,7 @@ def books_call(tenant, payload, wait=True):
         return problem(502, "books_unavailable", "The books could not be reached. Try again in a moment."), None
     if isinstance(answer, dict) and answer.get("error"):
         status = {"not_found": 404, "bad_event": 400, "no_collection": 404, "bad_settings": 400, "same_settings": 400,
-                  "busy": 409, "no_migration": 409, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
+                  "busy": 409, "no_migration": 409, "no_original": 404, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
         return problem(status, str(answer["error"]), str(answer.get("message") or "The books could not do that.")), None
     return None, answer
 
@@ -1203,6 +1204,12 @@ def books_route(store, tenant, method, path, event, now, invoke, files):
         if method != "GET":
             return problem(405, "method_not_allowed", "Use GET.")
         failed, answer = books_call(tenant, {"kind": "passages", "shelf": found.group(1), "doc_id": found.group(2)})
+        return failed or (200, answer)
+    found = BOOKS_ORIGINAL.fullmatch(path)
+    if found:
+        if method != "GET":
+            return problem(405, "method_not_allowed", "Use GET.")
+        failed, answer = books_call(tenant, {"kind": "original", "shelf": found.group(1), "doc_id": found.group(2)})
         return failed or (200, answer)
     found = BOOKS_DOC.fullmatch(path)
     if found:

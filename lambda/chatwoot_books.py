@@ -8,7 +8,9 @@ The shelves are the same ones the teacher's `knowledge-sync` writes (knowledge/t
     business's month), stores them and updates the index; it also removes a book or a shelf, builds the index from the shelves that are already there (`reindex`) and returns a book's first passages.
   * the pure rules here: names, types and limits, the index changes, what an upload may be.
 
-A file the owner uploads goes to chatwoot-books/<tenant>/<book id>/<name> first and is deleted as soon as it was read (or refused). Nothing here keeps a customer's words.
+A file the owner uploads goes to chatwoot-books/<tenant>/<book id>/<name> first and is deleted as soon as it was read (or refused). Once read, a copy of the owner's file is kept next to
+its passages (knowledge/tenant/<tenant>/<shelf>/docs/<doc>/original.<ext>) so Studio can show the book as it was written; it goes when the book or its shelf is removed or replaced (the
+whole docs/<doc>/ folder is deleted). Nothing here keeps a customer's words.
 """
 import hashlib
 import json
@@ -26,6 +28,9 @@ STALE_UPLOAD_SECONDS = platform_settings.value("chatwoot.bookStaleUploadMinutes"
 PREFIX = "chatwoot-books/"
 EXTENSIONS = ("pdf", "txt", "md", "markdown", "html", "htm", "text")
 UPLOAD_SECONDS = 900
+ORIGINAL_SECONDS = 600  # how long a view or download address of a book's original file works
+ORIGINAL_TEXT_BYTES = 400_000  # a text, Markdown or HTML original up to this size is also sent as text, so Studio can show it formatted
+ORIGINAL_MIME = {"pdf": "application/pdf", "txt": "text/plain", "text": "text/plain", "md": "text/markdown", "markdown": "text/markdown", "html": "text/html", "htm": "text/html"}
 SHELF = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 _NAME_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -233,6 +238,7 @@ def ingest(event, deps, now):
         chosen = pending.get("replace") if isinstance(pending.get("replace"), str) and pending["replace"] in existing and pending["replace"] != doc_id else None
         for target in {t for t in (same_name, chosen) if t}:
             result_meta = deps.shelves.delete_document(base, target)
+        keep_original(deps, base, doc_id, name, data)
         if cost:
             deps.store.usage_add(usage_key, cost, now)
         summary = shelf_summary(result_meta)
@@ -252,6 +258,23 @@ def ingest(event, deps, now):
             deps.raw.delete(key)
         except Exception as error:
             log("raw_not_deleted", error=type(error).__name__)
+
+
+def original_ext(name):
+    """The kept type of an uploaded file, from its name (None for a type that is not kept)."""
+    ext = str(name).rsplit(".", 1)[-1].lower() if "." in str(name) else ""
+    return ext if ext in ORIGINAL_MIME else None
+
+
+def keep_original(deps, base, doc_id, name, data):
+    """Keep the owner's file next to the book's passages (the same content added again fills in a missing copy). Never fails the book: a copy that could not be kept is logged."""
+    ext = original_ext(name)
+    if not ext:
+        return
+    try:
+        deps.shelves.bucket.put(f"{base}/docs/{doc_id}/original.{ext}", data)
+    except Exception as error:
+        log("original_not_kept", error=type(error).__name__)
 
 
 def refresh_shelf(deps, tenant_id, shelf, now):
@@ -399,7 +422,38 @@ def passages(event, deps, now):
     return {"total": len(items), "passages": [{"page": p.get("page"), "section": str(p.get("section") or "")[:80], "text": str(p.get("text") or "")[:700]} for p in items[:PREVIEW]]}
 
 
-KINDS = {"ingest": ingest, "delete_book": delete_book, "delete_shelf": delete_shelf, "reindex": reindex, "rebuild_search": rebuild_search, "passages": passages,
+def original(event, deps, now):
+    """Short-lived addresses of one book's original file, for the owner to read it in Studio: {"name", "type", "mime", "size", "view_url", "download_url", "expires_in", "text"?}.
+    A text, Markdown or HTML file (not too big) also comes as `text`. An HTML file's view address says text/plain, so it never runs as a page. A book read before originals were kept
+    has none: the answer says how to get one (update it with the same file)."""
+    import knowledge_store as ks
+    tenant_id, shelf, doc_id = event.get("tenant_id"), clean_shelf(event.get("shelf")), event.get("doc_id")
+    if not isinstance(doc_id, str) or not ks.NAME_RE.match(doc_id):
+        return {"error": "bad_event"}
+    base = ks.base_of("tenant", tenant_id, shelf)
+    doc = next((d for d in (deps.shelves.meta(base) or {}).get("docs", []) if isinstance(d, dict) and d.get("id") == doc_id), None)
+    if doc is None:
+        return {"error": "not_found", "message": "That book is no longer on this shelf."}
+    bucket = deps.shelves.bucket
+    keys = [k for k in bucket.list(f"{base}/docs/{doc_id}/original.") if original_ext(k)]
+    size = bucket.size(keys[0]) if keys else None
+    if size is None:
+        return {"error": "no_original", "message": "This book was added before the original file was kept. Use “Update with a new version” with the same file to see it here."}
+    key, ext = keys[0], original_ext(keys[0])
+    stem = safe_filename(doc.get("source") or doc.get("title") or doc_id)
+    filename = stem if stem.lower().endswith("." + ext) else f"{stem.rsplit('.', 1)[0] if '.' in stem else stem}.{ext}"
+    mime = ORIGINAL_MIME[ext]
+    view_mime = "text/plain; charset=utf-8" if mime == "text/html" else (mime + "; charset=utf-8" if mime.startswith("text/") else mime)
+    out = {"name": filename, "type": ext, "mime": mime, "size": size, "expires_in": ORIGINAL_SECONDS,
+           "view_url": bucket.link(key, ORIGINAL_SECONDS, filename=filename, mime=view_mime, download=False),
+           "download_url": bucket.link(key, ORIGINAL_SECONDS, filename=filename, mime=mime, download=True)}
+    if ext != "pdf" and size <= ORIGINAL_TEXT_BYTES:
+        out["text"] = (bucket.get(key) or b"").decode("utf-8", "replace")
+    log("book_original", tenant=tenant_id, shelf=shelf, type=ext)
+    return out
+
+
+KINDS = {"ingest": ingest, "delete_book": delete_book, "delete_shelf": delete_shelf, "reindex": reindex, "rebuild_search": rebuild_search, "passages": passages, "original": original,
          "migrate_estimate": migrate_estimate, "migrate_start": migrate_start, "migrate_cancel": migrate_cancel}
 
 
