@@ -57,8 +57,9 @@ const portal = 'https://deploy.example.test';
 const hashes = (dir) => Object.fromEntries(readdirSync(dir).sort().map((f) => [f, createHash('sha256').update(readFileSync(join(dir, f))).digest('hex')]));
 const fromRepo = join(work, 'kit-repo');
 const fromPackage = join(work, 'kit-package');
-const a = buildPublishFiles(fromRepo, portal);
-const b = (await import(`file:///${join(out, 'starter', 'publish-files.mjs').replace(/\\/g, '/')}`)).buildPublishFiles(fromPackage, portal);
+const clock = { now: () => 1765500000 }; // one fixed publish time: version.json carries it, so two builds a second apart would otherwise differ
+const a = buildPublishFiles(fromRepo, portal, clock);
+const b = (await import(`file:///${join(out, 'starter', 'publish-files.mjs').replace(/\\/g, '/')}`)).buildPublishFiles(fromPackage, portal, clock);
 assert.deepEqual(a.files.sort(), b.files.sort());
 assert.deepEqual(hashes(fromPackage), hashes(fromRepo), 'the published kit and MCP package are byte-identical');
 assert.equal(a.kitVersion, b.kitVersion);
