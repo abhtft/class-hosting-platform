@@ -22,7 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // what goes into the package: whole folders (tracked files only) and single files
 const FOLDERS = ['lambda', 'web', 'starter', 'student', 'installer', 'custom-domain', 'worker', 'config'];
 const FILES = ['template.yaml', 'admin.mjs', 'setup.mjs', 'portal-downloads.json', 'VERSION', 'CHANGELOG.md', 'docs/TEACHER_SETUP.md', 'docs/SETTINGS.md'];
-const SKIP = [/^starter\/eval\//, /(^|\/)__pycache__\//, /\.pyc$/, /\.local$/, /(^|\/)test_/];
+const SKIP = [/^starter\/eval\//, /(^|\/)__pycache__\//, /\.pyc$/, /\.local$/, /^(?!starter\/template\/)(.*\/)?test_/]; // the starter's own example tests (starter/template/**/test_*) are part of the kit
 const MCP = ['server.mjs', 'setup.mjs', 'jsonc.mjs']; // from teacher-mcp/, placed in mcp/
 
 // Files git tracks, plus new files not yet committed that are not git-ignored (so a local build matches what the commit will contain). The release is built

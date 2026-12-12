@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import platform from '../platform.json'
-import site from './src/site.json'
+import platform from '../platform.json' with { type: 'json' }
+import site from './src/site.json' with { type: 'json' }
 
 // `npm run dev` (from the project root) starts this site on :3000 and the local backend on :8788. Vite forwards /api to the backend,
 // so the browser sees ONE address, exactly like on the platform: always call a RELATIVE /api/... (no CORS, nothing to configure).

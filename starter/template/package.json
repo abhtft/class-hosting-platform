@@ -24,6 +24,7 @@
     "eval": "node tools/eval.mjs",
     "icons": "node tools/icons.mjs",
     "deploy": "node portal-deploy.mjs",
-    "types": "node tools/types.mjs"
+    "types": "node tools/types.mjs",
+    "test": "node tools/test.mjs"
   }
 }
