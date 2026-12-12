@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#0B1437"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="256" fill="url(#g)"/>
+  <circle cx="256" cy="256" r="226" fill="none" stroke="#22D3EE" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round"/>
+  <!-- circuit traces -->
+  <g fill="none" stroke="#22D3EE" stroke-width="6" stroke-linecap="round" opacity="0.85">
+    <path d="M60 170 H130 L150 150 H190"/>
+    <path d="M452 170 H382 L362 150 H322"/>
+    <path d="M60 342 H120 L140 362 H180"/>
+    <path d="M452 342 H392 L372 362 H332"/>
+  </g>
+  <g fill="#22D3EE"><circle cx="60" cy="170" r="9"/><circle cx="452" cy="170" r="9"/><circle cx="60" cy="342" r="9"/><circle cx="452" cy="342" r="9"/></g>
+  <text x="256" y="302" text-anchor="middle" font-family="Arial Black, Helvetica, Arial, sans-serif" font-weight="900" font-size="170" letter-spacing="-5">
+    <tspan fill="#FFFFFF">A</tspan><tspan fill="#FBBF24">S</tspan>
+  </text>
+  <!-- agent node -->
+  <circle cx="256" cy="366" r="16" fill="#FBBF24"/>
+  <circle cx="256" cy="366" r="30" fill="none" stroke="#FBBF24" stroke-width="4" opacity="0.6"/>
+</svg>
