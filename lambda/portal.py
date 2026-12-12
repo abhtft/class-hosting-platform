@@ -552,6 +552,17 @@ def dispatch(method, path, body, event, now, site_url):
         import feedback
         code, data = feedback.add_student_feedback(student_token(event, now), body, now)
         return reply(code, **data)
+    if (method, path) == ("GET", "/api/student/feedback"):  # the student's own feedback, for the Inbox button
+        import feedback
+        return reply(200, **feedback.student_list(student_token(event, now)))
+    if (method, path) == ("POST", "/api/student/feedback/upload"):  # an upload form for one screenshot (feedback.py)
+        import feedback
+        code, data = feedback.student_upload_form(student_token(event, now), body, now)
+        return reply(code, **data)
+    if (method, path) == ("POST", "/api/feedback/upload"):  # teacher or Google user; visitors send text only
+        import feedback
+        code, data = feedback.portal_upload_form(event, body, now)
+        return reply(code, **data)
     if (method, path) == ("POST", "/api/student/regen-request"):
         return regen_request(student_token(event, now), body, now, site_url)
     if (method, path) == ("POST", "/api/student/limit-requests"):  # ask the teacher to change a setting; nothing changes until approved (student_limits.py)

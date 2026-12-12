@@ -81,7 +81,9 @@ for name in ("DeployFunction", "SweeperFunction"):
 assert re.search(r"Action: s3:DeleteObject\n\s+Resource: !Sub '\$\{SitesBucket\.Arn\}/userdata/\*'", block("DeployFunction")), "the portal may only delete students' stored files (the teacher's clear), never read or write them"
 # the single-line grants: class storage's userdata/ and class knowledge's knowledge/ (the portal's, the API's and the book reader's), nothing else
 single = re.findall(r"Action: \[s3:GetObject, s3:PutObject, s3:DeleteObject\]\n\s+Resource: !Sub '([^']+)'", template)
-assert sorted(single) == ["${SitesBucket.Arn}/knowledge/*"] * 3 + ["${SitesBucket.Arn}/knowledge/tenant/*", "${SitesBucket.Arn}/projects/*", "${SitesBucket.Arn}/userdata/*"], single  # (knowledge/tenant/*: the Chatwoot books function, the only writer of the businesses' shelves)
+assert sorted(single) == ["${SitesBucket.Arn}/feedback/*"] + ["${SitesBucket.Arn}/knowledge/*"] * 3 + ["${SitesBucket.Arn}/knowledge/tenant/*", "${SitesBucket.Arn}/projects/*", "${SitesBucket.Arn}/userdata/*"], single  # (knowledge/tenant/*: the Chatwoot books function, the only writer of the businesses' shelves)
+# feedback screenshots' feedback/: the portal only (upload forms, the teacher's view links, removal with old feedback)
+assert "${SitesBucket.Arn}/feedback/*" in block("DeployFunction") and template.count("${SitesBucket.Arn}/feedback/*") == 1, "only the portal function may touch feedback/"
 # project sync's projects/: the portal only (it signs upload forms and download links and deletes; it never reads a file)
 assert "${SitesBucket.Arn}/projects/*" in block("DeployFunction") and template.count("${SitesBucket.Arn}/projects/*") == 1, "only the portal function may touch projects/"
 for name in ("DeployFunction", "KnowledgeFunction", "KnowledgeWorkerFunction"):
@@ -90,7 +92,7 @@ for name in ("DeployFunction", "KnowledgeFunction", "KnowledgeWorkerFunction"):
 # the app boundary (teacher-approved AWS extras, phase R4) may write only an app's own sd-* bucket, never the platform's
 boundary = block("StudentExtendedBoundary")
 assert "s3:PutObject" in boundary and "SitesBucket" not in boundary and "s3:::sd-*/*" in boundary
-assert template.count("s3:PutObject") == 14, "every S3 write grant is reviewed (two lists above, class storage's userdata/, three for knowledge/, project sync's projects/, three for worker/, the Chatwoot admin function's chatwoot-media/ and chatwoot-books/, the Chatwoot books function's knowledge/tenant/, the app boundary's sd-* buckets): extend this check for a new one"
+assert template.count("s3:PutObject") == 15, "every S3 write grant is reviewed (two lists above, class storage's userdata/, three for knowledge/, project sync's projects/, feedback screenshots' feedback/, three for worker/, the Chatwoot admin function's chatwoot-media/ and chatwoot-books/, the Chatwoot books function's knowledge/tenant/, the app boundary's sd-* buckets): extend this check for a new one"
 assert "${SitesBucket.Arn}/chatwoot-media/*" in block("ChatwootAdminFunction") and "s3:PutObject" in block("ChatwootAdminFunction"), "the Chatwoot admin function signs the media upload forms (tests/test_template_chatwoot.py checks its exact grant)"
 
 # ---- the kit signing key: only the account's administrators (the teacher's own credentials) can use it ----
