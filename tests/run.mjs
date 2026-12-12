@@ -110,6 +110,13 @@ await step('playground: RS256 signing with the standard library (same as openssl
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('public name for a project: claimed like a site name, the site copied to the second address, publish / leads / offline / online keep the copy in step, the backend answers on both names with one allowance, leads accept both, change and remove, refusals', () => {
+  const r = spawnSync(python, [join(here, 'test_alias.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_public_name_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

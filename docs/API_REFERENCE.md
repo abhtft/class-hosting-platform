@@ -57,6 +57,9 @@ Archives the site now (moved to `archive/<slug>/`). → `200 { "token": <view> }
 ### `POST /api/admin/tokens/{id}/online`
 Restores an archived site from `archive/<slug>/` and leaves the expiry unchanged. → `200 { "token": <view> }`. `409` if the token is revoked, the site is already online, or the token has expired (extend it instead).
 
+### `POST /api/admin/tokens/{id}/public-name`
+Body `{ "name": "basera" }`. Gives the project a second, public name that serves the same site (docs/PUBLIC_NAME.md); an empty name removes it. The name follows the site-name rules (1-30 lowercase letters, digits, hyphen; not reserved). → `200 { "token": <view> }` where the view now has `url` (the public address), `alias` (`""` when none) and `original_url` (the real address). `400` for an invalid name or the project's own name, `409` when the name is taken or the project is revoked, `502` when the site could not be copied (nothing changed).
+
 ### `GET /api/admin/requests`
 Pending regeneration requests, oldest first → `200 { "requests": [ <view>, ... ], "limit_requests": [ ... ] }`. Each `limit_requests` entry is `{ token_id, slug, student_name, request: {id, setting, value, note, created_at}, label, kind, unit, integer, current, minimum, maximum }`, oldest first.
 

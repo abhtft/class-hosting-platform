@@ -391,7 +391,7 @@ def _commit_files(site, repo, site_url, now):
     files = {k: v for k, v in fetch_kit().items() if k != KIT_WORKFLOW}
     files[WORKFLOW_PATH] = workflow(portal_url()).encode()
     files[".devcontainer/devcontainer.json"] = devcontainer().encode()
-    files["PLAYGROUND.md"] = start_here(site, site_url(site["slug"]), _request_note(site)).encode()
+    files["PLAYGROUND.md"] = start_here(site, site_url(portal.public_slug(site)), _request_note(site)).encode()
     head = github_app.app("GET", f"/repos/{full}/git/ref/heads/{branch}", accept=(200,), now=now)["object"]["sha"]
     base_tree = github_app.app("GET", f"/repos/{full}/git/commits/{head}", accept=(200,), now=now)["tree"]["sha"]
     tree = []
