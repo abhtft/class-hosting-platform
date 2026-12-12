@@ -1,0 +1,82 @@
+/*
+ * Design tokens: every colour, size and space the platform's components use. PLATFORM file (a kit update keeps it current): do not edit it.
+ * To give the app its own look, override a few tokens in your own src/styles.css, for example:
+ *
+ *   :root { --app-accent: #0a7d5a; --ui-font: 'Inter Variable', system-ui, sans-serif; --app-radius: 14px; }
+ *
+ * light-dark(a, b) picks a for the light theme and b for the dark one (the theme switch sets color-scheme).
+ */
+:root {
+  color-scheme: light dark;
+
+  /* the four older variables still work, and the tokens below follow them */
+  --app-accent: #2563eb;
+  --app-radius: 8px;
+  --app-border: light-dark(#d4d4d8, #3f3f46);
+  --app-danger: light-dark(#c0362c, #f87171);
+
+  /* type */
+  --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --ui-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --ui-text-xs: 0.75rem;
+  --ui-text-sm: 0.875rem;
+  --ui-text-md: 1rem;
+  --ui-text-lg: 1.125rem;
+  --ui-text-xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --ui-text-2xl: clamp(1.5rem, 1.25rem + 1.2vw, 2.125rem);
+  --ui-leading: 1.55;
+  --ui-weight-strong: 600;
+
+  /* space: a 4-pixel step */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 24px;
+  --ui-space-6: 32px;
+  --ui-space-7: 48px;
+  --ui-space-8: 64px;
+  --ui-content-width: 720px;
+
+  /* shape */
+  --ui-radius: var(--app-radius);
+  --ui-radius-sm: calc(var(--app-radius) * 0.6);
+  --ui-radius-lg: calc(var(--app-radius) * 1.5);
+  --ui-radius-full: 999px;
+  --ui-shadow-sm: 0 1px 2px light-dark(#0000000f, #00000066);
+  --ui-shadow-md: 0 6px 20px light-dark(#0000001a, #00000080);
+
+  /* colour */
+  --ui-bg: light-dark(#ffffff, #0f0f12);
+  --ui-surface: light-dark(#ffffff, #18181b);
+  --ui-surface-2: light-dark(#f4f4f5, #232329);
+  --ui-text: light-dark(#18181b, #f4f4f5);
+  --ui-text-muted: light-dark(#52525b, #a1a1aa);
+  --ui-border: var(--app-border);
+  --ui-accent: var(--app-accent);
+  --ui-accent-text: #ffffff;
+  --ui-accent-soft: color-mix(in srgb, var(--app-accent) 14%, transparent);
+  --ui-success: light-dark(#15803d, #4ade80);
+  --ui-warning: light-dark(#a16207, #facc15);
+  --ui-danger: var(--app-danger);
+  --ui-danger-strong: light-dark(#b42318, #b91c1c); /* a filled danger button: white text stays readable in both themes */
+  --ui-info: var(--app-accent);
+  --ui-focus: color-mix(in srgb, var(--app-accent) 75%, light-dark(#000, #fff));
+
+  /* motion (switched off for people who ask their device for less motion) */
+  --ui-duration: 160ms;
+  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { :root { --ui-duration: 0ms; } }
+
+/* Base look for plain elements. :where() keeps it weak, so any rule in your own styles.css wins. */
+:where(body) { margin: 0; background: var(--ui-bg); color: var(--ui-text); font-family: var(--ui-font); line-height: var(--ui-leading); -webkit-text-size-adjust: 100%; }
+:where(h1) { font-size: var(--ui-text-2xl); line-height: 1.2; margin: 0 0 var(--ui-space-2); }
+:where(h2) { font-size: var(--ui-text-xl); line-height: 1.25; margin: 0 0 var(--ui-space-2); }
+:where(h3) { font-size: var(--ui-text-lg); margin: 0 0 var(--ui-space-1); }
+:where(a) { color: var(--ui-accent); text-underline-offset: 2px; }
+:where(code, pre, kbd) { font-family: var(--ui-font-mono); font-size: 0.92em; }
+:where(img, svg, video) { max-width: 100%; height: auto; }
+:where(input, select, textarea, button) { font: inherit; color: inherit; }

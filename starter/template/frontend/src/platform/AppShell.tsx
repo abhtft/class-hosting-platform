@@ -4,6 +4,8 @@ import { Link, Router, useRouter } from './router'
 import { useTheme, type Theme } from './theme'
 import { UiProvider } from './ui'
 import type { NavLink, SiteConfig } from './types'
+import './tokens.css'
+import './components/components.css'
 import './platform.css'
 
 // The portal's address, set in vite.config.ts from platform.json. An app without that setting simply has no Report link.

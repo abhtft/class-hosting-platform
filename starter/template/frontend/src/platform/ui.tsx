@@ -106,11 +106,11 @@ function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; onAnswe
       <div className="shell-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={options.body ? 'confirm-body' : undefined}>
         <h2 id="confirm-title">{options.title}</h2>
         {options.body && <p id="confirm-body">{options.body}</p>}
-        <div className="row">
-          <button type="button" ref={cancelRef} className="ghost" onClick={() => onAnswer(false)}>
+        <div className="ui-row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" ref={cancelRef} className="ui-button ui-button-secondary" onClick={() => onAnswer(false)}>
             {options.cancelLabel ?? 'Cancel'}
           </button>
-          <button type="button" ref={confirmRef} className={options.danger ? 'shell-danger' : undefined} onClick={() => onAnswer(true)}>
+          <button type="button" ref={confirmRef} className={`ui-button ${options.danger ? 'ui-button-danger' : 'ui-button-primary'}`} onClick={() => onAnswer(true)}>
             {options.confirmLabel ?? 'OK'}
           </button>
         </div>

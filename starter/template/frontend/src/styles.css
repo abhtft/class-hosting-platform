@@ -1,33 +1,32 @@
-:root { color-scheme: light dark; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 1.5; }
-body { margin: 0; }
-main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { margin: 0 0 4px; }
-h2 { font-size: 1.1rem; margin: 0 0 8px; }
-section { border: 1px solid #8884; border-radius: 10px; padding: 16px; margin: 16px 0; display: grid; gap: 8px; }
-textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; }
-button { font: inherit; padding: 8px 14px; cursor: pointer; justify-self: start; }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.muted { opacity: 0.7; }
-.ok { color: #1d8a4e; margin: 0; }
-.answer { background: #8882; padding: 10px; border-radius: 8px; margin: 0; white-space: pre-wrap; }
-.error { color: #c0362c; }
-.small { font-size: 0.85rem; }
-.stack { display: grid; gap: 10px; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.unsure { border-left: 4px solid #c98a1b; }
-button.ghost { background: transparent; border: 1px solid #8886; border-radius: 6px; }
-.sources { margin: 0; padding-left: 0; list-style: none; font-size: 0.9rem; }
+/* Your app's own look. The platform's design tokens (colours, sizes, spacing) are in src/platform/tokens.css: override a few here to make the app yours,
+   for example  :root { --app-accent: #0a7d5a; --app-radius: 14px; }  Use the platform's components (Button, Card, Input ...) before writing new styles. */
+main { max-width: var(--ui-content-width); margin: 0 auto; padding: var(--ui-space-5) var(--ui-space-4) var(--ui-space-8); display: grid; gap: var(--ui-space-4); align-content: start; }
+.muted { color: var(--ui-text-muted); }
+.small { font-size: var(--ui-text-sm); }
+.answer { background: var(--ui-surface-2); padding: var(--ui-space-3); border-radius: var(--ui-radius); margin: 0; white-space: pre-wrap; }
+.error { color: var(--ui-danger); }
+
+/* older parts of the starter (the AI pattern panels) still use these */
+section { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); padding: var(--ui-space-4); display: grid; gap: var(--ui-space-2); }
+textarea { width: 100%; box-sizing: border-box; padding: var(--ui-space-2); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface); }
+button { padding: var(--ui-space-2) var(--ui-space-4); cursor: pointer; justify-self: start; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.ok { color: var(--ui-success); margin: 0; }
+.stack { display: grid; gap: var(--ui-space-3); }
+.row { display: flex; gap: var(--ui-space-2); align-items: center; flex-wrap: wrap; }
+.unsure { border-left: 4px solid var(--ui-warning); }
+button.ghost { background: transparent; }
+.sources { margin: 0; padding-left: 0; list-style: none; font-size: var(--ui-text-sm); }
 .trace { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-.trace .bad strong { color: #c0362c; }
-pre { white-space: pre-wrap; word-break: break-word; background: #8882; padding: 8px; border-radius: 6px; margin: 4px 0; max-height: 220px; overflow: auto; }
-.approval { border: 2px solid #3b82c4; border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.trace .bad strong { color: var(--ui-danger); }
+pre { white-space: pre-wrap; word-break: break-word; background: var(--ui-surface-2); padding: var(--ui-space-2); border-radius: var(--ui-radius-sm); margin: 4px 0; max-height: 220px; overflow: auto; }
+.approval { border: 2px solid var(--ui-accent); border-radius: var(--ui-radius-lg); padding: 12px 14px; display: grid; gap: 8px; }
 .approval h3 { margin: 0; font-size: 1rem; }
 .approval dl { margin: 0; display: grid; gap: 6px; }
-.approval dt { font-weight: 600; font-size: 0.85rem; text-transform: uppercase; opacity: 0.7; }
+.approval dt { font-weight: 600; font-size: 0.85rem; text-transform: uppercase; color: var(--ui-text-muted); }
 .approval dd { margin: 0; }
-.approval blockquote { margin: 4px 0 0; padding: 8px 10px; background: #8882; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+.approval blockquote { margin: 4px 0 0; padding: 8px 10px; background: var(--ui-surface-2); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.help-block h3 { font-size: 1rem; margin: 8px 0 2px; }
 .help-block p { margin: 0; }
 .feedback-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
-.feedback-box { background: Canvas; color: CanvasText; width: 100%; max-width: 460px; margin: 0; }
+.feedback-box { background: var(--ui-surface); color: var(--ui-text); width: 100%; max-width: 460px; margin: 0; }

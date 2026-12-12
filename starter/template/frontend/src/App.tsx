@@ -6,7 +6,7 @@ import FeedbackButton from './FeedbackButton'
 import HelpPage from './HelpPage'
 import { legalRoutes } from './LegalPages'
 import StudyPanel from './StudyPanel'
-import { AccountLink, AppShell, Routes, accountRoutes, ownerRoutes, type Route } from './platform'
+import { AccountLink, Alert, AppShell, Button, Card, Routes, Textarea, accountRoutes, ownerRoutes, type Route } from './platform'
 import site from './site.json'
 
 /**
@@ -52,22 +52,22 @@ function Home() {
   return (
     <>
       <h1>{site.name}</h1>
-      <p className="muted">Edit <code>frontend/src/App.tsx</code> and <code>backend/app.py</code>, then push to GitHub: it deploys by itself.</p>
+      <p className="muted">Edit <code>frontend/src/App.tsx</code> and <code>backend/app.py</code>, then push to GitHub: it deploys by itself. See every ready-made component at <code>/_kit</code> while <code>npm run dev</code> runs.</p>
 
-      <section>
-        <h2>1. Is the backend alive?</h2>
-        <button onClick={checkBackend}>Check backend</button>
-        {status && <p className="ok">{status}</p>}
-      </section>
+      <Card title="1. Is the backend alive?">
+        <Button onClick={checkBackend}>Check backend</Button>
+        {status && <Alert tone="success" title={status} />}
+      </Card>
 
-      <section>
-        <h2>2. Ask the class AI</h2>
-        <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={500} />
-        <button onClick={askAi} disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
+      <Card title="2. Ask the class AI">
+        <Textarea label="Your question" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={500} />
+        <div>
+          <Button variant="primary" onClick={askAi} loading={busy} disabled={!prompt.trim()}>{busy ? 'Thinking…' : 'Ask'}</Button>
+        </div>
         {answer && <p className="answer">{answer}</p>}
-      </section>
+      </Card>
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Alert tone="danger" title="Something went wrong">{error}</Alert>}
 
       <StudyPanel />
       <AgentPanel />
