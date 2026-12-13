@@ -268,6 +268,9 @@ dialog.drawer::backdrop { background: rgba(10, 14, 24, .5); }
 .switch[aria-checked="true"] { background: var(--ok); border-color: var(--ok); }
 .switch[aria-checked="true"] .knob { transform: translateX(20px); }
 .switch:disabled { opacity: .45; }
+.switch[aria-checked="mixed"] { background: var(--warn); border-color: var(--warn); }
+.switch[aria-checked="mixed"] .knob { transform: translateX(10px); }
+.feature.master-switch { border-style: dashed; }
 
 @media (max-width: 760px) {
   button.student { grid-template-columns: 40px minmax(0, 1fr) 16px; }

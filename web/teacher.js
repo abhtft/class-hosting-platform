@@ -9,6 +9,7 @@ import { extrasSection, resourceRow } from './resource_requests.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
 import { publicNameSection } from './public_name.js';
+import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1021,6 +1022,7 @@ function drawerContent(t) {
     peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),
+    masterSwitch(t, { live, call, reload: load }),
     ...(features.length ? features : [h('p', { class: 'small muted', style: 'margin:0' }, 'No optional features are switched on for this platform yet. Switch them on in your terminal with:  plan --enable backend,ai,gemini,storage  and then  apply <id>  (see the teacher guide). Each one stays off for every student until you switch it on here.')]));
 }
 

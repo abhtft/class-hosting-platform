@@ -308,3 +308,24 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 ## 19. Plan only: Docker export of a student app (2026-12-12)
 
 New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.
+
+## 20. Built: "All features" master switch in the teacher drawer (code only, unreleased, 2026-12-12)
+
+**What it is.** One switch at the top of **Features** in a project's drawer. Off or mixed: switches the rest of the project's feature switches on. All on: switches them all off. Shows on, off or mixed (amber) and "n of m on". A dialog lists what will change first. Guide: `docs/MASTER_SWITCH.md`. It covers only the ordinary teacher switches the drawer shows (Custom domain, Backend, Background jobs, Class AI, Class storage, Class knowledge, Traces, Playground, Lead card), never teacher-approved AWS extras or Logo ideas.
+
+**What changed (no new AWS resource, permission, parameter, route or template change).** `web/master_switch.js` (new; calls the existing per-feature routes one by one), `web/teacher.js` (one line in the drawer), `web/shared.css` (mixed look). Tests: `tests/test_master_switch_page.mjs`, step in `tests/run.mjs`. Not a kit change, so no kit version bump.
+
+**Laptop steps (join them to sections 14, 17 and 18 if not applied yet; one apply covers all).**
+1. `git checkout main && git pull`.
+2. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if you use it). Expect **portal pages republished only** for this change (`master_switch.js`, `teacher.js`, `shared.css`). Stop if it adds, removes or changes any resource or permission because of this.
+3. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the teacher page (Ctrl+F5).
+- [ ] Open a test project with some features off: **All features** is amber (mixed) and says "n of m on".
+- [ ] Click it: the dialog lists only the features that are off. **Switch all on**: the toast lists them, every feature switch is green, the master is green.
+- [ ] Switch one feature off by hand: the master goes back to amber.
+- [ ] With all on, click it: **Switch all off** lists them all; afterwards all are grey and the student's data is still there when switched on again.
+- [ ] A revoked project: the master switch is greyed out.
+- [ ] If a feature fails (for example Playground before the GitHub App is stored), the toast names it with the reason and the others still switch.
+
