@@ -4,6 +4,7 @@ Paste one into your AI assistant. Edit the idea to be yours. The assistant alrea
 
 ## Build something
 
+- *"Build a home page using my photos from resources/."*
 - *"Make a quiz app: the user picks a topic, the backend asks the class AI for 3 multiple-choice questions, and the page shows them one by one with a score."*
 - *"Make a study buddy chat: a text box and a conversation list. Each message goes to my backend, which asks the class AI to explain it simply."*
 - *"Make a recipe helper: the user types ingredients, the AI suggests a dish. Keep the last 5 suggestions in localStorage."*

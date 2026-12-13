@@ -86,7 +86,7 @@ try {
   assert.equal(init.result.serverInfo.name, 'class-platform');
   mcp.notify('notifications/initialized');
   const tools = (await mcp.call('tools/list')).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'make_icons', 'check_capabilities', 'draft_resource_request', 'submit_resource_request', 'request_status', 'build_level', 'update_kit']);
+  assert.deepEqual(tools.map((t) => t.name), ['init_project', 'check_project', 'deploy', 'status', 'logs', 'project_status', 'pull_project', 'push_project', 'project_auto', 'list_addons', 'add_addon', 'remove_addon', 'make_icons', 'media_status', 'media_scan', 'check_capabilities', 'draft_resource_request', 'submit_resource_request', 'request_status', 'build_level', 'update_kit']);
   assert.deepEqual(tools.find((t) => t.name === 'update_kit').inputSchema.required, ['confirm']);
   assert.deepEqual(tools.find((t) => t.name === 'deploy').inputSchema.required, ['confirm']);
   for (const name of ['pull_project', 'push_project']) assert.match(tools.find((t) => t.name === name).description, /ask the student first[\s\S]*confirm=true/i, `${name} asks before it acts`);
@@ -120,6 +120,15 @@ try {
   const checked = await mcp.tool('check_project');
   assert.equal(checked.isError, false, checked.content[0].text);
   say('check_project passes on a fresh kit');
+
+  // media_status & media_scan on a fresh kit
+  const mStatus = await mcp.tool('media_status');
+  assert.equal(mStatus.isError, false, mStatus.content[0].text);
+  assert.match(mStatus.content[0].text, /0 in catalog/);
+  const mScan = await mcp.tool('media_scan', { dry_run: true });
+  assert.equal(mScan.isError, false, mScan.content[0].text);
+  assert.match(mScan.content[0].text, /Dry run: nothing was written/);
+  say('media_status and media_scan work through the MCP server');
 
   // no token yet: a clear instruction, never a hang waiting for typing
   const noToken = await mcp.tool('status');

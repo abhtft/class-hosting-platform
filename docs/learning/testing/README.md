@@ -8,6 +8,7 @@
 | [MASTER_TOKEN_TESTING.md](MASTER_TOKEN_TESTING.md) | Teacher shows a master token | Applied in 2.20.0; to run (token: on its own) |
 | [APP_BASELINE_TESTING.md](APP_BASELINE_TESTING.md) | App baseline A to G ([../../APP_BASELINE.md](../../APP_BASELINE.md)) | Applied in 2.20.0; to run |
 | [BUILD_LEVELS_TESTING.md](BUILD_LEVELS_TESTING.md) | Build levels L1 to L3 ([../../BUILD_LEVELS.md](../../BUILD_LEVELS.md)) | Applied in 2.20.0; to run |
+| [MEDIA_TESTING.md](MEDIA_TESTING.md) | Student media resource folder, Phase M1 ([../../MEDIA.md](../../MEDIA.md)) | Built in `2.21.0-dev` (kit only); to run |
 | [PLAYGROUND_TESTING.md](PLAYGROUND_TESTING.md) | Playground ([../../PLAYGROUND.md](../../PLAYGROUND.md)) | Applied, parked; run only when a project needs it |
 | [CHATWOOT_TRACES_TESTING.md](CHATWOOT_TRACES_TESTING.md) | Chatwoot traces ([../../TRACE_SCHEMA.md](../../TRACE_SCHEMA.md)) | Reference for the Chatwoot agents |
 

@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Student media resource folder, Phase M1 (kit only, no AWS change).** Guide: `docs/MEDIA.md`; plan: `docs/future/MEDIA_RESOURCE_PLAN.md`.
+
+- **Local resource folder and catalog (`resources/`, `tools/media.mjs`):** Students drop photos, videos, audio and PDFs into `resources/` (`images/`, `video/`, `audio/`, `docs/`, plus reference-only `private/`). `npm run media` scans files (magic-byte type, SHA-256, pure-Node PNG/JPEG/WebP/GIF/SVG dimensions), reconciles with `resources/catalog.json` (matching renames by SHA-256 first and keeping human-written descriptions), and `predev`/`prebuild` copy approved items to `frontend/public/media/` (EXIF/XMP/GPS stripped) + `frontend/src/media.gen.json`.
+- **Site component and checks:** `<Media id="..." />` and `media('id')` in `frontend/src/platform/Media.tsx`; `npm run check` enforces the catalog schema, blocks children without consent (and any person without consent on `under18` apps), blocks missing `alt`, unknown ids, raw `/media/` paths, unsafe SVGs/files, and files over 5 MB; `media_status` and `media_scan` added to the student MCP server.
+- **What you must do:** nothing on AWS; republishing the kit (`plan`/`apply` or `portal-publish`) ships the updated kit (`2.21.0-dev`).
+
 **Studio books: store now, read later (opt-in embedding), and fewer paid model calls (AWS change: two IAM statements).**
 
 - An upload in Studio's Knowledge tab may say `"mode": "store"`: the file is kept (with its size, pages and the estimated cost of reading it, found by extracting the text with no model call) but not read into the shelf, so nothing is paid and no agent finds it. `GET /admin/books/<shelf>/<doc>/estimate` gives that estimate and what is left of the month; `POST /admin/books/<shelf>/<doc>/embed` reads a stored book into its shelf when the owner asks. A new version of a searchable book uploaded in store mode waits beside it (the old one keeps answering) until it is read. An upload without `mode` is read at once, as before.

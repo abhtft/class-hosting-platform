@@ -11,7 +11,7 @@ import { builtinModules } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
@@ -326,7 +326,7 @@ if (config.appBaseline === true && hasFrontend) {
   {
     const BIG_IMAGE = 500 * 1024;
     const bigImages = walk(frontendDir, new Set(['node_modules', 'dist', '.git']))
-      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel))
+      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel) && !f.rel.startsWith(`${FRONTEND}/public/media/`))
       .filter((f) => f.size > BIG_IMAGE);
     if (bigImages.length) add('warn', 'baseline-big-image', `${bigImages.map((f) => f.rel).slice(0, 3).join(', ')} ${bigImages.length > 1 ? 'are' : 'is'} over 500 KB: pages with big pictures load slowly on a phone.`, 'Make the picture smaller (about 1600 pixels wide is plenty) or save it as .webp or .jpg, then run npm run check again.');
     const assets = join(frontendDir, 'dist', 'assets');
@@ -462,6 +462,111 @@ for (const file of walk(root)) {
 }
 if (!secretsFound) add('ok', 'secrets-ok', 'No keys or tokens found in your files.');
 
+// ---------- media resources (resources/ and MEDIA.md) ----------
+{
+  const resourcesDir = join(root, 'resources');
+  const catalogPath = join(resourcesDir, 'catalog.json');
+  const mediaToolPath = [join(root, 'tools', 'media.mjs'), join(dirname(fileURLToPath(import.meta.url)), 'media.mjs')].find(existsSync);
+  const mediaMod = mediaToolPath ? await import(pathToFileURL(mediaToolPath).href).catch(() => null) : null;
+  let siteCfg = null;
+  if (hasFrontend) { try { siteCfg = JSON.parse(readFileSync(join(frontendDir, 'src', 'site.json'), 'utf8')); } catch { /* reported above */ } }
+  const under18 = Boolean(siteCfg?.audience?.under18);
+
+  const usedIds = new Map(); // id -> first rel path
+  if (hasFrontend) {
+    const ownFrontend = walk(join(frontendDir, 'src')).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel) && !/(^|\/)platform\//.test(f.rel));
+    const htmlFiles = walk(frontendDir, new Set([...SKIP, 'src', 'public'])).filter((f) => f.rel.endsWith('.html'));
+    for (const f of [...ownFrontend, ...htmlFiles]) {
+      const code = stripComments(readText(f) ?? '');
+      const rawMedia = code.match(/['"`]\/media\/[^'"`\s]+['"`]/);
+      if (rawMedia) {
+        add('error', 'media-raw-path', `${f.rel} uses a raw ${rawMedia[0]} path instead of <Media id="..." /> or media('...').`, 'Use <Media id="..." /> (or media("...") from ./platform) so alt text, sizes and EXIF-stripped files stay in sync with resources/catalog.json.');
+      }
+      if (!f.rel.endsWith('.html')) {
+        for (const m of code.matchAll(/<Media\b[^>]*\bid\s*=\s*["']([^"']+)["']|\bmedia\(\s*["']([^"']+)["']\s*\)/g)) {
+          const id = m[1] ?? m[2];
+          if (id && !usedIds.has(id)) usedIds.set(id, f.rel);
+        }
+      }
+    }
+  }
+
+  let catalog = null;
+  if (existsSync(catalogPath)) {
+    try {
+      catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+    } catch {
+      add('error', 'media-catalog-invalid', 'resources/catalog.json is not valid JSON.', 'Fix the JSON syntax in resources/catalog.json or run  npm run media  after repairing it.');
+    }
+    if (catalog && mediaMod) {
+      const schemaErrors = mediaMod.validateCatalog(catalog);
+      if (schemaErrors.length) {
+        add('error', 'media-catalog-invalid', `resources/catalog.json failed the schema: ${schemaErrors[0]}`, 'Fix resources/catalog.json so every item matches tools/media/catalog.schema.json (see MEDIA.md).');
+      }
+    }
+  } else if (existsSync(resourcesDir) && mediaMod && mediaMod.scanResources(root).files.length > 0) {
+    add('warn', 'media-unscanned', 'resources/ has files, but resources/catalog.json does not exist yet.', 'Run  npm run media  to scan your files and create resources/catalog.json.');
+  }
+
+  const items = Array.isArray(catalog?.items) ? catalog.items : [];
+  const byId = new Map(items.filter((i) => i && typeof i.id === 'string').map((i) => [i.id, i]));
+  for (const [id, rel] of usedIds) {
+    const item = byId.get(id);
+    if (!item) {
+      add('error', 'media-unknown-id', `${rel} uses media id "${id}", which is not in resources/catalog.json.`, 'Use an id from resources/catalog.json, or add the file to resources/ and run  npm run media .');
+    } else if (item.status !== 'ready' || item.publish !== true) {
+      add('warn', 'media-not-published', `${rel} uses "${id}", which is not published yet (status "${item.status}", publish ${item.publish}).`, 'Approve it in resources/catalog.json (status: "ready", publish: true) and run  npm run media .');
+    }
+  }
+
+  if (existsSync(resourcesDir) && mediaMod) {
+    const scan = mediaMod.scanResources(root);
+    for (const u of scan.unsafe) {
+      add('error', u.svgUnsafe ? 'media-svg-unsafe' : 'media-unsafe-file', `resources/${u.file}: ${u.reason}.`, 'Remove this file from resources/ (or fix the SVG so it has no scripts, <image>, or outside links).');
+    }
+    if (scan.totalBytes > mediaMod.MAX_FOLDER_BYTES) {
+      add('warn', 'media-folder-large', `resources/ is ${(scan.totalBytes / 1048576).toFixed(1)} MB (over ${mediaMod.MAX_FOLDER_BYTES / 1048576} MB).`, 'Keep media compact so project sync and repository clones stay fast.');
+    }
+    const diskByPath = new Map(scan.files.map((f) => [f.file, f]));
+    const unsafeByPath = new Set(scan.unsafe.map((u) => u.file));
+    const catalogPaths = new Set(items.map((i) => i?.file).filter(Boolean));
+    const unscanned = scan.files.filter((f) => !catalogPaths.has(f.file));
+    if (unscanned.length) {
+      add('warn', 'media-unscanned', `${unscanned.length} file(s) in resources/ have no catalog entry yet (${unscanned.slice(0, 3).map((f) => f.file).join(', ')}).`, 'Run  npm run media  to add them to resources/catalog.json.');
+    }
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      if (!item.file || (!diskByPath.has(item.file) && !unsafeByPath.has(item.file))) {
+        add('warn', 'media-file-missing', `resources/catalog.json lists "${item.id}" (${item.file}), which is missing from resources/.`, 'Restore the file, or run  npm run media -- --prune  to remove missing entries.');
+      }
+      if (item.kind === 'image' && item.status === 'ready' && item.publish === true && !item.decorative && !String(item.alt ?? '').trim()) {
+        add('error', 'media-alt-missing', `Media "${item.id}" is ready to publish with no alt text.`, 'Add a short description in "alt" in resources/catalog.json (or set "decorative": true if it is purely decoration).');
+      }
+      if (item.people === 'children' && item.consent !== 'yes' && item.publish === true) {
+        add('error', 'media-children-consent', `Media "${item.id}" shows children without recorded consent ("consent": "yes").`, 'Get parent/guardian consent and set "consent": "yes", or set "publish": false (or move it to resources/private/).');
+      } else if (under18 && item.publish === true && (item.status === 'ready' || (item.people && item.people !== 'none')) && item.people !== 'none' && item.consent !== 'yes') {
+        add('error', 'media-under18-consent', `This app may have under-18 visitors (site.json) and media "${item.id}" has people (${item.people || 'unreviewed'}) without consent.`, 'Set "people": "none" if no one is pictured, or get consent ("consent": "yes"), or set "publish": false.');
+      }
+      if (item.source === 'stock' && !String(item.licence ?? '').trim()) {
+        add('warn', 'media-stock-licence', `Stock media "${item.id}" has no licence recorded.`, 'Record the licence (for example "CC0" or "Unsplash") in resources/catalog.json.');
+      }
+      const bytes = diskByPath.get(item.file)?.bytes ?? item.bytes ?? 0;
+      if (item.kind !== 'video' && bytes > mediaMod.MAX_FILE_BYTES) {
+        add('error', 'media-too-large', `Media "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB; the limit is ${mediaMod.MAX_FILE_BYTES / 1048576} MB.`, 'Shrink or compress the file under 5 MB (or move it to resources/private/ if it is reference only).');
+      } else if (item.kind === 'image' && bytes > mediaMod.BIG_IMAGE_BYTES) {
+        add('warn', 'media-big-image', `Media "${item.id}" (${item.file}) is ${Math.round(bytes / 1024)} KB (over 500 KB): big pictures load slowly on phones.`, 'Resize to about 1600 px wide or save as .webp / .jpg.');
+      } else if (item.kind === 'video' && bytes > mediaMod.BIG_VIDEO_BYTES) {
+        add('warn', 'media-big-video', `Video "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB (over 20 MB).`, 'Host large videos on YouTube or Vimeo and link to them instead (project sync also skips files over 5 MB).');
+      } else if (item.kind === 'video' && bytes > mediaMod.MAX_FILE_BYTES) {
+        add('warn', 'media-video-sync-limit', `Video "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB (over 5 MB): project sync (npm run push) will skip it.`, 'Keep videos under 5 MB or embed a YouTube link.');
+      }
+    }
+    if (items.length && !results.some((r) => r.id.startsWith('media-') && r.level === 'error')) {
+      add('ok', 'media-ok', `Media catalog (${items.length} item${items.length === 1 ? '' : 's'}) looks right.`);
+    }
+  }
+}
+
 // ---------- git hygiene ----------
 const gitignore = join(root, '.gitignore');
 if (!existsSync(gitignore)) {
@@ -477,6 +582,8 @@ if (tracked.status === 0) {
     add('error', 'env-committed', `${name} is tracked by git, so it goes to GitHub.`, `Run  git rm --cached ${name}  and commit. If it held a key or token, treat it as leaked: revoke it.`);
   }
   if (list.some((n) => /^knowledge\//.test(n))) add('warn', 'knowledge-committed', 'Books in knowledge/ are tracked by git, so they go to GitHub.', 'If the repository is public, anyone can download them (and many books are copyrighted). Run  git rm -r --cached knowledge  and commit; keep the line  knowledge/  in .gitignore. The books are uploaded from your computer by  npm run knowledge  (it also runs on  npm run deploy ).');
+  if (list.some((n) => /^resources\/private\//.test(n))) add('warn', 'media-private-committed', 'Files in resources/private/ are tracked by git.', 'Run  git rm -r --cached resources/private  and commit; keep  resources/private/  in .gitignore.');
+  if (list.some((n) => new RegExp(`^${FRONTEND}/public/media/`).test(n))) add('warn', 'media-generated-committed', `Generated files in ${FRONTEND}/public/media/ are tracked by git.`, `Run  git rm -r --cached ${FRONTEND}/public/media  and commit; prebuild generates them from resources/.`);
   if (list.some((n) => /(^|\/)node_modules\//.test(n))) add('warn', 'node-modules-committed', 'node_modules is tracked by git.', 'Run  git rm -r --cached frontend/node_modules  and commit; the build installs packages itself.');
 }
 

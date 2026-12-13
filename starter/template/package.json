@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Class platform project: frontend/ (React + Vite) and backend/ (one function). Tooling only; the app's own packages are in frontend/.",
   "scripts": {
+    "predev": "node tools/media.mjs --build",
     "dev": "node tools/dev.mjs",
     "check": "node tools/check.mjs",
     "doctor": "node tools/doctor.mjs",
@@ -11,6 +12,7 @@
     "mcp-config": "node tools/mcp.mjs --print-config",
     "platform": "node tools/platform.mjs",
     "trust": "node tools/platform.mjs trust",
+    "prebuild": "node tools/media.mjs --build",
     "build": "npm --prefix frontend run build",
     "logs": "node portal-deploy.mjs logs",
     "traces": "node portal-deploy.mjs traces",
@@ -23,6 +25,7 @@
     "requests": "node portal-deploy.mjs requests",
     "eval": "node tools/eval.mjs",
     "icons": "node tools/icons.mjs",
+    "media": "node tools/media.mjs",
     "deploy": "node portal-deploy.mjs",
     "types": "node tools/types.mjs",
     "test": "node tools/test.mjs",

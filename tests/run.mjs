@@ -272,6 +272,11 @@ await step('student kit: contents, IDE rule copies, checker rules, local dev ser
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('media resource folder (M1): scan, merge, rename by hash, EXIF strip, SVG safety, Media component, check rules, git/sync exclusions', () => {
+  const r = spawnSync('node', [join(here, 'test_media.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit update: platform status and update, managed files only, hash and path checks', () => {
   const r = spawnSync('node', [join(here, 'test_kit_update.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

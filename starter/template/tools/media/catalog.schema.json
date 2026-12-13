@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Resource catalog",
+  "type": "object",
+  "required": ["version", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "file", "kind", "status", "publish", "bytes", "type", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["image", "video", "audio", "doc"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "decorative": {
+            "type": "boolean"
+          },
+          "use_when": {
+            "type": "string"
+          },
+          "use_on": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "keywords": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "people": {
+            "type": "string",
+            "enum": ["", "none", "adults", "children"]
+          },
+          "consent": {
+            "type": "string",
+            "enum": ["", "yes", "no"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["", "own", "school", "stock", "ai"]
+          },
+          "credit": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "publish": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["new", "needs_review", "ready"]
+          },
+          "width": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "height": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "origin": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "drive": { "type": "string" },
+              "modified": { "type": "string" },
+              "md5": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
