@@ -1,5 +1,7 @@
 # Quick topics: the owner's "hybrid" point (addendum to QUICK-TOPICS-PLAN.md, 2026-11-27)
 
+> **Archived 2026-12-13.** Replaced by the shorter build plan. What is true today: [notes/QUICK-TOPICS-BUILD-PLAN.md](../../notes/QUICK-TOPICS-BUILD-PLAN.md). Kept as the record of what was decided and why; git keeps the history.
+
 Status: **plan only, nothing built.** `QUICK-TOPICS-PLAN.md` (same folder) already plans tappable topics inside a department (WhatsApp buttons and lists through Chatwoot, numbered text as the fallback, "ask the books" or "fixed" per topic). This note adds what the owner asked for on top of it: **a hybrid of ready answers and AI answers, so that repeated questions do not call the model again**, and an "other question" way out. Read the main plan first; only the differences are written here.
 
 ## 1. What is already planned, what is new

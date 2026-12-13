@@ -1,5 +1,7 @@
 # Handoff: Agent Studio (Chatwoot bot + agent platform)
 
+> **Archived 2026-12-13.** Replaced by version 2. What is true today: [notes/HANDOFF-agent-studio-v2.md](../../notes/HANDOFF-agent-studio-v2.md). Kept as the record of what was decided and why; git keeps the history.
+
 Date: 2026-11-19. Language of the discussion: Hindi (Devanagari) with English technical terms. Keep the same style when continuing.
 
 ## 1. Goal (in the user's words, condensed)

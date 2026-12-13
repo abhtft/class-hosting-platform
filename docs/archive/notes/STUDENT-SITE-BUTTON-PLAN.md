@@ -1,6 +1,8 @@
 # "New student site" button (plan)
 
-Status: replaced by [../future/PLAYGROUND_PLAN.md](../future/PLAYGROUND_PLAN.md) (2026-12-10), where the portal creates the repo itself. Nothing built. For student self-service the owner chose a Claude connector instead (`CLAUDE-CONNECTOR-PLAN.md`). This button stays an option for GitHub users.
+> **Archived 2026-12-13.** Dropped: replaced by the Playground (10 Dec), nothing built from this note. What is true today: [PLAYGROUND.md](../../PLAYGROUND.md). Kept as the record of what was decided and why; git keeps the history.
+
+Status: replaced by [../future/PLAYGROUND_PLAN.md](../plans/PLAYGROUND_PLAN.md) (2026-12-10), where the portal creates the repo itself. Nothing built. For student self-service the owner chose a Claude connector instead (`CLAUDE-CONNECTOR-PLAN.md`). This button stays an option for GitHub users.
 
 ## 1. Goal
 

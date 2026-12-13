@@ -1,5 +1,7 @@
 # Migration assistant: can an existing tool or app move onto the platform, and how
 
+**Status:** Planned · not started. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+
 > **Status: future design, not built.** Tracked in [../FUTURE.md](../FUTURE.md) section 5. It came from students asking for "an agent that looks at a tool we already have and says whether it can be moved". The facts about the platform are in [STUDENT_KIT.md](../STUDENT_KIT.md), [SETTINGS.md](../SETTINGS.md) (every limit), [STORAGE_CONNECTOR.md](../STORAGE_CONNECTOR.md), [KNOWLEDGE_CONNECTOR.md](../KNOWLEDGE_CONNECTOR.md) and [BACKGROUND_JOBS.md](../BACKGROUND_JOBS.md).
 
 ## 1. The goal in one sentence

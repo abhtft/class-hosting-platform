@@ -1,5 +1,7 @@
 # Lead and interest analytics for business agents: plan (plan only)
 
+> **Archived 2026-12-13.** Superseded by the 10 Dec plan, whose phase L1 is built. What is true today: [LEADS.md](../../LEADS.md), [future/LEAD_ANALYTICS_PLAN.md](../../future/LEAD_ANALYTICS_PLAN.md). Kept as the record of what was decided and why; git keeps the history.
+
 Status: **PLAN ONLY, written 2026-12-06.** Nothing built, nothing deployed, no AWS change. Each phase needs the owner's approval before code.
 
 Related: `docs/notes/ARCHITECTURE-REVIEW-2026-11.md` (P1 agent types, P2 lead record), `docs/notes/OPEN-SOURCE-TOOLS-2026-11.md` (tool survey), `docs/notes/TOOL-EXECUTION-PLAN.md` (tool layer), `docs/notes/TOOL-RAG-EVAL-CONTRACT.md` (eval contract), `docs/CHATWOOT_ADAPTER.md`, `docs/TRACE_SCHEMA.md`.

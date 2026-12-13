@@ -1,5 +1,7 @@
 # Agent Studio — Phase 1 spec v2 (मौजूदा और अंतिम)
 
+> **Archived 2026-12-13.** Replaced by the final spec. What is true today: [notes/PHASE-1-SPEC-FINAL.md](../../notes/PHASE-1-SPEC-FINAL.md). Kept as the record of what was decided and why; git keeps the history.
+
 **Date:** 2026-11-19
 **यह फ़ाइल पुरानी `PHASE-1-SPEC-FINAL.md` और `PHASE-1-SPEC.md` की जगह लेती है।** अगर दोनों में फ़र्क हो, तो यही सही है।
 **Portal:** https://deploy.margdarshakss.com

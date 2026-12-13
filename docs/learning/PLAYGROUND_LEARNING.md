@@ -1,6 +1,6 @@
 # Learning guide: the Playground, GitHub Apps and keyless deploys
 
-> **What this is.** A study guide written 2026-12-12 at the owner's request, to learn the architecture behind the Playground: why a GitHub App was created, how every connection works (theory and the real calls), what went wrong on the way, and the final conclusion including the planned AWS mode. It explains what is already in the code; it changes nothing. The general guide is [LEARNING.md](LEARNING.md); the user guide is [../PLAYGROUND.md](../PLAYGROUND.md); the design is [../future/PLAYGROUND_PLAN.md](../future/PLAYGROUND_PLAN.md) and [../future/PLAYGROUND_AWS_MODE_PLAN.md](../future/PLAYGROUND_AWS_MODE_PLAN.md).
+> **What this is.** A study guide written 2026-12-12 at the owner's request, to learn the architecture behind the Playground: why a GitHub App was created, how every connection works (theory and the real calls), what went wrong on the way, and the final conclusion including the planned AWS mode. It explains what is already in the code; it changes nothing. The general guide is [LEARNING.md](LEARNING.md); the user guide is [../PLAYGROUND.md](../PLAYGROUND.md); the design is [../archive/plans/PLAYGROUND_PLAN.md](../archive/plans/PLAYGROUND_PLAN.md) and [../future/PLAYGROUND_AWS_MODE_PLAN.md](../future/PLAYGROUND_AWS_MODE_PLAN.md).
 >
 > **Status line.** GitHub mode is merged on `main` (PRs #21, #33, #48) and has been switched on and used on the owner's platform (repo `margdarshak-sites/repo2`). AWS mode is a plan only (PR #36).
 

@@ -13,7 +13,7 @@ Other rules: when in doubt, stop and ask. Ask with concrete options (A/B/C), not
 The user's language is Hindi/Hinglish; reports and questions to the user can be Hindi, code/specs in English.
 Work alone, everything on main, no feature branches, local git only (no remote). Never print tokens, never commit .env.local.
 Commit trailer (use on every commit):
-  Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+  Co-Authored-By: Claude Sonnet 5.5 <the noreply address of the co-author line>
   Claude-Session: https://claude.ai/code/session_01QMGPoSdY1KM36kGtfJEywH
 
 ## 1. Goal

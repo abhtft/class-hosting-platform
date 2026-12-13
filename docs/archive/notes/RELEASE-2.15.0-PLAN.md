@@ -1,5 +1,7 @@
 # Release 2.15.0 plan: docs, notes cleanup, changelog, tag
 
+> **Archived 2026-12-13.** Done: 2.15.0 was released; the platform is on 2.20.0. What is true today: [CHANGELOG.md](../../../CHANGELOG.md). Kept as the record of what was decided and why; git keeps the history.
+
 Status: **approved by the owner 2026-12-05.** Executed on branch `feat/release-2.15.0` (worktree `worktrees/release-2.15.0/platform`). Not merged, tagged or pushed: those wait for the owner's yes.
 Date: 2026-12-05. Written from a snapshot; the working tree and branches were moving while it was made, so Phase 0 re-checks everything.
 

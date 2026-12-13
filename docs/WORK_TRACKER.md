@@ -1,6 +1,6 @@
 # Work tracker: what is in flight
 
-One screen of every plan and feature worked on in parallel since 9 December 2026, newest first. Updated after each batch of work. For **what is built and how well it is proven** by area, see [STATUS.md](STATUS.md); for unbuilt work, [FUTURE.md](FUTURE.md); for the exact laptop steps, [../HANDOFF.md](../HANDOFF.md).
+One screen of every plan and feature worked on in parallel since 9 December 2026, newest first. Updated after each batch of work. For **what is built and how well it is proven** by area, see [STATUS.md](STATUS.md); for unbuilt work, [FUTURE.md](FUTURE.md); for the exact laptop steps, [../HANDOFF.md](../HANDOFF.md); for the plans and their status, [future/README.md](future/README.md); for how this page is kept current every week, [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md).
 
 **Last checked:** 2026-12-13, updated through release `2.20.0` (applied and verified live on `student-hosting`).
 
@@ -9,8 +9,9 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
 | 13 Dec | Kit versioning: tags not branches, honest version numbers (V1 built); several kits per portal, teacher pins, version per project (V2 to V5 after the AWS move) | this PR (V1) | V1 built, no AWS change; V2 to V5 waiting (reminder 7 Jan) | Nothing for V1 (git pull); after the move, say go for V2 and V3 |
+| 13 Dec | Documents in four zones (reference, plans, learning, archive) and the weekly Thursday night upkeep (`docs/DOC_MAINTENANCE.md`) | this PR | Built (docs only, nothing to apply) | Merge; read the first Thursday report |
 | 13 Dec | Student media resource folder and catalog (local, then Drive via Studio) | 59 | Merged (plan) | Answer R1 to R10; say whether to build M1 and M2a |
-| 12 Dec | Build levels (Low, Medium, High, Critical) for the AI that builds an app: level questions, per-editor suggestions, gates, portal limits | 58 | Applied (2.20.0) | Run `docs/testing/BUILD_LEVELS_TESTING.md` checklist (HANDOFF 22); answer CL-D2, D3, D4, D6 to D9 or say defaults |
+| 12 Dec | Build levels (Low, Medium, High, Critical) for the AI that builds an app: level questions, per-editor suggestions, gates, portal limits | 58 | Applied (2.20.0) | Run `docs/learning/testing/BUILD_LEVELS_TESTING.md` checklist (HANDOFF 22); answer CL-D2, D3, D4, D6 to D9 or say defaults |
 | 12 Dec | "All features" master switch in the teacher drawer | 57 | Applied (2.20.0) | Run HANDOFF 20 checklist |
 | 12 Dec | Teacher portal exports (sites status, leads), plan and phase X1 | 55 | Applied (2.20.0) | Run HANDOFF 21 checklist |
 | 12 Dec | Docker export of a student app | 53 | Merged (plan) | Answer X1 to X10 |
@@ -23,10 +24,10 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 | 10 to 12 Dec | Playground (GitHub repo per project) | 21, 33, 48 | Applied (2.20.0), **parked** (off) | GitHub App setup only when needed (HANDOFF 7, 15) |
 | 10 Dec | Beta readiness, ranked list | 32 | Planned (merged) | Answer B1 to B5; console items (Lambda limit, leave Free plan, branch protection) |
 | 10 Dec | Google Play publishing (TWA) | 31 | Planned (merged) | Play paperwork (organisation account, D-U-N-S); decide P1 to P6 |
-| 10 Dec | App baseline (shell, profile, settings, legal) | 23 to 30 | Applied (2.20.0) | Run `docs/testing/APP_BASELINE_TESTING.md` |
+| 10 Dec | App baseline (shell, profile, settings, legal) | 23 to 30 | Applied (2.20.0) | Run `docs/learning/testing/APP_BASELINE_TESTING.md` |
 | 10 Dec | Lead analytics, phase L1 | 22 | Applied & Tested (2.20.0) | Test the Leads tab checklist (HANDOFF 14) |
-| 9 Dec | Teacher shows a master token again | 13, 17 | Applied (2.20.0) | Run `docs/testing/MASTER_TOKEN_TESTING.md` |
-| 9 to 10 Dec | Teacher-approved AWS extras (R1 to R4) | 9 (plan), 10, 11, 16 | Applied (2.20.0) | Run `docs/ADMIN_APPROVAL_LIVE_TEST.md` |
+| 9 Dec | Teacher shows a master token again | 13, 17 | Applied (2.20.0) | Run `docs/learning/testing/MASTER_TOKEN_TESTING.md` |
+| 9 to 10 Dec | Teacher-approved AWS extras (R1 to R4) | 9 (plan), 10, 11, 16 | Applied (2.20.0) | Run `docs/learning/testing/ADMIN_APPROVAL_LIVE_TEST.md` |
 
 ## Waiting on Ani
 

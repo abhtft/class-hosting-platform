@@ -521,6 +521,11 @@ await step('identifiers: no account id, domain or distribution id of the maintai
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('documents: every relative link in a tracked Markdown file resolves, every plan has its status header, every archived file its banner', () => {
+  const r = spawnSync(python, [join(here, 'test_doc_links.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('diagrams: every Mermaid diagram in the docs has a current static PNG', () => {
   const r = spawnSync('node', [join(here, 'test_diagrams.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

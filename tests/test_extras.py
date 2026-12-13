@@ -1,4 +1,4 @@
-"""Tests for phase R3 of docs/future/ADMIN_APPROVAL_PLAN.md: granted AWS extras after approval (lambda/extras.py).
+"""Tests for phase R3 of docs/archive/plans/ADMIN_APPROVAL_PLAN.md: granted AWS extras after approval (lambda/extras.py).
 
 Spend from CloudWatch, the app and class caps (warn at 80%, pause at 100%, lift in the new month), pause at expiry and removal
 later, the teacher's pause / resume / revoke / cap / move back to a user app, and the history. Fake CloudFormation, CloudWatch and

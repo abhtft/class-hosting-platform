@@ -1,4 +1,4 @@
-"""Tests for phase R2 of docs/future/ADMIN_APPROVAL_PLAN.md: teacher-approved AWS resources in an app's own stack.
+"""Tests for phase R2 of docs/archive/plans/ADMIN_APPROVAL_PLAN.md: teacher-approved AWS resources in an app's own stack.
 
 lambda/capabilities.py (the template of an app stack), lambda/provisioner.py (change sets bound to a plan id) and their use in
 lambda/resource_requests.py, against a fake CloudFormation and a fake Lambda. Nothing reaches AWS. Run: python tests/test_provisioning.py

@@ -1,4 +1,4 @@
-// The teacher's student view on the portal pages (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): what can be checked without a browser.
+// The teacher's student view on the portal pages (docs/archive/notes/TEACHER-STUDENT-VIEW-PLAN.md): what can be checked without a browser.
 // The session must never be put in a URL, must only travel to this origin, and the preview page must hide the sign-in and Google parts.
 // The live behaviour (popup, handoff, upload) is checked by hand on the test bed, see docs/RUNBOOK.md.
 import assert from 'node:assert/strict';

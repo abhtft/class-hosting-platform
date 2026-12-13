@@ -1,8 +1,10 @@
 # Student kit, phase 2: a stronger backbone for every student website, and one merged priority list
 
+**Status:** Building · K1 to K6 built (live in 2.20.0, record [../KIT_PHASE2.md](../KIT_PHASE2.md)); K7 to K13 not started. (The older status line below predates the build.) *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+
 > **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked to revisit the student website technology before the beta and Google Play work: research which open-source tools could strengthen the backbone of student sites (UI, data, backend, testing, performance, languages, AI-editor friendliness), suggest what to adopt, and merge every earlier plan into one list from Critical to Low. The owner's idea is "kit phase 2 first, Play and infra about a week later", with Critical meaning *student facing*. Sections 3 and 9 give an honest opinion on both.
 >
-> Builds on: [APP_BASELINE_PLAN.md](APP_BASELINE_PLAN.md) (phase 1 of the kit backbone, built), [UPDATE_STRATEGY_PLAN.md](UPDATE_STRATEGY_PLAN.md), [BETA_READINESS_PLAN.md](BETA_READINESS_PLAN.md), [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md), [PLAYGROUND_PLAN.md](PLAYGROUND_PLAN.md), [PLAYGROUND_AWS_MODE_PLAN.md](PLAYGROUND_AWS_MODE_PLAN.md), [LEAD_ANALYTICS_PLAN.md](LEAD_ANALYTICS_PLAN.md), [ADMIN_APPROVAL_PLAN.md](ADMIN_APPROVAL_PLAN.md), [MASTER_TOKEN_PLAN.md](MASTER_TOKEN_PLAN.md), [CONFIGURATION_PLAN.md](CONFIGURATION_PLAN.md), [MIGRATION_PLAN.md](MIGRATION_PLAN.md), [RAG_ROADMAP.md](RAG_ROADMAP.md) and [../FUTURE.md](../FUTURE.md).
+> Builds on: [APP_BASELINE_PLAN.md](APP_BASELINE_PLAN.md) (phase 1 of the kit backbone, built), [UPDATE_STRATEGY_PLAN.md](UPDATE_STRATEGY_PLAN.md), [BETA_READINESS_PLAN.md](BETA_READINESS_PLAN.md), [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md), [PLAYGROUND_PLAN.md](../archive/plans/PLAYGROUND_PLAN.md), [PLAYGROUND_AWS_MODE_PLAN.md](PLAYGROUND_AWS_MODE_PLAN.md), [LEAD_ANALYTICS_PLAN.md](LEAD_ANALYTICS_PLAN.md), [ADMIN_APPROVAL_PLAN.md](../archive/plans/ADMIN_APPROVAL_PLAN.md), [MASTER_TOKEN_PLAN.md](../archive/plans/MASTER_TOKEN_PLAN.md), [CONFIGURATION_PLAN.md](CONFIGURATION_PLAN.md), [MIGRATION_PLAN.md](MIGRATION_PLAN.md), [RAG_ROADMAP.md](RAG_ROADMAP.md) and [../FUTURE.md](../FUTURE.md).
 
 ## 1. The short answer
 

@@ -1,4 +1,4 @@
-"""People on a project (docs/STUDENT_IDENTITY_PLAN.md, project home phase 2): the teacher puts e-mail addresses on a project's card, each person pairs
+"""People on a project (docs/archive/plans/STUDENT_IDENTITY_PLAN.md, project home phase 2): the teacher puts e-mail addresses on a project's card, each person pairs
 their own computers, and taking one person off stops only that person. Uses the same in-memory stand-ins as test_access.py."""
 import contextlib
 import hashlib
