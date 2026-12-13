@@ -8,7 +8,8 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
-| 12 Dec | "All features" master switch in the teacher drawer | 57 | Built, PR open | Merge; code-only apply (HANDOFF 20), then its checklist |
+| 13 Dec | Student media resource folder and catalog (local, then Drive via Studio) | 59 | Planned, PR open | Answer R1 to R10; merge; say whether to build M1 and M2a |
+| 12 Dec | "All features" master switch in the teacher drawer | 57 | Merged | Code-only apply (HANDOFF 20), then its checklist |
 | 12 Dec | Teacher portal exports (sites status, leads), plan and phase X1 | 55 | Built, PR open, CI green, **conflicts with main** | Answer the plan's questions; merge once the conflict is fixed |
 | 12 Dec | Docker export of a student app | 53 | Planned, PR open, CI green | Answer X1 to X10; merge |
 | 12 Dec | Structured feedback form (type, area, screenshot) | 52, 54 | Merged | Laptop apply (HANDOFF 17), then its checklist |
