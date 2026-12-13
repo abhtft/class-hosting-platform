@@ -51,6 +51,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [TEACHER_SETUP.md](TEACHER_SETUP.md) | teachers | The complete guide: install, first class, features, alerts, updates, backups, destroy, troubleshooting |
 | [../student/README.md](../student/README.md) | students | The student guide |
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
+| [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of parallel plans and features since 9 Dec 2026, their PRs, state (planned, built, merged, applied, tested) and the owner's next step |
 | [FUTURE.md](FUTURE.md) | maintainers, the author | **What is not built yet**, grouped by theme, with the test for "done" |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
 | [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas |
@@ -88,6 +89,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, the notice and consent, the Leads tab, the student's view, spam limits |
 | [EXPORTS.md](EXPORTS.md) | Teacher exports: the Exports tab, sites status (what "working" means), short leads, leads per site, safety and limits |
 | [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site, set by the teacher; nothing else changes (how it works, limits, risks) |
+| [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch at the top of a project's Features in the teacher drawer: on, off or mixed; what it covers and what it leaves alone |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
 | [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md) | Step-by-step test of the Playground on real GitHub and AWS: setup, the teacher switch, the student flow, the teacher buttons, and what to check when something fails |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
@@ -112,6 +114,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md) | Plan: student kit phase 2 (tools research, tokens and components, shared schemas, backend helpers, tests, AI rules as skills) and one merged Critical, Medium, Low list of all plans |
 | [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md) | Plan: how installed apps (PWA and Play) get new versions, what to build now and what with Play |
 | [future/PLAYGROUND_AWS_MODE_PLAN.md](future/PLAYGROUND_AWS_MODE_PLAN.md) | Plan: a second Playground mode that saves the project in AWS (project sync) instead of GitHub; phases, cost, risks |
+| [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md) | Plan: export a student project as a standard Docker package (Dockerfile, compose, report) to run or host anywhere; what converts, security, phases |
 | [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
 | [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
 | [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) | Design: standard features for every student app (shell, 404, legal and SEO, profile, settings, my data, headers, visit counts), must-have vs optional, in phases. Built in phases: see [APP_BASELINE.md](APP_BASELINE.md) |

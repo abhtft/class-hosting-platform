@@ -243,7 +243,19 @@ Design: [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md). Research of curr
 
 - **Done when:** phase 2A (K1 to K7) is released as a kit version, a fresh and an upgraded older app pass `check` and `npm test`, and the AI-editor evals score at least as well as before.
 
-## 25. Teacher portal exports
+## 24. Take your app with you: Docker export
+
+Design: [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md). A student whose prototype is ready gets a zip with their code, a fixed Dockerfile and compose file, and a report of what converted, so the app runs with `docker compose up` or on any host that builds from a Dockerfile. Checked 2026-12-12: no Docker export exists yet; the dev server and the helpers' offline modes are the base. A fixed template converts (not an AI); the helpers get a `standalone` mode (sign-in never falls back to the pretend visitor); no teacher secret or token ever enters the export. **Plan only**; decisions X1 to X10 open, recommended answers in the plan.
+
+- **Done when:** phase E1 (`npm run export`) is released in a kit version, CI builds and runs a real export of the kit template and the Node variant, and one real student project runs on Ani's laptop and on one outside host.
+
+## 25. The student's own media: a resource folder and catalog
+
+Design: [future/MEDIA_RESOURCE_PLAN.md](future/MEDIA_RESOURCE_PLAN.md). Every student app gets a `resources/` folder for its own photos, videos and documents, with one `resources/catalog.json` (what each file is, where to use it, alt text, rights, people and consent) that the AI editor reads before building a page. M1 is kit only: `npm run media`, a build step that publishes approved files with photo metadata stripped, `<Media id>`, check rules. M2 fills the folder from Google Drive: by hand from a downloaded zip and CSV (M2a, kit only), then linked (M2b), reusing Studio's Drive code on the platform (ownership code, folder boundary, catalog reader). Checked 2026-12-13: no media folder or catalog exists in the kit. **Plan only**; decisions R1 to R10 open, recommended answers in the plan. Only M2b changes AWS (one `lambda:InvokeFunction` on the Chatwoot worker for the deploy function, no new resource).
+
+- **Done when:** M1 is released in a kit version with tests, one real student project shows catalog photos with real alt text on the live site, and (M2b) a linked Drive folder pulls only new and changed photos.
+
+## 26. Teacher portal exports
 
 Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. Phase X1 is **built** ([EXPORTS.md](EXPORTS.md)); X2 and X3 are not; decisions D1 to D7 were taken as the recommended defaults.
 

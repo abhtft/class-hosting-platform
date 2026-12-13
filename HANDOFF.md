@@ -8,6 +8,7 @@ For a new session or a new maintainer. Read this first, then [docs/STATUS.md](do
 - **Release:** see `VERSION` and the Releases page. Each release has `class-platform-teacher-<version>.tgz`, the alias `class-platform-teacher.tgz`, `sha256sums.txt` and Sigstore signatures (how to verify: `SECURITY.md`). One number covers the platform, the student kit and the editor package.
 - **Layout:** `template.yaml` and `lambda/` (the platform), `web/` (portal pages), `starter/` and `student/` (the student kit and helpers), `setup.mjs` and `installer/` (teacher tooling), `teacher-mcp/` (teacher editor tools), `worker/` (compute worker runner), `custom-domain/`, `tests/`, `docs/`.
 - **Decisions that shape the code:** the student token lives only in the project's `.env.local` (no computer-wide file); the teacher's portal is the only authority on versions (the kit syncs itself to the teacher's version, replaced files go to `.kit-backup/`); every feature is installed once and **off per student** until the teacher switches it on, enforced on the server.
+- **Work tracker (2026-12-12, docs only, nothing to apply):** [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md) is one table of every plan and feature in flight (date, PRs, state, the owner's next step) plus a "waiting on the owner" list. Update its row after each batch of work (also the copy in the project files, `plans/WORK_TRACKER.md`).
 - **Learning guide (2026-12-12, docs only, no AWS change, nothing to apply):** [docs/learning/LEARNING.md](docs/learning/LEARNING.md) retells how the product was planned and decided (timeline, plan A to B switches, building blocks, decision log, 100 questions). Keep it in step when a plan changes direction: add the switch to its section 4 and the decision to section 7.
 
 ## 2. How to work
@@ -304,7 +305,31 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 - [ ] **Remove public name…**: the public address stops (404), the real address still works.
 - [ ] Try a name that is taken or reserved (`api`, another project's name): the teacher page shows the reason and nothing changes.
 
-## 19. Built: teacher portal exports, phase X1 (code only, unreleased, 2026-12-12)
+## 19. Plan only: Docker export of a student app (2026-12-12)
+
+New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.
+
+## 20. Built: "All features" master switch in the teacher drawer (code only, unreleased, 2026-12-12)
+
+**What it is.** One switch at the top of **Features** in a project's drawer. Off or mixed: switches the rest of the project's feature switches on. All on: switches them all off. Shows on, off or mixed (amber) and "n of m on". A dialog lists what will change first. Guide: `docs/MASTER_SWITCH.md`. It covers only the ordinary teacher switches the drawer shows (Custom domain, Backend, Background jobs, Class AI, Class storage, Class knowledge, Traces, Playground, Lead card), never teacher-approved AWS extras or Logo ideas.
+
+**What changed (no new AWS resource, permission, parameter, route or template change).** `web/master_switch.js` (new; calls the existing per-feature routes one by one), `web/teacher.js` (one line in the drawer), `web/shared.css` (mixed look). Tests: `tests/test_master_switch_page.mjs`, step in `tests/run.mjs`. Not a kit change, so no kit version bump.
+
+**Laptop steps (join them to sections 14, 17 and 18 if not applied yet; one apply covers all).**
+1. `git checkout main && git pull`.
+2. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if you use it). Expect **portal pages republished only** for this change (`master_switch.js`, `teacher.js`, `shared.css`). Stop if it adds, removes or changes any resource or permission because of this.
+3. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the teacher page (Ctrl+F5).
+- [ ] Open a test project with some features off: **All features** is amber (mixed) and says "n of m on".
+- [ ] Click it: the dialog lists only the features that are off. **Switch all on**: the toast lists them, every feature switch is green, the master is green.
+- [ ] Switch one feature off by hand: the master goes back to amber.
+- [ ] With all on, click it: **Switch all off** lists them all; afterwards all are grey and the student's data is still there when switched on again.
+- [ ] A revoked project: the master switch is greyed out.
+- [ ] If a feature fails (for example Playground before the GitHub App is stored), the toast names it with the reason and the others still switch.
+
+## 21. Built: teacher portal exports, phase X1 (code only, unreleased, 2026-12-12)
 
 Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-platform/pull/55) (plan `docs/future/EXPORTS_PLAN.md`, guide `docs/EXPORTS.md`), so decisions D1 to D7 use the recommended defaults. New **Exports** tab with three CSV files: **sites status** (Working / Working, attention / Not working / Not published / Offline (expected) with the reason, from the record, the bucket and one live request per site), **short leads** (9 columns) and **leads per site**; plus **Short CSV** and **Per-site CSV** buttons in the Leads tab. Code: `lambda/exports.py`, `web/exports.js`, route `GET /api/admin/exports[/{name}]`, four settings (group "Teacher exports"). Tests: `tests/test_exports.py`, `tests/test_exports_page.mjs`. X2 (usage, feedback, requests, people, workbook, nightly check) and X3 are not built.
 
