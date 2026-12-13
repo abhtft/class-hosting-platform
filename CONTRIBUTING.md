@@ -45,3 +45,11 @@ Everything runs against in-memory fakes (and a fake AWS CLI for the installer). 
 ## How releases are made (maintainers)
 
 Bump `VERSION` and `CHANGELOG.md`, merge, then push a tag `v<version>`. The Release workflow tests, builds the teacher package and publishes the GitHub Release.
+
+**Kit version rules (kit versioning V1).**
+
+- **One version = one content, frozen at its tag.** Once `vX.Y.Z` is tagged, the hash recorded for `X.Y.Z` in `tests/kit-versions.json` never changes again (`tests/test_kit.mjs` checks every tag; CI fetches the tags).
+- **Between releases the version is a pre-release**, for example `2.21.0-dev`, in all four version files (`VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json`, `starter/template/platform.json`). A kit PR re-records the `-dev` hash; that is expected. A `-dev` version compares as older than its release and newer than the release before.
+- **Releasing:** change `X.Y.Z-dev` to `X.Y.Z` in the four files, record its hash, add the `## X.Y.Z` changelog section, merge, tag. The Release workflow refuses a `-dev` version. Right after the release, the next kit change starts `X.Y.(Z+1)-dev` or `X.(Y+1).0-dev`.
+- **Meaning of the numbers:** patch = fixes and rule wording; minor = new features that do not break student code; major = can break student code (a renamed helper, a removed route, a framework major in the shell).
+- **Publishing:** `node admin.mjs portal-publish` writes the commit, a dirty flag, the tag and `release: true|false` into `kit-version.json`, and says plainly when it publishes a development kit (every student syncs to whatever is published).

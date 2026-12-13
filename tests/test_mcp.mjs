@@ -133,7 +133,7 @@ try {
   assert.equal(status.isError, false, status.content[0].text);
   assert.match(status.content[0].text, /Signed in as .*alice/i);
   assert.match(status.content[0].text, /Project files: NOT saved on the platform yet\. Ask the student/, 'status tells the AI to ask the student once about saving the project');
-  assert.match(status.content[0].text, /Kit \d+\.\d+\.\d+: up to date\./, 'status also says whether the kit is current');
+  assert.match(status.content[0].text, /Kit \d+\.\d+\.\d+(-[\w.]+)?: up to date\./, 'status also says whether the kit is current');
   say('status reads the saved token and reports who is signed in and for how long');
 
   // deploy needs a yes from the student

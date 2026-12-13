@@ -2,6 +2,15 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## Unreleased (2.21.0-dev)
+
+**Kit versioning V1: one version number names one kit (no AWS change).** Plan: kit versioning plan (V1 of V1 to V5).
+
+- Work between releases now carries a pre-release version (`2.21.0-dev`); a released version's kit hash is frozen at its tag (a test checks every tag) and the Release workflow refuses a `-dev` version.
+- The kit's update notice understands pre-releases (`2.21.0-dev` is older than `2.21.0`, newer than `2.20.0`).
+- `kit-version.json` on the portal now says which commit the kit was built from and whether it is a clean tagged release; `portal-publish` warns when it publishes a development kit.
+- **What you must do:** nothing. Students' kits show `2.21.0-dev` after the next publish.
+
 ## 2.20.0
 
 Release 2.20.0: cumulative release covering everything since 2.17.0 (teacher-approved AWS extras R1–R4, recoverable master tokens, phone layout and installable portals, app logos, Playground, lead analytics L1, app baseline A–G, new-version bar U1–U2, student kit phase 2 K1–K6, public project names, structured feedback form, "All features" master switch, teacher portal exports phase X1, build levels L1–L3, and expanded `verify` feature checks).

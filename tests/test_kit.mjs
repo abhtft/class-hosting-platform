@@ -330,6 +330,26 @@ say('building twice gives the same manifest; every text file uses LF');
   say(`kit ${manifest.kitVersion}: its contents match the version recorded in tests/kit-versions.json`);
 }
 
+// kit versioning V1: a released version names ONE content forever. Once the tag vX.Y.Z exists, tests/kit-versions.json may not change the hash
+// recorded for X.Y.Z (in kit phase 2 the 2.20.0 hash was re-recorded eight times before the tag, so "kit 2.20.0" meant several kits). Work between
+// releases goes under the next version with a pre-release suffix (2.21.0-dev). Needs the git tags (CI fetches them); skipped without them.
+{
+  const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  const tags = git('tag', '--list', 'v*').stdout?.split('\n').map((t) => t.trim()).filter((t) => /^v\d+\.\d+\.\d+$/.test(t)) ?? [];
+  const recorded = JSON.parse(read(join(here, 'kit-versions.json')));
+  let checked = 0;
+  for (const tag of tags) {
+    const version = tag.slice(1);
+    const then = git('show', `${tag}:tests/kit-versions.json`);
+    if (then.status !== 0) continue; // tags older than the record
+    const atTag = JSON.parse(then.stdout)[version];
+    if (!atTag) continue; // that release did not record itself (before the rule)
+    assert.equal(recorded[version], atTag, `kit ${version} is released (tag ${tag}): its hash in tests/kit-versions.json must stay ${atTag}. Record new kit work under the next version with a -dev suffix (for example 2.21.0-dev), in VERSION and the other version files`);
+    checked++;
+  }
+  say(tags.length ? `released kit versions are frozen: ${checked} tagged version(s) keep the hash recorded at their tag` : 'released kit versions are frozen: no git tags here (CI fetches them), skipped');
+}
+
 // one version for the platform, the student kit and the editor package: VERSION is the source, and a release that bumps only some of them fails here
 {
   const platformVersion = read(join(repo, 'VERSION')).trim();
