@@ -79,7 +79,7 @@ The repository is the master for every file that exists in both places. Copy rep
 | `docs/learning/testing/*.md` (feature checklists) | `testing/` (same names) |
 | `docs/future/<plan>.md` and `docs/archive/plans/<plan>.md` | `plans/<plan>.md` (only plans that already have a copy there) |
 | `docs/BUILD_LEVELS.md`, `docs/LEADS.md`, `docs/EXPORTS.md`, `docs/PLAYGROUND.md` | `plans/BUILD_LEVELS.md`, `plans/LEADS_GUIDE.md`, `plans/EXPORTS_GUIDE.md`, `plans/PLAYGROUND_GUIDE.md` |
-| `docs/KIT_PHASE2.md`, `docs/MASTER_SWITCH.md` | `kit-phase2/KIT_PHASE2.md`, `master-switch/MASTER_SWITCH.md` |
+| `docs/KIT_PHASE2.md`, `docs/MASTER_SWITCH.md`, `docs/DOC_MAINTENANCE.md` | `kit-phase2/KIT_PHASE2.md`, `master-switch/MASTER_SWITCH.md`, `plans/DOC_MAINTENANCE.md` |
 
 Only in the project files (never copy into the public repository): `learning/SECURITY_LEARNING.md` and its diagrams (open security gaps), unbuilt plans (`plans/KIT_VERSIONING_PLAN.md` and later ones), `plans/PLATFORM_REVIEW_AND_BUSINESS_VERDICT.md`, screenshots. Update the project files `README.md` index when a file is added. Do not move or rename existing project files: earlier threads link to them.
 
