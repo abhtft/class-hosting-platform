@@ -12,6 +12,7 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/online     bring a taken-offline site back, expiry unchanged (409 if the token expired or is revoked: extend it instead)
   GET  /api/admin/playground             the Playground: is the GitHub App set up, which projects have a repo (playground.py)
   POST /api/admin/tokens/{id}/playground {enabled}, .../playground/archive|unarchive|release|delete {confirm}   a project's Playground repo
+  GET  /api/admin/exports[/{name}?offset&limit&live&slug&status&q]   the export list; one page of sites-status, leads-short or leads-sites as CSV text (exports.py)
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
@@ -692,6 +693,14 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
+        if path == "/api/admin/exports" or path.startswith("/api/admin/exports/"):  # spreadsheet files of the portal's data (exports.py)
+            import exports
+            routed = exports.admin_route(method, path, event.get("queryStringParameters") or {}, now, site_url)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            result = reply(routed[0], **routed[1])
+            result["headers"]["cache-control"] = "no-store"  # a page may hold names and phone numbers
+            return result
         if path == "/api/admin/leads" or path.startswith("/api/admin/leads/"):  # lead analytics: every site's leads (leads.py)
             import leads
             routed = leads.admin_route(method, path, body, event.get("queryStringParameters") or {}, now)

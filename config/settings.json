@@ -127,6 +127,7 @@
       "title": "Playground (a ready GitHub repo for a project)",
       "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the teacher stores a GitHub App and switches it on per project."
     },
+    {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
     {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."}
   ],
   "settings": [
@@ -5083,6 +5084,10 @@
       "env": "GITHUB_PARAM",
       "template": "Parameter:GitHubParameterName"
     },
+    {"key": "exports.pageRows", "group": "exports", "title": "Most rows in one export page", "help": "One call returns at most this many rows (the browser joins the pages), so an answer stays far below the 6 MB limit of a function answer.", "unit": "rows", "default": 2000, "min": 100, "max": 5000, "scope": "runtime", "risk": "low", "code": ["exports.PAGE_ROWS"]},
+    {"key": "exports.maxRows", "group": "exports", "title": "Most rows in one export file", "help": "A leads file stops at this many rows (newest first); filter by site, status or search to reach older ones.", "unit": "rows", "default": 20000, "min": 1000, "max": 100000, "scope": "runtime", "risk": "low", "code": ["exports.MAX_ROWS"]},
+    {"key": "exports.checkBatch", "group": "exports", "title": "Projects checked live in one call", "help": "The sites status export asks this many sites for their page in one call (ten at a time, 5 seconds each at most), so a call stays inside the 29 second limit of the portal function.", "unit": "projects", "default": 20, "min": 5, "max": 40, "scope": "runtime", "risk": "low", "code": ["exports.CHECK_BATCH"]},
+    {"key": "exports.perHour", "group": "exports", "title": "Most exports an hour", "help": "The teacher can start at most this many export files an hour (a file of several pages counts once). Bounds a runaway script or a stolen session.", "unit": "exports", "default": 30, "min": 5, "max": 500, "scope": "runtime", "risk": "low", "code": ["exports.PER_HOUR"]},
     {"key": "leads.retentionDays", "group": "leads", "title": "How long a lead is kept", "help": "Days a lead (name, phone, e-mail and where it came from) is kept before it expires by itself. The card tells the visitor this number.", "unit": "days", "default": 180, "min": 30, "max": 730, "scope": "runtime", "risk": "careful", "code": ["leads.RETENTION_DAYS"]},
     {"key": "leads.maxPerSiteDay", "group": "leads", "title": "Most new leads per site per day", "help": "A site takes at most this many enquiries in one day (UTC); more are refused with a polite message. Bounds the damage of a spam run.", "unit": "leads", "default": 200, "min": 10, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.MAX_PER_SITE_DAY"]},
     {"key": "leads.perIpPerHour", "group": "leads", "title": "Most forms from one connection per hour", "help": "A visitor connection (IP address) may send at most this many forms in one clock hour, across all sites.", "unit": "forms", "default": 5, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["leads.PER_IP_HOUR"]},
@@ -5092,6 +5097,10 @@
     {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]}
   ],
   "fixed": [
+    {"code": "exports.CHECK_TIMEOUT", "reason": "Seconds one live site check waits (5): ten checks at once must finish inside the 29 second limit of the portal function."},
+    {"code": "exports.SLOW_MS", "reason": "Milliseconds after which the sites status export calls a site slow (3000): a label, not a limit."},
+    {"code": "exports.HISTORY_KEEP", "reason": "How many past exports the Exports tab remembers (100): a short history, no personal data."},
+    {"code": "exports.DAY", "reason": "Seconds in a day (86400)."},
     {
       "code": "resource_requests.MAX_SERVICE",
       "reason": "The longest service name in a proposal (80 characters): a name, not a description."

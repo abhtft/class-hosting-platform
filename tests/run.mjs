@@ -36,6 +36,11 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
+  const r = spawnSync(python, [join(here, 'test_exports.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sheets: keyless Google access (fake Google, AWS and clock)', () => {
   const r = spawnSync(python, [join(here, 'test_google_sheets_auth.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -241,6 +246,8 @@ await step('web: folder checks and zip builder (zip validated by the Lambda code
   assert.equal(r.status, 0, r.stderr || r.stdout);
   const usage = spawnSync('node', [join(here, 'test_usage.mjs')], { encoding: 'utf8' });
   assert.equal(usage.status, 0, usage.stderr || usage.stdout);
+  const exportsPage = spawnSync('node', [join(here, 'test_exports_page.mjs')], { encoding: 'utf8' });
+  assert.equal(exportsPage.status, 0, exportsPage.stderr || exportsPage.stdout);
 });
 
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {
