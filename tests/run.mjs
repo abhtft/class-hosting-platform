@@ -112,6 +112,11 @@ await step('public name for a project: claimed like a site name, the site copied
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('master switch: one "All features" switch in the teacher drawer (on, off, mixed), switches the rest on in order (jobs after the backend), all off in reverse, skips jobs when the backend fails, locked when revoked', () => {
+  const page = spawnSync('node', [join(here, 'test_master_switch_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
