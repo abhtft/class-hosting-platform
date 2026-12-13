@@ -12,6 +12,9 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/online     bring a taken-offline site back, expiry unchanged (409 if the token expired or is revoked: extend it instead)
   GET  /api/admin/playground             the Playground: is the GitHub App set up, which projects have a repo (playground.py)
   POST /api/admin/tokens/{id}/playground {enabled}, .../playground/archive|unarchive|release|delete {confirm}   a project's Playground repo
+  POST /api/admin/tokens/{id}/build-levels {floor?, ceiling?}   the lowest and highest build level this student may choose; empty inherits the class (build_levels.py)
+  GET|POST /api/admin/build-levels  {floor?, ceiling?}   the class-wide lowest and highest build level
+  POST /api/student/build-level      {level, editor, minutes, ...}   the kit records the level of the last deploy (best effort)
   GET  /api/admin/exports[/{name}?offset&limit&live&slug&status&q]   the export list; one page of sites-status, leads-short or leads-sites as CSV text (exports.py)
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   GET  /api/admin/requests               pending regeneration requests
@@ -393,6 +396,7 @@ def view(item, now, site_url):
         "settings": student_settings_view(item, now),
         "playground": playground_view(item),
         "leads": leads_view(item),
+        "build_levels": build_levels_view(item),
         **master_token_view(item),
     }
 
@@ -410,6 +414,11 @@ def playground_view(item):
 def leads_view(item):
     import leads
     return leads.view(item)
+
+
+def build_levels_view(item):
+    import build_levels
+    return build_levels.view(item)
 
 
 def backend_view(item, now):
@@ -595,6 +604,9 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("GET", "/api/student/leads"):  # the student's own site's leads: numbers, sources, masked contacts (leads.py)
         import leads
         return reply(200, **leads.student_view(student_token(event, now), now))
+    if (method, path) == ("POST", "/api/student/build-level"):  # the kit tells the portal which build level the last deploy was made at
+        import build_levels
+        return reply(200, **build_levels.record(student_token(event, now), body, now))
     if (method, path) == ("GET", "/api/student/me"):
         return reply(200, token=view(student_token(event, now), now, site_url))
     if path == "/api/student/backend" or path.startswith("/api/student/backend/"):
@@ -709,6 +721,14 @@ def dispatch(method, path, body, event, now, site_url):
             result = reply(routed[0], **routed[1])
             result["headers"]["cache-control"] = "no-store"  # names and phone numbers
             return result
+        if path == "/api/admin/build-levels":  # the class-wide lowest and highest build level (build_levels.py)
+            import build_levels
+            routed = build_levels.admin_route(method, path, body, now)
+            return reply(routed[0], **routed[1]) if routed else reply(404, error="Unknown route.")
+        levels_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/build-levels", path)
+        if method == "POST" and levels_set:  # this student's own lowest and highest build level
+            import build_levels
+            return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
             import alias

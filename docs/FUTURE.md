@@ -260,3 +260,9 @@ Design: [future/MEDIA_RESOURCE_PLAN.md](future/MEDIA_RESOURCE_PLAN.md). Every st
 Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. Phase X1 is **built** ([EXPORTS.md](EXPORTS.md)); X2 and X3 are not; decisions D1 to D7 were taken as the recommended defaults.
 
 - **Done when:** the sites status file marks a live site Working, a deleted `index.html` Not working, a new token Not published and a revoked one Offline, and every file opens cleanly in Excel and Google Sheets.
+
+## 27. Build levels: how much care the AI gives an app
+
+Design: [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md); what is built: [BUILD_LEVELS.md](BUILD_LEVELS.md). Phases L1 (kit rules, level table, per-editor suggestions), L2 (`npm run level`, the `build_level` tool, the gates, the live-eval cap) and L3 (the teacher's floor and ceiling per class and project in the portal, the deploy report) are built. **Not built:** gate summary in the deploy report, a Sites column, L4 (the teacher approves the first public deploy of a Critical app, gates switch from warn to block), one eval scenario per level in `starter/eval`.
+
+- **Done when:** a student on each supported editor completes one build per level near its time target, the gates have run in warn mode for a term, and L4 is released.

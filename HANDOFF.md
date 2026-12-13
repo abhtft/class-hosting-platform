@@ -350,3 +350,24 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] The Exports tab shows "Last downloaded" under each file after the first download.
 - [ ] Portal function logs: `"portal": "export"` lines with `name`, `rows`, `total`, no names or phones, no `AccessDenied`.
 - [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 22. Built: build levels, phases L1, L2 and L3 (kit 2.20.0 and portal code, no new AWS resource, unreleased, 2026-12-12)
+
+**What it is.** Every project can have a build level (Low, Medium, High, Critical) that decides how many questions the AI asks, how much it reads, whether it plans, which tests and reviews it does and how long it takes (about 10, 30, 90, 180 minutes). The **student chooses** at the start of a new app from a table that also says which model, setting and mode to pick in **their own editor** (Antigravity, Cursor, Claude Code, Copilot, Gemini CLI, others); the kit sets no editor setting and forces no model. Guide: `docs/BUILD_LEVELS.md`; plan: `docs/future/CRITICALITY_LEVELS_PLAN.md`; testing: `docs/testing/BUILD_LEVELS_TESTING.md`.
+
+**What changed in the kit.** New kit files `LEVELS.md`, `tools/build-levels.json`, `tools/level.mjs` (`npm run level`); `AGENTS.md`, `INTERVIEW.md` and `PROMPTS.md` send the AI to the level questions first; `tools/check.mjs` reads `build-state.json` and shows what the level still asks for (warnings only: `gates.mode` is `warn`); `tools/eval.mjs` refuses a live-site run below High and caps it at 5 (High) and 20 (Critical) cases; the `build_level` editor tool (`starter/mcp/server.mjs`); `portal-deploy.mjs status` prints one build level line; project sync skips `.build-limits.json`. `platform.json` gets `buildLevels: true` (new apps) and `LEVELS.md` joins `managed`. An older app sees nothing new until it chooses a level. Kit 2.20.0 is still unreleased, so its hash in `tests/kit-versions.json` was re-recorded.
+
+**What changed in the portal (L3, code only).** New `lambda/build_levels.py` and three routes in `lambda/portal.py`: `POST /api/admin/tokens/{id}/build-levels`, `GET|POST /api/admin/build-levels`, `POST /api/student/build-level`; the token view gains `build_levels`; the teacher drawer gets a **Build level** section (`web/build_levels.js`). Data lives in the existing tokens table (`buildlevels#class`, `build_floor`, `build_ceiling`, `build_report` on a token). **No new AWS resource, parameter, permission or template change.** `portal-deploy.mjs` writes `.build-limits.json` after every sign-in and reports the level after a deploy (best effort).
+
+**Laptop steps.** `git pull`, then the same `plan`, review and `apply` as section 14 (it republishes the kit and the portal functions and pages). The plan should show **only** the changed portal/publish function code, the republished portal pages and the kit; if it shows a new resource, a changed role or a changed table, stop and tell the thread. No other command. Then build a test kit (`node starter/build-kit.mjs <dir>`) or download it from the portal and follow `docs/testing/BUILD_LEVELS_TESTING.md`.
+
+**Post-apply checklist.**
+- [ ] `npm run level` in a downloaded kit prints "No level chosen yet" and the table; `npm run level -- table --editor cursor` shows a model, setting and mode per level.
+- [ ] In each editor you use, "Start a new app..." makes the AI show the table, ask the editor and level, advise, and set the level before the interview (testing guide section 2).
+- [ ] One build per level lands near 10, 30, 90 and 180 minutes; note the real minutes (testing guide section 3).
+- [ ] `npm run check` in a High or Critical project lists what is missing and still passes (warn mode).
+- [ ] Model names in `tools/build-levels.json` match what each editor offers today; report any that do not.
+- [ ] The teacher drawer of a project shows a **Build level** section; class and project limits save, and `npm run level -- set` in a student's kit refuses a level outside them (testing guide section 7).
+- [ ] After a deploy the drawer's "Last deploy" shows the level, editor and minutes.
+
+**Not built.** The gate summary in the deploy report and a Sites-table column (small L3 follow-ups), L4 (teacher approves the first public deploy of a Critical app; gates warn to block), one eval scenario per level. Open decisions in the plan: CL-D2 (default level), CL-D3 (warn then block), CL-D4, CL-D6 to CL-D9; all on their recommended defaults.

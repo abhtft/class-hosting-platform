@@ -117,6 +117,13 @@ await step('public name for a project: claimed like a site name, the site copied
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
+await step('build levels, teacher side: class and per-project lowest and highest level (own wins, inherit when empty, range always valid, students refused), the kit\'s deploy report kept and cleaned, shown in the teacher list; the drawer section', () => {
+  const r = spawnSync(python, [join(here, 'test_build_levels_portal.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  const page = spawnSync('node', [join(here, 'test_build_levels_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
 await step('master switch: one "All features" switch in the teacher drawer (on, off, mixed), switches the rest on in order (jobs after the backend), all off in reverse, skips jobs when the backend fails, locked when revoked', () => {
   const page = spawnSync('node', [join(here, 'test_master_switch_page.mjs')], { encoding: 'utf8' });
   assert.equal(page.status, 0, page.stderr || page.stdout);
@@ -496,6 +503,11 @@ await step('class_app and class_log: the Python and Node route tables answer eve
 
 await step('student kit phase 2: React 19 and Vite 8 in the starter, safe installs, and the checks for older apps; each later step adds its part', () => {
   const r = spawnSync('node', [join(here, 'test_kit_phase2.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('build levels: the level table and checklist, npm run level, the gates npm run check reads, live-eval caps, and the guides every editor reads', () => {
+  const r = spawnSync('node', [join(here, 'test_build_levels.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

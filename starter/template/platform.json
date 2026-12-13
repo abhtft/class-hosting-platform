@@ -4,6 +4,7 @@
   "minKit": "1.0.0",
   "helpAndFeedback": true,
   "appBaseline": true,
+  "buildLevels": true,
   "portal": "https://deploy.example.edu",
   "frontend": "frontend",
   "backend": "backend",
@@ -29,7 +30,8 @@
     "icons",
     "deploy",
     "types",
-    "test"
+    "test",
+    "level"
   ],
   "managed": [
     "frontend/src/platform/",
@@ -81,6 +83,7 @@
     "PROMPTS.md",
     "INTERVIEW.md",
     "PATTERNS.md",
-    "LOGO.md"
+    "LOGO.md",
+    "LEVELS.md"
   ]
 }

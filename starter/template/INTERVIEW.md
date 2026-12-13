@@ -3,6 +3,19 @@
 Read this when the student starts a NEW app or asks for a big change. The goal is a clear one-page plan the student has agreed to,
 before any code. A few good questions now save the student many rounds of "no, not like that" later.
 
+## First: the build level
+
+Before the interview, check `npm run level`. If it says "No level chosen yet", run the level questions in `LEVELS.md` first. The level sets how long this interview is:
+
+| Level | The interview |
+|---|---|
+| Low | 0 to 3 questions in one message, with defaults. No `SPEC.md` needed, no "Is this right?" unless asked. |
+| Medium | What is described below: one round, a second only if needed, `SPEC.md`, "Is this right?". |
+| High | Two rounds, then **acceptance criteria** (at least 3, each testable) and a plan (`PLAN.md`) the student approves. |
+| Critical | Two to three rounds, acceptance criteria, a **Risks and data** list, a plan with milestones the student approves. |
+
+Count each message of questions with `npm run level -- log question`.
+
 ## How to run it
 
 1. **Skip it** when the student already gave a detailed description ("a quiz with 10 questions about space, dark theme, score at the end") or says "just build it". Then write `SPEC.md` from what they said, show it in a few lines, and go.
@@ -51,6 +64,8 @@ Keep it under one page, in the student's words:
 ```markdown
 # <name of the app>
 
+Level: <Low|Medium|High|Critical>   (written by `npm run level -- set`)
+
 **For:** <who>   **Language:** <language>
 **In 10 seconds a visitor can:** <the main action>
 
@@ -75,6 +90,12 @@ Keep it under one page, in the student's words:
 
 ## Not included (yet)
 <things we agreed to leave out, and why>
+
+## Acceptance criteria   (High and Critical: at least 3)
+- <one thing that must work, written so it can be tested>
+
+## Risks and data   (Critical)
+- <what is kept about whom, who must never see it, what if the app is down for a day, who approves changes>
 ```
 
 ## While building

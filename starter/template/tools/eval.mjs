@@ -28,9 +28,26 @@ if (!Array.isArray(spec.cases) || !spec.cases.length || typeof spec.endpoint !==
   process.exit(2);
 }
 
+// Build levels (LEVELS.md): a run against the live site spends the class AI allowance, so it needs a level that earns it and a short list. Against your own
+// computer (the offline mock) nothing is spent and nothing is limited. A project with no level chosen behaves as before.
+const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0)(:|\/|$)/i.test(base);
+let cases = spec.cases;
+if (!isLocal) {
+  const level = (() => { try { return JSON.parse(readFileSync(join(root, 'build-state.json'), 'utf8')).level; } catch { return null; } })();
+  const caps = { high: 5, critical: 20 };
+  if (level && !caps[level]) {
+    console.error(`This app is at build level ${level}: running the eval against the live site would spend the class AI allowance, and only High and Critical apps may do that. Run it against your own computer instead (npm run dev -- --backend-only, then npm run eval).`);
+    process.exit(2);
+  }
+  if (level && cases.length > caps[level]) {
+    console.log(`Build level ${level}: running the first ${caps[level]} of ${cases.length} cases against the live site (it uses the class AI allowance).`);
+    cases = cases.slice(0, caps[level]);
+  }
+}
+
 const { evaluate } = await import(pathToFileURL(helper).href);
 let reachable = true;
-const report = await evaluate(spec.cases, async (input) => {
+const report = await evaluate(cases, async (input) => {
   let response;
   try {
     response = await fetch(base + spec.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ [spec.field]: input }), signal: AbortSignal.timeout(30000) });

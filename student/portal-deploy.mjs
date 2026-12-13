@@ -217,6 +217,43 @@ async function syncKit() {
   return true;
 }
 
+/** The project's build level (LEVELS.md) as one status line, from build-state.json; null for an older project that never asked for build levels. */
+export function buildLevelLine(dir = process.cwd()) {
+  const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); } catch { return null; } };
+  const state = read('build-state.json');
+  const label = (id) => (typeof id === 'string' && id ? id[0].toUpperCase() + id.slice(1) : '');
+  if (state?.level) {
+    const minutes = Math.max(0, Math.round(((state.endedAt ? new Date(state.endedAt) : new Date()) - new Date(state.startedAt)) / 60000)) || 0;
+    return `Build level: ${label(state.level)} (${minutes} minute${minutes === 1 ? '' : 's'}${state.endedAt ? ', finished' : ' so far'}). npm run level shows what it asks for.`;
+  }
+  return read('platform.json')?.buildLevels === true ? 'Build level: not chosen yet. The AI assistant asks at the start of a new app (LEVELS.md); npm run level shows the choices.' : null;
+}
+
+/** The lowest and highest build level the teacher allows, from the portal's view of the token, kept in .build-limits.json (git-ignored, not synced)
+ *  for `npm run level` and `npm run check`. Only for a project that uses build levels; never a failure. Returns true when it wrote the file. */
+export function saveBuildLimits(token, dir = process.cwd()) {
+  try {
+    const limits = token?.build_levels;
+    const on = existsSync(join(dir, 'build-state.json')) || (() => { try { return JSON.parse(readFileSync(join(dir, 'platform.json'), 'utf8')).buildLevels === true; } catch { return false; } })();
+    if (!on || !limits || typeof limits.floor !== 'string' || typeof limits.ceiling !== 'string') return false;
+    writeFileSync(join(dir, '.build-limits.json'), `${JSON.stringify({ floor: limits.floor, ceiling: limits.ceiling }, null, 2)}\n`);
+    return true;
+  } catch { return false; }
+}
+
+/** After a successful deploy, tell the portal which build level it was made at (the teacher sees it in the project drawer). Best effort. */
+export async function reportBuildLevel(session, dir = process.cwd()) {
+  try {
+    const state = JSON.parse(readFileSync(join(dir, 'build-state.json'), 'utf8'));
+    if (!state?.level) return false;
+    const end = state.endedAt ? new Date(state.endedAt) : new Date();
+    const body = { level: state.level, editor: state.editor, minutes: Math.max(0, Math.round((end - new Date(state.startedAt)) / 60000)) || 0,
+      questions: state.questions ?? 0, verified: state.verify?.tests === 'passed', finished: Boolean(state.endedAt), gates: {} };
+    const res = await fetch(`${PORTAL_URL}/api/student/build-level`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session}` }, body: JSON.stringify(body) });
+    return res.ok; // api() would stop the deploy on an error; a report is never worth that
+  } catch { return false; }
+}
+
 /** `status`: signs in with the saved token and says how long it is valid. Deploys nothing. */
 async function status() {
   const saved = readToken();
@@ -225,6 +262,8 @@ async function status() {
   const { token } = info;
   console.log(`Signed in as ${info.name} (${info.slug}). Token status: ${token.status}; valid for ${info.daysLeft} more day${info.daysLeft === 1 ? '' : 's'}; ${token.can_deploy ? 'it can deploy.' : 'it CANNOT deploy right now: ask your teacher.'} Token from ${tokenSource}.`);
   for (const line of featureLines(token)) console.log(line);
+  const levelLine = buildLevelLine();
+  if (levelLine) console.log(levelLine);
   try { // project sync: say whether this project is saved on the platform (the editor tool reads this and asks the student once)
     const tool = await loadProjectTool();
     if (tool) {
@@ -346,6 +385,7 @@ async function signIn(token) {
   if (res.status === 401 || res.status === 403 || res.status === 404) fail('The portal does not accept this token. It may be mistyped, expired or replaced by a newer one. Run  npm run login  and paste the current token (ask your teacher if you are unsure), or  npm run login -- --google  if you sign in with Google.');
   if (!res.ok) fail(`${data.error || data.message || 'Sign-in failed'} (HTTP ${res.status})`);
   const daysLeft = Math.ceil((data.token.expires_at - Date.now() / 1000) / 86400);
+  saveBuildLimits(data.token);
   return { ...data, name: data.token.student_name || data.token.slug, slug: data.token.slug, daysLeft };
 }
 
@@ -714,6 +754,7 @@ async function main() {
 
   if (doBackend) await deployBackend(session, backendDir);
   if (doFrontend) await deployFrontend(session, frontendDir);
+  if (doFrontend || doBackend) await reportBuildLevel(session);
   if (!only) await syncBooksAfterDeploy(session, token);
   await syncProjectAfterDeploy(session);
   // inside the student kit: one quiet line when a newer kit exists (a terminal only; this file also runs alone, so it is optional)
