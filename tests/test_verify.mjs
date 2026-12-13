@@ -28,8 +28,10 @@ function fakePortal({ password = 'right-password', sites = true, features = true
     if (path === '/kit-version.json') return kit ? reply(200, JSON.parse(KIT), KIT.toString()) : reply(404, null);
     if (path === '/kit-version.json.sig') return signing === 'none' || !kit ? reply(404, null) : reply(200, null, signature);
     if (path === '/signing-key.pub') return signing === 'none' || !kit ? reply(404, null) : reply(200, null, platformKey.publicKeyPem);
+    if (path === '/.well-known/oauth-authorization-server') return reply(features ? 200 : 404, features ? { issuer: PORTAL } : {});
     if (path === '/api/admin/tokens' && method === 'GET') return reply(auth ? 200 : 401, { error: 'login' });
-    if (path === '/api/student/me') return auth === 'Bearer STUDENT' ? reply(200, { token: features ? { backend: { available: true }, ai: { available: true, providers: ['openrouter', 'gemini'] }, storage: { available: true } } : {} }) : reply(401, {});
+    if (path === '/api/admin/worker' && method === 'GET') return auth === 'Bearer TEACHER' ? reply(200, { available: Boolean(features) }) : reply(401, {});
+    if (path === '/api/student/me') return auth === 'Bearer STUDENT' ? reply(200, { token: features ? { backend: { available: true }, ai: { available: true, providers: ['openrouter', 'gemini'] }, storage: { available: true }, traces: { available: true }, leads: { available: true } } : {} }) : reply(401, {});
     if (path === '/api/teacher/login') return JSON.parse(init.body).password === password ? reply(200, { session: 'TEACHER' }) : reply(401, { error: 'no' });
     if (path === '/api/admin/tokens' && method === 'POST') return auth === 'Bearer TEACHER' ? reply(201, { token: 'mds_throwaway', item: { id: 'tid1', slug: (lastSlug = JSON.parse(init.body).slug) } }) : reply(401, {});
     if (path === '/api/student/login') return JSON.parse(init.body).token === 'mds_throwaway' ? reply(200, { session: 'STUDENT' }) : reply(401, {});
@@ -46,11 +48,12 @@ const failedNames = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name);
 {
   const p = fakePortal();
   const cleaned = [];
-  const r = await runVerify({ portal: PORTAL, login: { username: 'teacher', password: 'right-password' }, features: ['backend', 'ai', 'gemini', 'storage'], repo: '.', fetchImpl: p.fetchImpl, publish: p.publish, cleanup: async (slug) => cleaned.push(slug), sleep: async () => {} });
+  const r = await runVerify({ portal: PORTAL, login: { username: 'teacher', password: 'right-password' }, features: ['backend', 'ai', 'gemini', 'storage', 'traces', 'worker', 'connector', 'leads'], repo: '.', fetchImpl: p.fetchImpl, publish: p.publish, cleanup: async (slug) => cleaned.push(slug), sleep: async () => {} });
   assert.equal(r.ok, true, JSON.stringify(failedNames(r)));
   for (const expected of ['The portal home page opens', 'The student MCP package is published', 'The student kit is published', 'The student kit is signed by the platform key', 'The teacher list needs a login (401 without one)',
     'A student page needs a token (401 without one)', 'The teacher can sign in', 'A student token can be created', 'The student can sign in with the token',
-    'The feature "gemini" is offered to students', 'The student can publish a site', 'The published site is live and shows its page', 'A site that does not exist is refused']) {
+    'The feature "gemini" is offered to students', 'The feature "traces" is offered to students', 'The feature "worker" is enabled for the teacher', 'The feature "connector" is enabled', 'The feature "leads" is offered to students',
+    'The student can publish a site', 'The published site is live and shows its page', 'A site that does not exist is refused']) {
     assert.ok(names(r).includes(expected), `missing check: ${expected}`);
   }
   assert.ok(p.log.includes('POST /api/admin/tokens/tid1/revoke'), 'the throwaway token is revoked');

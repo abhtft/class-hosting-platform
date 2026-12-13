@@ -2,7 +2,22 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased
+## 2.20.0
+
+Release 2.20.0: cumulative release covering everything since 2.17.0 (teacher-approved AWS extras R1–R4, recoverable master tokens, phone layout and installable portals, app logos, Playground, lead analytics L1, app baseline A–G, new-version bar U1–U2, student kit phase 2 K1–K6, public project names, structured feedback form, "All features" master switch, teacher portal exports phase X1, build levels L1–L3, and expanded `verify` feature checks).
+
+**Teacher portal exports, phase X1 (no AWS change).** Guide: `docs/EXPORTS.md`; plan: `docs/future/EXPORTS_PLAN.md`.
+
+- **Exports tab and CSV files (`lambda/exports.py`, `web/exports.js`):** New **Exports** tab with **sites status** (Working / Working, attention / Not working / Not published / Offline (expected) with reason from the record, bucket `index.html`, and one live check per site), **short leads** (9 columns), and **leads per site** (counts only). **Leads** tab adds **Short CSV** and **Per-site CSV** buttons. Paged CSV responses with Excel BOM and formula guard, no-store headers, privacy-preserving audit logs, and rate limits.
+- **What you must do:** nothing beyond the usual `plan`, review, `apply` (portal function and portal pages update only).
+- **Tests:** `tests/test_exports.py`, `tests/test_exports_page.mjs`.
+
+**"All features" master switch in the teacher drawer (no AWS change).** Guide: `docs/MASTER_SWITCH.md`.
+
+- One switch at the top of **Features** in a project's drawer (`web/master_switch.js`) showing on, off, or mixed (`n of m on`), with a confirmation dialog before toggling ordinary project switches on or off (never touching teacher-approved AWS extras or Logo ideas).
+- **Tests:** `tests/test_master_switch_page.mjs`.
+
+**Installer `verify` checks all enabled features (`installer/verify.mjs`).** `setup.mjs verify` now also checks `traces`, `worker` (`/api/admin/worker`), `connector` (`/.well-known/oauth-authorization-server`), and `leads` when enabled on the stack (`tests/test_verify.mjs`).
 
 **Build levels: how much care the AI gives a student's app (kit 2.20.0, no AWS change).** Plan: `docs/future/CRITICALITY_LEVELS_PLAN.md`; guide: `docs/BUILD_LEVELS.md`; testing: `docs/testing/BUILD_LEVELS_TESTING.md`.
 
@@ -11,8 +26,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **New kit files:** `LEVELS.md` (the guide the AI reads), `tools/build-levels.json` (levels, per-editor suggestions, checklist), `tools/level.mjs` (`npm run level`), and the `build_level` editor tool. `AGENTS.md` and `INTERVIEW.md` send the AI to the level questions first.
 - **`npm run check`** shows what the chosen level still asks for (acceptance criteria, an approved plan, tests that passed, AI eval cases, an independent review at Critical). Warnings only for now; `gates.mode` in `tools/build-levels.json` can flip High and Critical to blocking in a later kit update. An older app sees nothing new until it chooses a level.
 - **Cost guard:** `npm run eval --url <live site>` uses the class AI allowance, so it is refused below High and limited to 5 (High) or 20 (Critical) cases. Local runs are unchanged.
-- **What you must do:** nothing beyond the usual `plan`, review, `apply` (it republishes the kit). Not built yet: the teacher's floor and ceiling in the portal (phase L3).
-- **Tests:** `tests/test_build_levels.mjs`, and `build_level` in `tests/test_mcp.mjs`.
+- **What you must do:** nothing beyond the usual `plan`, review, `apply` (it republishes the kit and portal pages/functions). Not built yet: gate summary in the deploy report, a Sites-table column, and phase L4 (first-deploy approval and blocking gates).
+- **Tests:** `tests/test_build_levels.mjs`, `tests/test_build_levels_portal.py`, `tests/test_build_levels_page.mjs`, and `build_level` in `tests/test_mcp.mjs`.
 
 **Structured feedback form (needs a template apply: one IAM grant and one bucket lifecycle rule).** The portal's Feedback button opens a **Send feedback** form: Type (Bug, Idea, UX, Other), Area (defaults to the screen you are on), a short Summary, optional Details, an optional screenshot (PNG, JPEG or WebP up to 5 MB; choose, drop or paste) and **Include current screen details** (project, screen, window size). Teachers and students get an **Inbox (n)** button. Backend: `lambda/feedback.py` takes the new fields and still accepts the old `{page, message}` shape; old stored feedback reads as type Other. Screenshots go straight from the browser to S3 under `feedback/` with a 5-minute upload form (`POST /api/student/feedback/upload`, `POST /api/feedback/upload`; signed-in senders only) and the teacher sees them through 15-minute links. New: `GET /api/student/feedback` (a student's own feedback). **Template:** the portal function may read, write and delete `feedback/*` in the sites bucket, and a lifecycle rule expires `feedback/` after 180 days. Until you apply, everything but screenshots works.
 

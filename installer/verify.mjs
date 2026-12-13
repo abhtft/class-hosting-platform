@@ -129,8 +129,16 @@ export async function runVerify({ portal, login = null, features = [], repo, fet
     const me = await call('/api/student/me', { session: student.data.session });
     const view = me.data?.token ?? {};
     for (const feature of features) {
-      const offered = { backend: view.backend?.available, ai: view.ai?.available, gemini: view.ai?.providers?.includes('gemini'), storage: view.storage?.available, knowledge: view.knowledge?.available, customdomains: view.custom_domain?.available }[feature];
-      add(`The feature "${feature}" is offered to students`, offered, 'it is switched on but the portal does not offer it');
+      if (feature === 'worker') {
+        const w = await call('/api/admin/worker', { session });
+        add('The feature "worker" is enabled for the teacher', w.status === 200 && Boolean(w.data?.available), 'it is switched on in the stack but the portal does not report it');
+      } else if (feature === 'connector') {
+        const c = await get(`${base}/.well-known/oauth-authorization-server`);
+        add('The feature "connector" is enabled', c.status === 200, `it is switched on in the stack but /.well-known/oauth-authorization-server returned HTTP ${c.status}`);
+      } else {
+        const offered = { backend: view.backend?.available, ai: view.ai?.available, gemini: view.ai?.providers?.includes('gemini'), storage: view.storage?.available, knowledge: view.knowledge?.available, traces: view.traces?.available, leads: view.leads?.available, customdomains: view.custom_domain?.available }[feature];
+        add(`The feature "${feature}" is offered to students`, offered, 'it is switched on but the portal does not offer it');
+      }
     }
     const live = publish({ repo, portal: base, token: made.data.token });
     if (!add('The student can publish a site', live, 'the publish step failed (run it by hand to see why)')) return summary(checks);
