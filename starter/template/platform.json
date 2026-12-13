@@ -1,6 +1,6 @@
 {
   "kit": "class-platform-starter",
-  "kitVersion": "2.20.0",
+  "kitVersion": "2.21.0-dev",
   "minKit": "1.0.0",
   "helpAndFeedback": true,
   "appBaseline": true,

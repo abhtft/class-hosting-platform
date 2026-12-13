@@ -1172,8 +1172,8 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "sweeperCron": "cron(0 3 * * ? *)",
   "s3Lifecycle": { "uploadsExpireDays": 1, "noncurrentVersionDays": 30 },
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
-  "kitVersion": "2.20.0",
-  "mcpPackage": { "version": "2.20.0" },
+  "kitVersion": "2.21.0-dev",
+  "mcpPackage": { "version": "2.21.0-dev" },
   "testSteps": 104,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]

@@ -78,7 +78,7 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, kmsSigner, portalPageFiles } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, kmsSigner, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
   const pages = portalPageFiles(root);
   const uploads = [...pages];
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
@@ -88,7 +88,11 @@ if (command === 'add') {
   // before 2.1) publishes unsigned until `upgrade` adds it.
   const signer = outputs.KitSigningKeyId ? kmsSigner(aws, outputs.KitSigningKeyId) : null;
   if (!signer) console.log('Note: this stack has no kit signing key yet, so the kit is published unsigned. Run the upgrade to add it.');
-  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH) });
+  // Kit versioning V1: record the commit, and say plainly when this is not a tagged release (every student syncs to whatever is published here).
+  const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+  const source = sourceInfo(root, version);
+  if (source && !source.release) console.log(`Note: publishing a DEVELOPMENT kit (${version}, commit ${source.gitCommit.slice(0, 7)}${source.dirty ? ', with uncommitted changes' : ''}${source.tag ? '' : ', not a tagged release'}). Every student's next deploy syncs to it. For a release: check out the tag v<version> first.`);
+  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source });
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
   const kit = { version: built.kitVersion };
   const files = uploads.map(([name]) => name);

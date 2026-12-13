@@ -201,7 +201,7 @@ try {
     const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
     for (const [name, path] of pages) assert.equal(manifest.portalFiles[name], sha(path), `${name} is listed with the hash of the file that will be uploaded`);
     for (const name of ['starter-kit.zip', 'class-platform-mcp.tgz', 'mcp-version.json', 'signing-key.pub']) assert.equal(manifest.portalFiles[name], sha(join(dir, name)), name);
-    assert.ok(Object.keys(manifest.portalFiles).some((n) => /^class-platform-mcp-[\d.]+\.tgz$/.test(n)), 'the pinned editor package is listed');
+    assert.ok(Object.keys(manifest.portalFiles).some((n) => /^class-platform-mcp-\d+\.\d+\.\d+(-[\w.]+)?\.tgz$/.test(n)), 'the pinned editor package is listed');
     assert.ok(!('kit-version.json' in manifest.portalFiles) && !('kit-version.json.sig' in manifest.portalFiles), 'the manifest does not list itself or its signature');
     assert.deepEqual(Object.keys(manifest.portalFiles), [...Object.keys(manifest.portalFiles)].sort(), 'sorted, so the same publish always gives the same file');
     // one changed byte in a page is a different hash
@@ -212,6 +212,25 @@ try {
     const plain = buildPublishFiles(join(work, 'published-unsigned'), 'https://portal.example.test', { pages });
     assert.ok(plain.portalFiles['student.html'] && !('signing-key.pub' in plain.portalFiles));
     say('the signed manifest lists the sha256 of every published file, excluding itself; a changed byte is a different hash');
+  }
+
+  // ---------- kit versioning V1: the manifest says which commit the kit came from and whether it is a tagged release ----------
+  {
+    const { sourceInfo } = await load('starter/publish-files.mjs');
+    const commit = 'a'.repeat(40);
+    const fakeGit = ({ status = '', tags = '' } = {}) => (...args) => (args[0] === 'rev-parse' ? commit : args[0] === 'status' ? status : args[0] === 'tag' ? tags : '');
+    assert.deepEqual(sourceInfo(repo, '2.21.0', fakeGit({ tags: 'v2.21.0\n' })), { gitCommit: commit, dirty: false, tag: 'v2.21.0', release: true }, 'a clean checkout of the tag is a release');
+    assert.equal(sourceInfo(repo, '2.21.0', fakeGit({ tags: 'v2.21.0', status: ' M starter/x' })).release, false, 'uncommitted changes are not a release');
+    assert.equal(sourceInfo(repo, '2.21.0', fakeGit()).release, false, 'an untagged commit is not a release');
+    assert.equal(sourceInfo(repo, '2.21.0-dev', fakeGit({ tags: 'v2.21.0-dev' })).release, false, 'a pre-release is never a release');
+    assert.equal(sourceInfo(repo, '2.21.0', () => { throw new Error('not a git checkout'); }), null, 'the teacher package (no git) gives no source');
+    const dir = join(work, 'published-source');
+    buildPublishFiles(dir, 'https://portal.example.test', { signer: localSigner(), now: () => 6000, source: { gitCommit: commit, dirty: false, tag: 'v2.21.0', release: true } });
+    const raw = readFileSync(join(dir, 'kit-version.json'));
+    assert.deepEqual(JSON.parse(raw.toString('utf8')).source, { gitCommit: commit, dirty: false, tag: 'v2.21.0', release: true }, 'the source is in kit-version.json');
+    const none = buildPublishFiles(join(work, 'published-nosource'), 'https://portal.example.test', { now: () => 6000 });
+    assert.ok(none && !('source' in JSON.parse(readFileSync(join(work, 'published-nosource', 'kit-version.json'), 'utf8'))), 'no source given: no field (the teacher package publishes the same bytes as the repository)');
+    say('kit-version.json names the commit the kit was built from and whether it is a clean tagged release; a dev or dirty build is marked');
   }
 } finally {
   for (const s of servers) s.close();

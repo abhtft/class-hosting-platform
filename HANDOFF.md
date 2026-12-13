@@ -31,7 +31,7 @@ CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t temp
 ## 3. Release procedure (only on the owner's explicit "release X")
 
 1. Change the version in **four files together**: `VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json` and `starter/template/platform.json` (`kitVersion`); a test fails if they differ. Add a `## X.Y.Z` section at the top of `CHANGELOG.md` (what is new, and what a teacher must do); update the pinned example version in `docs/TEACHER_SETUP.md`, the version facts in `docs/TECHNICAL_SPECIFICATION.md` (document control, the `spec-facts` block) and the release line in `docs/STATUS.md`. Move any item that the release completes from `docs/FUTURE.md` to `docs/STATUS.md`.
-2. If the student kit changed (`starter/`, `student/portal-deploy.mjs`, the rules or helpers), record the kit's content hash for the new version in `tests/kit-versions.json` (the failing test prints the line). A kit change after a version was applied live needs a new version number.
+2. If the student kit changed (`starter/`, `student/portal-deploy.mjs`, the rules or helpers), record the kit's content hash for the new version in `tests/kit-versions.json` (the failing test prints the line). **Since kit versioning V1 (2.21.0-dev):** work between releases is recorded under `X.Y.Z-dev`; a released (tagged) version is frozen and a test fails if its hash changes; the release turns `-dev` into the plain number (the Release workflow refuses a `-dev` version). Rules in `CONTRIBUTING.md`, plan in the project files `plans/KIT_VERSIONING_PLAN.md`.
 3. `node tests/run.mjs` passes. Check `git status`, commit, `git push origin main`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
 4. The workflow takes about ten minutes. Confirm CI, Release, CodeQL and Scorecard succeed and the release page has the `.tgz`, `sha256sums.txt` and the `.sigstore.json` files.
 5. A teacher updates with `plan` and `apply`; students' projects follow on their next command. To go back, publish the previous release.
@@ -373,3 +373,27 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] After a deploy the drawer's "Last deploy" shows the level, editor and minutes.
 
 **Not built.** The gate summary in the deploy report and a Sites-table column (small L3 follow-ups), L4 (teacher approves the first public deploy of a Critical app; gates warn to block), one eval scenario per level. Open decisions in the plan: CL-D2 (default level), CL-D3 (warn then block), CL-D4, CL-D6 to CL-D9; all on their recommended defaults.
+
+## 23. Built: kit versioning V1, honest version numbers (code and CI only, no AWS change, unreleased, 2026-12-13)
+
+**Why.** During kit phase 2 the 2.20.0 hash was re-recorded about eight times before the tag, so "kit 2.20.0" meant several different kits (a real project says 2.20.0 but has no `LEVELS.md`). Plan: project files `plans/KIT_VERSIONING_PLAN.md` (owner agreed KV1 to KV9 on 2026-12-13: tags, not branches; V1 now, V2 to V5 after the move to the new AWS account, reminder set for 7 January 2027).
+
+**What changed.**
+- Version is now **`2.21.0-dev`** in the four version files and the spec; `tests/kit-versions.json` records it. `2.20.0` is frozen at its tag.
+- `tests/test_kit.mjs`: every tagged version must keep the hash recorded at its tag (27 tags checked). `ci.yml` checks out with `fetch-depth: 0` so CI has the tags.
+- `release.yml`: refuses to release a `-dev` version.
+- `tools/update-notice.mjs` (kit) `compareVersions`: `2.21.0-dev` < `2.21.0`, > `2.20.0`. Tests updated where a version pattern assumed plain numbers (`test_mcp.mjs`, `test_signing.mjs`, `tests/dev_server.py` serving `class-platform-mcp-2.21.0-dev.tgz`).
+- `starter/publish-files.mjs` `sourceInfo()` + `kit-version.json` field `source` (`gitCommit`, `dirty`, `tag`, `release`); `admin.mjs portal-publish` prints a "DEVELOPMENT kit" note when not publishing a clean tagged release. The teacher package (no git) publishes no `source` field, so its bytes still equal the repository's.
+- Rules written in `CONTRIBUTING.md` (How releases are made) and section 3 step 2 above.
+
+**AWS: none.** No template, Lambda or IAM change.
+
+**Laptop steps.** `git checkout main && git pull`. Nothing to plan or apply for this section. Next time you run `plan`/`apply` (which republishes the kit), expect the note "publishing a DEVELOPMENT kit (2.21.0-dev, commit ...)": that is correct until the next release. Students' kits then show `2.21.0-dev`.
+
+**Post-apply checklist (at the next Sunday apply).**
+- [ ] The publish prints the DEVELOPMENT kit note with the commit you pulled.
+- [ ] `<portal>/kit-version.json` has `"kitVersion": "2.21.0-dev"` and a `source` block with that commit and `"release": false`.
+- [ ] In a test project, `npm run deploy` syncs to `2.21.0-dev` (see `platform.json`) and `node tools/platform.mjs status` shows both versions.
+- [ ] When you next release: set `2.21.0` in the four files, record the hash, tag; the publish note disappears and `source.release` is `true`.
+
+**Not built (after the AWS move):** V2 several kits on the portal (`kits/<version>/` + `latest`), V3 the portal records each project's kit version, V4 teacher pin / class default with a `minKit` floor, V5 no auto-sync across a major.

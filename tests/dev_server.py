@@ -8,7 +8,6 @@ State lives in memory only; restart to reset.
 import json
 import mimetypes
 import os
-import re
 import sys
 import threading
 import time
@@ -34,6 +33,19 @@ import storage_api  # noqa: E402
 import trace_core  # noqa: E402
 import traces  # noqa: E402
 import worker  # noqa: E402
+
+
+MCP_VERSION_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+
+
+def is_mcp_tarball(name):
+    """class-platform-mcp.tgz or class-platform-mcp-<version>.tgz (a version may be a pre-release such as 2.21.0-dev). Plain string checks, no regex."""
+    if name == "class-platform-mcp.tgz":
+        return True
+    prefix, suffix = "class-platform-mcp-", ".tgz"
+    middle = name[len(prefix):-len(suffix)] if name.startswith(prefix) and name.endswith(suffix) and len(name) > len(prefix) + len(suffix) else ""
+    return bool(middle) and set(middle) <= MCP_VERSION_CHARS
+
 from fakes import FakeLambda, FakeLogs, FakeOpenRouter, FakeS3, FakeSSM, FakeTenantCloudFront, store  # noqa: E402
 
 WEB = os.path.join(here, "..", "web")
@@ -317,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.api("GET")
         name = self.path.split("?")[0].lstrip("/") or "index.html"
         path = os.path.normpath(os.path.join(WEB, name))
-        if name in ("starter-kit.zip", "kit-version.json", "kit-version.json.sig", "signing-key.pub", "mcp-version.json") or re.fullmatch(r"class-platform-mcp(-[\w.]+)?\.tgz", name):  # built on first request exactly like portal-publish does
+        if name in ("starter-kit.zip", "kit-version.json", "kit-version.json.sig", "signing-key.pub", "mcp-version.json") or is_mcp_tarball(name):  # built on first request exactly like portal-publish does
             return self.send(200, kit_file(name), "application/zip" if name.endswith(".zip") else "application/gzip" if name.endswith(".tgz") else "text/plain" if name.endswith((".sig", ".pub")) else "application/json")
         if name in DOWNLOADS:  # the student downloads, published next to the pages (see portal-downloads.json)
             path = os.path.normpath(os.path.join(here, "..", DOWNLOADS[name]))

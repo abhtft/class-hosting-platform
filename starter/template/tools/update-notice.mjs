@@ -14,15 +14,20 @@ const TIMEOUT_MS = 2000;
 const CACHE = '.platform-notice.json';
 const SAFE_SCRIPT = /^node (tools\/[\w.-]+\.mjs|portal-deploy\.mjs)( [\w .-]+)?$/; // the only kind of command `update` will ever add to package.json
 
-/** -1, 0 or 1 for dotted numeric versions ("1.10.0" is newer than "1.9.0"). Anything unparseable counts as 0. */
+/** -1, 0 or 1 for dotted numeric versions ("1.10.0" is newer than "1.9.0"). Anything unparseable counts as 0.
+ *  A pre-release ("2.21.0-dev") is older than its release ("2.21.0") and newer than the release before ("2.20.0"). */
 export function compareVersions(a, b) {
-  const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
-  const y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+  const [coreA, preA = ''] = String(a || '0').split(/-(.*)/s);
+  const [coreB, preB = ''] = String(b || '0').split(/-(.*)/s);
+  const x = coreA.split('.').map((n) => parseInt(n, 10) || 0);
+  const y = coreB.split('.').map((n) => parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const d = (x[i] || 0) - (y[i] || 0);
     if (d) return d < 0 ? -1 : 1;
   }
-  return 0;
+  if (preA === preB) return 0;
+  if (!preA || !preB) return preA ? -1 : 1; // the release wins over its own pre-release
+  return preA < preB ? -1 : 1;
 }
 
 const readJson = (path, fallback = {}) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } };

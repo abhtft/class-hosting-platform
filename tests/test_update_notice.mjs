@@ -43,6 +43,11 @@ try {
   assert.equal(compareVersions('1.4.0', '1.4'), 0);
   assert.equal(compareVersions('0.9.9', '1.0.0'), -1);
   assert.equal(compareVersions('', 'x'), 0);
+  // pre-releases (kit versioning V1): work between releases is 2.21.0-dev, older than 2.21.0 and newer than 2.20.0
+  assert.equal(compareVersions('2.21.0-dev', '2.21.0'), -1);
+  assert.equal(compareVersions('2.21.0', '2.21.0-dev'), 1);
+  assert.equal(compareVersions('2.21.0-dev', '2.20.0'), 1);
+  assert.equal(compareVersions('2.21.0-dev', '2.21.0-dev'), 0);
   say('versions compare as numbers (1.10.0 is newer than 1.9.0)');
 
   setMine('1.4.0');
