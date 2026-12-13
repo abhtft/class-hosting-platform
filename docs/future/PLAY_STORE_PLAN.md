@@ -1,5 +1,7 @@
 # Student apps on Google Play: feasibility and plan
 
+**Status:** Planned · P1 to P6 and the Play paperwork open. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+
 > **Status: plan only, nothing built.** Written 2026-12-10 after the owner asked whether the apps students build on the platform can pass Google Play's rules and be downloaded from the Play Store, how much effort it takes, and what accounts or permissions the owner must raise. The teacher platform itself (portal, teacher page) is out of scope: only the owner and a few people use it. Policy facts were checked on 2026-12-10 against Google's own pages (links in section 12); Google changes these rules often, so re-check section 3 before Phase 1.
 
 ## 1. The short answer

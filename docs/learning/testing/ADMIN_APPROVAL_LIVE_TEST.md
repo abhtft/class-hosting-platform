@@ -1,6 +1,6 @@
 # Teacher-approved AWS extras: live test guide (after deployment)
 
-For the owner (teacher) and whoever tests phases R1 to R4 of [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md) on the real platform. The local suite (`node tests/run.mjs`) covers the logic against fakes; this guide checks what fakes cannot: IAM, CloudFormation, the Lambda role switch, CloudWatch numbers, SES. Run it on the owner's own platform (test students only), as the `test_claude` project, never on a class in use.
+For the owner (teacher) and whoever tests phases R1 to R4 of [../../archive/plans/ADMIN_APPROVAL_PLAN.md](../../archive/plans/ADMIN_APPROVAL_PLAN.md) on the real platform. The local suite (`node tests/run.mjs`) covers the logic against fakes; this guide checks what fakes cannot: IAM, CloudFormation, the Lambda role switch, CloudWatch numbers, SES. Run it on the owner's own platform (test students only), as the `test_claude` project, never on a class in use.
 
 Every step says what to do, where, and what you should see. Write the result in the table at the end. Stop at the first ✗ and keep the logs (section 9).
 

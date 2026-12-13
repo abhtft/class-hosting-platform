@@ -1,5 +1,7 @@
 # Testing: release 2.18.0 (master token, requests R1/R2, portal logo and install)
 
+> **Archived 2026-12-13.** Superseded: release 2.20.0 is applied and verified (13 Dec 2026); its checks live on in the feature test guides. What is true today: [learning/testing/](../../learning/testing/README.md). Kept as the record of what was decided and why; git keeps the history.
+
 Hand-over checklist for the owner. Order: automated, local, real AWS. Real-AWS steps follow HANDOFF section 2 (throwaway account first; `plan` shown, then `apply <id>` only after you approve that plan).
 
 ## 1. Automated (no AWS)
@@ -12,7 +14,7 @@ Focused files: `tests/test_master_token.py`, `tests/test_master_token_page.mjs`,
 
 ## 2. Local run
 
-`python tests/dev_server.py 8777`, then follow [MASTER_TOKEN_TESTING.md](MASTER_TOKEN_TESTING.md) section 2. Phone layout: open `teacher.html` at 390px width; the tabs scroll sideways, inputs are 16px.
+`python tests/dev_server.py 8777`, then follow [MASTER_TOKEN_TESTING.md](../../learning/testing/MASTER_TOKEN_TESTING.md) section 2. Phone layout: open `teacher.html` at 390px width; the tabs scroll sideways, inputs are 16px.
 
 ## 3. Real AWS (test account first)
 

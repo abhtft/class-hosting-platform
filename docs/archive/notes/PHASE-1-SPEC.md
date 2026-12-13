@@ -1,5 +1,7 @@
 # Agent Studio — Phase 1 spec (Studio shell)
 
+> **Archived 2026-12-13.** Replaced by the final spec. What is true today: [notes/PHASE-1-SPEC-FINAL.md](../../notes/PHASE-1-SPEC-FINAL.md). Kept as the record of what was decided and why; git keeps the history.
+
 **Status:** DRAFT, मंज़ूरी का इंतज़ार। कोई code, install, commit या push नहीं हुआ।
 **Date:** 2026-11-19
 **आधार:** `.temp/HANDOFF-agent-studio.md` (पूरा), `AGENTS.md`, `platform.json`, `kit-manifest.json`, `README.md`, `PATTERNS.md`, `INTERVIEW.md`, `.gitignore`, `backend/app.py`, `frontend/src/*`, और live `node portal-deploy.mjs status`।

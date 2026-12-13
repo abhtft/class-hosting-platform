@@ -1,4 +1,4 @@
-"""Tests for phase R4 of docs/future/ADMIN_APPROVAL_PLAN.md: the table, bucket and email extras, proposals, and extras the teacher
+"""Tests for phase R4 of docs/archive/plans/ADMIN_APPROVAL_PLAN.md: the table, bucket and email extras, proposals, and extras the teacher
 adds themselves (their own admin apps). Fake CloudFormation, Lambda and SES; nothing reaches AWS. Run: python tests/test_more_extras.py
 """
 import json

@@ -150,36 +150,24 @@ Built part: [PROJECT_HOME.md](PROJECT_HOME.md).
 
 ## 15. Teacher-approved AWS extras for student apps
 
-Design: [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md). A second app category (`admin`) in which the student's AI editor drafts a request for an extra AWS capability from a vetted catalogue, the teacher approves, adjusts or denies it, and the platform provisions it in a per-app stack and tells the student to continue. Nothing is built; D1 is decided (catalogue plus proposals); D2 to D8 are open.
+**Built and live (R1 to R4, 2.20.0):** see [AWS_EXTRAS.md](AWS_EXTRAS.md); design record [archive/plans/ADMIN_APPROVAL_PLAN.md](archive/plans/ADMIN_APPROVAL_PLAN.md). What is left:
 
 | # | Item | Done when |
 |---|---|---|
-| R1 | **Built in 2.18.0 (not released, not tried on real AWS):** requests for the existing features, drafted by the AI, approved in the Requests tab; see [STATUS.md](STATUS.md). Left: a real-AWS run. | A student's AI asks for storage on the test platform, the teacher approves, the AI continues. |
-| R2 | **Built in 2.18.0 (not released, not tried on real AWS):** provisioner, per-app roles and stacks, `schedule` and `queue`, plan-bound approval, adjust with a new plan. Left: a real-AWS run. | An approved schedule calls a student's backend on the test platform; a tampered plan is refused. |
-| R3 | **Built in 2.19.0 (not released, not tried on real AWS):** monthly caps (app and class), 80% warning, pause at 100%, pause at expiry and removal later, teacher pause / resume / revoke / cap / move back to user, history. Left: a real-AWS run. | A capped queue pauses at 100 percent; every decision has an audit line. |
-| R4 | **Built in 2.19.0 (not released, not tried on real AWS):** `table`, `bucket`, `email` (off until a verified sender is set), proposals, extras the teacher adds to any project. Left: a real-AWS run; e-mail to the student when a request is answered. | A proposal becomes a catalogue entry and is then requested normally. |
+| R-live | The real-AWS run of [learning/testing/ADMIN_APPROVAL_LIVE_TEST.md](learning/testing/ADMIN_APPROVAL_LIVE_TEST.md). | Every step of the guide passes on the owner's platform. |
+| R-mail | E-mail the student when a request is answered (today they see it in `npm run requests` and their editor). | A student gets one e-mail per answered request. |
 
 ## 16. The teacher can show every new project's master token
 
-Design: [future/MASTER_TOKEN_PLAN.md](future/MASTER_TOKEN_PLAN.md). New projects keep their `mds_` token recoverable (derived from the signing secret and a stored nonce, like the card token), and the teacher can show and copy it from the card and drawer, masked by default, with an audit line per reveal. Projects made before it show a "not stored" note. **M1 to M3 built (not released, not tried on real AWS)**; D1 decided (derive, no KMS), D2 to D7 on the recommended answers. Left: release and a check on the live teacher page.
-
-| # | Item | Done when |
-|---|---|---|
-| M1 | Server: `lambda/master_token.py`, reveal route, view fields, log line, hourly cap. | A derived token signs in and its hash is the site id; an old project answers "not stored". |
-| M2 | Web: token row on card and drawer with Show and Copy; old-project note. | Checked in a browser against a local stack. |
-| M3 | Docs and a platform release, applied only with the owner's approval. | Released and shown on the live teacher page. |
+**Built and live (M1 to M3, 2.20.0):** see [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (tokens); design record [archive/plans/MASTER_TOKEN_PLAN.md](archive/plans/MASTER_TOKEN_PLAN.md). Left: the live check in [learning/testing/MASTER_TOKEN_TESTING.md](learning/testing/MASTER_TOKEN_TESTING.md).
 
 ## 17. Playground: a ready GitHub repo for an approved project
 
-Design: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md); how to use it: [PLAYGROUND.md](PLAYGROUND.md). On an approved project the student presses **Playground**; the platform creates a private repo in the class GitHub org from the teacher's current kit, binds it to the project (GitHub OIDC, no token in GitHub), invites the project's members, and offers Claude Code on the web, Codespaces or github.dev. **G1 to G4 built (not released, not tried on real GitHub or AWS)**; D1 decided by the owner (OIDC), D2 to D9 on the recommended answers. Left: G0 (the owner's GitHub App and org settings), a release, and the live test G5 (steps: [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md)). D5 (name prefix), D8 (auto-on) and D9 (hide an editor) are now the settings `playground.repoPrefix`, `playground.autoOn` and `playground.editors`. Not built: Actions use per repo on the teacher page (G4; it needs an extra "Actions: read" permission on the App and a call per repo, so it waits until the real run shows whether it is wanted).
+**Built and live (G1 to G4, 2.20.0), parked (off by default):** see [PLAYGROUND.md](PLAYGROUND.md); design record [archive/plans/PLAYGROUND_PLAN.md](archive/plans/PLAYGROUND_PLAN.md). The AWS mode is a separate plan ([future/PLAYGROUND_AWS_MODE_PLAN.md](future/PLAYGROUND_AWS_MODE_PLAN.md)). What is left:
 
 | # | Item | Done when |
 |---|---|---|
-| G1 | **Built:** OIDC deploy and repo binding (no kit change was needed: the workflow lives only in Playground repos). | A bound repo deploys with no `PORTAL_TOKEN`; an unbound repo or another branch is refused. |
-| G2 | **Built:** GitHub App client, SSM parameter, **Connect GitHub**. | A test student's verified GitHub login shows on the portal. |
-| G3 | **Built:** **Playground** button: repo, first commit, binding, invitations, editor links. | One click from a fresh approved project gives a repo that a merge publishes. |
-| G4 | **Built:** removal, archive, delete, hand over (the transfer itself is by hand on GitHub), hourly cap. | Each path tested on a test repo. |
-| G5 | Live test on the owner's platform after plan and apply ([PLAYGROUND.md](PLAYGROUND.md), HANDOFF.md section 7). | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
+| G5 | Live test on the owner's platform ([learning/testing/PLAYGROUND_TESTING.md](learning/testing/PLAYGROUND_TESTING.md)), only when a project needs the Playground. | A fresh approved project's playground opens in a Codespace and a Claude cloud session, and a merge publishes. |
 
 ## 18. Lead analytics across student sites
 

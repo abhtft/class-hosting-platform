@@ -1,5 +1,7 @@
 # Quick topics: tappable options inside a department (plan, 2026-11-27)
 
+> **Archived 2026-12-13.** Replaced by the shorter build plan. What is true today: [notes/QUICK-TOPICS-BUILD-PLAN.md](../../notes/QUICK-TOPICS-BUILD-PLAN.md). Kept as the record of what was decided and why; git keeps the history.
+
 Status: **plan only, nothing built.** Idea from the owner: after a customer chooses a department (Library, Digital Classes, ...), the bot offers 4 to 5 common questions ("Library ka video dekhna hai?", "Fees jaanni hai?", "Rules aur regulations?"). One tap (or a number) gives the answer plus its files, the way it works today for a typed question. This is standard in chatbots (quick replies, reply buttons, list menus).
 
 ## 1. What the research found (sources at the end)

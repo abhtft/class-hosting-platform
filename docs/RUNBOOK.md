@@ -69,7 +69,7 @@ python tools/kb_compare.py --tenant poc --folder knowledge/poc --collections <sh
 
 ## Testing the Chatwoot traces end to end
 
-Follow docs/CHATWOOT_TRACES_TESTING.md (preconditions, 40 numbered cases, the AWS read-only commands, a result log, clean-up and rollback). The owner-side routes are `GET /admin/agents/{name}/traces`, `.../traces/{id}` and `.../traces/summary`; remove a business's traces with `chatwoot_ctl.py --traces-table <name> delete-traces <tenant> --yes`.
+Follow docs/learning/testing/CHATWOOT_TRACES_TESTING.md (preconditions, 40 numbered cases, the AWS read-only commands, a result log, clean-up and rollback). The owner-side routes are `GET /admin/agents/{name}/traces`, `.../traces/{id}` and `.../traces/summary`; remove a business's traces with `chatwoot_ctl.py --traces-table <name> delete-traces <tenant> --yes`.
 
 ## Traces of the Chatwoot answers (TR1)
 

@@ -209,7 +209,7 @@ encoded = {"rawPath": "/api/student/login", "requestContext": {"http": {"method"
            "body": base64.b64encode(json.dumps({"token": "mds_x"}).encode()).decode()}
 assert portal.handle(encoded, site_url, now=T0)["statusCode"] == 401, "base64 bodies are decoded"
 
-# ---- the teacher's student view (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md) ----
+# ---- the teacher's student view (docs/archive/notes/TEACHER-STUDENT-VIEW-PLAN.md) ----
 import contextlib  # noqa: E402
 import io  # noqa: E402
 

@@ -1,5 +1,7 @@
 # Media resource folder for student apps: plan
 
+**Status:** Planned · decisions R1 to R10 open. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+
 > Plan only (2026-12-13). Nothing built. Put in a PR on the owner's request (2026-12-13, "push this plan to PR"); copy in the project files `plans/MEDIA_RESOURCE_PLAN.md`. Asked by the owner on 2026-12-13: "a resource folder with all the media files for the web app, along with a catalog describing them, that the AI agents use while creating the app. First locally, then through the tools already present in Studio (the Google Drive tool)."
 > Repos read: `abhtft/class-hosting-platform` (main at da030b2) and `margdarshak-sites/Studio` (main at d71f339).
 
@@ -177,7 +179,7 @@ resources/
 | M1.5 | AI rules | `starter/rules/AGENTS.md` section, new `MEDIA.md`, one interview question, `SPEC.md` line, `PROMPTS.md` example ("use my photos") |
 | M1.6 | MCP | `media_status`, `media_scan` in `starter/mcp/server.mjs` |
 | M1.7 | Tests | `tests/` for media.mjs (scan, merge keeps human fields, removed file, duplicate by hash, EXIF stripped, SVG refused, children without consent blocks), kit hash re-recorded in `tests/kit-versions.json` |
-| M1.8 | Guide | `docs/MEDIA.md` (student-facing) + testing doc `docs/testing/MEDIA_TESTING.md`, HANDOFF section |
+| M1.8 | Guide | `docs/MEDIA.md` (student-facing) + testing doc `docs/learning/testing/MEDIA_TESTING.md`, HANDOFF section |
 
 Done when: a fresh kit project with three photos dropped in `resources/images/` goes `npm run media` -> AI fills the catalog -> student approves -> `npm run dev` shows them with real alt text -> `npm run check` passes -> deploy shows them; a GPS-tagged JPEG publishes with no EXIF.
 

@@ -1,6 +1,6 @@
 # Documentation map
 
-Start here. Section 1 is a one-page overview of the project. Section 2 says which document to read for what, and which documents describe **built** features and which describe **future** work.
+Start here. Section 1 is a one-page overview of the project. Section 2 says which document to read for what. The documents are kept in **four zones**: **Reference** (what is true today), **Plans** (not finished), **Learning** (the owner's study guides and test checklists) and **Archive** (finished or dropped plans, with why). How they are kept tidy every week: [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md).
 
 ## 1. The project in one page
 
@@ -43,7 +43,18 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 
 ## 2. Which document for what
 
-### 2.1 Start here
+### 2.0 The zones
+
+| Zone | Where | Rule |
+|---|---|---|
+| **Reference** | `docs/*.md` (this folder's top level), [../HANDOFF.md](../HANDOFF.md), [../CHANGELOG.md](../CHANGELOG.md) | Describes only what is **built and applied**, in the present tense. Updated when a feature merges (behaviour) and when it is applied (STATUS, tracker, deploy log) |
+| **Plans** | [future/](future/README.md) (the class platform), [notes/](notes/README.md) (Chatwoot, Studio, the AWS move), [FUTURE.md](FUTURE.md) (the one list of unbuilt items) | Every plan has a one-line status header: Planned, Building, Built or Dropped. Built and Dropped plans leave for the archive |
+| **Learning** | [learning/](learning/README.md), [learning/testing/](learning/testing/README.md) | Written for ani to study and to test with; never the source of truth |
+| **Archive** | [archive/](archive/README.md) | Not a delete bin: full text plus a banner with why it was archived and where the truth lives today |
+
+The project files folder (outside the repository) mirrors the zones; see section 2.6.
+
+### 2.1 Reference: start here
 
 | Document | Audience | What it is |
 |---|---|---|
@@ -51,12 +62,13 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [TEACHER_SETUP.md](TEACHER_SETUP.md) | teachers | The complete guide: install, first class, features, alerts, updates, backups, destroy, troubleshooting |
 | [../student/README.md](../student/README.md) | students | The student guide |
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
-| [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of parallel plans and features since 9 Dec 2026, their PRs, state (planned, built, merged, applied, tested) and the owner's next step |
-| [FUTURE.md](FUTURE.md) | maintainers, the author | **What is not built yet**, grouped by theme, with the test for "done" |
+| [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of plans and features, their PRs, state (Planned, Built, Merged, Applied, Tested) and the owner's next step |
+| [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas, and the laptop steps for the weekly apply |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
-| [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas |
+| [DEPLOY-LOG.md](DEPLOY-LOG.md) | the author | One line per apply of the live stack |
+| [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md) | the weekly night run, maintainers | How the documents are kept in their zones every week |
 
-### 2.2 Reference (built, kept current)
+### 2.2 Reference: how it works
 
 | Document | What it is |
 |---|---|
@@ -64,67 +76,64 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | [API_REFERENCE.md](API_REFERENCE.md) | Every HTTP route, request, response and error code |
 | [TEACHER_ARCHITECTURE.md](TEACHER_ARCHITECTURE.md) | How the teacher side is built: installer, plan and apply, verify, destroy, export and import, the editor tools |
 | [STUDENT_KIT.md](STUDENT_KIT.md) | The kit in depth: the journey, enforcement layers, the checker, publishing, sync |
+| [KIT_PHASE2.md](KIT_PHASE2.md) | What student kit phase 2 built (K1 to K6) |
 | [MCP.md](MCP.md) | The student tool server and the `class-platform-mcp` package |
 | [SETTINGS.md](SETTINGS.md) | Generated from `config/settings.json`: every platform limit, with its default, range, scope and risk |
-| [AWS_LEARNINGS.md](AWS_LEARNINGS.md) | A learning guide to the AWS ideas in this project (not instructions) |
-| [learning/LEARNING.md](learning/LEARNING.md) | A learning guide to how the product was planned and decided: timeline, plan A to B switches, building blocks, decision log, 100 questions with answers |
-| [learning/PLAYGROUND_LEARNING.md](learning/PLAYGROUND_LEARNING.md) | Study guide to the Playground's architecture: GitHub App, OAuth, OIDC keyless deploys, the real calls, lessons, GitHub vs AWS mode, exercises |
+| [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [RUNBOOK.md](RUNBOOK.md) | The Chatwoot agent platform part: what lives where, the decision log (newest first, all areas), how to run and debug |
+| [AWS_LEARNINGS.md](AWS_LEARNINGS.md) | A learning guide to the AWS ideas in this project (listed under Learning too; its path is fixed by the diagrams test) |
 
-### 2.3 Built features
+### 2.3 Reference: built features
 
 | Document | What it is |
 |---|---|
 | [AI_CONNECTOR.md](AI_CONNECTOR.md) | Class AI: setup, per-student keys, caps, threat model; Gemini; model keys, failover and Bedrock for the Chatwoot bot (section 13) |
 | [STORAGE_CONNECTOR.md](STORAGE_CONNECTOR.md) | Class storage: isolation, caps, helpers |
 | [KNOWLEDGE_CONNECTOR.md](KNOWLEDGE_CONNECTOR.md) | Class knowledge: books and a class library to answer from; limits, cost, permissions |
-| [CHATWOOT_ADAPTER.md](CHATWOOT_ADAPTER.md) | Chatwoot Agent Bot webhook (steps T1 to T4: receive, verify, registry of businesses and agents, de-duplicate, answer from the business's books with a spend cap, admin API for Studio, the teacher's local command for tenants, books and caps); how to turn it on, what is stored, permissions |
 | [RAG_GUIDE.md](RAG_GUIDE.md) | How class knowledge works end to end in plain words, every setting, a tuning playbook |
+| [CHATWOOT_ADAPTER.md](CHATWOOT_ADAPTER.md) | Chatwoot Agent Bot webhook: receive, verify, registry, de-duplicate, answer from the business's books with a spend cap, admin API for Studio |
+| [CLAUDE_CONNECTOR.md](CLAUDE_CONNECTOR.md) | The portal as a Claude custom connector (proof: `site_status` only), off by default |
 | [AGENT_GUIDE.md](AGENT_GUIDE.md) | The student agent: one run step by step, guardrails, approval, settings, cost |
 | [BACKGROUND_JOBS.md](BACKGROUND_JOBS.md) | Work longer than a request: parts, states, limits, security, cost |
 | [TRACE_SCHEMA.md](TRACE_SCHEMA.md) | Traces: the format, privacy levels, retention, who sees what, the archive |
-| [PROJECT_SYNC.md](PROJECT_SYNC.md) | Project sync: source files on the platform (second computer, team projects) without GitHub accounts |
-| [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages the AI can add; the safety rules; how a teacher adds one |
-| [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build: the teacher's one-time setup, the student's switch, what a visitor sees |
+| [PROJECT_SYNC.md](PROJECT_SYNC.md) | Project sync: source files on the platform without GitHub accounts |
+| [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages; the safety rules |
+| [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build |
+| [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status record of sign in for student apps (built; the name is kept because code refers to it) |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
-| [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, the notice and consent, the Leads tab, the student's view, spam limits |
-| [EXPORTS.md](EXPORTS.md) | Teacher exports: the Exports tab, sites status (what "working" means), short leads, leads per site, safety and limits |
-| [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site, set by the teacher; nothing else changes (how it works, limits, risks) |
-| [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch at the top of a project's Features in the teacher drawer: on, off or mixed; what it covers and what it leaves alone |
-| [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (GitHub App setup, the student's steps, the OIDC deploy) |
-| [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md) | Step-by-step test of the Playground on real GitHub and AWS: setup, the teacher switch, the student flow, the teacher buttons, and what to check when something fails |
-| [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail (2.11.0) |
-| [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status of sign in for student apps (built; remaining items in FUTURE) |
-| [INSTALLABLE_PLAN.md](INSTALLABLE_PLAN.md) | Design and status of installable sites (built; remaining items in FUTURE) |
-| [SETTINGS_PLAN.md](SETTINGS_PLAN.md) | Status of the settings registry (steps S0 and S1 built; S2 to S5 future) |
-| [COMPUTE_WORKER.md](COMPUTE_WORKER.md) | The optional teacher-only machine for heavy checks: install, controls, cost, protection (no tasks yet) |
+| [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail |
+| [AWS_EXTRAS.md](AWS_EXTRAS.md) | Teacher-approved AWS extras for student apps (requests, schedule, queue, table, bucket, e-mail, caps) |
+| [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, consent, the Leads tab, spam limits |
+| [EXPORTS.md](EXPORTS.md) | Teacher exports: sites status, short leads, leads per site |
+| [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site |
+| [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch in the teacher drawer |
+| [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (parked, off by default) |
+| [APP_BASELINE.md](APP_BASELINE.md) | The standard frame every student app has and what `npm run check` requires |
+| [BUILD_LEVELS.md](BUILD_LEVELS.md) | Build levels (Low, Medium, High, Critical): how much care the AI gives a student's app |
+| [INSTALLABLE_PLAN.md](INSTALLABLE_PLAN.md) | Design and status record of installable sites (built; name kept because code refers to it) |
+| [SETTINGS_PLAN.md](SETTINGS_PLAN.md) | Status record of the settings registry (S0, S1 built; S2 to S5 in FUTURE) |
+| [COMPUTE_WORKER.md](COMPUTE_WORKER.md) | The optional teacher-only machine for heavy checks (no tasks yet) |
 
-### 2.4 Future work (not built)
+### 2.4 Plans (not finished)
 
 | Document | What it is |
 |---|---|
 | [FUTURE.md](FUTURE.md) | **The one list of unbuilt work**, with what each item needs and when it is done |
-| [future/RAG_ROADMAP.md](future/RAG_ROADMAP.md) | Design: measured, trustworthy book answers (benchmark, guards, Hindi, drift) |
-| [future/CONFIGURATION_PLAN.md](future/CONFIGURATION_PLAN.md) | Design: student project and shelf settings files inside the teacher's ranges |
-| [future/MIGRATION_PLAN.md](future/MIGRATION_PLAN.md) | Design: a migration assistant that says whether an existing app can move onto the platform |
-| [future/ADMIN_APPROVAL_PLAN.md](future/ADMIN_APPROVAL_PLAN.md) | Design: student apps ask for extra AWS capabilities; the teacher approves, adjusts or denies; the platform provisions them |
-| [ADMIN_APPROVAL_LIVE_TEST.md](ADMIN_APPROVAL_LIVE_TEST.md) | Live test guide for the teacher-approved AWS extras (phases R1 to R4), to run after deployment |
-| [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md) | Design: a **Playground** button makes a ready GitHub repo for an approved project, deployed with GitHub OIDC (no token in GitHub). Built: see [PLAYGROUND.md](PLAYGROUND.md) |
-| [future/BETA_READINESS_PLAN.md](future/BETA_READINESS_PLAN.md) | Plan: what the beta and Google Play publishing still need, ranked Critical, Medium, Low, with effort and order |
-| [KIT_PHASE2.md](KIT_PHASE2.md) | What student kit phase 2 built so far (toolchain, design system, schemas, data, backend helpers, tests, AI skills) |
-| [future/KIT_PHASE2_PLAN.md](future/KIT_PHASE2_PLAN.md) | Plan: student kit phase 2 (tools research, tokens and components, shared schemas, backend helpers, tests, AI rules as skills) and one merged Critical, Medium, Low list of all plans |
-| [future/UPDATE_STRATEGY_PLAN.md](future/UPDATE_STRATEGY_PLAN.md) | Plan: how installed apps (PWA and Play) get new versions, what to build now and what with Play |
-| [future/PLAYGROUND_AWS_MODE_PLAN.md](future/PLAYGROUND_AWS_MODE_PLAN.md) | Plan: a second Playground mode that saves the project in AWS (project sync) instead of GitHub; phases, cost, risks |
-| [BUILD_LEVELS.md](BUILD_LEVELS.md) | Build levels (Low, Medium, High, Critical): how much care the AI gives a student's app (questions, plan, tests, review, time), chosen by the student with per-editor model suggestions; what is built and how to use it |
-| [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md) | Plan: build levels, what exists, best practice (effort, plan first, verification), phases L1 to L4 and decisions CL-D1 to CL-D9 |
-| [testing/BUILD_LEVELS_TESTING.md](testing/BUILD_LEVELS_TESTING.md) | How to test build levels: the tool, each editor, one build per level, the checks and the cost guard |
-| [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md) | Plan: export a student project as a standard Docker package (Dockerfile, compose, report) to run or host anywhere; what converts, security, phases |
-| [future/PLAY_STORE_PLAN.md](future/PLAY_STORE_PLAN.md) | Design: publish selected student apps on Google Play as Trusted Web Activities; Play rules, who publishes, phases, what the owner must raise |
-| [future/LEAD_ANALYTICS_PLAN.md](future/LEAD_ANALYTICS_PLAN.md) | Design: a lead card on every switched-on student site and one **Leads** tab for the teacher across all sites (consent, dedupe, funnels, sources). Phase L1 built: see [LEADS.md](LEADS.md) |
-| [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) | Design: standard features for every student app (shell, 404, legal and SEO, profile, settings, my data, headers, visit counts), must-have vs optional, in phases. Built in phases: see [APP_BASELINE.md](APP_BASELINE.md) |
-| [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md) | Design: teacher portal exports (sites status with a working / not working check, short leads, leads per site, usage, feedback, requests, people, one workbook); privacy, limits, phases X1 to X3. Phase X1 built: see [EXPORTS.md](EXPORTS.md) |
-| [APP_BASELINE.md](APP_BASELINE.md) | Guide: the standard frame every student app has (shell, routes, not-found page, crash screen, messages, theme, `site.json`) and what `npm run check` requires |
+| [future/README.md](future/README.md) | Every class-platform plan with its status (Planned or Building) and what is open; the status header convention; plans kept in the project files |
+| [notes/README.md](notes/README.md) | The Chatwoot, Studio and AWS-move planning notes, which are open, and status lines that look out of date |
 
-### 2.5 Background and project files
+### 2.5 Learning and archive
+
+| Document | What it is |
+|---|---|
+| [learning/README.md](learning/README.md) | ani's study guides: [learning/LEARNING.md](learning/LEARNING.md) (how the product was planned and decided), [learning/PLAYGROUND_LEARNING.md](learning/PLAYGROUND_LEARNING.md), and the security guide kept in the project files only |
+| [learning/testing/README.md](learning/testing/README.md) | The real-AWS test checklists per feature and which are still to run |
+| [archive/README.md](archive/README.md) | Finished or dropped plans, each with why and where the truth lives today |
+
+### 2.6 The project files folder (outside the repository)
+
+The project's shared files folder mirrors the zones. The repository copy is the master for every file that exists in both; the weekly run copies it over. Files that exist only there: the security learning guide (it lists open gaps, so it stays out of this public repository), plans not yet built (owner rule: a pull request only for built work), screenshots and the business review. Its own index is `README.md` at the top of that folder.
+
+### 2.7 Background and project files
 
 | Document | What it is |
 |---|---|
@@ -137,11 +146,15 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 
 - **I am a teacher:** the README, then [TEACHER_SETUP.md](TEACHER_SETUP.md), then [../student/README.md](../student/README.md).
 - **I want to understand how it works:** this page, then [STATUS.md](STATUS.md), then [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) sections 1 to 4, then [TEACHER_ARCHITECTURE.md](TEACHER_ARCHITECTURE.md) and [STUDENT_KIT.md](STUDENT_KIT.md).
-- **I want to contribute or maintain:** [../HANDOFF.md](../HANDOFF.md), [STATUS.md](STATUS.md), [FUTURE.md](FUTURE.md), [../CONTRIBUTING.md](../CONTRIBUTING.md).
-- **I want to know what comes next:** [FUTURE.md](FUTURE.md) only.
+- **I want to contribute or maintain:** [../HANDOFF.md](../HANDOFF.md), [STATUS.md](STATUS.md), [FUTURE.md](FUTURE.md), [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md), [../CONTRIBUTING.md](../CONTRIBUTING.md).
+- **I want to know what comes next:** [FUTURE.md](FUTURE.md) and [future/README.md](future/README.md).
+- **I want to learn why it is built this way:** [learning/README.md](learning/README.md).
 
 ## 4. Rules for these documents
 
-- A document describes **built** features in the present tense. Unbuilt work goes only in [FUTURE.md](FUTURE.md) (or in a design under `future/`, linked from it).
+- A reference document describes **built and applied** features in the present tense. Unbuilt work goes only in [FUTURE.md](FUTURE.md) or in a plan under `future/` or `notes/`, linked from it.
+- Every plan's second line is its status header (Planned, Building, Built, Dropped); see [future/README.md](future/README.md).
+- When every phase of a plan is built, its behaviour is written into a reference page and the plan moves to `archive/` with a one-line banner. A dropped plan moves there too. Nothing is deleted; git keeps the history.
+- When a file moves, every link and path string in documents and tests is updated in the same change, and `tests/test_doc_links.py` must pass. If code (not tests) names the old path, leave a short **Moved** pointer there until the code is next touched.
 - Each release updates [STATUS.md](STATUS.md), the changelog and, where a number changed, the specification. The test suite fails if a specification number disagrees with the code.
-- Plans that are built are rewritten as status records (the file name stays when code refers to it), not kept as plans.
+- Weekly upkeep follows [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md).

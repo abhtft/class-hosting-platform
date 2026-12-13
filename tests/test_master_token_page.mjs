@@ -1,4 +1,4 @@
-// Static checks for the teacher page's master token row (web/master_token.js, docs/future/MASTER_TOKEN_PLAN.md).
+// Static checks for the teacher page's master token row (web/master_token.js, docs/archive/plans/MASTER_TOKEN_PLAN.md).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
