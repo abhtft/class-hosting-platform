@@ -2,7 +2,7 @@
 
 A student signs in with Google, asks for a project, and you approve it with **Playground** ticked (or switch it on later in the project's drawer). On the project card the student connects GitHub once and presses **Make my playground**. The platform makes a private repo in your class GitHub organisation, named after the site, with your current starter kit in it, and invites everyone on the project. The student opens it in Claude Code on the web, a Codespace or github.dev, and every change merged into `main` publishes the site. **No token goes into GitHub.**
 
-It is an add-on: tokens, the kit, the kit's own `deploy.yml` (with the `PORTAL_TOKEN` secret) and every other feature work exactly as before. It is **off** until you store a GitHub App, and **off per project** until you switch it on. Design and reasons: [future/PLAYGROUND_PLAN.md](future/PLAYGROUND_PLAN.md). Routes: [API_REFERENCE.md](API_REFERENCE.md) section 9.
+It is an add-on: tokens, the kit, the kit's own `deploy.yml` (with the `PORTAL_TOKEN` secret) and every other feature work exactly as before. It is **off** until you store a GitHub App, and **off per project** until you switch it on. Design and reasons: [archive/plans/PLAYGROUND_PLAN.md](archive/plans/PLAYGROUND_PLAN.md). Routes: [API_REFERENCE.md](API_REFERENCE.md) section 9.
 
 ## Set it up (once)
 
@@ -71,7 +71,7 @@ Where the student sees it:
 - **The project page** (a token sign-in, or **Open** on a project card): a **Playground** card with the repo, the editor buttons and **Deploy runs** when it is ready; otherwise it says what to do and that it is done on "Your projects". A token session cannot connect GitHub, because only the Google sign-in says who the person is.
 - A project made with a token only (nobody on it signed in with Google) cannot use the Playground: the teacher drawer shows a yellow note, and the student's card says to ask for their Google address to be added under People.
 
-How to test all of it: [testing/PLAYGROUND_TESTING.md](testing/PLAYGROUND_TESTING.md).
+How to test all of it: [learning/testing/PLAYGROUND_TESTING.md](learning/testing/PLAYGROUND_TESTING.md).
 
 Editors: Claude Code on the web needs a paid Claude plan (Pro, Max, Team or an Enterprise seat). Codespaces is free within GitHub's personal allowance (120 core-hours a month on a free account) and has Copilot; github.dev is free with no AI agent. The repo also works in any editor on a computer.
 

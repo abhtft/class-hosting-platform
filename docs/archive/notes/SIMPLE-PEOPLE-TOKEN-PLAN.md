@@ -1,5 +1,7 @@
 # Plan: add a person by e-mail, they copy a token from the card
 
+> **Archived 2026-12-13.** Built and deployed (4 Dec 2026). What is true today: [PROJECT_HOME.md](../../PROJECT_HOME.md), [STUDENT_IDENTITY.md](../../STUDENT_IDENTITY.md). Kept as the record of what was decided and why; git keeps the history.
+
 Approved by the owner on 2026-12-03 with the recommendations of section 7, against version 2.14.0.
 
 **Status:** phases 1 (backend) and 2 (web) built, committed and deployed to the owner's live platform on 2026-12-04; the local suite passes, and live the new routes refuse a caller with no session. Phase 3 (live test) and phase 4 (remove pairing; the kit also has to recognise `mdp_` in its secret check and output masking) are open.

@@ -323,7 +323,7 @@ These are the recurring tensions and the rule that settled each.
 | 2026-12-12 | Updates | UD2 tap to refresh; UD3 7 days old files; UD4 7 days before removing an API field | Default |
 | 2026-12-12 | Playground AWS mode | D1 to D5 (phase A now, default mode, phase B after beta, no auto copy, zip download) | **Open** (recommended) |
 | 2026-12-12 | Kit phase 2 | "Proceed with the plan step by step with PRs"; K-D1 to K-D9 on recommended defaults | Owner + Default |
-| 2026-12-12 | Playground | Parked after a live test: token paste stays the main way; Playground kept but off, on per project only when useful (no revert). Token vs tokenless flows: `docs/future/PLAYGROUND_PLAN.md` section 0 | Owner |
+| 2026-12-12 | Playground | Parked after a live test: token paste stays the main way; Playground kept but off, on per project only when useful (no revert). Token vs tokenless flows: `docs/archive/plans/PLAYGROUND_PLAN.md` section 0 | Owner |
 
 ---
 

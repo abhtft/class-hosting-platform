@@ -2,7 +2,7 @@
 
 Written 2026-12-04 on branch `feat/card-token`. **Status: proposed, waiting for the owner's approval. No code changed.**
 
-This widens phase 2 of [SIMPLE-PEOPLE-TOKEN-PLAN.md](SIMPLE-PEOPLE-TOKEN-PLAN.md) (web). That plan said **Open** shows the upload page with a **My projects** button. The owner now wants the project cards on top and the full token-style page under them. Where the two differ, this note wins once approved.
+This widens phase 2 of [SIMPLE-PEOPLE-TOKEN-PLAN.md](../archive/notes/SIMPLE-PEOPLE-TOKEN-PLAN.md) (web). That plan said **Open** shows the upload page with a **My projects** button. The owner now wants the project cards on top and the full token-style page under them. Where the two differ, this note wins once approved.
 
 ## 1. Goal
 

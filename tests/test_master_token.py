@@ -1,4 +1,4 @@
-"""Unit tests for lambda/master_token.py: the teacher can show a project's master token again (docs/future/MASTER_TOKEN_PLAN.md)."""
+"""Unit tests for lambda/master_token.py: the teacher can show a project's master token again (docs/archive/plans/MASTER_TOKEN_PLAN.md)."""
 import contextlib
 import io
 import json

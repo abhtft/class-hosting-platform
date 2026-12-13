@@ -1,6 +1,6 @@
 # Chatwoot traces: end-to-end test guide
 
-For the person who tests the traceability feature of the Chatwoot agents from the customer's message to the Studio screen. Plan and reasons: [notes/TR0-TRACEABILITY-AUDIT.md](notes/TR0-TRACEABILITY-AUDIT.md). Format and privacy rules: [TRACE_SCHEMA.md](TRACE_SCHEMA.md). Code: `lambda/chatwoot_trace.py`, `lambda/chatwoot_admin.py` (routes), Studio `frontend/src/Activity.tsx`.
+For the person who tests the traceability feature of the Chatwoot agents from the customer's message to the Studio screen. Plan and reasons: [notes/TR0-TRACEABILITY-AUDIT.md](../../notes/TR0-TRACEABILITY-AUDIT.md). Format and privacy rules: [TRACE_SCHEMA.md](../../TRACE_SCHEMA.md). Code: `lambda/chatwoot_trace.py`, `lambda/chatwoot_admin.py` (routes), Studio `frontend/src/Activity.tsx`.
 
 ## 0. What the feature does (one paragraph)
 

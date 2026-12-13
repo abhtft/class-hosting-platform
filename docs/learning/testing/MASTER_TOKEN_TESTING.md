@@ -1,6 +1,6 @@
 # Testing: the teacher can show a project's master token again
 
-How to check the feature from [../future/MASTER_TOKEN_PLAN.md](../future/MASTER_TOKEN_PLAN.md), in three layers: the automated tests, a local run with no AWS, and a check on your live platform after you release it. Each step says what you should see.
+How to check the feature from [../../archive/plans/MASTER_TOKEN_PLAN.md](../../archive/plans/MASTER_TOKEN_PLAN.md), in three layers: the automated tests, a local run with no AWS, and a check on your live platform after you release it. Each step says what you should see.
 
 ## 1. Automated tests (no AWS)
 

@@ -1,6 +1,6 @@
 # Build levels: how much care an AI gives a student's app
 
-**Status:** phases L1, L2 and L3 built (kit 2.20.0, unreleased; L3 is portal code only, no new AWS resource or permission). Phase L4 (the teacher approves the first public deploy of a Critical app) are in [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md). How to test it: [testing/BUILD_LEVELS_TESTING.md](testing/BUILD_LEVELS_TESTING.md).
+**Status:** phases L1, L2 and L3 built (kit 2.20.0, unreleased; L3 is portal code only, no new AWS resource or permission). Phase L4 (the teacher approves the first public deploy of a Critical app) are in [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md). How to test it: [learning/testing/BUILD_LEVELS_TESTING.md](learning/testing/BUILD_LEVELS_TESTING.md).
 
 ## 1. What it is, in plain words
 

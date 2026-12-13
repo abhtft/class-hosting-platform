@@ -1,6 +1,6 @@
 # Students signing in with Google (version 2.11.0)
 
-Until now a student signed in with a **token** the teacher made and sent. That still works, unchanged, and is the default. This adds an **optional** second way: the student signs in with their Google account, sees their sites and the class projects, asks for what they need, and the teacher answers. Design and reasons: [STUDENT_IDENTITY_PLAN.md](STUDENT_IDENTITY_PLAN.md). Routes: [API_REFERENCE.md](API_REFERENCE.md) section 8.
+Until now a student signed in with a **token** the teacher made and sent. That still works, unchanged, and is the default. This adds an **optional** second way: the student signs in with their Google account, sees their sites and the class projects, asks for what they need, and the teacher answers. Design and reasons: [STUDENT_IDENTITY_PLAN.md](archive/plans/STUDENT_IDENTITY_PLAN.md). Routes: [API_REFERENCE.md](API_REFERENCE.md) section 8.
 
 ## What it gives
 

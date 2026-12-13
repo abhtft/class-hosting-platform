@@ -1,5 +1,7 @@
 # Plan: student "My settings" view and limit requests
 
+> **Archived 2026-12-13.** Built in 2.15.0. What is true today: [STATUS.md](../../STATUS.md). Kept as the record of what was decided and why; git keeps the history.
+
 Written 2026-12-04. **Status: approved 2026-12-04 and built locally (phases 1 to 3, tests and docs done). Not committed and not deployed: the deploy and the live test wait for the owner's yes.** Owner's answers: section 4 items 1 and 4 changed to "teacher-set values only" and "no request caps"; the rest as recommended.
 
 ## 1. Goal
@@ -96,7 +98,7 @@ Logs (CLAUDE.md rule): `limit_request_created`, `limit_request_decided` with req
 4. **Caps on requests:** 3 pending and 5 per day per student (proposed defaults, in the registry so they can change).
 5. **Notification:** only the portal inbox, as with regeneration (recommended). No e-mail.
 6. **Google sign-in:** the table shows for the selected project card (recommended), since each project has its own token.
-7. **Preview from the teacher's view** (`docs/notes/TEACHER-STUDENT-VIEW-PLAN.md`): the Request button is hidden in the teacher preview, as that plan already says for regeneration.
+7. **Preview from the teacher's view** (`docs/archive/notes/TEACHER-STUDENT-VIEW-PLAN.md`): the Request button is hidden in the teacher preview, as that plan already says for regeneration.
 
 ## 5. Phases
 

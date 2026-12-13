@@ -1,6 +1,6 @@
 # Testing: the app baseline (kit 2.20.0, phases A to G)
 
-How to check everything from [../future/APP_BASELINE_PLAN.md](../future/APP_BASELINE_PLAN.md) and [../APP_BASELINE.md](../APP_BASELINE.md), in four layers: the automated tests, a local run of a new app with no AWS, a check on your live platform after you update it, and the upgrade of an older app. Each table says what you do and what you should see. Tick the boxes as you go.
+How to check everything from [../future/APP_BASELINE_PLAN.md](../../future/APP_BASELINE_PLAN.md) and [../APP_BASELINE.md](../../APP_BASELINE.md), in four layers: the automated tests, a local run of a new app with no AWS, a check on your live platform after you update it, and the upgrade of an older app. Each table says what you do and what you should see. Tick the boxes as you go.
 
 Nothing here needs a release: it all works from the repository. The kit is still **2.20.0, unreleased**.
 

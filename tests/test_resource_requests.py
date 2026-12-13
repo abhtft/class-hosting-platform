@@ -1,4 +1,4 @@
-"""Unit tests for lambda/resource_requests.py (phase R1 of docs/future/ADMIN_APPROVAL_PLAN.md): a student's AI asks for more of the
+"""Unit tests for lambda/resource_requests.py (phase R1 of docs/archive/plans/ADMIN_APPROVAL_PLAN.md): a student's AI asks for more of the
 platform, the teacher approves, adjusts, asks for changes or declines.
 
 In-memory store and a fake clock, like tests/test_student_limits.py. The feature save functions are replaced by recorders, so nothing

@@ -1,5 +1,7 @@
 # Mobile-friendly portals and "install as app" for the platform itself
 
+> **Archived 2026-12-13.** Built: P1 to P6 (portal install support) are on main. What is true today: [INSTALLABLE_PLAN.md](../../INSTALLABLE_PLAN.md), [future/UPDATE_STRATEGY_PLAN.md](../../future/UPDATE_STRATEGY_PLAN.md). Kept as the record of what was decided and why; git keeps the history.
+
 Status: P1 to P6 built on `main` (not pushed, not deployed). Owner decisions in section 8 were answered: one install app, no offline, Traces and Storage use the same phone layout, work on `main`, reuse the kit icon. Still open: P0 screenshots at 320/375/768px, P7 real phone check, P8 deploy.
 Scope: the two portal pages served from CloudFront (`web/teacher.html`, `web/student.html`) plus the landing page (`web/index.html`) and help page (`web/help.html`). Not in scope: the student sites the kit builds (already have install support in `starter/template/frontend/public/install.js`, released in 2.6.0).
 

@@ -1,5 +1,7 @@
 # Criticality levels for AI-built student apps: plan
 
+**Status:** Building · L1 to L3 built (live in 2.20.0, guide [../BUILD_LEVELS.md](../BUILD_LEVELS.md)); L4 open; decisions CL-D2, D3, D4, D6 to D9 open. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+
 **Status:** Phases L1, L2 and L3 built (PR #58, kit 2.20.0 unreleased; see [../BUILD_LEVELS.md](../BUILD_LEVELS.md)); L4 not built. Class default is Low to Critical (no cap), not the High cap in section 12. This is the plan as agreed on 12 Dec 2026. Written 12 Dec 2026 for ani. **Revised 12 Dec 2026 (v2)** after ani's review: the student chooses the level first, from a questionnaire that shows a level table (time, questions, suggested model for *their* editor); every editor gets suggestions only, nothing is forced. 
 **Levels:** Low, Medium, High, Critical.
 **One line:** the level becomes one setting on each project. It decides how many questions the AI asks, how far it explores, how hard it thinks, which model tier it uses, how much it tests and reviews, how it tracks its progress, and how long it may take. The kit carries the rules, the platform stores the level, and `npm run check` / deploy enforce the parts that must not be skipped.

@@ -1,6 +1,6 @@
 # Testing build levels (phases L1, L2 and L3)
 
-What to test, in what order, and what "good" looks like. Sections 0 to 6 need only the student kit (build one, no AWS change). Section 7 (the teacher's limits) needs the portal code applied to AWS (HANDOFF section 21, a code-only update). How it works: [../BUILD_LEVELS.md](../BUILD_LEVELS.md).
+What to test, in what order, and what "good" looks like. Sections 0 to 6 need only the student kit (build one, no AWS change). Section 7 (the teacher's limits) needs the portal code applied to AWS (HANDOFF section 21, a code-only update). How it works: [../BUILD_LEVELS.md](../../BUILD_LEVELS.md).
 
 Tell the thread what failed (copy the red message or the AI's exact words) and which editor and model you used; fixes come as new PRs.
 
