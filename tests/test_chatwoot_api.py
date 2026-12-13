@@ -1276,11 +1276,25 @@ f.llm_answer = {"text": '[{"field": "instructions", "quote": "9 AM to 6 PM", "fa
 out = api.worker(CONSIST, None, now=NOW + 40, deps=f.wdeps)
 assert out == {"result": {"conflicts": [{"field": "instructions", "quote": "9 AM to 6 PM", "fix": "10 AM to 6 PM", "fact": "Office opens at 10 AM.", "why": "The correction says 10."}], "checked": 3, "spent_micro": 55}}, out
 assert len(f.llm_calls) == 1 and f.llm_calls[-1][1] == api.consistency.MAX_TOKENS and "[handover_text]" in f.llm_calls[-1][0][1]["content"] and f.store.usage(MONTH) == 55
+# the same texts again (Publish checks every time): the remembered answer, no model call, nothing paid
+f.llm_calls.clear()
+again = api.worker(CONSIST, None, now=NOW + 41, deps=f.wdeps)["result"]
+assert again["cached"] and again["spent_micro"] == 0 and again["conflicts"] == out["result"]["conflicts"] and f.llm_calls == [] and f.store.usage(MONTH) == 55, again
+# a changed text is a new question; and an expired answer is not reused
+changed = api.worker({**CONSIST, "config": {**DRAFT, "fallback_text": "Sorry, a person will help soon."}}, None, now=NOW + 41, deps=f.wdeps)["result"]
+assert "cached" not in changed and len(f.llm_calls) == 1
+assert "cached" not in api.worker(CONSIST, None, now=NOW + 41 + api.consistency.CACHE_DAYS * 86400, deps=f.wdeps)["result"]
+for k in [k for k in f.store.items if k.startswith("consistchk#")]:
+    f.store.items.pop(k)
 f.llm_answer = {"text": "[]", "tokens": 1, "cost_micro": 5}
 assert api.worker(CONSIST, None, now=NOW + 41, deps=f.wdeps)["result"]["conflicts"] == []
+for k in [k for k in f.store.items if k.startswith("consistchk#")]:
+    f.store.items.pop(k)
 bare = {**CONSIST, "config": {**LIVE_CONFIG, "handover_text": None}}
 f.llm_calls.clear()
 assert api.worker({**CONSIST, "config": {**LIVE_CONFIG, "instructions": ""}}, None, now=NOW + 42, deps=f.wdeps)["result"]["checked"] >= 1
+for k in [k for k in f.store.items if k.startswith("consistchk#")]:
+    f.store.items.pop(k)
 f.llm_answer = {"text": "no json", "tokens": 1, "cost_micro": 1}
 assert api.worker(CONSIST, None, now=NOW + 43, deps=f.wdeps) == {"error": "bad_answer"}
 f.llm_error = RuntimeError("down")
@@ -1290,7 +1304,7 @@ assert api.worker({**CONSIST, "tenant_id": "other"}, None, now=NOW + 45, deps=f.
 assert api.worker({**CONSIST, "version": 9, "config": None}, None, now=NOW + 46, deps=f.wdeps).get("error") in ("version_not_found", "bad_config")
 f.store.items[MONTH] = {"micro": 10 ** 9}
 assert api.worker(CONSIST, None, now=NOW + 47, deps=f.wdeps) == {"error": "cap_reached"}
-print("  ok  the worker lists the places of a version that disagree with a correction or each other, asks the model once, keeps only real quotes, counts the cost, and reports a model that fails, a business at its cap and odd events")
+print("  ok  the worker lists the places of a version that disagree with a correction or each other, asks the model once, keeps only real quotes, counts the cost, reuses the answer for the same texts, and reports a model that fails, a business at its cap and odd events")
 
 # ---- assist: Fill with AI drafts the empty fields of a form for the owner to review ----
 f = Fakes()

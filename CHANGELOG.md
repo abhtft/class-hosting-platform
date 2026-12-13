@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Studio books: store now, read later (opt-in embedding), and fewer paid model calls (AWS change: two IAM statements).**
+
+- An upload in Studio's Knowledge tab may say `"mode": "store"`: the file is kept (with its size, pages and the estimated cost of reading it, found by extracting the text with no model call) but not read into the shelf, so nothing is paid and no agent finds it. `GET /admin/books/<shelf>/<doc>/estimate` gives that estimate and what is left of the month; `POST /admin/books/<shelf>/<doc>/embed` reads a stored book into its shelf when the owner asks. A new version of a searchable book uploaded in store mode waits beside it (the old one keeps answering) until it is read. An upload without `mode` is read at once, as before.
+- The books function now uses the embedding cache (`emb#...` items in the adapter's table, kept for `knowledge.cacheDays`): a new version of a book pays only for the passages that changed. Replacing a book builds the shelf's search index once instead of twice.
+- The consistency check that Studio runs on every Publish remembers its answer for the same texts and corrections (`consistchk#...` items, new setting `chatwoot.consistencyCacheDays`, default 30, 0 turns it off), so publishing again without changing a text costs nothing.
+- **What you must do:** apply the update (plan, then apply): the books function may read and write `emb#*` items and the worker `consistchk#*` items of the adapter's table. Nothing else changes; books already on the shelves are untouched.
+
 **Kit versioning V1: one version number names one kit (no AWS change).** Plan: kit versioning plan (V1 of V1 to V5).
 
 - Work between releases now carries a pre-release version (`2.21.0-dev`); a released version's kit hash is frozen at its tag (a test checks every tag) and the Release workflow refuses a `-dev` version.

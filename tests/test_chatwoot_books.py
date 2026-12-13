@@ -365,3 +365,120 @@ books.refresh_shelf(deps, "acme", "hindi", NOW + 5)
 seen = next(s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == "hindi")
 assert seen["embedding"] == {"model": target_model, "dims": target_dims, "task_types": False} and "migration" not in seen
 print("  ok  once a migration finishes and the shelf is refreshed, the view shows the new embedding settings and no migration block")
+
+# ---- STORED books: keep a file without reading it (nothing paid), read it later when the owner asks ("Make searchable")
+STORE_TEXT = ("Hostel rules. Guests may stay until 9 PM. The hostel gate closes at 10 PM every night. " * 15).encode()
+
+
+def upload(shelf, name, data, mode="store", replace=None):
+    body = {"shelf": shelf, "filename": name, "size": len(data), "mode": mode, **({"replace": replace} if replace else {})}
+    status, f = call("POST", "/admin/books/upload-url", body)
+    assert status == 200, f
+    raw.files[f["key"]] = data
+    r = call("POST", f"/admin/books/{f['book_id']}/start"); assert r[0] == 202, r
+    return f
+
+
+def shelf_view(name):
+    return next((s for s in call("GET", "/admin/books")[1]["shelves"] if s["name"] == name), None)
+
+
+assert call("POST", "/admin/books/upload-url", {"shelf": "hostel", "filename": "a.txt", "size": 10, "mode": "later"})[0] == 400, "only store or read"
+spent = store.usage(api.usage_key("acme", NOW + 5))
+f = upload("hostel", "rules.txt", STORE_TEXT)
+hostel = shelf_view("hostel")
+assert hostel is not None and hostel["books"] == [] and hostel["passages"] == 0 and len(hostel["stored"]) == 1, hostel
+kept = hostel["stored"][0]
+assert kept["name"] == "rules.txt" and kept["type"] == "txt" and kept["size"] == len(STORE_TEXT) and kept["tokens"] > 0 and kept["estimate_micro"] >= 1 and "problem" not in kept, kept
+assert store.usage(api.usage_key("acme", NOW + 5)) == spent, "storing a book costs nothing"
+assert f["key"] not in raw.files, "the uploaded file is moved, not left behind"
+assert shelves.meta(ks.base_of("tenant", "acme", "hostel")) is None, "no search index is made for a stored book"
+print("  ok  a book uploaded in store mode is kept with its size, pages and the estimated cost of reading it; nothing is paid and no search index is made")
+
+status, est = call("GET", f"/admin/books/hostel/{kept['id']}/estimate")
+assert status == 200 and est["tokens"] == kept["tokens"] and est["estimate_micro"] == kept["estimate_micro"] and est["month_left_micro"] > 0, est
+assert call("GET", "/admin/books/hostel/dnotthere/estimate")[0] == 404 and call("POST", f"/admin/books/hostel/{kept['id']}/estimate")[0] == 405
+status, shown = call("GET", f"/admin/books/hostel/{kept['id']}/passages")
+assert status == 409 and shown["error"] == "not_read", shown
+status, orig = call("GET", f"/admin/books/hostel/{kept['id']}/original")
+assert status == 200 and "gate closes" in orig["text"] and orig["name"] == "rules.txt", orig
+print("  ok  a stored book has an estimate (and what is left of the month), opens as written, and says it has no passages yet")
+
+# the shelf with only stored books survives a rebuild of the list from storage
+assert call("POST", "/admin/books/refresh")[0] == 200 and len(shelf_view("hostel")["stored"]) == 1
+print("  ok  a shelf that holds only stored books is found again when the list is rebuilt from storage")
+
+calls.clear()
+status, started = call("POST", f"/admin/books/hostel/{kept['id']}/embed")
+assert status == 202 and calls == [("ingest", False)], (status, started, calls)
+hostel = shelf_view("hostel")
+assert hostel["stored"] == [] and [b["id"] for b in hostel["books"]] == [kept["id"]] and hostel["passages"] >= 1, hostel
+assert store.usage(api.usage_key("acme", NOW + 5)) == spent + 7, "reading it is paid now, once"
+assert call("POST", f"/admin/books/hostel/{kept['id']}/embed")[0] == 404, "already searchable: nothing to read"
+assert not [k for k in bucket.objects if "/hostel/stored/" in k], "the stored copy goes once the book is read"
+assert f"{ks.base_of('tenant', 'acme', 'hostel')}/docs/{kept['id']}/original.txt" in bucket.objects, "the original is kept beside its passages"
+print("  ok  \"Make searchable\" reads the stored book into the shelf (same id), pays once, keeps the original and removes the stored copy")
+
+# a new version of a searchable book, uploaded in store mode, waits beside it; the old one keeps answering until it is read
+NEW_RULES = ("Hostel rules, 2027. Guests may stay until 8 PM. The hostel gate closes at 9 PM every night. " * 15).encode()
+upload("hostel", "rules-2027.txt", NEW_RULES, replace=kept["id"])
+hostel = shelf_view("hostel")
+assert [b["id"] for b in hostel["books"]] == [kept["id"]] and len(hostel["stored"]) == 1 and hostel["stored"][0]["replaces"] == kept["id"], hostel
+newer = hostel["stored"][0]["id"]
+assert call("GET", f"/admin/books/hostel/{newer}/estimate")[1]["replaces"] == kept["id"]
+assert call("POST", f"/admin/books/hostel/{newer}/embed")[0] == 202
+hostel = shelf_view("hostel")
+assert [b["id"] for b in hostel["books"]] == [newer] and hostel["stored"] == [], "the new version replaced the old one only when it was read"
+status, shown = call("GET", f"/admin/books/hostel/{newer}/passages")
+assert "9 PM" in shown["passages"][0]["text"]
+print("  ok  a new version uploaded in store mode waits beside the searchable book (search out of date); reading it replaces the old book in one change")
+
+# the same file name again in store mode supersedes the older stored copy, not kept twice
+upload("hostel", "notes.txt", b"First draft of the notes. " * 30)
+upload("hostel", "notes.txt", b"Second draft of the notes. " * 30)
+assert [s["name"] for s in shelf_view("hostel")["stored"]] == ["notes.txt"] and "Second" in call("GET", f"/admin/books/hostel/{shelf_view('hostel')['stored'][0]['id']}/original")[1]["text"]
+# a file that has no readable text is still kept (it can be opened and downloaded) but cannot be made searchable
+upload("hostel", "blank.txt", b"    \n   ")
+blank = next(s for s in shelf_view("hostel")["stored"] if s["name"] == "blank.txt")
+assert "problem" in blank and "tokens" not in blank, blank
+assert call("POST", f"/admin/books/hostel/{blank['id']}/embed")[0] == 400
+print("  ok  the same name again replaces the older stored copy; a file without readable text is kept with the reason and is refused for reading")
+
+# removing a stored book, and the book limit counts stored books
+assert call("DELETE", f"/admin/books/hostel/{blank['id']}")[0] == 200 and [s["name"] for s in shelf_view("hostel")["stored"]] == ["notes.txt"]
+assert books.count_books({"shelves": {"a": {"docs": [1], "stored": [2, 3]}}, "pending": {"x": {"status": "queued", "stored_doc": "d1", "at": NOW}}}, NOW) == 3, "a stored book being read is not counted twice"
+print("  ok  a stored book can be removed; the book limit counts stored books once")
+
+# the month's limit is checked before a stored book is read
+notes = shelf_view("hostel")["stored"][0]["id"]
+store.items[api.usage_key("acme", NOW)] = {"micro": 10 ** 9}
+status, refused = call("POST", f"/admin/books/hostel/{notes}/embed")
+assert status == 402 and refused["error"] == "cap_reached" and shelf_view("hostel")["stored"][0]["id"] == notes, refused
+store.items.pop(api.usage_key("acme", NOW))
+# a double click is refused while the first is queued (the books function is not run here, so the request stays queued)
+admin.invoke_books = lambda payload, wait=True: {}
+assert call("POST", f"/admin/books/hostel/{notes}/embed")[0] == 202
+assert call("POST", f"/admin/books/hostel/{notes}/embed")[0] == 409
+admin.invoke_books = fake_books
+_ran = books.handler({"kind": "ingest", "tenant_id": "acme", "book_id": next(p["id"] for p in call("GET", "/admin/books")[1]["pending"] if p.get("stored_doc") == notes)}, now=NOW + 5, deps=deps)
+assert _ran["status"] == "done", (_ran, call("GET", "/admin/books")[1]["pending"])
+assert call("DELETE", "/admin/books/shelves/hostel")[0] == 200 and shelf_view("hostel") is None
+print("  ok  at the spend limit a stored book is not read (it stays stored); a second click while it is queued is refused; the shelf can be removed")
+
+# ---- the embedding cache: a new version of a book pays only for the passages that changed
+cached_deps = books.Deps(store, shelves, raw, embed=None, cache=books.EmbedCache(store, NOW))
+admin.invoke_books = lambda payload, wait=True: (books.handler(payload, now=NOW + 5, deps=cached_deps) if wait else (books.handler(payload, now=NOW + 5, deps=cached_deps), {})[1])
+CHAPTERS = [("Chapter %d. " % n + ("Topic %d explained in plain words with an example. " % n) * 40) for n in range(1, 7)]
+before = store.usage(api.usage_key("acme", NOW + 5))
+upload("cache", "guide.txt", "\n\n".join(CHAPTERS).encode(), mode="read")
+first = store.usage(api.usage_key("acme", NOW + 5)) - before
+assert first > 0
+CHAPTERS[-1] = "Chapter 6, revised. " + "A new topic explained differently. " * 40
+before = store.usage(api.usage_key("acme", NOW + 5))
+upload("cache", "guide.txt", "\n\n".join(CHAPTERS).encode(), mode="read")
+second = store.usage(api.usage_key("acme", NOW + 5)) - before
+assert 0 < second < first, (first, second)
+assert len(shelf_view("cache")["books"]) == 1 and any(k.startswith("emb#") for k in store.items)
+assert call("DELETE", "/admin/books/shelves/cache")[0] == 200
+admin.invoke_books = fake_books
+print(f"  ok  with the embedding cache a new version of a book pays only for what changed ({second} instead of {first} micro-dollars here)")

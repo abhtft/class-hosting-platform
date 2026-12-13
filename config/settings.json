@@ -1441,7 +1441,8 @@
       "risk": "low",
       "cost": "A shorter time means more embedding cost.",
       "code": [
-        "knowledge.CACHE_DAYS"
+        "knowledge.CACHE_DAYS",
+        "chatwoot_books.CACHE_DAYS"
       ]
     },
     {
@@ -3230,6 +3231,22 @@
       "risk": "low",
       "code": [
         "chatwoot_consistency.MAX_TOKENS"
+      ]
+    },
+    {
+      "key": "chatwoot.consistencyCacheDays",
+      "group": "chatwoot",
+      "title": "How long a consistency check result is reused",
+      "help": "Publishing asks the model whether the texts of a version disagree. When the same texts and corrections were already checked, the earlier answer is reused for this many days instead of paying for the same question again. 0 checks every time.",
+      "unit": "days",
+      "default": 30,
+      "min": 0,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "0 means a model call on every Publish.",
+      "code": [
+        "chatwoot_consistency.CACHE_DAYS"
       ]
     },
     {
