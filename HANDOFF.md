@@ -309,7 +309,49 @@ Do this once; it replaces the separate laptop steps in sections 7 to 13. Nothing
 
 New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/FUTURE.md` section 24). Answers "does Docker export exist?" (no; what exists is listed in section 2 of the plan) and plans it in phases E1 to E5 with decisions X1 to X10. **No code change, no AWS change, no plan or apply needed.** Phase E1 (kit only) would also need no AWS change; E2 and E3 would each need a laptop plan and apply, described in the plan.
 
-## 21. Built: build levels, phases L1, L2 and L3 (kit 2.20.0 and portal code, no new AWS resource, unreleased, 2026-12-12)
+## 20. Built: "All features" master switch in the teacher drawer (code only, unreleased, 2026-12-12)
+
+**What it is.** One switch at the top of **Features** in a project's drawer. Off or mixed: switches the rest of the project's feature switches on. All on: switches them all off. Shows on, off or mixed (amber) and "n of m on". A dialog lists what will change first. Guide: `docs/MASTER_SWITCH.md`. It covers only the ordinary teacher switches the drawer shows (Custom domain, Backend, Background jobs, Class AI, Class storage, Class knowledge, Traces, Playground, Lead card), never teacher-approved AWS extras or Logo ideas.
+
+**What changed (no new AWS resource, permission, parameter, route or template change).** `web/master_switch.js` (new; calls the existing per-feature routes one by one), `web/teacher.js` (one line in the drawer), `web/shared.css` (mixed look). Tests: `tests/test_master_switch_page.mjs`, step in `tests/run.mjs`. Not a kit change, so no kit version bump.
+
+**Laptop steps (join them to sections 14, 17 and 18 if not applied yet; one apply covers all).**
+1. `git checkout main && git pull`.
+2. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if you use it). Expect **portal pages republished only** for this change (`master_switch.js`, `teacher.js`, `shared.css`). Stop if it adds, removes or changes any resource or permission because of this.
+3. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the teacher page (Ctrl+F5).
+- [ ] Open a test project with some features off: **All features** is amber (mixed) and says "n of m on".
+- [ ] Click it: the dialog lists only the features that are off. **Switch all on**: the toast lists them, every feature switch is green, the master is green.
+- [ ] Switch one feature off by hand: the master goes back to amber.
+- [ ] With all on, click it: **Switch all off** lists them all; afterwards all are grey and the student's data is still there when switched on again.
+- [ ] A revoked project: the master switch is greyed out.
+- [ ] If a feature fails (for example Playground before the GitHub App is stored), the toast names it with the reason and the others still switch.
+
+## 21. Built: teacher portal exports, phase X1 (code only, unreleased, 2026-12-12)
+
+Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-platform/pull/55) (plan `docs/future/EXPORTS_PLAN.md`, guide `docs/EXPORTS.md`), so decisions D1 to D7 use the recommended defaults. New **Exports** tab with three CSV files: **sites status** (Working / Working, attention / Not working / Not published / Offline (expected) with the reason, from the record, the bucket and one live request per site), **short leads** (9 columns) and **leads per site**; plus **Short CSV** and **Per-site CSV** buttons in the Leads tab. Code: `lambda/exports.py`, `web/exports.js`, route `GET /api/admin/exports[/{name}]`, four settings (group "Teacher exports"). Tests: `tests/test_exports.py`, `tests/test_exports_page.mjs`. X2 (usage, feedback, requests, people, workbook, nightly check) and X3 are not built.
+
+**AWS: no new resource and no new permission.** The portal function already reads `sites/*` (the `index.html` check), the tokens table and the leads table. The only change is the portal function code and the portal pages (`exports.js`, `teacher.js`, `teacher.html`, `leads_admin.js`) and the new settings in the generated settings file.
+
+**Laptop steps.**
+1. `git checkout main && git pull` (after PR 55 is merged, in order with the others in section 14).
+2. Optional: `node tests/run.mjs`.
+3. `node setup.mjs plan --profile default > plan.txt` (add `--enable leads` if lead analytics is on). Never pipe it through `head`. Expect: portal function code updated, portal pages republished. **Stop if it removes any live resource** (section 5).
+4. `node setup.mjs apply <plan id> --profile default`.
+
+**Post-apply checklist.**
+- [ ] Hard-refresh the teacher page (Ctrl+F5): an **Exports** tab appears after Usage.
+- [ ] **Sites status → Download CSV**: opens in Excel or Google Sheets without garbled characters; a site you know is live says **Working** with HTTP code 200 and a response time; a token that was never deployed says **Not published**; a revoked one says **Offline (expected)**.
+- [ ] Break one test site on purpose (delete its `sites/<name>/index.html` copy or use a throwaway project that failed to deploy): it says **Not working** with the reason. Restore it.
+- [ ] **Without the live check** downloads fast and the reason column says "Not checked".
+- [ ] Leads tab: **Short CSV** has 9 columns and follows the filters; **Per-site CSV** has counts only.
+- [ ] The Exports tab shows "Last downloaded" under each file after the first download.
+- [ ] Portal function logs: `"portal": "export"` lines with `name`, `rows`, `total`, no names or phones, no `AccessDenied`.
+- [ ] Tell the thread what failed (copy the red message); fixes come as new PRs.
+
+## 22. Built: build levels, phases L1, L2 and L3 (kit 2.20.0 and portal code, no new AWS resource, unreleased, 2026-12-12)
 
 **What it is.** Every project can have a build level (Low, Medium, High, Critical) that decides how many questions the AI asks, how much it reads, whether it plans, which tests and reviews it does and how long it takes (about 10, 30, 90, 180 minutes). The **student chooses** at the start of a new app from a table that also says which model, setting and mode to pick in **their own editor** (Antigravity, Cursor, Claude Code, Copilot, Gemini CLI, others); the kit sets no editor setting and forces no model. Guide: `docs/BUILD_LEVELS.md`; plan: `docs/future/CRITICALITY_LEVELS_PLAN.md`; testing: `docs/testing/BUILD_LEVELS_TESTING.md`.
 
@@ -329,4 +371,3 @@ New `docs/future/DOCKER_EXPORT_PLAN.md` (linked from `docs/README.md` and `docs/
 - [ ] After a deploy the drawer's "Last deploy" shows the level, editor and minutes.
 
 **Not built.** The gate summary in the deploy report and a Sites-table column (small L3 follow-ups), L4 (teacher approves the first public deploy of a Critical app; gates warn to block), one eval scenario per level. Open decisions in the plan: CL-D2 (default level), CL-D3 (warn then block), CL-D4, CL-D6 to CL-D9; all on their recommended defaults.
-

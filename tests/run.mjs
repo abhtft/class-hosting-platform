@@ -36,6 +36,11 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
+  const r = spawnSync(python, [join(here, 'test_exports.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('sheets: keyless Google access (fake Google, AWS and clock)', () => {
   const r = spawnSync(python, [join(here, 'test_google_sheets_auth.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -116,6 +121,11 @@ await step('build levels, teacher side: class and per-project lowest and highest
   const r = spawnSync(python, [join(here, 'test_build_levels_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   const page = spawnSync('node', [join(here, 'test_build_levels_page.mjs')], { encoding: 'utf8' });
+  assert.equal(page.status, 0, page.stderr || page.stdout);
+});
+
+await step('master switch: one "All features" switch in the teacher drawer (on, off, mixed), switches the rest on in order (jobs after the backend), all off in reverse, skips jobs when the backend fails, locked when revoked', () => {
+  const page = spawnSync('node', [join(here, 'test_master_switch_page.mjs')], { encoding: 'utf8' });
   assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
@@ -243,6 +253,8 @@ await step('web: folder checks and zip builder (zip validated by the Lambda code
   assert.equal(r.status, 0, r.stderr || r.stdout);
   const usage = spawnSync('node', [join(here, 'test_usage.mjs')], { encoding: 'utf8' });
   assert.equal(usage.status, 0, usage.stderr || usage.stdout);
+  const exportsPage = spawnSync('node', [join(here, 'test_exports_page.mjs')], { encoding: 'utf8' });
+  assert.equal(exportsPage.status, 0, exportsPage.stderr || exportsPage.stdout);
 });
 
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {

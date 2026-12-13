@@ -10,7 +10,9 @@ import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
 import { publicNameSection } from './public_name.js';
 import { buildLevelsSection } from './build_levels.js';
+import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
+import { createExportsTab } from './exports.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -27,6 +29,7 @@ let overview = null; // storage across the class (null until loaded, {unavailabl
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
+const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
 const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
 let filterBy = 'all';
@@ -132,7 +135,7 @@ function render() {
   $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'preview', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['students', 'preview', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -149,6 +152,8 @@ function render() {
     rows = feedbackTab();
   } else if (tab === 'usage') {
     rows = usageTab();
+  } else if (tab === 'exports') {
+    rows = exportsTab.view();
   } else if (tab === 'leads') {
     rows = leadsTab.view();
   } else if (tab === 'library') {
@@ -1023,6 +1028,7 @@ function drawerContent(t) {
     peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),
+    masterSwitch(t, { live, call, reload: load }),
     ...(features.length ? features : [h('p', { class: 'small muted', style: 'margin:0' }, 'No optional features are switched on for this platform yet. Switch them on in your terminal with:  plan --enable backend,ai,gemini,storage  and then  apply <id>  (see the teacher guide). Each one stays off for every student until you switch it on here.')]));
 }
 
@@ -1364,6 +1370,7 @@ $('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };
+$('tab-exports').onclick = async () => { tab = 'exports'; render(); await exportsTab.load(); };
 $('tab-leads').onclick = async () => { tab = 'leads'; render(); await leadsTab.load(); };
 $('tab-storage').onclick = async () => { tab = 'storage'; render(); await loadOverview(); render(); };
 $('tab-library').onclick = async () => { tab = 'library'; render(); await loadLibrary(); render(); };

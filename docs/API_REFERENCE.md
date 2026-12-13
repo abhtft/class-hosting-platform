@@ -596,6 +596,8 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
 | `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
 | `POST /api/admin/leads/forget` | `{phone}` or `{email}` | `{deleted}`: every lead of that person on every site |
+| `GET /api/admin/exports` | | `{exports: [{name, title, about, personal, columns, last: {at, rows}}], limits}`: the files the teacher can download ([EXPORTS.md](EXPORTS.md)) |
+| `GET /api/admin/exports/{sites-status\|leads-short\|leads-sites}?offset=&limit=&live=0&slug=&status=&q=` | | One page: `{name, csv, rows, total, next}`. `csv` carries the header only on the first page; `next` is the next offset or `null`. `sites-status` checks each site live unless `live=0`. `409` when lead analytics is not installed, `429` over `exports.perHour`. `no-store` |
 | `GET` / `POST /api/admin/leads/settings` | `{institute, privacy_url, marketing}` | `{available, class}`; `marketing` needs `institute` |
 | `GET /api/student/leads` | | `{enabled, unmasked, total, statuses, sources, last14, leads}`; contacts masked unless the teacher set `unmask` |
 

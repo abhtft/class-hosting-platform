@@ -249,8 +249,20 @@ Design: [future/DOCKER_EXPORT_PLAN.md](future/DOCKER_EXPORT_PLAN.md). A student 
 
 - **Done when:** phase E1 (`npm run export`) is released in a kit version, CI builds and runs a real export of the kit template and the Node variant, and one real student project runs on Ani's laptop and on one outside host.
 
-## 25. Build levels: how much care the AI gives an app
+## 25. The student's own media: a resource folder and catalog
 
-Design: [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md); what is built: [BUILD_LEVELS.md](BUILD_LEVELS.md). Phases L1 (kit rules, level table, per-editor suggestions) and L2 (`npm run level`, the `build_level` tool, the gates, the live-eval cap) are built. **Not built:** L3 (the teacher's floor and ceiling per class and project in the portal, the level and gate results sent with each deploy, a Sites column), L4 (the teacher approves the first public deploy of a Critical app, gates switch from warn to block), one eval scenario per level in `starter/eval`.
+Design: [future/MEDIA_RESOURCE_PLAN.md](future/MEDIA_RESOURCE_PLAN.md). Every student app gets a `resources/` folder for its own photos, videos and documents, with one `resources/catalog.json` (what each file is, where to use it, alt text, rights, people and consent) that the AI editor reads before building a page. M1 is kit only: `npm run media`, a build step that publishes approved files with photo metadata stripped, `<Media id>`, check rules. M2 fills the folder from Google Drive: by hand from a downloaded zip and CSV (M2a, kit only), then linked (M2b), reusing Studio's Drive code on the platform (ownership code, folder boundary, catalog reader). Checked 2026-12-13: no media folder or catalog exists in the kit. **Plan only**; decisions R1 to R10 open, recommended answers in the plan. Only M2b changes AWS (one `lambda:InvokeFunction` on the Chatwoot worker for the deploy function, no new resource).
 
-- **Done when:** a student on each supported editor completes one build per level near its time target, the gates have run in warn mode for a term, and L3 and L4 are released.
+- **Done when:** M1 is released in a kit version with tests, one real student project shows catalog photos with real alt text on the live site, and (M2b) a linked Drive folder pulls only new and changed photos.
+
+## 26. Teacher portal exports
+
+Design: [future/EXPORTS_PLAN.md](future/EXPORTS_PLAN.md). One **Exports** tab with spreadsheet files (CSV first, one Excel workbook later): **sites status** with a live "working / not working" check and the reason, a **short leads** file and a **leads per site** summary (phase X1, no AWS change); usage and cost, feedback and site reports, requests, people, and a nightly check with "failing since" (X2); a Meta audience file and Google Sheets push (X3). Teacher only, no tokens or secrets in any file, an audit line per export. Phase X1 is **built** ([EXPORTS.md](EXPORTS.md)); X2 and X3 are not; decisions D1 to D7 were taken as the recommended defaults.
+
+- **Done when:** the sites status file marks a live site Working, a deleted `index.html` Not working, a new token Not published and a revoked one Offline, and every file opens cleanly in Excel and Google Sheets.
+
+## 27. Build levels: how much care the AI gives an app
+
+Design: [future/CRITICALITY_LEVELS_PLAN.md](future/CRITICALITY_LEVELS_PLAN.md); what is built: [BUILD_LEVELS.md](BUILD_LEVELS.md). Phases L1 (kit rules, level table, per-editor suggestions), L2 (`npm run level`, the `build_level` tool, the gates, the live-eval cap) and L3 (the teacher's floor and ceiling per class and project in the portal, the deploy report) are built. **Not built:** gate summary in the deploy report, a Sites column, L4 (the teacher approves the first public deploy of a Critical app, gates switch from warn to block), one eval scenario per level in `starter/eval`.
+
+- **Done when:** a student on each supported editor completes one build per level near its time target, the gates have run in warn mode for a term, and L4 is released.
