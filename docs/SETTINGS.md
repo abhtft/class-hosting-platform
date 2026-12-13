@@ -564,6 +564,14 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `exports.SLOW_MS` | Milliseconds after which the sites status export calls a site slow (3000): a label, not a limit. |
 | `exports.HISTORY_KEEP` | How many past exports the Exports tab remembers (100): a short history, no personal data. |
 | `exports.DAY` | Seconds in a day (86400). |
+| `site_feedback.MAX_SUMMARY` | Characters in a site feedback summary (140): the field length of the kit's form. |
+| `site_feedback.MAX_DETAILS` | Characters in a site feedback message's details (2000): the field length of the kit's form. |
+| `site_feedback.MAX_AREA` | Characters kept of the part of the site a message is about (40): a label. |
+| `site_feedback.PER_IP_LIMIT` | Site feedback messages one visitor may send to one site in 10 minutes (5): a spam guard, said in the form's own words. |
+| `site_feedback.PER_SITE_PER_DAY` | Site feedback messages one site keeps per day (200): bounds the table and the teacher's inbox. |
+| `site_feedback.MAX_CONTEXT` | Characters kept of each page detail (path, window size, language, kit version) sent with site feedback (120). |
+| `site_feedback.PER_IP_WINDOW` | Seconds of the per-visitor site feedback window (600, ten minutes), said in the form's own words. |
+| `site_feedback.KEEP_DAYS` | Days a site feedback message is kept (180): the same as the portal's own feedback, said in the form. |
 | `resource_requests.MAX_SERVICE` | The longest service name in a proposal (80 characters): a name, not a description. |
 | `extras.AUDIT_KEEP_DAYS` | Days one line of the AWS extras history is kept (400): a little over a school year. |
 | `extras.REMOVE_AFTER_DAYS` | Days after a project expires before its AWS extras are removed (30): paused at expiry, so an extension in that month brings them back unchanged. |

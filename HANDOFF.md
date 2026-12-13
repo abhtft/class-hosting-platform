@@ -397,3 +397,30 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] When you next release: set `2.21.0` in the four files, record the hash, tag; the publish note disappears and `source.release` is `true`.
 
 **Not built (after the AWS move):** V2 several kits on the portal (`kits/<version>/` + `latest`), V3 the portal records each project's kit version, V4 teacher pin / class default with a `minKit` floor, V5 no auto-sync across a major.
+
+## 24. Built: a proper Feedback form on every student site (kit and portal code, no new AWS resource or permission, unreleased, 2026-12-14)
+
+**Why.** ani: the feedback on 2.20 sites is "absurd" (Spiti Valley Chronicles, Basera: bare text box and buttons inside the header, because the form's styles lived in the student's `styles.css`, which AI editors rewrite). Every site, new or synced, should have a strong structured form, and the teacher wants a per-project on/off switch, on by default. Guide: [docs/SITE_FEEDBACK.md](docs/SITE_FEEDBACK.md).
+
+**What changed.**
+- **Kit (2.21.0-dev, hash re-recorded):** `frontend/src/platform/SiteFeedback.tsx` (new platform file) + styles in `platform.css`: native `<dialog>` (top layer), phone bottom sheet, type / area / summary / details / page details, English or Hindi, honeypot. `src/FeedbackButton.tsx` is a three-line wrapper. `tools/platform.mjs` moves an unchanged old `FeedbackButton.tsx` once (backup in `.kit-backup/`); `tools/check.mjs` warns `feedback-old-form` and knows `/_feedback`; `tools/dev_server.py`/`.mjs` answer `/_feedback` locally; `vite.config.ts` defines `__KIT_VERSION__`; crash reports try `/app-feedback` then the platform; AGENTS.md "Help and feedback" rewritten.
+- **Platform:** `lambda/site_feedback.py` (new); `lambda/gateway.py` answers `/_feedback` right after the body-size check, before the backend checks; `lambda/portal.py` routes `GET /api/admin/site-feedback`, `POST /api/admin/site-feedback/{id}/done`, `POST /api/admin/tokens/{id}/site-feedback`, `GET /api/student/site-feedback`, `POST /api/student/site-feedback/{id}/done`, and `site_feedback` in the token view.
+- **Portal pages:** `web/site_feedback.js` (new): drawer switch "Feedback button", the Feedback tab's "Site feedback" section (filters, mark done, CSV), the student page card; `web/master_switch.js` includes it.
+
+**AWS: none new.** Rows go in the existing tokens table (`afb#...`, TTL 180 days; counters `afbip#`, `afbday#`). The gateway already has `GetItem/PutItem/UpdateItem` on it, the portal already scans it. The gateway only exists when the backend feature is on (it is on `student-hosting`); without it the form falls back to the site's own `/app-feedback`.
+
+**Laptop steps (Sunday apply).**
+1. `git checkout main && git pull`
+2. `node setup.mjs plan --profile default`: expect code updates to the gateway and portal functions, the portal pages and the kit; **no** new resource and **no** IAM change. Stop and ask if the plan shows anything else.
+3. `node setup.mjs apply <plan id> --profile default`
+4. Publish note "DEVELOPMENT kit 2.21.0-dev" is expected.
+
+**Post-apply checklist.** Run [docs/learning/testing/SITE_FEEDBACK_TESTING.md](docs/learning/testing/SITE_FEEDBACK_TESTING.md) (about 20 minutes). Short version:
+- [ ] A test site with no backend: Feedback opens a styled window, sends, shows Thank you.
+- [ ] Phone: a bottom sheet; Hindi words when the page is in Hindi.
+- [ ] Teacher Feedback tab shows it under Site feedback; filters, CSV and Mark done work.
+- [ ] Drawer switch off hides the button within a minute; on brings it back.
+- [ ] Gateway logs: `site_feedback saved` lines, no message text, no `AccessDenied`.
+
+**Not built:** visitor screenshots (needs an S3 grant on the gateway), alerts for new feedback.
+

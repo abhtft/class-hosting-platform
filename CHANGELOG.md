@@ -4,6 +4,14 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**A proper Feedback form on every student site (no new AWS resource or permission).** Guide: `docs/SITE_FEEDBACK.md`; checklist: `docs/learning/testing/SITE_FEEDBACK_TESTING.md`.
+
+- **Kit:** the Feedback button opens a styled form (a window on a laptop, a sheet on a phone, light and dark, English or Hindi): type, part of the site, summary, details, page details. It is a platform file (`frontend/src/platform/SiteFeedback.tsx`), so a rewritten `styles.css` can no longer break it. `npm run deploy` moves an unchanged old one-box `FeedbackButton.tsx` to the new one (backed up); `npm run check` warns `feedback-old-form` otherwise.
+- **Platform:** the gateway answers the reserved `/api/_feedback` itself (`lambda/site_feedback.py`), so it works without a backend or class storage and costs no backend run. Honeypot, 5 per visitor per 10 minutes, 200 per site per day, kept 180 days, no IP stored.
+- **Portal:** per-project **Feedback button** switch (on by default, in the master switch too); the Feedback tab's new **Site feedback** section with filters, mark done and CSV download; the student page shows their own site's messages.
+- **What you must do:** the usual `plan`, review, `apply` (gateway and portal functions, portal pages, kit). Students get the form at their next `npm run deploy`.
+- **Tests:** `tests/test_site_feedback.py`, `tests/test_site_feedback_page.mjs`, and new checks in `test_kit_update.mjs`, `test_check_baseline.mjs`, `test_master_switch_page.mjs`.
+
 **Kit versioning V1: one version number names one kit (no AWS change).** Plan: kit versioning plan (V1 of V1 to V5).
 
 - Work between releases now carries a pre-release version (`2.21.0-dev`); a released version's kit hash is frozen at its tag (a test checks every tag) and the Release workflow refuses a `-dev` version.

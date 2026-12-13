@@ -563,7 +563,10 @@ function fakeNpm(root, { extra = {}, topVersion, onlyTop = false, fail = false }
   assert.equal(hf.kind, 'app');
   assert.equal(hf.marker, 'helpAndFeedback');
   for (const f of hf.files) {
-    assert.ok(readFileSync(join(repo, 'starter', 'template', f.to)).equals(readFileSync(join(catalogDir, f.from))), `${f.to} is the starter's file`);
+    // an older project has no src/platform/ shell, so it gets the self-contained form of kit 2.17 to 2.20; once it has the shell,
+    // npm run deploy moves that form to the platform's Feedback form (tools/platform.mjs, tests/test_kit_update.mjs)
+    const expected = f.to === 'frontend/src/FeedbackButton.tsx' ? join(here, 'fixtures', 'old-feedback-button.tsx') : join(repo, 'starter', 'template', f.to);
+    assert.ok(readFileSync(expected).equals(readFileSync(join(catalogDir, f.from))), `${f.to} is the starter's file`);
   }
   const OLD_PY = 'import json\nimport time\nfrom urllib.parse import parse_qs\n\n\ndef respond(status, data):\n    return {"statusCode": status, "headers": {"content-type": "application/json"}, "body": json.dumps(data)}\n\n\ndef handler(event, context):\n    method = event["requestContext"]["http"]["method"]\n    path = event["rawPath"]\n\n    if method == "GET" and path == "/health":\n        return respond(200, {"ok": True})\n\n    return respond(404, {"error": "not_found"})\n';
   const OLD_TSX = "import { useState } from 'react'\nimport { api, ApiError } from './api'\n\nexport default function App() {\n  const [x, setX] = useState('')\n  return (\n    <main>\n      <h1>My class project</h1>\n      <p>hello</p>\n    </main>\n  )\n}\n";

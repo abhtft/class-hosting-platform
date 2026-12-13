@@ -106,6 +106,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [EXPORTS.md](EXPORTS.md) | Teacher exports: sites status, short leads, leads per site |
 | [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site |
 | [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch in the teacher drawer |
+| [SITE_FEEDBACK.md](SITE_FEEDBACK.md) | The Feedback form on every student site, the teacher's switch and inbox |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (parked, off by default) |
 | [APP_BASELINE.md](APP_BASELINE.md) | The standard frame every student app has and what `npm run check` requires |
 | [BUILD_LEVELS.md](BUILD_LEVELS.md) | Build levels (Low, Medium, High, Critical): how much care the AI gives a student's app |

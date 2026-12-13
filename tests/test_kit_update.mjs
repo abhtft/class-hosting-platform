@@ -170,6 +170,28 @@ try {
   assert.ok(kept.some((name) => !name.startsWith('2020')), 'the backup just made is kept');
   say('sync: the portal lists the kit-owned file hashes; an edited kit file is replaced after a backup, a deleted one stays deleted, line endings do not matter, student code is untouched, a bad hash is refused');
 
+  // ---- kit 2.21: the old one-box Feedback form (a student file) moves to the platform's form, once, only while it is the kit's old copy ----
+  const oldForm = read(join(here, 'fixtures', 'old-feedback-button.tsx'));
+  const moved = fresh('feedback-move');
+  writeFileSync(join(moved, 'frontend', 'src', 'FeedbackButton.tsx'), oldForm.replace(/\n/g, '\r\n')); // a Windows checkout is the same file
+  const moveDry = platform(moved, 'update', '--portal', portal);
+  assert.match(moveDry.text, /moves\s+frontend\/src\/FeedbackButton\.tsx/, moveDry.text);
+  assert.equal(read(join(moved, 'frontend', 'src', 'FeedbackButton.tsx')), oldForm.replace(/\n/g, '\r\n'), 'update without --apply writes nothing');
+  const movedRun = platform(moved, 'sync', '--portal', portal);
+  assert.equal(movedRun.status, 0, movedRun.text);
+  assert.match(movedRun.text, /moved\s+frontend\/src\/FeedbackButton\.tsx/);
+  assert.equal(read(join(moved, 'frontend', 'src', 'FeedbackButton.tsx')), read(join(repo, 'starter', 'template', 'frontend', 'src', 'FeedbackButton.tsx')));
+  const movedBackup = join(moved, '.kit-backup', readdirSync(join(moved, '.kit-backup'))[0], 'frontend', 'src', 'FeedbackButton.tsx');
+  assert.match(read(movedBackup), /Share a suggestion or report a problem/, 'the old form is backed up first');
+  assert.doesNotMatch(platform(moved, 'sync', '--portal', portal).text, /moved\s+frontend/, 'it moves once');
+  const ownForm = fresh('feedback-own');
+  const ownButton = "import { IconButton } from './ui'\n// my own designed feedback form (POST /api/app-feedback)\nexport default function FeedbackButton() { return null }\n";
+  writeFileSync(join(ownForm, 'frontend', 'src', 'FeedbackButton.tsx'), ownButton);
+  const ownRun = platform(ownForm, 'sync', '--portal', portal);
+  assert.equal(ownRun.status, 0, ownRun.text);
+  assert.equal(read(join(ownForm, 'frontend', 'src', 'FeedbackButton.tsx')), ownButton, 'an app with its own feedback button keeps it');
+  say('feedback form: the old one-box FeedbackButton.tsx moves to the platform form once (backed up, dry run writes nothing); an app\'s own button is kept');
+
   // ---- package.json: the kit's scripts that are missing are added; the student's own are never changed ----
   const scripty = fresh('scripty');
   const pkgPath = join(scripty, 'package.json');

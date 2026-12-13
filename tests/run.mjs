@@ -440,6 +440,16 @@ await step('feedback form page: current screen, screen details, image checks, re
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site feedback: the Feedback form on every student site (/_feedback answered by the platform, no backend needed), honeypot, rate limits, the teacher switch (on by default), teacher inbox, student list', () => {
+  const r = spawnSync(python, [join(here, 'test_site_feedback.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback page: CSV download (formula-safe, Hindi kept), inbox filters (open, type, site, words)', () => {
+  const r = spawnSync('node', [join(here, 'test_site_feedback_page.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run login -- --google: the computer makes its own token and sends only a hash, shows a code, waits for the student, saves the token in .env.local and never prints it; a refusal saves nothing', () => {
   const r = spawnSync('node', [join(here, 'test_pair_cli.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

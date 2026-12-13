@@ -8,6 +8,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
+| 14 Dec | Feedback form on every student site (styled window / phone sheet, Hindi, platform keeps messages, teacher switch on by default, Site feedback inbox with filters and CSV) | this PR | Built, no new AWS resource | Merge; Sunday apply (HANDOFF 24); run `SITE_FEEDBACK_TESTING.md` |
 | 13 Dec | Kit versioning: tags not branches, honest version numbers (V1 built); several kits per portal, teacher pins, version per project (V2 to V5 after the AWS move) | this PR (V1) | V1 built, no AWS change; V2 to V5 waiting (reminder 7 Jan) | Nothing for V1 (git pull); after the move, say go for V2 and V3 |
 | 13 Dec | Documents in four zones (reference, plans, learning, archive) and the weekly Thursday night upkeep (`docs/DOC_MAINTENANCE.md`) | this PR | Built (docs only, nothing to apply) | Merge; read the first Thursday report |
 | 13 Dec | Student media resource folder and catalog (local, then Drive via Studio) | 59 | Merged (plan) | Answer R1 to R10; say whether to build M1 and M2a |
@@ -32,6 +33,6 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 ## Waiting on Ani
 
 - **Applied & verified:** `student-hosting` is on `2.20.0` (`node setup.mjs verify --user abhishek --profile default` passed all live checks; optional: configure alert email & monthly budget via `node setup.mjs alerts --email <address> --profile default`).
-- **Checklists:** run the post-apply checklists in `HANDOFF.md` (sections 14, 17, 18, 20, 21, 22) and the testing guides.
+- **Checklists:** run the post-apply checklists in `HANDOFF.md` (sections 14, 17, 18, 20, 21, 22; 24 after the next apply) and the testing guides.
 - **Console:** raise the Lambda concurrency limit, move off the Free plan, turn on branch protection and secret scanning.
 - **Open decisions:** media resources R1 to R10, build levels CL-D2/D3/D4/D6–D9, Docker X1 to X10, beta B1 to B5, Play P1 to P6, Playground AWS mode phase A.

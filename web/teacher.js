@@ -12,6 +12,7 @@ import { publicNameSection } from './public_name.js';
 import { buildLevelsSection } from './build_levels.js';
 import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
+import { createSiteFeedbackSection, siteFeedbackFeature } from './site_feedback.js';
 import { createExportsTab } from './exports.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
+const siteFeedback = createSiteFeedbackSection({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id) }); // every site's Feedback form messages (site_feedback.js)
 const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
 let filterBy = 'all';
@@ -67,7 +69,7 @@ async function loadOverview() {
 
 async function loadFeedback() {
   try {
-    feedbackData = await call('/api/admin/feedback');
+    [feedbackData] = await Promise.all([call('/api/admin/feedback'), siteFeedback.load()]);
   } catch (e) {
     $('error').textContent = e.message;
   }
@@ -276,8 +278,9 @@ function feedbackTab() {
   const appTotal = apps.reduce((sum, a) => sum + (a.count || 0), 0);
   const head = h('div', { class: 'tiles inner' },
     tile('Portal messages', feedbackData.open || 0, `${portalItems.length} total`),
+    tile('Site feedback', siteFeedback.open(), 'open messages from the Feedback button on sites'),
     tile('Apps with feedback', apps.length, `${appTotal} message${appTotal === 1 ? '' : 's'} from storage`));
-  const out = [head];
+  const out = [head, ...siteFeedback.view()];
   out.push(h('h3', { class: 'section-title', style: 'padding:12px 16px 4px;margin:0' }, 'Portal feedback'));
   if (!portalItems.length) {
     out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
@@ -1005,6 +1008,7 @@ function drawerContent(t) {
   }
   if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
   if (t.leads?.available) features.push(leadsFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-leads').click(); } }));
+  if (t.site_feedback?.available) features.push(siteFeedbackFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-feedback').click(); } }));
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
