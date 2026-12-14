@@ -1,5 +1,6 @@
 // Tells the student, in one line, when a newer class kit is available (or when theirs is too old). Used by `npm run check`, `npm run deploy`
-// and the editor's MCP server. It never changes anything: updating is `npm run platform -- update --apply`.
+// and the editor's MCP server. It never changes anything: updating is `npm run kit update`.
+// It offers RELEASED kits only (kits/index.json on the portal); a development kit is offered only with PLATFORM_KIT_CHANNEL=dev.
 //
 // Quiet by design: it asks the portal at most once a day (the answer is kept in .platform-notice.json), waits at most 2 seconds, says nothing
 // when offline, and prints only for a person at a terminal (not in CI, not when output is piped), so logs and scripts stay clean.
@@ -30,6 +31,15 @@ export function compareVersions(a, b) {
   return preA < preB ? -1 : 1;
 }
 
+/** A released kit version: no pre-release part ("2.21.0" yes, "2.21.0-dev" no). */
+export const isRelease = (version) => /^\d+\.\d+\.\d+$/.test(String(version || ''));
+
+/** The newest released version: from kits/index.json when the portal keeps one, otherwise the root kit when it is a release. '' when none. */
+export function newestRelease(root, index) {
+  const listed = (Array.isArray(index?.released) ? index.released : []).map((r) => String(r?.version ?? r)).filter(isRelease);
+  return listed.sort((a, b) => compareVersions(b, a))[0] ?? (isRelease(root?.kitVersion) ? root.kitVersion : '');
+}
+
 const readJson = (path, fallback = {}) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; } };
 
 /** The package.json scripts the portal says belong to the kit that this project does not have yet: { name: command }. */
@@ -53,24 +63,29 @@ export async function kitStatus(root, { fresh = false } = {}) {
       const response = await fetch(`${portal}/kit-version.json`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!response.ok) return null;
       remote = await response.json();
+      // the released kits (kit versioning V2); an older portal has no list, and then only a released root kit is offered
+      const index = await fetch(`${portal}/kits/index.json`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
+      remote = { ...remote, newestRelease: newestRelease(remote, index) };
       try { writeFileSync(cachePath, JSON.stringify({ checkedAt: Date.now(), portal, remote })); } catch { /* a read-only folder just means asking again next time */ }
     } catch {
       return null; // offline, slow or no such portal: say nothing
     }
   }
   const mine = platform.kitVersion || '0';
+  const dev = process.env.PLATFORM_KIT_CHANNEL === 'dev';
+  const latest = dev ? remote.kitVersion : remote.newestRelease ?? (isRelease(remote.kitVersion) ? remote.kitVersion : '');
   return {
-    mine, latest: remote.kitVersion, minKit: remote.minKit || '0',
-    tooOld: compareVersions(mine, remote.minKit || '0') < 0, newer: compareVersions(mine, remote.kitVersion) < 0,
+    mine, latest, dev, minKit: remote.minKit || '0',
+    tooOld: compareVersions(mine, remote.minKit || '0') < 0, newer: Boolean(latest) && compareVersions(mine, latest) < 0,
     missing: Object.keys(missingScripts(root, remote)),
   };
 }
 
 export function noticeText(status) {
   if (!status) return '';
-  const fix = 'npm run platform -- update --apply';
+  const fix = 'npm run kit update';
   if (status.tooOld) return `⚠ Your class kit (${status.mine}) is too old for this platform. Update it now:  ${fix}`;
-  if (status.newer) return `ℹ A newer class kit is available (you have ${status.mine}, the portal has ${status.latest}). Update:  ${fix}`;
+  if (status.newer) return `ℹ A newer class kit is available (you have ${status.mine}, ${status.dev ? 'the newest development kit is' : 'your teacher released'} ${status.latest}). Update:  ${fix}`;
   if (status.missing.length) return `ℹ Your package.json is missing kit scripts (${status.missing.join(', ')}). Add them with:  ${fix}`;
   return '';
 }

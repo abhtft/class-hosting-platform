@@ -38,8 +38,16 @@ assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:UpdateItem\]\n\s+Resourc
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:Query\]\n\s+Resource: !GetAtt StudentDataTable\.Arn", fn)
 assert re.search(r"Action: \[dynamodb:PutItem, dynamodb:DeleteItem\]\n\s+Resource: !GetAtt TokensTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['scoll#\*'\]", fn), \
     "the tokens table may be written only under the scoll# keys (the list of a student's collection names)"
-assert len(re.findall(r"dynamodb:PutItem", fn)) == 2, "PutItem exactly twice: the data table and the scoll# keys"
-assert "dynamodb:Scan" not in fn, "no scans"
+# EU3: "delete my account" in a student app removes that visitor's leads on that site; only with lead analytics, and as narrow as the leads code allows
+leads_grants = re.findall(r"- UseLeads\n\s+- Effect: Allow\n\s+Action: (dynamodb:\w+)\n\s+Resource: !GetAtt LeadsTable\.Arn((?:\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \[[^\]]*\])?)", fn)
+assert [(a, re.sub(r"\s+", " ", c).strip()) for a, c in leads_grants] == [
+    ("dynamodb:Scan", ""),
+    ("dynamodb:DeleteItem", "Condition: ForAllValues:StringLike: dynamodb:LeadingKeys: ['lead#*', 'dup#*']"),
+    ("dynamodb:PutItem", "Condition: ForAllValues:StringLike: dynamodb:LeadingKeys: ['gone#*']"),
+], leads_grants
+assert "LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, '']" in fn
+assert len(re.findall(r"dynamodb:PutItem", fn)) == 3, "PutItem exactly three times: the data table, the scoll# keys and the leads gone# rows"
+assert fn.count("dynamodb:Scan") == 1, "the only scan is the leads table's (to find a visitor's leads); never the data or tokens table"
 objects = re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", fn)
 assert objects == ["${SitesBucket.Arn}/userdata/*"], f"objects: userdata/ only, found {objects}"
 assert re.search(r"Action: s3:ListBucket\n\s+Resource: !GetAtt SitesBucket\.Arn\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix: \['userdata/\*'\]", fn), "listing is limited to userdata/"

@@ -65,6 +65,10 @@ try {
   await fails('not_found', () => storage.files.url('note.txt'));
   say('files: put (multipart, file last), list, download link, upload target, delete, limits');
 
+  assert.deepEqual(await storage.forgetVisitorLeads(`v${'@'}mail.example.com`), { deleted: 0, available: false }, 'a platform without lead analytics');
+  await fails('bad_request', () => storage.forgetVisitorLeads('not an address'));
+  say('forgetVisitorLeads asks the platform to remove this site\'s leads for one e-mail');
+
   use(info.tight_key);
   await storage.put('t', 'a', 1);
   await storage.get('t', 'a');
@@ -105,6 +109,7 @@ try {
   await fails('bad_request', () => storage.put('Bad', 'x', 1));
   await fails('too_large', () => storage.put('notes', 'big', 'x'.repeat(70000)));
   assert.ok(existsSync(process.env.CLASS_STORAGE_DIR));
+  assert.deepEqual(await storage.forgetVisitorLeads(`v${'@'}mail.example.com`), { deleted: 0, local: true }, 'no leads on a student\'s computer');
   say('on a student\'s computer everything works from a local folder, with the same rules');
   console.log('test_class_storage.mjs: all passed');
 } finally {

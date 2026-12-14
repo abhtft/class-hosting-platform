@@ -91,7 +91,7 @@ Ask the AI: *"Which build level is this project at?"* It should call `build_leve
 
 ## 6. An older app
 
-Take a project made before this change (no `buildLevels` in `platform.json`). `npm run check` shows **no** new level result. Run `npm run platform -- update --apply` (or deploy: the kit syncs itself): `LEVELS.md` and `npm run level` arrive; a new AI session in that project runs the level questions because no level is set, and only then do level results start to appear.
+Take a project made before this change (no `buildLevels` in `platform.json`). `npm run check` shows **no** new level result. Run `npm run kit update` (or deploy: the kit syncs itself): `LEVELS.md` and `npm run level` arrive; a new AI session in that project runs the level questions because no level is set, and only then do level results start to appear.
 
 ## 7. The teacher's limits (after the portal apply)
 

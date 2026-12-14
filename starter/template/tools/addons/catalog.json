@@ -763,7 +763,7 @@
       "license": "MIT",
       "source": "written for this platform (docs/future/APP_BASELINE_PLAN.md, docs/APP_BASELINE.md)",
       "marker": "appBaseline",
-      "howto": "Adds the app baseline to an app made before kit 2.20.0: the shell every app now starts with (a header with links, a footer, page routes, a 'page not found' page, a crash screen, messages and a light/dark switch). The shell's code is the platform folder frontend/src/platform/, which arrives with the kit: run npm run platform -- update --apply first. This add-on adds frontend/src/site.json (the app's name, description, owner, contact and what the app keeps: fill it in), frontend/src/LegalPages.tsx (the About, Privacy, Terms and Contact pages, written from site.json: make every sentence true for the app) and wraps the page in App.tsx with <AppShell site={site}> and <Routes>, so the whole old page becomes the home page. After adding it: (1) change the outer <main> of your old page to a <div>, because the shell already has the one <main>; (2) move the old Help toggle into a route (path /help showing <HelpPage />) and list it in site.json nav; (3) split other screens into more routes; (4) run npm run check and npm run dev and click every link and an address that does not exist. Keep HelpPage and FeedbackButton reachable.",
+      "howto": "Adds the app baseline to an app made before kit 2.20.0: the shell every app now starts with (a header with links, a footer, page routes, a 'page not found' page, a crash screen, messages and a light/dark switch). The shell's code is the platform folder frontend/src/platform/, which arrives with the kit: run npm run kit update first. This add-on adds frontend/src/site.json (the app's name, description, owner, contact and what the app keeps: fill it in), frontend/src/LegalPages.tsx (the About, Privacy, Terms and Contact pages, written from site.json: make every sentence true for the app) and wraps the page in App.tsx with <AppShell site={site}> and <Routes>, so the whole old page becomes the home page. After adding it: (1) change the outer <main> of your old page to a <div>, because the shell already has the one <main>; (2) move the old Help toggle into a route (path /help showing <HelpPage />) and list it in site.json nav; (3) split other screens into more routes; (4) run npm run check and npm run dev and click every link and an address that does not exist. Keep HelpPage and FeedbackButton reachable.",
       "after": "Fill in frontend/src/site.json, change the old page's outer <main> to a <div>, then run npm run check and npm run dev.",
       "files": [
         {
@@ -775,8 +775,8 @@
         {
           "from": "files/baseline/LegalPages.tsx",
           "to": "frontend/src/LegalPages.tsx",
-          "sha256": "3cba239e2a0817ed0c5314faf17721d1ee61ec2e5ec72f2b320f2b3f5d36ad9b",
-          "bytes": 5269
+          "sha256": "3dd1c6f74c437955fc39951769027b1cf3d6ddc7f8497a00a34dfe3fa927d9de",
+          "bytes": 5468
         }
       ],
       "edits": [

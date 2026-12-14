@@ -75,7 +75,7 @@ Do this after the steps in `HANDOFF.md` section 9 (`git pull`, `plan`, review, `
 |---|---|---|
 | New headers | `curl -sI https://<a student site>/ \| grep -i "permissions-policy\|cross-origin-opener\|content-security-policy"` | `permissions-policy` (payment, USB, serial, Bluetooth off), `cross-origin-opener-policy: same-origin-allow-popups`, and **`content-security-policy-report-only`** (not `content-security-policy`). The existing `strict-transport-security`, `x-content-type-options` and `referrer-policy` are still there |
 | An old site still works | Open one existing student site | Unchanged and working; the browser console may list "would block" lines from the report-only policy (that is expected) |
-| Publish a new app | Deploy a project from a fresh kit (a new project, or `npm run platform -- update --apply` on a test one, then push) | The deploy succeeds; `https://<site>/robots.txt` and `/sitemap.xml` exist and list the app's pages; the home page source has an absolute `og:image` and a `canonical` link |
+| Publish a new app | Deploy a project from a fresh kit (a new project, or `npm run kit update` on a test one, then push) | The deploy succeeds; `https://<site>/robots.txt` and `/sitemap.xml` exist and list the app's pages; the home page source has an absolute `og:image` and a `canonical` link |
 | Share preview | Paste the site address into WhatsApp or a link-preview tool | Title, description and picture show |
 | Publish a hand-made or older site | Deploy one | Published exactly as uploaded (no robots or sitemap added) |
 | Report this site | Footer **Report this site** on a student app | The public report page opens for that site; send a test report; it appears in the teacher's **Feedback** tab with the page "report" |
@@ -93,7 +93,7 @@ Use a copy of a real older project, never the only copy.
 | Step | Expected |
 |---|---|
 | `npm run check` before anything | No baseline results at all (the app did not ask for it); the deploy still works |
-| `npm run platform -- update --apply` | `src/platform/` appears, `class_account` and `class_forms` arrive in `backend/` (for the app's own language) |
+| `npm run kit update` | `src/platform/` appears, `class_account` and `class_forms` arrive in `backend/` (for the app's own language) |
 | `npm run addons -- add app-baseline` | Reports the edits to `App.tsx`; `site.json` and `LegalPages.tsx` added; `appBaseline` set. If the files differ too much it says so and changes nothing |
 | `npm run check`, `npm run build`, `npm run dev` | The old page is the home route inside the shell; fix the outer `<main>` as `docs/APP_BASELINE.md` says; the check is green or lists what to do |
 | `npm run addons -- remove app-baseline` | The old page comes back exactly |

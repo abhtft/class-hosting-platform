@@ -3,7 +3,8 @@
 POST /api/site-report   {site, reason, details, contact?}  (public, no sign-in)
 
 The report is saved as a portal feedback message with page "report", so the teacher sees it in the Feedback tab with the other messages, and the
-alert e-mail (when the teacher has one) says a report arrived. A person can send at most RATE_LIMIT_PER_HOUR reports an hour (by address).
+alert e-mail (when the teacher has one) says a report arrived. The row also keeps the site, the reason and a status (open, acted, dismissed): the
+Feedback tab is the takedown queue (feedback.set_report_status), and it offers "Take site offline" when the site belongs to a project here. A person can send at most RATE_LIMIT_PER_HOUR reports an hour (by address).
 Nothing about the reporter is kept except what they type.
 """
 import json
@@ -54,7 +55,7 @@ def submit(event, body, now):
     eid = secrets.token_hex(8)
     portal.db().put({
         "pk": f"{feedback.PORTAL_PREFIX}{int(now):010d}#{eid}", "id": eid, "page": "report", "sender": "visitor", "message": message[:feedback.MAX_MESSAGE_CHARS + 400],
-        "created_at": int(now), "done": False, "ttl": int(now + 180 * portal.DAY),
+        "created_at": int(now), "done": False, "ttl": int(now + 180 * portal.DAY), "site": site, "reason": reason, "status": "open",
     })
     existing = portal.db().list_prefix(feedback.PORTAL_PREFIX)
     if len(existing) > feedback.MAX_PORTAL_ITEMS:

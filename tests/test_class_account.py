@@ -119,13 +119,40 @@ try:
 
     # delete my account
     assert call("POST", "/account/delete", {}, cookie=fresh)[0] == 400 and call("POST", "/account/delete", {"confirm": "yes"}, cookie=fresh)[0] == 400
+    acc.register(user, "feedback", "f-registered")
+    storage.put("feedback", "f-registered", {"message": "registered", "visitor": "local-visitor"})
+    storage.put("feedback", "f-old", {"message": "older, never registered", "visitor": "local-visitor"})
+    storage.put("feedback", "f-other", {"message": "someone else", "visitor": "someone-else"})
+    storage.put("feedback", "f-anon", {"message": "no visitor"})
+    storage.put("forms-contact", "e-old", {"fields": {"text": "hi"}, "visitor": "local-visitor"})
+    storage.put("forms-quiz", "q-old", {"fields": {"text": "not scanned"}, "visitor": "local-visitor"})
+    asked = []
+    real_forget = storage.forget_visitor_leads
+    storage.forget_visitor_leads = lambda email: asked.append(email) or {"deleted": 2}
     status, data, cookies = call("POST", "/account/delete", {"confirm": True}, cookie=fresh)
-    assert status == 200 and data["removed"] == 1 and "Max-Age=0" in cookies[0]
+    storage.forget_visitor_leads = real_forget
+    assert status == 200 and data["removed"] == 4 and data["leads"] == 2 and "Max-Age=0" in cookies[0], data
+    assert asked == ["local-visitor.mail.test"], "the leads are matched by the e-mail of the signed-in visitor, never one from the page"
     for collection in (acc.PROFILE, acc.SETTINGS, acc.OWNED, acc.NOTICES):
         assert storage.get(collection, "local-visitor") is None, collection
     assert storage.get("notes", "n1") is None and storage.get("notes", "n9") == {"text": "not mine"}, "only this visitor's records go"
     assert storage.get(acc.PROFILE, "someone-else") is not None
-    say("delete my account needs confirm: true, removes the visitor's records and account data (not anyone else's) and ends the session")
+    assert storage.get("feedback", "f-registered") is None and storage.get("feedback", "f-old") is None and storage.get("forms-contact", "e-old") is None
+    assert storage.get("feedback", "f-other") and storage.get("feedback", "f-anon"), "other visitors' and anonymous feedback stay"
+    assert storage.get("forms-quiz", "q-old"), "a collection that is not scanned is left alone"
+    say("delete my account needs confirm: true, removes the visitor's records, registered and older feedback and contact entries, their leads by e-mail,"
+        " and account data (not anyone else's), and ends the session")
+
+    # a platform that cannot delete leads (older platform, storage refused): the account is still deleted, leads is None
+    acc.configure(scan_collections=("forms-quiz",))
+    def refuse(email):
+        raise storage.StorageError("not_found", "Not here.")
+    storage.forget_visitor_leads = refuse
+    status, data, _ = call("POST", "/account/delete", {"confirm": True}, cookie=session())
+    storage.forget_visitor_leads = real_forget
+    assert status == 200 and data["leads"] is None and data["removed"] == 1 and storage.get("forms-quiz", "q-old") is None, data
+    acc.configure()
+    say("when the platform cannot delete the leads the account is still deleted and the answer says leads: null; scan_collections chooses where to look")
 
     # under 18: no bio, never public
     acc.configure(under_18=True)

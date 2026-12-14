@@ -56,7 +56,11 @@ try {
   const own = [];
   for (let i = 0; i < 6; i++) own.push((await call('POST', '/forms/contact', { fields: { message: 'x' } }, cookie, '198.51.100.3'))[0]);
   assert.deepEqual(own, [201, 201, 201, 201, 201, 429]);
-  say('five entries an hour per visitor or address; the signed-in id is kept');
+  const mine = (await storage.items('forms-contact', { limit: 100 })).filter((r) => r.value.visitor === 'u1').map((r) => r.id);
+  assert.equal(mine.length, 5);
+  const owned = ((await storage.get('account-owned', 'u1', {})) || {}).items || [];
+  assert.deepEqual(owned.map(([, id]) => id).sort(), [...mine].sort(), 'a signed-in entry is registered, so "delete my account" finds it');
+  say('five entries an hour per visitor or address; the signed-in id is kept and the entry is registered as theirs');
 
   assert.equal((await call('GET', '/forms/contact/entries'))[0], 401);
   assert.equal((await call('GET', '/forms/contact/entries', undefined, cookie))[0], 403);

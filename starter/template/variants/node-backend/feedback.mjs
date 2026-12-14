@@ -4,6 +4,7 @@
 //
 // No visitor identity is stored unless class_auth is active and a visitor is signed in (and then only their id).
 import { randomBytes } from 'node:crypto';
+import * as classAccount from './class_account.mjs';
 import * as classAuth from './class_auth.mjs';
 import * as storage from './class_storage.mjs';
 
@@ -47,6 +48,13 @@ export async function route(method, path, event, body) {
       return [error.kind === 'not_enabled' ? 403 : 503, { error: error.kind, message: error.message }];
     }
     throw error;
+  }
+  if (user) {
+    try {
+      await classAccount.register(user, 'feedback', recordId); // so "delete my account" finds it
+    } catch (error) {
+      if (!(error instanceof storage.StorageError)) throw error; // the feedback is saved; the delete also scans the feedback collection
+    }
   }
   return [201, { ok: true }];
 }

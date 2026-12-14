@@ -38,6 +38,12 @@ jobs:
       - name: The tag must match the VERSION file
         run: |
           test "${GITHUB_REF_NAME}" = "v$(tr -d '[:space:]' < VERSION)" || { echo "::error::tag ${GITHUB_REF_NAME} does not match VERSION $(cat VERSION)"; exit 1; }
+      - name: The tagged commit must be on main (releases are cut only from main; docs/ENVIRONMENTS.md)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...main" --jq .status)"
+          case "$status" in identical|ahead) echo "Tagged commit is on main ($status)." ;; *) echo "::error::tag ${GITHUB_REF_NAME} points at a commit that is not on main ($status): merge the release pull request into main and tag there"; exit 1 ;; esac
       - name: A pre-release version (for example 2.21.0-dev) is never released
         run: |
           grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION || { echo "::error::VERSION $(cat VERSION) is a development version: set the release number (for example 2.21.0) before tagging"; exit 1; }

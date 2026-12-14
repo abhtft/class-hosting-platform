@@ -156,11 +156,11 @@ assert "/hooks/chatwoot" not in admin and "BackendApi" not in admin and "Gateway
 assert "CHATWOOT_TABLE: !Ref ChatwootTable" in admin and "CHATWOOT_BASE_URL" not in admin and "CHATWOOT_AUTH_STYLE" not in admin and "CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction" in admin and "CHATWOOT_MEMORY_TABLE" not in admin
 assert re.search(r"Timeout: 29", admin), "it waits for the worker's dry run"
 assert re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn", admin) and admin.count("lambda:InvokeFunction") == 2 and re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootBooksFunction\.Arn", admin), "it may start the one worker and the books function, nothing else"
-assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics and Studio's project items, one at a time"
+assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*', 'site#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics, Studio's project items and client site links, one at a time"
 assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['usage#\*'\]", admin), "Studio's spending view reads the usage counters, read only"
 assert "dynamodb:Scan" not in admin, "the admin function never scans a table"
 assert re.search(r"UseChatwootAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic\n", admin) and "ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']" in admin, "it may publish to the alert topic only, when there is one"
-assert re.search(r"Action: dynamodb:DeleteItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'suiterun#\*', 'lead#\*'\]", admin), "it may remove an agent item, a run it could not start, and a hashed lead (DPDP deletion), nothing else"
+assert re.search(r"Action: dynamodb:DeleteItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'suiterun#\*', 'lead#\*', 'site#\*'\]", admin), "it may remove an agent item, a run it could not start, a hashed lead (DPDP deletion) and a client site link, nothing else"
 code = re.sub(r"#[^\n]*", "", admin)
 assert sorted(re.findall(r"Action: (\[[^\]]*\]|[\w:]+)", code)) == ["[dynamodb:GetItem, dynamodb:PutItem]", "[dynamodb:GetItem, dynamodb:PutItem]", "[dynamodb:GetItem, dynamodb:Query]", "[s3:PutObject, s3:GetObject]", "[s3:PutObject, s3:GetObject]", "[secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret]", "dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:GetItem", "dynamodb:Query", "lambda:InvokeFunction", "lambda:InvokeFunction", "sns:Publish"], "exactly these permissions (Studio's spending view reads the usage counters; the two traces reads are read only and prefix limited; the books ones are the list item, the upload prefix and the books function; the connection one is the secrets below)"
 assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['suitecentral#\*'\]", admin), "the admin function can READ the central safety suite on its own statement"
@@ -179,10 +179,18 @@ assert "ChatwootAdminFunction" not in block("ChatwootReceiverFunction") and "/ad
 assert re.search(r"ChatwootTableName:\n    Condition: UseChatwoot\n    Description: [^\n]+\n    Value: !Ref ChatwootTable\n", template), "the table name is an output only when the adapter is on"
 
 # ---- nobody else gains anything: no student role, no existing function mentions the adapter ----
-for name in ("StudentSandboxRole", "StudentSandboxBoundary", "GatewayFunction", "DeployFunction", "SweeperFunction", "KnowledgeFunction", "KnowledgeWorkerFunction", "AiProxyFunction",
+for name in ("StudentSandboxRole", "StudentSandboxBoundary", "GatewayFunction", "SweeperFunction", "KnowledgeFunction", "KnowledgeWorkerFunction", "AiProxyFunction",
              "JobRunnerFunction", "StorageFunction", "BackendApi"):
     assert "Chatwoot" not in block(name) and "chatwoot" not in block(name), f"{name} must not know about the adapter"
 assert not re.search(r"secretsmanager:\*|secret:\*", template)
+# the portal (DeployFunction) knows only the chat's address and may read which agent answers a site (site#...), nothing else of the Chatwoot table
+deploy = block("DeployFunction")
+assert [line.strip() for line in deploy.splitlines() if "hatwoot" in line] == [
+    "SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)",
+    "CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)",
+    "- !If # Studio chat on client sites: the drawer shows which agent answers a site (site#...); reads only, nothing else in the Chatwoot table",
+    "- UseChatwoot", "Resource: !GetAtt ChatwootTable.Arn"], "the portal's only Chatwoot lines"
+assert re.search(r"- UseChatwoot\n\s+- Effect: Allow\n\s+Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['site#\*'\]\n\s+- !Ref AWS::NoValue", deploy), "a read of site#... only, when the adapter is on"
 
 # ---- the address is an output only when on ----
 assert re.search(r"ChatwootWebhookUrl:\n    Condition: UseChatwoot\n    Description: [^\n]+\n    Value: !Sub 'https://\$\{ChatwootApi\}\.execute-api\.\$\{AWS::Region\}\.\$\{AWS::URLSuffix\}/hooks/chatwoot'", template)
@@ -205,8 +213,8 @@ purge_fn = block("ChatwootPurgeFunction")
 pcode = re.sub(r"#[^\n]*", "", purge_fn)
 assert "Condition: UseChatwoot" in purge_fn and "Handler: chatwoot_archive.handler" in purge_fn and re.search(r"Type: Schedule\n\s+Properties:\n\s+Schedule: rate\(1 day\)", purge_fn) and purge_fn.count("Type: Schedule") == 1 and "HttpApi" not in purge_fn, "a daily schedule, nothing on the internet"
 assert sorted(re.findall(r"Action: ([\w:]+)", pcode)) == ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Scan"], "exactly these permissions"
-assert "dynamodb:LeadingKeys: ['agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'repeat#*', 'repeatstate#*', 'teach#*', 'teachidx#*']" in purge_fn, "it removes an agent's own items only (never msg#, mem#, media#, books#, usage# or tenant#)"
-assert purge_fn.count("dynamodb:LeadingKeys: ['tenant#*']") == 1 and "dynamodb:LeadingKeys: ['agent#*', 'tenant#*']" in purge_fn, "it writes only its business's list"
+assert "dynamodb:LeadingKeys: ['agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'repeat#*', 'repeatstate#*', 'teach#*', 'teachidx#*', 'site#*']" in purge_fn, "it removes an agent's own items (and its client site links) only (never msg#, mem#, media#, books#, usage# or tenant#)"
+assert purge_fn.count("dynamodb:LeadingKeys: ['tenant#*']") == 1 and "dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'site#*']" in purge_fn, "it writes only its business's list"
 for forbidden in ("secretsmanager:", "lambda:", "s3:", "SitesBucket", "TokensTable", "ChatwootMemoryTable", "bedrock", "dynamodb:UpdateItem"):
     assert forbidden not in pcode, f"the purge function must not have {forbidden}"
 print("  ok  the purge function: daily, the agent's own items only, no secret, no bucket, no message or memory item")

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { buildKitZip } from './build-kit.mjs';
 import { buildMcpPackage } from './build-mcp-package.mjs';
 import { fingerprint, verifyBytes } from './template/tools/signing.mjs';
+import { compareVersions } from './template/tools/update-notice.mjs';
 
 /**
  * A signer is { publicKeyPem, sign(bytes) -> base64 signature }. The real one is kmsSigner() (the key never leaves AWS KMS); tests and the local
@@ -58,7 +59,26 @@ export function sourceInfo(root, version, git = (...args) => execFileSync('git',
   return { gitCommit, dirty, tag, release: Boolean(tag) && !dirty && !String(version).includes('-') };
 }
 
-export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000), forceRefresh = false, source = null } = {}) {
+/** The change notes for one kit version: the CHANGELOG.md section headed `## <version>` (or `## Unreleased (<version>)`), at most 4000 characters.
+ *  They go inside the signed kit-version.json, so what a student reads before updating is what the teacher published. '' when there is none. */
+export function changeNotes(changelog, version) {
+  const lines = String(changelog || '').replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex((l) => l === `## ${version}` || l === `## Unreleased (${version})`);
+  if (at < 0) return '';
+  const end = lines.findIndex((l, i) => i > at && /^## /.test(l));
+  const text = lines.slice(at + 1, end < 0 ? undefined : end).join('\n').trim();
+  return text.length > 4000 ? `${text.slice(0, 3990).replace(/\s+\S*$/, '')} ...` : text;
+}
+
+/** kits/index.json after this publish (kit versioning V2): every released kit the portal keeps, newest first. Only a release is added. */
+export function releaseIndex(previous, version, release, now) {
+  const kept = (Array.isArray(previous?.released) ? previous.released : []).filter((r) => r && typeof r.version === 'string' && r.version !== version);
+  const released = release ? [{ version, publishedAt: now }, ...kept] : kept;
+  released.sort((a, b) => (a.version === b.version ? 0 : compareVersions(b.version, a.version)));
+  return { released };
+}
+
+export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000), forceRefresh = false, source = null, notes = '', previousIndex = null } = {}) {
   const base = String(portalUrl).replace(/\/$/, '');
   mkdirSync(dir, { recursive: true });
   const kit = buildKitZip(join(dir, 'starter-kit.zip'), { portalUrl: base, signingKey: signer?.publicKeyPem ?? '' });
@@ -76,7 +96,7 @@ export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], n
   const signed = signer ? { serial: now(), keyId: fingerprint(signer.publicKeyPem) } : {};
   // source (kit versioning V1): which commit this kit was built from and whether it is a tagged release, so "kit 2.21.0" always names one content
   const origin = source ? { source: { gitCommit: source.gitCommit, dirty: Boolean(source.dirty), tag: source.tag || '', release: Boolean(source.release) } } : {};
-  const manifest = Buffer.from(`${JSON.stringify({ kit: 'class-platform-starter', kitVersion: kit.version, ...signed, minKit: kit.minKit, scripts: kit.scripts, managed: kit.managed, zipSha256: kit.sha256, files: kit.files, ...origin, portalFiles }, null, 2)}\n`);
+  const manifest = Buffer.from(`${JSON.stringify({ kit: 'class-platform-starter', kitVersion: kit.version, ...signed, minKit: kit.minKit, scripts: kit.scripts, managed: kit.managed, zipSha256: kit.sha256, files: kit.files, ...origin, ...(notes ? { notes } : {}), portalFiles }, null, 2)}\n`);
   writeFileSync(join(dir, 'kit-version.json'), manifest);
   if (signer) { // the signature covers these exact bytes; it is checked here too, so a wrong key or a broken signer is never published
     const signature = signer.sign(manifest);
@@ -84,7 +104,23 @@ export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], n
     writeFileSync(join(dir, 'kit-version.json.sig'), `${signature}\n`);
   }
   const files = ['starter-kit.zip', 'version.json', 'kit-version.json', ...(signer ? ['kit-version.json.sig', 'signing-key.pub'] : []), pinned, 'class-platform-mcp.tgz', 'mcp-version.json'];
-  return { files, kitVersion: kit.version, mcpVersion: pack.version, signed: Boolean(signer), portalFiles };
+  // kit versioning V2: a clean tagged release is also kept in kits/<version>/ (the same signed bytes), and kits/index.json lists every release kept,
+  // so a student can take the newest RELEASE (not a development kit) or go to an exact one (npm run kit update -- --to <version>)
+  const release = Boolean(source?.release);
+  if (release || previousIndex) {
+    if (release) {
+      const folder = join(dir, 'kits', kit.version);
+      mkdirSync(folder, { recursive: true });
+      for (const name of ['starter-kit.zip', 'kit-version.json', ...(signer ? ['kit-version.json.sig'] : [])]) {
+        copyFileSync(join(dir, name), join(folder, name));
+        files.push(`kits/${kit.version}/${name}`);
+      }
+    }
+    mkdirSync(join(dir, 'kits'), { recursive: true });
+    writeFileSync(join(dir, 'kits', 'index.json'), `${JSON.stringify(releaseIndex(previousIndex, kit.version, release, now()), null, 2)}\n`);
+    files.push('kits/index.json');
+  }
+  return { files, kitVersion: kit.version, mcpVersion: pack.version, signed: Boolean(signer), portalFiles, release };
 }
 
 const pemOf = (der) => `-----BEGIN PUBLIC KEY-----\n${der.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END PUBLIC KEY-----\n`;

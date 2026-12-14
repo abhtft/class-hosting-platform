@@ -78,6 +78,8 @@ export function buildKit(out, { force = false, portalUrl = '', signingKey = '' }
   copy('student/class_account.mjs', 'variants/node-backend/class_account.mjs');
   copy('student/class_forms.py', 'backend/class_forms.py'); // a safe public form: honeypot, limits, owner-only list (docs/APP_BASELINE.md)
   copy('student/class_forms.mjs', 'variants/node-backend/class_forms.mjs');
+  copy('student/class_moderation.py', 'backend/class_moderation.py'); // keep posts kind: word filter, hide, block, under-18 approval (docs/APP_BASELINE.md)
+  copy('student/class_moderation.mjs', 'variants/node-backend/class_moderation.mjs');
   copy('student/class_schema.py', 'backend/class_schema.py'); // one description per kind of data, checked the same way by the page (docs/KIT_PHASE2.md)
   copy('student/class_schema.mjs', 'variants/node-backend/class_schema.mjs');
   copy('student/class_app.py', 'backend/class_app.py'); // a route table: decorators, {id} params, the same error shape everywhere (docs/KIT_PHASE2.md)

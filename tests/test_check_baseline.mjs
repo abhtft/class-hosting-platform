@@ -139,6 +139,25 @@ try {
   assert.equal(JSON.parse(spawnSync(process.execPath, [join('tools', 'check.mjs'), '--json'], { cwd: heavy, encoding: 'utf8' }).stdout).baselineScore.points, 6);
   say('a picture over 500 KB or a bundle over 800 KB warns, and the baseline score counts what is in place');
 
+  // the security policy (EU16): a fresh kit is fine, a page or code it would block warns, the opt-out warns
+  const secure = join(work, 'secure');
+  buildKit(secure);
+  results = check(secure);
+  assert.equal(find(results, 'security-ok')?.level, 'ok');
+  edit(secure, 'frontend/index.html', (t) => t.replace('</head>', '<script src="https://cdn.example.com/x.js"></script></head>'));
+  writeFileSync(join(secure, 'frontend', 'src', 'Embed.tsx'), 'export const Embed = () => <iframe src="https://www.youtube.com/embed/x" title="x" />;\n');
+  results = check(secure);
+  const blocked = results.filter((x) => x.id === 'security-blocked');
+  assert.ok(blocked.length >= 2 && blocked.every((x) => x.level === 'warn'), JSON.stringify(blocked));
+  assert.ok(blocked.some((x) => x.text.includes('frontend/index.html') && x.text.includes('cdn.example.com')), JSON.stringify(blocked));
+  assert.ok(blocked.some((x) => x.text.includes('Embed.tsx')), JSON.stringify(blocked));
+  assert.ok(!find(results, 'security-ok'));
+  edit(secure, 'frontend/src/site.json', (t) => t.replace('{', '{\n  "strictSecurity": false,'));
+  results = check(secure);
+  assert.equal(find(results, 'security-off')?.level, 'warn');
+  assert.ok(!results.some((x) => x.id.startsWith('security-') && x.level === 'error'), 'the security policy never blocks a deploy');
+  say('the security policy: a fresh kit passes, a script or frame it would block warns, and "strictSecurity": false warns');
+
   // an older app (no appBaseline marker) is not checked
   const old = join(work, 'old');
   buildKit(old);

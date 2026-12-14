@@ -91,7 +91,8 @@ try {
     return `http://127.0.0.1:${server.address().port}`;
   }
   const run = (dir, ...args) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir });
+    // these tiny portals publish development kits (A-1000, ...), so take the development channel
+    const child = spawn(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir, env: { ...process.env, PLATFORM_KIT_CHANNEL: 'dev' } });
     let text = '';
     child.stdout.on('data', (d) => (text += d));
     child.stderr.on('data', (d) => (text += d));

@@ -1,29 +1,33 @@
 #!/usr/bin/env node
-// platform: keep this project's rules and tools up to date with the class platform. Your own code is never touched.
+// kit: keep this project's rules and tools up to date with the class platform. Your own code is never touched.
+// Nothing changes by itself: a deploy never updates the kit. You choose when, with one command:
 //
-//   node tools/platform.mjs status             which kit version you have and which one the portal offers
-//   node tools/platform.mjs update             show what would change (nothing is written)
-//   node tools/platform.mjs update --apply     write the changes
-//   node tools/platform.mjs update --apply --force   also replace platform files you edited yourself
-//   node tools/platform.mjs trust              pin a new signing key after your teacher moved the platform (shows both keys, asks you to confirm)
-//   node tools/platform.mjs sync               make every platform file match the teacher's platform, no questions (what `npm run deploy` does by itself):
-//                                              files you edited are replaced, and every replaced file is first copied to .kit-backup/<time>/
+//   npm run kit                          which kit you have, the newest released kit, and the released kits you can choose from
+//   npm run kit update                   update to your teacher's newest RELEASED kit (shows what changes, saves every replaced file first)
+//   npm run kit update -- --to 2.21.0    go to exactly that released kit (also back to an older one)
+//   npm run kit update -- --dry-run      only show what would change
+//   npm run kit update -- --force        also replace platform files you edited yourself (they are saved in .kit-backup/ first)
+//   npm run kit update -- --dev          take your teacher's newest DEVELOPMENT kit (for testers; PLATFORM_KIT_CHANNEL=dev does the same)
+//   npm run trust                        pin a new signing key after your teacher moved the platform (shows both keys, asks you to confirm)
+//
+// `sync` is kept for repositories whose Update kit workflow still calls it: it is `update --force`. `--apply` is accepted and changes nothing
+// (update writes by default now).
 //
 // What it can change: only the platform-managed files listed in platform.json ("managed"): the rules for your AI editor, tools/,
-// the deploy workflow, portal-deploy.mjs and class_ai. Never frontend/, your backend code, .env files or anything else.
-// Safety: it downloads over HTTPS from your portal, checks the zip against the hash the portal publishes, refuses any path that is
-// not a managed file, and shows you the list before writing (nothing is written without --apply).
+// the deploy workflow, portal-deploy.mjs and the class helpers. Never frontend/, your backend code, .env files or anything else.
+// Safety: it downloads over HTTPS from your portal, checks the signature and the zip against the hash the portal publishes, refuses any path
+// that is not a managed file, and copies every file it replaces to .kit-backup/<time>/ first.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { fingerprint, judgeManifest, refusalText, verifyBytes } from './signing.mjs';
-import { missingScripts } from './update-notice.mjs';
+import { compareVersions, isRelease, missingScripts, newestRelease as newestOf } from './update-notice.mjs';
 import { readZip } from './zip.mjs';
 
 const args = process.argv.slice(2);
-const command = args[0] ?? 'status';
+const command = args[0] && !args[0].startsWith('--') ? args[0] : 'status';
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const root = resolve(option('--root', resolve(dirname(fileURLToPath(import.meta.url)), '..')));
 const KEEP_BACKUPS = 5; // how many .kit-backup/<time> folders are kept
@@ -48,38 +52,77 @@ function fail(message) {
   throw new Stop(message);
 }
 
+const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
+
 async function main() {
   const platform = readJson('platform.json');
   const portal = String(option('--portal', process.env.PLATFORM_PORTAL || platform.portal || '')).replace(/\/$/, '');
   if (!portal) fail('platform.json has no "portal" address.');
+  if (!['status', 'update', 'sync', 'trust'].includes(command)) fail('Usage: npm run kit   |   npm run kit update [-- --to <version>] [--dry-run] [--force] [--dev]   |   npm run trust');
 
-  async function download(path) {
+  async function download(path, { optional = false } = {}) {
     const response = await fetch(`${portal}/${path}`).catch((e) => fail(`Cannot reach ${portal} (${e.cause?.code || e.message}). Check your internet connection.`));
-    if (!response.ok) fail(`${portal}/${path} answered HTTP ${response.status}.`);
+    if (!response.ok) { if (optional) return null; fail(`${portal}/${path} answered HTTP ${response.status}.`); }
     return Buffer.from(await response.arrayBuffer());
   }
 
-  const rawInfo = await download('kit-version.json');
-  const remoteInfo = JSON.parse(rawInfo.toString('utf8'));
-  const signature = await fetch(`${portal}/kit-version.json.sig`).then((r) => (r.ok ? r.text() : null), () => null); // none on a platform that does not sign (yet)
-  const pin = platform.signingKey ?? ''; // the public key this project trusts: set by the first signed kit, changed only by `trust`
-  const judged = judgeManifest({ rawManifest: rawInfo, signature, pin, installedSerial: platform.serial ?? 0 });
-  if (command === 'trust') return trust({ rawInfo, signature, download, platform });
-  console.log(`Your kit: ${platform.kitVersion ?? 'unknown'}   Portal kit: ${remoteInfo.kitVersion}`);
+  const rawRoot = await download('kit-version.json');
+  if (command === 'trust') return trust({ rawInfo: rawRoot, signature: await fetch(`${portal}/kit-version.json.sig`).then((r) => (r.ok ? r.text() : null), () => null), download, platform });
+  const rootInfo = JSON.parse(rawRoot.toString('utf8'));
+  // the released kits the portal keeps (kits/index.json, kit versioning V2); an older portal has none and then only a released root kit counts
+  const index = await download('kits/index.json', { optional: true }).then((raw) => { try { return raw ? JSON.parse(raw.toString('utf8')) : null; } catch { return null; } });
+  const released = (Array.isArray(index?.released) ? index.released : []).map((r) => String(r?.version ?? r)).filter((v) => VERSION_RE.test(v) && isRelease(v));
+  released.sort((a, b) => compareVersions(b, a));
+  const newestRelease = newestOf(rootInfo, index);
+  const dev = args.includes('--dev') || process.env.PLATFORM_KIT_CHANNEL === 'dev';
+  const wanted = option('--to', '');
+  const mine = platform.kitVersion ?? 'unknown';
+
   if (command === 'status') {
+    console.log(`Your kit: ${mine}   Newest released kit: ${newestRelease || 'none yet'}${!isRelease(rootInfo.kitVersion) ? `   (development kit on the portal: ${rootInfo.kitVersion})` : ''}`);
+    if (released.length) console.log(`Released kits you can choose:  ${released.join(', ')}   (npm run kit update -- --to <version>)`);
+    const pin = platform.signingKey ?? '';
+    const judged = judgeManifest({ rawManifest: rawRoot, signature: await fetch(`${portal}/kit-version.json.sig`).then((r) => (r.ok ? r.text() : null), () => null), pin, installedSerial: 0 });
     console.log(!pin ? 'Kit signing: not pinned yet (your next kit update pins your teacher\'s key).' : judged.ok ? `✔ Kit signing: signed by your teacher's key ${fingerprint(pin)}.` : `✖ Kit signing: ${refusalText(judged.reason)}`);
-    const lacking = Object.keys(missingScripts(root, remoteInfo));
-    if (lacking.length) console.log(`package.json is missing kit scripts: ${lacking.join(', ')}  (run: node tools/platform.mjs update --apply)`);
-    console.log(platform.kitVersion === remoteInfo.kitVersion && !lacking.length ? '✔ Up to date.' : platform.kitVersion === remoteInfo.kitVersion ? '' : 'A newer kit is available: run  node tools/platform.mjs update');
+    const lacking = Object.keys(missingScripts(root, rootInfo));
+    if (lacking.length) console.log(`package.json is missing kit scripts: ${lacking.join(', ')}  (run: npm run kit update)`);
+    const target = dev ? rootInfo.kitVersion : newestRelease;
+    if (target && compareVersions(mine, target) < 0) console.log(`A newer kit is available (${target}): run  npm run kit update`);
+    else if (!lacking.length) console.log('✔ Up to date.');
     return;
   }
-  if (command !== 'update' && command !== 'sync') fail('Usage: node tools/platform.mjs status | update [--apply] [--force] | sync | trust');
+
+  // which kit to install: --to a released version, --dev the newest published, otherwise the newest release
+  let base = '';
+  if (wanted) {
+    if (!VERSION_RE.test(wanted)) fail(`--to needs a kit version like 2.21.0 (got "${wanted}").`);
+    if (wanted !== rootInfo.kitVersion) base = `kits/${wanted}/`; // the portal's own newest kit is at its root
+    if (base && !released.includes(wanted)) fail(`Your teacher's portal has no released kit ${wanted}. Released kits: ${released.join(', ') || 'none yet'}.`);
+  } else if (!dev) {
+    if (!newestRelease) {
+      console.log(`Your kit: ${mine}. Your teacher has not released a kit yet (the portal has only the development kit ${rootInfo.kitVersion}), so there is nothing to update.\nTesters: npm run kit update -- --dev`);
+      return;
+    }
+    if (compareVersions(mine, newestRelease) > 0 && !Object.keys(missingScripts(root, rootInfo)).length) {
+      console.log(`Your kit: ${mine}, newer than the newest released kit ${newestRelease}. Nothing to do (to go back on purpose: npm run kit update -- --to ${newestRelease}).`);
+      return;
+    }
+    if (newestRelease !== rootInfo.kitVersion) base = `kits/${newestRelease}/`;
+  }
+  const rawInfo = base ? await download(`${base}kit-version.json`) : rawRoot;
+  const remoteInfo = JSON.parse(rawInfo.toString('utf8'));
+  if (base && remoteInfo.kitVersion !== base.split('/')[1]) fail(`The portal's ${base}kit-version.json is for kit ${remoteInfo.kitVersion}, not ${base.split('/')[1]}, so nothing was changed. Tell your teacher.`);
+  const signature = await fetch(`${portal}/${base}kit-version.json.sig`).then((r) => (r.ok ? r.text() : null), () => null); // none on a platform that does not sign (yet)
+  const pin = platform.signingKey ?? ''; // the public key this project trusts: set by the first signed kit, changed only by `trust`
+  // going to a chosen version may go back on purpose, so its older serial is not a replay
+  const judged = judgeManifest({ rawManifest: rawInfo, signature, pin, installedSerial: wanted ? 0 : platform.serial ?? 0 });
+  console.log(`Your kit: ${mine}   Kit to install: ${remoteInfo.kitVersion}${base ? '' : isRelease(remoteInfo.kitVersion) ? '' : ' (development kit)'}`);
   if (!judged.ok) refuse(refusalText(judged.reason)); // before anything is downloaded or written
 
-  const syncing = command === 'sync'; // no questions: apply, replace edited files too, keep a copy of everything replaced
-  const apply = syncing || args.includes('--apply');
+  const syncing = command === 'sync'; // the old workflow's name for update --force
+  const apply = !args.includes('--dry-run');
   const force = syncing || args.includes('--force');
-  const zip = await download('starter-kit.zip');
+  const zip = await download(`${base}starter-kit.zip`);
   if (sha(zip) !== remoteInfo.zipSha256) fail('The downloaded kit does not match the hash the portal published, so nothing was changed. Try again; if it repeats, tell your teacher.');
   let files;
   try { files = readZip(zip); } catch (error) { fail(`The kit zip could not be read: ${error.message}`); }
@@ -100,7 +143,7 @@ async function main() {
   for (const [path, data] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!isManaged(path)) continue;
     const target = join(root, path);
-    if (!existsSync(target)) { plan.push({ path, data, state: syncing && path in installed ? 'deleted' : 'new' }); continue; } // sync leaves a file you (or your editor) deleted deleted
+    if (!existsSync(target)) { plan.push({ path, data, state: path in installed ? 'deleted' : 'new' }); continue; } // a kit file you (or your editor) deleted stays deleted
     const local = readFileSync(target);
     if (sha(lf(local)) === sha(lf(data))) plan.push({ path, data, state: 'same' });
     else if (installed[path] && sha(local) !== installed[path] && !force) plan.push({ path, data, state: 'edited' });
@@ -111,18 +154,27 @@ async function main() {
   // scripts: add the ones package.json lacks (never change or remove one the student has; only plain `node tools/...` commands from the portal)
   const newScripts = missingScripts(root, remoteInfo);
   const label = { new: 'new      ', update: 'changed  ', same: 'same     ', edited: force ? 'replaced (you had edited it)' : 'EDITED by you (skipped; --force replaces it)', deleted: 'deleted by you (left deleted)' };
-  for (const item of plan.filter((i) => i.state !== 'same' && !(syncing && i.state === 'deleted'))) console.log(`  ${label[item.state].padEnd(9)} ${item.path}`);
+  for (const item of plan.filter((i) => i.state !== 'same')) console.log(`  ${label[item.state].padEnd(9)} ${item.path}`);
   for (const path of obsolete) console.log(`  no longer in the kit (left alone): ${path}`);
   const toWrite = plan.filter((i) => i.state === 'new' || i.state === 'update');
   const skipped = plan.filter((i) => i.state === 'edited');
-  for (const [name, command] of Object.entries(newScripts)) console.log(`  script    npm run ${name}  (${command})`);
+  for (const [name, script] of Object.entries(newScripts)) console.log(`  script    npm run ${name}  (${script})`);
   console.log(`${toWrite.length} file(s) to write, ${plan.filter((i) => i.state === 'same').length} already current, ${skipped.length} skipped.`);
+  const changesVersion = remoteInfo.kitVersion !== platform.kitVersion;
+  const notes = typeof remoteInfo.notes === 'string' ? remoteInfo.notes.trim() : '';
+  if (changesVersion && notes) console.log(`\nWhat is new in kit ${remoteInfo.kitVersion}:\n${notes}\n`);
+  const notesFile = option('--notes', ''); // the Update kit workflow puts these in its pull request
+  if (notesFile) writeFileSync(notesFile, changesVersion && notes ? notes : '');
 
   if (!apply && files.has('frontend/src/platform/SiteFeedback.tsx') && existsSync(join(root, 'frontend/src/FeedbackButton.tsx')) && looksLikeOldFeedbackButton(readFileSync(join(root, 'frontend/src/FeedbackButton.tsx'), 'utf8'))) {
     console.log('  moves     frontend/src/FeedbackButton.tsx (the old one-box form becomes the platform\'s Feedback form; a copy is kept)');
   }
   if (!apply) {
-    console.log(toWrite.length || platform.kitVersion !== remoteInfo.kitVersion || Object.keys(newScripts).length ? '\nNothing was written. Run again with --apply to update.' : '\nNothing to do.');
+    console.log(toWrite.length || changesVersion || Object.keys(newScripts).length ? '\nNothing was written (--dry-run). Run again without --dry-run to update.' : '\nNothing to do.');
+    return;
+  }
+  if (!toWrite.length && !changesVersion && !Object.keys(newScripts).length && (pin || !adoptedKey)) {
+    console.log(syncing ? `\n✔ Your kit already matches kit ${remoteInfo.kitVersion}: 0 file(s) updated.` : '\nNothing to do.');
     return;
   }
   // every file that is replaced is first copied to .kit-backup/<time>/<path>, so nothing a student or an AI editor changed is ever lost
@@ -160,13 +212,14 @@ async function main() {
   const manifest = readJson('kit-manifest.json', { files: {} });
   writeFileSync(join(root, 'kit-manifest.json'), `${JSON.stringify({ ...manifest, kitVersion: remoteInfo.kitVersion, files: installed }, null, 2)}\n`);
   writeFileSync(join(root, 'platform.json'), `${JSON.stringify({ ...platform, kitVersion: skipped.length ? platform.kitVersion : remoteInfo.kitVersion, managed, ...(pin || adoptedKey ? { signingKey: pin || adoptedKey, serial: judged.serial } : {}) }, null, 2)}\n`);
-  if (backedUp) { // keep only the newest few backup folders (their names are timestamps), so repeated syncs never fill the disk
+  if (backedUp) { // keep only the newest few backup folders (their names are timestamps), so repeated updates never fill the disk
     const folders = readdirSync(join(root, '.kit-backup'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
     for (const old of folders.slice(0, Math.max(0, folders.length - KEEP_BACKUPS))) rmSync(join(root, '.kit-backup', old), { recursive: true, force: true });
   }
   const saved = backedUp ? ` The ${backedUp} old file(s) are saved in ${backupRoot.replace(/\\/g, '/')}/${editedReplaced ? ` (${editedReplaced} of them had been edited by you)` : ''}.` : '';
-  if (syncing) console.log(`\n✔ Your kit now matches your teacher's platform (kit ${remoteInfo.kitVersion}): ${toWrite.length} file(s) updated.${saved}`);
-  else console.log(`\n✔ Updated ${toWrite.length} file(s)${skipped.length ? `; ${skipped.length} edited file(s) kept as they are (kit version stays ${platform.kitVersion})` : ` to kit ${remoteInfo.kitVersion}`}.${saved} Run: npm run check`);
+  if (!toWrite.length && !changesVersion && !Object.keys(newScripts).length) console.log(`\n✔ ${syncing ? `Your kit already matches kit ${remoteInfo.kitVersion}: 0 file(s) updated.` : 'Nothing to do: every kit file is current.'} Your project now trusts your teacher's signing key ${fingerprint(adoptedKey)}.`);
+  else if (syncing) console.log(`\n✔ Your kit now matches kit ${remoteInfo.kitVersion}: ${toWrite.length} file(s) updated.${saved}`);
+  else console.log(`\n✔ Updated ${toWrite.length} file(s)${skipped.length ? `; ${skipped.length} edited file(s) kept as they are (kit version stays ${platform.kitVersion}; --force replaces them)` : ` to kit ${remoteInfo.kitVersion}`}.${saved} Run: npm run check`);
 }
 
 /**
@@ -203,7 +256,7 @@ async function trust({ rawInfo, signature, download, platform }) {
   const answer = await new Promise((done) => { const rl = createInterface({ input: process.stdin, output: process.stdout }); rl.question(`Type ${now.slice(0, 4)} to trust the new key: `, (a) => { rl.close(); done(a.trim().toUpperCase()); }); });
   if (answer !== now.slice(0, 4)) fail('Not confirmed. Nothing was changed.');
   writeFileSync(join(root, 'platform.json'), `${JSON.stringify({ ...platform, signingKey: published, serial: Number(JSON.parse(rawInfo.toString('utf8')).serial) || 0 }, null, 2)}\n`);
-  console.log('✔ Done. Your next  npm run deploy  brings the kit in line with the new platform.');
+  console.log('✔ Done. Run  npm run kit update  to take the kit from the new platform.');
 }
 
 main().catch((error) => {
