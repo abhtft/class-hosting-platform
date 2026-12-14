@@ -144,7 +144,7 @@ try {
 
   const deploySrc = readFileSync(join(kit6, 'portal-deploy.mjs'), 'utf8');
   assert.match(deploySrc, /\^\(tests\|\\\.class-storage\(-test\)\?\)\\\//, 'backend tests are never uploaded');
-  assert.match(readFileSync(join(kit6, '.github', 'workflows', 'deploy.yml'), 'utf8'), /continue-on-error: true\n\s+run: node tools\/test\.mjs/);
+  assert.match(readFileSync(join(kit6, 'tools', 'ci.mjs'), 'utf8'), /Tests \(npm test; a failure is shown but does not stop the deploy yet\)[\s\S]*notice\('warning', 'Tests failed'/, 'the GitHub run (tools/ci.mjs) shows failed tests without stopping the deploy');
   assert.match(readFileSync(join(kit6, 'AGENTS.md'), 'utf8'), /add a test like the examples/);
   say('backend tests stay out of the upload; the GitHub Action shows test failures without stopping the deploy (warn first); the AI rules ask for a test per route or form');
 } finally {

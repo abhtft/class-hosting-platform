@@ -8,12 +8,12 @@
 - **Never run AWS `plan` or `apply`**, never `setup.mjs` against an account. The owner runs plan and apply on the laptop on Sunday.
 - **List, don't delete.** Anything that looks wrong (duplicate, stale, broken) goes in the report. The only files that may disappear are **Moved** pointers whose old path nobody names any more (step 5), and that removal is listed too. Plans are archived, never deleted.
 - **Never mark a plan Dropped by yourself.** Only when the owner said so (a thread message or a decision card). Otherwise list it as "looks abandoned?".
-- **One pull request** per run, docs only, on the run's own branch. Merge it when CI is green and no other open pull request touches the same files (project rule: merge in order with CI green); otherwise leave it open and say why in the report.
+- **One pull request** per run, docs only, on the run's own branch, against `develop`. Merge it when CI is green and no other open pull request touches the same files (project rule: merge in order with CI green); otherwise leave it open and say why in the report.
 - Owner rules to respect while writing: real-AWS testing is batched (one combined checklist per 3 to 5 features; token, login, IAM and money features tested on their own), at most **3 features in progress**, one apply per week on Sunday.
 
 ## 1. Gather what happened this week
 
-1. `git fetch origin main` and read `git log --oneline <last run's commit>..origin/main` (the last run's commit is in the previous report and in the top line of [WORK_TRACKER.md](WORK_TRACKER.md)).
+1. `git fetch origin develop` and read `git log --oneline <last run's commit>..origin/develop` (work merges to `develop`; `main` only gets the Sunday release, see [ENVIRONMENTS.md](ENVIRONMENTS.md)) (the last run's commit is in the previous report and in the top line of [WORK_TRACKER.md](WORK_TRACKER.md)).
 2. List the pull requests merged since the last run: `gh api "search/issues?q=repo:abhtft/class-hosting-platform+is:pr+is:merged+merged:>=<date>&per_page=100"`. Do the same for `margdarshak-sites/Studio`.
 3. List the open pull requests (same query with `is:open`), and the `HANDOFF.md` sections added since the last fold.
 4. Read the project memory notes changed this week (plans and decisions the owner made in threads).
@@ -49,7 +49,7 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
 1. **Fold** every section added since the last apply into **one** section titled `## 7. Sunday apply, <date of the coming Sunday>`, with exactly these parts:
    - **What changed** (one line per pull request, newest last).
    - **New AWS resources or permissions** (or "none: code only").
-   - **Laptop steps**, exact: `git pull`; `node setup.mjs plan --profile default > plan.txt` (plus any `--enable <feature>` the batch needs); read `plan.txt` and stop if it removes or replaces anything that holds data; `node setup.mjs apply <plan id> --profile default`; then any publish step the batch needs.
+   - **Laptop steps**, exact, in two parts: first **Dev apply** (`git checkout develop`, the same commands with `--stack student-hosting-dev --profile <new account>`, then `verify`), then **Prod apply** after the release pull request is merged: `git checkout main`; `git pull`; `node setup.mjs plan --profile default > plan.txt` (plus any `--enable <feature>` the batch needs); read `plan.txt` and stop if it removes or replaces anything that holds data; `node setup.mjs apply <plan id> --profile default`; then any publish step the batch needs.
    - **Post-apply checklist**: one combined list (batch testing rule), with the token, login, IAM or money items marked "test on its own".
 2. **Archive** the sections of batches that ani already applied: move them verbatim to `docs/archive/handoff/<apply date>.md` (keep their section numbers inside that file, add the banner) and update references such as "HANDOFF 17" in the tracker and the testing guides to point at that file.
 3. Keep section 1 ("Where things are") pointing at the zones, the tracker and this runbook.

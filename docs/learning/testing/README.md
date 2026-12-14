@@ -7,8 +7,12 @@
 | [ADMIN_APPROVAL_LIVE_TEST.md](ADMIN_APPROVAL_LIVE_TEST.md) | AWS extras R1 to R4 ([../../AWS_EXTRAS.md](../../AWS_EXTRAS.md)) | Applied in 2.20.0; to run (IAM and money: on its own) |
 | [MASTER_TOKEN_TESTING.md](MASTER_TOKEN_TESTING.md) | Teacher shows a master token | Applied in 2.20.0; to run (token: on its own) |
 | [APP_BASELINE_TESTING.md](APP_BASELINE_TESTING.md) | App baseline A to G ([../../APP_BASELINE.md](../../APP_BASELINE.md)) | Applied in 2.20.0; to run |
+| [MODERATION_TESTING.md](MODERATION_TESTING.md) | Moderation and the report queue, end user plan EU4 ([../../APP_BASELINE.md](../../APP_BASELINE.md)) | Built, not applied; to run after the next apply |
 | [BUILD_LEVELS_TESTING.md](BUILD_LEVELS_TESTING.md) | Build levels L1 to L3 ([../../BUILD_LEVELS.md](../../BUILD_LEVELS.md)) | Applied in 2.20.0; to run |
 | [PLAYGROUND_TESTING.md](PLAYGROUND_TESTING.md) | Playground ([../../PLAYGROUND.md](../../PLAYGROUND.md)) | Applied, parked; run only when a project needs it |
+| [END_USER_PHASE1_TESTING.md](END_USER_PHASE1_TESTING.md) | End user plan phase 1: delete my data (EU3); moderation, security rules and feedback replies added as built | Built, waiting for `apply` |
+| [SECURITY_POLICY_TESTING.md](SECURITY_POLICY_TESTING.md) | End user plan phase 1: the enforced security policy for student apps (EU16) | Built, waiting for `apply` and the kit release |
+| [SITE_CHAT_TESTING.md](SITE_CHAT_TESTING.md) | Studio chat on client sites: the bubble, the switches, limits, nothing kept | Built, waiting for the AWS move and `apply` |
 | [CHATWOOT_TRACES_TESTING.md](CHATWOOT_TRACES_TESTING.md) | Chatwoot traces ([../../TRACE_SCHEMA.md](../../TRACE_SCHEMA.md)) | Reference for the Chatwoot agents |
 
 Other post-apply checklists are inside [../../../HANDOFF.md](../../../HANDOFF.md) (the "Waiting for the laptop" and "Built" sections). Finished release checklists move to [../../archive/testing/](../../archive/README.md).

@@ -1202,8 +1202,36 @@ Resources:
       Environment:
         Variables:
           DATA_TABLE: !Ref StudentDataTable
+          LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # "delete my account" in a student app removes that visitor's leads on that site
       Policies:
         - Statement:
+            # EU3: a visitor's "delete my account" removes their leads on that one site (the code takes the site from the app's key)
+            # and leaves a "deleted on request" row. Find the leads (the leads code lists by key prefix), delete only leads and their
+            # repeat markers, write only the gone# rows. Only when lead analytics is installed.
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:Scan
+                Resource: !GetAtt LeadsTable.Arn
+              - !Ref AWS::NoValue
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:DeleteItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['lead#*', 'dup#*']
+              - !Ref AWS::NoValue
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['gone#*']
+              - !Ref AWS::NoValue
             - Effect: Allow # the key lookup and the counters live in the tokens table
               Action: [dynamodb:GetItem, dynamodb:UpdateItem]
               Resource: !GetAtt TokensTable.Arn
@@ -1270,6 +1298,66 @@ Resources:
           Type: HttpApi
           Properties:
             ApiId: !Ref LeadsApi
+            Path: /{proxy+}
+            Method: ANY
+
+  # ---------- Studio chat on client sites (sitechat/, docs/SITE_CHAT.md) ----------
+  # A chat bubble on a client's site, answered by the business's Studio agent through the Chatwoot worker. Open to the whole internet, so it has its own API with
+  # a low throttle and its own function with its own code folder (sitechat/): a flood cannot slow the portal or Chatwoot's webhooks. The function reads a
+  # project's switch (tokens table) and the site's link to an agent (site#...), counts messages (chatrate#..., chatday#..., expiring), and asks the one worker.
+  # It keeps nothing of what visitors write, and the worker posts nothing to Chatwoot for these messages.
+  SiteChatApi:
+    Type: AWS::Serverless::HttpApi
+    Condition: UseChatwoot
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 40
+        ThrottlingRateLimit: 20
+
+  SiteChatFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseChatwoot
+    Properties:
+      CodeUri: sitechat/
+      Handler: site_chat_api.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 29 # the HTTP API waits at most 30; the worker answers in a few seconds
+      Environment:
+        Variables:
+          CHATWOOT_TABLE: !Ref ChatwootTable
+          CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction
+          LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the lead form inside the chat, when the project's lead card is on
+          SITE_CHAT_PER_VISITOR_HOUR: '20'
+          SITE_CHAT_PER_SITE_DAY: '300'
+          SITE_CHAT_MAX_CHARS: '1000'
+          SITE_CHAT_HISTORY_TURNS: '6'
+      Policies:
+        - Statement:
+            - Effect: Allow # the project behind a site name (slug#, tok#): reads only
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+            - Effect: Allow # which agent answers this site (written by the admin function from Studio): reads only
+              Action: dynamodb:GetItem
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['site#*']
+            - Effect: Allow # the per-visitor and per-site counters (a hashed address, never the address itself); they expire by themselves
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['chatrate#*', 'chatday#*']
+            - Effect: Allow # ask the one worker for an answer and wait for it
+              Action: lambda:InvokeFunction
+              Resource: !GetAtt ChatwootWorkerFunction.Arn
+      Events:
+        Any:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SiteChatApi
             Path: /{proxy+}
             Method: ANY
 
@@ -1746,12 +1834,12 @@ Resources:
             - Effect: Allow # find the archived agents and the families of items of an agent (suite runs, teach sessions): a scan, filtered by the code
               Action: dynamodb:Scan
               Resource: !GetAtt ChatwootTable.Arn
-            - Effect: Allow # read the business and the live versions of its agents (an agent a live orchestrator lists as a department is not removed)
+            - Effect: Allow # read the business and the live versions of its agents (an agent a live orchestrator lists as a department is not removed), and its client site links
               Action: dynamodb:GetItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'site#*']
             - Effect: Allow # take the agent's name out of its business's list
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -1763,7 +1851,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'repeat#*', 'repeatstate#*', 'teach#*', 'teachidx#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'repeat#*', 'repeatstate#*', 'teach#*', 'teachidx#*', 'site#*']
       Events:
         Daily:
           Type: Schedule
@@ -1795,7 +1883,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow
@@ -1814,12 +1902,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['suitecentral#*']
-            - Effect: Allow # take back an agent that could not be added to its business, drop a stale suite run, or erase a hashed lead record (DPDP)
+            - Effect: Allow # take back an agent that could not be added to its business, drop a stale suite run, erase a hashed lead record (DPDP), or drop a client site link the agent no longer lists (site#...)
               Action: dynamodb:DeleteItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'suiterun#*', 'lead#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'suiterun#*', 'lead#*', 'site#*']
             - Effect: Allow # Studio's test chat: ask the one worker for a dry run and wait for its answer
               Action: lambda:InvokeFunction
               Resource: !GetAtt ChatwootWorkerFunction.Arn
@@ -2129,6 +2217,8 @@ Resources:
           GITHUB_PARAM: !Ref GitHubParameterName # the Playground's GitHub App (playground.py); read only when the teacher stored it
           LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # lead analytics (leads.py): the teacher's Leads tab and the student's numbers
           LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the script line a publish adds
+          SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)
+          CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
@@ -2136,6 +2226,15 @@ Resources:
           APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
       Policies:
         - Statement:
+            - !If # Studio chat on client sites: the drawer shows which agent answers a site (site#...); reads only, nothing else in the Chatwoot table
+              - UseChatwoot
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['site#*']
+              - !Ref AWS::NoValue
             - !If # resource requests: one e-mail to the teacher at most every 10 minutes
               - UseAlerts
               - Effect: Allow
@@ -2752,6 +2851,10 @@ Outputs:
     Condition: UseLeads
     Description: Lead analytics API (the lead card on student sites loads its script, its texts and sends the form here)
     Value: !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  SiteChatApiUrl:
+    Condition: UseChatwoot
+    Description: Studio chat on client sites (the bubble loads its script and sends visitors' messages here)
+    Value: !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   KnowledgeApiUrl:
     Condition: UseKnowledge
     Description: Class knowledge API (given to student functions as CLASS_KNOWLEDGE_URL)

@@ -58,8 +58,11 @@ try:
     assert call("POST", "/forms/contact", {"fields": {"message": "other address"}}, ip="198.51.100.4")[0] == 201
     cookie = session("u1", "u1.mail.test")
     assert [call("POST", "/forms/contact", {"fields": {"message": "x"}}, cookie=cookie, ip=ip)[0] for _ in range(6)] == [201] * 5 + [429], "a signed-in visitor has their own allowance"
-    assert any(r["value"].get("visitor") == "u1" for r in storage.items("forms-contact", limit=100))
-    say("five entries an hour per visitor or address; the signed-in id is kept")
+    mine = [r["id"] for r in storage.items("forms-contact", limit=100) if r["value"].get("visitor") == "u1"]
+    assert len(mine) == 5
+    owned = (storage.get("account-owned", "u1") or {}).get("items", [])
+    assert sorted(owned) == sorted(["forms-contact", i] for i in mine), "a signed-in entry is registered, so 'delete my account' finds it"
+    say("five entries an hour per visitor or address; the signed-in id is kept and the entry is registered as theirs")
 
     assert call("GET", "/forms/contact/entries")[0] == 401
     assert call("GET", "/forms/contact/entries", cookie=cookie)[0] == 403

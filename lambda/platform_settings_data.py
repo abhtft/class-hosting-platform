@@ -347,4 +347,8 @@ SETTINGS = {
     "leads.minFillMs": {"type": "int", "default": 3000, "min": 0, "max": 30000, "env": None},
     "leads.listMax": {"type": "int", "default": 500, "min": 50, "max": 5000, "env": None},
     "leads.cardDelaySeconds": {"type": "int", "default": 20, "min": 5, "max": 120, "env": None},
+    "siteChat.perVisitorHour": {"type": "int", "default": 20, "min": 1, "max": 200, "env": "SITE_CHAT_PER_VISITOR_HOUR"},
+    "siteChat.perSiteDay": {"type": "int", "default": 300, "min": 10, "max": 10000, "env": "SITE_CHAT_PER_SITE_DAY"},
+    "siteChat.maxChars": {"type": "int", "default": 1000, "min": 100, "max": 4000, "env": "SITE_CHAT_MAX_CHARS"},
+    "siteChat.historyTurns": {"type": "int", "default": 6, "min": 1, "max": 20, "env": "SITE_CHAT_HISTORY_TURNS"},
 }

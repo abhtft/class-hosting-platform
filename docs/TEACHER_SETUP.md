@@ -228,13 +228,13 @@ The student kit (the rules for their AI editor, `tools/`, the deploy script and 
 
 A student's token is **per project**: they run `npm run login` inside each project, and it is saved in that project's `.env.local`. There is no computer-wide token, so two windows can never end up signed in as the same student by accident.
 
-**If a new student kit causes trouble, go back.** Publish the previous release again; every student's next command syncs back to it:
+**If a new student kit causes trouble, go back.** A deploy never changes a student's kit, so students who have not updated are not affected. A student who updated goes back with `npm run kit update -- --to <previous version>` (every released kit stays on the portal under `kits/<version>/`). To put back the portal pages and the editor package too, publish the previous release again:
 ```bash
 npx -y https://github.com/abhtft/class-hosting-platform/releases/download/v<previous version>/class-platform-teacher-<previous version>.tgz publish --profile <name>
 ```
-(`upgrade` and `apply` print this exact command, with your previous version filled in.) This puts back the portal pages, the student kit and the editor package; it does not change the AWS stack. Try each release on a throwaway student first.
+(`upgrade` and `apply` print this exact command, with your previous version filled in.) It does not change the AWS stack. Try each release on a throwaway student first.
 
-A project made with a much older kit (before 2.0.0) cannot do this by itself yet: its student runs `npm run platform -- update --apply` once, and from then on it follows you.
+**Only released kits reach students.** `portal-publish` keeps a clean tagged release in `kits/<version>/` and lists it in `kits/index.json`; a development build (a `-dev` version or a dirty checkout) is published at the portal's root for testers (`npm run kit update -- --dev`) and is never offered by `npm run kit update`, the update notice or the Update kit workflow.
 
 ## 9. Check that it works: verify
 
@@ -384,6 +384,8 @@ Pages cached by CloudFront show the restored file after the cache expires or an 
 ## 14. All commands
 
 `<package>` = `npx -y "$PKG"`. Common flags: `--profile <name>` (which AWS profile), `--dry-run` (show every AWS command, change nothing), `--yes` (skip the confirmation; for scripts).
+
+`--stack <name>` picks which platform in the account a command works on (default `student-hosting`). A second platform in the same account, such as a test copy `student-hosting-dev`, gets its own keys (`/student-deploy-dev/...` in Systems Manager) and its own AI secret (`openrouter-dev`), and the installer keeps its choices in its own file, so commands for one never touch the other. Its students still share the account's `sd-` names for their backends, so use site names in it that the main platform never uses. A platform installed before this change keeps the names it has.
 
 | Command | What it does |
 |---|---|

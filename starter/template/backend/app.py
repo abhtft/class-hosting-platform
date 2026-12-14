@@ -19,6 +19,7 @@ import time
 import class_app  # the route table: @app.get("/notes"), {id} parts, checked bodies, one error shape (see AGENTS.md, "Backend routes")
 import class_log  # one JSON line per log message, secrets hidden (see AGENTS.md, "Backend routes")
 import class_account  # profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
+import class_moderation  # keep posts kind: word filter, hide, block, approval of a first post on under-18 apps (see AGENTS.md, "Keeping posts kind")
 import class_forms  # a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import class_auth  # the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import class_storage as storage  # the platform's helper for saving data (needs the teacher to switch class storage on)
@@ -93,6 +94,7 @@ def run_job(job):
 
 
 class_forms.configure(owner_emails=[])  # who may read the messages at /owner: the Google e-mail addresses of the app's owners, in quotes
+class_moderation.configure(owner_emails=[], post_collections=[], under_18=False)  # who moderates at /owner/moderation, which collections hold posts
 class_account.configure(under_18=False)  # set True when people under 18 may use the app (then keep audience.under18 in src/site.json the same)
 
 
@@ -106,6 +108,9 @@ def handler(event, context):
     if answer:
         return answer
     answer = class_forms.handle(event)  # POST /forms/<name> (the Contact form) and GET /forms/<name>/entries (the owner)
+    if answer:
+        return answer
+    answer = class_moderation.handle(event)  # the owner's moderation routes under /moderation (the page /owner/moderation)
     if answer:
         return answer
     answer = class_account.handle(event)  # the account routes: /account/profile, /account/settings, /account/export, /account/delete, /account/signout-all

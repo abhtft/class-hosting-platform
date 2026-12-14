@@ -1,0 +1,72 @@
+# Offers this repository your teacher's newest RELEASED kit (the AI rules, tools/, the helpers) as one pull request. Nothing else changes the
+# kit: a deploy uses the kit that is in this repository, as it is. Runs every Monday (after the teacher's Sunday update) and from the Actions tab.
+# It runs `node tools/platform.mjs update --force` (only kit files change, never your own code; a development kit is never offered) and, if
+# anything changed, opens ONE pull request "Update kit to X.Y.Z" with the release's change notes. Read it, then merge it: the merge deploys.
+# Needs: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
+# No secret is used: the kit is public and signed, and the pull request is opened with the run's own short-lived GitHub token.
+name: Update kit
+
+on:
+  schedule:
+    - cron: '30 3 * * 1' # Monday 03:30 UTC (09:00 in India)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: kit-update
+  cancel-in-progress: false
+
+jobs:
+  kit-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the newest released kit
+        run: node tools/platform.mjs update --force --notes "$RUNNER_TEMP/kit-notes.md"
+      - name: Open a pull request when something changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub does not let a run's own token change workflow files, so those stay as they are and the pull request names them.
+          held=$(git status --porcelain -- .github/workflows | sed 's/^...//')
+          git checkout -- .github/workflows 2>/dev/null || true
+          git clean -fdq -- .github/workflows
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "The kit is already your teacher's newest released kit. Nothing to do."
+            exit 0
+          fi
+          version=$(node -p "require('./platform.json').kitVersion")
+          branch="kit-update/$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A  # .kit-backup/ is git-ignored
+          git commit -q -m "Update kit to $version"
+          git push -q -f origin "$branch"
+          body="Your teacher released kit $version. This pull request changes only kit files (the AI rules, tools/, the helpers), never your own code. Merge it to deploy with the new kit."
+          if [ -s "$RUNNER_TEMP/kit-notes.md" ]; then
+            body="$body
+
+          ## What is new in kit $version
+
+          $(cat "$RUNNER_TEMP/kit-notes.md")"
+          fi
+          if [ -n "$held" ]; then
+            body="$body
+
+          Not included, because GitHub does not let this run change workflow files: $(echo $held). To update them, run  npm run kit update -- --force  on your computer and push."
+          fi
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" != "0" ]; then
+            echo "The pull request for kit $version is already open; its branch was refreshed."
+            exit 0
+          fi
+          gh pr create --head "$branch" --title "Update kit to $version" --body "$body" || {
+            echo "::error title=Pull request not opened::Turn on Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests, then run this workflow again."
+            exit 1
+          }

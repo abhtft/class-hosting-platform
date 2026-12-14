@@ -18,6 +18,27 @@ export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 
 export const FEATURE_NAMES = [...Object.keys(FEATURES), 'customdomains']; // customdomains has three parameters (ids), not one true/false
 const NEEDS = { ai: ['backend'], gemini: ['backend', 'ai'], storage: ['backend'], knowledge: ['backend'], traces: ['backend'], customdomains: ['backend'] };
 const STACK_RE = /^[A-Za-z][A-Za-z0-9-]{0,40}$/;
+export const DEFAULT_STACK = 'student-hosting';
+
+/**
+ * The names of what one platform keeps OUTSIDE its stack's own resources: the SSM parameters (keys, teacher, Google sign-in, GitHub App) and the AI secret.
+ * The default stack keeps the names every platform has had, so a live platform never changes. Any other stack gets its own, so a second platform in the
+ * same account (for example the dev stack "student-hosting-dev", docs/ENVIRONMENTS.md) cannot read or overwrite the first one's keys:
+ * "student-hosting-dev" gives /student-deploy-dev/... and openrouter-dev; "lab" gives /student-deploy-lab/... and openrouter-lab.
+ */
+export function stackNames(stack = DEFAULT_STACK) {
+  const legacy = stack === DEFAULT_STACK;
+  const suffix = legacy ? '' : (stack.startsWith(`${DEFAULT_STACK}-`) && stack.length > DEFAULT_STACK.length + 1 ? stack.slice(DEFAULT_STACK.length + 1) : stack);
+  const root = legacy ? '/student-deploy' : `/student-deploy-${suffix}`;
+  return { KeysParameterName: `${root}/keys`, TeacherParameterName: `${root}/teacher`, AuthGoogleParameterName: `${root}/auth-google`,
+    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}` };
+}
+
+/** The AI secret this platform reads: the live stack's own name when there is a stack (older platforms keep "openrouter" whatever the stack is called), else the name a new install would give it. */
+export function aiSecretName(ctx) {
+  try { const live = stackOutputs(ctx).parameters.AiSecretName; if (live) return live; } catch { /* no stack yet */ }
+  return stackNames(ctx.stack).AiSecretName;
+}
 const DOMAIN_RE = /^(?=.{4,100}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const MUTATING = /^(create|put|delete|request|execute|update|remove|empty|import|tag)-|^batch-write|^(mb|rb|rm|sync|cp|package|deploy|wait)$/;
 
@@ -59,10 +80,16 @@ const call = awsCall;
 // ---------- configuration ----------
 /** Where the install state lives: next to the clone, or (when run from the npm package, whose folder is a read-only cache) in the teacher's home folder. */
 export const stateDir = (ctx) => ctx.stateDir ?? (existsSync(join(ctx.repo, '.packaged')) ? (process.env.CLASS_PLATFORM_TEACHER_HOME || join(homedir(), '.class-platform-teacher')) : join(ctx.repo, '.class-platform'));
-const statePath = (ctx) => join(stateDir(ctx), 'install.json');
+// One file per platform: the default stack keeps install.json; any other stack (for example the dev stack) has install-<stack>.json beside it, so a plan
+// or apply with --stack never reads, or overwrites, another platform's saved choices from the same folder.
+export const statePath = (ctx) => join(stateDir(ctx), !ctx.stack || ctx.stack === DEFAULT_STACK ? 'install.json' : `install-${ctx.stack}.json`);
+
+const legacyPath = (ctx) => join(stateDir(ctx), 'install.json');
+/** The saved state of THIS stack. A platform installed under another stack name before each stack had its own file is still found in install.json. */
+const legacyStateOf = (ctx) => { try { const old = JSON.parse(readFileSync(legacyPath(ctx), 'utf8')); return old?.stack === ctx.stack ? old : null; } catch { return null; } };
 
 export function readState(ctx) {
-  try { return JSON.parse(readFileSync(statePath(ctx), 'utf8')); } catch { return null; }
+  try { return JSON.parse(readFileSync(statePath(ctx), 'utf8')); } catch { if (ctx.stack && ctx.stack !== DEFAULT_STACK) return legacyStateOf(ctx); return null; }
 }
 
 function writeState(ctx, state) {
@@ -134,7 +161,7 @@ export function normalise(input) {
     if (!FEATURE_NAMES.includes(f)) throw new InstallError(`Unknown feature "${f}".`, `Choose from: ${FEATURE_NAMES.join(', ')}.`);
     for (const need of NEEDS[f] ?? []) features.add(need); // gemini brings ai and backend, ai brings backend
   }
-  const stack = input.stack || 'student-hosting';
+  const stack = input.stack || DEFAULT_STACK;
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
   const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
   if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
@@ -150,6 +177,7 @@ export function parametersFor(config, { aliasOn = false } = {}) {
   p.ConnectionGroupId = config.tenant?.connectionGroupId ?? '';
   p.RoutingEndpoint = config.tenant?.routingEndpoint ?? '';
   for (const [k, v] of Object.entries(config.capacity ?? {})) if (CAPACITY_DEFAULTS[k] !== v) p[k] = v; // only what differs from the defaults
+  for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // only a first install sets these; an update leaves the stack's names as they are
   if (config.alertParam) p.AlertEmailParameter = config.alertParam; // only when set: a stack that has one keeps it, and an empty value would switch the alarms off
   return Object.entries(p).map(([k, v]) => `${k}=${v}`);
 }
@@ -427,6 +455,7 @@ export async function install(ctx, input) {
     return afterDeploy(ctx, earlier, found, result);
   }
   config.alertParam = config.alertParam || earlier?.alertParam || '';
+  if (config.stack !== DEFAULT_STACK) config.names = stackNames(config.stack); // a second platform in the account gets its own keys and AI secret
   const quota = readLambdaQuota(ctx);
   config.capacity = capacityFor(quota ?? 10);
   const lowNote = capacityNote(quota);
@@ -644,7 +673,7 @@ export async function removeCustomDomains(ctx) {
 
 // ---------- secrets (AI keys) ----------
 /** Store the AI keys in Secrets Manager (the name the template reads). Values come from a hidden prompt in the teacher's terminal, never from an editor. */
-export function saveAiSecret(ctx, { managementKey, googleKey, name = 'openrouter' }) {
+export function saveAiSecret(ctx, { managementKey, googleKey, name = aiSecretName(ctx) }) {
   const value = JSON.stringify({ ...(managementKey ? { OPENROUTER_MANAGEMENT_KEY: managementKey } : {}), ...(googleKey ? { GOOGLE_API_KEY: googleKey } : {}) });
   let exists = true;
   try { call(ctx, ['secretsmanager', 'describe-secret', '--secret-id', name]); } catch { exists = false; }
@@ -745,6 +774,7 @@ export async function destroy(ctx, { everything = false } = {}) {
   let resources = [];
   try { resources = call(ctx, ['cloudformation', 'list-stack-resources', '--stack-name', ctx.stack], { json: true }).StackResourceSummaries ?? []; } catch { /* no stack: only leftovers to clean */ }
   const of = (type) => resources.filter((r) => r.ResourceType === type && r.ResourceStatus !== 'DELETE_COMPLETE').map((r) => r.PhysicalResourceId);
+  const secret = aiSecretName(ctx); // read before the stack goes: only THIS platform's AI secret, never another platform's in the same account
   const buckets = of('AWS::S3::Bucket');
   const tables = of('AWS::DynamoDB::Table');
   const parameters = of('AWS::SSM::Parameter');
@@ -785,10 +815,10 @@ export async function destroy(ctx, { everything = false } = {}) {
   if (everything && exists(ctx, ['ssm', 'get-parameter', '--name', alertParam])) call(ctx, ['ssm', 'delete-parameter', '--name', alertParam]);
   const staging = `${ctx.stack.toLowerCase()}-artifacts-${account}`;
   if (exists(ctx, ['s3api', 'head-bucket', '--bucket', staging])) { emptyBucket(ctx, staging); call(ctx, ['s3api', 'delete-bucket', '--bucket', staging]); }
-  const hasSecret = exists(ctx, ['secretsmanager', 'describe-secret', '--secret-id', 'openrouter']);
-  if (hasSecret && everything) call(ctx, ['secretsmanager', 'delete-secret', '--secret-id', 'openrouter', '--force-delete-without-recovery']);
-  else if (hasSecret) kept.push('secret openrouter (your AI keys)');
-  if (!ctx.dryRun) rmSync(join(stateDir(ctx), 'install.json'), { force: true });
+  const hasSecret = exists(ctx, ['secretsmanager', 'describe-secret', '--secret-id', secret]);
+  if (hasSecret && everything) call(ctx, ['secretsmanager', 'delete-secret', '--secret-id', secret, '--force-delete-without-recovery']);
+  else if (hasSecret) kept.push(`secret ${secret} (your AI keys)`);
+  if (!ctx.dryRun) { rmSync(statePath(ctx), { force: true }); if (legacyStateOf(ctx) && legacyPath(ctx) !== statePath(ctx)) rmSync(legacyPath(ctx), { force: true }); }
   const main = kept.length
     ? `Deleted the platform ${ctx.stack}. Kept on purpose (data you may want): ${kept.join(', ')}. For a completely clean account run destroy again with --everything. DNS records you added are yours to remove.`
     : `Deleted the platform ${ctx.stack} and everything the install created. DNS records you added are yours to remove.`;

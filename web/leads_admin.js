@@ -167,7 +167,12 @@ export function createLeadsTab({ call, render, openDrawer, tokens }) {
         waLink(lead), h('button', { class: 'small', onclick: () => editNotes(lead) }, 'Notes…'), h('button', { class: 'small danger', onclick: () => remove(lead) }, 'Delete'))));
     const list = rows.length ? [h('div', { class: 'stable' }, ...rows)] : [h('div', { class: 'empty' }, 'No leads for this filter yet.')];
     const cut = data.cut ? h('p', { class: 'small muted', style: 'margin:8px 16px' }, `Showing the newest ${data.leads.length} of ${data.total}. Choose a site or a status to see older ones.`) : null;
-    return [head, notice, sites, sources, bar, ...list, cut];
+    // A visitor who deleted their account in a student's app also removed their leads on that site: the tab says when, never who (EU3)
+    const removed = (data.removed || []).length ? h('div', { class: 'stable', 'aria-label': 'Deleted on request' },
+      ...data.removed.slice(0, 20).map((r) => h('div', { class: 'srow', style: 'grid-template-columns: 140px 90px 1fr' },
+        h('span', { class: 'small' }, date(r.at)), h('span', { class: 'small' }, r.slug),
+        h('span', { class: 'small muted' }, `Deleted on request: ${r.count} lead${r.count === 1 ? '' : 's'} removed when the visitor deleted their account`)))) : null;
+    return [head, notice, sites, sources, bar, ...list, cut, removed];
   }
 
   return { load, view };

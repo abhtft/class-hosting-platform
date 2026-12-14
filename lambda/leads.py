@@ -12,6 +12,7 @@ logged (log lines carry the site, the lead id and an outcome code only), and the
 Leads table items (string key `pk`):
   lead#<slug>#<created, 10 digits>#<8 hex>   one lead
   dup#<slug>#<contact hash>                  folds a second form from the same person on the same site within a day into the first lead
+  gone#<slug>#<time, 10 digits>#<8 hex>      a "deleted on request" row: site, date, count, no contact details (kept GONE_KEEP_DAYS)
   consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
   rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
 Tokens table: the project's `leads` field (switch and card texts) and `leadcfg#class` (the institute's name and the privacy link).
@@ -37,6 +38,7 @@ LIST_MAX = platform_settings.value("leads.listMax")
 CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
 DAY = 86400
 HOUR = 3600
+GONE_KEEP_DAYS = 180  # how long the Leads tab shows a "deleted on request" row
 FIELD_MAX = {"name": 80, "email": 120, "note": 300, "page": 200, "ref": 100, "utm": 100, "click": 200, "vid": 32, "lang": 10}
 TEXT_MAX = {"heading": 80, "intro": 200, "business": 80, "interest": 40, "institute": 80, "privacy_url": 200, "notes": 1000, "tag": 30}
 MAX_INTERESTS = 8
@@ -59,6 +61,10 @@ LINK_RE = re.compile(r"(https?:|www\.|<|>)", re.I)
 MARK_START = b"<!-- class-platform-leads -->"
 MARK_END = b"<!-- /class-platform-leads -->"
 _BLOCK_RE = re.compile(re.escape(MARK_START) + rb".*?" + re.escape(MARK_END), re.S)
+# The kit's security policy (end user plan EU16): a page may carry <meta http-equiv="Content-Security-Policy" content="... script-src 'self'; ...">.
+# With the card on, its address joins script-src so the browser runs lead.js; with it off, the address is taken out again.
+_CSP_META_RE = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*[\"']?content-security-policy[\"']?[^>]*>", re.I)
+_SCRIPT_SRC_RE = re.compile(rb"(script-src)([^;\"]*)")
 _OPT_OUT_RE = re.compile(rb"<meta[^>]*name=[\"']lead-widget[\"'][^>]*content=[\"']off[\"']|<meta[^>]*content=[\"']off[\"'][^>]*name=[\"']lead-widget[\"']", re.I)
 
 _store = None
@@ -388,14 +394,37 @@ def script_tag(slug):
     return f'<script src="{url}/v1/lead.js" data-site="{slug}" defer></script>'.encode()
 
 
+def _origin():
+    m = re.match(r"^(https://[^/?#\s\"';]+)", os.environ.get("LEADS_URL", ""))
+    return m.group(1).encode() if m else b""
+
+
+def _allow_in_policy(data, on):
+    """Add the lead card's address to script-src of the page's security policy (on), or take it out (off). No policy: unchanged."""
+    origin = _origin()
+    if not origin:
+        return data
+
+    def meta(m):
+        def directive(d):
+            sources = [x for x in d.group(2).split() if x != origin]
+            if on:
+                sources.append(origin)
+            return d.group(1) + b" " + b" ".join(sources)
+        return _SCRIPT_SRC_RE.sub(directive, m.group(0), count=1)
+    return _CSP_META_RE.sub(meta, data)
+
+
 def inject(data, tag):
     """Remove the platform's block from an HTML page and, with a tag, add it again before </body>. A page with
-    <meta name="lead-widget" content="off"> is left without it. Pure bytes in, bytes out."""
+    <meta name="lead-widget" content="off"> is left without it. A page with the kit's security policy gets the card's address in its
+    script-src while the card is on, and loses it when the card is off. Pure bytes in, bytes out."""
     if len(data) > MAX_HTML_BYTES:
         return data
     data = _BLOCK_RE.sub(b"", data)
     if not tag or _OPT_OUT_RE.search(data):
-        return data
+        return _allow_in_policy(data, False)
+    data = _allow_in_policy(data, True)
     block = MARK_START + tag + MARK_END
     at = data.lower().rfind(b"</body>")
     return data[:at] + block + data[at:] if at >= 0 else data + block
@@ -495,7 +524,7 @@ def teacher_list(query, now):
         sources[key] = sources.get(key, 0) + 1
     return {"available": True, "leads": [_lead_view(lead) for lead in shown[:LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
             "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
-            "class": class_settings(), "retention_days": RETENTION_DAYS}
+            "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now)}
 
 
 def update_lead(lid, body, now):
@@ -556,6 +585,42 @@ def forget(body):
         store().delete(key)
     log("leads_forgotten", deleted=gone)
     return {"deleted": gone}
+
+
+def forget_visitor(slug, email, now):
+    """A visitor deleted their account in a student's app: remove that site's leads with this e-mail (EU3, docs/LEADS.md).
+
+    Called through the storage API with the app's own key, so it reaches only that site. It keeps one "deleted on request" row with the date
+    and the count (no contact details), so the teacher's Leads tab shows that leads were removed at the visitor's request."""
+    email = _clean(email, FIELD_MAX["email"] + 1).lower()
+    if not SLUG_RE.match(slug or "") or not email or len(email) > FIELD_MAX["email"] or not EMAIL_RE.match(email):
+        raise PortalError(400, "Give the visitor's e-mail address.")
+    if not available():
+        return {"deleted": 0, "available": False}
+    gone, markers = 0, set()
+    for lead in _all(slug):
+        if lead.get("email") == email:
+            markers.add(f"dup#{slug}#{contact_hash(lead.get('phone') or None, email)}")
+            store().delete(lead["pk"])
+            gone += 1
+    markers.add(f"dup#{slug}#{contact_hash(None, email)}")
+    for key in markers:
+        store().delete(key)
+    if gone:
+        store().put({"pk": f"gone#{slug}#{int(now):010d}#{secrets.token_hex(4)}", "kind": "gone", "slug": slug, "count": gone,
+                     "created_at": int(now), "ttl": int(now + GONE_KEEP_DAYS * DAY)})
+    log("leads_visitor_deleted", site=slug, deleted=gone)
+    return {"deleted": gone, "available": True}
+
+
+def removed_on_request(slug=None, now=None):
+    """The "deleted on request" rows (newest first): site, date and how many leads, never who."""
+    prefix = f"gone#{slug}#" if slug else "gone#"
+    rows = [i for i in store().list_prefix(prefix) if i.get("kind") == "gone"]
+    if now is not None:
+        rows = [i for i in rows if int(i.get("ttl") or 0) > now]
+    rows.sort(key=lambda i: -int(i.get("created_at") or 0))
+    return [{"slug": i["slug"], "at": int(i.get("created_at") or 0), "count": int(i.get("count") or 0)} for i in rows]
 
 
 CSV_COLUMNS = ("created", "site", "name", "phone", "email", "interest", "status", "tags", "visits", "page", "ref", "utm_source", "utm_medium",

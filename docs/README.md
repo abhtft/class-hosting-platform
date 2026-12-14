@@ -63,6 +63,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [../student/README.md](../student/README.md) | students | The student guide |
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
 | [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of plans and features, their PRs, state (Planned, Built, Merged, Applied, Tested) and the owner's next step |
+| [ENVIRONMENTS.md](ENVIRONMENTS.md) | maintainers | **Branches and stacks**: `develop` and the dev stack, `main` and prod, the weekly release pull request, hotfix and rollback |
 | [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas, and the laptop steps for the weekly apply |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
 | [DEPLOY-LOG.md](DEPLOY-LOG.md) | the author | One line per apply of the live stack |
@@ -103,6 +104,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail |
 | [AWS_EXTRAS.md](AWS_EXTRAS.md) | Teacher-approved AWS extras for student apps (requests, schedule, queue, table, bucket, e-mail, caps) |
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, consent, the Leads tab, spam limits |
+| [SITE_CHAT.md](SITE_CHAT.md) | Studio chat on client sites: the bubble, the two switches (Studio and the teacher), limits, privacy, permissions |
 | [EXPORTS.md](EXPORTS.md) | Teacher exports: sites status, short leads, leads per site |
 | [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site |
 | [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch in the teacher drawer |

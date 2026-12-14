@@ -9,6 +9,11 @@
         user = class_account.current_user(event)      # the same as class_auth.current_user, but a session ended by "sign out everywhere" is refused
         class_account.save_for(user, "notes", "n1", {"text": "hi"})   # saves under YOUR collection AND remembers it belongs to this visitor
         class_account.notify(user["id"], "Your answer was marked.")   # a short in-app notice the visitor sees in the app's Notices page
+        class_account.register(user, "feedback", record_id)         # a record saved another way (feedback, a form entry) that is still theirs
+
+"Delete my account" removes the visitor's records, their profile, settings and notices, the feedback and form entries they sent while signed in
+(the ones registered, plus a scan of the `scan_collections` for older ones), and this site's lead-card entries with their e-mail. Everyone,
+signed in or not, can read how at /account/delete-info (the page app stores link to).
 
 The rules that keep it honest (AGENTS.md, "The app baseline"):
   * Save a visitor's own records with save_for(), so "download my data" and "delete my account" find them. A record saved another way is not found.
@@ -33,13 +38,19 @@ MAX_OWNED = 500
 MAX_NOTICES = 50
 THEMES = ("system", "light", "dark")
 LANGUAGE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")
-_config = {"under_18": False}
+SCAN_DEFAULT = ("feedback", "forms-contact")  # where the starter keeps feedback and contact-form entries
+SCAN_MAX_PER_COLLECTION = 1000
+_config = {"under_18": False, "scan": SCAN_DEFAULT}
 _floors = {}  # user id -> (time read, value): "sign out everywhere" is read at most every 30 seconds per visitor
 
 
-def configure(under_18=False):
-    """Call once at the top of your backend. `under_18=True` when people under 18 may use the app (it then keeps the least)."""
+def configure(under_18=False, scan_collections=SCAN_DEFAULT):
+    """Call once at the top of your backend. `under_18=True` when people under 18 may use the app (it then keeps the least).
+
+    scan_collections: collections where records carry {"visitor": <id>} (feedback, form entries). "Delete my account" also removes this
+    visitor's records there, up to 1000 records read per collection. Records saved with save_for() or register() are always found."""
     _config["under_18"] = bool(under_18)
+    _config["scan"] = tuple(c for c in scan_collections if isinstance(c, str) and c not in OWN_COLLECTIONS)
 
 
 def _now():
@@ -94,8 +105,8 @@ def _owned(user_id):
     return [tuple(pair) for pair in record.get("items", []) if isinstance(pair, (list, tuple)) and len(pair) == 2]
 
 
-def save_for(user, collection, key, value):
-    """Save a record that belongs to this visitor and remember it, so their data can be downloaded and deleted."""
+def register(user, collection, key):
+    """Remember that a record saved another way (feedback, a form entry) belongs to this visitor, so "download my data" and "delete my account" find it."""
     if collection in OWN_COLLECTIONS:
         raise storage.StorageError("bad_request", "That collection belongs to the account helper.")
     pairs = _owned(user["id"])
@@ -103,6 +114,11 @@ def save_for(user, collection, key, value):
         if len(pairs) >= MAX_OWNED:
             raise storage.StorageError("quota_exceeded", "This account has too many saved records.")
         storage.put(OWNED, user["id"], {"items": [list(p) for p in pairs + [(collection, key)]]})
+
+
+def save_for(user, collection, key, value):
+    """Save a record that belongs to this visitor and remember it, so their data can be downloaded and deleted."""
+    register(user, collection, key)
     return storage.put(collection, key, value)
 
 
@@ -152,15 +168,53 @@ def _export(user):
     }
 
 
-def _delete(user):
+def _scan(user, skip):
+    """Older feedback and form entries carry {"visitor": <id>} but were never registered: find them, at most 1000 records read per collection."""
     removed = 0
-    for collection, key in _owned(user["id"]):
+    for collection in _config["scan"]:
+        after, seen = None, 0
+        while seen < SCAN_MAX_PER_COLLECTION:
+            try:
+                page = storage.items(collection, limit=100, after=after)
+            except storage.StorageError as error:
+                if error.kind == "not_found":
+                    break
+                raise
+            for row in page:
+                value = row.get("value")
+                if isinstance(value, dict) and value.get("visitor") == user["id"] and (collection, row["id"]) not in skip:
+                    if storage.delete(collection, row["id"]):
+                        removed += 1
+            seen += len(page)
+            if len(page) < 100:
+                break
+            after = page[-1]["id"]
+    return removed
+
+
+def _forget_leads(user):
+    """This site's lead-card entries with the visitor's e-mail. None when the platform could not do it (an older platform, storage off)."""
+    if not user.get("email"):
+        return 0
+    try:
+        return int((storage.forget_visitor_leads(user["email"]) or {}).get("deleted") or 0)
+    except storage.StorageError:
+        return None
+
+
+def _delete(user):
+    """Everything the app keeps about this visitor. The account's own records go last, so a retry after a storage problem still finds the list."""
+    removed = 0
+    pairs = _owned(user["id"])
+    for collection, key in pairs:
         if storage.delete(collection, key):
             removed += 1
+    removed += _scan(user, set(pairs))
+    leads = _forget_leads(user)
     for collection in OWN_COLLECTIONS:
         storage.delete(collection, user["id"])
     _floors.pop(user["id"], None)
-    return removed
+    return removed, leads
 
 
 def handle(event):
@@ -210,7 +264,8 @@ def handle(event):
         if path == "/account/delete" and method == "POST":
             if _body(event).get("confirm") is not True:
                 return _answer(400, {"error": "bad_request", "message": "Send confirm: true to delete the account."})
-            return _answer(200, {"ok": True, "removed": _delete(user)}, [class_auth.logout_cookie()])
+            removed, leads = _delete(user)
+            return _answer(200, {"ok": True, "removed": removed, "leads": leads}, [class_auth.logout_cookie()])
         if path == "/account/signout-all" and method == "POST":
             saved = storage.get(SETTINGS, user["id"], {}) or {}
             saved["valid_after"] = _now() + 1
