@@ -1,5 +1,6 @@
 // Site template repos (plans/SITE_TEMPLATE_PLAN.md): a clean kit repo on GitHub with no token, copied once per site with "Use this template".
-// 1. deploy.yml: with no PORTAL_TOKEN secret the Deploy step ends green and publishes nothing; with one it runs portal-deploy.mjs.
+// 1. deploy.yml runs tools/ci.mjs (kit 2.21.0): with no PORTAL_TOKEN secret it ends green and publishes nothing; with one it runs portal-deploy.mjs;
+//    a failed check stops it; failed tests do not.
 // 2. kit-update.yml: is in the kit and in "managed", and its pull-request step commits only kit changes (never .kit-backup, never workflow
 //    files, which a run's own token may not push), names held-back workflow files, opens one pull request, and does nothing when nothing changed.
 // 3. The rules tell the AI about both.
@@ -40,22 +41,33 @@ const git = (cwd, ...args) => {
   return r.stdout;
 };
 
-// ---- 1. deploy without a token ----
+// ---- 1. deploy without a token: the thin deploy.yml runs tools/ci.mjs ----
 {
   const deploy = join(kit, '.github', 'workflows', 'deploy.yml');
-  const script = stepScript(deploy, 'Deploy');
+  assert.match(read(deploy), /run: node tools\/ci\.mjs/, 'the workflow runs the kit\'s own CI script');
+  assert.doesNotMatch(read(deploy), /portal-deploy\.mjs|npm ci|tools\/check\.mjs/, 'the steps live in tools/ci.mjs, which a kit update can change (a workflow file it cannot)');
+  assert.match(read(deploy), /PORTAL_TOKEN: \$\{\{ secrets\.PORTAL_TOKEN \}\}/);
   const site = join(work, 'deploy');
-  mkdirSync(site);
+  mkdirSync(join(site, 'tools'), { recursive: true });
+  writeFileSync(join(site, 'tools', 'ci.mjs'), read(join(kit, 'tools', 'ci.mjs')));
+  writeFileSync(join(site, 'tools', 'check.mjs'), "if (process.env.FAIL_CHECK) process.exit(1);\n");
+  writeFileSync(join(site, 'tools', 'test.mjs'), 'process.exit(1);\n'); // failing tests must not stop the deploy (yet)
   writeFileSync(join(site, 'portal-deploy.mjs'), "import { writeFileSync } from 'node:fs'; writeFileSync('ran.txt', process.env.PORTAL_TOKEN);\n");
-  const none = bash(script, site, { PORTAL_TOKEN: '' });
-  assert.equal(none.status, 0, none.stderr);
+  const ci = (env) => spawnSync(process.execPath, [join('tools', 'ci.mjs')], { cwd: site, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', ...env } });
+  const none = ci({ PORTAL_TOKEN: '' });
+  assert.equal(none.status, 0, none.stderr + none.stdout);
   assert.match(none.stdout, /::notice title=Not deployed::.*no PORTAL_TOKEN secret/);
+  assert.match(none.stdout, /::warning title=Tests failed::/, 'failed tests are shown');
   assert.ok(!existsSync(join(site, 'ran.txt')), 'with no token nothing may be published');
-  const withToken = bash(script, site, { PORTAL_TOKEN: 'test-value' });
-  assert.equal(withToken.status, 0, withToken.stderr);
-  assert.equal(read(join(site, 'ran.txt')), 'test-value', 'with a token the step runs portal-deploy.mjs');
-  assert.match(read(deploy), /run: node tools\/check\.mjs/, 'the platform check still runs in a template');
-  say('deploy.yml: no PORTAL_TOKEN = a green "Not deployed" notice and nothing published; with one it runs portal-deploy.mjs');
+  const withToken = ci({ PORTAL_TOKEN: 'test-value' });
+  assert.equal(withToken.status, 0, withToken.stderr + withToken.stdout);
+  assert.equal(read(join(site, 'ran.txt')), 'test-value', 'with a token it runs portal-deploy.mjs');
+  writeFileSync(join(site, 'ran.txt'), '');
+  const broken = ci({ PORTAL_TOKEN: 'test-value', FAIL_CHECK: '1' });
+  assert.equal(broken.status, 1, 'a failed platform check fails the run');
+  assert.match(broken.stdout, /::error title=Platform check failed::/);
+  assert.equal(read(join(site, 'ran.txt')), '', 'after a failed check nothing is published');
+  say('deploy.yml only runs tools/ci.mjs: no PORTAL_TOKEN = a green "Not deployed" notice; with one it deploys; a failed check stops it, failed tests do not');
 }
 
 // ---- 2. kit-update.yml ----
@@ -68,7 +80,8 @@ const update = join(kit, '.github', 'workflows', 'kit-update.yml');
   assert.match(text, /schedule:\n\s+- cron: '30 3 \* \* 1'/, 'runs every Monday');
   assert.match(text, /workflow_dispatch:/, 'and from the Actions tab');
   assert.match(text, /contents: write\n\s+pull-requests: write/, 'with only the permissions it needs');
-  assert.match(text, /run: node tools\/platform\.mjs sync/, 'it uses the kit\'s own sync');
+  assert.match(text, /run: node tools\/platform\.mjs update --force --notes/, 'it takes the newest released kit with the kit\'s own update, and passes its change notes on');
+  assert.match(text, /What is new in kit \$version/, 'the pull request carries the release\'s change notes');
   assert.doesNotMatch(text, /secrets\./, 'it uses no secret');
   say('kit-update.yml: in the kit, managed, weekly + manual, contents/pull-requests write only, no secret');
 }
@@ -93,7 +106,7 @@ const update = join(kit, '.github', 'workflows', 'kit-update.yml');
   // nothing changed: no branch, no pull request
   let r = bash(script, site, env);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /already the same/);
+  assert.match(r.stdout, /already your teacher's newest released kit/);
   assert.ok(!existsSync(ghLog), 'no pull request when nothing changed');
 
   // what a sync does: a kit file, a workflow file and the backup folder change

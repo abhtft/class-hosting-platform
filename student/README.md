@@ -42,7 +42,7 @@ You publish your own website, and optionally a small backend, to your teacher's 
 | `No token found in this project` | Run `npm run login` inside this project's folder. |
 | `The portal does not accept this token` | It was mistyped, expired or replaced. Run `npm run login` with the current token, or ask your teacher. |
 | `Owner not enabled for you` / `...is switched off for you` | Your teacher has not switched that feature on. Ask them, or build without it. |
-| `Your kit is not the same as your teacher's platform. Bringing it in line first...` | Normal. Your kit is updating itself; the command then carries on. |
+| `A newer class kit is available ... Update:  npm run kit update` | Your teacher released a newer kit. Run `npm run kit update` when you are ready; it shows what is new and keeps a copy of anything it replaces. |
 | The deploy fails at `check` | Read the `fix:` line under each ✖, or paste the whole output to your AI editor. |
 | Your old version is still showing | Wait about 30 seconds and hard-refresh (Ctrl+Shift+R). |
 

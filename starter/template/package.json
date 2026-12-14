@@ -9,6 +9,7 @@
     "doctor": "node tools/doctor.mjs",
     "login": "node portal-deploy.mjs login",
     "mcp-config": "node tools/mcp.mjs --print-config",
+    "kit": "node tools/platform.mjs",
     "platform": "node tools/platform.mjs",
     "trust": "node tools/platform.mjs trust",
     "build": "npm --prefix frontend run build",
@@ -24,6 +25,7 @@
     "eval": "node tools/eval.mjs",
     "icons": "node tools/icons.mjs",
     "deploy": "node portal-deploy.mjs",
+    "ci": "node tools/ci.mjs",
     "types": "node tools/types.mjs",
     "test": "node tools/test.mjs",
     "level": "node tools/level.mjs"

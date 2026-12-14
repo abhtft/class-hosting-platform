@@ -4,6 +4,15 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
+
+- **A deploy no longer changes the kit.** `npm run deploy` and the GitHub deploy use the kit the project has; they print its version. The automatic sync before a deploy or the editor's `status` is gone.
+- **New: `npm run kit`.** It shows the project's kit, your newest released kit and the released versions. `npm run kit update` takes the newest release, prints what is new in it, and keeps a copy of every file it replaces in `.kit-backup/`; `-- --dry-run` only lists, `-- --to <version>` takes an exact release (older too), `-- --dev` takes your development kit (testers). `sync` still works for old Update kit workflows (it is `update --force`).
+- **Only released kits are offered.** `portal-publish` keeps each clean tagged release in `kits/<version>/` on the portal and lists it in `kits/index.json`; a development kit stays at the portal's root for testers only. The update notice, the editor's `status` and the Update kit workflow offer the newest release. The release's CHANGELOG section travels inside the signed kit manifest and shows in `npm run kit update` and in the Update kit pull request.
+- **Thin `deploy.yml`.** The workflow now runs `node tools/ci.mjs` (check, tests as a warning, deploy; a green "Not deployed" without a token). The same steps run on a laptop with `npm run ci`.
+- **You can see each project's kit.** After a deploy the kit reports its version (`POST /api/student/kit`); the teacher drawer shows a Kit row.
+- **What you must do:** `apply` (the portal function gains the new route; nothing else on AWS changes), then publish the release as usual so `kits/<version>/` and `kits/index.json` exist. Rebuild the GitHub template repository (`margdarshak-sites/class-student-template`) from `kits/<version>/starter-kit.zip`. Existing site repositories keep working; their Update kit pull request brings the new files, and `npm run kit update -- --force` on a computer brings the new `deploy.yml` (GitHub does not let a workflow change workflow files). Students on a development kit stay on it until they update.
+
 **Teacher and student portal quick wins: clearer requests and labels (portal pages only, no AWS change, no kit change).** Plan: the class platform UI review (quick wins Q1 to Q7).
 
 - The **Requests** tile counts every kind of waiting request, including new-project requests from the Google tab, and says where they are. The **Waiting for you** filter shows every project with a request waiting (more time, a setting, extras), not only more time.

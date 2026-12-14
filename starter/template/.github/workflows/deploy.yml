@@ -1,9 +1,10 @@
-# Deploys on every push to main: first the platform check, then backend/, then frontend/.
+# Deploys on every push to main. The steps (the platform check, installing the frontend's packages, the tests, the deploy) live in the kit file
+# tools/ci.mjs, so a kit update can change them: GitHub does not let a kit update change this workflow file, so it is kept short on purpose.
 # One-time setup: GitHub repo > Settings > Secrets and variables > Actions > New repository secret
 #   name PORTAL_TOKEN, value = the token you sign in to the portal with. Never put the token in a file.
 # If this run fails, open it under the Actions tab, copy the red message and paste it to your AI assistant.
 # No PORTAL_TOKEN secret yet (a template repository, or a copy made from one before the secret was added)? The check and tests
-# still run, and the Deploy step says so and ends green without publishing anything.
+# still run, and the run ends green with a "Not deployed" notice without publishing anything.
 name: Deploy to class hosting
 
 on:
@@ -26,22 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Platform check
-        run: node tools/check.mjs
-      - name: Install frontend packages
-        run: |
-          if [ -f frontend/package-lock.json ]; then (cd frontend && npm ci)
-          else (cd frontend && npm install); fi
-      - name: Tests (npm test; a failure is shown but does not stop the deploy yet)
-        if: hashFiles('tools/test.mjs') != ''
-        continue-on-error: true
-        run: node tools/test.mjs
-      - name: Deploy
-        run: |
-          if [ -z "$PORTAL_TOKEN" ]; then
-            echo "::notice title=Not deployed::This repository has no PORTAL_TOKEN secret, so nothing was published. That is right for a template. For a real site: Settings > Secrets and variables > Actions > New repository secret, name PORTAL_TOKEN, then push again."
-            exit 0
-          fi
-          node portal-deploy.mjs
+      - name: Check, test and deploy (tools/ci.mjs)
+        run: node tools/ci.mjs
         env:
           PORTAL_TOKEN: ${{ secrets.PORTAL_TOKEN }}

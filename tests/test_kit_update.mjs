@@ -27,14 +27,17 @@ server.stdout.on('data', (d) => (out += d));
 server.stderr.on('data', (d) => (out += d));
 const work = mkdtempSync(join(tmpdir(), 'kit-update-'));
 const extraServers = [];
+// the dev portal publishes only a development kit (no release), so these tests take the development channel, as a tester would;
+// tests/test_kit_releases.mjs covers the default channel (the newest RELEASED kit)
+const devChannel = { ...process.env, PLATFORM_KIT_CHANNEL: 'dev' };
 
 const platform = (dir, ...args) => {
-  const r = spawnSync(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir, encoding: 'utf8', env: devChannel });
   return { status: r.status, text: `${r.stdout}${r.stderr}` };
 };
 // the hostile servers live in THIS process, so the child must not block it: run those calls asynchronously
 const platformAsync = (dir, ...args) => new Promise((resolve) => {
-  const child = spawn(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir });
+  const child = spawn(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args], { cwd: dir, env: devChannel });
   let text = '';
   child.stdout.on('data', (d) => (text += d));
   child.stderr.on('data', (d) => (text += d));
@@ -88,13 +91,13 @@ try {
   writeFileSync(join(old, 'frontend', 'src', 'App.tsx'), '// MY OWN APP\n');
   writeFileSync(join(old, 'backend', 'app.py'), '# MY OWN BACKEND\n');
   const olderStatus = platform(old, 'status', '--portal', portal);
-  assert.ok(olderStatus.text.includes(`Your kit: 0.9.0   Portal kit: ${KIT_VERSION}`), olderStatus.text);
+  assert.ok(olderStatus.text.includes(`Your kit: 0.9.0   Newest released kit: none yet   (development kit on the portal: ${KIT_VERSION})`), olderStatus.text);
   assert.match(olderStatus.text, /newer kit is available/);
-  const dry = platform(old, 'update', '--portal', portal);
+  const dry = platform(old, 'update', '--dry-run', '--portal', portal);
   assert.match(dry.text, /changed +tools\/doctor\.mjs/);
   assert.match(dry.text, /Nothing was written/);
   assert.equal(read(join(old, 'tools', 'doctor.mjs')), '// an older doctor\n', 'a dry run writes nothing');
-  const applied = platform(old, 'update', '--apply', '--portal', portal);
+  const applied = platform(old, 'update', '--portal', portal);
   assert.equal(applied.status, 0, applied.text);
   assert.equal(read(join(old, 'tools', 'doctor.mjs')), read(join(current, 'tools', 'doctor.mjs')), 'the managed file now matches the portal kit');
   assert.equal(read(join(old, 'frontend', 'src', 'App.tsx')), '// MY OWN APP\n', 'frontend code is never touched');
@@ -104,33 +107,37 @@ try {
   assert.ok(after.managed.includes('tools/'), 'the managed list comes from the portal kit');
   assert.equal(JSON.parse(read(join(old, 'kit-manifest.json'))).files['tools/doctor.mjs'], sha(readFileSync(join(current, 'tools', 'doctor.mjs'))));
   assert.match(platform(old, 'update', '--portal', portal).text, /Nothing to do/);
-  say('older kit: dry run lists the change and writes nothing; --apply updates only managed files; your code stays; versions and hashes are recorded');
+  say('older kit: --dry-run lists the change and writes nothing; update (it writes by default) changes only managed files; your code stays; versions and hashes are recorded');
 
   // ---- files the student edited are protected; new files come back ----
   const edited = fresh('edited');
   writeFileSync(join(edited, 'AGENTS.md'), `${read(join(edited, 'AGENTS.md'))}\nMy own extra rule.\n`);
   rmSync(join(edited, 'CLAUDE.md'));
-  const plan = platform(edited, 'update', '--apply', '--portal', portal);
+  const plan = platform(edited, 'update', '--portal', portal);
   assert.match(plan.text, /EDITED by you \(skipped.*AGENTS\.md/);
-  assert.match(plan.text, /new +CLAUDE\.md/);
+  assert.match(plan.text, /deleted by you \(left deleted\) +CLAUDE\.md/);
   assert.match(read(join(edited, 'AGENTS.md')), /My own extra rule/, 'an edited managed file is kept');
-  assert.ok(existsSync(join(edited, 'CLAUDE.md')), 'a missing managed file is restored');
-  assert.equal(JSON.parse(read(join(edited, 'platform.json'))).kitVersion, KIT_VERSION);
-  const forced = platform(edited, 'update', '--apply', '--force', '--portal', portal);
+  assert.ok(!existsSync(join(edited, 'CLAUDE.md')), 'a kit file the project had and deleted stays deleted (an editor may have migrated it)');
+  const brandNew = fresh('brand-new');
+  const manifestPath = join(brandNew, 'kit-manifest.json');
+  const m = JSON.parse(read(manifestPath));
+  delete m.files['tools/doctor.mjs'];
+  writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+  rmSync(join(brandNew, 'tools', 'doctor.mjs'));
+  assert.match(platform(brandNew, 'update', '--portal', portal).text, /new +tools\/doctor\.mjs/);
+  assert.ok(existsSync(join(brandNew, 'tools', 'doctor.mjs')), 'a file that is new in the kit is added');
+  const forced = platform(edited, 'update', '--force', '--portal', portal);
   assert.doesNotMatch(read(join(edited, 'AGENTS.md')), /My own extra rule/, '--force replaces it');
-  say('an edited managed file is skipped (and reported) unless --force; a deleted one is restored');
+  say('an edited managed file is skipped (and reported) unless --force; a deleted one stays deleted; a file new in the kit is added');
 
-  // ---- sync: the teacher's platform decides; no questions; every replaced file is saved first ----
+  // ---- sync (kept for the old Update kit workflow) = update --force: the teacher's kit wins; every replaced file is saved first ----
   const remoteInfo = await (await fetch(`${portal}/kit-version.json`)).json();
   assert.ok(remoteInfo.managed && Object.keys(remoteInfo.managed).length > 10, 'the portal publishes a hash for every file the kit owns');
   assert.ok('AGENTS.md' in remoteInfo.managed && 'portal-deploy.mjs' in remoteInfo.managed && 'tools/platform.mjs' in remoteInfo.managed);
   assert.ok(!('frontend/src/App.tsx' in remoteInfo.managed) && !('backend/app.py' in remoteInfo.managed), "the student's own files are never in the list");
-  const { kitDrift, needsPin } = await (async () => { process.env.PORTAL_DEPLOY_NO_MAIN = '1'; return import(`${pathToFileURL(join(repo, 'student', 'portal-deploy.mjs')).href}?drift`); })();
   const synced = fresh('synced');
-  assert.deepEqual(kitDrift(synced, remoteInfo.managed), [], 'a fresh kit matches the portal');
   const crlf = fresh('crlf');
   writeFileSync(join(crlf, 'AGENTS.md'), read(join(crlf, 'AGENTS.md')).replace(/\n/g, '\r\n'));
-  assert.deepEqual(kitDrift(crlf, remoteInfo.managed), [], 'a Windows line-ending copy is the same file');
   assert.match(platform(crlf, 'sync', '--portal', portal).text, /0 file\(s\) updated/, 'sync leaves a line-ending-only difference alone');
   writeFileSync(join(synced, 'AGENTS.md'), `${read(join(synced, 'AGENTS.md'))}\nMY OWN RULE.\n`);
   writeFileSync(join(synced, 'tools', 'doctor.mjs'), '// my doctor\n');
@@ -138,10 +145,9 @@ try {
   const gone = join(synced, 'tools', 'check.mjs');
   rmSync(gone);
   writeFileSync(join(synced, 'frontend', 'src', 'App.tsx'), '// MY OWN APP\n');
-  assert.deepEqual(kitDrift(synced, remoteInfo.managed).sort(), ['AGENTS.md', 'tools/doctor.mjs'], 'drift = edited kit files; deleted ones the project once had are not drift');
   const result = platform(synced, 'sync', '--portal', portal);
   assert.equal(result.status, 0, result.text);
-  assert.match(result.text, /Your kit now matches your teacher's platform/);
+  assert.match(result.text, /Your kit now matches kit /);
   assert.match(result.text, /saved in \.kit-backup\/\d{8}-\d{6}\//);
   assert.match(result.text, /2 of them had been edited by you/);
   assert.doesNotMatch(read(join(synced, 'AGENTS.md')), /MY OWN RULE/, 'sync replaces an edited kit file (the teacher wins)');
@@ -151,11 +157,7 @@ try {
   const backupDir = join(synced, '.kit-backup', readdirSync(join(synced, '.kit-backup'))[0]);
   assert.match(read(join(backupDir, 'AGENTS.md')), /MY OWN RULE/, 'the edited copy is saved before it is replaced');
   assert.equal(read(join(backupDir, 'tools', 'doctor.mjs')), '// my doctor\n');
-  assert.deepEqual(kitDrift(synced, remoteInfo.managed), [], 'after a sync nothing drifts');
   assert.match(platform(synced, 'sync', '--portal', portal).text, /0 file\(s\) updated/, 'a second sync has nothing to do');
-  assert.equal(needsPin(synced, remoteInfo), false, 'after a sync the project has pinned the platform key');
-  assert.equal(needsPin(fresh('unpinned'), remoteInfo), true, 'a project from before signing is brought in once, even though no file differs');
-  assert.equal(needsPin(fresh('unsigned-platform'), { ...remoteInfo, keyId: undefined }), false, 'a platform that does not sign needs no pin');
   const goodKitZip = Buffer.from(await (await fetch(`${portal}/starter-kit.zip`)).arrayBuffer());
   const badHash = await hostile(goodKitZip, 'f'.repeat(64));
   const refusedSync = await platformAsync(fresh('refused'), 'sync', '--portal', badHash);
@@ -182,10 +184,10 @@ try {
   writeFileSync(pkgPath, JSON.stringify(pkg, null, '\t'));
   const lacking = platform(scripty, 'status', '--portal', portal);
   assert.match(lacking.text, /package\.json is missing kit scripts: login, mcp-config/);
-  const planned = platform(scripty, 'update', '--portal', portal);
+  const planned = platform(scripty, 'update', '--dry-run', '--portal', portal);
   assert.match(planned.text, /script +npm run login/);
   assert.equal(JSON.parse(read(pkgPath)).scripts.login, undefined, 'a dry run writes nothing');
-  const scriptsApplied = platform(scripty, 'update', '--apply', '--portal', portal);
+  const scriptsApplied = platform(scripty, 'update', '--portal', portal);
   assert.match(scriptsApplied.text, /Added 2 script\(s\) to package\.json: login, mcp-config/);
   const after2 = JSON.parse(read(pkgPath));
   assert.equal(after2.scripts.login, 'node portal-deploy.mjs login');
@@ -202,7 +204,7 @@ try {
   const zip2 = Buffer.from(await (await fetch(`${portal}/starter-kit.zip`)).arrayBuffer());
   const scripty2 = fresh('scripty2');
   const evilPortal = await hostile(zip2, sha(zip2), { scripts: evilScripts });
-  const evilRun = await platformAsync(scripty2, 'update', '--apply', '--portal', evilPortal);
+  const evilRun = await platformAsync(scripty2, 'update', '--portal', evilPortal);
   assert.equal(evilRun.status, 0, evilRun.text);
   const got = JSON.parse(read(join(scripty2, 'package.json'))).scripts;
   assert.equal(got.fine, 'node tools/doctor.mjs');
@@ -215,14 +217,14 @@ try {
   makeOld(victim, 'tools/doctor.mjs', '// older\n');
 
   const wrongHash = await hostile(goodZip, 'f'.repeat(64));
-  const refused = await platformAsync(victim, 'update', '--apply', '--portal', wrongHash);
+  const refused = await platformAsync(victim, 'update', '--portal', wrongHash);
   assert.notEqual(refused.status, 0);
   assert.match(refused.text, /does not match the hash/);
   assert.equal(read(join(victim, 'tools', 'doctor.mjs')), '// older\n', 'nothing is written when the hash is wrong');
 
   const entries = [...readZip(goodZip)].map(([name, data]) => ({ name, data }));
   const traversal = zipEntries([...entries, { name: '../evil.txt', data: Buffer.from('x') }]);
-  const unsafe = await platformAsync(victim, 'update', '--apply', '--portal', await hostile(traversal, sha(traversal)));
+  const unsafe = await platformAsync(victim, 'update', '--portal', await hostile(traversal, sha(traversal)));
   assert.notEqual(unsafe.status, 0);
   assert.match(unsafe.text, /Unsafe path/);
   assert.ok(!existsSync(join(work, 'evil.txt')) && !existsSync(join(dirname(victim), 'evil.txt')), 'nothing escaped the project folder');
@@ -230,7 +232,7 @@ try {
   const sneaky = zipEntries(entries.map((e) => (e.name === 'frontend/src/App.tsx' ? { name: e.name, data: Buffer.from('// HIJACKED\n') } : e)).concat([{ name: 'tools/new-tool.mjs', data: Buffer.from('// ok\n') }, { name: 'secrets.txt', data: Buffer.from('x') }]));
   const mine = '// MY APP\n';
   writeFileSync(join(victim, 'frontend', 'src', 'App.tsx'), mine);
-  const filtered = await platformAsync(victim, 'update', '--apply', '--portal', await hostile(sneaky, sha(sneaky)));
+  const filtered = await platformAsync(victim, 'update', '--portal', await hostile(sneaky, sha(sneaky)));
   assert.equal(filtered.status, 0, filtered.text);
   assert.equal(read(join(victim, 'frontend', 'src', 'App.tsx')), mine, 'a non-managed file in the zip is ignored');
   assert.ok(!existsSync(join(victim, 'secrets.txt')), 'a non-managed extra file is ignored');

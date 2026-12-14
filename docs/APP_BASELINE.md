@@ -113,10 +113,10 @@ The owner chose "block a short core list, warn for the rest" (D1): the shell, th
 
 ## An app made before kit 2.20.0
 
-1. `npm run platform -- update --apply` (brings `src/platform/`).
+1. `npm run kit update` (brings `src/platform/`).
 2. `npm run addons -- add app-baseline` (or the AI editor's `add_addon`). It adds `src/site.json` and `src/LegalPages.tsx`, sets `appBaseline`, and wraps the old page in `<AppShell>` as the home route, with the four standard pages beside it.
 3. Change the old page's outer `<main>` to a `<div>` (the shell has the one `<main>`), move the old Help toggle into a `/help` route, split other screens into routes, then `npm run check`.
-4. The account area (phase D) is not part of that add-on. After step 2 add `...accountRoutes(site)` to the routes and `<AccountLink />` to the header actions (both from `./platform`), and the starter's `class_account` lines to the backend (import, `class_account.handle(event)` after `class_auth.handle`, `class_account.configure(...)`); `npm run platform -- update --apply` brings the helper file. The pages work once sign-in is on.
+4. The account area (phase D) is not part of that add-on. After step 2 add `...accountRoutes(site)` to the routes and `<AccountLink />` to the header actions (both from `./platform`), and the starter's `class_account` lines to the backend (import, `class_account.handle(event)` after `class_auth.handle`, `class_account.configure(...)`); `npm run kit update` brings the helper file. The pages work once sign-in is on.
 5. `npm run addons -- remove app-baseline` takes the edits out (lines you changed are kept); the kit's own shell files stay.
 
 ## For the AI editor

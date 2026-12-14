@@ -37,6 +37,9 @@ let sortBy = 'recent';
 let peopleBy = {}; // the people on each project whose panel was opened: {site id: {members, invites, limit}}
 let openId = null; // the student whose detail panel is open
 
+/** The kit version the project's last deploy was made with (kit versioning V3). */
+const kitLabel = (kit) => (kit && typeof kit.version === 'string' ? `${kit.version}${kit.released ? '' : ' (development kit)'}` : 'not reported yet');
+
 function show(signedIn) {
   $('login').classList.toggle('hidden', signedIn);
   $('app').classList.toggle('hidden', !signedIn);
@@ -1016,7 +1019,8 @@ function drawerContent(t) {
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
-        h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never')),
+        h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never'),
+        h('dt', {}, 'Kit'), h('dd', {}, kitLabel(t.kit))),
       live ? h('div', { class: 'btns' }, studentViewButton(t), btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
     publicNameSection(t, { live, call, reload: load }),
     buildLevelsSection(t, { live, call, reload: load }),

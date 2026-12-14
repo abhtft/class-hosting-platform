@@ -505,7 +505,7 @@ function fakeNpm(root, { extra = {}, topVersion, onlyTop = false, fail = false }
   const oldKit = oldApp('si-oldkit', { helper: false });
   let refused = addons.add(oldKit, 'sign-in');
   assert.equal(refused.ok, false);
-  assert.match(refused.message, /backend\/class_auth\.py is missing\. Update the kit first \(npm run platform -- update --apply\)/);
+  assert.match(refused.message, /backend\/class_auth\.py is missing\. Update the kit first \(npm run kit update\)/);
   assert.match(refused.message, /Nothing was changed/);
   assert.match(refused.message, /do it by hand: import class_auth/, 'the manual steps are shown');
   assert.ok(unchanged(oldKit) && text(oldKit, 'backend/app.py') === OLD_PY && text(oldKit, 'frontend/src/App.tsx') === OLD_TSX);

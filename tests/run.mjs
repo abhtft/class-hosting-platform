@@ -345,6 +345,16 @@ await step('student kit update notice: one quiet line once a day, never in CI, p
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('released kits (kit versioning V2): a release is kept in kits/<version>/ with its change notes and listed in kits/index.json; npm run kit takes the newest release, --to an exact one, --dev the development kit', () => {
+  const r = spawnSync('node', [join(here, 'test_kit_releases.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('kit report (kit versioning V3): a deploy records its kit version; the teacher list shows it; a bad report is ignored', () => {
+  const r = spawnSync(python, [join(here, 'test_kit_portal.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit MCP server: handshake, check, status and deploy tools, confirm required, token never echoed', () => {
   const r = spawnSync('node', [join(here, 'test_mcp.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
