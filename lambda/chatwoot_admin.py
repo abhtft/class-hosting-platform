@@ -93,6 +93,8 @@ BOOKS_MIGRATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})/mig
 BOOKS_DOC = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})")
 BOOKS_PASSAGES = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/passages")
 BOOKS_ORIGINAL = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/original")
+BOOKS_EMBED = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/embed")
+BOOKS_ESTIMATE = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/estimate")
 ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
@@ -1123,7 +1125,7 @@ def books_call(tenant, payload, wait=True):
         return problem(502, "books_unavailable", "The books could not be reached. Try again in a moment."), None
     if isinstance(answer, dict) and answer.get("error"):
         status = {"not_found": 404, "bad_event": 400, "no_collection": 404, "bad_settings": 400, "same_settings": 400,
-                  "busy": 409, "no_migration": 409, "no_original": 404, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
+                  "busy": 409, "no_migration": 409, "no_original": 404, "not_read": 409, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
         return problem(status, str(answer["error"]), str(answer.get("message") or "The books could not do that.")), None
     return None, answer
 
@@ -1165,11 +1167,43 @@ def books_start(store, tenant, book_id, files, now):
     return 202, {"book_id": book_id, "status": "queued"}
 
 
+def books_estimate(store, tenant, shelf, doc_id, now):
+    """What making a stored book searchable would cost, from the numbers counted when it was stored (no call to the books function, nothing paid), and what is left of the
+    business's month: {"tokens", "pages", "estimate_micro", "month_left_micro", "problem"?, "replaces"?}."""
+    import chatwoot_api as api
+    item = store.get(books.index_key(tenant["tenant_id"])) or {}
+    found = books.stored_book({"shelves": item.get("shelves") or {}}, shelf, doc_id)
+    if found is None:
+        return problem(404, "not_found", "That book is not stored on this shelf (it may already be searchable).")
+    left = max(0, api.monthly_cap_micro(tenant) - store.usage(api.usage_key(tenant["tenant_id"], now)))
+    return 200, {**{k: found[k] for k in ("tokens", "pages", "estimate_micro", "problem", "replaces") if k in found}, "month_left_micro": left}
+
+
+def books_embed(store, tenant, shelf, doc_id, now):
+    """Read a stored book into its shelf, in the background (the owner clicked "Make searchable"). Refused before anything starts when the month's spend limit is used up."""
+    import chatwoot_api as api
+    if store.usage(api.usage_key(tenant["tenant_id"], now)) >= api.monthly_cap_micro(tenant):
+        return problem(402, "cap_reached", "This business has used its spend limit for the month. The book stays stored.")
+    try:
+        book_id = books.request_embed(store, tenant, shelf, doc_id, now)
+    except books.NotStored as error:
+        return problem(404, "not_found", str(error))
+    except books.Busy as error:
+        return problem(409, "busy", str(error))
+    except books.Invalid as error:
+        raise reg.Invalid(str(error)) from None
+    failed, _ = books_call(tenant, {"kind": "ingest", "book_id": book_id}, wait=False)
+    if failed:
+        books.mark(store, tenant["tenant_id"], book_id, "failed", now, error="The book could not be started. Try again.")
+        return failed
+    return 202, {"book_id": book_id, "status": "queued"}
+
+
 def books_forget(store, tenant, book_id, now):
     """Remove a book that is pending (failed, or never finished uploading): only its record, nothing is on a shelf."""
     item = store.get(books.index_key(tenant["tenant_id"])) or {}
     pending = (item.get("pending") or {}).get(book_id)
-    if not pending or pending.get("status") in ("queued", "reading"):
+    if not pending or pending.get("status") in ("queued", "reading", "storing"):
         return problem(409, "busy", "That book is being read. Wait until it is done or failed.")
     books.mark(store, tenant["tenant_id"], book_id, None, now)
     return 200, {"removed": True}
@@ -1261,6 +1295,12 @@ def books_route(store, tenant, method, path, event, now, invoke, files):
             return problem(405, "method_not_allowed", "Use GET.")
         failed, answer = books_call(tenant, {"kind": "original", "shelf": found.group(1), "doc_id": found.group(2)})
         return failed or (200, answer)
+    found = BOOKS_EMBED.fullmatch(path)
+    if found:
+        return books_embed(store, tenant, found.group(1), found.group(2), now) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = BOOKS_ESTIMATE.fullmatch(path)
+    if found:
+        return books_estimate(store, tenant, found.group(1), found.group(2), now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     found = BOOKS_DOC.fullmatch(path)
     if found:
         shelf, doc = found.groups()

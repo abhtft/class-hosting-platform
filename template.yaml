@@ -1592,6 +1592,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*']
+            - Effect: Allow # the consistency check remembers its answer for the same texts (consistchk#<tenant>#<hash>, with a ttl), so Publish does not pay twice for one question
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['consistchk#*']
             - Effect: Allow # linking a Google Sheet to a business (sheet_ownership.py): the one-time code (sheetpend#...) and who owns which sheet (sheetown#...); single items, never deleted
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootTable.Arn
@@ -1998,6 +2004,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['books#*']
+            - Effect: Allow # the embedding cache (emb#<hash>): a passage embedded before is not paid for again, so a new version of a book pays only for what changed
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['emb#*']
             - Effect: Allow # count what reading a book cost against its business's month
               Action: dynamodb:UpdateItem
               Resource: !GetAtt ChatwootTable.Arn
