@@ -4,6 +4,14 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
+
+- **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.
+- **Nothing breaks.** A page the policy would break (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link) is published without it and the deploy says why. A page with its own policy keeps it. `"strictSecurity": false` in `site.json` turns it off. Hand-made sites and older kits are not touched, and the CloudFront header stays report-only.
+- **`npm run check`** warns `security-blocked` (with what it found and where) and `security-off`, and shows `security-ok` otherwise. It never blocks a deploy.
+- **Platform:** when the teacher switches the get-in-touch card on, the publish step adds the card's address to the page's `script-src`, and takes it out when the card goes off (`lambda/leads.py`).
+- **What you must do:** `apply` and publish the kit in the same release (the portal function changes; no IAM or resource change). A kit published before the apply would hide the lead card on sites that use it. Checklist: `docs/learning/testing/SECURITY_POLICY_TESTING.md`.
+
 **Keeping posts kind, and a takedown queue for reports (end user plan EU4: kit change and portal code, no new AWS resource).** Plan: project files `plans/END_USER_PLAN.md` (EU4, spec rows S9 to S12 and S15). Reference: `docs/APP_BASELINE.md` "Keeping posts kind".
 
 - **New kit helper `class_moderation`** (Python and Node). The owner names the collections where visitors post. `check(user, text)` refuses a post with rude words (English, Hindi and Hinglish, plus the owner's own list) and posts by blocked visitors; `visible(rows, viewer)` hides what the owner hid. On an under-18 app a new visitor's first post waits for the owner's approval.

@@ -11,7 +11,7 @@ import { builtinModules } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
@@ -336,6 +336,36 @@ if (config.appBaseline === true && hasFrontend) {
     }
   }
   if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
+}
+
+// ---------- the security policy (end user plan EU16): a deploy adds it to every page unless site.json says "strictSecurity": false ----------
+// The rules live in portal-deploy.mjs (one source for the deploy and this check). A page it would break is published without it, so these
+// are warnings: they say what to move into the app so the policy can protect it.
+if (hasFrontend && existsSync(join(frontendDir, 'src', 'site.json'))) {
+  let site = {};
+  try { site = JSON.parse(readFileSync(join(frontendDir, 'src', 'site.json'), 'utf8')); } catch { /* reported by the baseline check */ }
+  let deploy = null;
+  try {
+    process.env.PORTAL_DEPLOY_NO_MAIN = '1';
+    deploy = await import(pathToFileURL(join(root, 'portal-deploy.mjs')).href);
+  } catch { /* reported as deploy-tool-missing */ }
+  if (site?.strictSecurity === false) {
+    add('warn', 'security-off', `The security policy is off for this app ("strictSecurity": false in ${FRONTEND}/src/site.json): a script someone manages to slip into a page could read what visitors type.`, 'Remove the line when the app no longer needs scripts from other sites; npm run check then says what the policy would still block.');
+  } else if (deploy?.policyBlockers) {
+    const pages = [join(frontendDir, 'index.html'), ...walk(join(frontendDir, 'public')).filter((f) => /\.html?$/i.test(f.rel)).map((f) => f.abs)];
+    for (const page of pages.filter((p) => existsSync(p))) {
+      const found = deploy.policyBlockers(readFileSync(page, 'utf8'));
+      if (found.length) add('warn', 'security-blocked', `${relative(root, page).split(sep).join('/')} has ${found.slice(0, 3).join(', ')}. The security policy would block it, so a deploy leaves the policy out of the whole app until it is fixed.`, 'Load the code from the app itself (put it in src/ or install the add-on that has it), move onclick="..." into a React handler, or set "strictSecurity": false in site.json if the app really needs it.');
+    }
+    const srcDir = join(frontendDir, 'src');
+    for (const f of walk(srcDir).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel) && !/(^|\/)platform\//.test(f.rel))) {
+      const code = stripComments(readText(f) ?? '');
+      if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(code)) add('warn', 'security-blocked', `${f.rel} uses eval or new Function: the security policy stops them on the published site.`, 'Write the code out instead of building it from text.');
+      if (/import\s*\(\s*['"`]https?:\/\/|\.src\s*=\s*['"`]https?:\/\/[^'"`]*\.m?js\b/.test(code)) add('warn', 'security-blocked', `${f.rel} loads a script from another site: the security policy stops it on the published site.`, 'Install the package from the approved add-ons (npm run addons) so it is part of the app, or set "strictSecurity": false in site.json.');
+      if (/<iframe\b[^>]*\bsrc\s*=\s*\{?\s*['"`]https?:\/\//i.test(code)) add('warn', 'security-blocked', `${f.rel} shows a frame from another site (for example a video): the security policy stops it on the published site.`, 'Link to the page instead of framing it, or set "strictSecurity": false in site.json.');
+    }
+    if (!results.some((r) => r.id === 'security-blocked')) add('ok', 'security-ok', 'A deploy adds the security policy to every page: only the app\'s own scripts run.');
+  }
 }
 
 // ---------- React 19 (kit 2.20.0+): the kit builds on React 19 and Vite 8; an older app keeps working, but should move up ----------
