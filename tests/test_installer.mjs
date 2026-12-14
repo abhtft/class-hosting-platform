@@ -817,8 +817,8 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
 // ---------- a second platform in the same account (the dev stack, docs/ENVIRONMENTS.md) ----------
 {
   const legacy = engine.stackNames();
-  assert.deepEqual(legacy, { KeysParameterName: '/student-deploy/keys', TeacherParameterName: '/student-deploy/teacher', AuthGoogleParameterName: '/student-deploy/auth-google', GitHubParameterName: '/student-deploy/github-app', AiSecretName: 'openrouter' }, 'the default stack keeps the names every platform has had');
-  assert.deepEqual(engine.stackNames('student-hosting-dev'), { KeysParameterName: '/student-deploy-dev/keys', TeacherParameterName: '/student-deploy-dev/teacher', AuthGoogleParameterName: '/student-deploy-dev/auth-google', GitHubParameterName: '/student-deploy-dev/github-app', AiSecretName: 'openrouter-dev' });
+  assert.deepEqual(legacy, { KeysParameterName: '/student-deploy/keys', TeacherParameterName: '/student-deploy/teacher', AuthGoogleParameterName: '/student-deploy/auth-google', GitHubParameterName: '/student-deploy/github-app', AiSecretName: 'openrouter', ChatwootSecretPrefix: 'chatwoot/' }, 'the default stack keeps the names every platform has had');
+  assert.deepEqual(engine.stackNames('student-hosting-dev'), { KeysParameterName: '/student-deploy-dev/keys', TeacherParameterName: '/student-deploy-dev/teacher', AuthGoogleParameterName: '/student-deploy-dev/auth-google', GitHubParameterName: '/student-deploy-dev/github-app', AiSecretName: 'openrouter-dev', ChatwootSecretPrefix: 'chatwoot-dev/' });
   assert.equal(engine.stackNames('lab').AiSecretName, 'openrouter-lab');
   // a first install of the default stack passes no names (the template defaults stay); the dev stack passes its own
   reset();

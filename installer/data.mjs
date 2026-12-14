@@ -34,7 +34,7 @@ const DOMAIN_FIELDS = ['domain', 'domain_state', 'tenant_id', 'domain_removing']
 
 const text = (value) => `${JSON.stringify(value, null, 1)}\n`;
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const secretFile = (data) => { // a temporary file for a value that must not appear on a command line
+export const secretFile = (data) => { // a temporary file for a value that must not appear on a command line
   const dir = mkdtempSync(join(tmpdir(), 'cp-secret-'));
   const file = join(dir, 'v.json');
   writeFileSync(file, data);

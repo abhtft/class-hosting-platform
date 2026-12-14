@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exportData, importData } from './data.mjs';
+import { exportData, importData, secretFile } from './data.mjs';
 import * as engine from './engine.mjs';
 
 export const CSV_COLUMNS = ['who', 'name', 'type', 'old_value', 'new_value', 'note'];
@@ -69,6 +69,53 @@ export function buildDnsRows({ domain, source, target, certificateRecord = null,
   return rows;
 }
 
+/** The names one platform keeps its secrets under, from its stack's parameters. A stack made by an older template lacks some of them: it used the
+ *  first platform's names then (they were fixed in the code), so those are the fallback. */
+export function secretNames(parameters) {
+  const legacy = engine.stackNames(engine.DEFAULT_STACK);
+  const pick = (k) => parameters?.[k] || legacy[k];
+  return { aiSecret: pick('AiSecretName'), chatwootPrefix: pick('ChatwootSecretPrefix'), googleParam: pick('AuthGoogleParameterName'), githubParam: pick('GitHubParameterName') };
+}
+
+const exists = (ctx, args) => { try { engine.awsCall(ctx, args, { json: true }); return true; } catch { return false; } };
+
+/**
+ * Copy the secrets the class needs from the old account to the new one: every Chatwoot agent's connection, the AI keys, the Google sign-in client and
+ * the Playground's GitHub App. A value is read from the old account's answer and written through a private temporary file that is deleted at once:
+ * it is never on a command line, in the backup folder, in a message or in the report. One that already exists in the new account is left as it is.
+ * Returns the names only: { copied, kept }.
+ */
+export function copySecrets(source, target, from, to, { say = () => {} } = {}) {
+  const copied = [];
+  const kept = [];
+  const secretPairs = [];
+  if (!source.dryRun) {
+    const listed = engine.awsCall(source, ['secretsmanager', 'list-secrets', '--filters', `Key=name,Values=${from.chatwootPrefix}`], { json: true }).SecretList ?? [];
+    for (const { Name } of listed) if (Name?.startsWith(from.chatwootPrefix)) secretPairs.push([Name, to.chatwootPrefix + Name.slice(from.chatwootPrefix.length)]);
+  }
+  if (exists(source, ['secretsmanager', 'describe-secret', '--secret-id', from.aiSecret])) secretPairs.push([from.aiSecret, to.aiSecret]);
+  for (const [oldName, newName] of secretPairs) {
+    if (exists(target, ['secretsmanager', 'describe-secret', '--secret-id', newName])) { kept.push(newName); continue; }
+    if (target.dryRun) { target.would.push(`aws secretsmanager create-secret --name ${newName} (value copied from ${oldName}, hidden)`); copied.push(newName); continue; }
+    const value = engine.awsCall(source, ['secretsmanager', 'get-secret-value', '--secret-id', oldName, '--query', 'SecretString'], { json: true });
+    if (typeof value !== 'string') continue; // a binary secret: the platform never makes one
+    const file = secretFile(value);
+    try { engine.awsCall(target, ['secretsmanager', 'create-secret', '--name', newName, '--secret-string', `file://${file.file}`]); } finally { file.done(); }
+    copied.push(newName);
+  }
+  for (const [oldName, newName] of [[from.googleParam, to.googleParam], [from.githubParam, to.githubParam]]) {
+    if (!oldName || !newName || !exists(source, ['ssm', 'get-parameter', '--name', oldName])) continue;
+    if (exists(target, ['ssm', 'get-parameter', '--name', newName])) { kept.push(newName); continue; }
+    if (target.dryRun) { target.would.push(`aws ssm put-parameter --name ${newName} --type SecureString (value copied from ${oldName}, hidden)`); copied.push(newName); continue; }
+    const value = engine.awsCall(source, ['ssm', 'get-parameter', '--name', oldName, '--with-decryption', '--query', 'Parameter.Value'], { json: true });
+    const file = secretFile(JSON.stringify({ Name: newName, Type: 'SecureString', Overwrite: false, Value: String(value) }));
+    try { engine.awsCall(target, ['ssm', 'put-parameter', '--cli-input-json', `file://${file.file}`]); } finally { file.done(); }
+    copied.push(newName);
+  }
+  if (copied.length || kept.length) say(`Secrets: ${copied.length} copied, ${kept.length} already in the new account and left as they are.`);
+  return { copied, kept };
+}
+
 const statePath = (dir) => join(dir, 'transfer.json');
 const readState = (dir) => { try { return JSON.parse(readFileSync(statePath(dir), 'utf8')); } catch { return null; } };
 const writeState = (dir, state) => { mkdirSync(dir, { recursive: true }); writeFileSync(statePath(dir), `${JSON.stringify(state, null, 2)}\n`); };
@@ -120,6 +167,10 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
       say('Writing it into the target account...');
       const imported = importData({ ...targetCtx }, folder, { forTransfer: true, say });
       domains = imported.domains;
+      state.signin = imported.signin ?? [];
+      say('Copying the secrets (Chatwoot agents, AI keys, Google sign-in, GitHub App)...');
+      const targetParams = engine.stackOutputs(targetCtx).parameters;
+      state.secrets = copySecrets(source, targetCtx, secretNames(sourceInfo.parameters), secretNames(targetParams), { say });
     } finally {
       if (!keepFolder) { try { rmSync(folder, { recursive: true, force: true }); } catch { /* removed with the system's temp clean-up */ } }
     }

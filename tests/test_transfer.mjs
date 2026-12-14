@@ -43,7 +43,7 @@ const S = (v) => ({ S: v });
 function account(id, { stack = null, parameters = {}, tokens = [], stored = [], portal = '', siteDomain = '', portalDomain = '' } = {}) {
   const calls = [];
   const log = [];
-  const w = { id, stack, parameters, tokens, stored, buckets: new Set(), certs: [], deployed: Boolean(stack), written: [], ssm: { '/k': '{"alice":"k"}', '/t': 'teacher-secret' } };
+  const w = { id, stack, parameters, tokens, stored, buckets: new Set(), certs: [], deployed: Boolean(stack), written: [], ssm: { '/k': '{"alice":"k"}', '/t': 'teacher-secret' }, ssmTypes: {}, secrets: {} };
   const outputs = () => ({ PortalUrl: w.parameters.PortalAlias === 'true' ? `https://deploy.${w.parameters.RootDomain}/` : portal, PortalDistributionDomain: portalDomain, DistributionDomain: siteDomain, BucketName: `bucket-${id}`,
     TokensTableName: `tokens-${id}`, ...(w.parameters.StorageEnabled === 'true' ? { StudentDataTableName: `data-${id}` } : {}), DistributionId: `DIST${id}`, KeysParameterName: '/k', TeacherParameterName: '/t' });
   const fn = (args) => {
@@ -70,8 +70,17 @@ function account(id, { stack = null, parameters = {}, tokens = [], stored = [], 
     if (svc === 'acm' && op === 'describe-certificate') return JSON.stringify({ Certificate: { Status: w.certs[0].status, DomainValidationOptions: [{ ResourceRecord: { Type: 'CNAME', Name: '_v.apps.example.com.', Value: '_w.acm.aws.' } }] } });
     if (svc === 'dynamodb' && op === 'scan') return JSON.stringify({ Items: opt('--table-name').startsWith('tokens') ? w.tokens : w.stored });
     if (svc === 'dynamodb' && op === 'batch-write-item') { const body = JSON.parse(readFileSync(opt('--request-items').replace('file://', ''), 'utf8')); const [table, reqs] = Object.entries(body)[0]; w.written.push({ table, items: reqs.map((r) => r.PutRequest.Item) }); return '{"UnprocessedItems":{}}'; }
-    if (svc === 'ssm' && op === 'get-parameter') return `${w.ssm[opt('--name')]}\n`;
-    if (svc === 'ssm' && op === 'put-parameter') { const b = JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8')); w.ssm[b.Name] = b.Value; return ''; }
+    if (svc === 'ssm' && op === 'get-parameter') {
+      if (!(opt('--name') in w.ssm)) throw new Error('ParameterNotFound');
+      const value = w.ssm[opt('--name')];
+      if (args.includes('--query')) return opt('--output') === 'json' ? JSON.stringify(value) : `${value}\n`;
+      return JSON.stringify({ Parameter: { Name: opt('--name'), Type: 'String' } });
+    }
+    if (svc === 'secretsmanager' && op === 'list-secrets') { const prefix = opt('--filters').split('Values=')[1]; return JSON.stringify({ SecretList: Object.keys(w.secrets).filter((n) => n.startsWith(prefix)).map((Name) => ({ Name })) }); }
+    if (svc === 'secretsmanager' && op === 'describe-secret') { if (!(opt('--secret-id') in w.secrets)) throw new Error('ResourceNotFoundException'); return JSON.stringify({ Name: opt('--secret-id') }); }
+    if (svc === 'secretsmanager' && op === 'get-secret-value') return JSON.stringify(w.secrets[opt('--secret-id')]);
+    if (svc === 'secretsmanager' && op === 'create-secret') { w.secrets[opt('--name')] = readFileSync(opt('--secret-string').replace('file://', ''), 'utf8'); return '{}'; }
+    if (svc === 'ssm' && op === 'put-parameter') { const b = JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8')); if (b.Name in w.ssm && !b.Overwrite) throw new Error('ParameterAlreadyExists'); w.ssm[b.Name] = b.Value; w.ssmTypes[b.Name] = b.Type; return ''; }
     if (svc === 's3' && op === 'sync') { if (args[2].startsWith('s3://')) { mkdirSync(args[3], { recursive: true }); writeFileSync(join(args[3], 'index.html'), 'x'); } return ''; }
     if (svc === 'cloudfront' && op === 'create-invalidation') return '{}';
     throw new Error(`fake aws (${id}): unexpected ${args.join(' ')}`);
@@ -201,6 +210,34 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   const kept = readdirSync(join(folder, 'target-install'), { recursive: true }).map((f) => { try { return readFileSync(join(folder, 'target-install', String(f)), 'utf8'); } catch { return ''; } }).join('\n');
   assert.ok(!kept.includes('chat.example'), 'the carried settings are not saved in the install state, so an update never puts them back');
   console.log('  ok  the old platform\'s settings are copied to the new one (Chatwoot included); capacity, alert address, names and certificate are not; a setting the new template lacks is skipped and named; nothing carried is kept for later updates');
+}
+
+// ---------- secrets go account to account, never through a file, a command line or the report ----------
+{
+  const SECRETS = ['CW-SECRET-1', 'OR-SECRET-2', 'GOOGLE-SECRET-3', 'GH-SECRET-4', 'OLD-KEPT-5'];
+  const { src, dst } = make();
+  src.w.parameters = { ...sourceParams, RootDomain: '', CertificateArn: '', PortalAlias: 'false' }; // an older stack: no name parameters, so the first platform's names
+  src.w.secrets = { 'chatwoot/shop-bot': '{"api_token":"CW-SECRET-1"}', 'chatwoot/cafe': '{"api_token":"x"}', openrouter: '{"OPENROUTER_MANAGEMENT_KEY":"OR-SECRET-2"}', 'other/thing': 'nope' };
+  Object.assign(src.w.ssm, { '/student-deploy/auth-google': 'GOOGLE-SECRET-3', '/student-deploy/github-app': 'GH-SECRET-4' });
+  dst.w.secrets = { 'chatwoot-rehearsal/cafe': 'OLD-KEPT-5' }; // already in the new account: left as it is
+  const folder = stateDir();
+  const csvPath = join(work, 'secrets.csv');
+  const said = [];
+  const result = await transfer({ source: ctxFor(src), target: ctxFor(dst, { stack: 'student-hosting-rehearsal' }), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: folder, csvPath, say: (t) => said.push(t) });
+  assert.equal(dst.w.secrets['chatwoot-rehearsal/shop-bot'], '{"api_token":"CW-SECRET-1"}', 'a Chatwoot agent\'s connection is copied under the new stack\'s prefix');
+  assert.equal(dst.w.secrets['openrouter-rehearsal'], '{"OPENROUTER_MANAGEMENT_KEY":"OR-SECRET-2"}', 'the AI keys are copied to the new stack\'s AI secret');
+  assert.equal(dst.w.secrets['chatwoot-rehearsal/cafe'], 'OLD-KEPT-5', 'an existing secret is not overwritten');
+  assert.ok(!Object.keys(dst.w.secrets).some((n) => n.includes('other')), 'only the platform\'s own secrets are copied');
+  assert.equal(dst.w.ssm['/student-deploy-rehearsal/auth-google'], 'GOOGLE-SECRET-3');
+  assert.equal(dst.w.ssmTypes['/student-deploy-rehearsal/auth-google'], 'SecureString');
+  assert.equal(dst.w.ssm['/student-deploy-rehearsal/github-app'], 'GH-SECRET-4');
+  const report = JSON.parse(readFileSync(join(folder, 'transfer.json'), 'utf8')).secrets;
+  assert.deepEqual(report.copied.sort(), ['/student-deploy-rehearsal/auth-google', '/student-deploy-rehearsal/github-app', 'chatwoot-rehearsal/shop-bot', 'openrouter-rehearsal']);
+  assert.deepEqual(report.kept, ['chatwoot-rehearsal/cafe'], 'the one left as it is is named');
+  const everything = [JSON.stringify(result), readFileSync(join(folder, 'transfer.json'), 'utf8'), readFileSync(csvPath, 'utf8'), said.join('\n'), ...[...src.calls, ...dst.calls].map((a) => a.join(' '))].join('\n');
+  for (const secret of SECRETS) assert.ok(!everything.includes(secret), `${secret} never appears on a command line, in the state, the report, the messages or the DNS file`);
+  assert.ok(src.calls.every((a) => !/^(put|delete|create|update|batch|execute|request)/.test(a[1])), 'the source account was only read');
+  console.log('  ok  secrets: Chatwoot connections, AI keys, Google client and GitHub App copied under the new stack\'s names, an existing one left as it is and named; no value on a command line, in the state, the report or the DNS file; the old account only read');
 }
 
 // ---------- a transfer between other accounts in the same folder is refused ----------

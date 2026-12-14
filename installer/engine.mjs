@@ -31,7 +31,7 @@ export function stackNames(stack = DEFAULT_STACK) {
   const suffix = legacy ? '' : (stack.startsWith(`${DEFAULT_STACK}-`) && stack.length > DEFAULT_STACK.length + 1 ? stack.slice(DEFAULT_STACK.length + 1) : stack);
   const root = legacy ? '/student-deploy' : `/student-deploy-${suffix}`;
   return { KeysParameterName: `${root}/keys`, TeacherParameterName: `${root}/teacher`, AuthGoogleParameterName: `${root}/auth-google`,
-    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}` };
+    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}`, ChatwootSecretPrefix: legacy ? 'chatwoot/' : `chatwoot-${suffix}/` };
 }
 
 /** The AI secret this platform reads: the live stack's own name when there is a stack (older platforms keep "openrouter" whatever the stack is called), else the name a new install would give it. */
