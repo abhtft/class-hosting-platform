@@ -166,6 +166,9 @@ async function main() {
   const notesFile = option('--notes', ''); // the Update kit workflow puts these in its pull request
   if (notesFile) writeFileSync(notesFile, changesVersion && notes ? notes : '');
 
+  if (!apply && files.has('frontend/src/platform/SiteFeedback.tsx') && existsSync(join(root, 'frontend/src/FeedbackButton.tsx')) && looksLikeOldFeedbackButton(readFileSync(join(root, 'frontend/src/FeedbackButton.tsx'), 'utf8'))) {
+    console.log('  moves     frontend/src/FeedbackButton.tsx (the old one-box form becomes the platform\'s Feedback form; a copy is kept)');
+  }
   if (!apply) {
     console.log(toWrite.length || changesVersion || Object.keys(newScripts).length ? '\nNothing was written (--dry-run). Run again without --dry-run to update.' : '\nNothing to do.');
     return;
@@ -191,6 +194,14 @@ async function main() {
     writeFileSync(target, item.data);
     installed[item.path] = sha(item.data);
   }
+  // one-time moves of a STUDENT file the kit used to hand out, when it is still the kit's old version (never an app's own design)
+  for (const move of starterMoves(files)) {
+    mkdirSync(dirname(join(root, backupRoot, move.path)), { recursive: true });
+    copyFileSync(join(root, move.path), join(root, backupRoot, move.path));
+    backedUp++;
+    writeFileSync(join(root, move.path), move.data);
+    console.log(`  moved     ${move.path}: ${move.why}`);
+  }
   if (Object.keys(newScripts).length) {
     const raw = readFileSync(join(root, 'package.json'), 'utf8');
     const pkg = JSON.parse(raw);
@@ -209,6 +220,28 @@ async function main() {
   if (!toWrite.length && !changesVersion && !Object.keys(newScripts).length) console.log(`\n✔ ${syncing ? `Your kit already matches kit ${remoteInfo.kitVersion}: 0 file(s) updated.` : 'Nothing to do: every kit file is current.'} Your project now trusts your teacher's signing key ${fingerprint(adoptedKey)}.`);
   else if (syncing) console.log(`\n✔ Your kit now matches kit ${remoteInfo.kitVersion}: ${toWrite.length} file(s) updated.${saved}`);
   else console.log(`\n✔ Updated ${toWrite.length} file(s)${skipped.length ? `; ${skipped.length} edited file(s) kept as they are (kit version stays ${platform.kitVersion}; --force replaces them)` : ` to kit ${remoteInfo.kitVersion}`}.${saved} Run: npm run check`);
+}
+
+/**
+ * Student files the kit used to give out and now replaces, but only while they are still the kit's own old version (or clearly its raw
+ * starter form): kit 2.21 turned the bare one-box Feedback form into the platform's styled one (src/platform/SiteFeedback.tsx), and
+ * src/FeedbackButton.tsx becomes a three-line wrapper. An app that wrote its own feedback button keeps it. The old file is backed up.
+ */
+const OLD_FEEDBACK_BUTTON = new Set(['4e68500b85402e95fbfd3d2ce34ec12c0738a3b9f5a863041b792083bd56ef1b']); // kit 2.17.0 to 2.20.x
+function looksLikeOldFeedbackButton(text) {
+  if (OLD_FEEDBACK_BUTTON.has(sha(lf(Buffer.from(text))))) return true;
+  return !/from\s+['"]\.\/platform['"]/.test(text) && text.includes("'/app-feedback'") && text.includes('Share a suggestion or report a problem') && text.includes('feedback-backdrop');
+}
+function starterMoves(files) {
+  const moves = [];
+  const path = 'frontend/src/FeedbackButton.tsx';
+  const target = join(root, path);
+  const next = files.get(path);
+  if (next && files.has('frontend/src/platform/SiteFeedback.tsx') && existsSync(join(root, 'frontend/src/platform/SiteFeedback.tsx')) && existsSync(target)) {
+    const local = readFileSync(target, 'utf8');
+    if (sha(lf(Buffer.from(local))) !== sha(lf(next)) && looksLikeOldFeedbackButton(local)) moves.push({ path, data: next, why: 'the old one-box form is now the platform\'s Feedback form' });
+  }
+  return moves;
 }
 
 /** `trust`: the platform now signs with a different key (it moved to a new account). Shows both fingerprints and asks the student to confirm with the teacher. */

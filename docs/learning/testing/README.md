@@ -9,6 +9,7 @@
 | [APP_BASELINE_TESTING.md](APP_BASELINE_TESTING.md) | App baseline A to G ([../../APP_BASELINE.md](../../APP_BASELINE.md)) | Applied in 2.20.0; to run |
 | [MODERATION_TESTING.md](MODERATION_TESTING.md) | Moderation and the report queue, end user plan EU4 ([../../APP_BASELINE.md](../../APP_BASELINE.md)) | Built, not applied; to run after the next apply |
 | [BUILD_LEVELS_TESTING.md](BUILD_LEVELS_TESTING.md) | Build levels L1 to L3 ([../../BUILD_LEVELS.md](../../BUILD_LEVELS.md)) | Applied in 2.20.0; to run |
+| [SITE_FEEDBACK_TESTING.md](SITE_FEEDBACK_TESTING.md) | Feedback form on student sites ([../../SITE_FEEDBACK.md](../../SITE_FEEDBACK.md)) | Built, not applied yet; run after the next Sunday apply |
 | [PLAYGROUND_TESTING.md](PLAYGROUND_TESTING.md) | Playground ([../../PLAYGROUND.md](../../PLAYGROUND.md)) | Applied, parked; run only when a project needs it |
 | [END_USER_PHASE1_TESTING.md](END_USER_PHASE1_TESTING.md) | End user plan phase 1: delete my data (EU3); moderation, security rules and feedback replies added as built | Built, waiting for `apply` |
 | [SECURITY_POLICY_TESTING.md](SECURITY_POLICY_TESTING.md) | End user plan phase 1: the enforced security policy for student apps (EU16) | Built, waiting for `apply` and the kit release |

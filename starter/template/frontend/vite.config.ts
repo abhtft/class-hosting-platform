@@ -52,8 +52,11 @@ const schemasDir = decodeURIComponent(new URL('../backend/schemas', import.meta.
 export default defineConfig({
   plugins: [react(), routesFile(), appUpdate()],
   resolve: { alias: { '@schemas': schemasDir } },
-  // the portal's address (from platform.json), for the footer's "Report this site" link
-  define: { __PORTAL_URL__: JSON.stringify((platform as { portal?: string }).portal ?? '') },
+  // the portal's address (from platform.json), for the footer's "Report this site" link; the kit version, sent with feedback
+  define: {
+    __PORTAL_URL__: JSON.stringify((platform as { portal?: string }).portal ?? ''),
+    __KIT_VERSION__: JSON.stringify((platform as { kitVersion?: string }).kitVersion ?? ''),
+  },
   build: {
     outDir: 'dist', // the platform publishes dist/ (build/ and out/ also work)
     emptyOutDir: true,

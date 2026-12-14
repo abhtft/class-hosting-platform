@@ -4,6 +4,14 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**A proper Feedback form on every student site (no new AWS resource or permission).** Guide: `docs/SITE_FEEDBACK.md`; checklist: `docs/learning/testing/SITE_FEEDBACK_TESTING.md`.
+
+- **Kit:** the Feedback button opens a styled form (a window on a laptop, a sheet on a phone, light and dark, English or Hindi): type, part of the site, summary, details, page details. It is a platform file (`frontend/src/platform/SiteFeedback.tsx`), so a rewritten `styles.css` can no longer break it. `npm run deploy` moves an unchanged old one-box `FeedbackButton.tsx` to the new one (backed up); `npm run check` warns `feedback-old-form` otherwise.
+- **Platform:** the gateway answers the reserved `/api/_feedback` itself (`lambda/site_feedback.py`), so it works without a backend or class storage and costs no backend run. Honeypot, 5 per visitor per 10 minutes, 200 per site per day, kept 180 days, no IP stored.
+- **Portal:** per-project **Feedback button** switch (on by default, in the master switch too); the Feedback tab's new **Site feedback** section with filters, mark done and CSV download; the student page shows their own site's messages.
+- **What you must do:** the usual `plan`, review, `apply` (gateway and portal functions, portal pages, kit). Students get the form at their next `npm run deploy`.
+- **Tests:** `tests/test_site_feedback.py`, `tests/test_site_feedback_page.mjs`, and new checks in `test_kit_update.mjs`, `test_check_baseline.mjs`, `test_master_switch_page.mjs`.
+
 **Studio books: store now, read later (opt-in embedding), and fewer paid model calls (AWS change: two IAM statements).**
 
 - An upload in Studio's Knowledge tab may say `"mode": "store"`: the file is kept (with its size, pages and the estimated cost of reading it, found by extracting the text with no model call) but not read into the shelf, so nothing is paid and no agent finds it. `GET /admin/books/<shelf>/<doc>/estimate` gives that estimate and what is left of the month; `POST /admin/books/<shelf>/<doc>/embed` reads a stored book into its shelf when the owner asks. A new version of a searchable book uploaded in store mode waits beside it (the old one keeps answering) until it is read. An upload without `mode` is read at once, as before.

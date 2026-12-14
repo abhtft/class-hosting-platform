@@ -249,6 +249,13 @@ if (config.helpAndFeedback === true) {
       hfMissing = true;
       add('error', 'feedback-button-missing', `${FRONTEND}/src/ is missing the required FeedbackButton component (or it is not used).`, 'Keep frontend/src/FeedbackButton.tsx and render <FeedbackButton /> from App.tsx (run  npm run addons -- add docs-and-feedback  to restore it).');
     }
+    // kit 2.21: the Feedback form is a platform part (src/platform/SiteFeedback.tsx). The old bare one-box form still works but looks broken
+    // on many sites (its styles lived in styles.css), so say how to switch. An app with its own designed feedback form is left alone.
+    const button = srcFiles.find((f) => /(^|\/)FeedbackButton\.(tsx?|jsx?)$/.test(f.rel) && !f.rel.includes('platform/'));
+    const buttonText = button ? readText(button) ?? '' : '';
+    if (existsSync(join(srcDir, 'platform', 'SiteFeedback.tsx')) && buttonText.includes('Share a suggestion or report a problem') && buttonText.includes("'/app-feedback'") && !/from\s+['"]\.\/platform['"]/.test(buttonText)) {
+      add('warn', 'feedback-old-form', `${FRONTEND}/src/FeedbackButton.tsx is the old one-box feedback form.`, "Replace the file with the kit's three-line version that uses the platform's Feedback form:  import { FeedbackButton } from './platform'  (see AGENTS.md, \"Help and feedback\"; npm run deploy does it by itself when the file is unchanged).");
+    }
   }
   if (hasBackend) {
     const serverFiles = walk(backendDir, new Set(['__pycache__', '.git', 'node_modules'])).filter((f) => /\.(py|mjs|js)$/.test(f.rel));
@@ -425,7 +432,7 @@ if (hasFrontend) {
       if (!/\.(py|mjs|js)$/.test(f.rel) || /(^|\/)class_(app|log)\.(py|mjs)$/.test(f.rel)) continue; // the route table's own examples answer nothing
       for (const m of (readText(f) ?? '').matchAll(/["'`]\^?(\/[A-Za-z0-9_\-/{}:.$]*)/g)) known.push(m[1].replace(/\$\{[^}]*\}|\$.*$/g, ''));
     }
-    known.push('/_jobs/'); // background jobs are answered by the platform itself
+    known.push('/_jobs/', '/_feedback'); // background jobs and the site's Feedback form are answered by the platform itself
     const segs = (p) => p.split('/').filter(Boolean);
     const wild = (s) => /^[{:]|^\*$/.test(s);
     const answers = (call) => known.some((k) => {

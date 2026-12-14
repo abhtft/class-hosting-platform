@@ -6,6 +6,7 @@ import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
 import { renderLimits } from './limits.js';
 import { renderLeads } from './leads_student.js';
+import { renderStudentSiteFeedback } from './site_feedback.js';
 import { renderPlaygroundCard } from './playground.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +73,7 @@ function render() {
   renderStatus();
   renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
   renderLeads($('leads'), token, { call });
+  renderStudentSiteFeedback($('site-feedback'), token, { call });
   placeGithub();
   renderDeploy();
   renderDomain();
