@@ -458,3 +458,25 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Post-apply checklist:** `docs/learning/testing/MODERATION_TESTING.md`.
 
+## 28. Built: end user plan phase 1, EU16 enforced security policy (kit 2.21.0-dev and portal function code, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of `plans/END_USER_PLAN.md`, spec rows S13 and S14 agreed in the thread. EU16 is the third of four pull requests (EU3, EU4, EU16, then EU7 after PR 63). Section 27 is the moderation pull request (EU4).
+
+**What changed.**
+- Kit: `student/portal-deploy.mjs` adds `<meta http-equiv="Content-Security-Policy">` after the charset line of every built page of an app with `frontend/src/site.json` (`SECURITY_POLICY`, `policyBlockers`, `withPolicy`, `securityOverrides`). A page it would break is published without it, with a warning; `"strictSecurity": false` turns it off. `tools/check.mjs`: `security-ok`, `security-blocked`, `security-off` (warnings only). Rules: one bullet in the app baseline section of `AGENTS.md`.
+- The policy is the report-only CloudFront text plus `https://fonts.googleapis.com` in `style-src`, `blob:` in `img-src`, and a new `media-src 'self' data: blob: https:` (pictures, audio and video from class storage links keep working).
+- Platform: `lambda/leads.py` `inject()` adds the lead card's address to the page's `script-src` when it adds the card, and removes it when the card goes off or the page opts out.
+- Not changed: the CloudFront `StudentSitesHeadersPolicy` stays report-only (`tests/test_report_page.mjs` still checks that), so hand-made sites and older kits behave as before.
+- Tests: `tests/test_security_policy.mjs` (new step in `tests/run.mjs`), `test_check_baseline.mjs`, `test_leads.py`, `test_kit_e2e.mjs`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: no new resource, no IAM change.** The portal function's code changes (`leads.py`), so it needs the usual `apply`.
+
+**Order matters: apply and publish the kit in the same session.** A student who deploys with the new kit before the platform is applied gets a policy that blocks the get-in-touch card on a site where the teacher has it on. Apply first, then publish the kit.
+
+**Laptop steps (Sunday).**
+1. `git checkout develop && git pull` (or `main`, whichever this PR merged into).
+2. Your usual `plan`, check that the only change is the portal function code, then `apply`.
+3. Publish the kit as usual.
+
+**Post-apply checklist.** `docs/learning/testing/SECURITY_POLICY_TESTING.md`, parts 2 and 3.
+

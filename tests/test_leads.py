@@ -273,6 +273,17 @@ assert leads.inject(b"<p>no body", tag).endswith(leads.MARK_END)
 opt_out = b'<html><head><meta name="lead-widget" content="off"></head><body></body></html>'
 assert leads.inject(opt_out, tag) == opt_out
 assert leads.inject(b"<BODY>x</BODY>", tag).startswith(b"<BODY>x<!--")
+# the kit's security policy (EU16): the card's address joins script-src while it is on, and leaves when it is off
+policy = b"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'\" />"
+strict = b"<html><head><meta charset=\"UTF-8\" />" + policy + b"</head><body><h1>Hi</h1></body></html>"
+strict_on = leads.inject(strict, tag)
+assert b"script-src 'self' https://leads.example.com; object-src" in strict_on and strict_on.count(b"https://leads.example.com") == 2
+assert leads.inject(strict_on, tag) == strict_on, "on twice names the address once"
+assert leads.inject(strict_on, None) == strict, "off takes the address out of the policy again"
+strict_opt_out = strict.replace(b"</head>", b'<meta name="lead-widget" content="off"></head>')
+assert leads.inject(strict_opt_out, tag) == strict_opt_out
+no_script_src = b"<html><head><meta http-equiv='content-security-policy' content=\"img-src 'self'\"></head><body></body></html>"
+assert leads.inject(no_script_src, None) == no_script_src and b"img-src 'self'\"" in leads.inject(no_script_src, tag)
 assert leads.script_tag("../evil") == b""
 import app  # noqa: E402
 assert app.page_bytes("a/index.html", page, tag) == once and app.page_bytes("app.js", b"</body>", tag) == b"</body>"
