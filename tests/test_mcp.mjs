@@ -63,6 +63,10 @@ try {
 
   const kit = join(work, 'kit');
   buildKit(kit, { portalUrl: URL }); // built like the portal builds it, so the kit matches what the portal publishes
+  // The dev portal builds its kit files on the first request, which takes longer than the kit check waits (2 s). A real portal
+  // is always ready, so warm it up here: the status check below then reads the version the way a student's would.
+  const warm = await fetch(`${URL}/kit-version.json`, { signal: AbortSignal.timeout(120000) });
+  assert.equal(warm.status, 200, 'the dev portal serves its kit version');
   const vscode = JSON.parse(readFileSync(join(kit, '.vscode', 'mcp.json'), 'utf8'));
   assert.equal(vscode.servers['class-platform'].type, 'stdio');
   assert.ok(vscode.servers['class-platform'].args.some((a) => a.endsWith('tools/mcp.mjs')));
