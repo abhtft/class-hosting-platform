@@ -6,9 +6,9 @@
 // 3. The rules tell the AI about both.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +34,10 @@ function stepScript(workflow, name) {
   }
   return body.join('\n');
 }
-const bash = (script, cwd, env = {}) => spawnSync('bash', ['-e', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
+const bashExe = process.platform === 'win32'
+  ? (['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files (x86)\\Git\\bin\\bash.exe'].find((p) => existsSync(p)) || 'bash')
+  : 'bash';
+const bash = (script, cwd, env = {}) => spawnSync(bashExe, ['-e', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
 const git = (cwd, ...args) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
@@ -90,15 +93,15 @@ const update = join(kit, '.github', 'workflows', 'kit-update.yml');
   const bin = join(work, 'bin');
   mkdirSync(bin);
   const ghLog = join(work, 'gh.log');
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> '${ghLog}'\nif [ "$1" = pr ] && [ "$2" = list ]; then echo 0; fi\n`);
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> '${ghLog.replace(/\\/g, '/')}'\nif [ "$1" = pr ] && [ "$2" = list ]; then echo 0; fi\n`);
   chmodSync(join(bin, 'gh'), 0o755);
-  const env = { PATH: `${bin}:${process.env.PATH}`, GH_TOKEN: 'x' };
+  const env = { PATH: `${bin}${delimiter}${process.env.PATH}`, GH_TOKEN: 'x' };
 
   const remote = join(work, 'remote.git');
   git(work, 'init', '-q', '--bare', '-b', 'main', remote);
   const site = join(work, 'site');
   git(work, 'clone', '-q', remote, site);
-  bash(`cp -R '${kit}/.' .`, site);
+  cpSync(kit, site, { recursive: true });
   git(site, 'add', '-A');
   git(site, '-c', 'user.name=t', '-c', 'user.email=tester', 'commit', '-q', '-m', 'start');
   git(site, 'push', '-q', 'origin', 'HEAD:main');

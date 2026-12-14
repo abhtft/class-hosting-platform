@@ -12,6 +12,11 @@ const root = join(here, '..');
 const python = spawnSync('python', ['--version']).status === 0 ? 'python' : 'python3';
 // boto3 clients are created when the Lambda modules are imported; the tests never call AWS, but a region must be set (CI has none)
 process.env.AWS_DEFAULT_REGION ??= 'us-east-1';
+// Local HTTP test servers bind to 127.0.0.1; ensure an outer HTTP_PROXY does not intercept loopback calls.
+for (const k of ['NO_PROXY', 'no_proxy']) {
+  const cur = process.env[k] || '';
+  if (!cur.includes('127.0.0.1')) process.env[k] = cur ? `${cur},127.0.0.1,localhost` : '127.0.0.1,localhost';
+}
 const PORT = 8765;
 let failures = 0;
 
