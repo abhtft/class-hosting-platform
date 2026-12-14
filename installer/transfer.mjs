@@ -47,12 +47,12 @@ export const dnsCsv = (rows) => `﻿${[CSV_COLUMNS.join(','), ...rows.map((row) 
  * Every DNS change the move needs. `source` and `target` are {outputs, parameters}. `certificateRecord` is the ACM validation record of the target's
  * certificate (needed once, harmless to add before the switch). `domains` are the students' own custom domains found in the data.
  */
-export function buildDnsRows({ domain, source, target, certificateRecord = null, domains = [] }) {
+export function buildDnsRows({ domain, source, target, certificateRecord = null, domains = [], agents = [] }) {
   const rows = [];
   if (!domain) {
     rows.push({ who: 'teacher', name: '(no domain)', type: '', old_value: source.outputs.PortalUrl ?? '', new_value: target.outputs.PortalUrl ?? '',
       note: 'No custom domain: there is no DNS to change. Give your students the new portal address and have them sign in again; their tokens still work.' });
-    return rows;
+    return [...rows, ...agentRows(source, target, agents)];
   }
   if (certificateRecord) {
     rows.push({ who: 'teacher', name: certificateRecord.name, type: certificateRecord.type, old_value: '', new_value: certificateRecord.value,
@@ -66,7 +66,31 @@ export function buildDnsRows({ domain, source, target, certificateRecord = null,
     rows.push({ who: `student ${d.slug}`, name: d.domain, type: 'CNAME', old_value: source.parameters.RoutingEndpoint ?? '', new_value: '',
       note: 'This student\'s own domain. Custom domains are not moved automatically in this release: switch it on again for this student in the new account, then give the student the new value to put here.' });
   }
-  return rows;
+  return [...rows, ...agentRows(source, target, agents)];
+}
+
+/** The after-the-move list, one line each, from the state (names only). Empty parts are left out. */
+export function todoLines(state = {}, skipped = []) {
+  const list = (names) => names.join(', ');
+  const f = state.followUps ?? {};
+  const waiting = state.backends?.saved ?? [];
+  const lines = [];
+  if (f.backends?.length) lines.push(`Students publish their backend again on the new platform (${f.backends.length}): ${list(f.backends)}.${waiting.length ? ` The settings they set come back by themselves on that publish for: ${list(waiting)}.` : ''}`);
+  if (state.signin?.length) lines.push(`Apps that had sign-in: each student runs \`npm run signin -- on\` once (${state.signin.length}): ${list(state.signin)}. Add the new portal's return address in Google's console first.`);
+  if (f.pages?.length) lines.push(`Sites whose pages carry the old lead card or Studio chat address: publish again, or switch the card or chat off and on in the drawer (${f.pages.length}): ${list(f.pages)}.`);
+  if (f.agents?.length) lines.push(`Chatwoot bots: change ${f.agents.length} webhook address${f.agents.length === 1 ? '' : 'es'} in the businesses' Chatwoot (rows in the DNS file).`);
+  if (skipped.length) lines.push(`Settings the new platform does not have, skipped: ${list(skipped)}.`);
+  if (state.secrets?.kept?.length) lines.push(`Already in the new account and left as they were: ${list(state.secrets.kept)}.`);
+  return lines;
+}
+
+/** One row per Chatwoot agent: its bot address is on the platform's own API, which is new in the new account. Not DNS: a setting in that business's Chatwoot. */
+function agentRows(source, target, agents) {
+  const from = source.outputs?.ChatwootWebhookUrl;
+  if (!from || !agents.length) return [];
+  const to = target.outputs?.ChatwootWebhookUrl ?? '';
+  return agents.map(({ business, agent }) => ({ who: `business ${business}`, name: agent, type: 'Chatwoot bot', old_value: `${from}/${agent}`, new_value: to ? `${to}/${agent}` : '',
+    note: 'Not DNS: in this business\'s Chatwoot, change the agent bot\'s webhook address to the new one (same day as the switch). Its Studio follows by itself.' }));
 }
 
 /** The names one platform keeps its secrets under, from its stack's parameters. A stack made by an older template lacks some of them: it used the
@@ -178,6 +202,28 @@ export function saveBackendEnv(source, target, items, prefix, pairs, { say = () 
   return { saved, rewritten };
 }
 
+/**
+ * What the teacher and students do after the move, from the old platform's records (names only, never a value). `tokens` and `chatwoot` are the
+ * backup's tokens.json and chatwoot.json (DynamoDB items). Returns { backends, pages, agents }: sites whose backend must be published again, sites
+ * whose pages carry the old address of the lead card or Studio chat (publish again, or switch the card or chat off and on, to write the new one), and
+ * every Chatwoot agent with its business (its bot address changes).
+ */
+export function followUps(tokens = [], chatwoot = []) {
+  const on = (item, key) => item[key]?.M?.enabled?.BOOL === true;
+  const backends = [];
+  const pages = [];
+  for (const item of tokens) {
+    const slug = item.slug?.S;
+    if (!slug || !String(item.pk?.S ?? '').startsWith('tok#')) continue;
+    if (item.backend?.M?.function_name?.S) backends.push(slug);
+    if (on(item, 'leads') || on(item, 'site_chat')) pages.push(slug);
+  }
+  const agents = chatwoot.map((item) => ({ pk: String(item.pk?.S ?? ''), business: item.tenant_id?.S ?? '' }))
+    .filter(({ pk }) => /^agent#[^#]+$/.test(pk)).map(({ pk, business }) => ({ business, agent: pk.slice('agent#'.length) }))
+    .sort((a, b) => a.business.localeCompare(b.business) || a.agent.localeCompare(b.agent));
+  return { backends: [...new Set(backends)].sort(), pages: [...new Set(pages)].sort(), agents };
+}
+
 const statePath = (dir) => join(dir, 'transfer.json');
 const readState = (dir) => { try { return JSON.parse(readFileSync(statePath(dir), 'utf8')); } catch { return null; } };
 const writeState = (dir, state) => { mkdirSync(dir, { recursive: true }); writeFileSync(statePath(dir), `${JSON.stringify(state, null, 2)}\n`); };
@@ -234,7 +280,9 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
       const targetParams = engine.stackOutputs(targetCtx).parameters;
       state.secrets = copySecrets(source, targetCtx, secretNames(sourceInfo.parameters), secretNames(targetParams), { say });
       say('Keeping the student backends\' own settings for their first publish on the new platform...');
-      const oldItems = existsSync(join(folder, 'tokens.json')) ? JSON.parse(readFileSync(join(folder, 'tokens.json'), 'utf8')) : [];
+      const backup = (file) => (existsSync(join(folder, file)) ? JSON.parse(readFileSync(join(folder, file), 'utf8')) : []);
+      const oldItems = backup('tokens.json');
+      state.followUps = followUps(oldItems, backup('chatwoot.json'));
       const prefix = targetParams.BackendEnvParameterPrefix || engine.stackNames(targetCtx.stack).BackendEnvParameterPrefix;
       state.backends = saveBackendEnv(source, targetCtx, oldItems, prefix, addressPairs(sourceInfo.outputs, engine.stackOutputs(targetCtx).outputs), { say });
     } finally {
@@ -268,8 +316,9 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
   }
 
   // 4. the DNS file
-  const rows = buildDnsRows({ domain, source: sourceInfo, target: targetInfo, domains });
+  const rows = buildDnsRows({ domain, source: sourceInfo, target: targetInfo, domains, agents: state.followUps?.agents ?? [] });
   if (csvPath) { writeFileSync(csvPath, dnsCsv(rows)); result.csvPath = csvPath; }
-  return { ...result, rows, domains, verified, portalUrl: targetInfo.outputs.PortalUrl,
-    message: `The class is copied to account ${targetFound.account}${verified ? (verified.ok ? ' and the new platform passed its check' : ' but the check on it had failures (see above)') : ''}. The old account is untouched. ${csvPath ? `The DNS changes are in ${csvPath}. ` : ''}Apply them at your DNS host, wait for them to spread, check the new portal, and only then delete the old platform with destroy.` };
+  const todo = todoLines(state, skipped);
+  return { ...result, rows, domains, verified, todo, portalUrl: targetInfo.outputs.PortalUrl,
+    message: `The class is copied to account ${targetFound.account}${verified ? (verified.ok ? ' and the new platform passed its check' : ' but the check on it had failures (see above)') : ''}. The old account is untouched. ${csvPath ? `The DNS changes are in ${csvPath}. ` : ''}Apply them at your DNS host, wait for them to spread, check the new portal, and only then delete the old platform with destroy.${todo.length ? `\nAfter the move:\n${todo.map((line) => `- ${line}`).join('\n')}` : ''}` };
 }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addressPairs, buildDnsRows, carriedParameters, CSV_COLUMNS, dnsCsv, saveBackendEnv, transfer } from '../installer/transfer.mjs';
+import { addressPairs, buildDnsRows, carriedParameters, CSV_COLUMNS, dnsCsv, followUps, saveBackendEnv, todoLines, transfer } from '../installer/transfer.mjs';
 import { sampleHtml } from '../installer/verify.mjs';
 
 const work = mkdtempSync(join(tmpdir(), 'transfer-'));
@@ -263,7 +263,34 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   const target = ctxFor(dry.dst);
   assert.deepEqual(saveBackendEnv(ctxFor(dry.src), { ...target, dryRun: true }, tokenItems, '/student-deploy/backend-env/', [], {}), { saved: ['alice'], rewritten: 0 });
   assert.ok(!dry.src.calls.length && !dry.dst.calls.length, 'a dry run reads and writes nothing');
+  assert.ok(result.todo.some((l) => l.includes('publish their backend again') && l.includes('alice') && l.includes('come back by themselves')), result.todo.join('\n'));
+  assert.ok(result.message.includes('After the move:'));
   console.log('  ok  student backends: the settings the student set wait in the new account (one SecureString per site), old addresses changed, platform values left out, no value anywhere else');
+}
+
+// ---------- after the move: who does what, and a row per Chatwoot bot ----------
+{
+  const tokens = [
+    { pk: S('tok#a'), slug: S('alice'), backend: { M: { function_name: S('sd-alice') } }, leads: { M: { enabled: { BOOL: true } } } },
+    { pk: S('tok#b'), slug: S('bob'), site_chat: { M: { enabled: { BOOL: true } } } },
+    { pk: S('tok#c'), slug: S('carol'), leads: { M: { enabled: { BOOL: false } } } },
+    { pk: S('slug#alice'), slug: S('alice'), backend: { M: { function_name: S('sd-alice') } } }];
+  const chatwoot = [{ pk: S('agent#shop'), tenant_id: S('t1') }, { pk: S('agent#shop#v2'), tenant_id: S('t1') }, { pk: S('tenant#t1') }, { pk: S('site#bob'), tenant_id: S('t1') }, { pk: S('agent#cafe'), tenant_id: S('t0') }];
+  const f = followUps(tokens, chatwoot);
+  assert.deepEqual(f, { backends: ['alice'], pages: ['alice', 'bob'], agents: [{ business: 't0', agent: 'cafe' }, { business: 't1', agent: 'shop' }] });
+  const src = { outputs: { PortalUrl: 'https://old/', ChatwootWebhookUrl: 'https://old-cw/hooks/chatwoot' }, parameters: {} };
+  const dst = { outputs: { PortalUrl: 'https://new/', ChatwootWebhookUrl: 'https://new-cw/hooks/chatwoot' }, parameters: {} };
+  const rows = buildDnsRows({ domain: '', source: src, target: dst, agents: f.agents });
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[2], { ...rows[2], who: 'business t1', name: 'shop', type: 'Chatwoot bot', old_value: 'https://old-cw/hooks/chatwoot/shop', new_value: 'https://new-cw/hooks/chatwoot/shop' });
+  assert.equal(buildDnsRows({ domain: 'apps.example.com', source: src, target: dst, agents: f.agents }).filter((r) => r.type === 'Chatwoot bot').length, 2, 'with a domain too');
+  assert.equal(buildDnsRows({ domain: '', source: { outputs: {}, parameters: {} }, target: dst, agents: f.agents }).length, 1, 'no Chatwoot on the old platform: no bot rows');
+  const lines = todoLines({ followUps: f, backends: { saved: ['alice'] }, signin: ['dana'], secrets: { kept: ['chatwoot-x/cafe'] } }, ['GoneParameter']);
+  assert.equal(lines.length, 6, lines.join('\n'));
+  assert.ok(lines[1].includes('npm run signin -- on') && lines[1].includes('dana'));
+  assert.ok(lines[2].includes('alice, bob') && lines[3].includes('2 webhook addresses'));
+  assert.deepEqual(todoLines({}, []), [], 'nothing to do: no lines');
+  console.log('  ok  after the move: backends to publish again (and whose settings wait), sign-in apps, pages with an old address, a DNS-file row per Chatwoot bot, skipped and kept items');
 }
 
 // ---------- a transfer between other accounts in the same folder is refused ----------

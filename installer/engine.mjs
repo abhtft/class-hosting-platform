@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runVerify } from './verify.mjs';
+import { chatwootChecks, runVerify } from './verify.mjs';
 
 export const REGION = 'us-east-1'; // CloudFront certificates must live here, so the whole stack does
 export const STATEFUL = new Set(['AWS::DynamoDB::Table', 'AWS::S3::Bucket', 'AWS::SSM::Parameter', 'AWS::SecretsManager::Secret', 'AWS::CloudFront::Distribution']);
@@ -758,6 +758,13 @@ export async function verifyInstall(ctx, { login = null, portal } = {}) {
   const url = portal ?? found.outputs.PortalUrl;
   const features = [...Object.entries(FEATURES).filter(([, p]) => found.parameters[p] === 'true').map(([f]) => f), ...(tenantFromParameters(found.parameters) ? ['customdomains'] : [])];
   const result = await runVerify({ portal: url, login, features, repo: ctx.repo, fetchImpl: ctx.fetch ?? fetch, sleep: ctx.sleep, publish: ctx.publish, cleanup: async (slug) => { adminScript(ctx, ['verify-cleanup', slug]); } });
+  if (found.parameters.ChatwootEnabled === 'true' && found.outputs.ChatwootWebhookUrl) { // the Chatwoot adapter: its tables, and its two public doors from outside
+    const table = found.outputs.ChatwootTableName;
+    result.checks.push({ name: 'Chatwoot: its table exists', ok: Boolean(table) && exists(ctx, ['dynamodb', 'describe-table', '--table-name', table]), detail: 'the Chatwoot table is missing (the stack\'s last apply may have failed)' });
+    result.checks.push(...await chatwootChecks({ webhook: found.outputs.ChatwootWebhookUrl, fetchImpl: ctx.fetch ?? fetch }));
+    const failed = result.checks.filter((c) => !c.ok && !c.warn && !(result.publicOnly && c.name === 'Signed-in checks'));
+    Object.assign(result, { ok: failed.length === 0, failed: failed.length, ...(failed.length ? { message: `${failed.length} check${failed.length === 1 ? '' : 's'} failed: ${failed.map((c) => c.name).join('; ')}` } : {}) });
+  }
   const alertSet = Boolean(found.parameters.AlertEmailParameter);
   let budgetSet = false;
   try { call(ctx, ['budgets', 'describe-budget', '--account-id', call(ctx, ['sts', 'get-caller-identity'], { json: true }).Account, '--budget-name', budgetName(ctx.stack)]); budgetSet = true; } catch { /* none, or not allowed to read it */ }
