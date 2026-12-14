@@ -30,6 +30,21 @@ Honest status of the tooling: `export`, `destroy --everything`, fresh `install` 
 | G9 | `verifyInstall` checks sites and backends only. | a transfer would pass its own check with the adapter missing or broken. | add Chatwoot checks (admin route answers 401 without a key, receiver answers 401 for an unknown agent, memory table and sweeper exist) | small |
 | G10 | The transfer CSV has no row for Chatwoot. | the user has no per-client list of bot URLs to change. | add rows (client, agent, old URL, new URL), or none at all once G4's stable address exists | small |
 
+### Status (2026-12-14)
+
+| Gap | Status |
+|---|---|
+| G1 | Done earlier (the installer carries the Chatwoot parameters). |
+| G2 | Done: the registry moves (tenants, agents, versions, the `site#` link to an agent, usage); 7-day `msg#` records and Studio chat's `chatrate#`/`chatday#` counters stay behind. Media and feedback folders move too. |
+| G3 | Done: each `chatwoot/<agent>` secret and the AI secret are copied account to account through a private temporary file, never into the backup. |
+| G4 | Open: no stable webhook address yet; G10's CSV rows list each bot's new address instead. |
+| G5 | Done: `authpool#` items and `auth` fields are dropped; the after-the-move list tells apps to run `npm run signin -- on`. Visitor ids keyed on `sub` still change. |
+| G6 | Done: each backend's settings are saved in the new account and restored on the student's first publish, with old platform addresses rewritten. |
+| G7 | Unchanged (students publish again); the after-the-move list names them. |
+| G8 | User (account limits). |
+| G9 | Done: `verify` checks the Chatwoot table, the receiver (401 for an unknown agent) and the admin route (401 without a key). |
+| G10 | Done: one CSV row per Chatwoot bot. |
+
 ## Things that are fine
 Class knowledge books (including the `knowledge/tenant/` shelves), `projects/`, class storage, student tokens and their AI keys (OpenRouter keys are account-independent), the Google API key itself (not AWS), per-student limits and counters, teacher login. The platform has no hard-coded account id or bucket name in its code (checked by search for the usual patterns; a full read was not done).
 
