@@ -37,7 +37,7 @@ On your own computer (`npm run dev`) a pretend visitor ("Local Visitor") signs i
 
 A kit update brings the helper (`class_auth`) and the `npm run signin` command, but it never edits a student's own files, so an older app does not yet have the sign-in routes or the sign-in bar. Add them with the **sign-in add-on**:
 
-1. Update the kit if needed: `npm run platform -- update --apply`.
+1. Update the kit if needed: `npm run kit update`.
 2. `npm run addons -- add sign-in` (or ask your AI editor: it uses `add_addon` and asks you first). It adds `frontend/src/auth.ts` and `AuthBar.tsx`, and makes four short edits: the import and the sign-in routes plus an example `/private` route in `backend/app.py` (or `index.mjs`), and the import and `<AuthBar />` under the title in `frontend/src/App.tsx`.
 3. If your files differ so much that it cannot find its place, it says so and changes **nothing**, and shows the same steps to do by hand.
 4. `npm run addons -- remove sign-in` takes the edits out again (lines you changed are kept).

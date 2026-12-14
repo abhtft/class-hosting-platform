@@ -152,7 +152,7 @@ export function validateCatalog(catalog, read) {
 export function loadCatalog(root) {
   const base = join(root, 'tools', 'addons');
   const file = join(base, 'catalog.json');
-  if (!existsSync(file)) throw new Error('The add-on catalogue is missing (tools/addons/catalog.json). Run  npm run platform -- update --apply  to restore the kit files.');
+  if (!existsSync(file)) throw new Error('The add-on catalogue is missing (tools/addons/catalog.json). Run  npm run kit update  to restore the kit files.');
   const catalog = JSON.parse(readFileSync(file, 'utf8'));
   const read = (path) => { const target = join(base, path); return existsSync(target) ? readFileSync(target) : null; };
   return { catalog, read, base };
@@ -242,7 +242,7 @@ function addApp(root, entry, record, guide, read) {
   const frontend = platformFolder(root, 'frontend', 'frontend');
   const refuse = (why) => ({ ok: false, message: `${entry.title} was NOT added: ${why}\nNothing was changed. To do it by hand (or ask your AI editor to):\n${entry.howto}` });
   if (entry.needsAnyOf?.length && !entry.needsAnyOf.some((p) => existsSync(join(root, projectPath(root, p))))) {
-    return refuse(`it needs one of ${entry.needsAnyOf.map((p) => projectPath(root, p)).join(', ')}. Update the kit first (npm run platform -- update --apply), then add it again.`);
+    return refuse(`it needs one of ${entry.needsAnyOf.map((p) => projectPath(root, p)).join(', ')}. Update the kit first (npm run kit update), then add it again.`);
   }
   const indexFile = join(root, frontend, 'index.html');
   let original = null;
@@ -282,7 +282,7 @@ function addApp(root, entry, record, guide, read) {
       if (entry.needsAnyOf?.includes(edit.file) && entry.needsAnyOf.some((p) => p !== edit.file && existsSync(join(root, projectPath(root, p))))) continue; // the project has the other runtime (Python or Node): this edit does not apply
       return refuse(`${rel} was not found.`);
     }
-    if (edit.needs && !existsSync(join(root, projectPath(root, edit.needs)))) return refuse(`${projectPath(root, edit.needs)} is missing. Update the kit first (npm run platform -- update --apply), then add it again.`);
+    if (edit.needs && !existsSync(join(root, projectPath(root, edit.needs)))) return refuse(`${projectPath(root, edit.needs)} is missing. Update the kit first (npm run kit update), then add it again.`);
     if (!edited.has(rel)) {
       const raw = readFileSync(target, 'utf8');
       edited.set(rel, { target, original: raw, text: raw.replace(/\r\n/g, '\n'), eol: raw.includes('\r\n') ? '\r\n' : '\n', blocks: [] });
@@ -382,7 +382,7 @@ export function add(root, id, { npm = defaultNpm } = {}) {
   const { catalog, read } = loadCatalog(root);
   const entry = findEntry(catalog, id);
   const problems = validateCatalog({ addons: [entry] }, read).filter((p) => !p.includes('"with" names'));
-  if (problems.length) return { ok: false, message: `The catalogue entry for ${id} is not valid, so it was not added:\n  ${problems.join('\n  ')}\nRun  npm run platform -- update --apply  to get the teacher's current catalogue.` };
+  if (problems.length) return { ok: false, message: `The catalogue entry for ${id} is not valid, so it was not added:\n  ${problems.join('\n  ')}\nRun  npm run kit update  to get the teacher's current catalogue.` };
   const record = loadRecord(root);
   if (record.added[id]) return { ok: true, message: `${entry.title} is already in this project.` };
   const guide = join(root, SKILLS_DIR, `${id}.md`);

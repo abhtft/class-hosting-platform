@@ -167,54 +167,26 @@ export function featureWarnings(token, used) {
   return [...used].filter((id) => byId[id] && !byId[id].on).map((id) => `Your backend uses ${names[id]}, but it is ${byId[id].detail}. It will answer "not enabled" until your teacher switches it on. Ask your teacher, or build a version without it.`);
 }
 
-// ---------- the kit follows the teacher's platform ----------
-// The teacher's portal publishes, in kit-version.json, a hash for every file the kit owns. Before a deploy or a status, a project that has the
-// kit compares its own copies; when any differ it asks tools/platform.mjs to bring them in line (the old copies are saved), then runs the same
-// command again. The student is never asked. Offline, on a portal without the list, or outside a kit project: silent and unchanged.
-const sha256 = (buffer) => {
-  const text = buffer.includes(0) ? buffer : Buffer.from(buffer.toString('utf8').replace(/\r\n/g, '\n')); // Windows checkouts may use CRLF: same file
-  return createHash('sha256').update(text).digest('hex');
-};
+// ---------- the kit's version, for the teacher ----------
+// A deploy never changes the kit (kit 2.21.0): the student updates with `npm run kit update`, or merges the weekly Update kit pull request.
+// After a deploy the portal is told which kit the project has, so the teacher sees it next to the project (kit versioning V3).
 
-/** The kit files whose content differs from the portal's list `managed` ({ path: sha256 }). A file the project once had and then deleted is left deleted. */
-export function kitDrift(root, managed) {
-  const installed = (() => { try { return JSON.parse(readFileSync(join(root, 'kit-manifest.json'), 'utf8')).files ?? {}; } catch { return {}; } })();
-  return Object.entries(managed ?? {}).filter(([path, hash]) => {
-    const file = join(root, path);
-    if (!existsSync(file)) return !(path in installed);
-    return sha256(readFileSync(file)) !== hash;
-  }).map(([path]) => path);
-}
-
-/** A signed platform and a project that has not pinned its key yet (it came from before signing): one sync pins it, even when no file differs. */
-export function needsPin(root, remote) {
-  if (!remote?.keyId) return false;
-  try { return !JSON.parse(readFileSync(join(root, 'platform.json'), 'utf8')).signingKey; } catch { return false; }
-}
-
-/** Returns true when the kit was updated and this command was run again (the caller must stop: that run did the work). */
-async function syncKit() {
-  if (process.env.PLATFORM_KIT_SYNC === 'off' || process.env.PLATFORM_KIT_SYNCED) return false;
-  if (!existsSync('platform.json') || !existsSync(join('tools', 'platform.mjs'))) return false; // not a kit project (a bare copy of this file)
-  let remote;
+/** The kit this project has: { version, released }, or null outside a kit project (a bare copy of this file). */
+export function kitInfo(dir = process.cwd()) {
   try {
-    const response = await fetch(`${PORTAL_URL}/kit-version.json`, { signal: AbortSignal.timeout(3000) });
-    if (!response.ok) return false;
-    remote = await response.json();
+    const version = JSON.parse(readFileSync(join(dir, 'platform.json'), 'utf8')).kitVersion;
+    return typeof version === 'string' && /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(version) ? { version, released: /^\d+\.\d+\.\d+$/.test(version) } : null;
+  } catch { return null; }
+}
+
+/** After a successful deploy, tell the portal which kit version it was made with. Best effort: never stops a deploy. */
+export async function reportKit(session, dir = process.cwd()) {
+  const kit = kitInfo(dir);
+  if (!kit) return false;
+  try {
+    const res = await fetch(`${PORTAL_URL}/api/student/kit`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session}` }, body: JSON.stringify(kit), signal: AbortSignal.timeout(5000) });
+    return res.ok;
   } catch { return false; }
-  if (!remote?.managed) return false;
-  const drift = kitDrift(process.cwd(), remote.managed).length;
-  if (!drift && !needsPin(process.cwd(), remote)) return false;
-  console.log(drift ? '▶ Your kit is not the same as your teacher\'s platform. Bringing it in line first...' : '▶ Recording the key your teacher signs the kit with...');
-  const updated = spawnSync(process.execPath, [join('tools', 'platform.mjs'), 'sync', '--portal', PORTAL_URL], { stdio: 'inherit' });
-  if (updated.status === 3) { // the kit is not signed by the key this project trusts: platform.mjs already said so. Never block the student's work on it.
-    console.log('⚠ Carrying on with the kit you have.');
-    return false;
-  }
-  if (updated.status !== 0) fail('Your kit is out of step with your teacher\'s platform and could not be brought in line (see above). Nothing was done. Try again; if it repeats, tell your teacher.');
-  const again = spawnSync(process.execPath, [process.argv[1], ...args], { stdio: 'inherit', env: { ...process.env, PLATFORM_KIT_SYNCED: '1' } });
-  process.exitCode = again.status ?? 1;
-  return true;
 }
 
 /** The project's build level (LEVELS.md) as one status line, from build-state.json; null for an older project that never asked for build levels. */
@@ -522,7 +494,7 @@ async function loadKnowledgeTool() {
 /** `knowledge`: sync the knowledge/ folder with your book shelves, or show their state (`knowledge status`). */
 async function knowledgeCommand() {
   const tool = await loadKnowledgeTool();
-  if (!tool) fail('tools/knowledge.mjs is missing. Run  npm run platform -- update --apply  to restore the kit files.');
+  if (!tool) fail('tools/knowledge.mjs is missing. Run  npm run kit update  to restore the kit files.');
   const saved = readToken();
   if (!saved) fail(NO_TOKEN());
   const { session, token } = await signIn(saved);
@@ -587,7 +559,7 @@ async function syncProjectAfterDeploy(session) {
 /** `pull`, `push` and `project`: keep the project's source files on the platform (a second computer, or a team). */
 async function projectCommand(name) {
   const tool = join(process.cwd(), 'tools', 'project.mjs');
-  if (!existsSync(tool)) fail('tools/project.mjs is missing. Run  npm run platform -- update --apply  to restore the kit files.');
+  if (!existsSync(tool)) fail('tools/project.mjs is missing. Run  npm run kit update  to restore the kit files.');
   const { pull, push, status, setAuto, Stop: ToolStop } = await import(pathToFileURL(tool).href);
   if (name === 'project' && option('--auto')) {
     if (!['on', 'off'].includes(option('--auto'))) fail('--auto is on or off.');
@@ -712,7 +684,6 @@ async function logoIdeaCommand() {
 // ---------- main ----------
 async function main() {
   if (args[0] === 'login') return flag('--google') ? pairLogin() : login(option('--token'));
-  if (await syncKit()) return;
   if (args[0] === 'status') return status();
   if (args[0] === 'logs') return logs();
   if (args[0] === 'signin') return signinCommand();
@@ -741,6 +712,8 @@ async function main() {
   const { session, token, daysLeft } = await signIn(saved);
   if (!token.can_deploy) fail(`Your token cannot deploy right now (status: ${token.status}). Ask your teacher, or request regeneration on the portal.`);
   console.log(`▶ Signed in as ${token.student_name || token.slug} (${token.slug}). Token valid for ${daysLeft} more day${daysLeft === 1 ? '' : 's'} (token from ${tokenSource}).`);
+  const kit = kitInfo();
+  if (kit) console.log(`▶ Kit ${kit.version}${kit.released ? '' : ' (a development kit)'}. A deploy uses it as it is; to update it: npm run kit update`);
   if (daysLeft <= 3) console.warn('⚠ Your token expires soon. Request regeneration on the portal so deploys keep working.');
   // a backend the teacher has not switched on for this student: publish the website anyway, instead of stopping at the portal's refusal and losing the whole deploy
   if (doBackend && token.backend && !(token.backend.available && token.backend.enabled)) {
@@ -755,6 +728,7 @@ async function main() {
   if (doBackend) await deployBackend(session, backendDir);
   if (doFrontend) await deployFrontend(session, frontendDir);
   if (doFrontend || doBackend) await reportBuildLevel(session);
+  if (doFrontend || doBackend) await reportKit(session);
   if (!only) await syncBooksAfterDeploy(session, token);
   await syncProjectAfterDeploy(session);
   // inside the student kit: one quiet line when a newer kit exists (a terminal only; this file also runs alone, so it is optional)

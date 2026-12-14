@@ -268,7 +268,7 @@ if (config.appBaseline === true && hasFrontend) {
   const ownFiles = srcFiles.filter((f) => !/(^|\/)platform\//.test(f.rel));
   const uses = (name) => ownFiles.some((f) => new RegExp(`\\b${name}\\b`).test(stripComments(readText(f) ?? '')));
   let baselineOk = true;
-  const SHELL_FIX = 'Keep the app inside <AppShell> (from ./platform) in App.tsx, as the starter has it. Run  npm run platform -- update --apply  to restore src/platform/, or  npm run addons -- add app-baseline  for an older app.';
+  const SHELL_FIX = 'Keep the app inside <AppShell> (from ./platform) in App.tsx, as the starter has it. Run  npm run kit update  to restore src/platform/, or  npm run addons -- add app-baseline  for an older app.';
   if (!existsSync(join(srcDir, 'platform', 'AppShell.tsx')) || !uses('AppShell')) {
     baselineOk = false;
     add('error', 'baseline-shell', `${FRONTEND}/src/ does not use the platform's <AppShell> (header, footer, page routes, crash screen).`, SHELL_FIX);
@@ -482,8 +482,9 @@ if (tracked.status === 0) {
 
 // ---------- deploy wiring and tools ----------
 const workflows = existsSync(join(root, '.github', 'workflows')) ? readdirSync(join(root, '.github', 'workflows')).filter((n) => /\.ya?ml$/.test(n)) : [];
-const wired = workflows.some((n) => /portal-deploy\.mjs/.test(readFileSync(join(root, '.github', 'workflows', n), 'utf8')));
-if (!wired) add('warn', 'workflow-missing', 'No GitHub workflow runs portal-deploy.mjs, so pushing will not deploy.', 'Restore .github/workflows/deploy.yml from the kit.');
+// a workflow deploys when it runs portal-deploy.mjs itself (older kits) or tools/ci.mjs, which runs it (kit 2.21.0)
+const wired = workflows.some((n) => /portal-deploy\.mjs|tools\/ci\.mjs/.test(readFileSync(join(root, '.github', 'workflows', n), 'utf8')));
+if (!wired) add('warn', 'workflow-missing', 'No GitHub workflow runs portal-deploy.mjs (or tools/ci.mjs), so pushing will not deploy.', 'Restore .github/workflows/deploy.yml from the kit.');
 else if (!existsSync(join(root, 'portal-deploy.mjs'))) add('warn', 'deploy-tool-missing', 'portal-deploy.mjs is missing, so the workflow will fail.', 'Restore portal-deploy.mjs from the kit (it sits at the top of the project).');
 else add('ok', 'workflow-ok', 'The deploy workflow is in place (add the PORTAL_TOKEN secret on GitHub once).');
 if (Number(process.versions.node.split('.')[0]) < 22) add('warn', 'node-version', `You are running Node ${process.versions.node}; the platform uses Node 22.`, 'Install Node 22 (npm run doctor).');

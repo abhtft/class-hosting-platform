@@ -15,6 +15,7 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/build-levels {floor?, ceiling?}   the lowest and highest build level this student may choose; empty inherits the class (build_levels.py)
   GET|POST /api/admin/build-levels  {floor?, ceiling?}   the class-wide lowest and highest build level
   POST /api/student/build-level      {level, editor, minutes, ...}   the kit records the level of the last deploy (best effort)
+  POST /api/student/kit              {version, released}   the kit records which kit version the last deploy was made with (best effort, kit versioning V3)
   GET  /api/admin/exports[/{name}?offset&limit&live&slug&status&q]   the export list; one page of sites-status, leads-short or leads-sites as CSV text (exports.py)
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   GET  /api/admin/requests               pending regeneration requests
@@ -397,6 +398,7 @@ def view(item, now, site_url):
         "playground": playground_view(item),
         "leads": leads_view(item),
         "build_levels": build_levels_view(item),
+        "kit": kit_view(item),
         **master_token_view(item),
     }
 
@@ -414,6 +416,25 @@ def playground_view(item):
 def leads_view(item):
     import leads
     return leads.view(item)
+
+
+KIT_VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?$")
+
+
+def record_kit(item, body, now):
+    """Student kit: remember which kit version the last deploy was made with. A bad report is ignored, never an error."""
+    version = body.get("version") if isinstance(body, dict) else None
+    if not isinstance(version, str) or not KIT_VERSION_RE.match(version):
+        return {"recorded": False}
+    kit = {"version": version, "released": "-" not in version, "at": now}
+    db().update(item["pk"], {"kit": kit})
+    return {"recorded": True, "kit": kit}
+
+
+def kit_view(item):
+    """The kit version of the project's last deploy, or None when the kit has not reported one yet (a kit before 2.21.0, or an upload)."""
+    kit = item.get("kit")
+    return {"version": kit["version"], "released": bool(kit.get("released")), "at": kit.get("at")} if isinstance(kit, dict) and kit.get("version") else None
 
 
 def build_levels_view(item):
@@ -604,6 +625,8 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("GET", "/api/student/leads"):  # the student's own site's leads: numbers, sources, masked contacts (leads.py)
         import leads
         return reply(200, **leads.student_view(student_token(event, now), now))
+    if (method, path) == ("POST", "/api/student/kit"):  # the kit tells the portal which kit version the last deploy was made with
+        return reply(200, **record_kit(student_token(event, now), body, now))
     if (method, path) == ("POST", "/api/student/build-level"):  # the kit tells the portal which build level the last deploy was made at
         import build_levels
         return reply(200, **build_levels.record(student_token(event, now), body, now))
