@@ -52,6 +52,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Documents in four zones, and a weekly upkeep (docs only, nothing to apply).** `docs/` is now organised as Reference (top level: what is built and applied), Plans (`docs/future/`, `docs/notes/`, each with a one-line status header), Learning (`docs/learning/`, test checklists in `docs/learning/testing/`) and Archive (`docs/archive/`, built or dropped plans with why). Built plans for AWS extras, master tokens, the Playground and student identity, a superseded release checklist and twelve finished notes moved to the archive; a new reference page `docs/AWS_EXTRAS.md`; the weekly runbook `docs/DOC_MAINTENANCE.md`; a new test step checks every relative link, every plan header and every archive banner. **What you must do:** nothing.
 
+**A second platform in the same AWS account gets its own names (installer only, no AWS change for an existing platform, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan" (row 10).
+
+- **`install --stack <name>`** for any stack other than `student-hosting` now gives that platform its own Systems Manager parameters (`/student-deploy-<name>/keys`, `teacher`, `auth-google`, `github-app`) and its own AI secret (`openrouter-<name>`); for `student-hosting-dev` the name is `dev`. The default stack keeps `/student-deploy/...` and `openrouter`.
+- **`secrets` and `destroy` use the platform's own AI secret**, read from the live stack, so `destroy --everything` on a test platform never deletes the main platform's AI keys.
+- **The installer keeps each stack's choices in its own file** (`install-<stack>.json` beside `install.json`), so `plan` and `apply` with `--stack` never pick up the other platform's state.
+- **What you must do:** nothing. A platform that exists keeps its names, including one installed earlier under another stack name. Student backends still share the account's `sd-` names, so give a second platform's sites names the first never uses.
+
 ## 2.20.0
 
 Release 2.20.0: cumulative release covering everything since 2.17.0 (teacher-approved AWS extras R1–R4, recoverable master tokens, phone layout and installable portals, app logos, Playground, lead analytics L1, app baseline A–G, new-version bar U1–U2, student kit phase 2 K1–K6, public project names, structured feedback form, "All features" master switch, teacher portal exports phase X1, build levels L1–L3, and expanded `verify` feature checks).

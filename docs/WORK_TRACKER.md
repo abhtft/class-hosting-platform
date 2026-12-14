@@ -8,6 +8,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
+| 14 Dec | Per-stack names for a second platform in one account (dev stack): own SSM parameters and AI secret, own install state file; `secrets` and `destroy` use the platform's own secret | this PR | Built (installer only, no AWS change for an existing platform) | Merge; then the dev install on the new account |
 | 14 Dec | End user plan EU4: moderation helper and owner page for student apps; takedown queue for site reports in the teacher Feedback tab | this PR | Built (kit change and portal code, no new AWS resource) | Merge; next usual apply ships the portal part; run `docs/learning/testing/MODERATION_TESTING.md` (HANDOFF 27) |
 | 14 Dec | End user plan phase 1, EU3 delete my data: public `/account/delete-info` page, delete also removes signed-in feedback, form entries and the site's leads by e-mail, "Deleted on request" in the Leads tab | 67 | Merged (kit change, one IAM line: needs `apply`) | Sunday `apply`; run `docs/learning/testing/END_USER_PHASE1_TESTING.md` part 3 (HANDOFF 26) |
 | 14 Dec | Site template repo: `class-student-sites` becomes a token-free template, each site a copy with its own `PORTAL_TOKEN`; deploy skips green without a token; weekly Update kit pull request | this PR | Built (kit change, no AWS change) | Merge; release 2.21.0 and publish; then tick Template, rename, make the first copy (HANDOFF 25) |
