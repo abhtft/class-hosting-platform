@@ -814,6 +814,58 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   console.log('  ok  AI keys go to Secrets Manager, merge with what is there, and are never printed');
 }
 
+// ---------- a second platform in the same account (the dev stack, docs/ENVIRONMENTS.md) ----------
+{
+  const legacy = engine.stackNames();
+  assert.deepEqual(legacy, { KeysParameterName: '/student-deploy/keys', TeacherParameterName: '/student-deploy/teacher', AuthGoogleParameterName: '/student-deploy/auth-google', GitHubParameterName: '/student-deploy/github-app', AiSecretName: 'openrouter' }, 'the default stack keeps the names every platform has had');
+  assert.deepEqual(engine.stackNames('student-hosting-dev'), { KeysParameterName: '/student-deploy-dev/keys', TeacherParameterName: '/student-deploy-dev/teacher', AuthGoogleParameterName: '/student-deploy-dev/auth-google', GitHubParameterName: '/student-deploy-dev/github-app', AiSecretName: 'openrouter-dev' });
+  assert.equal(engine.stackNames('lab').AiSecretName, 'openrouter-lab');
+  // a first install of the default stack passes no names (the template defaults stay); the dev stack passes its own
+  reset();
+  let fake = fakeAws();
+  await engine.install(context(fake).ctx, { features: [] });
+  assert.ok(!Object.keys(fake.w.parameters).some((k) => k.endsWith('ParameterName') || k === 'AiSecretName'), Object.keys(fake.w.parameters).join());
+  const devFake = fakeAws();
+  const dev = context(devFake, { stack: 'student-hosting-dev' }).ctx;
+  await engine.install(dev, { features: [] });
+  assert.equal(devFake.w.parameters.KeysParameterName, '/student-deploy-dev/keys');
+  assert.equal(devFake.w.parameters.TeacherParameterName, '/student-deploy-dev/teacher');
+  assert.equal(devFake.w.parameters.AuthGoogleParameterName, '/student-deploy-dev/auth-google');
+  assert.equal(devFake.w.parameters.GitHubParameterName, '/student-deploy-dev/github-app');
+  assert.equal(devFake.w.parameters.AiSecretName, 'openrouter-dev');
+  // each stack keeps its own saved choices in the same folder
+  assert.ok(existsSync(join(repo, '.class-platform', 'install.json')) && existsSync(join(repo, '.class-platform', 'install-student-hosting-dev.json')));
+  assert.equal(engine.readState({ repo }).stack, 'student-hosting');
+  assert.equal(engine.readState({ repo, stack: 'student-hosting-dev' }).stack, 'student-hosting-dev');
+  // an update never changes a live stack's names: plan passes none, so CloudFormation keeps what the stack has
+  devFake.w.nextChanges = [{ Action: 'Modify', LogicalResourceId: 'PortalFunction', ResourceType: 'AWS::Lambda::Function', Replacement: 'False' }];
+  await engine.plan(dev);
+  const planned = devFake.w.changeSets.at(-1).params;
+  assert.ok(!planned.some((p) => /ParameterName=|AiSecretName=/.test(p)), planned.join());
+  // the AI keys go to this platform's own secret; an older platform keeps the name it has, whatever its stack is called
+  engine.saveAiSecret(dev, { managementKey: 'dev-key' });
+  assert.ok(devFake.w.secrets['openrouter-dev'] && !devFake.w.secrets.openrouter, 'the dev keys never land in the live secret');
+  const older = fakeAws({ stack: 'CREATE_COMPLETE', parameters: { AiSecretName: 'openrouter' } });
+  engine.saveAiSecret(context(older, { stack: 'my-class' }).ctx, { managementKey: 'k' });
+  assert.ok(older.w.secrets.openrouter && !older.w.secrets['openrouter-my-class']);
+  // destroy of the dev stack removes only the dev secret, never the live one in the same account
+  const both = fakeAws({ stack: 'CREATE_COMPLETE', parameters: { AiSecretName: 'openrouter-dev' }, resources: [], secrets: { openrouter: '{"A":"live"}', 'openrouter-dev': '{"A":"dev"}' } });
+  const out = await engine.destroy(context(both, { stack: 'student-hosting-dev', progress: () => {} }).ctx, { everything: true });
+  assert.ok(both.w.secrets.openrouter && !both.w.secrets['openrouter-dev'], JSON.stringify(both.w.secrets));
+  assert.ok(existsSync(join(repo, '.class-platform', 'install.json')) && !existsSync(join(repo, '.class-platform', 'install-student-hosting-dev.json')), 'destroy of dev forgets only the dev state');
+  assert.equal(out.ok, true);
+  // a platform installed earlier under another stack name (its state still in install.json) is still found, and destroy forgets it
+  reset();
+  mkdirSync(join(repo, '.class-platform'), { recursive: true });
+  writeFileSync(join(repo, '.class-platform', 'install.json'), JSON.stringify({ stack: 'my-class', profile: 'old', features: [], phase: 'ready' }));
+  assert.equal(engine.readState({ repo, stack: 'my-class' }).profile, 'old');
+  assert.equal(engine.readState({ repo, stack: 'student-hosting-dev' }), null, 'another stack never reads it');
+  await engine.destroy(context(fakeAws({ stack: 'CREATE_COMPLETE', resources: [] }), { stack: 'my-class', progress: () => {} }).ctx);
+  assert.ok(!existsSync(join(repo, '.class-platform', 'install.json')));
+  reset();
+  console.log('  ok  a second platform in the account gets its own SSM names, AI secret and saved state; the default stack and live stacks keep theirs');
+}
+
 // ---------- setup.mjs: the machine-readable mode used by the teacher MCP ----------
 {
   const lines = [];

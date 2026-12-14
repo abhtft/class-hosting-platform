@@ -57,9 +57,9 @@ export function parseArgs(argv) {
 export const parseFeatures = (text) => (String(text) === 'none' ? [] : String(text).split(',').map((x) => x.trim()).filter(Boolean));
 
 export function makeContext(flags, overrides = {}) {
-  const saved = engine.readState({ repo }) ?? {}; // what an earlier install chose, so later commands need no flags
+  const stack = flags.stack ?? process.env.STACK_NAME ?? engine.readState({ repo })?.stack ?? engine.DEFAULT_STACK;
+  const saved = engine.readState({ repo, stack }) ?? {}; // what an earlier install of THIS stack chose, so later commands need no flags (each stack has its own file)
   const profile = flags.profile ?? process.env.AWS_PROFILE ?? saved.profile ?? readGlobalConfig().profile ?? ''; // the profile `setup` saved is the last fallback
-  const stack = flags.stack ?? process.env.STACK_NAME ?? saved.stack ?? 'student-hosting';
   const ctx = { repo, profile, stack, dryRun: Boolean(flags['dry-run']), would: [], now: () => new Date().toISOString(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     aws: engine.realAws({ profile }), progress: (text) => (flags.json ? console.error(text) : console.log(text)), ...overrides };
   return ctx;
