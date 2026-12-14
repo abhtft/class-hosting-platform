@@ -70,6 +70,20 @@ Under 18: call `class_account.configure(under_18=True)` in the backend **and** s
 - **Owner view.** `class_forms.configure(owner_emails=["..."])` (Node `ownerEmails`) in the backend names who may read the entries; they sign in with that Google address and open **`/owner`** (private, `noindex`; link to it yourself). Nobody else, and nobody when the list is empty, can read them.
 - Not built: forwarding form messages to the teacher's Leads tab (the lead card has its own consent wording; keep the two apart), an admin view of other visitors' accounts.
 
+## Keeping posts kind (moderation, end user plan EU4)
+
+For apps where visitors post (a guestbook, comments, shared notes). Kit file `backend/class_moderation.py` (Node `class_moderation.mjs`), a platform file.
+
+- **Set up once.** `class_moderation.configure(owner_emails=["..."], post_collections=["comments"], under_18=False)` (Node `ownerEmails`, `postCollections`, `under18`). The starter calls it with empty lists, so nothing changes until the student names the collections.
+- **Check on save.** `status = class_moderation.check(user, text)` before saving a post. A post with rude words (a short English, Hindi and Hinglish list plus the owner's own words, with look-alike letters such as `0` for `o` caught) is refused with `400 rude_words` "Please write this again without rude words." and is not saved. A blocked visitor gets `403 blocked`. Otherwise `check` answers `visible`, or `pending` on an under-18 app for a visitor the owner has not approved yet (and for a post with nobody signed in). Save the post with `"visitor"` and `"moderation": status` through `class_account.save_for`.
+- **Filter on read.** `class_moderation.visible(rows, viewer)` drops hidden posts and posts by blocked visitors; a pending post shows only to its author. The owner sees everything.
+- **Under-18 apps.** A new visitor's first post waits for the owner. One approval marks that visitor trusted (`moderation-trusted/<visitor>`), and their later posts show at once.
+- **Owner page.** `/owner/moderation` (private, `noindex`, linked from `/owner`), with the same Google sign-in as the form entries: posts waiting, recent posts, Hide and Show, Block and Unblock visitor (with a confirm), and the owner's own word list. Backend `GET /moderation` and `POST /moderation/<action>` answer the owner only (401 signed out, 403 anyone else).
+- **What it keeps.** One record `moderation/settings` (the owner's words and the blocked visitor ids, read once and cached 30 seconds) and one small record per approved visitor. No e-mail address and no text of a refused post is stored.
+- **Not built:** automatic AI moderation, reports from visitors inside the app (the platform's Report link covers that), muting for a time.
+
+**Reports about a site (teacher side).** A report sent from a site's "Report this site" link now keeps the site and the reason and starts as **open**. In the teacher portal's Feedback tab each report shows which project serves that address (by its own address, its public name or its custom domain) with **Take site offline…** (the existing offline action, after a confirm, restorable), **Acted on** and **Dismiss**; a closed report can be opened again. Route `POST /api/admin/feedback/{id}/status` with `{status: "open" | "acted" | "dismissed"}`.
+
 ## Where things live
 
 ```

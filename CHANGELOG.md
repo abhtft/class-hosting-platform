@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Keeping posts kind, and a takedown queue for reports (end user plan EU4: kit change and portal code, no new AWS resource).** Plan: project files `plans/END_USER_PLAN.md` (EU4, spec rows S9 to S12 and S15). Reference: `docs/APP_BASELINE.md` "Keeping posts kind".
+
+- **New kit helper `class_moderation`** (Python and Node). The owner names the collections where visitors post. `check(user, text)` refuses a post with rude words (English, Hindi and Hinglish, plus the owner's own list) and posts by blocked visitors; `visible(rows, viewer)` hides what the owner hid. On an under-18 app a new visitor's first post waits for the owner's approval.
+- **New owner page `/owner/moderation`** in the kit: posts waiting, recent posts, hide, block and the extra word list, behind the same Google sign-in as `/owner`.
+- **Teacher portal:** reports about a site are a queue (open, acted on, dismissed). Each shows the project behind the reported address and a **Take site offline…** button that uses the existing offline action after a confirm. New route `POST /api/admin/feedback/{id}/status`.
+- **What you must do:** nothing extra on AWS. The portal function and pages change, so the next usual `plan` and `apply` ship them; the kit reaches students when you publish it. Apps opt in by naming their post collections.
 **Delete my data, phase 1 of the end user plan (EU3): kit change and one platform change that needs `apply`.** Plan: `plans/END_USER_PLAN.md` (EU3), defaults ED1 to ED9.
 
 - **New public page `/account/delete-info`** in every app with the account area: how to delete your account, what goes, and who to write to when you cannot sign in. It works signed out, so its address can be given to an app store. My data and the Privacy page link to it.

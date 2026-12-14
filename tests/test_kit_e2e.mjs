@@ -70,7 +70,7 @@ ${out}`);
   assert.equal((await aiOn(true)).status, 200);
   const first = deploy(kit);
   assert.equal(first.status, 0, first.stdout + first.stderr);
-  assert.match(first.stdout, /Backend: packed 15 files from backend\//); // app.py, feedback.py, study.py, the class_* helpers and schemas/note.json
+  assert.match(first.stdout, /Backend: packed 16 files from backend\//); // app.py, feedback.py, study.py, the class_* helpers and schemas/note.json
   assert.match(first.stdout, /Backend ready \(python3\.12\)/);
   assert.match(first.stdout, /Frontend: packed \d+ files from frontend[\\/]dist\//);
   assert.match(first.stdout, /Frontend live at https:\/\/alice\.example\.edu\//);
@@ -137,6 +137,7 @@ ${out}`);
   rm(join(nodeKit, 'backend', 'class_auth.py'));
   rm(join(nodeKit, 'backend', 'class_account.py'));
   rm(join(nodeKit, 'backend', 'class_forms.py'));
+  rm(join(nodeKit, 'backend', 'class_moderation.py'));
   rm(join(nodeKit, 'backend', 'feedback.py'));
   rm(join(nodeKit, 'backend', 'study.py'));
   cp(join(nodeKit, 'variants', 'node-backend'), join(nodeKit, 'backend'), { recursive: true });
