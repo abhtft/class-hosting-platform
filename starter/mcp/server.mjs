@@ -53,7 +53,7 @@ function projectRoot(given) {
 
 /** The project's own copy of a script if it has one (the kit), else the copy bundled with this package. */
 function scriptFor(root, name) {
-  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs'), icons: join('tools', 'icons.mjs'), level: join('tools', 'level.mjs') }[name];
+  const own = { check: join('tools', 'check.mjs'), deploy: 'portal-deploy.mjs', platform: join('tools', 'platform.mjs'), addons: join('tools', 'addons.mjs'), icons: join('tools', 'icons.mjs'), media: join('tools', 'media.mjs'), level: join('tools', 'level.mjs') }[name];
   if (existsSync(join(root, own))) return join(root, own);
   const bundled = { check: 'check.mjs', deploy: 'portal-deploy.mjs' }[name];
   return bundled && existsSync(join(here, bundled)) ? join(here, bundled) : null;
@@ -267,6 +267,28 @@ const TOOLS = [
         return { ok: true, text: `${done.text}\n\nThe contact sheet is below (also saved as .cache/logo/sheet.png). Score each row against LOGO.md step 4 before you choose.`, images: [{ data: readFileSync(picture).toString('base64'), mimeType: 'image/png' }] };
       }
       return done;
+    },
+  },
+  {
+    name: 'media_status',
+    description: 'Read-only summary of the student\'s media folder (resources/) and catalog (resources/catalog.json): counts by status, files not scanned yet, missing files, consent/size warnings. Call this (or read resources/catalog.json) before building any page with pictures.',
+    inputSchema: { type: 'object', properties: { path: PATH_PROPERTY }, additionalProperties: false },
+    run: ({ path } = {}) => {
+      const root = projectRoot(path);
+      const file = scriptFor(root, 'media');
+      if (!file) return { ok: false, text: 'This project has no tools/media.mjs yet. Update the kit first (update_kit), then try again.' };
+      return run(file, ['status', '--root', root], 60000, root);
+    },
+  },
+  {
+    name: 'media_scan',
+    description: 'Scan resources/ for new, changed, renamed or missing media files, update resources/catalog.json (keeping human-written fields), and copy ready+publish items to frontend/public/media/ (EXIF stripped) and frontend/src/media.gen.json. With dry_run=true it only reports what would change.',
+    inputSchema: { type: 'object', properties: { dry_run: { type: 'boolean', description: 'true to preview changes without writing' }, path: PATH_PROPERTY }, additionalProperties: false },
+    run: ({ dry_run: dryRun, path } = {}) => {
+      const root = projectRoot(path);
+      const file = scriptFor(root, 'media');
+      if (!file) return { ok: false, text: 'This project has no tools/media.mjs yet. Update the kit first (update_kit), then try again.' };
+      return run(file, ['--root', root, ...(dryRun ? ['--dry-run'] : [])], 120000, root);
     },
   },
   {

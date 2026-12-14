@@ -1,0 +1,3 @@
+# Files and folders never synced by `npm run push` / `npm run pull` (one name, folder/ or *.ext per line)
+resources/private/
+frontend/public/media/

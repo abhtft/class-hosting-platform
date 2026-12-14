@@ -10,6 +10,7 @@
   "backend": "backend",
   "backendRuntime": "python",
   "managedScripts": [
+    "predev",
     "dev",
     "check",
     "doctor",
@@ -18,6 +19,7 @@
     "trust",
     "login",
     "mcp-config",
+    "prebuild",
     "logs",
     "knowledge",
     "pull",
@@ -29,6 +31,7 @@
     "traces",
     "eval",
     "icons",
+    "media",
     "deploy",
     "ci",
     "types",
@@ -90,6 +93,7 @@
     "INTERVIEW.md",
     "PATTERNS.md",
     "LOGO.md",
+    "MEDIA.md",
     "LEVELS.md"
   ]
 }

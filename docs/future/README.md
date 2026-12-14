@@ -29,7 +29,7 @@ The older, longer status sentences inside the plans are kept as history; the one
 | [EXPORTS_PLAN.md](EXPORTS_PLAN.md) | Building | X2, X3 |
 | [LEAD_ANALYTICS_PLAN.md](LEAD_ANALYTICS_PLAN.md) | Building | phases after L1 |
 | [UPDATE_STRATEGY_PLAN.md](UPDATE_STRATEGY_PLAN.md) | Building | U3, U4 (with Play) |
-| [MEDIA_RESOURCE_PLAN.md](MEDIA_RESOURCE_PLAN.md) | Planned | decisions R1 to R10 |
+| [MEDIA_RESOURCE_PLAN.md](MEDIA_RESOURCE_PLAN.md) | Building | M1 built; M2a, M2b open |
 | [DOCKER_EXPORT_PLAN.md](DOCKER_EXPORT_PLAN.md) | Planned | decisions X1 to X10 |
 | [BETA_READINESS_PLAN.md](BETA_READINESS_PLAN.md) | Planned | B1 to B5 |
 | [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md) | Planned | P1 to P6, Play paperwork |

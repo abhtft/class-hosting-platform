@@ -38,6 +38,7 @@ Count each message of questions with `npm run level -- log question`.
 - **Does anything take more than a few seconds?** (a report, many AI steps in a row, summarising lots of notes). If background jobs are on it can run as a job while the page shows "working..."; if they are off, keep it to one short step and say so.
 - **Does it need the AI?** If it is on: what should the AI do, in one sentence, and what must it refuse or avoid?
 - **What does it look like?** Three words ("calm, dark, playful"), or a site they like, plus a main colour. Do they have their own text, photos or logo? Their answer feeds the design brief (below): do not settle the look here.
+- **Your own photos or media:** "Do you have your own photos, logo, videos or brochures? Put them in `resources/` (default: no, I will use placeholders)." (See `MEDIA.md`.)
 - **The logo** (every app gets one, see `LOGO.md`). Ask only what the description does not answer, at most two: "For the logo: (a) a small picture, (b) your initials or the first letter, (c) a picture inside a circle? If unsure I'll pick (a)." and "Anything it should show or remind people of (a leaf, a book, a rocket)? If none, I'll pick from your app's idea." If they already have a logo they may use, ask for it as an SVG.
 - **Is there anything it must not do or show?** (Nobody's private data; no real names or photos of other people without asking them.)
 - **The standard pages** (every app has About, Privacy, Terms and Contact, written from `src/site.json`). Ask only what you cannot already fill in: "Who should I say made it (your name or your team), and which school or institute (or none)?", "A contact e-mail to show (or none)?" and "Could people **under 18** use it? (a) no, adults or my class only (b) yes. If unsure I'll assume (b) and keep what it stores to the least."
@@ -95,6 +96,9 @@ Level: <Low|Medium|High|Critical>   (written by `npm run level -- set`)
 
 ## Design direction
 <the direction the student picked: look (three words, main colour, accent), type (heading and body font), first screen (what shows and where the main action sits), motion (still, gentle or lively); text and pictures the student will provide>
+
+## Media
+<own files in resources/, or "placeholders for now">
 
 ## Logo
 <picture / initials / picture in a circle; what it should show; or "the student's own">

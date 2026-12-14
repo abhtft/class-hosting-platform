@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Student media resource folder, Phase M1 (kit only, no AWS change).** Guide: `docs/MEDIA.md`; plan: `docs/future/MEDIA_RESOURCE_PLAN.md`.
+
+- **Local resource folder and catalog (`resources/`, `tools/media.mjs`):** Students drop photos, videos, audio and PDFs into `resources/` (`images/`, `video/`, `audio/`, `docs/`, plus reference-only `private/`). `npm run media` scans files (magic-byte type, SHA-256, pure-Node PNG/JPEG/WebP/GIF/SVG dimensions), reconciles with `resources/catalog.json` (matching renames by SHA-256 first and keeping human-written descriptions), and `predev`/`prebuild` copy approved items to `frontend/public/media/` (EXIF/XMP/GPS stripped) + `frontend/src/media.gen.json`.
+- **Site component and checks:** `<Media id="..." />` and `media('id')` in `frontend/src/platform/Media.tsx`; `npm run check` enforces the catalog schema, blocks children without consent (and any person without consent on `under18` apps), blocks missing `alt`, unknown ids, raw `/media/` paths, unsafe SVGs/files, and files over 5 MB; `media_status` and `media_scan` added to the student MCP server.
+- **What you must do:** nothing on AWS; republishing the kit (`plan`/`apply` or `portal-publish`) ships the updated kit (`2.21.0-dev`).
+
 **The visit test, phase 1 of the student app quality plan (kit change only, no platform or AWS change).** Plan: the Claude Doc "Student apps: creative freedom with quality guardrails", phase 1, item 2.
 
 - **New `npm run check:visit`** (`tools/visit.mjs`): builds the app and opens each page in a real browser, on a phone (390 x 844) and a computer (1280 x 800), in light and dark. It reports speed with Lighthouse (main content within 2.5 s, layout shift 0.1 or less, blocked time 200 ms or less), accessibility with axe-core (WCAG 2.2 AA rules), sideways scrolling on a phone, and pinned bars or pop-ups that cover each other. It ends with a visitor score (0 to 100) and the three fixes that would help visitors most, and saves the full report in `.cache/visit/report.json`. `--url` visits a published site, `--quick` the home page only.

@@ -90,3 +90,5 @@ textarea.ui-input { resize: vertical; line-height: var(--ui-leading); }
 
 /* pictures */
 .ui-img { display: block; max-width: 100%; height: auto; border-radius: var(--ui-radius); }
+.ui-media-video { display: block; max-width: 100%; height: auto; border-radius: var(--ui-radius); }
+.ui-media-missing { display: inline-block; padding: var(--ui-space-2) var(--ui-space-3); border: 1px dashed var(--ui-border); border-radius: var(--ui-radius); color: var(--ui-text-muted); font-size: var(--ui-text-sm); }

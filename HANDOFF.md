@@ -532,3 +532,8 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Post-apply checklist.** `docs/learning/testing/SITE_CHAT_TESTING.md`, parts 2 and 3.
 
+## 30. Built: student media resource folder, Phase M1 (kit only, no AWS change, 2.21.0-dev, 2026-12-13)
+
+**What it is.** A `resources/` folder and `resources/catalog.json` in every student kit so students can drop their own photos, videos, audio and PDFs into the project, have the AI inspect and catalog them with student approval, and publish EXIF-stripped copies safely via `<Media id="..." />`. Plan: `docs/future/MEDIA_RESOURCE_PLAN.md`; guide: `docs/MEDIA.md`; testing: `docs/learning/testing/MEDIA_TESTING.md`.
+
+**What changed in the kit.** `resources/catalog.json` and `resources/README.md`; `tools/media/catalog.schema.json` and `tools/media.mjs` (`npm run media`, `--dry-run`, `status`, `--prune`, `predev`/`prebuild` in root and `frontend/package.json`); `frontend/src/platform/Media.tsx` (`<Media>` and `media()`) + `frontend/src/media.gen.json`; `.gitignore` (`frontend/public/media/`, `resources/private/`) and `.syncignore` (`resources/private/`, `frontend/public/media/`); `tools/check.mjs` media rules (schema, missing/unscanned, unknown id, raw `/media/` path, missing `alt`, children/under-18 consent block, stock licence warn, 5 MB / 500 KB / 20 MB / 50 MB limits, unsafe files/SVGs); `MEDIA.md` (managed) + `AGENTS.md` + `INTERVIEW.md` + `PROMPTS.md`; MCP tools `media_status` and `media_scan` in `starter/mcp/server.mjs`. Tests: `tests/test_media.mjs`, updated `tests/test_mcp.mjs`, kit hash recorded for `2.21.0-dev` in `tests/kit-versions.json`. **No portal change, no AWS change.** M2a (Drive zip/CSV import) and M2b (linked Drive) are not built yet.
