@@ -2,7 +2,7 @@
 // A request only asks the teacher; nothing changes until they approve it on their side.
 import { ask, date, fill, h, toast, usd } from './common.js';
 
-/** Shows the card with the "View settings" button. `call` is the student API call; `onChanged(token)` gets the token view after a request. */
+/** Shows the card with the "Settings and requests" button. `call` is the student API call; `onChanged(token)` gets the token view after a request. */
 export function renderLimits(box, token, { call, onChanged }) {
   if (!token.settings) {
     box.classList.add('hidden');
@@ -12,9 +12,9 @@ export function renderLimits(box, token, { call, onChanged }) {
   const waiting = token.settings.requests.filter((r) => r.state === 'pending').length;
   fill(box, h('div', { class: 'row' },
     h('div', { style: 'min-width:0' },
-      h('strong', {}, 'My settings'),
+      h('strong', {}, 'My settings and requests'),
       h('div', { class: 'small muted' }, `What your teacher set for this project${waiting ? ` · ${waiting} request${waiting === 1 ? '' : 's'} waiting` : ''}`)),
-    h('button', { type: 'button', class: 'small', onclick: () => openTable(token, { call, onChanged }) }, 'View settings')));
+    h('button', { type: 'button', class: 'small', onclick: () => openTable(token, { call, onChanged }) }, 'Settings and requests')));
 }
 
 /** The text a value is shown as. The unit and the whole-number rule come from the server's row. */
