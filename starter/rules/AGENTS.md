@@ -324,12 +324,17 @@ Deploying from GitHub (push to `main`) is the alternative for students who use G
 2. GitHub > the repository > Settings > Secrets and variables > Actions > **New repository secret**: name `PORTAL_TOKEN`, value = the token from the teacher.
 3. Push to `main`. Open the **Actions** tab: green means the site is live at the student's address.
 
+**From a template repository** (the teacher keeps a clean copy of this kit on GitHub with no token in it): on the template's page press **Use this template**, make a private repository for the one site, then do step 2 in the **new** repository with that site's own token and push. Never add a token to the template itself: without a `PORTAL_TOKEN` secret the deploy run only checks and says "Not deployed", in green.
+
+**Keeping the kit current on GitHub:** a deploy uses the teacher's newest kit inside the run but does not save it back. The `Update kit` workflow (`.github/workflows/kit-update.yml`) does that: every Monday, or from the Actions tab (Run workflow), it runs `node tools/platform.mjs sync` and opens one pull request "Update kit to X.Y.Z" with only kit files in it. Merge it (it deploys like any push). It needs Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests". GitHub does not let it change workflow files; when the kit changed one, the pull request says so, and `npm run platform -- sync` on a computer, then a push, brings it in.
+
 ## When something fails
 
 | Symptom | Likely cause and fix |
 |---|---|
 | Action fails at "Platform check" | Run `npm run check` locally and fix each `✖`. |
 | `npm run deploy` says no token / the token is not accepted | The student runs `npm run login` and pastes the current token (a regenerated token replaces the old one). |
+| Deploy run is green but says "Not deployed" | The repository has no `PORTAL_TOKEN` secret (right for a template). For a real site add it (step 2 above) and push again. |
 | Action fails at "Deploy" with 401 | The `PORTAL_TOKEN` secret is wrong or the token was revoked: set it again or ask the teacher. |
 | Deploy says the token cannot deploy (expired) | Ask the teacher for an extension, then run the workflow again. |
 | "Owner not enabled for you" | The teacher has not switched on the Backend (or AI) for this student. |

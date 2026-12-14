@@ -44,6 +44,7 @@
     ".github/copilot-instructions.md",
     ".windsurfrules",
     ".github/workflows/deploy.yml",
+    ".github/workflows/kit-update.yml",
     ".vscode/mcp.json",
     "tools/",
     "portal-deploy.mjs",

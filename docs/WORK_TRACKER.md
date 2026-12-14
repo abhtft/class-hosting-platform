@@ -8,6 +8,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
+| 14 Dec | Site template repo: `class-student-sites` becomes a token-free template, each site a copy with its own `PORTAL_TOKEN`; deploy skips green without a token; weekly Update kit pull request | this PR | Built (kit change, no AWS change) | Merge; release 2.21.0 and publish; then tick Template, rename, make the first copy (HANDOFF 25) |
 | 13 Dec | Kit versioning: tags not branches, honest version numbers (V1 built); several kits per portal, teacher pins, version per project (V2 to V5 after the AWS move) | this PR (V1) | V1 built, no AWS change; V2 to V5 waiting (reminder 7 Jan) | Nothing for V1 (git pull); after the move, say go for V2 and V3 |
 | 13 Dec | Documents in four zones (reference, plans, learning, archive) and the weekly Thursday night upkeep (`docs/DOC_MAINTENANCE.md`) | this PR | Built (docs only, nothing to apply) | Merge; read the first Thursday report |
 | 13 Dec | Student media resource folder and catalog (local, then Drive via Studio) | 59 | Merged (plan) | Answer R1 to R10; say whether to build M1 and M2a |

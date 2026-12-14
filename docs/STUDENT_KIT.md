@@ -38,6 +38,14 @@ In words: sign in, get the kit, open it in an AI editor, describe the app, try i
 
 The teacher switches the backend, class AI, class storage and a custom domain on **per student**, and can switch them off again, so the kit never assumes one is on. `node portal-deploy.mjs status` (and the editor's `status` tool) signs in with the project's token and prints a **"Features for you"** block, read live from the portal: a feature is on only when the platform offers it and the teacher enabled it. The rules for AI editors tell the assistant to call it before planning anything that uses a feature, and to build without a feature that is off (for example `localStorage` instead of class storage) and tell the student to ask the teacher. `npm run deploy` warns when the backend uses `class_ai` or `class_storage` while that feature is off, and when the **backend** itself is off it skips `backend/` with a warning and still publishes the website.
 
+### 1b. One site per GitHub repo, made from a template
+
+For sites kept on GitHub, the teacher keeps one **template repository** (`margdarshak-sites/class-site-template`): the clean kit at the latest released version, with **no token** and no site of its own, and GitHub's "Template repository" box ticked. Each real site is a copy made with **Use this template** (a private repo, no shared history). Only the copy gets the repository secret `PORTAL_TOKEN` (that one project's token), and then every push to `main` deploys.
+
+- **No token, no publish, still green.** The kit's `deploy.yml` runs the check and the tests, then the Deploy step ends with a "Not deployed" notice when `PORTAL_TOKEN` is empty. So the template, and a fresh copy before its secret is added, show green runs.
+- **Kit updates in each copy.** A deploy syncs the kit inside the runner but never commits it, so a copy's own `AGENTS.md`, `tools/` and helpers would grow old. The kit's `.github/workflows/kit-update.yml` (a managed kit file) runs every Monday 09:00 IST and on demand: `node tools/platform.mjs sync`, then one pull request "Update kit to X.Y.Z" with only kit files, opened with the run's own `GITHUB_TOKEN` (no secret). It needs *Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests*. A run's token may not change workflow files, so a changed `deploy.yml` or `kit-update.yml` is left out and named in the pull request (`npm run platform -- sync` on a computer brings it).
+- **App code upgrades stay manual.** Kit parts that touch the app's own files (the 2.20 shell, `site.json`) are brought in per copy with `npm run platform -- update --apply` and the matching add-on, in a pull request.
+
 ## 2. What is in the kit
 
 ```

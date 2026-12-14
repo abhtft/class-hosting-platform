@@ -397,3 +397,29 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] When you next release: set `2.21.0` in the four files, record the hash, tag; the publish note disappears and `source.release` is `true`.
 
 **Not built (after the AWS move):** V2 several kits on the portal (`kits/<version>/` + `latest`), V3 the portal records each project's kit version, V4 teacher pin / class default with a `minKit` floor, V5 no auto-sync across a major.
+
+## 25. Built: site template repo, token-free template + one copy per site (kit change, no AWS change, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "the kit is a template, it should not take a token; it should make a replica repo where I put the token." `margdarshak-sites/class-student-sites` was a single 8 Dec project at kit 2.17.0 whose only Action run failed with "No token found". Plan: project files `plans/SITE_TEMPLATE_PLAN.md` (T1 to T5; TD1 to TD6 on the recommended answers: rename to `class-site-template`, private copies in `margdarshak-sites`, template on released kits only, weekly Update kit PR, drop the 8 Dec content, Playground stays parked). Guide: `docs/STUDENT_KIT.md` section 1b.
+
+**What changed (T1, this PR).**
+- Kit `deploy.yml`: with no `PORTAL_TOKEN` secret the Deploy step prints a "Not deployed" notice and ends green (check and tests still run).
+- New managed kit file `.github/workflows/kit-update.yml`: Monday 03:30 UTC and Run workflow; `node tools/platform.mjs sync`, then one pull request `kit-update/<version>` "Update kit to X.Y.Z" with only kit files, using the run's `GITHUB_TOKEN` (no secret). Workflow files are left out (GitHub refuses them from that token) and named in the PR.
+- Rules (`starter/rules/AGENTS.md` and its copies): "From a template repository", "Keeping the kit current on GitHub", a "Not deployed" row in the failure table.
+- `tests/test_site_template.mjs` (in `tests/run.mjs`): runs the real Deploy and PR scripts against a fake `gh` and a local bare repo. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: none.** No template, Lambda or IAM change. The kit reaches students when you publish it (the next plan/apply republishes the kit).
+
+**Laptop steps.**
+1. `git checkout main && git pull`.
+2. Release 2.21.0 (CONTRIBUTING.md "How releases are made"), so the template can be built from a released kit (TD3), then your usual Sunday `plan`, review, `apply` (it republishes the kit). Not ready to release yet? The template waits; nothing else depends on it.
+3. In GitHub (needs your admin rights): `margdarshak-sites/class-student-sites` > Settings > General: rename to `class-site-template`, tick **Template repository**. Settings > Actions > General > Workflow permissions: tick **Allow GitHub Actions to create and approve pull requests** (better: the same at the `margdarshak-sites` organisation level, so every copy has it).
+4. Tell the thread "released": Claude opens the T2 pull request on the template (clean starter at 2.21.0, the 8 Dec leftovers removed, a README with the three copy steps). Merge it.
+5. First copy (T4): on the template press **Use this template** > owner `margdarshak-sites`, a site name, **Private**. In the new repo: Settings > Secrets and variables > Actions > New repository secret `PORTAL_TOKEN` = that project's token from the portal (never paste it in a chat). Make any small commit, or Actions > Deploy to class hosting > Run workflow.
+
+**Post-apply checklist.**
+- [ ] The template's own Actions run is green and says "Not deployed".
+- [ ] `grep -r "mds_" .` in the template finds nothing but placeholders.
+- [ ] The first copy's run is green, deploys, and the live URL answers.
+- [ ] In the copy, Actions > Update kit > Run workflow: says "already the same" (or opens one PR with only kit files).
+- [ ] After the next kit release: each copy gets one "Update kit to X.Y.Z" PR on Monday; merging it deploys green.

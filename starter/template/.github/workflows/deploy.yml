@@ -2,6 +2,8 @@
 # One-time setup: GitHub repo > Settings > Secrets and variables > Actions > New repository secret
 #   name PORTAL_TOKEN, value = the token you sign in to the portal with. Never put the token in a file.
 # If this run fails, open it under the Actions tab, copy the red message and paste it to your AI assistant.
+# No PORTAL_TOKEN secret yet (a template repository, or a copy made from one before the secret was added)? The check and tests
+# still run, and the Deploy step says so and ends green without publishing anything.
 name: Deploy to class hosting
 
 on:
@@ -35,6 +37,11 @@ jobs:
         continue-on-error: true
         run: node tools/test.mjs
       - name: Deploy
-        run: node portal-deploy.mjs
+        run: |
+          if [ -z "$PORTAL_TOKEN" ]; then
+            echo "::notice title=Not deployed::This repository has no PORTAL_TOKEN secret, so nothing was published. That is right for a template. For a real site: Settings > Secrets and variables > Actions > New repository secret, name PORTAL_TOKEN, then push again."
+            exit 0
+          fi
+          node portal-deploy.mjs
         env:
           PORTAL_TOKEN: ${{ secrets.PORTAL_TOKEN }}
