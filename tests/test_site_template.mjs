@@ -87,7 +87,7 @@ const update = join(kit, '.github', 'workflows', 'kit-update.yml');
   git(work, 'clone', '-q', remote, site);
   bash(`cp -R '${kit}/.' .`, site);
   git(site, 'add', '-A');
-  git(site, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'start');
+  git(site, '-c', 'user.name=t', '-c', 'user.email=tester', 'commit', '-q', '-m', 'start');
   git(site, 'push', '-q', 'origin', 'HEAD:main');
 
   // nothing changed: no branch, no pull request
