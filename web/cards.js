@@ -9,14 +9,20 @@ export const activity = (t) => t.last_deploy_at || t.created_at || 0;
 
 const label = (t) => String(t.student_name || t.slug || '').toLowerCase();
 
-/** The cards that match the search text and the filter. `now` is in seconds, like the platform's times. */
-export function filterProjects(list, { q = '', filter = 'all', now = 0 } = {}) {
+/** The ids of the projects with a setting or extras request waiting (each row carries its project's token_id). */
+export function waitingIds(...lists) {
+  return new Set(lists.flat().map((w) => w && w.token_id).filter(Boolean));
+}
+
+/** The cards that match the search text and the filter. `now` is in seconds, like the platform's times.
+ * `waiting` is the set from waitingIds: a project with any request waiting counts as "Waiting for you", not only a request for more time. */
+export function filterProjects(list, { q = '', filter = 'all', now = 0, waiting = new Set() } = {}) {
   const text = q.trim().toLowerCase();
   return list.filter((t) => {
     if (text && !`${t.student_name || ''} ${t.slug || ''}`.toLowerCase().includes(text)) return false;
     if (filter === 'active') return t.status === 'active';
     if (filter === 'soon') return t.status === 'active' && now >= (t.warn_at || Infinity);
-    if (filter === 'waiting') return Boolean(t.regen && t.regen.state === 'pending');
+    if (filter === 'waiting') return Boolean(t.regen && t.regen.state === 'pending') || waiting.has(t.id);
     if (filter === 'ended') return t.status !== 'active';
     return true;
   });

@@ -2,7 +2,7 @@ import { capsText, classUsage } from './usage.js';
 import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
 import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
-import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
+import { FILTERS, SORTS, filterProjects, sortProjects, waitingIds } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { extrasSection, resourceRow } from './resource_requests.js';
@@ -127,7 +127,7 @@ function switchControl(title, on, disabled, onToggle) {
 
 // ---------- main page ----------
 function render() {
-  const pending = requests.length + limitRequests.length + resourceRequests.length;
+  const pending = pendingCount();
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
   const openFeedback = feedbackData?.open || 0;
@@ -135,16 +135,14 @@ function render() {
   $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'preview', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
   if (tab === 'students') {
-    const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now() }), sortBy);
+    const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now(), waiting: waitingIds(limitRequests, resourceRequests) }), sortBy);
     rows = [newProjectCard(), ...shown.map(projectCard)];
     if (!shown.length) rows.push(h('div', { class: 'empty', style: 'grid-column:1/-1' }, tokens.length ? 'No project matches your search.' : 'No projects yet. Click “New project” to create one.'));
-  } else if (tab === 'preview') {
-    rows = previewTab();
   } else if (tab === 'requests') {
     const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = [...(waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')]), ...extrasSection(extrasData, act, tokens)];
@@ -174,7 +172,9 @@ function render() {
   refreshDrawer();
 }
 
+// Every kind of request that waits on the teacher: more time, a setting, extras (the Requests tab) and new projects or joins (the Google tab).
 const pendingCount = () => requests.length + limitRequests.length + resourceRequests.length;
+const allWaiting = () => pendingCount() + googleTab.openRequests();
 
 function stats() {
   const active = tokens.filter((t) => t.status === 'active');
@@ -184,9 +184,15 @@ function stats() {
   return [
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
-    tile('Requests', pendingCount(), pendingCount() ? 'waiting for you' : 'all clear'),
+    tile('Requests', allWaiting(), allWaiting() ? waitingText() : 'all clear'),
     tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
+}
+
+/** Where the waiting requests are, so the number on the tile can be found: "3 in Requests · 1 in Google". */
+function waitingText() {
+  const google = googleTab.openRequests();
+  return [pendingCount() ? `${pendingCount()} in Requests` : '', google ? `${google} in Google` : ''].filter(Boolean).join(' · ');
 }
 
 /** The first card: make a new project (today this is a new site and its token; see docs/STUDENT_IDENTITY_PLAN.md). */
@@ -230,7 +236,7 @@ function requestRow(t) {
     h('div', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, t.archived ? 'Site is offline; open it and choose Bring online (or extend)' : expiryText(t))),
     h('div', { class: 'btns' },
       h('button', { class: 'small primary', onclick: () => approve(t, original) }, 'Approve'),
-      h('button', { class: 'small danger', onclick: () => deny(t) }, 'Deny')));
+      h('button', { class: 'small danger', onclick: () => deny(t) }, 'Decline')));
 }
 
 const expiryText = (t) => (t.status === 'active' ? `Expires in ${duration(t.expires_at - now())}` : `Expired ${duration(now() - t.expires_at)} ago`);
@@ -922,17 +928,6 @@ window.addEventListener('message', (event) => {
   found.win.postMessage({ type: 'student-preview-session', session: found.session, token: found.token }, location.origin);
 });
 
-/** The Student view tab: every project, one click to its student page. */
-function previewTab() {
-  if (!tokens.length) return [h('div', { class: 'empty' }, 'No projects yet. Click “New project” to create one.')];
-  return [h('p', { class: 'privacy small muted' }, 'The student page as the student sees it. Changes made here change the real project. The student’s stored files and own books stay hidden.'),
-    ...tokens.map((t) => h('div', { class: 'pview-row' },
-      h('span', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug), h('span', { class: 'small muted' }, t.slug)),
-      statusPill(t),
-      h('span', { class: 'small muted' }, lifeText(t)),
-      studentViewButton(t, 'small primary')))];
-}
-
 function openDrawer(id) {
   openId = id;
   fillDrawer();
@@ -1253,8 +1248,8 @@ async function approve(t, original) {
 }
 
 async function deny(t) {
-  const r = await ask({ title: `Deny ${t.slug}`, fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Deny', danger: true });
-  if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Denied');
+  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The project keeps its current end date.', fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Request declined');
 }
 
 // ---------- a student's request to change one setting (student_limits.py) ----------
@@ -1366,7 +1361,6 @@ $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l))
 $('filter').addEventListener('change', (e) => { filterBy = e.target.value; render(); });
 $('sort').addEventListener('change', (e) => { sortBy = e.target.value; render(); });
 $('tab-students').onclick = () => { tab = 'students'; render(); };
-$('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };

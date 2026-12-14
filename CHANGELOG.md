@@ -4,6 +4,15 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Teacher and student portal quick wins: clearer requests and labels (portal pages only, no AWS change, no kit change).** Plan: the class platform UI review (quick wins Q1 to Q7).
+
+- The **Requests** tile counts every kind of waiting request, including new-project requests from the Google tab, and says where they are. The **Waiting for you** filter shows every project with a request waiting (more time, a setting, extras), not only more time.
+- One pair of words for every request: **Approve** and **Decline** (the Google tab said Accept and Reject; more time said Deny).
+- **Approve with changes** on a new-project request has a choice per feature (Class default, On, Off) and a box for each value the student asked for. The JSON box is gone.
+- The **Student view** tab is removed: every project card and project drawer already has its own Student view button. The **Files** tab is now **Team projects**.
+- Students: **Request regeneration** is now **Ask for more time**, and **View settings** is now **Settings and requests**. When Google sign-in is on, **Sign in with Google** comes first and the token sign-in sits under it. When the student has saved their GitHub repository on the page, the GitHub card comes above the upload card and the upload is folded behind **Show upload**.
+- **What you must do:** nothing on AWS. Publish the portal pages as usual for the next release.
+
 **Site template repos: one token-free template, one copy per site (kit change, no AWS change).** Guide: `docs/STUDENT_KIT.md` section 1b; plan in the project files (`plans/SITE_TEMPLATE_PLAN.md`).
 
 - The kit's `deploy.yml` no longer fails when the repository has no `PORTAL_TOKEN` secret: the check and tests run, and the Deploy step ends green with a "Not deployed" notice. A template repository can hold the kit without a token.
