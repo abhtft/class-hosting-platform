@@ -322,7 +322,8 @@ def student_list(item):
 def teacher_list(now):
     """Teacher inbox: all portal feedback (student token items + fb# items, newest first) and app feedback."""
     items = []
-    for tok in portal.db().list_prefix("tok#"):
+    tokens = portal.db().list_prefix("tok#")
+    for tok in tokens:
         for entry in tok.get("feedback") or []:
             items.append({
                 "id": entry["id"],
@@ -337,6 +338,7 @@ def teacher_list(now):
                 "done": bool(entry.get("done")),
                 "done_at": entry.get("done_at"),
             })
+    sites = _site_hosts(tokens)
     for row in portal.db().list_prefix(PORTAL_PREFIX):
         items.append({
             "id": row["id"],
@@ -348,6 +350,7 @@ def teacher_list(now):
             "created_at": int(row.get("created_at") or 0),
             "done": bool(row.get("done")),
             "done_at": row.get("done_at"),
+            **(_report_view(row, sites) if row.get("page") == "report" else {}),
         })
     items.sort(key=lambda x: (1 if x["done"] else 0, -x["created_at"]))
     return {
@@ -355,6 +358,56 @@ def teacher_list(now):
         "open": sum(1 for x in items if not x["done"]),
         "apps": _app_feedback(),
     }
+
+
+# ---------- reports about student sites: the takedown queue (site_reports.py, docs/future/END_USER_PLAN.md EU4) ----------
+REPORT_STATES = ("open", "acted", "dismissed")
+_REPORT_SITE_RE = re.compile(r"^Report about ([a-z0-9.-]+) \(")
+
+
+def _site_hosts(tokens):
+    """Every host a project here is served at (name, public name, custom domain) -> the project, for matching a report to its site."""
+    root = os.environ.get("ROOT_DOMAIN", "").strip().lower()
+    hosts = {}
+    for tok in tokens:
+        names = [tok.get("slug"), tok.get("alias")] if root else []
+        for host in [f"{n}.{root}" for n in names if n] + [str(tok.get("domain") or "").lower()]:
+            if host:
+                hosts[host] = tok
+    return hosts
+
+
+def _report_view(row, sites):
+    """A report's site, reason, status and, when the site belongs to a project here, that project (so the teacher can take it offline)."""
+    site = row.get("site")
+    if not site:  # reports sent before the queue kept the site: read it from the message
+        found = _REPORT_SITE_RE.match(row.get("message", ""))
+        site = found.group(1) if found else ""
+    status = row.get("status") if row.get("status") in REPORT_STATES else ("acted" if row.get("done") else "open")
+    tok = sites.get(site)
+    project = {"token_id": tok["id"], "slug": tok["slug"], "archived": bool(tok.get("archived")), "revoked": bool(tok.get("revoked"))} if tok else None
+    return {"site": site, "reason": row.get("reason", ""), "status": status, "project": project}
+
+
+def set_report_status(feedback_id, body, now):
+    """Teacher: move a report to open, acted (something was done, such as taking the site offline) or dismissed (nothing to do)."""
+    if not ID_RE.match(feedback_id or ""):
+        return _bad("Invalid feedback id.")
+    status = (body or {}).get("status") if isinstance(body, dict) else None
+    if status not in REPORT_STATES:
+        return _bad("Choose open, acted or dismissed.")
+    for row in portal.db().list_prefix(PORTAL_PREFIX):
+        if row.get("id") == feedback_id:
+            if row.get("page") != "report":
+                return _bad("Only a report about a site has a status.")
+            done = status != "open"
+            if done:
+                portal.db().update(row["pk"], {"status": status, "done": True, "done_at": int(now)})
+            else:
+                portal.db().update(row["pk"], {"status": status, "done": False}, remove=("done_at",))
+            _log("report_status", request_id=feedback_id, status=status)
+            return 200, {"ok": True, "id": feedback_id, "status": status}
+    raise portal.PortalError(404, "Report not found.")
 
 
 def mark_done(feedback_id, now):

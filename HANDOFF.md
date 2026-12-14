@@ -441,3 +441,20 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Post-apply checklist.** `docs/learning/testing/END_USER_PHASE1_TESTING.md`, parts 2 and 3.
 
+## 27. Built: moderation for student apps and a takedown queue for site reports (end user plan EU4, kit change and portal code, no new AWS resource, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of the end user plan, with the default picks. EU4 is the second of four pull requests (section 26, delete my data, is EU3's). Spec rows S9 to S12 and S15.
+
+**What changed.**
+- New kit helper `class_moderation` (`student/class_moderation.py` and `.mjs`, copied into the kit): rude-word check on save (English, Hindi, Hinglish, plus the owner's words), hide and block, approve-first on under-18 apps; owner page `/owner/moderation`. The starter configures it with empty lists, so existing apps do not change.
+- Portal: report rows keep site, reason and status; the Feedback tab shows them as a queue with a confirmed **Take site offline…**; new route `POST /api/admin/feedback/{id}/status`.
+- Tests: `tests/test_class_moderation.py` and `.mjs` (in `tests/run.mjs`), new asserts in `tests/test_site_baseline.py` and `tests/test_report_page.mjs`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: no new resource and no IAM change.** The portal function code changes, so it ships with your next usual Sunday `plan`, review, `apply`.
+
+**Laptop steps.**
+1. Merge the pull request into `develop` when you are happy with it.
+2. Your next usual Sunday apply ships the portal part; publish the kit as usual.
+
+**Post-apply checklist:** `docs/learning/testing/MODERATION_TESTING.md`.
+

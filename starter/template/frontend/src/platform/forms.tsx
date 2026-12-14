@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../api'
+import ModerationPage from './moderation'
 import { Link, type Route } from './router'
 import { useToast } from './ui'
 
@@ -7,7 +8,8 @@ import { useToast } from './ui'
  * A safe public form and the owner's list of what came in. They talk to the backend's class_forms helper (/forms/<name>).
  *
  *   <ContactForm />                       the Contact page shows it when site.json has "contactForm": true
- *   ...ownerRoutes()                      /owner: the owner (signed in with the address given to class_forms.configure) reads the messages
+ *   ...ownerRoutes()                      /owner: the owner (signed in with the address given to class_forms.configure) reads the messages,
+ *                                         and /owner/moderation: approve, hide and block posts (the backend's class_moderation, moderation.tsx)
  *
  * The hidden "website" field is a honeypot for bots. Rules: AGENTS.md, "The app baseline".
  */
@@ -87,12 +89,16 @@ function OwnerPage({ name }: { name: string }) {
           ))}
         </article>
       ))}
-      <p><Link to="/">Back to the app</Link></p>
+      <p><Link to="/owner/moderation">Moderation</Link> · <Link to="/">Back to the app</Link></p>
     </section>
   )
 }
 
-/** The owner's page for one form (default: the contact form). Private: search engines skip it. Link to it yourself, for example from the footer. */
+/** The owner's pages: the messages of one form (default: the contact form) and moderation. Private: search engines skip them.
+ *  Link to them yourself, for example from the footer. */
 export function ownerRoutes(name = 'contact'): Route[] {
-  return [{ path: '/owner', title: 'Messages', private: true, element: <OwnerPage name={name} /> }]
+  return [
+    { path: '/owner', title: 'Messages', private: true, element: <OwnerPage name={name} /> },
+    { path: '/owner/moderation', title: 'Moderation', private: true, element: <ModerationPage /> },
+  ]
 }
