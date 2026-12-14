@@ -381,3 +381,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .token-row { display: grid; gap: 4px; min-width: 0; }
 .token-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .token-text { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--bg); padding: 2px 6px; border-radius: 6px; }
+
+/* the teacher's Inbox (web/inbox.js): kind filter chips and the small feedback count beside the request badge */
+.inbox-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
+.inbox-chip[aria-pressed="true"] { border-color: var(--text); font-weight: 700; }
+.badge.soft { background: var(--line); color: var(--text); }
+.fb-reply { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); }

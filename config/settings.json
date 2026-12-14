@@ -128,7 +128,8 @@
       "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the teacher stores a GitHub App and switches it on per project."
     },
     {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
-    {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."}
+    {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."},
+    {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."}
   ],
   "settings": [
     {
@@ -1441,7 +1442,8 @@
       "risk": "low",
       "cost": "A shorter time means more embedding cost.",
       "code": [
-        "knowledge.CACHE_DAYS"
+        "knowledge.CACHE_DAYS",
+        "chatwoot_books.CACHE_DAYS"
       ]
     },
     {
@@ -3233,6 +3235,22 @@
       ]
     },
     {
+      "key": "chatwoot.consistencyCacheDays",
+      "group": "chatwoot",
+      "title": "How long a consistency check result is reused",
+      "help": "Publishing asks the model whether the texts of a version disagree. When the same texts and corrections were already checked, the earlier answer is reused for this many days instead of paying for the same question again. 0 checks every time.",
+      "unit": "days",
+      "default": 30,
+      "min": 0,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "0 means a model call on every Publish.",
+      "code": [
+        "chatwoot_consistency.CACHE_DAYS"
+      ]
+    },
+    {
       "key": "chatwoot.consistencyMaxConflicts",
       "group": "chatwoot",
       "title": "Most disagreements the consistency check shows",
@@ -4755,6 +4773,18 @@
       "template": "Parameter:AiSecretName"
     },
     {
+      "key": "chatwoot.secretPrefix",
+      "group": "chatwoot",
+      "title": "Where the Chatwoot connections are kept",
+      "help": "The start of the name of each agent's Chatwoot connection secret (prefix plus agent name). The first platform keeps chatwoot/; another platform in the same account gets chatwoot-<name>/ on its first install.",
+      "unit": "secret name prefix",
+      "default": "chatwoot/",
+      "scope": "deploy",
+      "risk": "security",
+      "env": "CHATWOOT_SECRET_PREFIX",
+      "template": "Parameter:ChatwootSecretPrefix"
+    },
+    {
       "key": "install.authGoogleParameter",
       "group": "install",
       "title": "Parameter holding the Google sign-in setting",
@@ -4764,6 +4794,17 @@
       "risk": "security",
       "env": "AUTH_GOOGLE_PARAM",
       "template": "Parameter:AuthGoogleParameterName"
+    },
+    {
+      "key": "install.backendEnvParameterPrefix",
+      "group": "install",
+      "title": "Where a move leaves student backend settings",
+      "help": "Where a move between accounts leaves each student backend's own settings (one SecureString per site). The portal puts them on the new function when the student publishes the backend, then deletes the parameter. Another platform in the same account gets its own.",
+      "default": "/student-deploy/backend-env",
+      "scope": "deploy",
+      "risk": "security",
+      "env": "BACKEND_ENV_PARAM",
+      "template": "Parameter:BackendEnvParameterPrefix"
     },
     {
       "key": "auth.sessionDays",
@@ -5094,15 +5135,29 @@
     {"key": "leads.perContactPerDay", "group": "leads", "title": "Most forms from one phone or e-mail per day", "help": "The same phone number or e-mail address may send at most this many forms in one day (UTC).", "unit": "forms", "default": 3, "min": 1, "max": 50, "scope": "runtime", "risk": "low", "code": ["leads.PER_CONTACT_DAY"]},
     {"key": "leads.minFillMs", "group": "leads", "title": "Fastest believable form", "help": "A form sent less than this many milliseconds after the card opened is treated as a bot and dropped silently.", "unit": "milliseconds", "default": 3000, "min": 0, "max": 30000, "scope": "runtime", "risk": "low", "code": ["leads.MIN_FILL_MS"]},
     {"key": "leads.listMax", "group": "leads", "title": "Most leads in one Leads tab page", "help": "The teacher's Leads tab and the CSV export show at most this many leads at once (newest first); filter by site or status to see older ones.", "unit": "leads", "default": 500, "min": 50, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.LIST_MAX"]},
-    {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]}
+    {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
+    {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
+    {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
+    {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
+    {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit a teacher tunes."},
+    {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit a teacher tunes."},
     {"code": "leads.GONE_KEEP_DAYS", "reason": "Days a \"deleted on request\" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details."},
     {"code": "storage_api.FORGET_PER_DAY", "reason": "Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the teacher's Leads tab, not a limit a teacher tunes."},
     {"code": "exports.CHECK_TIMEOUT", "reason": "Seconds one live site check waits (5): ten checks at once must finish inside the 29 second limit of the portal function."},
     {"code": "exports.SLOW_MS", "reason": "Milliseconds after which the sites status export calls a site slow (3000): a label, not a limit."},
     {"code": "exports.HISTORY_KEEP", "reason": "How many past exports the Exports tab remembers (100): a short history, no personal data."},
     {"code": "exports.DAY", "reason": "Seconds in a day (86400)."},
+    {"code": "site_feedback.MAX_SUMMARY", "reason": "Characters in a site feedback summary (140): the field length of the kit's form."},
+    {"code": "site_feedback.MAX_DETAILS", "reason": "Characters in a site feedback message's details (2000): the field length of the kit's form."},
+    {"code": "site_feedback.MAX_AREA", "reason": "Characters kept of the part of the site a message is about (40): a label."},
+    {"code": "site_feedback.PER_IP_LIMIT", "reason": "Site feedback messages one visitor may send to one site in 10 minutes (5): a spam guard, said in the form's own words."},
+    {"code": "site_feedback.PER_SITE_PER_DAY", "reason": "Site feedback messages one site keeps per day (200): bounds the table and the teacher's inbox."},
+    {"code": "site_feedback.MAX_CONTEXT", "reason": "Characters kept of each page detail (path, window size, language, kit version) sent with site feedback (120)."},
+    {"code": "site_feedback.PER_IP_WINDOW", "reason": "Seconds of the per-visitor site feedback window (600, ten minutes), said in the form's own words."},
+    {"code": "site_feedback.KEEP_DAYS", "reason": "Days a site feedback message is kept (180): the same as the portal's own feedback, said in the form."},
     {
       "code": "resource_requests.MAX_SERVICE",
       "reason": "The longest service name in a proposal (80 characters): a name, not a description."
@@ -5490,6 +5545,10 @@
     {
       "code": "feedback.MAX_TOKEN_ITEMS",
       "reason": "Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small."
+    },
+    {
+      "code": "feedback.MAX_REPLY_CHARS",
+      "reason": "Length cap on a teacher's reply to a student's feedback (500 characters), agreed in the Inbox spec S3."
     },
     {
       "code": "feedback.MAX_PORTAL_ITEMS",

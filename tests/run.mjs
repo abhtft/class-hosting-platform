@@ -36,6 +36,17 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_chat_widget.mjs', 'test_site_chat_page.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+});
+
 await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
   const r = spawnSync(python, [join(here, 'test_exports.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -430,6 +441,11 @@ await step('Student view: the teacher opens a project’s student page in a new 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('Inbox: one list of what waits on the teacher (oldest first, answered items out), kind chips, request badge and feedback number, first tab, reply to student feedback', () => {
+  const r = spawnSync('node', [join(here, 'test_inbox_pages.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal help and feedback UI: Help page, Feedback button on all portal pages, and Teacher Feedback tab (no innerHTML, responsive)', () => {
   const r = spawnSync('node', [join(here, 'test_portal_help.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -452,6 +468,16 @@ await step('feedback form backend: type, area, summary, details, screen details,
 
 await step('feedback form page: current screen, screen details, image checks, request body', () => {
   const r = spawnSync('node', [join(here, 'test_feedback_form.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback: the Feedback form on every student site (/_feedback answered by the platform, no backend needed), honeypot, rate limits, the teacher switch (on by default), teacher inbox, student list', () => {
+  const r = spawnSync(python, [join(here, 'test_site_feedback.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback page: CSV download (formula-safe, Hindi kept), inbox filters (open, type, site, words)', () => {
+  const r = spawnSync('node', [join(here, 'test_site_feedback_page.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

@@ -38,3 +38,48 @@ button.shell-danger { background: var(--ui-danger); color: #fff; border: 0; bord
 a.button { display: inline-block; padding: 8px 14px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); text-decoration: none; color: inherit; }
 .account-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 10px 14px; margin: 10px 0; }
 .account-card p { margin: 4px 0; overflow-wrap: anywhere; }
+
+/* The Feedback button and form (SiteFeedback.tsx). A native <dialog> in the top layer: no page style can trap it in the header.
+   Desktop: a centred window. Phone (600px or less): a sheet from the bottom. Colours come from the tokens, so light and dark both work. */
+button.shell-fb-trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-full); background: var(--ui-surface); color: var(--ui-text); font: inherit; font-size: var(--ui-text-sm); font-weight: var(--ui-weight-strong); line-height: 1.2; cursor: pointer; white-space: nowrap; }
+button.shell-fb-trigger:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
+dialog.shell-fb { box-sizing: border-box; border: 0; padding: 0; margin: auto; width: min(520px, calc(100vw - 32px)); max-width: none; max-height: min(92dvh, 780px); background: transparent; color: var(--ui-text); overflow: visible; font-family: var(--ui-font); line-height: var(--ui-leading); text-align: start; }
+dialog.shell-fb::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog.shell-fb[open] { animation: shell-fb-in var(--ui-duration) var(--ui-ease); }
+.shell-fb-box { box-sizing: border-box; display: grid; gap: var(--ui-space-3); max-height: min(92dvh, 780px); overflow-y: auto; overscroll-behavior: contain; padding: var(--ui-space-5); background: var(--ui-surface); color: var(--ui-text); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); }
+.shell-fb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); }
+.shell-fb-head h2 { margin: 0; font-size: var(--ui-text-xl); line-height: 1.25; color: var(--ui-text); }
+button.shell-fb-x { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--ui-radius-full); background: transparent; color: var(--ui-text-muted); font: inherit; font-size: 16px; cursor: pointer; }
+button.shell-fb-x:hover { background: var(--ui-surface-2); color: var(--ui-text); }
+.shell-fb-form { display: grid; gap: var(--ui-space-4); margin: 0; }
+.shell-fb-intro { margin: 0; color: var(--ui-text-muted); }
+.shell-fb fieldset.shell-fb-types { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ui-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.shell-fb-types legend { grid-column: 1 / -1; padding: 0; margin-bottom: var(--ui-space-2); font-weight: var(--ui-weight-strong); font-size: var(--ui-text-sm); }
+label.shell-fb-type { position: relative; display: flex; align-items: center; gap: var(--ui-space-2); min-height: 44px; padding: 8px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-text-sm); line-height: 1.3; cursor: pointer; }
+label.shell-fb-type input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+label.shell-fb-type.is-on { border-color: var(--ui-accent); background: var(--ui-accent-soft); box-shadow: inset 0 0 0 1px var(--ui-accent); font-weight: var(--ui-weight-strong); }
+label.shell-fb-type:has(input:focus-visible) { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.shell-fb .ui-field { display: grid; gap: var(--ui-space-1); }
+.shell-fb .ui-input { width: 100%; box-sizing: border-box; }
+.shell-fb-req { color: var(--ui-danger); }
+.shell-fb-hintrow { display: flex; justify-content: space-between; gap: var(--ui-space-2); }
+.shell-fb-hintrow > span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.shell-fb-attach { display: grid; gap: 2px; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius); background: var(--ui-surface-2); }
+.shell-fb-attach label { display: flex; align-items: center; gap: var(--ui-space-2); font-size: var(--ui-text-sm); cursor: pointer; }
+.shell-fb-attach input { width: 18px; height: 18px; margin: 0; accent-color: var(--ui-accent); }
+.shell-fb-attach .ui-hint { overflow-wrap: anywhere; }
+.shell-fb-privacy { margin: 0; }
+.shell-fb-foot { display: flex; justify-content: flex-end; gap: var(--ui-space-2); flex-wrap: wrap; }
+.shell-fb-done { display: grid; gap: var(--ui-space-3); justify-items: center; text-align: center; padding: var(--ui-space-3) 0 0; }
+.shell-fb-done p { margin: 0; }
+.shell-fb-done .shell-fb-foot { justify-self: stretch; }
+.shell-fb-tick { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--ui-radius-full); background: color-mix(in srgb, var(--ui-success) 16%, transparent); color: var(--ui-success); font-size: 28px; font-weight: 700; }
+@keyframes shell-fb-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) {
+  dialog.shell-fb { width: 100%; max-height: 92dvh; margin: auto 0 0; }
+  .shell-fb-box { max-height: 92dvh; border-radius: 18px 18px 0 0; border-bottom: 0; padding: var(--ui-space-4) var(--ui-space-4) calc(var(--ui-space-4) + env(safe-area-inset-bottom)); }
+  .shell-fb-foot > .ui-button { flex: 1 1 0; min-height: 44px; }
+  button.shell-fb-trigger span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  button.shell-fb-trigger { padding: 6px 10px; }
+  @keyframes shell-fb-in { from { transform: translateY(100%); } to { transform: none; } }
+}

@@ -24,6 +24,7 @@ What is stored: ids, status, a reason code and times of a message, never its tex
 themselves (ttl). What is logged: names and reason codes, never a secret, a token, a signature or a message."""
 import base64
 import concurrent.futures
+import copy
 import json
 import os
 import re
@@ -76,8 +77,9 @@ SUITE_BUDGET_SECONDS = platform_settings.value("chatwoot.suiteBudgetSeconds")  #
 MEDIA_TIMEOUT_SECONDS = platform_settings.value("chatwoot.mediaSendTimeoutSeconds")  # one file uploaded into the chat
 MEDIA_CAPTION_CHARS = platform_settings.value("chatwoot.mediaCaptionMaxChars")  # the answer travels as the file's caption up to this long (WhatsApp takes about 1,000)
 AUTH_STYLE = platform_settings.value("chatwoot.authStyle")  # bearer, or api_access_token for a Chatwoot older than 4.19
-SECRET_PREFIX = "chatwoot/"  # the secret of agent <id> is named chatwoot/<id>; the template lets the functions read exactly this prefix
+SECRET_PREFIX = os.environ.get("CHATWOOT_SECRET_PREFIX") or "chatwoot/"  # the secret of agent <id> is <prefix><id>: chatwoot/ for the first platform, its own prefix for another stack (template: ChatwootSecretPrefix); the template lets the functions read exactly this prefix
 ROUTE = re.compile(r"/hooks/chatwoot/([^/]+)")
+SITE_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # a client site's name (Studio chat on client sites, sitechat/); always used with fullmatch
 
 
 class NetworkFailure(Exception):
@@ -388,8 +390,23 @@ def context_of(event, now=None):
     the time (`now`, Unix seconds) so the answer can tell a follow-up from a new start. A test chat or a dry run passes no time."""
     channel = event.get("channel")
     kinds = [k for k in event.get("attachments") or [] if isinstance(k, str) and re.fullmatch(r"[a-z_]{1,20}", k)] if isinstance(event.get("attachments"), list) else []
+    page = page_of(event)
     return {"channel": channel if isinstance(channel, str) and re.fullmatch(r"[a-z_]{1,40}", channel) else "", "inbox_id": event.get("inbox_id"), "facts": teach.clean_facts(event.get("facts")),
-            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {})}
+            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {}), **({"page": page} if page else {})}
+
+
+def page_of(event):
+    """{"url", "title"} of the website page a site chat visitor is on (sitechat/ already cleaned it; checked again here), or {}. Path only, no control characters."""
+    raw = event.get("page")
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    url, title = raw.get("url"), raw.get("title")
+    if isinstance(url, str) and re.fullmatch(r"/[^\x00-\x1f\x7f?#]{0,199}", url):
+        out["url"] = url
+    if isinstance(title, str) and title.strip() and not re.search(r"[\x00-\x1f\x7f]", title):
+        out["title"] = title.strip()[:120]
+    return out
 
 
 def answer_text(config, text, history, context, tenant_id, runtime, explain=False, store=None):
@@ -800,6 +817,38 @@ def test(event, deps, now):
     return {"result": out}
 
 
+def site(event, deps, now):
+    """A visitor's message from the chat bubble on a client's site (Studio chat on client sites: sitechat/, docs/SITE_CHAT.md), asked by the site chat function in
+    the same invocation. Answered like a real message, from the agent's live version, on the web_widget channel, with the page the visitor is on as data. What it
+    spends counts against the business's month and a trace is written with ids, route and numbers (never the visitor's words or the answer). Nothing is posted
+    to Chatwoot and no message item or memory is written: the conversation lives in the visitor's tab and comes back as `history`. The site must still be one
+    the agent lists under websites. Returns {"result": {"reply", "route", "handover"?}} or {"error": code}; never passages, scores or costs."""
+    text, slug = event.get("text"), event.get("site")
+    if not isinstance(text, str) or not text.strip() or not isinstance(slug, str) or not SITE_SLUG.fullmatch(slug):
+        return {"error": "bad_event"}
+    pair, problem = owned_pair(event, deps)
+    if problem:
+        return problem
+    agent, tenant = pair
+    if agent.get("enabled") is not True or agent.get("archived_at") or slug not in (agent.get("websites") or []):
+        return {"error": "not_found"}
+    quiet = copy.copy(deps)
+    quiet.memory = None  # nothing of the visitor is remembered here
+    request = {"agent_id": event["agent_id"], "channel": "web_widget", "text": text.strip()[:core.MAX_QUESTION_CHARS], "page": page_of(event), "site": slug}
+    traced = {**request, "text": ""}
+    try:
+        reply_text, metrics, reason = compose(request, agent, tenant, quiet, now, memory.clean(event.get("history")))
+    except Refused as refused:
+        write_trace(traced, failed(refused.reason, {**refused.metrics, "_tenant": tenant["tenant_id"], "_text": "", "channel": "web_widget",
+                                                    "version": agent.get("live_version") or 0}), deps, now)
+        log("site_refused", agent=event["agent_id"], site=slug, reason=refused.reason)
+        return {"error": {"no_live_version": "no_live", "cap_reached": "cap_reached"}.get(refused.reason, "failed")}
+    metrics["_text"] = ""  # the trace keeps ids, route and numbers only
+    write_trace(traced, {"status": "replied", "metrics": metrics}, deps, now)
+    log("site_replied", agent=event["agent_id"], site=slug, route=metrics.get("route") or "")
+    return {"result": {"reply": reply_text, "route": metrics.get("route") or "answer", **({"handover": True} if reason else {})}}
+
+
 def interview(event, deps, now):
     """The interviewer of a teach session (started by the admin function and nobody else): `kind` "interview" asks the model for the next question about `topic`, `kind` "summary"
     for the plain list of what was learned. The model is the version's provider and model when it names them, else the platform's choice. No search, no Chatwoot, nothing stored here;
@@ -1015,6 +1064,16 @@ def consistency_check(event, deps, now):
         facts += [f"({department['label']}) {text}" for text in consistency.corrections(part)]
     if len(found) < 2 and not facts:  # nothing to compare: one text and no correction
         return {"result": {"conflicts": [], "checked": len(found), "spent_micro": 0}}
+    # the same texts and corrections were checked lately (Publish runs the check every time): the earlier answer, nothing paid
+    remembered = f"consistchk#{event['tenant_id']}#{consistency.fingerprint(config['language'], config.get('provider'), config.get('model'), found, facts)}"
+    if consistency.CACHE_DAYS:
+        try:
+            seen = deps.store.get(remembered)
+        except Exception as error:
+            seen = None
+            log("consistency_cache_unread", error=type(error).__name__)
+        if seen and isinstance(seen.get("conflicts"), list) and int(seen.get("ttl") or 0) > now:
+            return {"result": {"conflicts": seen["conflicts"], "checked": len(found), "spent_micro": 0, "cached": True}}
     key = usage_key(event["tenant_id"], now)
     if deps.store.usage(key) >= monthly_cap_micro(tenant):
         return {"error": "cap_reached"}
@@ -1027,7 +1086,13 @@ def consistency_check(event, deps, now):
     text = answer.get("text")
     if not isinstance(text, str) or "[" not in text:
         return {"error": "bad_answer"}
-    return {"result": {"conflicts": consistency.parse(text, found), "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
+    conflicts = consistency.parse(text, found)
+    if consistency.CACHE_DAYS:
+        try:
+            deps.store.put(remembered, {"conflicts": conflicts, "ttl": now + consistency.CACHE_DAYS * 86400})
+        except Exception as error:
+            log("consistency_cache_unwritten", error=type(error).__name__)
+    return {"result": {"conflicts": conflicts, "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
 
 
 def assist(event, deps, now):
@@ -1618,6 +1683,8 @@ def worker(event, context=None, now=None, deps=None):
         return sweep(event, deps, now)
     if event.get("kind") == "test":  # from the admin function: Studio's dry run, answered in the same invocation
         return test(event, deps, now)
+    if event.get("kind") == "site":  # from the site chat function (sitechat/): a visitor on a client's site, answered in the same invocation
+        return site(event, deps, now)
     if event.get("kind") == "books_search":  # from the admin function: what the shelves would find for a question (no model is asked)
         return books_search(event, deps, now)
     if event.get("kind") == "route_run":  # from the admin function: where would each message of an orchestrator's routing table go

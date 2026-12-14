@@ -7,7 +7,7 @@
 // (git-ignored). Without an AI key the class AI helper answers from an offline mock, so nothing is spent.
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -91,6 +91,29 @@ function jobsRoute(req, url, raw, send) {
   return json(202, { id: job.id, name: job.name, status: 'queued' });
 }
 
+/** The reserved /api/_feedback route, the way the platform answers it: the site's Feedback form. Locally the messages go to
+ *  .class-storage/site-feedback.jsonl (on the platform the teacher and the student read them in the portal). */
+function feedbackRoute(req, raw, send) {
+  const json = (status, body) => send(status, { 'content-type': 'application/json' }, JSON.stringify(body));
+  if (req.method === 'GET') return json(200, { enabled: true });
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  let body;
+  try { body = JSON.parse(raw || '{}'); } catch { return json(400, { error: 'bad_request', message: 'Send the feedback as JSON.' }); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, { error: 'bad_request', message: 'Send the feedback as JSON.' });
+  if (String(body.website ?? '').trim()) return json(200, { ok: true }); // the honeypot: a bot filled the hidden field
+  const summary = String(body.summary ?? body.message ?? '').split(/\s+/).filter(Boolean).join(' ');
+  if (!summary) return json(400, { error: 'bad_request', message: 'Write a short summary first.' });
+  if (summary.length > 140) return json(400, { error: 'bad_request', message: 'Keep the summary to 140 characters; put the rest in the details.' });
+  const details = String(body.details ?? '').trim();
+  if (details.length > 2000) return json(400, { error: 'bad_request', message: 'Keep the details to 2000 characters.' });
+  const type = ['bug', 'idea', 'ux', 'other'].includes(body.type) ? body.type : 'other';
+  const entry = { type, area: String(body.area ?? '').slice(0, 40), summary, details, context: body.context && typeof body.context === 'object' ? body.context : null, created_at: now() };
+  mkdirSync(join(root, '.class-storage'), { recursive: true });
+  appendFileSync(join(root, '.class-storage', 'site-feedback.jsonl'), `${JSON.stringify(entry)}\n`);
+  console.log(`  feedback [${type}] ${summary}  (saved in .class-storage/site-feedback.jsonl)`);
+  return json(201, { ok: true });
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   const send = (status, headers, body, cookies = []) => {
@@ -104,6 +127,7 @@ const server = createServer(async (req, res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   if (url.pathname === '/api/_jobs' || url.pathname.startsWith('/api/_jobs/')) return jobsRoute(req, url, chunks.length ? Buffer.concat(chunks).toString('utf8') : '', send);
+  if (url.pathname === '/api/_feedback' || url.pathname === '/api/_feedback/') return feedbackRoute(req, chunks.length ? Buffer.concat(chunks).toString('utf8') : '', send); // the site's Feedback form: answered by the platform, never by your backend
   const event = {
     rawPath: url.pathname.slice('/api'.length) || '/', rawQueryString: url.search.slice(1),
     headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), String(v)])),

@@ -52,6 +52,17 @@ try {
   assert.equal(find(results, 'site-kind')?.text, 'Kind of app: coaching.');
   say('the kind of app: a known word is shown, an unknown word only warns, and an app without one is not checked');
 
+  // kit 2.21: the old one-box feedback form is a warning (with the fix); the kit's wrapper and an app's own form are not
+  assert.ok(!find(results, 'feedback-old-form'), 'the kit\'s FeedbackButton.tsx uses the platform form');
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), readFileSync(join(here, 'fixtures', 'old-feedback-button.tsx'), 'utf8'));
+  results = check(fresh);
+  assert.equal(find(results, 'feedback-old-form')?.level, 'warn');
+  assert.match(find(results, 'feedback-old-form').fix, /from '\.\/platform'/);
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), "// my own designed form\nexport default function FeedbackButton() { return null }\n");
+  assert.ok(!find(check(fresh), 'feedback-old-form'), 'an app\'s own feedback button is left alone');
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), readFileSync(join(repo, 'starter', 'template', 'frontend', 'src', 'FeedbackButton.tsx'), 'utf8'));
+  say('the old one-box feedback form is a warning that says how to switch; the kit\'s wrapper and an app\'s own form are not');
+
   // the shell removed: a core error
   const noShell = join(work, 'no-shell');
   buildKit(noShell);

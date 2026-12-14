@@ -75,6 +75,10 @@ def purge(store, now, days=None):
                 raise ValueError("in use")
             if not remove_from_tenant(store, tenant_id, name, now):
                 raise ValueError("list")
+            for slug in item.get("websites") or []:  # its client site links, only where they still point at this agent
+                link = store.get(reg.site_key(slug)) if isinstance(slug, str) else None
+                if isinstance(link, dict) and link.get("agent_id") == name:
+                    store.forget(reg.site_key(slug))
             for other in keys_of(store, name, item.get("versions")):
                 if other != reg.agent_key(name):
                     store.forget(other)

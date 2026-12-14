@@ -13,6 +13,7 @@ import platform_settings
 
 MAX_TOKENS = platform_settings.value("chatwoot.consistencyMaxTokens")
 MAX_CONFLICTS = platform_settings.value("chatwoot.consistencyMaxConflicts")
+CACHE_DAYS = platform_settings.value("chatwoot.consistencyCacheDays")  # the same texts checked again within this time reuse the earlier answer (0: never)
 FIELD_CHARS = 4000  # a field is cut to this many characters before the model reads it (the longest field the platform accepts is instructions)
 _JSON = re.compile(r"\[.*\]", re.S)
 
@@ -94,3 +95,9 @@ def parse(text, found, limit=None):
         seen.add((field, quote))
         out.append({"field": field, "quote": quote, "fix": fix, "fact": str(item.get("fact") or "")[:300], "why": str(item.get("why") or "")[:300]})
     return out[:limit]
+
+
+def fingerprint(language, provider, model, found, facts):
+    """A short hash of everything the check's answer depends on (the language, the model, the numbered texts and the corrections): the same fingerprint gets the same answer."""
+    import hashlib
+    return hashlib.sha256(json.dumps([language, provider, model, found, facts], sort_keys=True, default=str).encode()).hexdigest()[:32]

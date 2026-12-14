@@ -4,7 +4,7 @@ For a new session or a new maintainer. Read this first, then [docs/STATUS.md](do
 
 ## 1. Where things are
 
-- **Repository:** `github.com/abhtft/class-hosting-platform` (public), local clone `D:\Github_Codes\class-hosting-platform-github`. **Branches (2026-12-14):** every pull request targets `develop` (the default branch), which is applied to the dev stack `student-hosting-dev`; `main` changes only in the Sunday release pull request from `develop` or an emergency `hotfix/<name>`, and only `main` is applied to prod. Full rules: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
+- **Repository:** `github.com/abhtft/class-hosting-platform` (public), local clone `D:\Github_Codes\class-hosting-platform-github`. **Branches (2026-12-14):** every pull request targets `develop` (the default branch), which is applied to the dev stack `student-hosting-dev`; `main` changes only in the Sunday release pull request from `develop` or an emergency `hotfix/<name>`, and only `main` is applied to prod. Full rules: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md). **Before any AWS step** (the dev install, the move to the new account before 31 Dec 2026, a weekly apply), follow the checklists in [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md); its section 1 lists the known bottlenecks.
 - **Release:** see `VERSION` and the Releases page. Each release has `class-platform-teacher-<version>.tgz`, the alias `class-platform-teacher.tgz`, `sha256sums.txt` and Sigstore signatures (how to verify: `SECURITY.md`). One number covers the platform, the student kit and the editor package.
 - **Layout:** `template.yaml` and `lambda/` (the platform), `web/` (portal pages), `starter/` and `student/` (the student kit and helpers), `setup.mjs` and `installer/` (teacher tooling), `teacher-mcp/` (teacher editor tools), `worker/` (compute worker runner), `custom-domain/`, `tests/`, `docs/`.
 - **Decisions that shape the code:** the student token lives only in the project's `.env.local` (no computer-wide file); the teacher's portal is the only authority on versions (the kit syncs itself to the teacher's version, replaced files go to `.kit-backup/`); every feature is installed once and **off per student** until the teacher switches it on, enforced on the server.
@@ -398,6 +398,32 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Not built (after the AWS move):** V2 several kits on the portal (`kits/<version>/` + `latest`), V3 the portal records each project's kit version, V4 teacher pin / class default with a `minKit` floor, V5 no auto-sync across a major.
 
+## 24. Built: a proper Feedback form on every student site (kit and portal code, no new AWS resource or permission, unreleased, 2026-12-14)
+
+**Why.** ani: the feedback on 2.20 sites is "absurd" (Spiti Valley Chronicles, Basera: bare text box and buttons inside the header, because the form's styles lived in the student's `styles.css`, which AI editors rewrite). Every site, new or synced, should have a strong structured form, and the teacher wants a per-project on/off switch, on by default. Guide: [docs/SITE_FEEDBACK.md](docs/SITE_FEEDBACK.md).
+
+**What changed.**
+- **Kit (2.21.0-dev, hash re-recorded):** `frontend/src/platform/SiteFeedback.tsx` (new platform file) + styles in `platform.css`: native `<dialog>` (top layer), phone bottom sheet, type / area / summary / details / page details, English or Hindi, honeypot. `src/FeedbackButton.tsx` is a three-line wrapper. `tools/platform.mjs` moves an unchanged old `FeedbackButton.tsx` once (backup in `.kit-backup/`); `tools/check.mjs` warns `feedback-old-form` and knows `/_feedback`; `tools/dev_server.py`/`.mjs` answer `/_feedback` locally; `vite.config.ts` defines `__KIT_VERSION__`; crash reports try `/app-feedback` then the platform; AGENTS.md "Help and feedback" rewritten.
+- **Platform:** `lambda/site_feedback.py` (new); `lambda/gateway.py` answers `/_feedback` right after the body-size check, before the backend checks; `lambda/portal.py` routes `GET /api/admin/site-feedback`, `POST /api/admin/site-feedback/{id}/done`, `POST /api/admin/tokens/{id}/site-feedback`, `GET /api/student/site-feedback`, `POST /api/student/site-feedback/{id}/done`, and `site_feedback` in the token view.
+- **Portal pages:** `web/site_feedback.js` (new): drawer switch "Feedback button", the Feedback tab's "Site feedback" section (filters, mark done, CSV), the student page card; `web/master_switch.js` includes it.
+
+**AWS: none new.** Rows go in the existing tokens table (`afb#...`, TTL 180 days; counters `afbip#`, `afbday#`). The gateway already has `GetItem/PutItem/UpdateItem` on it, the portal already scans it. The gateway only exists when the backend feature is on (it is on `student-hosting`); without it the form falls back to the site's own `/app-feedback`.
+
+**Laptop steps (Sunday apply).**
+1. `git checkout main && git pull`
+2. `node setup.mjs plan --profile default`: expect code updates to the gateway and portal functions, the portal pages and the kit; **no** new resource and **no** IAM change. Stop and ask if the plan shows anything else.
+3. `node setup.mjs apply <plan id> --profile default`
+4. Publish note "DEVELOPMENT kit 2.21.0-dev" is expected.
+
+**Post-apply checklist.** Run [docs/learning/testing/SITE_FEEDBACK_TESTING.md](docs/learning/testing/SITE_FEEDBACK_TESTING.md) (about 20 minutes). Short version:
+- [ ] A test site with no backend: Feedback opens a styled window, sends, shows Thank you.
+- [ ] Phone: a bottom sheet; Hindi words when the page is in Hindi.
+- [ ] Teacher Feedback tab shows it under Site feedback; filters, CSV and Mark done work.
+- [ ] Drawer switch off hides the button within a minute; on brings it back.
+- [ ] Gateway logs: `site_feedback saved` lines, no message text, no `AccessDenied`.
+
+**Not built:** visitor screenshots (needs an S3 grant on the gateway), alerts for new feedback.
+
 ## 25. Built: site template repo, token-free template + one copy per site (kit change, no AWS change, unreleased, 2026-12-14)
 
 **Why.** ani (2026-12-14): "the kit is a template, it should not take a token; it should make a replica repo where I put the token." `margdarshak-sites/class-student-sites` was a single 8 Dec project at kit 2.17.0 whose only Action run failed with "No token found". Plan: project files `plans/SITE_TEMPLATE_PLAN.md` (T1 to T5; TD1 to TD6 on the recommended answers: rename to `class-site-template`, private copies in `margdarshak-sites`, template on released kits only, weekly Update kit PR, drop the 8 Dec content, Playground stays parked). Guide: `docs/STUDENT_KIT.md` section 1b.
@@ -479,4 +505,30 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 3. Publish the kit as usual.
 
 **Post-apply checklist.** `docs/learning/testing/SECURITY_POLICY_TESTING.md`, parts 2 and 3.
+
+## 29. Built: Studio chat on client sites (new API and function, needs `plan` and `apply`, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): build the Studio chat feature from `STUDIO_CHAT_BUILD_GUIDE.md` (decisions D1 to D8), Chatwoot stays on, the chat code in its own folder. Spec rows S1 to S11 agreed in the Claude Doc "Studio chat on client sites: spec". Design: `docs/SITE_CHAT.md`.
+
+**What changed.**
+- New folder `sitechat/` (its own Lambda code, imports nothing from `lambda/`): the public API and the bubble.
+- Chatwoot worker kind `site`, the page as data in the prompt, `source: site` on traces; agent field `websites` and `site#<slug>` links (admin and purge).
+- Portal: `lambda/site_chat_switch.py`, route `GET/POST /api/admin/tokens/{id}/studio-chat`, the bubble's script line at publish and at once on switch, the chat's address in the page's `script-src`; drawer card `web/site_chat.js`.
+- Settings group `siteChat` (four limits). Studio: **Show on websites** card (separate pull request in `margdarshak-sites/Studio`).
+
+**AWS: new resources and permissions.**
+- New `SiteChatApi` (HTTP API, throttle 40 burst, 20 per second) and `SiteChatFunction` (Python 3.12, arm64, 256 MB, 29 s, code `sitechat/`), both only when Chatwoot is on. Output `SiteChatApiUrl`.
+- `SiteChatFunction` may: GetItem on the tokens table; GetItem on the Chatwoot table for `site#*`; UpdateItem for `chatrate#*` and `chatday#*`; InvokeFunction on the Chatwoot worker.
+- Portal function: env `SITE_CHAT_URL` and `CHATWOOT_TABLE`, and GetItem on the Chatwoot table for `site#*` only.
+- Chatwoot admin function: `site#*` added to its GetItem/PutItem and DeleteItem lists. Purge function: `site#*` added to its GetItem and DeleteItem lists.
+
+**Chatwoot must be on** in the stack you apply to (`ChatwootEnabled = true`); without it none of this is created and the drawer shows no card.
+
+**Laptop steps (only after the 31 Dec AWS move, on a Sunday).**
+1. `git checkout main && git pull` in both repos (after the release pull request has brought `develop` to `main`).
+2. `node setup.mjs plan --profile <p> > plan.txt`. Expect only: the new API, the new function and its role and policy, the portal function's two env vars and one policy statement, the admin and purge functions' policy lines, the new output, and the usual code updates. Anything else: stop and ask.
+3. `node setup.mjs apply <plan id> --profile <p>`.
+4. Deploy Studio as usual so the **Show on websites** card appears.
+
+**Post-apply checklist.** `docs/learning/testing/SITE_CHAT_TESTING.md`, parts 2 and 3.
 

@@ -27,6 +27,44 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Lead card** (`lambda/lead_widget.js`): hands over to the manager when the app has it, keeps today's floating pill otherwise, opens from `window.classLead.open()`, and has larger tap targets and focus outlines.
 - **What you must do:** `apply` for the lead card script and publish the kit; each works without the other.
 
+**A proper Feedback form on every student site (no new AWS resource or permission).** Guide: `docs/SITE_FEEDBACK.md`; checklist: `docs/learning/testing/SITE_FEEDBACK_TESTING.md`.
+
+- **Kit:** the Feedback button opens a styled form (a window on a laptop, a sheet on a phone, light and dark, English or Hindi): type, part of the site, summary, details, page details. It is a platform file (`frontend/src/platform/SiteFeedback.tsx`), so a rewritten `styles.css` can no longer break it. `npm run deploy` moves an unchanged old one-box `FeedbackButton.tsx` to the new one (backed up); `npm run check` warns `feedback-old-form` otherwise.
+- **Platform:** the gateway answers the reserved `/api/_feedback` itself (`lambda/site_feedback.py`), so it works without a backend or class storage and costs no backend run. Honeypot, 5 per visitor per 10 minutes, 200 per site per day, kept 180 days, no IP stored.
+- **Portal:** per-project **Feedback button** switch (on by default, in the master switch too); the Feedback tab's new **Site feedback** section with filters, mark done and CSV download; the student page shows their own site's messages.
+- **What you must do:** the usual `plan`, review, `apply` (gateway and portal functions, portal pages, kit). Students get the form at their next `npm run deploy`.
+- **Tests:** `tests/test_site_feedback.py`, `tests/test_site_feedback_page.mjs`, and new checks in `test_kit_update.mjs`, `test_check_baseline.mjs`, `test_master_switch_page.mjs`.
+
+**Studio books: store now, read later (opt-in embedding), and fewer paid model calls (AWS change: two IAM statements).**
+
+- An upload in Studio's Knowledge tab may say `"mode": "store"`: the file is kept (with its size, pages and the estimated cost of reading it, found by extracting the text with no model call) but not read into the shelf, so nothing is paid and no agent finds it. `GET /admin/books/<shelf>/<doc>/estimate` gives that estimate and what is left of the month; `POST /admin/books/<shelf>/<doc>/embed` reads a stored book into its shelf when the owner asks. A new version of a searchable book uploaded in store mode waits beside it (the old one keeps answering) until it is read. An upload without `mode` is read at once, as before.
+- The books function now uses the embedding cache (`emb#...` items in the adapter's table, kept for `knowledge.cacheDays`): a new version of a book pays only for the passages that changed. Replacing a book builds the shelf's search index once instead of twice.
+- The consistency check that Studio runs on every Publish remembers its answer for the same texts and corrections (`consistchk#...` items, new setting `chatwoot.consistencyCacheDays`, default 30, 0 turns it off), so publishing again without changing a text costs nothing.
+- **What you must do:** apply the update (plan, then apply): the books function may read and write `emb#*` items and the worker `consistchk#*` items of the adapter's table. Nothing else changes; books already on the shelves are untouched.
+
+**Fixes: the kit's test runner works on Windows when Node is in a folder with a space (kit change, no AWS change).**
+
+- `npm test` ran the Node backend tests and the Vitest tests through a shell on Windows. A full path such as `C:\Program Files\nodejs\node.exe` was cut at the space and the test step failed. Full paths now run directly; a bare command name (such as `python`) still uses the shell.
+- The repository's own tests (`tests/`) no longer depend on the line endings of a Windows checkout, and the MCP status check test waits for the dev portal's kit version before it asks.
+- **What you must do:** nothing. Students get the fix with their next kit update (`npm run kit update`).
+
+**The move tool (`transfer`) now carries what a real class needs (installer and two template parameters; prod keeps every name).** Audit: `docs/notes/MIGRATION-AUDIT.md` (gaps G2, G3, G5, G6, G9, G10).
+
+- **Carried now:** the Chatwoot part (businesses, agents and versions, the link from a site to its agent, saved media and feedback, each bot's secret), your AI keys secret, and every student backend's own settings. Secret values pass through a private temporary file that is deleted at once.
+- **Left behind on purpose:** sign-in state (pools belong to one account), the 7-day message records and Studio chat's short-lived counters, and platform settings that name one account.
+- **Student backends** get their saved settings back by themselves on their first publish in the new account; addresses of the old platform are changed to the new ones. The platform's own settings always win.
+- **`class-transfer-dns.csv`** has a row per Chatwoot bot with its old and new address. **`verify`** checks the Chatwoot part when it is on. The command ends with a short list of what people still do.
+- **Dev stack:** a second platform in the same account gets its own Chatwoot secret prefix and its own path for saved backend settings (new parameters `ChatwootSecretPrefix` and `BackendEnvParameterPrefix`, whose defaults are today's names).
+- **What you must do:** the next usual `plan` and `apply` (the deploy function may read and delete the saved backend settings under its path). `transfer` is still to be rehearsed with a throwaway class.
+
+**Studio chat on client sites: a chat bubble on a client's site answered by the business's Studio agent (new API and function, needs `apply`, only with the Chatwoot part).** Design: `docs/SITE_CHAT.md`.
+
+- **The bubble** sits bottom left and answers from the agent's live version and books. When it cannot answer, or the visitor asks for a person, it offers the site's lead form (when the lead card is on) or a contact line.
+- **Two keys turn it on:** the business lists the site under **Show on websites** in Studio, and the teacher switches **Studio chat** on in the project's drawer. The switch is refused for a site whose `site.json` says it is for people under 18.
+- **Nothing a visitor writes is kept:** the conversation lives in the visitor's tab; logs and traces carry ids and numbers only. Limits: 20 messages per visitor per hour, 300 per site per day, 1000 characters (settings group `siteChat`).
+- **What you must do:** after the AWS move, `plan` and `apply` on a stack with Chatwoot on (new `SiteChatApi` and `SiteChatFunction`, narrow new permissions listed in HANDOFF 29), then deploy Studio. Checklist: `docs/learning/testing/SITE_CHAT_TESTING.md`.
+>>>>>>> develop
+
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
 - **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.
@@ -48,6 +86,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **New helpers:** `class_account.register(user, collection, id)` and `configure(scan_collections=...)` (Node `register`, `scanCollections`); `class_storage.forget_visitor_leads(email)` (Node `forgetVisitorLeads`).
 - **Platform:** the storage API answers `POST /v1/visitor/forget-leads` (this site only, 20 a day). The teacher's Leads tab shows **Deleted on request** lines (site, date, count, never who), kept 180 days.
 - **What you must do:** `apply` (the storage function gets `LEADS_TABLE` and read, delete and write on the leads table; only on a platform with lead analytics installed). Until then the delete works and leaves the leads. Then publish the kit. Checklist: `docs/learning/testing/END_USER_PHASE1_TESTING.md`.
+
+**Teacher Inbox: everything waiting for you in one list (portal pages and one portal route, no infrastructure change).** Spec: the Claude Doc "Class platform: Inbox spec" (S1 to S8).
+
+- **New: the Inbox tab, first on the teacher page.** It merges the requests for more time, setting changes, extras, new projects or joins, and open portal feedback, oldest first, with chips to show one kind. Each row is the same row and buttons as in its own tab. The red number counts requests, a grey number counts open feedback, and the page opens on the Inbox at the first load when something is waiting. The Requests, Feedback and Google tabs stay as they were.
+- **New: reply to a student's feedback.** A student's own feedback has **Reply…** (`POST /api/admin/feedback/{id}/reply`, up to 500 characters). The reply shows in the student's feedback list (Feedback, then Inbox) and marks the item done. Portal or visitor feedback keeps Mark done only.
 
 **Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
 

@@ -211,8 +211,9 @@ class Store:
         return [name for name in self.bucket.list_dirs(base_prefix) if NAME_RE.match(name) and self.bucket.size(f"{base_prefix}{name}/meta.json")]
 
     # -- documents
-    def put_document(self, base, doc, passages, vector_bytes):
-        """doc: {"id", "title", "type", "pages", "tokens", ...}. passages: records from kc.chunk_pages. vector_bytes: kc.pack_vectors of their embeddings."""
+    def put_document(self, base, doc, passages, vector_bytes, remove=()):
+        """doc: {"id", "title", "type", "pages", "tokens", ...}. passages: records from kc.chunk_pages. vector_bytes: kc.pack_vectors of their embeddings.
+        remove: ids of documents this one replaces, taken out in the same change, so the search index is built once (the live index keeps answering until then)."""
         meta = self.meta(base)
         if not meta:
             raise StoreError(404, "no_collection", "That collection does not exist.")
@@ -226,6 +227,9 @@ class Store:
         self.bucket.put(f"{folder}/vectors.f16", vector_bytes)
         record = {**{k: v for k, v in doc.items() if k != "passages"}, "passages": len(passages), "status": "ready", "added": int(self.now())}
         self.bucket.put(f"{folder}/doc.json", json.dumps(record, separators=(",", ":")).encode())  # last: the document exists from here on
+        for old in remove:
+            if NAME_RE.match(str(old)) and old != doc["id"]:
+                self.bucket.delete_prefix(f"{base}/docs/{old}/")
         return self.rebuild(base)
 
     def delete_document(self, base, doc_id):

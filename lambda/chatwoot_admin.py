@@ -93,6 +93,8 @@ BOOKS_MIGRATE = re.compile(r"/admin/books/shelves/([a-z0-9][a-z0-9_-]{0,39})/mig
 BOOKS_DOC = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})")
 BOOKS_PASSAGES = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/passages")
 BOOKS_ORIGINAL = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/original")
+BOOKS_EMBED = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/embed")
+BOOKS_ESTIMATE = re.compile(r"/admin/books/([a-z0-9][a-z0-9_-]{0,39})/([a-z0-9][a-z0-9_-]{0,39})/estimate")
 ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
@@ -167,6 +169,8 @@ def view(agent):
     shown = {"name": agent["agent_id"], **{k: agent.get(k) for k in ("account_id", "inbox_ids", "enabled", "type", "purpose", "live_version", "versions", "rev", "created_at", "updated_at")}}
     if agent.get("display_name"):  # the name people see; `name` stays the technical one (webhook address, keys)
         shown["display_name"] = agent["display_name"]
+    if agent.get("websites"):  # client sites whose chat bubble it answers (Studio chat on client sites); none listed: no field
+        shown["websites"] = list(agent["websites"])
     if agent.get("archived_at"):  # archived: switched off, kept for the archive days, can be restored
         shown["archived_at"] = agent["archived_at"]
     if agent.get("overrides"):  # the reasons the owner gave for making a version live although the safety suite failed it
@@ -211,6 +215,9 @@ def put_agent(store, tenant, name, body, now):
         raise reg.Invalid("A new agent cannot be archived.")
     if existing is not None and existing.get("archived_at") and settings.get("enabled") is True and archived is not False:
         return problem(409, "archived", "This agent is archived. Restore it first.")
+    taken = sites_taken(store, tenant, settings.get("websites") or [])
+    if taken:
+        return problem(409, "site_taken", "Another business's agent already answers the chat on " + ", ".join(taken) + ".", sites=taken)
     if existing is None:
         if len(tenant.get("agents") or []) >= reg.MAX_AGENTS:
             return problem(409, "agent_limit", f"A business may have at most {reg.MAX_AGENTS} agents.")
@@ -221,6 +228,7 @@ def put_agent(store, tenant, name, body, now):
             store.forget(reg.agent_key(name))  # take it back: an agent that is not in its tenant's list would be invisible
             return problem(409, "agent_limit", "The agent could not be added to the business. Try again, or remove an agent first.")
         log("agent_created", tenant=tenant["tenant_id"], agent=name)
+        link_sites(store, tenant, item, [], now)
         return 201, view(item)
     if "expected_rev" in body and body["expected_rev"] != existing["rev"]:
         return problem(409, "changed", "The agent was changed since you read it.", rev=existing["rev"])
@@ -240,8 +248,52 @@ def put_agent(store, tenant, name, body, now):
         return problem(409, "changed", "The agent was changed by another call at the same moment. Read it and try again.")
     if archived is not None:
         log("agent_archived" if archived else "agent_restored", tenant=tenant["tenant_id"], agent=name)
+    if "websites" in settings or "display_name" in settings:
+        link_sites(store, tenant, updated, existing.get("websites") or [], now)
     log("agent_updated", tenant=tenant["tenant_id"], agent=name)
     return 200, view(updated)
+
+
+def sites_taken(store, tenant, sites):
+    """The sites in the list whose chat another business's agent already answers (first come: the teacher still sees which bot and switches the site on)."""
+    out = []
+    for slug in sites:
+        link = store.get(reg.site_key(slug))
+        if isinstance(link, dict) and link.get("tenant_id") != tenant["tenant_id"]:
+            out.append(slug)
+    return out
+
+
+def link_sites(store, tenant, agent, before, now):
+    """Make the site# links match the agent's websites: write or refresh each (the name people see travels with it), drop the ones it no longer lists, and
+    take a site moved here from another agent of the same business off that agent's list. Best effort after the agent is saved; logged, never raised."""
+    name, sites = agent["agent_id"], list(agent.get("websites") or [])
+    try:
+        for slug in before:
+            if slug not in sites:
+                link = store.get(reg.site_key(slug))
+                if isinstance(link, dict) and link.get("agent_id") == name:
+                    store.forget(reg.site_key(slug))
+        for slug in sites:
+            link = store.get(reg.site_key(slug))
+            if isinstance(link, dict) and link.get("tenant_id") != tenant["tenant_id"]:
+                continue  # taken between the check and here: left as it is
+            if isinstance(link, dict) and link.get("agent_id") not in (None, name):
+                drop_site(store, tenant, link["agent_id"], slug, now)
+            store.put(reg.site_key(slug), {"pk": reg.site_key(slug), "tenant_id": tenant["tenant_id"], "agent_id": name, "display_name": agent.get("display_name") or "", "updated_at": now})
+    except Exception as error:
+        log("site_links_failed", tenant=tenant["tenant_id"], agent=name, error=type(error).__name__)
+
+
+def drop_site(store, tenant, name, slug, now):
+    for _ in range(3):
+        other = owned(store, tenant, name)
+        if other is None or slug not in (other.get("websites") or []):
+            return
+        moved = {**other, "websites": [x for x in other["websites"] if x != slug], "rev": other["rev"] + 1, "updated_at": now}
+        if store.replace_if(reg.agent_key(name), moved, "rev", other["rev"]):
+            log("site_moved", tenant=tenant["tenant_id"], agent=name, site=slug)
+            return
 
 
 def vault_failed(error, tenant, name, what):
@@ -1073,7 +1125,7 @@ def books_call(tenant, payload, wait=True):
         return problem(502, "books_unavailable", "The books could not be reached. Try again in a moment."), None
     if isinstance(answer, dict) and answer.get("error"):
         status = {"not_found": 404, "bad_event": 400, "no_collection": 404, "bad_settings": 400, "same_settings": 400,
-                  "busy": 409, "no_migration": 409, "no_original": 404, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
+                  "busy": 409, "no_migration": 409, "no_original": 404, "not_read": 409, "incomplete": 409, "too_late": 409}.get(answer["error"], 502)
         return problem(status, str(answer["error"]), str(answer.get("message") or "The books could not do that.")), None
     return None, answer
 
@@ -1115,11 +1167,43 @@ def books_start(store, tenant, book_id, files, now):
     return 202, {"book_id": book_id, "status": "queued"}
 
 
+def books_estimate(store, tenant, shelf, doc_id, now):
+    """What making a stored book searchable would cost, from the numbers counted when it was stored (no call to the books function, nothing paid), and what is left of the
+    business's month: {"tokens", "pages", "estimate_micro", "month_left_micro", "problem"?, "replaces"?}."""
+    import chatwoot_api as api
+    item = store.get(books.index_key(tenant["tenant_id"])) or {}
+    found = books.stored_book({"shelves": item.get("shelves") or {}}, shelf, doc_id)
+    if found is None:
+        return problem(404, "not_found", "That book is not stored on this shelf (it may already be searchable).")
+    left = max(0, api.monthly_cap_micro(tenant) - store.usage(api.usage_key(tenant["tenant_id"], now)))
+    return 200, {**{k: found[k] for k in ("tokens", "pages", "estimate_micro", "problem", "replaces") if k in found}, "month_left_micro": left}
+
+
+def books_embed(store, tenant, shelf, doc_id, now):
+    """Read a stored book into its shelf, in the background (the owner clicked "Make searchable"). Refused before anything starts when the month's spend limit is used up."""
+    import chatwoot_api as api
+    if store.usage(api.usage_key(tenant["tenant_id"], now)) >= api.monthly_cap_micro(tenant):
+        return problem(402, "cap_reached", "This business has used its spend limit for the month. The book stays stored.")
+    try:
+        book_id = books.request_embed(store, tenant, shelf, doc_id, now)
+    except books.NotStored as error:
+        return problem(404, "not_found", str(error))
+    except books.Busy as error:
+        return problem(409, "busy", str(error))
+    except books.Invalid as error:
+        raise reg.Invalid(str(error)) from None
+    failed, _ = books_call(tenant, {"kind": "ingest", "book_id": book_id}, wait=False)
+    if failed:
+        books.mark(store, tenant["tenant_id"], book_id, "failed", now, error="The book could not be started. Try again.")
+        return failed
+    return 202, {"book_id": book_id, "status": "queued"}
+
+
 def books_forget(store, tenant, book_id, now):
     """Remove a book that is pending (failed, or never finished uploading): only its record, nothing is on a shelf."""
     item = store.get(books.index_key(tenant["tenant_id"])) or {}
     pending = (item.get("pending") or {}).get(book_id)
-    if not pending or pending.get("status") in ("queued", "reading"):
+    if not pending or pending.get("status") in ("queued", "reading", "storing"):
         return problem(409, "busy", "That book is being read. Wait until it is done or failed.")
     books.mark(store, tenant["tenant_id"], book_id, None, now)
     return 200, {"removed": True}
@@ -1211,6 +1295,12 @@ def books_route(store, tenant, method, path, event, now, invoke, files):
             return problem(405, "method_not_allowed", "Use GET.")
         failed, answer = books_call(tenant, {"kind": "original", "shelf": found.group(1), "doc_id": found.group(2)})
         return failed or (200, answer)
+    found = BOOKS_EMBED.fullmatch(path)
+    if found:
+        return books_embed(store, tenant, found.group(1), found.group(2), now) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = BOOKS_ESTIMATE.fullmatch(path)
+    if found:
+        return books_estimate(store, tenant, found.group(1), found.group(2), now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     found = BOOKS_DOC.fullmatch(path)
     if found:
         shelf, doc = found.groups()
