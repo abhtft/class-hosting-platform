@@ -199,5 +199,7 @@ export function createGoogleTab({ call, render }) {
     ].filter(Boolean);
   }
 
-  return { load, view, openRequests, count };
+  // the Inbox (web/inbox.js) lists the waiting requests with the same row and buttons as this tab
+  const waiting = () => (inbox.requests || []).filter((x) => x.state === 'pending');
+  return { load, view, openRequests, count, waiting, row: requestRow };
 }

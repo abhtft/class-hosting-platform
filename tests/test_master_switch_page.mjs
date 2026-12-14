@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (f) => readFileSync(join(root, f), 'utf8');
+// A Windows checkout with core.autocrlf writes CRLF; the repo stores LF. Compare with LF so the text checks behave the same everywhere.
+const read = (f) => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n');
 const { projectSwitches, masterState, planFor, runPlan, summaryText } = await import('../web/master_switch.js');
 
 const project = (over = {}) => ({

@@ -11,6 +11,7 @@ can only write logs, and are never deleted automatically.
 """
 import hashlib
 import io
+import json
 import os
 import posixpath
 import re
@@ -254,6 +255,11 @@ def publish(item, now):
     import auth
     import capabilities  # resources the teacher granted this app (resource_requests.py): their names, and the app's own role
     ai_vars = {**ai.env_for(item), **storage.env_for(item), **knowledge.env_for(item), **auth.env_for(item), **capabilities.env_for(item)}
+    saved, saved_param = ({}, None) if b.get("function_name") else _moved_env(slug)
+    variables = {**saved, **ai_vars}  # what the platform sets wins over what was saved
+    if saved and (len(variables) > MAX_ENV_VARS or sum(len(k) + len(v) for k, v in variables.items()) > MAX_ENV_BYTES):
+        portal.log("backend_moved_env_too_large", slug=slug)
+        variables, saved_param = ai_vars, None  # the parameter stays for the teacher to look at; the backend still publishes with what the platform sets
     try:
         if b.get("function_name"):
             if b.get("runtime") and b["runtime"] != runtime:
@@ -264,15 +270,52 @@ def publish(item, now):
                 FunctionName=name, Runtime=runtime, Role=capabilities.role_for(item), Handler=handler,
                 Code={"S3Bucket": bucket, "S3Key": key}, MemorySize=MEMORY_MB, Timeout=ai.timeout_for(item),
                 Description=f"Student backend for {slug}", Tags={"managed-by": "student-deploy", "slug": slug},
-                **({"Environment": {"Variables": ai_vars}} if ai_vars else {}))
+                **({"Environment": {"Variables": variables}} if variables else {}))
             _prepare_function(name, b.get("enabled", False))
+            _forget_moved_env(saved_param)
     except ClientError as e:
         raise PortalError(502, f"Could not deploy your backend: {e.response['Error'].get('Message', 'AWS error')}")
-    extra = {"env_names": sorted(ai_vars)} if ai_vars and not b.get("function_name") else {}
+    extra = {"env_names": sorted(variables)} if variables and not b.get("function_name") else {}
     item = _save(item, state="creating", runtime=runtime, handler=handler, function_name=name,
                  pending_sha=hashlib.sha256(body).hexdigest(), error="", **extra)
     import jobs
     return jobs.sync_function(item, code_changed=True)  # the same code also goes to the job function when jobs are on
+
+
+def _moved_env(slug):
+    """The student's own backend settings a move between accounts left for this site (installer/transfer.mjs: one SecureString, <BACKEND_ENV_PARAM>/<site>,
+    a JSON object of name -> value, without what the platform sets). Returns (variables, parameter name), or ({}, None) when there is none. A value that
+    could not be read is not fatal: the backend publishes without it. Values are never logged."""
+    prefix = (os.environ.get("BACKEND_ENV_PARAM") or "").rstrip("/")
+    if not prefix:
+        return {}, None
+    param = f"{prefix}/{slug}"
+    try:
+        raw = client("ssm").get_parameter(Name=param, WithDecryption=True)["Parameter"]["Value"]
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ParameterNotFound":
+            portal.log("backend_moved_env_unreadable", slug=slug, error=e.response["Error"]["Code"])
+        return {}, None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        portal.log("backend_moved_env_unreadable", slug=slug, error="not_an_object")
+        return {}, param
+    kept = {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str) and ENV_NAME_RE.match(k) and not k.startswith(ENV_RESERVED)
+            and k not in ENV_RESERVED_NAMES and len(v) <= 1024}
+    return kept, param
+
+
+def _forget_moved_env(param):
+    """The saved settings are on the function now: the copy goes (a failure only leaves a parameter nobody reads again)."""
+    if not param:
+        return
+    try:
+        client("ssm").delete_parameter(Name=param)
+    except ClientError as e:
+        portal.log("backend_moved_env_not_deleted", error=e.response["Error"]["Code"])
 
 
 def _prepare_function(name, enabled):

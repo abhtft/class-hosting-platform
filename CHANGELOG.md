@@ -11,6 +11,21 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - The consistency check that Studio runs on every Publish remembers its answer for the same texts and corrections (`consistchk#...` items, new setting `chatwoot.consistencyCacheDays`, default 30, 0 turns it off), so publishing again without changing a text costs nothing.
 - **What you must do:** apply the update (plan, then apply): the books function may read and write `emb#*` items and the worker `consistchk#*` items of the adapter's table. Nothing else changes; books already on the shelves are untouched.
 
+**Fixes: the kit's test runner works on Windows when Node is in a folder with a space (kit change, no AWS change).**
+
+- `npm test` ran the Node backend tests and the Vitest tests through a shell on Windows. A full path such as `C:\Program Files\nodejs\node.exe` was cut at the space and the test step failed. Full paths now run directly; a bare command name (such as `python`) still uses the shell.
+- The repository's own tests (`tests/`) no longer depend on the line endings of a Windows checkout, and the MCP status check test waits for the dev portal's kit version before it asks.
+- **What you must do:** nothing. Students get the fix with their next kit update (`npm run kit update`).
+
+**The move tool (`transfer`) now carries what a real class needs (installer and two template parameters; prod keeps every name).** Audit: `docs/notes/MIGRATION-AUDIT.md` (gaps G2, G3, G5, G6, G9, G10).
+
+- **Carried now:** the Chatwoot part (businesses, agents and versions, the link from a site to its agent, saved media and feedback, each bot's secret), your AI keys secret, and every student backend's own settings. Secret values pass through a private temporary file that is deleted at once.
+- **Left behind on purpose:** sign-in state (pools belong to one account), the 7-day message records and Studio chat's short-lived counters, and platform settings that name one account.
+- **Student backends** get their saved settings back by themselves on their first publish in the new account; addresses of the old platform are changed to the new ones. The platform's own settings always win.
+- **`class-transfer-dns.csv`** has a row per Chatwoot bot with its old and new address. **`verify`** checks the Chatwoot part when it is on. The command ends with a short list of what people still do.
+- **Dev stack:** a second platform in the same account gets its own Chatwoot secret prefix and its own path for saved backend settings (new parameters `ChatwootSecretPrefix` and `BackendEnvParameterPrefix`, whose defaults are today's names).
+- **What you must do:** the next usual `plan` and `apply` (the deploy function may read and delete the saved backend settings under its path). `transfer` is still to be rehearsed with a throwaway class.
+
 **Studio chat on client sites: a chat bubble on a client's site answered by the business's Studio agent (new API and function, needs `apply`, only with the Chatwoot part).** Design: `docs/SITE_CHAT.md`.
 
 - **The bubble** sits bottom left and answers from the agent's live version and books. When it cannot answer, or the visitor asks for a person, it offers the site's lead form (when the lead card is on) or a contact line.
@@ -39,6 +54,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **New helpers:** `class_account.register(user, collection, id)` and `configure(scan_collections=...)` (Node `register`, `scanCollections`); `class_storage.forget_visitor_leads(email)` (Node `forgetVisitorLeads`).
 - **Platform:** the storage API answers `POST /v1/visitor/forget-leads` (this site only, 20 a day). The teacher's Leads tab shows **Deleted on request** lines (site, date, count, never who), kept 180 days.
 - **What you must do:** `apply` (the storage function gets `LEADS_TABLE` and read, delete and write on the leads table; only on a platform with lead analytics installed). Until then the delete works and leaves the leads. Then publish the kit. Checklist: `docs/learning/testing/END_USER_PHASE1_TESTING.md`.
+
+**Teacher Inbox: everything waiting for you in one list (portal pages and one portal route, no infrastructure change).** Spec: the Claude Doc "Class platform: Inbox spec" (S1 to S8).
+
+- **New: the Inbox tab, first on the teacher page.** It merges the requests for more time, setting changes, extras, new projects or joins, and open portal feedback, oldest first, with chips to show one kind. Each row is the same row and buttons as in its own tab. The red number counts requests, a grey number counts open feedback, and the page opens on the Inbox at the first load when something is waiting. The Requests, Feedback and Google tabs stay as they were.
+- **New: reply to a student's feedback.** A student's own feedback has **Reply…** (`POST /api/admin/feedback/{id}/reply`, up to 500 characters). The reply shows in the student's feedback list (Feedback, then Inbox) and marks the item done. Portal or visitor feedback keeps Mark done only.
 
 **Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
 
