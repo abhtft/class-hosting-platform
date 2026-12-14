@@ -98,12 +98,34 @@ try {
 
   assert.equal((await call('POST', '/account/delete', {}, fresh))[0], 400);
   assert.equal((await call('POST', '/account/delete', { confirm: 'yes' }, fresh))[0], 400);
+  const me = { id: 'local-visitor', email: 'local-visitor.mail.test', name: 'Ana Visitor' };
+  await acc.register(me, 'feedback', 'f-registered');
+  await storage.put('feedback', 'f-registered', { message: 'registered', visitor: 'local-visitor' });
+  await storage.put('feedback', 'f-old', { message: 'older, never registered', visitor: 'local-visitor' });
+  await storage.put('feedback', 'f-other', { message: 'someone else', visitor: 'someone-else' });
+  await storage.put('feedback', 'f-anon', { message: 'no visitor' });
+  await storage.put('forms-contact', 'e-old', { fields: { text: 'hi' }, visitor: 'local-visitor' });
+  await storage.put('forms-quiz', 'q-old', { fields: { text: 'not scanned' }, visitor: 'local-visitor' });
   [status, data, cookies] = await call('POST', '/account/delete', { confirm: true }, fresh);
-  assert.ok(status === 200 && data.removed === 1 && cookies[0].includes('Max-Age=0'));
+  assert.ok(status === 200 && data.removed === 4 && cookies[0].includes('Max-Age=0'), JSON.stringify(data));
+  assert.equal(data.leads, null, 'a session e-mail the platform cannot use: the leads step is skipped softly, the account is still deleted');
   for (const c of [acc.PROFILE, acc.SETTINGS, acc.OWNED, acc.NOTICES]) assert.equal(await storage.get(c, 'local-visitor'), null, c);
   assert.equal(await storage.get('notes', 'n1'), null);
   assert.deepEqual(await storage.get('notes', 'n9'), { text: 'not mine' });
-  say('delete my account needs confirm: true and removes only this visitor\'s data');
+  for (const id of ['f-registered', 'f-old']) assert.equal(await storage.get('feedback', id), null, id);
+  assert.equal(await storage.get('forms-contact', 'e-old'), null);
+  assert.ok((await storage.get('feedback', 'f-other')) && (await storage.get('feedback', 'f-anon')), 'other visitors\' and anonymous feedback stay');
+  assert.ok(await storage.get('forms-quiz', 'q-old'), 'a collection that is not scanned is left alone');
+  say('delete my account needs confirm: true and removes only this visitor\'s data, registered and older feedback and contact entries included');
+
+  acc.configure({ scanCollections: ['forms-quiz'] });
+  const body = Buffer.from(JSON.stringify({ id: 'local-visitor', email: `ana${'@'}example.test`, name: 'Ana', iat: ca.hooks.now(), exp: ca.hooks.now() + 86400 })).toString('base64url');
+  const withMail = `class_session=${body}.${createHmac('sha256', KEY).update(body).digest('base64url')}`;
+  [status, data] = await call('POST', '/account/delete', { confirm: true }, withMail);
+  assert.ok(status === 200 && data.removed === 1 && data.leads === 0, JSON.stringify(data));
+  assert.equal(await storage.get('forms-quiz', 'q-old'), null);
+  acc.configure();
+  say('scanCollections chooses where to look; on your computer there are no leads to delete (leads: 0)');
 
   acc.configure({ under18: true });
   [, data] = await call('PUT', '/account/profile', { name: 'Kid', bio: 'secret', public: true }, session('kid', 'Kid'));

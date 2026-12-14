@@ -67,6 +67,15 @@ def _clean(value):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", value).strip() if isinstance(value, str) else ""
 
 
+def _register(user, collection, entry_id):
+    """A signed-in visitor's entry is theirs: "delete my account" finds it. Never fails the form (the delete also scans for older entries)."""
+    try:
+        import class_account
+        class_account.register(user, collection, entry_id)
+    except Exception:  # noqa: BLE001 (an app without class_account, or a full list: the entry is still saved)
+        pass
+
+
 def handle(event):
     """Serve the form routes. Returns an answer for /forms/..., or None for every other path."""
     path = event.get("rawPath") or ""
@@ -108,7 +117,10 @@ def handle(event):
             record = {"fields": clean, "created_at": int(time.time())}
             if user:
                 record["visitor"] = user["id"]
-            storage.put(collection, f"{int(time.time() * 1000):013d}-{secrets.token_hex(4)}", record)
+            entry_id = f"{int(time.time() * 1000):013d}-{secrets.token_hex(4)}"
+            storage.put(collection, entry_id, record)
+            if user:
+                _register(user, collection, entry_id)
             return _answer(201, {"ok": True})
         if method == "GET" and len(parts) == 2 and parts[1] == "entries":
             if not user:

@@ -4,6 +4,14 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Delete my data, phase 1 of the end user plan (EU3): kit change and one platform change that needs `apply`.** Plan: `plans/END_USER_PLAN.md` (EU3), defaults ED1 to ED9.
+
+- **New public page `/account/delete-info`** in every app with the account area: how to delete your account, what goes, and who to write to when you cannot sign in. It works signed out, so its address can be given to an app store. My data and the Privacy page link to it.
+- **"Delete my account" removes more.** Besides the visitor's saved records and account data it now removes the feedback and contact-form entries they sent while signed in (registered from now on, and older ones found by a scan of up to 1000 records per collection) and this site's lead-card entries with their e-mail. The answer gains `leads` (a number, or `null` when the platform could not do it).
+- **New helpers:** `class_account.register(user, collection, id)` and `configure(scan_collections=...)` (Node `register`, `scanCollections`); `class_storage.forget_visitor_leads(email)` (Node `forgetVisitorLeads`).
+- **Platform:** the storage API answers `POST /v1/visitor/forget-leads` (this site only, 20 a day). The teacher's Leads tab shows **Deleted on request** lines (site, date, count, never who), kept 180 days.
+- **What you must do:** `apply` (the storage function gets `LEADS_TABLE` and read, delete and write on the leads table; only on a platform with lead analytics installed). Until then the delete works and leaves the leads. Then publish the kit. Checklist: `docs/learning/testing/END_USER_PHASE1_TESTING.md`.
+
 **Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
 
 - **A deploy no longer changes the kit.** `npm run deploy` and the GitHub deploy use the kit the project has; they print its version. The automatic sync before a deploy or the editor's `status` is gone.

@@ -775,8 +775,8 @@
         {
           "from": "files/baseline/LegalPages.tsx",
           "to": "frontend/src/LegalPages.tsx",
-          "sha256": "3cba239e2a0817ed0c5314faf17721d1ee61ec2e5ec72f2b320f2b3f5d36ad9b",
-          "bytes": 5269
+          "sha256": "3dd1c6f74c437955fc39951769027b1cf3d6ddc7f8497a00a34dfe3fa927d9de",
+          "bytes": 5468
         }
       ],
       "edits": [

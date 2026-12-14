@@ -560,6 +560,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `leads.GONE_KEEP_DAYS` | Days a "deleted on request" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details. |
+| `storage_api.FORGET_PER_DAY` | Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the teacher's Leads tab, not a limit a teacher tunes. |
 | `exports.CHECK_TIMEOUT` | Seconds one live site check waits (5): ten checks at once must finish inside the 29 second limit of the portal function. |
 | `exports.SLOW_MS` | Milliseconds after which the sites status export calls a site slow (3000): a label, not a limit. |
 | `exports.HISTORY_KEEP` | How many past exports the Exports tab remembers (100): a short history, no personal data. |

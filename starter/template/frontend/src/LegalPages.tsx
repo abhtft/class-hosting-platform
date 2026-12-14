@@ -52,7 +52,11 @@ function Privacy({ site }: { site: SiteConfig }) {
         <li>If you press Feedback or Report this problem, the message you write is kept so the owner can read it. Do not put private details in it.</li>
       </ul>
       <h2>Asking us to remove your information</h2>
-      <p>Write to {contact(site)} and say what you want removed. We will remove it and tell you when it is done.</p>
+      <p>
+        If you have an account, you can delete it and what the app kept about you yourself: see{' '}
+        <Link to="/account/delete-info">how to delete your data</Link>. Otherwise write to {contact(site)} and say what you want removed. We will
+        remove it and tell you when it is done.
+      </p>
       {site.audience?.under18 && (
         <>
           <h2>If you are under 18</h2>

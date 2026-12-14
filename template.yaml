@@ -1202,8 +1202,36 @@ Resources:
       Environment:
         Variables:
           DATA_TABLE: !Ref StudentDataTable
+          LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # "delete my account" in a student app removes that visitor's leads on that site
       Policies:
         - Statement:
+            # EU3: a visitor's "delete my account" removes their leads on that one site (the code takes the site from the app's key)
+            # and leaves a "deleted on request" row. Find the leads (the leads code lists by key prefix), delete only leads and their
+            # repeat markers, write only the gone# rows. Only when lead analytics is installed.
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:Scan
+                Resource: !GetAtt LeadsTable.Arn
+              - !Ref AWS::NoValue
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:DeleteItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['lead#*', 'dup#*']
+              - !Ref AWS::NoValue
+            - !If
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['gone#*']
+              - !Ref AWS::NoValue
             - Effect: Allow # the key lookup and the counters live in the tokens table
               Action: [dynamodb:GetItem, dynamodb:UpdateItem]
               Resource: !GetAtt TokensTable.Arn
