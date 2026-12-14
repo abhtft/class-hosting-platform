@@ -140,6 +140,14 @@ export async function del(collection, id) {
 }
 export { del as remove };
 
+/** A visitor deleted their account: ask the platform to remove this site's lead-card entries with their e-mail (classAccount calls it).
+ *  Only this site's leads, never another's. On your computer there is no lead card, so nothing is removed. Resolves to { deleted }. */
+export async function forgetVisitorLeads(email) {
+  if (typeof email !== 'string' || !email.includes('@')) throw new StorageError('bad_request', 'Invalid e-mail.');
+  if (remote()) return request('POST', '/v1/visitor/forget-leads', { body: { email } });
+  return { deleted: 0, local: true };
+}
+
 // ---------- files ----------
 export const files = {
   /** A one-time upload form target. The browser (or your function) POSTs a multipart form to url with every field in `fields`, file last. */

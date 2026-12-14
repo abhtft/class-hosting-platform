@@ -12,6 +12,7 @@ logged (log lines carry the site, the lead id and an outcome code only), and the
 Leads table items (string key `pk`):
   lead#<slug>#<created, 10 digits>#<8 hex>   one lead
   dup#<slug>#<contact hash>                  folds a second form from the same person on the same site within a day into the first lead
+  gone#<slug>#<time, 10 digits>#<8 hex>      a "deleted on request" row: site, date, count, no contact details (kept GONE_KEEP_DAYS)
   consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
   rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
 Tokens table: the project's `leads` field (switch and card texts) and `leadcfg#class` (the institute's name and the privacy link).
@@ -37,6 +38,7 @@ LIST_MAX = platform_settings.value("leads.listMax")
 CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
 DAY = 86400
 HOUR = 3600
+GONE_KEEP_DAYS = 180  # how long the Leads tab shows a "deleted on request" row
 FIELD_MAX = {"name": 80, "email": 120, "note": 300, "page": 200, "ref": 100, "utm": 100, "click": 200, "vid": 32, "lang": 10}
 TEXT_MAX = {"heading": 80, "intro": 200, "business": 80, "interest": 40, "institute": 80, "privacy_url": 200, "notes": 1000, "tag": 30}
 MAX_INTERESTS = 8
@@ -495,7 +497,7 @@ def teacher_list(query, now):
         sources[key] = sources.get(key, 0) + 1
     return {"available": True, "leads": [_lead_view(lead) for lead in shown[:LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
             "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
-            "class": class_settings(), "retention_days": RETENTION_DAYS}
+            "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now)}
 
 
 def update_lead(lid, body, now):
@@ -556,6 +558,42 @@ def forget(body):
         store().delete(key)
     log("leads_forgotten", deleted=gone)
     return {"deleted": gone}
+
+
+def forget_visitor(slug, email, now):
+    """A visitor deleted their account in a student's app: remove that site's leads with this e-mail (EU3, docs/LEADS.md).
+
+    Called through the storage API with the app's own key, so it reaches only that site. It keeps one "deleted on request" row with the date
+    and the count (no contact details), so the teacher's Leads tab shows that leads were removed at the visitor's request."""
+    email = _clean(email, FIELD_MAX["email"] + 1).lower()
+    if not SLUG_RE.match(slug or "") or not email or len(email) > FIELD_MAX["email"] or not EMAIL_RE.match(email):
+        raise PortalError(400, "Give the visitor's e-mail address.")
+    if not available():
+        return {"deleted": 0, "available": False}
+    gone, markers = 0, set()
+    for lead in _all(slug):
+        if lead.get("email") == email:
+            markers.add(f"dup#{slug}#{contact_hash(lead.get('phone') or None, email)}")
+            store().delete(lead["pk"])
+            gone += 1
+    markers.add(f"dup#{slug}#{contact_hash(None, email)}")
+    for key in markers:
+        store().delete(key)
+    if gone:
+        store().put({"pk": f"gone#{slug}#{int(now):010d}#{secrets.token_hex(4)}", "kind": "gone", "slug": slug, "count": gone,
+                     "created_at": int(now), "ttl": int(now + GONE_KEEP_DAYS * DAY)})
+    log("leads_visitor_deleted", site=slug, deleted=gone)
+    return {"deleted": gone, "available": True}
+
+
+def removed_on_request(slug=None, now=None):
+    """The "deleted on request" rows (newest first): site, date and how many leads, never who."""
+    prefix = f"gone#{slug}#" if slug else "gone#"
+    rows = [i for i in store().list_prefix(prefix) if i.get("kind") == "gone"]
+    if now is not None:
+        rows = [i for i in rows if int(i.get("ttl") or 0) > now]
+    rows.sort(key=lambda i: -int(i.get("created_at") or 0))
+    return [{"slug": i["slug"], "at": int(i.get("created_at") or 0), "count": int(i.get("count") or 0)} for i in rows]
 
 
 CSV_COLUMNS = ("created", "site", "name", "phone", "email", "interest", "status", "tags", "visits", "page", "ref", "utm_source", "utm_medium",

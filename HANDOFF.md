@@ -423,3 +423,21 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] The first copy's run is green, deploys, and the live URL answers.
 - [ ] In the copy, Actions > Update kit > Run workflow: says "already the same" (or opens one PR with only kit files).
 - [ ] After the next kit release: each copy gets one "Update kit to X.Y.Z" PR on Monday; merging it deploys green.
+
+## 26. Built: end user plan phase 1, EU3 delete my data (kit 2.21.0-dev and one IAM line, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of `plans/END_USER_PLAN.md`, with the defaults ED1 to ED9 and the six picks agreed in the thread. EU3 is the first of four pull requests (EU3, EU4, EU16, then EU7 after PR 63).
+
+**What changed.**
+- Kit: public page `/account/delete-info` (`src/platform/account.tsx`, linked from My data and the Privacy page). `class_account` (py and mjs): `register()`, `configure(scan_collections=...)`, and "Delete my account" now also removes registered and older (scanned) feedback and form entries and the site's leads by e-mail; the answer gains `leads`. `class_forms` and the starter `feedback.py` / `feedback.mjs` register signed-in entries. `class_storage.forget_visitor_leads(email)`.
+- Platform: `lambda/storage_api.py` route `POST /v1/visitor/forget-leads` (this site only, 20 a day, counter rows `vforget#<site>#<day>` in the tokens table). `lambda/leads.py` `forget_visitor()` and `removed_on_request()`; `gone#<site>#…` rows kept 180 days; the Leads tab shows **Deleted on request** (`web/leads_admin.js`).
+- Docs: `docs/APP_BASELINE.md`, `docs/LEADS.md`, rules, CHANGELOG, `docs/learning/testing/END_USER_PHASE1_TESTING.md`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: one change, needs `apply`.** `template.yaml`, `StorageFunction`: environment `LEADS_TABLE` and an IAM statement allowing `dynamodb:Scan`, `DeleteItem`, `PutItem` on `LeadsTable` (both only when lead analytics is installed, `UseLeads`). No new resource. Before the apply the app's delete still works and answers `leads: null`.
+
+**Laptop steps (Sunday).**
+1. `git checkout main && git pull` (or `develop`, whichever this PR merged into).
+2. Your usual `plan`, review that the only change is the `StorageFunction` environment and policy, then `apply`.
+
+**Post-apply checklist.** `docs/learning/testing/END_USER_PHASE1_TESTING.md`, parts 2 and 3.
+

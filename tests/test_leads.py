@@ -225,6 +225,35 @@ assert status == 200 and body["deleted"] == 1 and count() == remaining - 1
 assert call("POST", "/api/admin/leads/forget", {}, admin)[0] == 400
 print("  ok  delete a lead; forget a person by phone or e-mail on every site")
 
+# ---- a visitor deleted their account in the student's app (EU3): only that site, by e-mail, a "deleted on request" row ----
+mail = f"leela{AT}mail.example.com"
+for n, (where, address) in enumerate([("asha", mail), ("asha", mail.upper()), ("asha", f"other{AT}mail.example.com"), ("bina", mail)]):
+    leads._store.put({"pk": f"lead#{where}#{T0 + n:010d}#cafe{n:04d}", "kind": "lead", "slug": where, "email": address.lower(), "phone": "",
+                      "name": "Leela", "created_at": T0 + n, "status": "new", "ttl": T0 + 86400})
+leads._store.put({"pk": f"dup#asha#{leads.contact_hash(None, mail)}", "kind": "dup", "ttl": T0 + 86400})
+before = count()
+try:
+    leads.forget_visitor("asha", "not an address", T0)
+    raise AssertionError("a bad e-mail is refused")
+except portal.PortalError as error:
+    assert error.status == 400
+status_out = io.StringIO()
+with contextlib.redirect_stdout(status_out):
+    result = leads.forget_visitor("asha", f"  {mail.upper()} ", T0 + 50)
+assert result == {"deleted": 2, "available": True} and count() == before - 2, result
+assert "leela" not in status_out.getvalue().lower(), "the e-mail is never logged"
+assert leads._store.get(f"dup#asha#{leads.contact_hash(None, mail)}") is None, "the same person can send the form again"
+assert any(i.get("email") == mail for i in leads._store.list_prefix("lead#bina#")), "another site's leads are not touched"
+with contextlib.redirect_stdout(io.StringIO()):
+    assert leads.forget_visitor("asha", mail, T0 + 60) == {"deleted": 0, "available": True}
+assert leads.removed_on_request("asha", T0 + 70) == [{"slug": "asha", "at": T0 + 50, "count": 2}], "nothing removed: no new row"
+status, data, _, _ = call("GET", "/api/admin/leads", session=admin, now=T0 + 70)
+assert data["removed"] == [{"slug": "asha", "at": T0 + 50, "count": 2}] and "leela" not in json.dumps(data["removed"]).lower()
+assert leads.removed_on_request("asha", T0 + 51 + leads.GONE_KEEP_DAYS * leads.DAY) == [], "the row expires after 180 days"
+for i in leads._store.list_prefix("lead#bina#"):
+    leads._store.delete(i["pk"])
+print("  ok  a visitor's account delete removes that site's leads with their e-mail, logs no address, and the teacher sees 'deleted on request'")
+
 # ---- off again: the pages lose the line, the card says off ----
 status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": False}, admin)
 assert applied[-1] == ("asha", False)
