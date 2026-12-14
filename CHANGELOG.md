@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Studio chat on client sites: a chat bubble on a client's site answered by the business's Studio agent (new API and function, needs `apply`, only with the Chatwoot part).** Design: `docs/SITE_CHAT.md`.
+
+- **The bubble** sits bottom left and answers from the agent's live version and books. When it cannot answer, or the visitor asks for a person, it offers the site's lead form (when the lead card is on) or a contact line.
+- **Two keys turn it on:** the business lists the site under **Show on websites** in Studio, and the teacher switches **Studio chat** on in the project's drawer. The switch is refused for a site whose `site.json` says it is for people under 18.
+- **Nothing a visitor writes is kept:** the conversation lives in the visitor's tab; logs and traces carry ids and numbers only. Limits: 20 messages per visitor per hour, 300 per site per day, 1000 characters (settings group `siteChat`).
+- **What you must do:** after the AWS move, `plan` and `apply` on a stack with Chatwoot on (new `SiteChatApi` and `SiteChatFunction`, narrow new permissions listed in HANDOFF 29), then deploy Studio. Checklist: `docs/learning/testing/SITE_CHAT_TESTING.md`.
+
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
 - **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.

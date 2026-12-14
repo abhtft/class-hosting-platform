@@ -36,6 +36,17 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_chat_widget.mjs', 'test_site_chat_page.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+});
+
 await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
   const r = spawnSync(python, [join(here, 'test_exports.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
