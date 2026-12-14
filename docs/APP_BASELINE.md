@@ -38,6 +38,7 @@ These happen at publish and in the CloudFront headers, with nothing for the stud
 | `sitemap.xml` | written from the build's `_routes.json` (the header and footer links, the standard pages and the optional `"routes"` list in `site.json`); list every other public page in `"routes"` |
 | Report this site | the footer links to the portal's public `report.html?site=<host>`; a report is saved for the teacher's Feedback tab (and e-mailed if an alert address is set). Not shown on localhost or when the portal address is not set |
 | Headers on student sites | `Permissions-Policy` (payment, USB, serial, Bluetooth off), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and a **report-only** `Content-Security-Policy` (the browser console lists what it would block; nothing is blocked). A student's own header still wins |
+| Enforced security policy (kit 2.21.0, EU16) | `npm run deploy` (`student/portal-deploy.mjs`) adds `<meta http-equiv="Content-Security-Policy">` right after the charset line of every built page of an app with `site.json`: the report-only text above plus `https://fonts.googleapis.com` styles, `blob:` pictures and `media-src` for stored audio and video. Only the app's own scripts run. A page it would break (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link) is published **without** it, with a warning; a page with its own policy keeps it; `"strictSecurity": false` in `site.json` turns it off. When the teacher switches the lead card on, the publish step (`lambda/leads.py` `inject`) adds the card's address to `script-src`, and takes it out when the card goes off. The CloudFront header stays report-only, so hand-made sites and older apps are not affected |
 
 **Not built yet: a real 404 status.** An unknown address still answers 200 with the "page not found" page (marked `noindex`). See DECISIONS.md.
 
@@ -118,6 +119,9 @@ For an app with `"appBaseline": true` in `platform.json` (new apps have it; the 
 | `baseline-save-for` | warning | a line names the user next to `storage.put` and nothing uses `save_for` |
 | `baseline-big-image` | warning | a picture in `frontend/` over 500 KB (the share and icon pictures are not counted) |
 | `baseline-big-bundle` | warning | after a build, the JavaScript in `frontend/dist/assets` is over 800 KB |
+| `security-blocked` | warning | something the enforced security policy would block: in `index.html` or `public/*.html` (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link), or in `src/` (`eval`/`new Function`, a script loaded from another site, an `<iframe>` from another site). Checked whenever `site.json` exists |
+| `security-off` | warning | `"strictSecurity": false` in `site.json`: the policy is not added |
+| `security-ok` | ok | the policy will be added on the next deploy |
 | `baseline-score` | info | "App baseline score: N of 9": the core five, the app name, the share picture, alt text and keyboard-friendly buttons, and speed, each counted once |
 
 The owner chose "block a short core list, warn for the rest" (D1): the shell, the not-found page, the title and description, the language and the privacy page are the core five.

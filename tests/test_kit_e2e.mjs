@@ -72,6 +72,7 @@ ${out}`);
   assert.equal(first.status, 0, first.stdout + first.stderr);
   assert.match(first.stdout, /Backend: packed 16 files from backend\//); // app.py, feedback.py, study.py, the class_* helpers and schemas/note.json
   assert.match(first.stdout, /Backend ready \(python3\.12\)/);
+  assert.match(first.stdout, /Security policy: added to \d+ pages? \(only the app's own scripts run\)/); // EU16: the starter's build is safe for it
   assert.match(first.stdout, /Frontend: packed \d+ files from frontend[\\/]dist\//);
   assert.match(first.stdout, /Frontend live at https:\/\/alice\.example\.edu\//);
   say('the kit deploys as it is: check passes, frontend builds, backend and site published through portal-deploy.mjs');
