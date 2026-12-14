@@ -42,6 +42,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Platform:** the storage API answers `POST /v1/visitor/forget-leads` (this site only, 20 a day). The teacher's Leads tab shows **Deleted on request** lines (site, date, count, never who), kept 180 days.
 - **What you must do:** `apply` (the storage function gets `LEADS_TABLE` and read, delete and write on the leads table; only on a platform with lead analytics installed). Until then the delete works and leaves the leads. Then publish the kit. Checklist: `docs/learning/testing/END_USER_PHASE1_TESTING.md`.
 
+**Teacher Inbox: everything waiting for you in one list (portal pages and one portal route, no infrastructure change).** Spec: the Claude Doc "Class platform: Inbox spec" (S1 to S8).
+
+- **New: the Inbox tab, first on the teacher page.** It merges the requests for more time, setting changes, extras, new projects or joins, and open portal feedback, oldest first, with chips to show one kind. Each row is the same row and buttons as in its own tab. The red number counts requests, a grey number counts open feedback, and the page opens on the Inbox at the first load when something is waiting. The Requests, Feedback and Google tabs stay as they were.
+- **New: reply to a student's feedback.** A student's own feedback has **Reply…** (`POST /api/admin/feedback/{id}/reply`, up to 500 characters). The reply shows in the student's feedback list (Feedback, then Inbox) and marks the item done. Portal or visitor feedback keeps Mark done only.
+
 **Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
 
 - **A deploy no longer changes the kit.** `npm run deploy` and the GitHub deploy use the kit the project has; they print its version. The automatic sync before a deploy or the editor's `status` is gone.

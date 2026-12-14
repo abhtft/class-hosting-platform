@@ -315,7 +315,7 @@ def student_list(item):
     """A student's own feedback (newest first) for the Inbox button. Never anyone else's, never an image link."""
     entries = sorted(item.get("feedback") or [], key=lambda e: -int(e.get("created_at") or 0))
     items = [{"id": e["id"], "page": e.get("page", "student"), **_structured(e), "created_at": int(e.get("created_at") or 0),
-              "done": bool(e.get("done"))} for e in entries]
+              "done": bool(e.get("done")), **_reply(e)} for e in entries]
     return {"items": items, "open": sum(1 for x in items if not x["done"])}
 
 
@@ -337,6 +337,7 @@ def teacher_list(now):
                 "created_at": int(entry.get("created_at") or 0),
                 "done": bool(entry.get("done")),
                 "done_at": entry.get("done_at"),
+                **_reply(entry),
             })
     sites = _site_hosts(tokens)
     for row in portal.db().list_prefix(PORTAL_PREFIX):
@@ -408,6 +409,42 @@ def set_report_status(feedback_id, body, now):
             _log("report_status", request_id=feedback_id, status=status)
             return 200, {"ok": True, "id": feedback_id, "status": status}
     raise portal.PortalError(404, "Report not found.")
+
+
+MAX_REPLY_CHARS = 500
+
+
+def _reply(entry):
+    """The teacher's reply on one student item, if any: {"reply": {"text", "at"}}. Empty dict when there is none."""
+    r = entry.get("reply")
+    if not isinstance(r, dict) or not r.get("text"):
+        return {}
+    return {"reply": {"text": r["text"], "at": int(r.get("at") or 0)}}
+
+
+def reply(feedback_id, body, now):
+    """Teacher: answer a student's feedback with a short note the student sees in their own feedback list. Also marks it done.
+    Only items a student sent from their page have someone to read a reply; portal or visitor items get Mark done only."""
+    if not ID_RE.match(feedback_id or ""):
+        return _bad("Invalid feedback id.")
+    try:
+        text = _text((body or {}).get("text"), MAX_REPLY_CHARS, "reply", required=True, multiline=True)
+    except ValueError as e:
+        return _bad(str(e))
+    for tok in portal.db().list_prefix("tok#"):
+        entries = list(tok.get("feedback") or [])
+        for entry in entries:
+            if entry.get("id") == feedback_id:
+                entry["reply"] = {"text": text, "at": int(now)}
+                entry["done"] = True
+                entry["done_at"] = entry.get("done_at") or int(now)
+                portal.db().update(tok["pk"], {"feedback": entries})
+                _log("reply", request_id=feedback_id, token_id=tok["id"], length=len(text))
+                return 200, {"ok": True, "id": feedback_id}
+    for row in portal.db().list_prefix(PORTAL_PREFIX):
+        if row.get("id") == feedback_id:
+            return _bad("This feedback came from the portal, so there is no student to read a reply. Mark it done instead.")
+    raise portal.PortalError(404, "Feedback not found.")
 
 
 def mark_done(feedback_id, now):

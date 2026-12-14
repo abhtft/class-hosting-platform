@@ -678,6 +678,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `chatwoot_leads.MAX_LEAD_TAGS` | The most intent labels and topic tags kept on one lead record (10): bounds item size. |
 | `feedback.MAX_MESSAGE_CHARS` | Feedback message length cap (1000 characters) agreed in DOCS-AND-FEEDBACK-PLAN.md D2. |
 | `feedback.MAX_TOKEN_ITEMS` | Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small. |
+| `feedback.MAX_REPLY_CHARS` | Length cap on a teacher's reply to a student's feedback (500 characters), agreed in the Inbox spec S3. |
 | `feedback.MAX_PORTAL_ITEMS` | Cap on non-token portal feedback items (newest 100) in TokensTable. |
 | `feedback.RATE_LIMIT_PER_HOUR` | Abuse brake for non-teacher portal feedback submissions per IP per hour (20). |
 | `feedback.MAX_SUMMARY_CHARS` | Feedback form summary cap (140 characters): one short line, as in the form's placeholder. |
