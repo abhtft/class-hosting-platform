@@ -60,6 +60,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Documents in four zones, and a weekly upkeep (docs only, nothing to apply).** `docs/` is now organised as Reference (top level: what is built and applied), Plans (`docs/future/`, `docs/notes/`, each with a one-line status header), Learning (`docs/learning/`, test checklists in `docs/learning/testing/`) and Archive (`docs/archive/`, built or dropped plans with why). Built plans for AWS extras, master tokens, the Playground and student identity, a superseded release checklist and twelve finished notes moved to the archive; a new reference page `docs/AWS_EXTRAS.md`; the weekly runbook `docs/DOC_MAINTENANCE.md`; a new test step checks every relative link, every plan header and every archive banner. **What you must do:** nothing.
 
+**Two environments for maintainers: a `develop` branch and a planned dev stack (docs and the Release workflow only, no AWS change, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan".
+
+- **Development happens on `develop`**, which is now the default branch; `main` changes only through the weekly release pull request or a hotfix. See `docs/ENVIRONMENTS.md`.
+- **Releases come only from `main`.** The Release workflow refuses a tag whose commit is not on `main`.
+- **What you must do:** nothing for your own copy. If you tag releases from a fork, tag on its `main`.
+
 **A second platform in the same AWS account gets its own names (installer only, no AWS change for an existing platform, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan" (row 10).
 
 - **`install --stack <name>`** for any stack other than `student-hosting` now gives that platform its own Systems Manager parameters (`/student-deploy-<name>/keys`, `teacher`, `auth-google`, `github-app`) and its own AI secret (`openrouter-<name>`); for `student-hosting-dev` the name is `dev`. The default stack keeps `/student-deploy/...` and `openrouter`.
