@@ -480,3 +480,29 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Post-apply checklist.** `docs/learning/testing/SECURITY_POLICY_TESTING.md`, parts 2 and 3.
 
+## 29. Built: Studio chat on client sites (new API and function, needs `plan` and `apply`, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): build the Studio chat feature from `STUDIO_CHAT_BUILD_GUIDE.md` (decisions D1 to D8), Chatwoot stays on, the chat code in its own folder. Spec rows S1 to S11 agreed in the Claude Doc "Studio chat on client sites: spec". Design: `docs/SITE_CHAT.md`.
+
+**What changed.**
+- New folder `sitechat/` (its own Lambda code, imports nothing from `lambda/`): the public API and the bubble.
+- Chatwoot worker kind `site`, the page as data in the prompt, `source: site` on traces; agent field `websites` and `site#<slug>` links (admin and purge).
+- Portal: `lambda/site_chat_switch.py`, route `GET/POST /api/admin/tokens/{id}/studio-chat`, the bubble's script line at publish and at once on switch, the chat's address in the page's `script-src`; drawer card `web/site_chat.js`.
+- Settings group `siteChat` (four limits). Studio: **Show on websites** card (separate pull request in `margdarshak-sites/Studio`).
+
+**AWS: new resources and permissions.**
+- New `SiteChatApi` (HTTP API, throttle 40 burst, 20 per second) and `SiteChatFunction` (Python 3.12, arm64, 256 MB, 29 s, code `sitechat/`), both only when Chatwoot is on. Output `SiteChatApiUrl`.
+- `SiteChatFunction` may: GetItem on the tokens table; GetItem on the Chatwoot table for `site#*`; UpdateItem for `chatrate#*` and `chatday#*`; InvokeFunction on the Chatwoot worker.
+- Portal function: env `SITE_CHAT_URL` and `CHATWOOT_TABLE`, and GetItem on the Chatwoot table for `site#*` only.
+- Chatwoot admin function: `site#*` added to its GetItem/PutItem and DeleteItem lists. Purge function: `site#*` added to its GetItem and DeleteItem lists.
+
+**Chatwoot must be on** in the stack you apply to (`ChatwootEnabled = true`); without it none of this is created and the drawer shows no card.
+
+**Laptop steps (only after the 31 Dec AWS move, on a Sunday).**
+1. `git checkout main && git pull` in both repos (after the release pull request has brought `develop` to `main`).
+2. `node setup.mjs plan --profile <p> > plan.txt`. Expect only: the new API, the new function and its role and policy, the portal function's two env vars and one policy statement, the admin and purge functions' policy lines, the new output, and the usual code updates. Anything else: stop and ask.
+3. `node setup.mjs apply <plan id> --profile <p>`.
+4. Deploy Studio as usual so the **Show on websites** card appears.
+
+**Post-apply checklist.** `docs/learning/testing/SITE_CHAT_TESTING.md`, parts 2 and 3.
+
