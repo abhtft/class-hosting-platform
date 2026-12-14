@@ -14,6 +14,27 @@ import * as engine from './engine.mjs';
 
 export const CSV_COLUMNS = ['who', 'name', 'type', 'old_value', 'new_value', 'note'];
 
+// The old platform's settings are copied to the new one, except these: the new account has its own certificate, domain steps, custom-domain ids and
+// alert address; capacity and reserved concurrency are worked out again from the new account's Lambda quota; the names of the keys, the teacher
+// login, the AI secret and the Chatwoot secrets follow the new stack's name. The switches (…Enabled) and the domain are set by the install itself.
+export const NOT_CARRIED = new Set(['RootDomain', 'CertificateArn', 'PortalAlias', 'TenantDistributionId', 'ConnectionGroupId', 'RoutingEndpoint', 'AlertEmailParameter',
+  'BackendInflightGlobal', 'BackendInflightPerStudent', 'BackendApiRate', 'BackendApiBurst', 'BackendWaitMs',
+  'GatewayReservedConcurrency', 'StorageReservedConcurrency', 'ChatwootAdminReservedConcurrency',
+  'KeysParameterName', 'TeacherParameterName', 'AuthGoogleParameterName', 'GitHubParameterName', 'AiSecretName', 'ChatwootSecretPrefix']);
+
+/** The old platform's settings to give the new one: { carry, skipped }. `known` is the set of parameters the new template has; one it lacks is skipped and named. */
+export function carriedParameters(sourceParameters, known) {
+  const switches = new Set(Object.values(engine.FEATURES));
+  const carry = {};
+  const skipped = [];
+  for (const [name, value] of Object.entries(sourceParameters ?? {})) {
+    if (NOT_CARRIED.has(name) || switches.has(name)) continue;
+    if (!known.has(name)) { skipped.push(name); continue; }
+    carry[name] = value;
+  }
+  return { carry, skipped: skipped.sort() };
+}
+
 const quote = (value) => {
   const text = String(value ?? '');
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -71,13 +92,14 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
   const sourceInfo = engine.stackOutputs(source);
   const features = Object.entries(engine.FEATURES).filter(([, p]) => sourceInfo.parameters[p] === 'true').map(([f]) => f);
   const domain = sourceInfo.parameters.RootDomain || '';
-  const result = { ok: true, steps: [], source: sourceFound.account, target: targetFound.account };
+  const { carry, skipped } = carriedParameters(sourceInfo.parameters, engine.templateParameterNames(target.repo));
+  const result = { ok: true, steps: [], source: sourceFound.account, target: targetFound.account, skippedSettings: skipped };
 
   // 1. the target platform
   if (state.phase === 'start' || state.phase === 'installing') {
     say('Installing the platform in the target account...');
     writeState(dir, { ...state, phase: 'installing' });
-    const installed = await engine.install(targetCtx, { features, domain, updateNotices: true });
+    const installed = await engine.install(targetCtx, { features, domain, updateNotices: true, carry });
     if (installed.needs === 'certificate') {
       const rows = buildDnsRows({ domain, source: sourceInfo, target: { outputs: {}, parameters: {} }, certificateRecord: installed.record });
       return { ...result, needs: 'certificate', rows, message: 'The target account needs one DNS record to issue the certificate for your domain. Add it (it is in the DNS file), wait a few minutes, then run the transfer again: it continues from here.' };

@@ -168,9 +168,26 @@ export function normalise(input) {
   return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
 }
 
-/** The CloudFormation parameters for a configuration. `aliasOn` is the second step of the domain install (see PortalAlias in template.yaml). */
-export function parametersFor(config, { aliasOn = false } = {}) {
-  const p = { RootDomain: config.domain, CertificateArn: config.domain ? config.certificateArn : '', PortalAlias: config.domain && aliasOn ? 'true' : 'false' };
+/** The names of the parameters template.yaml declares (read from the text: the template uses CloudFormation tags a plain YAML reader refuses). Empty when it cannot be read. */
+export function templateParameterNames(repo) {
+  let text = '';
+  try { text = readFileSync(join(repo, 'template.yaml'), 'utf8'); } catch { return new Set(); }
+  const names = new Set();
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inside = /^Parameters:\s*$/.test(line);
+    else if (inside) { const m = /^ {2}([A-Za-z0-9]+):/.exec(line); if (m) names.add(m[1]); }
+  }
+  return names;
+}
+
+/**
+ * The CloudFormation parameters for a configuration. `aliasOn` is the second step of the domain install (see PortalAlias in template.yaml).
+ * `carry` holds settings copied from another platform (a move between accounts, see transfer.mjs); it is used on the first deploy only and
+ * everything the installer sets itself wins over it.
+ */
+export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
+  const p = { ...carry, RootDomain: config.domain, CertificateArn: config.domain ? config.certificateArn : '', PortalAlias: config.domain && aliasOn ? 'true' : 'false' };
   for (const [name, parameter] of Object.entries(FEATURES)) p[parameter] = config.features.includes(name) ? 'true' : 'false';
   // the custom-domain ids are carried on EVERY update (an update that left them out would switch custom domains off)
   p.TenantDistributionId = config.tenant?.distributionId ?? '';
@@ -480,7 +497,7 @@ export async function install(ctx, input) {
   const packaged = packageTemplate(ctx, bucket);
   say('Creating your platform in AWS. This takes 10 to 15 minutes (CloudFront is slow): leave this window open. If it closes, run the same command again and it carries on.');
   writeState(ctx, { ...config, account: found.account, phase: 'deploying', installedVersion: repoVersion(ctx) });
-  deployStack(ctx, deployArgs(ctx, packaged, parametersFor(config)));
+  deployStack(ctx, deployArgs(ctx, packaged, parametersFor(config, { carry: input.carry ?? {} }))); // the carried settings are not kept in the state: a later update must never put them back
   return afterDeploy(ctx, config, found, result);
 }
 

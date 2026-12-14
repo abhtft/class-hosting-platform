@@ -3,10 +3,10 @@
 // final attach of the domain, and that the old account is never changed.
 import { localSigner } from '../starter/publish-files.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDnsRows, CSV_COLUMNS, dnsCsv, transfer } from '../installer/transfer.mjs';
+import { buildDnsRows, carriedParameters, CSV_COLUMNS, dnsCsv, transfer } from '../installer/transfer.mjs';
 import { sampleHtml } from '../installer/verify.mjs';
 
 const work = mkdtempSync(join(tmpdir(), 'transfer-'));
@@ -173,6 +173,34 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   assert.deepEqual(result.steps, ['target installed', 'data copied', 'target verified'], JSON.stringify(result.verified?.checks?.filter((c) => !c.ok)));
   assert.match(readFileSync(join(work, 'nodns.csv'), 'utf8'), /no DNS to change/);
   console.log('  ok  without a domain the file says there is no DNS to change');
+}
+
+// ---------- the old platform's settings go with it ----------
+{
+  const known = new Set(['ChatwootEnabled', 'ChatwootBaseUrl', 'WorkerInstanceType', 'BackendInflightGlobal', 'AlertEmailParameter', 'KeysParameterName', 'BackendEnabled']);
+  const picked = carriedParameters({ ChatwootEnabled: 'true', ChatwootBaseUrl: 'https://chat.example', WorkerInstanceType: 't3.small', BackendInflightGlobal: '9', AlertEmailParameter: '/old/alert',
+    KeysParameterName: '/student-deploy/keys', BackendEnabled: 'true', RootDomain: 'apps.example.com', CertificateArn: 'arn:old', GoneParameter: 'x' }, known);
+  assert.deepEqual(picked.carry, { ChatwootEnabled: 'true', ChatwootBaseUrl: 'https://chat.example', WorkerInstanceType: 't3.small' }, 'settings are copied; capacity, alert address, names, switches, domain and certificate are not');
+  assert.deepEqual(picked.skipped, ['GoneParameter'], 'a setting the new template does not have is skipped and named');
+
+  // end to end: the target's first deploy carries them, and they are not kept for later updates
+  const repo2 = join(work, 'repo2');
+  mkdirSync(repo2);
+  writeFileSync(join(repo2, 'VERSION'), '1.1.0\n');
+  writeFileSync(join(repo2, 'template.yaml'), ['Transform: AWS::Serverless-2016-10-31', 'Parameters:', ...[...known, 'RootDomain', 'StorageEnabled', 'AiEnabled'].map((n) => `  ${n}:\n    Type: String`), 'Rules:', '  Nothing:', '    Assertions: []', 'Resources: {}', ''].join('\n'));
+  const { src, dst } = make();
+  src.w.parameters = { ...sourceParams, RootDomain: '', CertificateArn: '', PortalAlias: 'false', ChatwootEnabled: 'true', ChatwootBaseUrl: 'https://chat.example', BackendInflightGlobal: '9', AlertEmailParameter: '/old/alert', GoneParameter: 'x' };
+  const folder = stateDir();
+  const result = await transfer({ source: ctxFor(src, { repo: repo2 }), target: ctxFor(dst, { repo: repo2 }), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: folder });
+  assert.equal(dst.w.parameters.ChatwootEnabled, 'true', 'the Chatwoot adapter is switched on in the target too');
+  assert.equal(dst.w.parameters.ChatwootBaseUrl, 'https://chat.example');
+  assert.notEqual(dst.w.parameters.BackendInflightGlobal, '9', 'capacity is worked out again for the new account');
+  assert.equal(dst.w.parameters.AlertEmailParameter, undefined, 'the old alert address is not carried');
+  assert.ok(!('GoneParameter' in dst.w.parameters));
+  assert.deepEqual(result.skippedSettings, ['GoneParameter'], 'skipped settings are reported');
+  const kept = readdirSync(join(folder, 'target-install'), { recursive: true }).map((f) => { try { return readFileSync(join(folder, 'target-install', String(f)), 'utf8'); } catch { return ''; } }).join('\n');
+  assert.ok(!kept.includes('chat.example'), 'the carried settings are not saved in the install state, so an update never puts them back');
+  console.log('  ok  the old platform\'s settings are copied to the new one (Chatwoot included); capacity, alert address, names and certificate are not; a setting the new template lacks is skipped and named; nothing carried is kept for later updates');
 }
 
 // ---------- a transfer between other accounts in the same folder is refused ----------
