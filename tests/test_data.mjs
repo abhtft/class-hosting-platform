@@ -208,6 +208,9 @@ const backup = join(work, 'backup');
   };
   assert.equal(keepChatwootItem({ pk: S('agent#a') }, now), true);
   assert.equal(keepChatwootItem({ pk: S('msg#a#1') }, now), false);
+  assert.equal(keepChatwootItem({ pk: S('chatrate#shop#abc') }, now), false); // Studio chat's counters stay behind
+  assert.equal(keepChatwootItem({ pk: S('chatday#shop#2026-12-14') }, now), false);
+  assert.equal(keepChatwootItem({ pk: S('site#shop') }, now), true); // which agent answers a site moves with the business
   const folder = join(work, 'with-tables');
   const result = exportData(context(withTables()), folder);
   assert.deepEqual(JSON.parse(readFileSync(join(folder, 'chatwoot.json'), 'utf8')).map((i) => i.pk.S), ['tenant#shop', 'agent#shop#bot', 'usage#shop#2026-01'], 'no msg# record and nothing expired');

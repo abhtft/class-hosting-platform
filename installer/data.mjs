@@ -7,7 +7,7 @@
 // books back exactly. Traces are NOT: they expire by themselves after 30 to 90 days and are meant to be downloaded from the teacher page when they are worth keeping.
 //
 // The Chatwoot adapter's table (businesses, agents and their versions, usage, books, leads it found, teaching notes) and the lead analytics table
-// are in the backup too (chatwoot.json, leads.json). Left out of the Chatwoot table: the per-message records (msg#, a few days of ids only) and
+// are in the backup too (chatwoot.json, leads.json). Left out of the Chatwoot table: the per-message records (msg#, a few days of ids only), Studio chat's counters (chatrate#, chatday#) and
 // anything already expired. The Chatwoot conversation memory table is never copied: it holds customers' words for a day and nothing else needs it.
 //
 // What is NOT in a backup, on purpose: the AI keys and Chatwoot secrets in Secrets Manager (a transfer copies them account to account, never
@@ -50,9 +50,12 @@ export function extraTable(ctx, found, spec) {
   } catch { return ''; } // the switch is off, so the table does not exist
 }
 
-/** The items of the Chatwoot table worth moving: not the per-message records (msg#) and nothing already expired. `nowSeconds` is the current time in epoch seconds. */
+const SHORT_LIVED = ['msg#', 'chatrate#', 'chatday#']; // per-message ids, and Studio chat's per-visitor and per-site counters (docs/SITE_CHAT.md): all expire within a day
+
+/** The items of the Chatwoot table worth moving: not the short-lived records above and nothing already expired (a site's link to its agent, site#, moves). `nowSeconds` is the current time in epoch seconds. */
 export function keepChatwootItem(item, nowSeconds) {
-  if (String(item.pk?.S ?? '').startsWith('msg#')) return false;
+  const pk = String(item.pk?.S ?? '');
+  if (SHORT_LIVED.some((prefix) => pk.startsWith(prefix))) return false;
   const ttl = Number(item.ttl?.N ?? 0);
   return !ttl || ttl > nowSeconds;
 }
