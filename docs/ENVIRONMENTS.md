@@ -28,12 +28,12 @@ New work lands on `develop` and is tried on a **dev stack**. `main` changes only
 | SSM parameters and AI secret | template defaults (`/student-deploy/...`, `openrouter`) | own names (`/student-deploy-dev/...`, `openrouter-dev`) |
 | Keys | the class keys | an OpenRouter key capped at $2, its own Google sign-in client, the Playground GitHub App only when a Playground test needs it |
 | Features | as the teacher chose | the same features installed; EC2 worker and Chatwoot off unless that week's test needs them |
-| Student sites | the real students | test sites only (`zz-e2e` and a copy of Shashi2) with dev tokens; no real student data |
+| Student sites | the real students | test sites only, each with a name the live platform never uses (`zz-e2e`, and the copy of Shashi2 as `zz-shashi2`), with dev tokens; no real student data |
 | Student kit | the released kit | `develop`'s kit, published as a development kit; only dev test sites sync to it |
 
 The real domain never goes into this repository. One AWS budget (about $15 a month, e-mail alert) covers both stacks. Lambda concurrency is shared by the account: ask for the increase on day one, and run no load test on dev during class hours.
 
-**Not built yet:** the installer passes no parameter names today, so a second stack in one account would collide with prod's `/student-deploy/...` parameters. One installer change (a pull request to `develop`) adds per-stack names before the dev install; prod's names stay as they are.
+**Same account, so names matter.** The per-stack parameter and AI secret names come from one installer change ([#71](https://github.com/abhtft/class-hosting-platform/pull/71)); dev is installed only after it is merged. Student backends (`sd-<site>` functions, queues, tables, buckets and roles) still share one name space in the account, so every dev site name starts with `zz-` and the live platform never uses that prefix. A dev site with a live site's name would overwrite the live site's backend.
 
 ## 3. The weekly loop
 
@@ -49,8 +49,8 @@ Claude never runs `plan`, `apply`, `destroy` or any `setup.mjs` command against 
 ## 4. Order of the first setup
 
 1. `develop` from `main` (done 2026-12-14), default branch `develop` (done 2026-12-14), protection rules, open pull requests retargeted.
-2. Per-stack names in the installer (pull request to `develop`).
+2. Per-stack names in the installer ([#71](https://github.com/abhtft/class-hosting-platform/pull/71)).
 3. New account ready (profile, budget, concurrency request); certificate and DNS for `*.dev.<root>`; dev keys.
-4. Dev install from `develop`, teacher login, `verify`; test sites; rehearse the move by transferring Shashi2 from the old account into dev.
+4. Dev install from `develop`, teacher login, `verify`; test sites; rehearse the move by transferring Shashi2 from the old account into dev. This is the one time dev holds a live site's name, so remove that copy from dev (`destroy` of the site, or of dev) before prod's own move in step 5.
 5. First release pull request; prod installed or transferred on the new account from `main`; DNS switched; real students moved; the old account emptied only on the owner's own typed `destroy`. All before 31 Dec 2026.
 6. After the move, optionally: an Actions button that deploys `develop` to dev with a role limited to the dev stack and the owner's approval in GitHub.
