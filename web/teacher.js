@@ -202,7 +202,7 @@ function inboxRow(item) {
   if (item.kind === 'setting') return limitRow(s);
   if (item.kind === 'extras') return resourceRow(s, act);
   if (item.kind === 'project') return googleTab.row(s);
-  return feedbackRow(s);
+  return s.page === 'report' && s.status ? reportRow(s) : feedbackRow(s); // a report about a site keeps its takedown buttons
 }
 
 function inboxTab() {

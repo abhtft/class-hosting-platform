@@ -67,7 +67,7 @@ assert.ok(tabs.includes('requests') && tabs.includes('feedback'), 'the Requests 
 assert.ok(html.includes('id="inbox-badge"') && html.includes('id="inbox-feedback"'), 'the Inbox tab has the request badge and the feedback number');
 const teacher = read('web/teacher.js');
 assert.ok(teacher.includes("if (inboxCounts(inboxRows()).all) tab = 'inbox';"), 'the page opens on the Inbox at the first load only when something waits');
-for (const reuse of ["return requestRow(s)", "return limitRow(s)", "return resourceRow(s, act)", "return googleTab.row(s)", "return feedbackRow(s)"]) {
+for (const reuse of ["return requestRow(s)", "return limitRow(s)", "return resourceRow(s, act)", "return googleTab.row(s)", "reportRow(s) : feedbackRow(s)"]) {
   assert.ok(teacher.includes(reuse), `the Inbox reuses the existing row: ${reuse}`);
 }
 assert.ok(read('web/google_admin.js').includes('return { load, view, openRequests, count, waiting, row: requestRow };'), 'the Google tab shares its waiting list and row');
