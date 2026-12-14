@@ -16,7 +16,7 @@ _CSP_META_RE = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*[\"']?content-security
 _SCRIPT_SRC_RE = re.compile(rb"(script-src)([^;\"]*)")
 _OPT_OUT_RE = re.compile(rb"<meta[^>]*name=[\"']studio-chat[\"'][^>]*content=[\"']off[\"']|<meta[^>]*content=[\"']off[\"'][^>]*name=[\"']studio-chat[\"']", re.I)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
-MAX_HTML_BYTES = 5 * 1024 * 1024
+from leads import MAX_HTML_BYTES  # noqa: E402  (the same page size limit as the lead card's line)
 MAX_SITE_JSON_BYTES = 64 * 1024
 NO_AUDIENCE = "No audience information found for this site, so it is treated as a site for adults."
 

@@ -571,6 +571,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `site_chat_switch.MAX_SITE_JSON_BYTES` | Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit a teacher tunes. |
 | `chatwoot_registry.MAX_WEBSITES` | Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit a teacher tunes. |
 | `leads.GONE_KEEP_DAYS` | Days a "deleted on request" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details. |
 | `storage_api.FORGET_PER_DAY` | Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the teacher's Leads tab, not a limit a teacher tunes. |
