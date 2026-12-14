@@ -299,9 +299,18 @@ Writes a new private folder with the student tokens and settings, stored student
 ```bash
 <package> transfer --from <old profile> --to <new profile>
 ```
-It shows both accounts and asks you to **type both account numbers** and your **teacher login**, then, in order: installs the same platform (same features, same domain, custom domains included) in the new account; copies the data (the old account is only read); runs the full check on the new platform; and writes **`class-transfer-dns.csv`** (open it in a spreadsheet; in CloudShell use Actions, Download file) with every DNS change: first the certificate record (add it before anything else), then the two records you switch (`deploy.<domain>` and `*.<domain>`) with old and new values, then one row per student who uses their own domain, with the new custom-domain address.
+It shows both accounts and asks you to **type both account numbers** and your **teacher login**, then, in order: installs the same platform (same features, same domain, custom domains included) in the new account; copies the data (the old account is only read); runs the full check on the new platform; and writes **`class-transfer-dns.csv`** (open it in a spreadsheet; in CloudShell use Actions, Download file) with every DNS change: first the certificate record (add it before anything else), then the two records you switch (`deploy.<domain>` and `*.<domain>`) with old and new values, then one row per student who uses their own domain, with the new custom-domain address, then one row per Chatwoot bot (the business, the agent, and the old and new bot address that the business pastes into its Chatwoot bot).
 
-If your domain needs the certificate record, the first run stops after printing it: add it, wait a few minutes, run the same command again. Stop students from publishing during the move; anything published after the copy is not included. After the new platform passed its check and you switched DNS, run the same command once more with `--finish` to attach your domain. Keep the old account about a week, then remove it with `destroy`. Student backend functions are not copied (students publish again); each student with a custom domain registers it again on their page after changing the CNAME to the new address. Your AI keys are not copied: run `secrets` for the new account.
+**What the move carries:** students, sites, stored data and files, the teacher login, your AI keys secret, the Chatwoot part (businesses, agents and their versions, saved media and feedback, and each bot's secret), and every student backend's own settings (environment values). Secret values go from account to account through a private temporary file that is deleted at once; they never appear on a command line, in the backup folder or in a report. Platform settings that belong to one account (names, addresses, sign-in pools) are not copied: the new platform makes its own.
+
+**After the move**, the command ends with a short list of what is left for people to do, only for what applies to your class:
+- **Students with a backend** publish again. Their own settings come back by themselves on that first publish, with any address of the old platform changed to the new one.
+- **Apps with sign-in** run `npm run signin -- on` again (sign-in pools belong to one account).
+- **Sites with the get-in-touch card or Studio chat** publish again, so their pages carry the new addresses.
+- **Each Chatwoot business** pastes its new bot address (from the CSV) into its bot.
+- **Students with their own domain** change the CNAME to the new address, then register the domain again on their page.
+
+If your domain needs the certificate record, the first run stops after printing it: add it, wait a few minutes, run the same command again. Stop students from publishing during the move; anything published after the copy is not included. After the new platform passed its check (it now also checks the Chatwoot part when it is on) and you switched DNS, run the same command once more with `--finish` to attach your domain. Keep the old account about a week, then remove it with `destroy`.
 
 **What has been proven.** `export`, `destroy --everything`, a fresh `install` and `import` were rehearsed end to end on a real AWS account (students, sites and stored data came back, with the old teacher login). `transfer` has only been tested with simulated accounts: treat it as **experimental**, rehearse it with a throwaway class first, and keep the old account until the new one is verified.
 
@@ -313,7 +322,7 @@ Use this after `destroy --everything`, or to bring a class into a new account. T
 4. When the build finishes it prints two records. The CloudFront addresses are **new**: change `*.<domain>` and `deploy.<domain>` to them, then run `<package> finish-domain`.
 5. `<package> verify`, to prove the empty platform works.
 6. `<package> import <folder>`: the students, sites and stored data come back, and the teacher login becomes the one from the backup (use your old password).
-7. `<package> secrets`: your AI keys are not in a backup.
+7. `<package> secrets`: your AI keys are not in a backup (after a `transfer` they are already copied, so skip this).
 8. Students who had their own domain register it again on their page (it is not in the backup), pointing their CNAME at the new custom-domain address.
 
 ## 12. Start over or remove everything

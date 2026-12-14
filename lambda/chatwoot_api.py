@@ -77,7 +77,7 @@ SUITE_BUDGET_SECONDS = platform_settings.value("chatwoot.suiteBudgetSeconds")  #
 MEDIA_TIMEOUT_SECONDS = platform_settings.value("chatwoot.mediaSendTimeoutSeconds")  # one file uploaded into the chat
 MEDIA_CAPTION_CHARS = platform_settings.value("chatwoot.mediaCaptionMaxChars")  # the answer travels as the file's caption up to this long (WhatsApp takes about 1,000)
 AUTH_STYLE = platform_settings.value("chatwoot.authStyle")  # bearer, or api_access_token for a Chatwoot older than 4.19
-SECRET_PREFIX = "chatwoot/"  # the secret of agent <id> is named chatwoot/<id>; the template lets the functions read exactly this prefix
+SECRET_PREFIX = os.environ.get("CHATWOOT_SECRET_PREFIX") or "chatwoot/"  # the secret of agent <id> is <prefix><id>: chatwoot/ for the first platform, its own prefix for another stack (template: ChatwootSecretPrefix); the template lets the functions read exactly this prefix
 ROUTE = re.compile(r"/hooks/chatwoot/([^/]+)")
 SITE_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # a client site's name (Studio chat on client sites, sitechat/); always used with fullmatch
 
@@ -1064,6 +1064,16 @@ def consistency_check(event, deps, now):
         facts += [f"({department['label']}) {text}" for text in consistency.corrections(part)]
     if len(found) < 2 and not facts:  # nothing to compare: one text and no correction
         return {"result": {"conflicts": [], "checked": len(found), "spent_micro": 0}}
+    # the same texts and corrections were checked lately (Publish runs the check every time): the earlier answer, nothing paid
+    remembered = f"consistchk#{event['tenant_id']}#{consistency.fingerprint(config['language'], config.get('provider'), config.get('model'), found, facts)}"
+    if consistency.CACHE_DAYS:
+        try:
+            seen = deps.store.get(remembered)
+        except Exception as error:
+            seen = None
+            log("consistency_cache_unread", error=type(error).__name__)
+        if seen and isinstance(seen.get("conflicts"), list) and int(seen.get("ttl") or 0) > now:
+            return {"result": {"conflicts": seen["conflicts"], "checked": len(found), "spent_micro": 0, "cached": True}}
     key = usage_key(event["tenant_id"], now)
     if deps.store.usage(key) >= monthly_cap_micro(tenant):
         return {"error": "cap_reached"}
@@ -1076,7 +1086,13 @@ def consistency_check(event, deps, now):
     text = answer.get("text")
     if not isinstance(text, str) or "[" not in text:
         return {"error": "bad_answer"}
-    return {"result": {"conflicts": consistency.parse(text, found), "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
+    conflicts = consistency.parse(text, found)
+    if consistency.CACHE_DAYS:
+        try:
+            deps.store.put(remembered, {"conflicts": conflicts, "ttl": now + consistency.CACHE_DAYS * 86400})
+        except Exception as error:
+            log("consistency_cache_unwritten", error=type(error).__name__)
+    return {"result": {"conflicts": conflicts, "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
 
 
 def assist(event, deps, now):

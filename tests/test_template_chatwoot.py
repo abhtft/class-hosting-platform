@@ -18,6 +18,8 @@ def block(name):
 params = template[template.index("\nParameters:"):template.index("\nConditions:")]
 assert re.search(r"  ChatwootEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "the adapter is off unless asked for"
 assert "UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']" in template, "its own switch, not tied to backends"
+assert re.search(r"  ChatwootSecretPrefix:\n    Type: String\n    Default: chatwoot/\n    AllowedPattern: '\^chatwoot\(-\[a-z0-9-\]\+\)\?/\$'", params), \
+    "the secrets the adapter may read keep the first platform's prefix, and another stack's own prefix can only ever be chatwoot-<name>/"
 for name in ("ChatwootTable", "ChatwootMemoryTable", "ChatwootApi", "ChatwootReceiverFunction", "ChatwootWorkerFunction", "ChatwootSweeperFunction", "ChatwootJanitorFunction", "ChatwootAdminFunction"):
     assert "Condition: UseChatwoot" in block(name), f"{name} exists only when the adapter is on"
 assert "ChatwootWebhookUrl:\n    Condition: UseChatwoot" in template, "its output exists only when it is on"
@@ -57,7 +59,7 @@ assert re.search(r"Action: \[dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Del
     "its table: write one message item, count a repeat, remove on a failed hand-over, and nothing of the registry"
 assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*'\]", receiver), "it may read the registry (single items)"
 assert re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn", receiver) and receiver.count("lambda:") == 1, "it may start the worker and nothing else"
-assert re.search(r"Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:chatwoot/\*'", receiver), \
+assert re.search(r"Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:\$\{ChatwootSecretPrefix\}\*'", receiver), \
     "it reads only secrets named chatwoot/..."
 assert receiver.count("Action: secretsmanager:") == 1
 code = re.sub(r"#[^\n]*", "", receiver)
@@ -83,7 +85,7 @@ assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: 
 assert re.search(r"Action: s3:GetObject\n\s+Resource: !Sub '\$\{SitesBucket\.Arn\}/knowledge/tenant/\*'", worker), "it reads the shelves of the businesses and nothing else in the bucket"
 assert re.search(r"Action: s3:ListBucket\n\s+Resource: !GetAtt SitesBucket\.Arn\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix: \['knowledge/tenant/\*'\]", worker), "listing is limited to the same prefix"
 assert re.search(r"Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:\$\{AiSecretName\}-\?\?\?\?\?\?'", worker), "the platform's Google key, this one secret"
-assert re.search(r"Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:chatwoot/\*'", worker), "the bot token and account id: secrets named chatwoot/..."
+assert re.search(r"Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:\$\{ChatwootSecretPrefix\}\*'", worker), "the bot token and account id: secrets under the Chatwoot prefix"
 assert worker.count("Action: secretsmanager:") == 2, "exactly two secret statements: the bot token and the platform's Google key"
 code = re.sub(r"#[^\n]*", "", worker)
 # a dynamic reference ({{resolve:ssm:...}}) is read by CloudFormation at deploy time with the deployer's rights; it grants the worker nothing
@@ -91,7 +93,8 @@ code = re.sub(r"\{\{resolve:[^}]*\}\}", "", code)
 assert sorted(re.findall(r"Action: ([\w:]+)", code)) == ["bedrock:InvokeModel", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "s3:GetObject", "s3:GetObject", "s3:ListBucket", "secretsmanager:GetSecretValue", "secretsmanager:GetSecretValue"], "exactly these single-action permissions"
 bedrock_resources = re.findall(r"bedrock:[^\s']*", code)
 assert sorted(bedrock_resources) == sorted(['bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-5-5', 'bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-5-5', 'bedrock:*::foundation-model/anthropic.claude-haiku-5-5', 'bedrock:*::foundation-model/anthropic.claude-sonnet-5-5', 'bedrock:InvokeModel']), "Bedrock: asking the two offered Claude models, nothing else of Bedrock"
-assert re.findall(r"Action: \[([\w:, ]+)\]", code) == ["dynamodb:GetItem, dynamodb:PutItem", "dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem", "dynamodb:GetItem, dynamodb:PutItem", "dynamodb:GetItem, dynamodb:PutItem", "dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchWriteItem"], "sheet linking, daily tool cap, lead analytics, memory table, and trace writes"
+assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['consistchk#\*'\]", worker), "the consistency check's remembered answers: single items only"
+assert re.findall(r"Action: \[([\w:, ]+)\]", code) == ["dynamodb:GetItem, dynamodb:PutItem", "dynamodb:GetItem, dynamodb:PutItem", "dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem", "dynamodb:GetItem, dynamodb:PutItem", "dynamodb:GetItem, dynamodb:PutItem", "dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchWriteItem"], "consistency answers, sheet linking, daily tool cap, lead analytics, memory table, and trace writes"
 assert re.search(r"UseTraces\n\s+- Effect: Allow\n\s+Action: \[dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:BatchWriteItem\]\n\s+Resource: !GetAtt TracesTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['t#cw:\*'\]", worker), "traces: write only under a business's own prefix t#cw:, only when traces are on, never read or delete"
 assert re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", code) == ["${SitesBucket.Arn}/knowledge/tenant/*", "${SitesBucket.Arn}/chatwoot-media/*"], "objects under knowledge/tenant/ (read the shelves) and chatwoot-media/ (read the owners' media) only: not the class library, not a student's shelf, not a site"
 for forbidden in ("lambda:", "dynamodb:Scan", "dynamodb:Query", "dynamodb:DeleteItem", "dynamodb:*", "s3:PutObject", "s3:DeleteObject", "s3:*", "TokensTable", "kms:", "iam:", "ssm:", "cloudfront",
@@ -169,9 +172,9 @@ assert re.search(r"Action: \[s3:PutObject, s3:GetObject\]\n\s+Resource: !Sub '\$
 plain = re.sub(r"- !If[^\n]*\n\s+- UseTraces\n.*?- !Ref AWS::NoValue\n", "", code, flags=re.S)  # the two traces statements are checked on their own just below
 assert re.search(r"UseTraces\n\s+- Effect: Allow\n\s+Action: \[dynamodb:GetItem, dynamodb:Query\]\n\s+Resource: !GetAtt TracesTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['t#cw:\*'\]", admin), "traces: read only, under a business's own prefix"
 assert re.search(r"UseTraces\n\s+- Effect: Allow\n\s+Action: dynamodb:Query\n\s+Resource: !Sub '\$\{TracesTable\.Arn\}/index/by-app'\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['cw:\*'\]", admin), "and the by-app index for cw: owners only"
-assert re.search(r"Action: \[secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret\]\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:chatwoot/\*'", admin) and len(re.findall(r"secretsmanager:[A-Z]", code)) == 3, "Studio's connection card: read, put and create, on chatwoot/* only"
+assert re.search(r"Action: \[secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret\]\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:\$\{ChatwootSecretPrefix\}\*'", admin) and len(re.findall(r"secretsmanager:[A-Z]", code)) == 3, "Studio's connection card: read, put and create, on the Chatwoot prefix only"
 assert "AiSecretName" not in admin and "DeleteSecret" not in admin and "secretsmanager:*" not in admin, "never the platform's Google key, never a delete"
-plain = re.sub(r"Action: \[secretsmanager:[^\]]*\]\n\s+Resource: [^\n]*chatwoot/\*'\n", "", plain)  # that one statement is checked just above
+plain = re.sub(r"Action: \[secretsmanager:[^\]]*\]\n\s+Resource: [^\n]*\{ChatwootSecretPrefix\}\*'\n", "", plain)  # that one statement is checked just above
 for forbidden in ("secretsmanager:", "dynamodb:Scan", "dynamodb:Query", "dynamodb:UpdateItem", "dynamodb:BatchWriteItem", "dynamodb:*", "msg#", "TokensTable", "s3:DeleteObject", "s3:ListBucket", "s3:*", "kms:", "ChatwootMemoryTable",
                   "iam:", "ssm:", "cloudfront", "StudentDataTable", "TracesTable", "AiSecretName", "Resource: '*'", "Action: '*'", "VpcConfig"):
     assert forbidden not in plain, f"the admin function must not have {forbidden}"
@@ -200,11 +203,12 @@ print("test_template_chatwoot.py: the Chatwoot adapter is off by default, scoped
 # ---- the books function (Studio's Knowledge tab): the only writer of the shelves, reached only by the admin function
 books_fn = re.sub(r"#[^\n]*", "", block("ChatwootBooksFunction"))
 assert "Condition: UseChatwoot" in books_fn and "Handler: chatwoot_books.handler" in books_fn and "MaximumRetryAttempts: 0" in books_fn and "Events:" not in books_fn, "no way in except the admin function's invoke"
-assert sorted(re.findall(r"Action: (\[[^\]]*\]|[\w:]+)", books_fn)) == ["[s3:GetObject, s3:DeleteObject]", "[s3:GetObject, s3:PutObject, s3:DeleteObject]", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "s3:ListBucket", "secretsmanager:GetSecretValue"], "exactly these permissions"
+assert sorted(re.findall(r"Action: (\[[^\]]*\]|[\w:]+)", books_fn)) == ["[dynamodb:GetItem, dynamodb:PutItem]", "[s3:GetObject, s3:DeleteObject]", "[s3:GetObject, s3:PutObject, s3:DeleteObject]", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "s3:ListBucket", "secretsmanager:GetSecretValue"], "exactly these permissions"
 assert re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", books_fn) == ["${SitesBucket.Arn}/chatwoot-books/*", "${SitesBucket.Arn}/knowledge/tenant/*"] and "s3:prefix: ['knowledge/tenant/*']" in books_fn, "its own two prefixes only"
 books_raw = block("ChatwootBooksFunction")  # with the keys (they hold a #)
-assert "dynamodb:LeadingKeys: ['books#*', 'tenant#*', 'usage#*']" in books_raw and books_raw.count("dynamodb:LeadingKeys: ['books#*']") == 1 and books_raw.count("dynamodb:LeadingKeys: ['usage#*']") == 1, "the book list, the business and its spend; writes to the list and the spend only"
-assert re.search(r"secret:\$\{AiSecretName\}-\?\?\?\?\?\?'", books_fn) and "chatwoot/*" not in books_fn, "the Google key and no bot secret"
+assert "dynamodb:LeadingKeys: ['books#*', 'tenant#*', 'usage#*']" in books_raw and books_raw.count("dynamodb:LeadingKeys: ['books#*']") == 1 and books_raw.count("dynamodb:LeadingKeys: ['usage#*']") == 1 \
+    and books_raw.count("dynamodb:LeadingKeys: ['emb#*']") == 1, "the book list, the business and its spend, and the embedding cache; writes to the list, the spend and the cache only"
+assert re.search(r"secret:\$\{AiSecretName\}-\?\?\?\?\?\?'", books_fn) and "chatwoot/*" not in books_fn and "ChatwootSecretPrefix" not in books_fn, "the Google key and no bot secret"
 assert "ChatwootBooksFunction" not in block("ChatwootReceiverFunction") and "ChatwootBooksFunction" not in block("ChatwootWorkerFunction") and "ChatwootBooksFunction" not in block("ChatwootSweeperFunction"), "only the admin function may call it"
 print("  ok  the books function: its own narrow permissions (the list item, two bucket prefixes, the Google key), no way in except the admin function")
 

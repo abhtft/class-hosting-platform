@@ -167,6 +167,20 @@ Parameters:
     Description: >
       Which model answers customers of an agent whose published version names no provider: gemini (Google) or bedrock (Amazon Bedrock, Claude Haiku 5.5, no key). A version
       can choose its own in Studio. The other one is the spare when the first is refused. Needs the model access for Claude Haiku 5.5 in Bedrock for bedrock.
+  ChatwootSecretPrefix:
+    Type: String
+    Default: chatwoot/
+    AllowedPattern: '^chatwoot(-[a-z0-9-]+)?/$'
+    Description: >
+      Where the Chatwoot connection of each agent is kept in Secrets Manager (<prefix><agent name>). The first platform keeps chatwoot/; another platform in the same
+      account (the dev stack) gets its own, for example chatwoot-dev/, from the installer on its first install, so the two never read each other's bots.
+  BackendEnvParameterPrefix:
+    Type: String
+    Default: /student-deploy/backend-env
+    AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
+    Description: >
+      Where a move between accounts leaves each student backend's own settings (one SecureString per site: <prefix>/<site>) until the student publishes the
+      backend again on the new platform; the portal reads it once, puts the values on the new function and deletes it. Another stack gets its own prefix.
   ConnectorEnabled:
     Type: String
     Default: 'false'
@@ -331,6 +345,7 @@ Globals:
         KEYS_PARAM: !Ref KeysParameterName
         TOKENS_TABLE: !Ref TokensTable
         TEACHER_PARAM: !Ref TeacherParameterName
+        BACKEND_ENV_PARAM: !Ref BackendEnvParameterPrefix
         OFFLINE_GRACE_DAYS: !Ref OfflineGraceDays
         TENANT_DISTRIBUTION_ID: !Ref TenantDistributionId
         ROUTING_ENDPOINT: !Ref RoutingEndpoint
@@ -1500,6 +1515,7 @@ Resources:
       Timeout: 10 # Chatwoot gives up after 5 seconds
       Environment:
         Variables:
+          CHATWOOT_SECRET_PREFIX: !Ref ChatwootSecretPrefix # the agents' connection secrets: <prefix><agent name>
           CHATWOOT_TABLE: !Ref ChatwootTable
           CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction
       Policies:
@@ -1519,9 +1535,9 @@ Resources:
             - Effect: Allow # start the worker (this one function)
               Action: lambda:InvokeFunction
               Resource: !GetAtt ChatwootWorkerFunction.Arn
-            - Effect: Allow # the bot secrets only: chatwoot/<agent name>
+            - Effect: Allow # the bot secrets only: <ChatwootSecretPrefix><agent name>
               Action: secretsmanager:GetSecretValue
-              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:chatwoot/*'
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ChatwootSecretPrefix}*'
       Events:
         Webhook:
           Type: HttpApi
@@ -1544,6 +1560,7 @@ Resources:
         MaximumRetryAttempts: 0 # the message item decides what was done; an automatic second run could answer a customer twice
       Environment:
         Variables:
+          CHATWOOT_SECRET_PREFIX: !Ref ChatwootSecretPrefix # the agents' connection secrets: <prefix><agent name>
           CHATWOOT_TABLE: !Ref ChatwootTable
           CHATWOOT_BASE_URL: !Ref ChatwootBaseUrl
           CHATWOOT_AUTH_STYLE: !Ref ChatwootAuthStyle
@@ -1575,6 +1592,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*']
+            - Effect: Allow # the consistency check remembers its answer for the same texts (consistchk#<tenant>#<hash>, with a ttl), so Publish does not pay twice for one question
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['consistchk#*']
             - Effect: Allow # linking a Google Sheet to a business (sheet_ownership.py): the one-time code (sheetpend#...) and who owns which sheet (sheetown#...); single items, never deleted
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootTable.Arn
@@ -1625,7 +1648,7 @@ Resources:
               Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AiSecretName}-??????'
             - Effect: Allow # the agent bot's token and account id: the same chatwoot/<agent name> secrets, nothing else
               Action: secretsmanager:GetSecretValue
-              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:chatwoot/*'
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ChatwootSecretPrefix}*'
             - Effect: Allow # Amazon Bedrock: ask the offered Claude models (Converse needs InvokeModel) through the US inference profiles; these models only, nothing else of Bedrock
               Action: bedrock:InvokeModel
               Resource:
@@ -1865,6 +1888,7 @@ Resources:
       Timeout: 29 # Studio's test chat waits for the worker's answer (the API's own limit is 30 seconds)
       Environment:
         Variables:
+          CHATWOOT_SECRET_PREFIX: !Ref ChatwootSecretPrefix # the agents' connection secrets: <prefix><agent name>
           CHATWOOT_TABLE: !Ref ChatwootTable
           CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction
           CHATWOOT_BOOKS_FUNCTION: !Ref ChatwootBooksFunction
@@ -1922,7 +1946,7 @@ Resources:
               Resource: !GetAtt ChatwootBooksFunction.Arn
             - Effect: Allow # connect an agent to Chatwoot from Studio: make and change the agent's own secret chatwoot/<agent> (bot secret, bot token, account number) and read it to change one value; a value is never returned
               Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret]
-              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:chatwoot/*'
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ChatwootSecretPrefix}*'
             - !If # traces: the owner's Activity list reads a business's own traces (t#cw:... and the by-app index for cw:...), read only
               - UseTraces
               - Effect: Allow
@@ -1980,6 +2004,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['books#*']
+            - Effect: Allow # the embedding cache (emb#<hash>): a passage embedded before is not paid for again, so a new version of a book pays only for what changed
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['emb#*']
             - Effect: Allow # count what reading a book cost against its business's month
               Action: dynamodb:UpdateItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -2275,6 +2305,9 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AuthGoogleParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GitHubParameterName}'
+            - Effect: Allow # a student backend's own settings left by a move between accounts: read once on its first publish here, then deleted (backends.py)
+              Action: [ssm:GetParameter, ssm:DeleteParameter]
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${BackendEnvParameterPrefix}/*'
             - Effect: Allow # sign-in for student apps (docs/AUTH_PLAN.md): the one shared user pool and each app's client. Cognito has no resource-level limits on creating pools, so this is account-wide
               Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateIdentityProvider]
               Resource: '*'

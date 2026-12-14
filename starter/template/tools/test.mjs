@@ -11,7 +11,7 @@
 // Backend tests are never uploaded with the backend. Exit code 1 when a test fails, so a GitHub Action can show it.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +37,10 @@ const files = (dir, test) => {
 
 function run(label, cmd, cmdArgs, cwd, env = {}) {
   console.log(`\n▶ ${label}: ${[cmd, ...cmdArgs].join(' ')}`);
-  const r = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' });
+  // A shell joins the arguments with spaces, so a full path such as C:\Program Files\nodejs\node.exe would be cut at the space.
+  // Only a bare command name (python) needs the shell on Windows; a full path runs directly.
+  const useShell = process.platform === 'win32' && !isAbsolute(cmd);
+  const r = spawnSync(cmd, cmdArgs, { cwd, stdio: 'inherit', env: { ...process.env, ...env }, shell: useShell });
   if (r.error) return { label, state: 'skipped', note: `could not start ${cmd} (${r.error.code ?? r.error.message})` };
   return { label, state: r.status === 0 ? 'passed' : 'failed' };
 }

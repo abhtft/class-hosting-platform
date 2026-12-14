@@ -134,6 +134,39 @@ assert inbox2["open"] == inbox["open"] - 2
 alice_entry = next(x for x in inbox2["portal"] if x["id"] == res["id"])
 assert alice_entry["done"] is True and alice_entry["done_at"] == T0 + 305
 
+# ---- 5b. Teacher reply on a student's feedback (Inbox spec S3 B) ----
+assert call("POST", f"/api/admin/feedback/{res['id']}/reply", {"text": "hi"}, session=alice_sess)[0] == 401
+reply_canary = "REPLY_CANARY_TEXT Fixed in the next update"
+buf3 = io.StringIO()
+with contextlib.redirect_stdout(buf3):
+    st, rep = call("POST", f"/api/admin/feedback/{res['id']}/reply", {"text": f"  {reply_canary}\x07 "}, session=admin, now=T0 + 320)
+assert st == 200 and rep["ok"] is True, rep
+assert "REPLY_CANARY" not in buf3.getvalue(), "reply text must never appear in logs"
+st, mine = call("GET", "/api/student/feedback", session=alice_sess, now=T0 + 321)
+item = next(x for x in mine["items"] if x["id"] == res["id"])
+assert item["reply"]["text"] == reply_canary and item["reply"]["at"] == T0 + 320, item
+assert item["done"] is True
+st, bobs = call("GET", "/api/student/feedback", session=bob_sess, now=T0 + 321)
+assert all("reply" not in x for x in bobs["items"]), "a reply shows only to the student it answers"
+st, inbox3 = call("GET", "/api/admin/feedback", session=admin, now=T0 + 322)
+assert next(x for x in inbox3["portal"] if x["id"] == res["id"])["reply"]["text"] == reply_canary
+# replying to an open item marks it done (answered items leave the Inbox, S7 A); a second reply replaces the first
+bob_open = next(x for x in bobs["items"] if not x["done"])
+st, _ = call("POST", f"/api/admin/feedback/{bob_open['id']}/reply", {"text": "Thanks!"}, session=admin, now=T0 + 323)
+assert st == 200
+st, _ = call("POST", f"/api/admin/feedback/{bob_open['id']}/reply", {"text": "Thanks, fixed now."}, session=admin, now=T0 + 324)
+st, bobs2 = call("GET", "/api/student/feedback", session=bob_sess, now=T0 + 325)
+answered = next(x for x in bobs2["items"] if x["id"] == bob_open["id"])
+assert answered["done"] is True and answered["reply"] == {"text": "Thanks, fixed now.", "at": T0 + 324}
+assert bobs2["open"] == bobs["open"] - 1
+# portal or visitor feedback has no student to read a reply: 400, and nothing is stored
+st, err = call("POST", f"/api/admin/feedback/{help_fb['id']}/reply", {"text": "hello"}, session=admin)
+assert st == 400 and "Mark it done" in err["message"], err
+for bad in [{}, {"text": ""}, {"text": "   "}, {"text": 5}, {"text": "x" * 501}]:
+    assert call("POST", f"/api/admin/feedback/{res['id']}/reply", bad, session=admin)[0] == 400, bad
+assert call("POST", f"/api/admin/feedback/{'0'*16}/reply", {"text": "hi"}, session=admin)[0] == 404
+assert call("POST", "/api/admin/feedback/bad-id/reply", {"text": "hi"}, session=admin)[0] == 400
+
 # ---- 6. App feedback from class_storage (D5) ----
 alice_tok = portal.db().get(f"tok#{alice_id}")
 storage.set_storage(alice_tok, {"enabled": True}, T0)

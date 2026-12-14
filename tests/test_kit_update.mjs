@@ -182,7 +182,8 @@ try {
   const movedRun = platform(moved, 'sync', '--portal', portal);
   assert.equal(movedRun.status, 0, movedRun.text);
   assert.match(movedRun.text, /moved\s+frontend\/src\/FeedbackButton\.tsx/);
-  assert.equal(read(join(moved, 'frontend', 'src', 'FeedbackButton.tsx')), read(join(repo, 'starter', 'template', 'frontend', 'src', 'FeedbackButton.tsx')));
+  // The kit writes LF; a Windows checkout with core.autocrlf has CRLF in the repo tree.
+  assert.equal(read(join(moved, 'frontend', 'src', 'FeedbackButton.tsx')), read(join(repo, 'starter', 'template', 'frontend', 'src', 'FeedbackButton.tsx')).replace(/\r\n/g, '\n'));
   const movedBackup = join(moved, '.kit-backup', readdirSync(join(moved, '.kit-backup'))[0], 'frontend', 'src', 'FeedbackButton.tsx');
   assert.match(read(movedBackup), /Share a suggestion or report a problem/, 'the old form is backed up first');
   assert.doesNotMatch(platform(moved, 'sync', '--portal', portal).text, /moved\s+frontend/, 'it moves once');

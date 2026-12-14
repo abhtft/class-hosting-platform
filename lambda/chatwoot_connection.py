@@ -8,11 +8,12 @@ and kept in the agent's secret `chatwoot/<agent>` in Secrets Manager, the same s
 Rules this module keeps: a value is never in a return, a log line or an error message (an error names the field, not what was typed); an empty or missing field keeps what is stored; the
 checks are about the SHAPE of what was pasted (no spaces, a sane length), because a wrong paste is the usual mistake and it otherwise shows up only as a bot that stays silent."""
 import json
+import os
 import re
 
 import chatwoot_registry as reg
 
-SECRET_PREFIX = "chatwoot/"  # the secret of agent <id> is chatwoot/<id> (chatwoot_api reads exactly this name)
+SECRET_PREFIX = os.environ.get("CHATWOOT_SECRET_PREFIX") or "chatwoot/"  # the secret of agent <id> is <prefix><id>: chatwoot/ for the first platform, its own prefix for another stack (template: ChatwootSecretPrefix); the template lets the functions read exactly this prefix
 VALUE_FIELDS = {"bot_secret": "The bot secret", "api_token": "The bot access token"}
 _VALUE = re.compile(r"[\x21-\x7e]{8,512}")  # printable ASCII without spaces: what Chatwoot shows; a pasted space or line break is the usual mistake
 _BY = re.compile(r"[^\x00-\x1f\x7f]{1,120}")
