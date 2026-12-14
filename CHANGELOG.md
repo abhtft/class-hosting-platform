@@ -12,6 +12,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Platform CI:** a new warn-only `visit` job runs the visit test on the starter on every push, so changes to the kit's look and overlays are measured.
 - **What you must do:** nothing. It reaches students when you publish the kit.
 
+**Kind of app and the design brief, phase 1 item 3 of the student app quality plan (kit change only).**
+
+- **`"kind"` in `site.json`** (optional): `coaching`, `portfolio`, `shop`, `community`, `tool`, `event` or `other` (the starter says `other`). `npm run check` shows it, warns about any other word (`site-kind-unknown`, treated as `other`) and says nothing when it is left out, so older apps are not touched. It changes nothing on the page yet; later steps use it for recipes and checks.
+- **`INTERVIEW.md`:** a new **Coaching institute or tuition centre** kind, the `kind` word for every kind, and a **design brief** step: before `SPEC.md` the AI offers 2 or 3 really different directions (look, type, first screen, motion: still, gentle or lively, always stopping for reduced motion) and the student picks one. `SPEC.md` gains a **Kind** line and a **Design direction** block (in place of "Look").
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
 - **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.

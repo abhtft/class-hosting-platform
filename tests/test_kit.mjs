@@ -307,12 +307,12 @@ say('building twice gives the same manifest; every text file uses LF');
 {
   const interview = lf(join(kit, 'INTERVIEW.md'));
   assert.ok(JSON.parse(read(join(kit, 'platform.json'))).managed.includes('INTERVIEW.md'), 'INTERVIEW.md is a platform file: it follows your teacher version');
-  for (const need of ['At most two rounds', '3 to 6 questions', 'Never ask about technology', 'SPEC.md', 'Is this right?', 'Skip it', 'cannot do', 'class storage']) assert.ok(interview.includes(need), `INTERVIEW.md must say: ${need}`);
+  for (const need of ['At most two rounds', '3 to 6 questions', 'Never ask about technology', 'SPEC.md', 'Is this right?', 'Skip it', 'cannot do', 'class storage', '## The design brief', 'reduced motion', '## Design direction', '**Kind:**', '`coaching`']) assert.ok(interview.includes(need), `INTERVIEW.md must say: ${need}`);
   for (const kind of ['Personal or portfolio site', 'Shop or small business', 'Event or invitation', 'Quiz, game or learning tool', 'Notes, blog or journal', 'Tracker or dashboard', 'Form or survey', 'AI helper or chatbot']) assert.ok(interview.includes(kind), `the interview covers: ${kind}`);
   for (const copy of ['AGENTS.md', 'GEMINI.md', '.github/copilot-instructions.md', '.windsurfrules', '.cursor/rules/class-platform.mdc', '.claude/skills/class-platform/SKILL.md']) assert.match(lf(join(kit, copy)), /read `INTERVIEW.md` and run the short interview/, `${copy} sends the assistant to the interview`);
   const questions = interview.slice(interview.indexOf('## Questions every app needs'), interview.indexOf('## Writing'));
   assert.ok(questions.length > 500 && !/React|Vite|Lambda|DynamoDB|database/.test(questions), 'the questions never ask the student about technology');
-  say('the kit ships INTERVIEW.md (rounds, defaults, platform limits, nine kinds of app, SPEC.md) and every editor rule file points to it');
+  say('the kit ships INTERVIEW.md (rounds, defaults, platform limits, kinds of app with their site.json word, the design brief, SPEC.md) and every editor rule file points to it');
 }
 
 // the kit's contents may only change together with a kitVersion bump: without one, `status` and the update notice tell students "up to date"
