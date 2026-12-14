@@ -12,6 +12,7 @@ import { publicNameSection } from './public_name.js';
 import { buildLevelsSection } from './build_levels.js';
 import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
+import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1049,6 +1050,7 @@ function drawerContent(t) {
   }
   if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
   if (t.leads?.available) features.push(leadsFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-leads').click(); } }));
+  if (t.site_chat?.available) features.push(siteChatFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature })); // Studio chat on client sites (site_chat.js)
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },

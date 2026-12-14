@@ -83,6 +83,8 @@ def record(store, event, tenant_id, outcome, data, now, started_ms=None):
         once = {"slug": owner, "app": owner, "day": traces.day_id(int(now)), "started": ts_ms, "level": LEVEL, "ttl": expires, "agent": str(event.get("agent_id") or ""), "route": route,
                 "version": int(metrics.get("version") or 0), "channel": str(metrics.get("channel") or ""), "status": str(outcome.get("status") or ""), "reason": str(outcome.get("reason") or ""),
                 "message_id": int(event.get("message_id") or 0), "conversation_id": int(event.get("conversation_id") or 0)}
+        if isinstance(event.get("site"), str) and event["site"]:  # a visitor on a client's site (sitechat/): which site, never the words
+            once.update({"source": "site", "site": event["site"][:30]})
         adds = {"spans": len(rows), "tokens": int(metrics.get("tokens") or 0), "cost_micro": int(metrics.get("cost_micro") or 0), "llm_ms": int(metrics.get("llm_ms") or 0),
                 "llm_calls": 1 if used_llm(metrics) else 0}
         if outcome.get("status") != "replied":

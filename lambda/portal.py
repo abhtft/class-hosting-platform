@@ -269,6 +269,7 @@ legacy_names = lambda: set()  # noqa: E731
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
+apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
 # A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
 mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)
 drop_alias = lambda alias: None  # noqa: E731  (deletes sites/<alias>/)
@@ -397,6 +398,7 @@ def view(item, now, site_url):
         "settings": student_settings_view(item, now),
         "playground": playground_view(item),
         "leads": leads_view(item),
+        "site_chat": site_chat_view(item),
         "build_levels": build_levels_view(item),
         "kit": kit_view(item),
         **master_token_view(item),
@@ -416,6 +418,11 @@ def playground_view(item):
 def leads_view(item):
     import leads
     return leads.view(item)
+
+
+def site_chat_view(item):
+    import site_chat_switch
+    return site_chat_switch.view(item)
 
 
 KIT_VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?$")
@@ -765,6 +772,13 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads
             item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads)
+            return reply(200, token=view(item, now, site_url), pages=pages)
+        chat_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/studio-chat", path)
+        if chat_set and method in ("GET", "POST"):  # Studio chat on client sites: the switch, the linked bot and the site's audience (site_chat_switch.py)
+            import site_chat_switch
+            if method == "GET":
+                return reply(200, **site_chat_switch.status(get_token(chat_set.group(1))))
+            item, pages = site_chat_switch.set_switch(get_token(chat_set.group(1)), body, now, apply_site=apply_site_chat)
             return reply(200, token=view(item, now, site_url), pages=pages)
         if (method, path) == ("GET", "/api/admin/playground"):  # the Playground: is the GitHub App set up, and which projects have a repo
             import playground

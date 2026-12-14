@@ -157,6 +157,24 @@ export async function runVerify({ portal, login = null, features = [], repo, fet
   return summary(checks);
 }
 
+/**
+ * The Chatwoot adapter, from outside (only when it is installed). `webhook` is the stack's ChatwootWebhookUrl (.../hooks/chatwoot). The receiver must
+ * refuse an agent that does not exist with 401: a 500 means it cannot read the bots' secrets (their prefix or its permission is wrong). The admin API
+ * (.../admin/agents) must refuse a request without a business key. Nothing is created and no real agent is named.
+ */
+export async function chatwootChecks({ webhook, fetchImpl = fetch }) {
+  const checks = [];
+  const add = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail: ok ? '' : String(detail) });
+  const base = String(webhook).replace(/\/$/, '');
+  const get = (url, init) => fetchImpl(url, init).then((r) => r, (e) => ({ status: 0, error: e.message }));
+  const bot = await get(`${base}/zz-verify-no-such-agent`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  add('The Chatwoot bot receiver refuses an unknown agent (401)', bot.status === 401,
+    bot.status === 500 ? 'HTTP 500: it cannot read the bots\' connections (check the Chatwoot secret prefix and the functions\' permission to read it)' : `HTTP ${bot.status}${bot.error ? ` (${bot.error})` : ''}`);
+  const admin = await get(base.replace(/\/hooks\/chatwoot$/, '/admin/agents'), { method: 'GET' });
+  add('The Studio admin API needs a business key (401 without one)', admin.status === 401, `HTTP ${admin.status}${admin.status === 200 ? ': it answered without a key' : ''}`);
+  return checks;
+}
+
 function summary(checks, publicOnly = false) {
   const failed = checks.filter((c) => !c.ok && !c.warn && !(publicOnly && c.name === 'Signed-in checks'));
   return { ok: failed.length === 0, publicOnly, checks, failed: failed.length,

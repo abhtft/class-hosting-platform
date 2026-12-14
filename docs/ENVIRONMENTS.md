@@ -52,6 +52,6 @@ Claude never runs `plan`, `apply`, `destroy` or any `setup.mjs` command against 
 2. Per-stack names in the installer ([#71](https://github.com/abhtft/class-hosting-platform/pull/71), merged 2026-12-14).
 3. New account ready (profile, CloudFront verification, concurrency request); dev keys. [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) section 2.
 4. Dev install from `develop` on `dev.<root>`, teacher login, `verify`; `zz-` test sites only. Section 3 there.
-5. Decide how the parts `transfer` does not carry yet are moved (Chatwoot adapter and its data, sign-in state, backend variables), then rehearse the move into a separate stack `student-hosting-rehearsal` and remove it. `transfer` cannot copy into an existing stack, so the rehearsal never touches dev. Section 4 there.
+5. Rehearse the move into a separate stack `student-hosting-rehearsal` and remove it. `transfer` cannot copy into an existing stack, so the rehearsal never touches dev. Section 4 there.
 6. The move on Sunday 27 Dec: first release pull request merged; `transfer` from `main`; DNS switched; keys, alerts and sign-in set again; students run `npm run trust` and publish again. Section 5 there. The old account emptied only on the owner's own typed `destroy`, by 30 Dec. Section 6 there.
 7. After the move, optionally: an Actions button that deploys `develop` to dev with a role limited to the dev stack and the owner's approval in GitHub.

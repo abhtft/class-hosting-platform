@@ -17,7 +17,7 @@ Placeholders: `<old>` and `<new>` are the AWS profiles of the old and the new ac
 
 | # | Bottleneck | What to do |
 |---|---|---|
-| B1 | **`transfer` does not yet carry the Chatwoot adapter, its data and secrets, the sign-in state or students' backend variables** (gaps G1 to G3, G5, G6, G9, G10 in [notes/MIGRATION-AUDIT.md](notes/MIGRATION-AUDIT.md), still open on 2026-12-14). A plain transfer would build prod without the adapter and lose every business, agent and bot secret. | **Decide before 21 Dec** (section 4): fix the gaps in code first, or move those parts by hand with a written list. The rehearsal (section 4) shows what is missing before the real day. |
+| B1 | `transfer` did not carry the Chatwoot adapter, its data and secrets, the sign-in state or students' backend variables (gaps G1 to G3, G5, G6, G9, G10 in [notes/MIGRATION-AUDIT.md](notes/MIGRATION-AUDIT.md)). | **Fixed in code** (pull request 74, on `develop`): `transfer` now carries them, leaves sign-in state behind on purpose, and ends with a short list of what people still do (section 5). The rehearsal (section 4) proves it. |
 | B2 | `transfer` always installs a **new** stack; it refuses a stack that already exists. So it cannot copy a site into the running dev stack. | Rehearse into its own stack, `student-hosting-rehearsal`, and remove it afterwards. Dev holds only fresh `zz-` test sites. |
 | B3 | `transfer` keeps its progress in `.class-platform/transfer/` (by account pair, not by stack). After the rehearsal, the real move would resume from the rehearsal's last step and skip the install. | Delete `.class-platform/transfer/` after the rehearsal (section 4, last step). |
 | B4 | New account limits: CloudFront verification can take days; Lambda concurrency may start at 10. | Check both on day one (section 2). |
@@ -25,7 +25,7 @@ Placeholders: `<old>` and `<new>` are the AWS profiles of the old and the new ac
 | B6 | `transfer` installs prod **without** the alert e-mail. And `install --alert-email` and `alerts` each make a budget named after **their stack**, though every budget counts the whole account. | Dev installs with `--alert-email` and a $15 budget on day one, which covers the account. Prod gets its alert e-mail with `alerts` after the move; then delete one of the two budgets (section 5). |
 | B7 | The laptop's saved state `.class-platform/install.json` belongs to the **old** prod. | Right after the move, rename it (section 5). The next `plan --profile <new>` rebuilds the state from the live stack. |
 | B8 | A new account means a new kit-signing key. Students' projects refuse the new kit until they trust it. | One message to students: run `npm run trust` (section 5). |
-| B9 | AI keys, the Google sign-in client and students' backends are not copied. | `secrets`, the Google parameter and "publish again" are on the checklists. |
+| B9 | The Google sign-in client and students' backend functions are not copied (AI keys and backend settings are). | The Google parameter and "publish again" are on the checklists. |
 
 ## 2. One-time: get the new account ready (by 16 Dec)
 
@@ -58,12 +58,7 @@ From the laptop clone, on `develop`:
 
 Done when: dev answers on `deploy.dev.<root>`, `verify` passes, and the laptop has `.class-platform/install-student-hosting-dev.json`.
 
-## 4. Before the move: decide B1, then rehearse (21 to 23 Dec)
-
-**Decision needed by 21 Dec (B1):** for the Chatwoot adapter, its registry and secrets, the sign-in state and students' backend variables, choose one:
-- A. Fix the gaps in `transfer` first (pull requests to `develop`, tried on dev, released to `main` on 20 Dec or by hand before 27 Dec).
-- B. Move those parts by hand on the day, from a written list made in the rehearsal.
-- C. Move the class platform with `transfer` now and the Chatwoot agents and Studio as a separate move ([notes/CHATWOOT-MIGRATION-PLAN.md](notes/CHATWOOT-MIGRATION-PLAN.md)).
+## 4. Before the move: rehearse (21 to 23 Dec)
 
 **Rehearsal** (from `main`, the code prod will run; nothing changes in the old account):
 - [ ] `git checkout main && git pull`
@@ -71,13 +66,13 @@ Done when: dev answers on `deploy.dev.<root>`, `verify` passes, and the laptop h
 - [ ] The first run stops at the certificate record for `*.<root>`. Add it (it stays for the real move), wait, run the same command again.
 - [ ] It installs, copies and runs `verify` on the rehearsal stack, and writes `class-transfer-dns.csv`. **Do not** change DNS and **do not** run `--finish`.
 - [ ] Open the rehearsal portal at its `cloudfront.net` address (printed at the end), sign in as teacher, check the students, sites and books are there.
-- [ ] Write down what is missing (Chatwoot businesses and agents, bot secrets, students' backend variables, sign-in) in your private notes: this is the list for B1.
+- [ ] Check the list printed at the end (what people still do after a move) and the Chatwoot bot rows in `class-transfer-dns.csv`. Open a Studio business's agent on the rehearsal portal to see that agents and versions came across.
 - [ ] Remove the rehearsal: `node setup.mjs destroy --everything --stack student-hosting-rehearsal --profile <new>` (it removes only that stack's own `sd-` functions).
 - [ ] **Delete the folder `.class-platform/transfer/`** (B3), so the real move starts from the beginning.
 
 ## 5. The move: prod to the new account (Sunday 27 Dec)
 
-Before: the release pull request from `develop` to `main` is merged (with the B1 fixes if you chose A), and students and clients were told publishing pauses for the day.
+Before: the release pull request from `develop` to `main` is merged (it carries the B1 fixes), and students and clients were told publishing pauses for the day.
 
 - [ ] Ask students to stop publishing. Anything published after the copy is not moved.
 - [ ] Safety backup of the old account: `node setup.mjs export <private folder> --profile <old>` (keep it private; it holds student keys).
@@ -86,10 +81,9 @@ Before: the release pull request from `develop` to `main` is merged (with the B1
 - [ ] `verify` inside the transfer passes. If it fails, stop here: the old platform is untouched and still live.
 - [ ] Open `class-transfer-dns.csv`. Switch `deploy.<root>` and `*.<root>` to the new values at the same time.
 - [ ] After DNS has spread: `node setup.mjs transfer --from <old> --to <new> --finish` attaches the domain to the new platform.
-- [ ] `node setup.mjs secrets --profile <new>`: the OpenRouter management key and the Gemini key.
 - [ ] `node setup.mjs alerts --email <your address> --budget 15 --profile <new>`, then `plan` and `apply <plan id>` to switch prod's alarms on. It makes a second budget for the same account: delete one of the two in Billing, Budgets.
 - [ ] Google sign-in: put the client in `/student-deploy/auth-google` in the new account and add the new return address in Google's console ([SIGN_IN.md](SIGN_IN.md)).
-- [ ] The B1 items, as decided in section 4.
+- [ ] The list printed at the end of `transfer`: students with a backend publish again (their settings come back by themselves), apps with sign-in run `npm run signin -- on`, sites with the get-in-touch card or Studio chat publish again, and each Chatwoot business pastes its new bot address from the CSV.
 - [ ] Rename the old saved state (B7): `.class-platform/install.json` becomes `.class-platform/install-old-account.json`.
 - [ ] `node setup.mjs status --profile <new>` and `node setup.mjs verify --profile <new>` both good.
 - [ ] Message to students: "The class moved. In each project run `npm run trust` once, then publish again. If you had your own domain, register it again on your page." (B8, B9)
