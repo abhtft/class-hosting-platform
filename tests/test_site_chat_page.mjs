@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -20,7 +20,7 @@ assert.ok(!/localStorage|sessionStorage|console\.(log|info|debug)|innerHTML/.tes
 
 // hintText without a DOM: common.js is only imported for h and toast
 globalThis.document = { createElement: () => ({}) };
-const { hintText } = await import(join(root, 'web/site_chat.js'));
+const { hintText } = await import(pathToFileURL(join(root, 'web/site_chat.js')).href);
 {
   const bot = { name: 'Front desk', business: 'acme' };
   assert.match(hintText({ enabled: false }, null), /Checking/);
