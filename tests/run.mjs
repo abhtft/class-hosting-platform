@@ -506,6 +506,11 @@ await step('student kit phase 2: React 19 and Vite 8 in the starter, safe instal
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site template repos: deploy without a token ends green, the weekly Update kit pull request, and the rules for template copies', () => {
+  const r = spawnSync('node', [join(here, 'test_site_template.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('build levels: the level table and checklist, npm run level, the gates npm run check reads, live-eval caps, and the guides every editor reads', () => {
   const r = spawnSync('node', [join(here, 'test_build_levels.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

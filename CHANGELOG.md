@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Site template repos: one token-free template, one copy per site (kit change, no AWS change).** Guide: `docs/STUDENT_KIT.md` section 1b; plan in the project files (`plans/SITE_TEMPLATE_PLAN.md`).
+
+- The kit's `deploy.yml` no longer fails when the repository has no `PORTAL_TOKEN` secret: the check and tests run, and the Deploy step ends green with a "Not deployed" notice. A template repository can hold the kit without a token.
+- New kit file `.github/workflows/kit-update.yml` (managed, so every project gets it at its next sync): every Monday, or from the Actions tab, it syncs the kit and opens one pull request "Update kit to X.Y.Z" with only kit files. It uses no secret. Workflow files it may not change are named in the pull request.
+- The AI rules explain "Use this template", where the token goes, and the Update kit pull request.
+- **What you must do:** for each site repo, allow GitHub Actions to create pull requests (Settings > Actions > General). Nothing to apply on AWS.
+
 **Kit versioning V1: one version number names one kit (no AWS change).** Plan: kit versioning plan (V1 of V1 to V5).
 
 - Work between releases now carries a pre-release version (`2.21.0-dev`); a released version's kit hash is frozen at its tag (a test checks every tag) and the Release workflow refuses a `-dev` version.
