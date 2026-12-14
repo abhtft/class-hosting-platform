@@ -16,9 +16,9 @@ const studentHtml = read('web/student.html');
 const student = read('web/student.js');
 const css = read('web/shared.css');
 
-// 1. The teacher page has the tab, the buttons, and the handoff
-assert.ok(teacherHtml.includes('id="tab-preview"'), 'teacher.html needs the Student view tab');
-assert.ok(teacher.includes("$('tab-preview').onclick"), 'the Student view tab is wired');
+// 1. The teacher page has the buttons (on each card and in the project panel) and the handoff; the old Student view tab is gone
+assert.ok(!teacherHtml.includes('id="tab-preview"') && !teacher.includes("'tab-preview'"), 'the Student view tab is removed: every card has its own button');
+assert.ok((teacher.match(/studentViewButton\(t\)/g) || []).length >= 2, 'the Student view button is on the project card and in the project panel');
 assert.ok(teacher.includes('`/api/admin/tokens/${t.id}/student-session`'), 'the teacher asks the server for a student session for one project');
 assert.ok(teacher.includes("window.open('about:blank', '_blank')"), 'the tab is opened inside the click, so the popup is not blocked');
 assert.ok(teacher.includes('Allow pop-ups for this site to open the student view.'), 'a blocked popup gets a clear message');
@@ -38,7 +38,7 @@ assert.ok(student.includes("event.origin !== location.origin || event.source !==
 assert.ok(student.includes("window.opener.postMessage({ type: 'student-preview-ready' }, location.origin)"), 'the student page says it is ready to its opener only');
 assert.ok(studentHtml.includes('id="preview-banner"'), 'student.html needs the preview banner');
 assert.ok(student.includes("`Teacher preview of ${token.student_name || token.slug}. Changes here change the real project.`"), 'the banner says the changes are real');
-assert.ok(student.includes("t.can_request_regen && !previewMode ?"), 'the teacher preview does not show Request regeneration');
+assert.ok(student.includes("t.can_request_regen && !previewMode ?"), 'the teacher preview does not show Ask for more time');
 assert.ok(student.includes("if (previewMode && !(await ask({ title: 'Publish to the live site?'"), 'a preview upload asks first');
 const [previewBoot, normalBoot] = student.slice(student.indexOf('if (previewMode) {')).split('} else {');
 assert.ok(!previewBoot.includes('initGoogle('), 'the Google part is not started in the preview');
@@ -54,7 +54,7 @@ for (const [file, text] of [['web/teacher.js', teacher], ['web/student.js', stud
 say('the changed scripts build every element as text: no innerHTML, no eval');
 
 // 5. Every element the new code looks up exists
-for (const id of ['tab-preview', 'tab-students', 'panel', 'tab-requests']) assert.ok(teacherHtml.includes(`id="${id}"`), `teacher.html needs #${id}`);
+for (const id of ['tab-students', 'panel', 'tab-requests']) assert.ok(teacherHtml.includes(`id="${id}"`), `teacher.html needs #${id}`);
 for (const id of ['preview-banner', 'status', 'logout', 'login-error', 'login-form', 'google-signin', 'title']) assert.ok(studentHtml.includes(`id="${id}"`), `student.html needs #${id}`);
 say('every element the student view code looks up exists');
 

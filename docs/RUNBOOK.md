@@ -130,7 +130,7 @@ Set up: create each department agent with type `department` (no inbox), publish 
 
 ## Student setting requests (My settings)
 
-- Test without AWS: `python tests/test_student_limits.py`. Local page: `python tests/dev_server.py 8777`, sign in with a demo token, press **View settings**.
+- Test without AWS: `python tests/test_student_limits.py`. Local page: `python tests/dev_server.py 8777`, sign in with a demo token, press **Settings and requests**.
 - The student's request is a `limit_requests` entry on the token item (`tok#...`), with `state` `pending`, `approved` or `declined`. The teacher sees it in **Requests** (`GET /api/admin/requests`, field `limit_requests`).
 - "The request does not show" for the teacher: it is older than `identity.requestTtlDays`, the project is revoked, or the entry was already answered. Check the item in the table.
 - "I cannot ask for this": the row says `requestable: false`. A switch that is on cannot be asked to go off; the teacher does that. Use the table's `value` and `maximum` to see what the server will accept.
