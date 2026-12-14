@@ -225,6 +225,35 @@ assert status == 200 and body["deleted"] == 1 and count() == remaining - 1
 assert call("POST", "/api/admin/leads/forget", {}, admin)[0] == 400
 print("  ok  delete a lead; forget a person by phone or e-mail on every site")
 
+# ---- a visitor deleted their account in the student's app (EU3): only that site, by e-mail, a "deleted on request" row ----
+mail = f"leela{AT}mail.example.com"
+for n, (where, address) in enumerate([("asha", mail), ("asha", mail.upper()), ("asha", f"other{AT}mail.example.com"), ("bina", mail)]):
+    leads._store.put({"pk": f"lead#{where}#{T0 + n:010d}#cafe{n:04d}", "kind": "lead", "slug": where, "email": address.lower(), "phone": "",
+                      "name": "Leela", "created_at": T0 + n, "status": "new", "ttl": T0 + 86400})
+leads._store.put({"pk": f"dup#asha#{leads.contact_hash(None, mail)}", "kind": "dup", "ttl": T0 + 86400})
+before = count()
+try:
+    leads.forget_visitor("asha", "not an address", T0)
+    raise AssertionError("a bad e-mail is refused")
+except portal.PortalError as error:
+    assert error.status == 400
+status_out = io.StringIO()
+with contextlib.redirect_stdout(status_out):
+    result = leads.forget_visitor("asha", f"  {mail.upper()} ", T0 + 50)
+assert result == {"deleted": 2, "available": True} and count() == before - 2, result
+assert "leela" not in status_out.getvalue().lower(), "the e-mail is never logged"
+assert leads._store.get(f"dup#asha#{leads.contact_hash(None, mail)}") is None, "the same person can send the form again"
+assert any(i.get("email") == mail for i in leads._store.list_prefix("lead#bina#")), "another site's leads are not touched"
+with contextlib.redirect_stdout(io.StringIO()):
+    assert leads.forget_visitor("asha", mail, T0 + 60) == {"deleted": 0, "available": True}
+assert leads.removed_on_request("asha", T0 + 70) == [{"slug": "asha", "at": T0 + 50, "count": 2}], "nothing removed: no new row"
+status, data, _, _ = call("GET", "/api/admin/leads", session=admin, now=T0 + 70)
+assert data["removed"] == [{"slug": "asha", "at": T0 + 50, "count": 2}] and "leela" not in json.dumps(data["removed"]).lower()
+assert leads.removed_on_request("asha", T0 + 51 + leads.GONE_KEEP_DAYS * leads.DAY) == [], "the row expires after 180 days"
+for i in leads._store.list_prefix("lead#bina#"):
+    leads._store.delete(i["pk"])
+print("  ok  a visitor's account delete removes that site's leads with their e-mail, logs no address, and the teacher sees 'deleted on request'")
+
 # ---- off again: the pages lose the line, the card says off ----
 status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": False}, admin)
 assert applied[-1] == ("asha", False)
@@ -244,6 +273,17 @@ assert leads.inject(b"<p>no body", tag).endswith(leads.MARK_END)
 opt_out = b'<html><head><meta name="lead-widget" content="off"></head><body></body></html>'
 assert leads.inject(opt_out, tag) == opt_out
 assert leads.inject(b"<BODY>x</BODY>", tag).startswith(b"<BODY>x<!--")
+# the kit's security policy (EU16): the card's address joins script-src while it is on, and leaves when it is off
+policy = b"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; object-src 'none'\" />"
+strict = b"<html><head><meta charset=\"UTF-8\" />" + policy + b"</head><body><h1>Hi</h1></body></html>"
+strict_on = leads.inject(strict, tag)
+assert b"script-src 'self' https://leads.example.com; object-src" in strict_on and strict_on.count(b"https://leads.example.com") == 2
+assert leads.inject(strict_on, tag) == strict_on, "on twice names the address once"
+assert leads.inject(strict_on, None) == strict, "off takes the address out of the policy again"
+strict_opt_out = strict.replace(b"</head>", b'<meta name="lead-widget" content="off"></head>')
+assert leads.inject(strict_opt_out, tag) == strict_opt_out
+no_script_src = b"<html><head><meta http-equiv='content-security-policy' content=\"img-src 'self'\"></head><body></body></html>"
+assert leads.inject(no_script_src, None) == no_script_src and b"img-src 'self'\"" in leads.inject(no_script_src, tag)
 assert leads.script_tag("../evil") == b""
 import app  # noqa: E402
 assert app.page_bytes("a/index.html", page, tag) == once and app.page_bytes("app.js", b"</body>", tag) == b"</body>"

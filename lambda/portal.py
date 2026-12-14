@@ -15,7 +15,11 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/build-levels {floor?, ceiling?}   the lowest and highest build level this student may choose; empty inherits the class (build_levels.py)
   GET|POST /api/admin/build-levels  {floor?, ceiling?}   the class-wide lowest and highest build level
   POST /api/student/build-level      {level, editor, minutes, ...}   the kit records the level of the last deploy (best effort)
+  POST /api/student/kit              {version, released}   the kit records which kit version the last deploy was made with (best effort, kit versioning V3)
   GET  /api/admin/exports[/{name}?offset&limit&live&slug&status&q]   the export list; one page of sites-status, leads-short or leads-sites as CSV text (exports.py)
+  GET  /api/admin/site-feedback[?slug]  POST /api/admin/site-feedback/{id}/done  POST /api/admin/tokens/{id}/site-feedback {enabled}
+                                       the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
+  GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
@@ -268,6 +272,7 @@ legacy_names = lambda: set()  # noqa: E731
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
+apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
 # A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
 mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)
 drop_alias = lambda alias: None  # noqa: E731  (deletes sites/<alias>/)
@@ -396,7 +401,10 @@ def view(item, now, site_url):
         "settings": student_settings_view(item, now),
         "playground": playground_view(item),
         "leads": leads_view(item),
+        "site_feedback": site_feedback_view(item),
+        "site_chat": site_chat_view(item),
         "build_levels": build_levels_view(item),
+        "kit": kit_view(item),
         **master_token_view(item),
     }
 
@@ -411,9 +419,38 @@ def playground_view(item):
     return playground.view(item)
 
 
+def site_feedback_view(item):
+    import site_feedback
+    return site_feedback.view(item)
+
+
 def leads_view(item):
     import leads
     return leads.view(item)
+
+
+def site_chat_view(item):
+    import site_chat_switch
+    return site_chat_switch.view(item)
+
+
+KIT_VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?$")
+
+
+def record_kit(item, body, now):
+    """Student kit: remember which kit version the last deploy was made with. A bad report is ignored, never an error."""
+    version = body.get("version") if isinstance(body, dict) else None
+    if not isinstance(version, str) or not KIT_VERSION_RE.match(version):
+        return {"recorded": False}
+    kit = {"version": version, "released": "-" not in version, "at": now}
+    db().update(item["pk"], {"kit": kit})
+    return {"recorded": True, "kit": kit}
+
+
+def kit_view(item):
+    """The kit version of the project's last deploy, or None when the kit has not reported one yet (a kit before 2.21.0, or an upload)."""
+    kit = item.get("kit")
+    return {"version": kit["version"], "released": bool(kit.get("released")), "at": kit.get("at")} if isinstance(kit, dict) and kit.get("version") else None
 
 
 def build_levels_view(item):
@@ -601,9 +638,19 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and withdraw:
             return reply(200, request=resource_requests.student_view(resource_requests.withdraw(item, withdraw.group(1), now)))
         return reply(404, error="Unknown route.")
+    if (method, path) == ("GET", "/api/student/site-feedback"):  # what visitors sent through the site's Feedback form (site_feedback.py)
+        import site_feedback
+        return reply(200, **site_feedback.student_list(student_token(event, now), now))
+    sfb_own = re.fullmatch(r"/api/student/site-feedback/([0-9a-f]{16})/done", path)
+    if method == "POST" and sfb_own:
+        import site_feedback
+        mine = student_token(event, now)
+        return reply(200, **site_feedback.mark_done(sfb_own.group(1), now, slug=mine["slug"], done=(body or {}).get("done", True) is not False))
     if (method, path) == ("GET", "/api/student/leads"):  # the student's own site's leads: numbers, sources, masked contacts (leads.py)
         import leads
         return reply(200, **leads.student_view(student_token(event, now), now))
+    if (method, path) == ("POST", "/api/student/kit"):  # the kit tells the portal which kit version the last deploy was made with
+        return reply(200, **record_kit(student_token(event, now), body, now))
     if (method, path) == ("POST", "/api/student/build-level"):  # the kit tells the portal which build level the last deploy was made at
         import build_levels
         return reply(200, **build_levels.record(student_token(event, now), body, now))
@@ -693,10 +740,20 @@ def dispatch(method, path, body, event, now, site_url):
         if (method, path) == ("GET", "/api/admin/feedback"):
             import feedback
             return reply(200, **feedback.teacher_list(now))
+        fb_status = re.fullmatch(r"/api/admin/feedback/([^/]+)/status", path)  # a report's place in the takedown queue (feedback.py)
+        if method == "POST" and fb_status:
+            import feedback
+            code, data = feedback.set_report_status(fb_status.group(1), body, now)
+            return reply(code, **data)
         fb_done = re.fullmatch(r"/api/admin/feedback/([^/]+)/done", path)
         if method == "POST" and fb_done:
             import feedback
             code, data = feedback.mark_done(fb_done.group(1), now)
+            return reply(code, **data)
+        fb_reply = re.fullmatch(r"/api/admin/feedback/([^/]+)/reply", path)  # a short answer the student sees in their feedback list
+        if method == "POST" and fb_reply:
+            import feedback
+            code, data = feedback.reply(fb_reply.group(1), body, now)
             return reply(code, **data)
         people = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/people(/remove)?", path)  # who is on a project (access.py)
         if people:
@@ -733,10 +790,31 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
             import alias
             return reply(200, token=view(alias.set_name(get_token(name_set.group(1)), body, now), now, site_url))
+        if (method, path) == ("GET", "/api/admin/site-feedback"):  # every student site's Feedback form messages (site_feedback.py)
+            import site_feedback
+            q = event.get("queryStringParameters") or {}
+            result = reply(200, **site_feedback.teacher_list(now, slug=q.get("slug") if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,29}", q.get("slug") or "") else None))
+            result["headers"]["cache-control"] = "no-store"
+            return result
+        sfb_done = re.fullmatch(r"/api/admin/site-feedback/([0-9a-f]{16})/done", path)
+        if method == "POST" and sfb_done:
+            import site_feedback
+            return reply(200, **site_feedback.mark_done(sfb_done.group(1), now, done=(body or {}).get("done", True) is not False))
+        sfb_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/site-feedback", path)
+        if method == "POST" and sfb_set:  # the project's Feedback form switch (on by default)
+            import site_feedback
+            return reply(200, token=view(site_feedback.set_enabled(get_token(sfb_set.group(1)), body, now), now, site_url))
         leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads
             item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads)
+            return reply(200, token=view(item, now, site_url), pages=pages)
+        chat_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/studio-chat", path)
+        if chat_set and method in ("GET", "POST"):  # Studio chat on client sites: the switch, the linked bot and the site's audience (site_chat_switch.py)
+            import site_chat_switch
+            if method == "GET":
+                return reply(200, **site_chat_switch.status(get_token(chat_set.group(1))))
+            item, pages = site_chat_switch.set_switch(get_token(chat_set.group(1)), body, now, apply_site=apply_site_chat)
             return reply(200, token=view(item, now, site_url), pages=pages)
         if (method, path) == ("GET", "/api/admin/playground"):  # the Playground: is the GitHub App set up, and which projects have a repo
             import playground

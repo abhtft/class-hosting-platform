@@ -21,16 +21,16 @@
         <h1>Student sign in</h1>
         <p class="muted" style="margin:0">Sign in with Google to find your projects, or paste a project token (<code>mds_</code> or <code>mdp_</code>).</p>
       </div>
+      <div id="google-signin" class="hidden stack">
+        <button id="google-button" class="primary big-button" type="button">Sign in with Google</button>
+        <div id="google-error" class="error" role="alert"></div>
+        <div class="divider"><span>or use a project token</span></div>
+      </div>
       <form id="login-form" class="stack">
         <label>Access token <input name="token" placeholder="mds_… or mdp_…" autocomplete="off" spellcheck="false" required></label>
         <div id="login-error" class="error" role="alert"></div>
         <button class="primary big-button" type="submit">Sign in</button>
       </form>
-      <div id="google-signin" class="hidden stack">
-        <div class="divider"><span>or</span></div>
-        <button id="google-button" class="big-button" type="button">Sign in with Google</button>
-        <div id="google-error" class="error" role="alert"></div>
-      </div>
       <p class="small muted" style="margin:0;text-align:center"><a href="index.html">← Back to the start page</a> · <a href="help.html">Help</a></p>
     </div>
   </section>
@@ -56,6 +56,8 @@
       <div id="settings" class="card stack hidden"></div>
 
       <div id="leads" class="card stack hidden"></div>
+
+      <div id="site-feedback" class="card stack hidden"></div>
 
       <div id="deploy" class="card stack"></div>
 

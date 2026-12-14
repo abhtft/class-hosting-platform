@@ -1,6 +1,9 @@
 /** What an app says about itself. It lives in the student's own file `src/site.json`; the shell reads it. */
 export type NavLink = { label: string; path: string }
 
+/** The kind of app (INTERVIEW.md). It tells the AI which questions, sections and checks fit; it changes nothing on the page by itself. */
+export type AppKind = 'coaching' | 'portfolio' | 'shop' | 'community' | 'tool' | 'event' | 'other'
+
 export type SiteConfig = {
   /** The app's name: shown in the header, the page title and the footer. */
   name: string
@@ -10,6 +13,8 @@ export type SiteConfig = {
   description?: string
   /** The page language, for example "en" or "hi". */
   language?: string
+  /** The kind of app: one of the AppKind words (default "other"), set from SPEC.md. A plain string here, so an unknown word only warns in npm run check and never breaks the build. */
+  kind?: string
   /** Who runs the app, in plain words (for example "the Robot Club, class 9B"). Used on the About, Privacy and Terms pages. */
   owner?: string
   /** The school or institute the app is made at (optional). */

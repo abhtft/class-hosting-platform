@@ -25,7 +25,7 @@ const work = mkdtempSync(join(tmpdir(), 'kit-mcp-'));
 function client(root, env = {}) {
   const child = spawn(process.execPath, [join(root, 'tools', 'mcp.mjs'), '--root', root], {
     cwd: tmpdir(), // like an editor: the working directory is NOT the project, --root says where it is
-    env: { ...process.env, PORTAL_URL: URL, PLATFORM_PORTAL: URL, CLASS_PLATFORM_HOME: join(work, 'no-home'), PORTAL_TOKEN: '', PORTAL_READY_TIMEOUT_MS: '60000', ...env },
+    env: { ...process.env, PORTAL_URL: URL, PLATFORM_PORTAL: URL, CLASS_PLATFORM_HOME: join(work, 'no-home'), PORTAL_TOKEN: '', PORTAL_READY_TIMEOUT_MS: '60000', PLATFORM_KIT_CHANNEL: 'dev', ...env },
   });
   const lines = [];
   const waiting = new Map();
@@ -63,6 +63,10 @@ try {
 
   const kit = join(work, 'kit');
   buildKit(kit, { portalUrl: URL }); // built like the portal builds it, so the kit matches what the portal publishes
+  // The dev portal builds its kit files on the first request, which takes longer than the kit check waits (2 s). A real portal
+  // is always ready, so warm it up here: the status check below then reads the version the way a student's would.
+  const warm = await fetch(`${URL}/kit-version.json`, { signal: AbortSignal.timeout(120000) });
+  assert.equal(warm.status, 200, 'the dev portal serves its kit version');
   const vscode = JSON.parse(readFileSync(join(kit, '.vscode', 'mcp.json'), 'utf8'));
   assert.equal(vscode.servers['class-platform'].type, 'stdio');
   assert.ok(vscode.servers['class-platform'].args.some((a) => a.endsWith('tools/mcp.mjs')));
@@ -224,31 +228,31 @@ try {
   wf(manifestPath, JSON.stringify(manifest, null, 2));
   wf(join(kit, 'backend', 'app.py'), `${rf(join(kit, 'backend', 'app.py'), 'utf8')}\n# my own change
 `);
-  // the kit follows the teacher's platform by itself: status brings it in line first (nobody is asked), keeps a copy of what it replaced, never touches the student's code
+  // status only SAYS a newer kit is out (the kit changes when the student says so, never by itself); update_kit needs a yes,
+  // keeps a copy of what it replaced and never touches the student's code. (The dev portal has only a development kit, so this client takes the dev channel.)
   const old = await mcp.tool('status');
   assert.equal(old.isError, false, old.content[0].text);
-  assert.match(old.content[0].text, /Bringing it in line first/);
-  assert.match(old.content[0].text, /Your kit now matches your teacher's platform/);
-  assert.match(old.content[0].text, /Signed in as .*alice/i, 'and then it does what it was asked');
+  assert.doesNotMatch(old.content[0].text, /Bringing it in line/, 'status never changes the kit');
+  assert.match(old.content[0].text, /newer class kit is available.*update_kit/s);
+  assert.match(old.content[0].text, /Signed in as .*alice/i);
+  assert.equal(rf(doctor, 'utf8'), older, 'status wrote nothing');
+  const notYet = await mcp.tool('update_kit', {});
+  assert.equal(notYet.isError, true);
+  assert.match(notYet.content[0].text, /Not updated.*confirm=true/s);
+  assert.equal(rf(doctor, 'utf8'), older, 'without a yes nothing changes');
+  const updated = await mcp.tool('update_kit', { confirm: true });
+  assert.equal(updated.isError, false, updated.content[0].text);
+  assert.match(updated.content[0].text, /Updated .* file\(s\).*Restart this tool server/s);
   assert.equal(rf(doctor, 'utf8'), pristine, "the kit's own file is back to the portal's version");
   assert.match(rf(join(kit, 'backend', 'app.py'), 'utf8'), /# my own change/, "the student's code is never touched");
   assert.equal(JSON.parse(rf(platformPath, 'utf8')).kitVersion, wasVersion);
   const { readdirSync: ls } = await import('node:fs');
   const backups = ls(join(kit, '.kit-backup'));
-  assert.equal(backups.length, 1, `one backup folder per sync: ${JSON.stringify(backups)} ${JSON.stringify(ls(join(kit, '.kit-backup', backups[0])))}`);
+  assert.equal(backups.length, 1, `one backup folder per update: ${JSON.stringify(backups)}`);
   assert.equal(rf(join(kit, '.kit-backup', backups[0], 'tools', 'doctor.mjs'), 'utf8'), older, 'the replaced file was saved first');
   const second = await mcp.tool('status');
-  assert.doesNotMatch(second.content[0].text, /Bringing it in line/, 'a kit that matches is left alone');
   assert.match(second.content[0].text, /up to date/);
-  say('status brings an out-of-date kit in line by itself, saves the old copy, leaves the student code alone, and does nothing when the kit already matches');
-  // the manual route still exists and still needs a yes
-  const notYet = await mcp.tool('update_kit', {});
-  assert.equal(notYet.isError, true);
-  assert.match(notYet.content[0].text, /Not updated.*confirm=true/s);
-  const updated = await mcp.tool('update_kit', { confirm: true });
-  assert.equal(updated.isError, false, updated.content[0].text);
-  assert.match(updated.content[0].text, /Updated .* file\(s\).*Restart this tool server/s);
-  say('update_kit (the manual route) still needs a yes');
+  say('status only reports a newer kit; update_kit needs a yes, saves the old copy and leaves the student code alone');
 
   // asking the teacher for more: list, draft (a file, nothing sent), send only with a yes, then the state
   const caps = await mcp.tool('check_capabilities');

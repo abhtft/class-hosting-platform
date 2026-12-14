@@ -36,6 +36,17 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_chat_widget.mjs', 'test_site_chat_page.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+});
+
 await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
   const r = spawnSync(python, [join(here, 'test_exports.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -350,6 +361,16 @@ await step('student kit update notice: one quiet line once a day, never in CI, p
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('released kits (kit versioning V2): a release is kept in kits/<version>/ with its change notes and listed in kits/index.json; npm run kit takes the newest release, --to an exact one, --dev the development kit', () => {
+  const r = spawnSync('node', [join(here, 'test_kit_releases.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('kit report (kit versioning V3): a deploy records its kit version; the teacher list shows it; a bad report is ignored', () => {
+  const r = spawnSync(python, [join(here, 'test_kit_portal.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit MCP server: handshake, check, status and deploy tools, confirm required, token never echoed', () => {
   const r = spawnSync('node', [join(here, 'test_mcp.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -362,6 +383,11 @@ await step('settings registry: config/settings.json is well formed and tied to c
 
 await step('installable starter: the manifest, three real PNG icons of the sizes it names, the links in index.html, an install script that never writes HTML from text, caches nothing and asks for no permission, and a built kit carries all of it', () => {
   const r = spawnSync('node', [join(here, 'test_installable.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('attention manager (creative freedom item 1): one floating thing at a time (messages, update bar, lead card, install offer), no install offer on a first visit, "Not now" kept 30 days, the app\'s own buttons keep floating ones away, older bars wait their turn, and install.js and app-update.js work with and without it', () => {
+  const r = spawnSync('node', [join(here, 'test_attention.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -420,6 +446,11 @@ await step('Student view: the teacher opens a project’s student page in a new 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('Inbox: one list of what waits on the teacher (oldest first, answered items out), kind chips, request badge and feedback number, first tab, reply to student feedback', () => {
+  const r = spawnSync('node', [join(here, 'test_inbox_pages.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal help and feedback UI: Help page, Feedback button on all portal pages, and Teacher Feedback tab (no innerHTML, responsive)', () => {
   const r = spawnSync('node', [join(here, 'test_portal_help.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -442,6 +473,16 @@ await step('feedback form backend: type, area, summary, details, screen details,
 
 await step('feedback form page: current screen, screen details, image checks, request body', () => {
   const r = spawnSync('node', [join(here, 'test_feedback_form.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback: the Feedback form on every student site (/_feedback answered by the platform, no backend needed), honeypot, rate limits, the teacher switch (on by default), teacher inbox, student list', () => {
+  const r = spawnSync(python, [join(here, 'test_site_feedback.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback page: CSV download (formula-safe, Hindi kept), inbox filters (open, type, site, words)', () => {
+  const r = spawnSync('node', [join(here, 'test_site_feedback_page.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -468,6 +509,13 @@ await step('public form helper for the app (Python and Node): a good entry is sa
   let r = spawnSync(python, [join(here, 'test_class_forms.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   r = spawnSync('node', [join(here, 'test_class_forms.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('moderation helper for the app (Python and Node): the word filter (English, Hindi, Hinglish, look-alike signs, the owner\u2019s words) with the same answers in both languages, rude posts refused, blocked visitors refused and hidden, under-18 first posts waiting until approved, hide and show, owner-only routes on the listed collections only, only ids and times kept, storage off says so plainly', () => {
+  let r = spawnSync(python, [join(here, 'test_class_moderation.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_moderation.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -511,6 +559,11 @@ await step('student kit phase 2: React 19 and Vite 8 in the starter, safe instal
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('site template repos: deploy without a token ends green, the weekly Update kit pull request, and the rules for template copies', () => {
+  const r = spawnSync('node', [join(here, 'test_site_template.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('build levels: the level table and checklist, npm run level, the gates npm run check reads, live-eval caps, and the guides every editor reads', () => {
   const r = spawnSync('node', [join(here, 'test_build_levels.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -538,6 +591,11 @@ await step('diagrams: every Mermaid diagram in the docs has a current static PNG
 
 await step('student downloads: published files, the card and both workflows agree', () => {
   const r = spawnSync('node', [join(here, 'test_downloads.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('security policy: the deploy adds it to built pages, skips a page it would break, honours the opt-out', () => {
+  const r = spawnSync('node', [join(here, 'test_security_policy.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

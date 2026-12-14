@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { api } from '../api'
+import { sendFeedback } from './SiteFeedback'
 
 type Props = { children: ReactNode }
 type State = { error: Error | null; reported: boolean }
@@ -24,10 +25,11 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (!error) return
     this.setState({ reported: true })
     try {
+      // the app's own /app-feedback first (an app may collect crash reports itself), else the platform's feedback (works with no backend)
       await api('/app-feedback', {
         method: 'POST',
         body: JSON.stringify({ message: `Problem report: ${error.message}`.slice(0, 600) + ` (page ${window.location.pathname})` }),
-      })
+      }).catch(() => sendFeedback({ type: 'bug', area: 'Crash screen', summary: `Page crashed: ${error.message}`.slice(0, 140), context: { path: window.location.pathname.slice(0, 120) } }))
     } catch {
       // the feedback route may be off (class storage is off): the visitor already saw the thanks; there is nothing more to do
     }

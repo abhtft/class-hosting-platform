@@ -259,6 +259,7 @@ export async function initGoogle(tokenSignedIn) {
     const config = await api('/api/student/google/config');
     if (config.enabled) {
       box.classList.remove('hidden');
+      document.querySelector('#login-form button[type="submit"]')?.classList.remove('primary'); // Google comes first, so it is the one main button
       $('google-button').onclick = () => start(config).catch(() => note('Could not start the sign-in. Try again.'));
     }
   } catch {

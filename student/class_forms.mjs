@@ -49,6 +49,16 @@ function limited(who) {
   return false;
 }
 
+// A signed-in visitor's entry is theirs: "delete my account" finds it. Never fails the form (the delete also scans for older entries).
+async function registerEntry(user, collection, entryId) {
+  try {
+    const classAccount = await import('./class_account.mjs');
+    await classAccount.register(user, collection, entryId);
+  } catch {
+    // an app without class_account, or a full list: the entry is still saved
+  }
+}
+
 /** Serve the form routes. Resolves to an answer for /forms/..., or null for every other path. */
 export async function handle(event) {
   const path = event.rawPath || '';
@@ -81,7 +91,9 @@ export async function handle(event) {
       if (!total || total > MAX_TOTAL_CHARS) return answer(400, { error: 'bad_request', message: 'Write something, and keep the whole form under 6000 characters.' });
       if (limited(whoIs(event, user))) return answer(429, { error: 'too_many_requests', message: 'Too many messages from you for now. Please try again in an hour.' });
       const record = { fields: cleaned, created_at: Math.floor(Date.now() / 1000), ...(user ? { visitor: user.id } : {}) };
-      await storage.put(collection, `${String(Date.now()).padStart(13, '0')}-${randomBytes(4).toString('hex')}`, record);
+      const entryId = `${String(Date.now()).padStart(13, '0')}-${randomBytes(4).toString('hex')}`;
+      await storage.put(collection, entryId, record);
+      if (user) await registerEntry(user, collection, entryId);
       return answer(201, { ok: true });
     }
     if (method === 'GET' && parts.length === 2 && parts[1] === 'entries') {

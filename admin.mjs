@@ -78,7 +78,7 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, kmsSigner, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, changeNotes, kmsSigner, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
   const pages = portalPageFiles(root);
   const uploads = [...pages];
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
@@ -91,8 +91,13 @@ if (command === 'add') {
   // Kit versioning V1: record the commit, and say plainly when this is not a tagged release (every student syncs to whatever is published here).
   const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
   const source = sourceInfo(root, version);
-  if (source && !source.release) console.log(`Note: publishing a DEVELOPMENT kit (${version}, commit ${source.gitCommit.slice(0, 7)}${source.dirty ? ', with uncommitted changes' : ''}${source.tag ? '' : ', not a tagged release'}). Every student's next deploy syncs to it. For a release: check out the tag v<version> first.`);
-  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source });
+  if (source && !source.release) console.log(`Note: publishing a DEVELOPMENT kit (${version}, commit ${source.gitCommit.slice(0, 7)}${source.dirty ? ', with uncommitted changes' : ''}${source.tag ? '' : ', not a tagged release'}). Students are not offered it (they keep the newest release); testers can take it. For a release: check out the tag v<version> first.`);
+  // Kit versioning V2: the released kits already on the portal (kits/index.json), so this publish adds to the list instead of replacing it
+  const previousIndex = await fetch(`${String(outputs.PortalUrl).replace(/\/$/, '')}/kits/index.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
+  const notes = changeNotes(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), version);
+  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source, notes, previousIndex: previousIndex ?? { released: [] } });
+  if (built.release) console.log(`Kit ${version} is a release: kept in kits/${version}/ and listed in kits/index.json. Students are offered it with npm run kit update.`);
+  else console.log(`Students are not offered this development kit: they keep the newest release until they choose to update (testers: npm run kit update -- --dev).`);
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
   const kit = { version: built.kitVersion };
   const files = uploads.map(([name]) => name);
@@ -101,8 +106,8 @@ if (command === 'add') {
     aws('s3', 'cp', path, `s3://${outputs.BucketName}/portal/${file}`, '--content-type', TYPES[extname(file)] ?? 'application/octet-stream', '--cache-control', 'no-cache');
   }
   const listed = JSON.parse(aws('s3api', 'list-objects-v2', '--bucket', outputs.BucketName, '--prefix', 'portal/', '--query', 'Contents[].Key') || 'null') ?? [];
-  // every older class-platform-mcp-<version>.tgz stays: editors' settings point at the exact version they were set up with
-  for (const key of listed.filter((k) => !files.includes(k.slice('portal/'.length)) && !/^portal\/class-platform-mcp-[\w.-]+\.tgz$/.test(k))) aws('s3', 'rm', `s3://${outputs.BucketName}/${key}`);
+  // every older class-platform-mcp-<version>.tgz stays (editors' settings point at the exact version), and so does every released kit in kits/
+  for (const key of listed.filter((k) => !files.includes(k.slice('portal/'.length)) && !/^portal\/class-platform-mcp-[\w.-]+\.tgz$/.test(k) && !k.startsWith('portal/kits/'))) aws('s3', 'rm', `s3://${outputs.BucketName}/${key}`);
   aws('cloudfront', 'create-invalidation', '--distribution-id', outputs.PortalDistributionId, '--paths', '/*');
   rmSync(kitTemp, { recursive: true, force: true });
   // The compute worker's runner (platform-owned code; the machine downloads it at every start). Only when the stack has the worker.

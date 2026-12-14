@@ -54,6 +54,7 @@ for (const [from, to] of [['student/portal-deploy.mjs', 'portal-deploy.mjs'], ['
   ['student/class_auth.py', 'backend/class_auth.py'], ['student/class_auth.mjs', 'variants/node-backend/class_auth.mjs'],
   ['student/class_account.py', 'backend/class_account.py'], ['student/class_account.mjs', 'variants/node-backend/class_account.mjs'],
   ['student/class_forms.py', 'backend/class_forms.py'], ['student/class_forms.mjs', 'variants/node-backend/class_forms.mjs'],
+  ['student/class_moderation.py', 'backend/class_moderation.py'], ['student/class_moderation.mjs', 'variants/node-backend/class_moderation.mjs'],
   ['student/class_schema.py', 'backend/class_schema.py'], ['student/class_schema.mjs', 'variants/node-backend/class_schema.mjs'],
   ['student/class_app.py', 'backend/class_app.py'], ['student/class_app.mjs', 'variants/node-backend/class_app.mjs'],
   ['student/class_log.py', 'backend/class_log.py'], ['student/class_log.mjs', 'variants/node-backend/class_log.mjs']]) {
@@ -108,7 +109,7 @@ const fixture = (id, level, mutate, { exit } = {}) => {
   assert.equal(status, exit ?? (level === 'error' ? 1 : 0), `${id}: exit code`);
   return json;
 };
-const toNode = (d) => { rmSync(join(d, 'backend', 'app.py')); rmSync(join(d, 'backend', 'class_ai.py')); rmSync(join(d, 'backend', 'class_storage.py')); rmSync(join(d, 'backend', 'class_knowledge.py')); rmSync(join(d, 'backend', 'class_agent.py')); rmSync(join(d, 'backend', 'class_quality.py')); rmSync(join(d, 'backend', 'class_auth.py')); rmSync(join(d, 'backend', 'class_account.py')); rmSync(join(d, 'backend', 'class_forms.py')); rmSync(join(d, 'backend', 'feedback.py')); rmSync(join(d, 'backend', 'study.py')); cpSync(join(d, 'variants', 'node-backend'), join(d, 'backend'), { recursive: true }); rmSync(join(d, 'variants'), { recursive: true }); };
+const toNode = (d) => { rmSync(join(d, 'backend', 'app.py')); rmSync(join(d, 'backend', 'class_ai.py')); rmSync(join(d, 'backend', 'class_storage.py')); rmSync(join(d, 'backend', 'class_knowledge.py')); rmSync(join(d, 'backend', 'class_agent.py')); rmSync(join(d, 'backend', 'class_quality.py')); rmSync(join(d, 'backend', 'class_auth.py')); rmSync(join(d, 'backend', 'class_account.py')); rmSync(join(d, 'backend', 'class_forms.py')); rmSync(join(d, 'backend', 'class_moderation.py')); rmSync(join(d, 'backend', 'feedback.py')); rmSync(join(d, 'backend', 'study.py')); cpSync(join(d, 'variants', 'node-backend'), join(d, 'backend'), { recursive: true }); rmSync(join(d, 'variants'), { recursive: true }); };
 const append = (file, text) => (d) => writeFileSync(join(d, file), read(join(d, file)) + text);
 const fakeToken = 'mds_' + 'a1B2'.repeat(6);
 const fakeOrKey = 'sk-or-v1-' + 'a1B2c3D4'.repeat(4);
@@ -306,12 +307,12 @@ say('building twice gives the same manifest; every text file uses LF');
 {
   const interview = lf(join(kit, 'INTERVIEW.md'));
   assert.ok(JSON.parse(read(join(kit, 'platform.json'))).managed.includes('INTERVIEW.md'), 'INTERVIEW.md is a platform file: it follows your teacher version');
-  for (const need of ['At most two rounds', '3 to 6 questions', 'Never ask about technology', 'SPEC.md', 'Is this right?', 'Skip it', 'cannot do', 'class storage']) assert.ok(interview.includes(need), `INTERVIEW.md must say: ${need}`);
+  for (const need of ['At most two rounds', '3 to 6 questions', 'Never ask about technology', 'SPEC.md', 'Is this right?', 'Skip it', 'cannot do', 'class storage', '## The design brief', 'reduced motion', '## Design direction', '**Kind:**', '`coaching`']) assert.ok(interview.includes(need), `INTERVIEW.md must say: ${need}`);
   for (const kind of ['Personal or portfolio site', 'Shop or small business', 'Event or invitation', 'Quiz, game or learning tool', 'Notes, blog or journal', 'Tracker or dashboard', 'Form or survey', 'AI helper or chatbot']) assert.ok(interview.includes(kind), `the interview covers: ${kind}`);
   for (const copy of ['AGENTS.md', 'GEMINI.md', '.github/copilot-instructions.md', '.windsurfrules', '.cursor/rules/class-platform.mdc', '.claude/skills/class-platform/SKILL.md']) assert.match(lf(join(kit, copy)), /read `INTERVIEW.md` and run the short interview/, `${copy} sends the assistant to the interview`);
   const questions = interview.slice(interview.indexOf('## Questions every app needs'), interview.indexOf('## Writing'));
   assert.ok(questions.length > 500 && !/React|Vite|Lambda|DynamoDB|database/.test(questions), 'the questions never ask the student about technology');
-  say('the kit ships INTERVIEW.md (rounds, defaults, platform limits, nine kinds of app, SPEC.md) and every editor rule file points to it');
+  say('the kit ships INTERVIEW.md (rounds, defaults, platform limits, kinds of app with their site.json word, the design brief, SPEC.md) and every editor rule file points to it');
 }
 
 // the kit's contents may only change together with a kitVersion bump: without one, `status` and the update notice tell students "up to date"

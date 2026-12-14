@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (f) => readFileSync(join(root, f), 'utf8');
+// A Windows checkout with core.autocrlf writes CRLF; the repo stores LF. Compare with LF so the text checks behave the same everywhere.
+const read = (f) => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n');
 const { projectSwitches, masterState, planFor, runPlan, summaryText } = await import('../web/master_switch.js');
 
 const project = (over = {}) => ({
@@ -31,6 +32,10 @@ assert.equal(all.find((s) => s.key === 'domain').path, '/api/admin/tokens/tok1/d
 // Features the platform does not offer are not in the list; without a backend, the backend's features are not either.
 const small = projectSwitches(project({ backend: { available: false }, custom_domain: { available: false }, leads: undefined }));
 assert.deepEqual(small.map((s) => s.key), ['playground']);
+const withFeedback = projectSwitches(project({ site_feedback: { available: true, enabled: true } }));
+assert.equal(withFeedback.at(-1).key, 'feedback', 'the site Feedback button switch comes last');
+assert.equal(withFeedback.at(-1).path, '/api/admin/tokens/tok1/site-feedback');
+assert.equal(withFeedback.at(-1).on, true, 'the Feedback button starts on');
 
 // State: on, off, mixed, none.
 assert.equal(masterState(all), 'off');

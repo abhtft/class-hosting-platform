@@ -4,7 +4,7 @@ An add-on, **off by default twice over**: the platform part is installed only wi
 
 ## What it does
 
-- **On the student's site:** a small **Enquire** button in the corner, and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice.
+- **On the student's site:** a small **Enquire** button in the corner, and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice. In an app built on the kit's shell (kit 2.22.0 and later) the card waits its turn with the app's other floating things, the Enquire button is hidden where the app places its own `<InquiryCta>` button (which opens the card), and the card takes the app's colours, or grey where the app has none.
 - **For you:** a **Leads** tab with every site's leads in one list, newest first: per-site numbers (total, new, this week, won), where leads came from (`utm_source` / `utm_campaign`, a Meta or Google click, the referring site), search, status (`new`, `contacted`, `qualified`, `won`, `lost`, `spam`), tags and notes, call / e-mail / WhatsApp links, **Export CSV**, delete one lead, and **Delete a person…** (every lead of one phone or e-mail on every site, for a "please delete my details" request).
 - **For the student:** a **Leads from your site** card on their page: totals, the last 14 days, sources, and the list with **masked** contacts (`Ri*** · +9198xxxxxx10`) unless you choose **Show students full contacts** for that project.
 
@@ -29,6 +29,8 @@ A hidden field (bots fill it), a minimum time between opening and sending (`lead
 ## Privacy
 
 Leads hold what visitors typed, so: their own table (`LeadsTable`), deleted automatically after `leads.retentionDays` (180), never in logs (a log line has the site, a lead id and an outcome code), the teacher's routes answer with `no-store`, the export is logged (row count only), and spreadsheet formulas in a cell are defused in the CSV. The CSV holds names and phone numbers: keep it safe.
+
+**When a visitor deletes their account in the student's app** (kit 2.21.0, EU3), the app's `class_account` asks the platform (`POST /v1/visitor/forget-leads` on the storage API, with the app's own storage key) to remove that site's leads with the visitor's e-mail. Only the key's own site is touched, at most 20 calls a site a day, and the e-mail is never logged. The Leads tab then shows a **Deleted on request** line for that site (date and count, never who), kept 180 days (`gone#<site>#…` rows). It needs the storage function to reach the leads table: one IAM line in `template.yaml` (`StorageFunction`), so an `apply`. Before that apply the app's delete still works and answers `leads: null`.
 
 ## How it is built
 

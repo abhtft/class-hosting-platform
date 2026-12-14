@@ -1,11 +1,12 @@
 import { analyze, LIMITS, skippedFolders } from './check.js';
 import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, fill, h, now, session, statusPill, toast } from './common.js';
 import { renderBackend, stopBackend } from './backend.js';
-import { renderGithub, stopGithub } from './github.js';
+import { hasRepo, renderGithub, stopGithub } from './github.js';
 import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
 import { renderLimits } from './limits.js';
 import { renderLeads } from './leads_student.js';
+import { renderStudentSiteFeedback } from './site_feedback.js';
 import { renderPlaygroundCard } from './playground.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ let domainSig = null; // what the domain card shows, so a refresh doesn't wipe a
 let domainTimer = null;
 let dnsHint = null; // what the student's CNAME points at and what it must point at, from the server (only while waiting for DNS)
 let deployMode = null; // what the deploy card currently shows, so a refresh doesn't rebuild it and lose the result message
+let uploadOpen = false; // with a GitHub repository saved, the upload card starts folded; the student can open it
 // The teacher's student view (teacher.js openStudentView): the same page, opened by the teacher with a one-hour session.
 // The flag only changes what is shown; the server still checks every call, and marks the session itself.
 const previewMode = new URLSearchParams(location.search).has('preview');
@@ -35,6 +37,7 @@ function leaveProject() {
 function signOut(message = '') {
   session('student', null);
   token = picked = deployMode = domainSig = dnsHint = null;
+  uploadOpen = false;
   clearTimeout(domainTimer);
   stopBackend();
   stopGithub();
@@ -70,6 +73,8 @@ function render() {
   renderStatus();
   renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
   renderLeads($('leads'), token, { call });
+  renderStudentSiteFeedback($('site-feedback'), token, { call });
+  placeGithub();
   renderDeploy();
   renderDomain();
   renderBackend($('backend'), token, { call, setToken: (next) => { token = next; render(); } });
@@ -77,14 +82,22 @@ function render() {
   renderGithub($('github'), token);
 }
 
+/** With a GitHub repository saved, the site deploys on push: the GitHub card goes above the upload card. Not in a teacher's preview,
+ * because the saved repository there is the teacher's browser, not the student's. */
+const githubFirst = () => !previewMode && hasRepo();
+function placeGithub() {
+  if (githubFirst()) $('deploy').before($('github'));
+  else $('playground').after($('github'));
+}
+
 function banner() {
   const t = token;
   const regen = t.regen;
   if (regen.state === 'pending') return h('div', { class: 'notice' }, `Regeneration requested on ${date(regen.requested_at)}. Waiting for your teacher to answer.`);
   const notices = [];
-  if (t.status === 'offline') notices.push(h('div', { class: 'notice bad' }, 'Your site is offline. Request regeneration to bring it back.'));
-  else if (t.status === 'expired') notices.push(h('div', { class: 'notice bad' }, `Your token has expired, so you can't upload. Your site goes offline in ${duration(t.offline_at - now())}. Request regeneration to keep it.`));
-  else if (t.status === 'active' && t.can_request_regen) notices.push(h('div', { class: 'notice warn' }, `⚠ Your token expires in ${duration(t.expires_at - now())}. Request regeneration now if you need more time.`));
+  if (t.status === 'offline') notices.push(h('div', { class: 'notice bad' }, 'Your site is offline. Ask for more time to bring it back.'));
+  else if (t.status === 'expired') notices.push(h('div', { class: 'notice bad' }, `Your token has expired, so you can't upload. Your site goes offline in ${duration(t.offline_at - now())}. Ask for more time to keep it.`));
+  else if (t.status === 'active' && t.can_request_regen) notices.push(h('div', { class: 'notice warn' }, `⚠ Your token expires in ${duration(t.expires_at - now())}. Ask for more time now if you need it.`));
   if (regen.state === 'denied') notices.push(h('div', { class: 'notice' }, `Your teacher declined your last request${regen.reason ? `: “${regen.reason}”` : '.'}`));
   if (regen.state === 'approved' && now() - regen.resolved_at < 7 * 86400) notices.push(h('div', { class: 'notice ok' }, `Your last request was approved on ${date(regen.resolved_at)}.`));
   return notices;
@@ -101,7 +114,7 @@ function renderStatus() {
     h('div', { class: 'status-line' }, statusPill(t), h('span', { class: 'small muted' }, t.last_deploy_at ? `Last upload ${date(t.last_deploy_at)}` : 'Nothing uploaded yet')),
     expiryBar(t),
     banner(),
-    t.can_request_regen && !previewMode ? h('div', {}, h('button', { class: 'primary', onclick: requestRegen }, 'Request regeneration')) : null, // the teacher answers these; a teacher does not ask herself
+    t.can_request_regen && !previewMode ? h('div', {}, h('button', { class: 'primary', onclick: requestRegen }, 'Ask for more time')) : null, // the teacher answers these; a teacher does not ask herself
   );
 }
 
@@ -132,7 +145,7 @@ function waitForTeacherSession() {
 }
 
 async function requestRegen() {
-  const r = await ask({ title: 'Request regeneration', text: 'Your teacher will approve or decline. You can add a short note.',
+  const r = await ask({ title: 'Ask for more time', text: 'Your teacher will approve or decline. You can add a short note.',
     fields: [{ name: 'note', label: 'Note (optional)', maxlength: 300, placeholder: 'e.g. I need two more weeks for my project' }], confirm: 'Send request' });
   if (!r) return;
   try {
@@ -146,10 +159,19 @@ async function requestRegen() {
 
 // ---------- deploy card ----------
 function renderDeploy() {
-  const mode = token.can_deploy ? 'form' : token.status;
+  const folded = token.can_deploy && githubFirst() && !uploadOpen && !picked;
+  const mode = token.can_deploy ? (folded ? 'folded' : 'form') : token.status;
   if (busy || mode === deployMode) return;
   deployMode = mode;
   const box = $('deploy');
+  $('guide').classList.toggle('hidden', folded);
+  if (folded) {
+    fill(box, h('div', { class: 'row' },
+      h('div', { style: 'min-width:0' }, h('strong', {}, 'Upload by hand'),
+        h('div', { class: 'small muted' }, 'Your site deploys from GitHub when you push. You can still upload a build folder here.')),
+      h('button', { type: 'button', class: 'small', onclick: () => { uploadOpen = true; renderDeploy(); } }, 'Show upload')));
+    return;
+  }
   if (!token.can_deploy) {
     fill(box, h('h2', {}, 'Upload'), h('div', { class: 'notice' }, token.status === 'revoked' ? 'This token was revoked.' : 'Uploads are disabled until your token is renewed.'));
     return;

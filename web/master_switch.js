@@ -22,6 +22,7 @@ export function projectSwitches(t) {
   }
   if (t.playground?.available) add('playground', 'Playground', t.playground.enabled, 'playground');
   if (t.leads?.available) add('leads', 'Lead card', t.leads.enabled, 'leads');
+  if (t.site_feedback?.available) add('feedback', 'Feedback button', t.site_feedback.enabled, 'site-feedback');
   return list;
 }
 

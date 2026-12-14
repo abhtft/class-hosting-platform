@@ -2,16 +2,19 @@ import { capsText, classUsage } from './usage.js';
 import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
 import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
-import { FILTERS, SORTS, filterProjects, sortProjects } from './cards.js';
+import { FILTERS, SORTS, filterProjects, sortProjects, waitingIds } from './cards.js';
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { extrasSection, resourceRow } from './resource_requests.js';
+import { INBOX_KINDS, filterInbox, inboxCounts, inboxItems } from './inbox.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
 import { publicNameSection } from './public_name.js';
 import { buildLevelsSection } from './build_levels.js';
 import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
+import { createSiteFeedbackSection, siteFeedbackFeature } from './site_feedback.js';
+import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,14 +31,20 @@ let extrasData = null; // granted AWS extras: spend, caps, pauses, history (extr
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
+let inboxKind = 'all'; // the Inbox filter chip: all or one kind (web/inbox.js)
+let firstLoad = true; // at the first load the page opens on the Inbox when something is waiting
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
+const siteFeedback = createSiteFeedbackSection({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id) }); // every site's Feedback form messages (site_feedback.js)
 const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
 let filterBy = 'all';
 let sortBy = 'recent';
 let peopleBy = {}; // the people on each project whose panel was opened: {site id: {members, invites, limit}}
 let openId = null; // the student whose detail panel is open
+
+/** The kit version the project's last deploy was made with (kit versioning V3). */
+const kitLabel = (kit) => (kit && typeof kit.version === 'string' ? `${kit.version}${kit.released ? '' : ' (development kit)'}` : 'not reported yet');
 
 function show(signedIn) {
   $('login').classList.toggle('hidden', signedIn);
@@ -67,7 +76,7 @@ async function loadOverview() {
 
 async function loadFeedback() {
   try {
-    feedbackData = await call('/api/admin/feedback');
+    [feedbackData] = await Promise.all([call('/api/admin/feedback'), siteFeedback.load()]);
   } catch (e) {
     $('error').textContent = e.message;
   }
@@ -88,6 +97,10 @@ async function load() {
   } catch (e) {
     $('error').textContent = e.message;
     return;
+  }
+  if (firstLoad) {
+    firstLoad = false;
+    if (inboxCounts(inboxRows()).all) tab = 'inbox';
   }
   render();
 }
@@ -127,7 +140,7 @@ function switchControl(title, on, disabled, onToggle) {
 
 // ---------- main page ----------
 function render() {
-  const pending = requests.length + limitRequests.length + resourceRequests.length;
+  const pending = pendingCount();
   $('badge').textContent = pending;
   $('badge').classList.toggle('hidden', pending === 0);
   const openFeedback = feedbackData?.open || 0;
@@ -135,16 +148,21 @@ function render() {
   $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'preview', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  const inbox = inboxCounts(inboxRows());
+  $('inbox-badge').textContent = inbox.requests;
+  $('inbox-badge').classList.toggle('hidden', inbox.requests === 0);
+  $('inbox-feedback').textContent = inbox.feedback;
+  $('inbox-feedback').classList.toggle('hidden', inbox.feedback === 0);
+  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
-  if (tab === 'students') {
-    const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now() }), sortBy);
+  if (tab === 'inbox') {
+    rows = inboxTab();
+  } else if (tab === 'students') {
+    const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now(), waiting: waitingIds(limitRequests, resourceRequests) }), sortBy);
     rows = [newProjectCard(), ...shown.map(projectCard)];
     if (!shown.length) rows.push(h('div', { class: 'empty', style: 'grid-column:1/-1' }, tokens.length ? 'No project matches your search.' : 'No projects yet. Click “New project” to create one.'));
-  } else if (tab === 'preview') {
-    rows = previewTab();
   } else if (tab === 'requests') {
     const waiting = [...resourceRequests.map((w) => resourceRow(w, act)), ...requests.map(requestRow), ...limitRequests.map(limitRow)];
     rows = [...(waiting.length ? waiting : [h('div', { class: 'empty' }, 'No pending requests.')]), ...extrasSection(extrasData, act, tokens)];
@@ -174,7 +192,37 @@ function render() {
   refreshDrawer();
 }
 
+// ---------- the Inbox: every request and open feedback in one list, oldest first (web/inbox.js) ----------
+function inboxRows() {
+  return inboxItems({ regen: requests, limits: limitRequests, extras: resourceRequests, access: googleTab.waiting(), feedback: feedbackData?.portal || [] });
+}
+
+/** One Inbox row: the same row and buttons as the tab the item comes from, so approving here is the same action as there. */
+function inboxRow(item) {
+  const s = item.source;
+  if (item.kind === 'time') return requestRow(s);
+  if (item.kind === 'setting') return limitRow(s);
+  if (item.kind === 'extras') return resourceRow(s, act);
+  if (item.kind === 'project') return googleTab.row(s);
+  return s.page === 'report' && s.status ? reportRow(s) : feedbackRow(s); // a report about a site keeps its takedown buttons
+}
+
+function inboxTab() {
+  const all = inboxRows();
+  const counts = inboxCounts(all);
+  const chip = (key, label, n) => h('button', { class: 'small inbox-chip', 'aria-pressed': String(inboxKind === key), onclick: () => { inboxKind = key; render(); } },
+    label, h('span', { class: 'muted' }, ` ${n}`));
+  const chips = h('div', { class: 'inbox-chips', role: 'group', 'aria-label': 'Show' },
+    chip('all', 'All', counts.all), ...INBOX_KINDS.map((k) => chip(k.key, k.label, counts.byKind[k.key])));
+  const intro = h('p', { class: 'privacy small muted' }, 'Everything waiting for you, oldest first. Answering here is the same as answering in the Requests, Google or Feedback tab; an answered item leaves this list.');
+  const shown = filterInbox(all, inboxKind);
+  const empty = all.length ? 'Nothing of this kind is waiting.' : 'Nothing is waiting for you.';
+  return [intro, chips, ...(shown.length ? shown.map(inboxRow) : [h('div', { class: 'empty' }, empty)])];
+}
+
+// Every kind of request that waits on the teacher: more time, a setting, extras (the Requests tab) and new projects or joins (the Google tab).
 const pendingCount = () => requests.length + limitRequests.length + resourceRequests.length;
+const allWaiting = () => pendingCount() + googleTab.openRequests();
 
 function stats() {
   const active = tokens.filter((t) => t.status === 'active');
@@ -184,9 +232,15 @@ function stats() {
   return [
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
-    tile('Requests', pendingCount(), pendingCount() ? 'waiting for you' : 'all clear'),
+    tile('Requests', allWaiting(), allWaiting() ? waitingText() : 'all clear'),
     tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
+}
+
+/** Where the waiting requests are, so the number on the tile can be found: "3 in Requests · 1 in Google". */
+function waitingText() {
+  const google = googleTab.openRequests();
+  return [pendingCount() ? `${pendingCount()} in Requests` : '', google ? `${google} in Google` : ''].filter(Boolean).join(' · ');
 }
 
 /** The first card: make a new project (today this is a new site and its token; see docs/STUDENT_IDENTITY_PLAN.md). */
@@ -230,7 +284,7 @@ function requestRow(t) {
     h('div', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, t.archived ? 'Site is offline; open it and choose Bring online (or extend)' : expiryText(t))),
     h('div', { class: 'btns' },
       h('button', { class: 'small primary', onclick: () => approve(t, original) }, 'Approve'),
-      h('button', { class: 'small danger', onclick: () => deny(t) }, 'Deny')));
+      h('button', { class: 'small danger', onclick: () => deny(t) }, 'Decline')));
 }
 
 const expiryText = (t) => (t.status === 'active' ? `Expires in ${duration(t.expires_at - now())}` : `Expired ${duration(now() - t.expires_at)} ago`);
@@ -249,6 +303,52 @@ async function markFeedbackDone(id) {
 
 const TYPE_LABEL = { bug: 'Bug', idea: 'Idea', ux: 'UX', other: 'Other' };
 
+// ---------- reports about student sites: the takedown queue (lambda/feedback.py set_report_status) ----------
+const REPORT_STATE = { open: ['Open', 'warn'], acted: ['Acted on', 'active'], dismissed: ['Dismissed', 'offline'] };
+
+async function setReportStatus(item, status, done) {
+  try {
+    await call(`/api/admin/feedback/${item.id}/status`, { method: 'POST', body: { status } });
+    toast(done);
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/** Take the reported site offline (the existing archive action, restorable), then mark the report acted on. */
+async function takeReportedSiteOffline(item) {
+  const p = item.project;
+  const r = await ask({ title: `Take ${p.slug} offline?`, text: `Someone reported ${item.site}. The site stops being served now. Files are archived, not deleted, and come back if you bring it online or extend the token.`, confirm: 'Take offline', danger: true });
+  if (!r) return;
+  try {
+    await call(`/api/admin/tokens/${p.token_id}/offline`, { method: 'POST', body: {} });
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  tokens = await call('/api/admin/tokens').then((d) => d.tokens || tokens).catch(() => tokens);
+  await setReportStatus(item, 'acted', `${p.slug} is offline; report marked acted on`);
+}
+
+function reportRow(item) {
+  const [label, cls] = REPORT_STATE[item.status] || REPORT_STATE.open;
+  const p = item.project;
+  const where = p ? `Project ${p.slug}${p.archived ? ' (offline)' : ''}${p.revoked ? ' (revoked)' : ''}` : 'No project here serves this address';
+  const btns = item.status === 'open'
+    ? [p && !p.archived && !p.revoked ? h('button', { class: 'small danger', onclick: () => takeReportedSiteOffline(item) }, 'Take site offline…') : null,
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'acted', 'Marked acted on') }, 'Acted on'),
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'dismissed', 'Dismissed') }, 'Dismiss')]
+    : [h('button', { class: 'small', onclick: () => setReportStatus(item, 'open', 'Opened again') }, 'Open again')];
+  return h('div', { class: 'feedback-item' },
+    h('div', { class: 'student-main' },
+      h('div', {}, h('span', { class: 'fb-type fb-other' }, 'Report'), ' ', h('span', { class: 'title' }, item.site || 'a site'), ' ', h('span', { class: `pill ${cls}` }, label)),
+      h('div', { class: 'small muted' }, `${where} · ${date(item.created_at)}`),
+      h('p', { class: 'feedback-msg' }, item.message)),
+    h('div', { class: 'btns' }, ...btns.filter(Boolean)));
+}
+
 /** One portal feedback item: type, summary, area and sender, then details, screen details and the screenshot (structured form, lambda/feedback.py). */
 function feedbackRow(item) {
   const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
@@ -265,8 +365,27 @@ function feedbackRow(item) {
       ctx ? h('div', { class: 'small muted' }, ctx) : null,
       item.image_url ? h('a', { class: 'fb-shot', href: item.image_url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the screenshot (link works for 15 minutes)' },
         h('img', { src: item.image_url, alt: `Screenshot for: ${item.summary || 'feedback'}`, loading: 'lazy' }))
-        : item.has_image ? h('div', { class: 'small muted' }, 'Screenshot attached (reload to view).') : null),
-    item.done ? h('span') : h('button', { class: 'small primary', onclick: () => markFeedbackDone(item.id) }, 'Mark done'));
+        : item.has_image ? h('div', { class: 'small muted' }, 'Screenshot attached (reload to view).') : null,
+      item.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Your reply: '), item.reply.text) : null),
+    h('div', { class: 'btns' },
+      item.kind === 'student' ? h('button', { class: `small${item.done ? '' : ' primary'}`, onclick: () => replyFeedback(item) }, item.reply ? 'Edit reply…' : 'Reply…') : null,
+      item.done ? null : h('button', { class: 'small', onclick: () => markFeedbackDone(item.id) }, 'Mark done')));
+}
+
+/** A short answer the student reads in their own feedback list (Feedback, then Inbox, on their page). Sending it also marks the item done. */
+async function replyFeedback(item) {
+  const who = item.student_name || item.slug;
+  const r = await ask({ title: `Reply to ${who}`, text: `${who} sees this under “${item.summary || 'their feedback'}” in their own feedback list. Sending it also marks the feedback done.`,
+    fields: [{ name: 'text', label: 'Your reply', type: 'textarea', maxlength: 500, value: item.reply?.text || '', required: true }], confirm: 'Send reply' });
+  if (!r) return;
+  try {
+    await call(`/api/admin/feedback/${item.id}/reply`, { method: 'POST', body: { text: r.text } });
+    toast('Reply sent');
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function feedbackTab() {
@@ -276,13 +395,14 @@ function feedbackTab() {
   const appTotal = apps.reduce((sum, a) => sum + (a.count || 0), 0);
   const head = h('div', { class: 'tiles inner' },
     tile('Portal messages', feedbackData.open || 0, `${portalItems.length} total`),
+    tile('Site feedback', siteFeedback.open(), 'open messages from the Feedback button on sites'),
     tile('Apps with feedback', apps.length, `${appTotal} message${appTotal === 1 ? '' : 's'} from storage`));
-  const out = [head];
+  const out = [head, ...siteFeedback.view()];
   out.push(h('h3', { class: 'section-title', style: 'padding:12px 16px 4px;margin:0' }, 'Portal feedback'));
   if (!portalItems.length) {
     out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
   } else {
-    for (const item of portalItems) out.push(feedbackRow(item));
+    for (const item of portalItems) out.push(item.page === 'report' && item.status ? reportRow(item) : feedbackRow(item));
   }
   out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
   out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));
@@ -922,17 +1042,6 @@ window.addEventListener('message', (event) => {
   found.win.postMessage({ type: 'student-preview-session', session: found.session, token: found.token }, location.origin);
 });
 
-/** The Student view tab: every project, one click to its student page. */
-function previewTab() {
-  if (!tokens.length) return [h('div', { class: 'empty' }, 'No projects yet. Click “New project” to create one.')];
-  return [h('p', { class: 'privacy small muted' }, 'The student page as the student sees it. Changes made here change the real project. The student’s stored files and own books stay hidden.'),
-    ...tokens.map((t) => h('div', { class: 'pview-row' },
-      h('span', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug), h('span', { class: 'small muted' }, t.slug)),
-      statusPill(t),
-      h('span', { class: 'small muted' }, lifeText(t)),
-      studentViewButton(t, 'small primary')))];
-}
-
 function openDrawer(id) {
   openId = id;
   fillDrawer();
@@ -1005,6 +1114,8 @@ function drawerContent(t) {
   }
   if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
   if (t.leads?.available) features.push(leadsFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-leads').click(); } }));
+  if (t.site_feedback?.available) features.push(siteFeedbackFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-feedback').click(); } }));
+  if (t.site_chat?.available) features.push(siteChatFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature })); // Studio chat on client sites (site_chat.js)
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
@@ -1021,7 +1132,8 @@ function drawerContent(t) {
         h('dt', {}, 'Created'), h('dd', {}, date(t.created_at)),
         h('dt', {}, 'Expires'), h('dd', {}, date(t.expires_at)),
         h('dt', {}, 'Goes offline'), h('dd', {}, date(t.offline_at)),
-        h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never')),
+        h('dt', {}, 'Last deploy'), h('dd', {}, t.last_deploy_at ? date(t.last_deploy_at) : 'never'),
+        h('dt', {}, 'Kit'), h('dd', {}, kitLabel(t.kit))),
       live ? h('div', { class: 'btns' }, studentViewButton(t), btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
     publicNameSection(t, { live, call, reload: load }),
     buildLevelsSection(t, { live, call, reload: load }),
@@ -1253,8 +1365,8 @@ async function approve(t, original) {
 }
 
 async function deny(t) {
-  const r = await ask({ title: `Deny ${t.slug}`, fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Deny', danger: true });
-  if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Denied');
+  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The project keeps its current end date.', fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Request declined');
 }
 
 // ---------- a student's request to change one setting (student_limits.py) ----------
@@ -1365,8 +1477,8 @@ $('filter').replaceChildren(...FILTERS.map(([v, l]) => h('option', { value: v },
 $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l)));
 $('filter').addEventListener('change', (e) => { filterBy = e.target.value; render(); });
 $('sort').addEventListener('change', (e) => { sortBy = e.target.value; render(); });
+$('tab-inbox').onclick = () => { tab = 'inbox'; render(); };
 $('tab-students').onclick = () => { tab = 'students'; render(); };
-$('tab-preview').onclick = () => { tab = 'preview'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };

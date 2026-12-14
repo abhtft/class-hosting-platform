@@ -20,7 +20,7 @@ const base = (flag('--url') || process.env.EVAL_URL || 'http://127.0.0.1:8788/ap
 const file = resolve(root, args[0] || 'evals/study.json');
 
 const helper = ['backend/class_quality.mjs', 'variants/node-backend/class_quality.mjs'].map((p) => join(root, p)).find(existsSync);
-if (!helper) { console.error('class_quality.mjs is missing: run `npm run platform -- update --apply` to restore the kit files.'); process.exit(2); }
+if (!helper) { console.error('class_quality.mjs is missing: run `npm run kit update` to restore the kit files.'); process.exit(2); }
 if (!existsSync(file)) { console.error(`No cases file at ${file}. Create one (see the top of tools/eval.mjs for the shape).`); process.exit(2); }
 const spec = JSON.parse(readFileSync(file, 'utf8'));
 if (!Array.isArray(spec.cases) || !spec.cases.length || typeof spec.endpoint !== 'string' || typeof spec.field !== 'string') {

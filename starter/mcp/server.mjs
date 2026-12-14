@@ -12,7 +12,7 @@
 //   check_capabilities / draft_resource_request / submit_resource_request / request_status   ask the teacher for more of the platform
 //                   (a draft is a file in infra/requests/; sending it asks the student for a yes first; nothing changes until the teacher answers)
 //   build_level     the build level (LEVELS.md): show the level table and the editor's model suggestion, run the checklist, set the level, log, verify, review
-//   update_kit      bring the kit's own files up to date (it asks you for a yes first; same as `npm run platform -- update --apply`)
+//   update_kit      bring the kit's own files up to date (it asks you for a yes first; same as `npm run kit update`)
 //
 // This one file runs in two places: inside a kit project as tools/mcp.mjs, and as the entry of the `class-platform-mcp` package that the editor
 // starts with npx (see starter/mcp/setup.mjs). The token comes from the environment or the PROJECT's .env.local (`npm run login` saves it there);
@@ -397,14 +397,14 @@ const TOOLS = [
   },
   {
     name: 'update_kit',
-    description: 'Bring the class kit\'s own files (the rules for AI editors, tools/, the deploy script, the helpers class_ai, class_storage and class_knowledge, the check) up to date from the portal. It never touches the student\'s own code, .env files or files the student edited. IMPORTANT: ask the student first and call this with confirm=true only after they say yes. Afterwards tell them to restart this tool server (or reload the editor).',
+    description: 'Bring the class kit\'s own files (the rules for AI editors, tools/, the deploy script, the helpers class_ai, class_storage and class_knowledge, the check) up to the teacher\'s newest released kit from the portal. Nothing else ever updates the kit (a deploy does not). It never touches the student\'s own code, .env files or files the student edited. IMPORTANT: ask the student first and call this with confirm=true only after they say yes. Afterwards tell them to restart this tool server (or reload the editor).',
     inputSchema: { type: 'object', properties: { confirm: { type: 'boolean', description: 'true only after the student agreed to update' }, path: PATH_PROPERTY }, required: ['confirm'], additionalProperties: false },
     async run({ confirm, path }) {
       if (confirm !== true) return { ok: false, text: 'Not updated. Ask the student whether to update the kit now; if they say yes, call update_kit again with confirm=true.' };
       const root = projectRoot(path);
       const file = scriptFor(root, 'platform');
       if (!file) return { ok: false, text: 'This folder has no kit files to update (a project made by init_project, or the kit download, has them).' };
-      const done = await run(file, ['update', '--apply'], 120000, root);
+      const done = await run(file, ['update'], 120000, root); // the newest released kit (kit 2.21.0: update writes by default)
       return { ok: done.ok, text: done.ok ? `${done.text}\n\nRestart this tool server (or reload the editor) so the updated tools are used.` : done.text };
     },
   },
@@ -452,7 +452,7 @@ async function handle(message) {
         protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'class-platform', version: versionOf() },
-        instructions: 'Tools for a class project. To start: init_project in an empty folder (ask first). To publish: check_project, ask the student "publish now?", then deploy with confirm=true. Call status at the start of every session: it shows which features are on and brings the kit up to date. If there is no token, the student runs "npm run login" in the project folder themselves; never ask for it.',
+        instructions: 'Tools for a class project. To start: init_project in an empty folder (ask first). To publish: check_project, ask the student "publish now?", then deploy with confirm=true. Call status at the start of every session: it shows which features are on and whether your teacher released a newer kit (update it only after the student says yes, with update_kit). If there is no token, the student runs "npm run login" in the project folder themselves; never ask for it.',
       } });
     case 'ping':
       return send({ id, result: {} });

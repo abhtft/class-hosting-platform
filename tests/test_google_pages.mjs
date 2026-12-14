@@ -25,7 +25,7 @@ assert.ok(read('web/student.js').includes('initGoogle('), 'the student page star
 say('every element the scripts look for exists, and both pages start the new code');
 
 const { requestBody } = await import('../web/google.js');
-const { featuresText } = await import('../web/google_admin.js');
+const { featuresText, featureFields, featuresFromAnswer } = await import('../web/google_admin.js');
 const form = (values) => { const f = new FormData(); for (const [k, v] of Object.entries(values)) f.set(k, v); return f; };
 assert.deepEqual(requestBody(form({ days: '30', slug: ' Robot-Lab ', note: ' for the fair ' })),
   { kind: 'new_site', days: 30, slug: 'robot-lab', note: 'for the fair', features: {} });
@@ -39,8 +39,24 @@ say('the request form builds exactly what was asked: only ticked features, numbe
 assert.equal(featuresText({}), 'no extra features');
 assert.equal(featuresText({ backend: { enabled: true, runs_limit: 500 }, ai: { enabled: false } }), 'Backend: on, runs limit 500 · AI: off');
 say('the teacher sees a request in plain words');
+// "Approve with changes" has a choice per feature and a box per asked value, never a JSON box
+const asked = { backend: { enabled: true, runs_limit: 500 }, ai: { enabled: false } };
+const fields = featureFields(asked);
+assert.ok(!fields.some((f) => /json/i.test(f.label)), 'no field asks for JSON');
+const byName = Object.fromEntries(fields.map((f) => [f.name, f]));
+assert.equal(byName.f_backend.value, 'on');
+assert.equal(byName.f_ai.value, 'off');
+assert.equal(byName.f_storage.value, 'default', 'a feature the student did not ask for starts at the class default');
+assert.equal(byName.v_backend_runs_limit.type, 'number');
+assert.equal(byName.v_backend_runs_limit.value, 500);
+const answer = Object.fromEntries(fields.map((f) => [f.name, String(f.value)]));
+assert.deepEqual(featuresFromAnswer(answer, asked), { backend: { enabled: true, runs_limit: 500 }, ai: { enabled: false } }, 'unchanged answers give back what was asked');
+assert.deepEqual(featuresFromAnswer({ ...answer, v_backend_runs_limit: '200', f_ai: 'default', f_storage: 'on' }, asked),
+  { backend: { enabled: true, runs_limit: 200 }, storage: { enabled: true } }, 'edited numbers stay numbers, the default sends nothing, a new feature is just switched on');
+assert.deepEqual(featuresFromAnswer({ ...answer, f_backend: 'off' }, asked).backend, { enabled: false }, 'off drops the asked values');
+say('approve with changes: a choice per feature and a box per value, turned back into the features the server takes');
 // the project cards (web/cards.js): filter, order, and the student's order (waiting first)
-const { filterProjects, sortProjects, studentCards } = await import('../web/cards.js');
+const { filterProjects, sortProjects, studentCards, waitingIds } = await import('../web/cards.js');
 const site = (slug, extra = {}) => ({ slug, student_name: '', status: 'active', created_at: 100, expires_at: 9000, warn_at: 8000, regen: { state: 'none' }, ...extra });
 const list = [site('b-lab', { last_deploy_at: 500 }), site('a-lab', { last_deploy_at: 900 }), site('c-lab', { status: 'expired', expires_at: 50 }), site('d-lab', { regen: { state: 'pending' }, expires_at: 7000, warn_at: 6000 })];
 assert.deepEqual(sortProjects(list, 'recent').map((t) => t.slug), ['a-lab', 'b-lab', 'c-lab', 'd-lab'], 'recent first, a tie falls back to the name');
@@ -49,6 +65,11 @@ assert.deepEqual(sortProjects(list, 'expiry').map((t) => t.slug), ['c-lab', 'd-l
 assert.deepEqual(filterProjects(list, { filter: 'active' }).map((t) => t.slug), ['b-lab', 'a-lab', 'd-lab']);
 assert.deepEqual(filterProjects(list, { filter: 'ended' }).map((t) => t.slug), ['c-lab']);
 assert.deepEqual(filterProjects(list, { filter: 'waiting' }).map((t) => t.slug), ['d-lab']);
+const ids = (slugs) => slugs.map((slug) => ({ ...site(slug), id: `id-${slug}` }));
+const withIds = ids(['a-lab', 'b-lab']);
+const waitingSet = waitingIds([{ token_id: 'id-b-lab' }], [{ token_id: 'id-b-lab' }, null]);
+assert.deepEqual([...waitingSet], ['id-b-lab'], 'one id per project, empty rows skipped');
+assert.deepEqual(filterProjects(withIds, { filter: 'waiting', waiting: waitingSet }).map((t) => t.slug), ['b-lab'], 'a setting or extras request also counts as waiting');
 assert.deepEqual(filterProjects(list, { filter: 'soon', now: 6500 }).map((t) => t.slug), ['d-lab']);
 assert.deepEqual(filterProjects(list, { q: ' A-LAB ' }).map((t) => t.slug), ['a-lab']);
 assert.equal(list[0].slug, 'b-lab', 'sorting never changes the list it was given');
@@ -56,7 +77,7 @@ const cards = studentCards([{ slug: 'old', created_at: 1 }, { slug: 'new', creat
   [{ id: 'r1', state: 'rejected', created_at: 9 }, { id: 'r2', state: 'pending', created_at: 3 }, { id: 'r3', state: 'approving', created_at: 7 }]);
 assert.deepEqual(cards.waiting.map((r) => r.id), ['r3', 'r2'], 'waiting requests first, newest first; decided ones are not cards');
 assert.deepEqual(cards.projects.map((s) => s.slug), ['new', 'old']);
-say('the project cards: filter, order, and waiting requests on top');
+say('the project cards: filter (every kind of waiting request), order, and waiting requests on top');
 
 for (const id of ['filter', 'sort', 'search', 'new-token']) assert.ok(teacher.includes(`id="${id}"`), `teacher.html needs #${id}`);
 assert.ok(read('web/teacher.js').includes("class: 'pcard new'"), 'the first teacher card makes a new project');

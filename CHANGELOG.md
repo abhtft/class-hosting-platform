@@ -10,12 +10,118 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Site component and checks:** `<Media id="..." />` and `media('id')` in `frontend/src/platform/Media.tsx`; `npm run check` enforces the catalog schema, blocks children without consent (and any person without consent on `under18` apps), blocks missing `alt`, unknown ids, raw `/media/` paths, unsafe SVGs/files, and files over 5 MB; `media_status` and `media_scan` added to the student MCP server.
 - **What you must do:** nothing on AWS; republishing the kit (`plan`/`apply` or `portal-publish`) ships the updated kit (`2.21.0-dev`).
 
+**The visit test, phase 1 of the student app quality plan (kit change only, no platform or AWS change).** Plan: the Claude Doc "Student apps: creative freedom with quality guardrails", phase 1, item 2.
+
+- **New `npm run check:visit`** (`tools/visit.mjs`): builds the app and opens each page in a real browser, on a phone (390 x 844) and a computer (1280 x 800), in light and dark. It reports speed with Lighthouse (main content within 2.5 s, layout shift 0.1 or less, blocked time 200 ms or less), accessibility with axe-core (WCAG 2.2 AA rules), sideways scrolling on a phone, and pinned bars or pop-ups that cover each other. It ends with a visitor score (0 to 100) and the three fixes that would help visitors most, and saves the full report in `.cache/visit/report.json`. `--url` visits a published site, `--quick` the home page only.
+- **Warn-only.** It always exits 0. The tools (Playwright, axe-core, Lighthouse, pinned) are installed once into `.cache/visit/` with install scripts off; nothing is added to the project's packages. `CLASS_VISIT_CHROME` uses a browser that is already installed.
+- **The GitHub deploy** (`tools/ci.mjs`) runs the quick form after a good deploy and shows a table on the run's summary page; it never changes the result. `CLASS_VISIT=off` skips it.
+- **Platform CI:** a new warn-only `visit` job runs the visit test on the starter on every push, so changes to the kit's look and overlays are measured.
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
+**Kind of app and the design brief, phase 1 item 3 of the student app quality plan (kit change only).**
+
+- **`"kind"` in `site.json`** (optional): `coaching`, `portfolio`, `shop`, `community`, `tool`, `event` or `other` (the starter says `other`). `npm run check` shows it, warns about any other word (`site-kind-unknown`, treated as `other`) and says nothing when it is left out, so older apps are not touched. It changes nothing on the page yet; later steps use it for recipes and checks.
+- **`INTERVIEW.md`:** a new **Coaching institute or tuition centre** kind, the `kind` word for every kind, and a **design brief** step: before `SPEC.md` the AI offers 2 or 3 really different directions (look, type, first screen, motion: still, gentle or lively, always stopping for reduced motion) and the student picks one. `SPEC.md` gains a **Kind** line and a **Design direction** block (in place of "Look").
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
+**One floating thing at a time: the attention manager, `<InstallOffer>` and `<InquiryCta>`, phase 1 item 1 of the student app quality plan (kit change and the lead card script).**
+
+- **Attention manager** (`src/platform/attention.ts`, loaded by `AppShell`): at most one floating thing on screen, in this order: messages, the "new version" bar, the enquiry card, the install offer. The rest wait their turn. Older copies of `install.js` and `app-update.js` are recognised and wait too.
+- **Install offer:** never on a first visit; it comes from the second visit, or after a moment the app marks with `<InstallOffer>`. "Not now" is kept for 30 days on the device. The button's name now matches its text, its tap targets are 44 pixels tall, and it slides in only when the visitor allows motion.
+- **`<InstallOffer>` and `<InquiryCta>`** (exported from `./platform`): an install card and an enquiry button the app places in its own pages. `<InquiryCta>` opens the teacher's enquiry card (or links to `/contact` when the card is off) and hides the floating Enquire button.
+- **Colours:** the install bar, the update bar and the enquiry card take the app's theme (`--ui-accent` and the surface tokens), and neutral grey where an app has none. No fixed blue.
+- **Lead card** (`lambda/lead_widget.js`): hands over to the manager when the app has it, keeps today's floating pill otherwise, opens from `window.classLead.open()`, and has larger tap targets and focus outlines.
+- **What you must do:** `apply` for the lead card script and publish the kit; each works without the other.
+
+**A proper Feedback form on every student site (no new AWS resource or permission).** Guide: `docs/SITE_FEEDBACK.md`; checklist: `docs/learning/testing/SITE_FEEDBACK_TESTING.md`.
+
+- **Kit:** the Feedback button opens a styled form (a window on a laptop, a sheet on a phone, light and dark, English or Hindi): type, part of the site, summary, details, page details. It is a platform file (`frontend/src/platform/SiteFeedback.tsx`), so a rewritten `styles.css` can no longer break it. `npm run deploy` moves an unchanged old one-box `FeedbackButton.tsx` to the new one (backed up); `npm run check` warns `feedback-old-form` otherwise.
+- **Platform:** the gateway answers the reserved `/api/_feedback` itself (`lambda/site_feedback.py`), so it works without a backend or class storage and costs no backend run. Honeypot, 5 per visitor per 10 minutes, 200 per site per day, kept 180 days, no IP stored.
+- **Portal:** per-project **Feedback button** switch (on by default, in the master switch too); the Feedback tab's new **Site feedback** section with filters, mark done and CSV download; the student page shows their own site's messages.
+- **What you must do:** the usual `plan`, review, `apply` (gateway and portal functions, portal pages, kit). Students get the form at their next `npm run deploy`.
+- **Tests:** `tests/test_site_feedback.py`, `tests/test_site_feedback_page.mjs`, and new checks in `test_kit_update.mjs`, `test_check_baseline.mjs`, `test_master_switch_page.mjs`.
+
 **Studio books: store now, read later (opt-in embedding), and fewer paid model calls (AWS change: two IAM statements).**
 
 - An upload in Studio's Knowledge tab may say `"mode": "store"`: the file is kept (with its size, pages and the estimated cost of reading it, found by extracting the text with no model call) but not read into the shelf, so nothing is paid and no agent finds it. `GET /admin/books/<shelf>/<doc>/estimate` gives that estimate and what is left of the month; `POST /admin/books/<shelf>/<doc>/embed` reads a stored book into its shelf when the owner asks. A new version of a searchable book uploaded in store mode waits beside it (the old one keeps answering) until it is read. An upload without `mode` is read at once, as before.
 - The books function now uses the embedding cache (`emb#...` items in the adapter's table, kept for `knowledge.cacheDays`): a new version of a book pays only for the passages that changed. Replacing a book builds the shelf's search index once instead of twice.
 - The consistency check that Studio runs on every Publish remembers its answer for the same texts and corrections (`consistchk#...` items, new setting `chatwoot.consistencyCacheDays`, default 30, 0 turns it off), so publishing again without changing a text costs nothing.
 - **What you must do:** apply the update (plan, then apply): the books function may read and write `emb#*` items and the worker `consistchk#*` items of the adapter's table. Nothing else changes; books already on the shelves are untouched.
+
+**Fixes: the kit's test runner works on Windows when Node is in a folder with a space (kit change, no AWS change).**
+
+- `npm test` ran the Node backend tests and the Vitest tests through a shell on Windows. A full path such as `C:\Program Files\nodejs\node.exe` was cut at the space and the test step failed. Full paths now run directly; a bare command name (such as `python`) still uses the shell.
+- The repository's own tests (`tests/`) no longer depend on the line endings of a Windows checkout, and the MCP status check test waits for the dev portal's kit version before it asks.
+- **What you must do:** nothing. Students get the fix with their next kit update (`npm run kit update`).
+
+**The move tool (`transfer`) now carries what a real class needs (installer and two template parameters; prod keeps every name).** Audit: `docs/notes/MIGRATION-AUDIT.md` (gaps G2, G3, G5, G6, G9, G10).
+
+- **Carried now:** the Chatwoot part (businesses, agents and versions, the link from a site to its agent, saved media and feedback, each bot's secret), your AI keys secret, and every student backend's own settings. Secret values pass through a private temporary file that is deleted at once.
+- **Left behind on purpose:** sign-in state (pools belong to one account), the 7-day message records and Studio chat's short-lived counters, and platform settings that name one account.
+- **Student backends** get their saved settings back by themselves on their first publish in the new account; addresses of the old platform are changed to the new ones. The platform's own settings always win.
+- **`class-transfer-dns.csv`** has a row per Chatwoot bot with its old and new address. **`verify`** checks the Chatwoot part when it is on. The command ends with a short list of what people still do.
+- **Dev stack:** a second platform in the same account gets its own Chatwoot secret prefix and its own path for saved backend settings (new parameters `ChatwootSecretPrefix` and `BackendEnvParameterPrefix`, whose defaults are today's names).
+- **What you must do:** the next usual `plan` and `apply` (the deploy function may read and delete the saved backend settings under its path). `transfer` is still to be rehearsed with a throwaway class.
+
+**Studio chat on client sites: a chat bubble on a client's site answered by the business's Studio agent (new API and function, needs `apply`, only with the Chatwoot part).** Design: `docs/SITE_CHAT.md`.
+
+- **The bubble** sits bottom left and answers from the agent's live version and books. When it cannot answer, or the visitor asks for a person, it offers the site's lead form (when the lead card is on) or a contact line.
+- **Two keys turn it on:** the business lists the site under **Show on websites** in Studio, and the teacher switches **Studio chat** on in the project's drawer. The switch is refused for a site whose `site.json` says it is for people under 18.
+- **Nothing a visitor writes is kept:** the conversation lives in the visitor's tab; logs and traces carry ids and numbers only. Limits: 20 messages per visitor per hour, 300 per site per day, 1000 characters (settings group `siteChat`).
+- **What you must do:** after the AWS move, `plan` and `apply` on a stack with Chatwoot on (new `SiteChatApi` and `SiteChatFunction`, narrow new permissions listed in HANDOFF 29), then deploy Studio. Checklist: `docs/learning/testing/SITE_CHAT_TESTING.md`.
+>>>>>>> develop
+
+**An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
+
+- **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.
+- **Nothing breaks.** A page the policy would break (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link) is published without it and the deploy says why. A page with its own policy keeps it. `"strictSecurity": false` in `site.json` turns it off. Hand-made sites and older kits are not touched, and the CloudFront header stays report-only.
+- **`npm run check`** warns `security-blocked` (with what it found and where) and `security-off`, and shows `security-ok` otherwise. It never blocks a deploy.
+- **Platform:** when the teacher switches the get-in-touch card on, the publish step adds the card's address to the page's `script-src`, and takes it out when the card goes off (`lambda/leads.py`).
+- **What you must do:** `apply` and publish the kit in the same release (the portal function changes; no IAM or resource change). A kit published before the apply would hide the lead card on sites that use it. Checklist: `docs/learning/testing/SECURITY_POLICY_TESTING.md`.
+
+**Keeping posts kind, and a takedown queue for reports (end user plan EU4: kit change and portal code, no new AWS resource).** Plan: project files `plans/END_USER_PLAN.md` (EU4, spec rows S9 to S12 and S15). Reference: `docs/APP_BASELINE.md` "Keeping posts kind".
+
+- **New kit helper `class_moderation`** (Python and Node). The owner names the collections where visitors post. `check(user, text)` refuses a post with rude words (English, Hindi and Hinglish, plus the owner's own list) and posts by blocked visitors; `visible(rows, viewer)` hides what the owner hid. On an under-18 app a new visitor's first post waits for the owner's approval.
+- **New owner page `/owner/moderation`** in the kit: posts waiting, recent posts, hide, block and the extra word list, behind the same Google sign-in as `/owner`.
+- **Teacher portal:** reports about a site are a queue (open, acted on, dismissed). Each shows the project behind the reported address and a **Take site offline…** button that uses the existing offline action after a confirm. New route `POST /api/admin/feedback/{id}/status`.
+- **What you must do:** nothing extra on AWS. The portal function and pages change, so the next usual `plan` and `apply` ship them; the kit reaches students when you publish it. Apps opt in by naming their post collections.
+**Delete my data, phase 1 of the end user plan (EU3): kit change and one platform change that needs `apply`.** Plan: `plans/END_USER_PLAN.md` (EU3), defaults ED1 to ED9.
+
+- **New public page `/account/delete-info`** in every app with the account area: how to delete your account, what goes, and who to write to when you cannot sign in. It works signed out, so its address can be given to an app store. My data and the Privacy page link to it.
+- **"Delete my account" removes more.** Besides the visitor's saved records and account data it now removes the feedback and contact-form entries they sent while signed in (registered from now on, and older ones found by a scan of up to 1000 records per collection) and this site's lead-card entries with their e-mail. The answer gains `leads` (a number, or `null` when the platform could not do it).
+- **New helpers:** `class_account.register(user, collection, id)` and `configure(scan_collections=...)` (Node `register`, `scanCollections`); `class_storage.forget_visitor_leads(email)` (Node `forgetVisitorLeads`).
+- **Platform:** the storage API answers `POST /v1/visitor/forget-leads` (this site only, 20 a day). The teacher's Leads tab shows **Deleted on request** lines (site, date, count, never who), kept 180 days.
+- **What you must do:** `apply` (the storage function gets `LEADS_TABLE` and read, delete and write on the leads table; only on a platform with lead analytics installed). Until then the delete works and leaves the leads. Then publish the kit. Checklist: `docs/learning/testing/END_USER_PHASE1_TESTING.md`.
+
+**Teacher Inbox: everything waiting for you in one list (portal pages and one portal route, no infrastructure change).** Spec: the Claude Doc "Class platform: Inbox spec" (S1 to S8).
+
+- **New: the Inbox tab, first on the teacher page.** It merges the requests for more time, setting changes, extras, new projects or joins, and open portal feedback, oldest first, with chips to show one kind. Each row is the same row and buttons as in its own tab. The red number counts requests, a grey number counts open feedback, and the page opens on the Inbox at the first load when something is waiting. The Requests, Feedback and Google tabs stay as they were.
+- **New: reply to a student's feedback.** A student's own feedback has **Reply…** (`POST /api/admin/feedback/{id}/reply`, up to 500 characters). The reply shows in the student's feedback list (Feedback, then Inbox) and marks the item done. Portal or visitor feedback keeps Mark done only.
+
+**Simpler kit updates: a deploy never changes the kit, students update on purpose to a released kit (kit change and one portal route, no infrastructure change).** Plan: the Claude Doc "Student kit: simpler cloning and syncing plan".
+
+- **A deploy no longer changes the kit.** `npm run deploy` and the GitHub deploy use the kit the project has; they print its version. The automatic sync before a deploy or the editor's `status` is gone.
+- **New: `npm run kit`.** It shows the project's kit, your newest released kit and the released versions. `npm run kit update` takes the newest release, prints what is new in it, and keeps a copy of every file it replaces in `.kit-backup/`; `-- --dry-run` only lists, `-- --to <version>` takes an exact release (older too), `-- --dev` takes your development kit (testers). `sync` still works for old Update kit workflows (it is `update --force`).
+- **Only released kits are offered.** `portal-publish` keeps each clean tagged release in `kits/<version>/` on the portal and lists it in `kits/index.json`; a development kit stays at the portal's root for testers only. The update notice, the editor's `status` and the Update kit workflow offer the newest release. The release's CHANGELOG section travels inside the signed kit manifest and shows in `npm run kit update` and in the Update kit pull request.
+- **Thin `deploy.yml`.** The workflow now runs `node tools/ci.mjs` (check, tests as a warning, deploy; a green "Not deployed" without a token). The same steps run on a laptop with `npm run ci`.
+- **You can see each project's kit.** After a deploy the kit reports its version (`POST /api/student/kit`); the teacher drawer shows a Kit row.
+- **What you must do:** `apply` (the portal function gains the new route; nothing else on AWS changes), then publish the release as usual so `kits/<version>/` and `kits/index.json` exist. Rebuild the GitHub template repository (`margdarshak-sites/class-student-template`) from `kits/<version>/starter-kit.zip`. Existing site repositories keep working; their Update kit pull request brings the new files, and `npm run kit update -- --force` on a computer brings the new `deploy.yml` (GitHub does not let a workflow change workflow files). Students on a development kit stay on it until they update.
+
+**Teacher and student portal quick wins: clearer requests and labels (portal pages only, no AWS change, no kit change).** Plan: the class platform UI review (quick wins Q1 to Q7).
+
+- The **Requests** tile counts every kind of waiting request, including new-project requests from the Google tab, and says where they are. The **Waiting for you** filter shows every project with a request waiting (more time, a setting, extras), not only more time.
+- One pair of words for every request: **Approve** and **Decline** (the Google tab said Accept and Reject; more time said Deny).
+- **Approve with changes** on a new-project request has a choice per feature (Class default, On, Off) and a box for each value the student asked for. The JSON box is gone.
+- The **Student view** tab is removed: every project card and project drawer already has its own Student view button. The **Files** tab is now **Team projects**.
+- Students: **Request regeneration** is now **Ask for more time**, and **View settings** is now **Settings and requests**. When Google sign-in is on, **Sign in with Google** comes first and the token sign-in sits under it. When the student has saved their GitHub repository on the page, the GitHub card comes above the upload card and the upload is folded behind **Show upload**.
+- **What you must do:** nothing on AWS. Publish the portal pages as usual for the next release.
+
+**Site template repos: one token-free template, one copy per site (kit change, no AWS change).** Guide: `docs/STUDENT_KIT.md` section 1b; plan in the project files (`plans/SITE_TEMPLATE_PLAN.md`).
+
+- The kit's `deploy.yml` no longer fails when the repository has no `PORTAL_TOKEN` secret: the check and tests run, and the Deploy step ends green with a "Not deployed" notice. A template repository can hold the kit without a token.
+- New kit file `.github/workflows/kit-update.yml` (managed, so every project gets it at its next sync): every Monday, or from the Actions tab, it syncs the kit and opens one pull request "Update kit to X.Y.Z" with only kit files. It uses no secret. Workflow files it may not change are named in the pull request.
+- The AI rules explain "Use this template", where the token goes, and the Update kit pull request.
+- **What you must do:** for each site repo, allow GitHub Actions to create pull requests (Settings > Actions > General). Nothing to apply on AWS.
 
 **Kit versioning V1: one version number names one kit (no AWS change).** Plan: kit versioning plan (V1 of V1 to V5).
 
@@ -25,6 +131,19 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing. Students' kits show `2.21.0-dev` after the next publish.
 
 **Documents in four zones, and a weekly upkeep (docs only, nothing to apply).** `docs/` is now organised as Reference (top level: what is built and applied), Plans (`docs/future/`, `docs/notes/`, each with a one-line status header), Learning (`docs/learning/`, test checklists in `docs/learning/testing/`) and Archive (`docs/archive/`, built or dropped plans with why). Built plans for AWS extras, master tokens, the Playground and student identity, a superseded release checklist and twelve finished notes moved to the archive; a new reference page `docs/AWS_EXTRAS.md`; the weekly runbook `docs/DOC_MAINTENANCE.md`; a new test step checks every relative link, every plan header and every archive banner. **What you must do:** nothing.
+
+**Two environments for maintainers: a `develop` branch and a planned dev stack (docs and the Release workflow only, no AWS change, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan".
+
+- **Development happens on `develop`**, which is now the default branch; `main` changes only through the weekly release pull request or a hotfix. See `docs/ENVIRONMENTS.md`.
+- **Releases come only from `main`.** The Release workflow refuses a tag whose commit is not on `main`.
+- **What you must do:** nothing for your own copy. If you tag releases from a fork, tag on its `main`.
+
+**A second platform in the same AWS account gets its own names (installer only, no AWS change for an existing platform, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan" (row 10).
+
+- **`install --stack <name>`** for any stack other than `student-hosting` now gives that platform its own Systems Manager parameters (`/student-deploy-<name>/keys`, `teacher`, `auth-google`, `github-app`) and its own AI secret (`openrouter-<name>`); for `student-hosting-dev` the name is `dev`. The default stack keeps `/student-deploy/...` and `openrouter`.
+- **`secrets` and `destroy` use the platform's own AI secret**, read from the live stack, so `destroy --everything` on a test platform never deletes the main platform's AI keys.
+- **The installer keeps each stack's choices in its own file** (`install-<stack>.json` beside `install.json`), so `plan` and `apply` with `--stack` never pick up the other platform's state.
+- **What you must do:** nothing. A platform that exists keeps its names, including one installed earlier under another stack name. Student backends still share the account's `sd-` names, so give a second platform's sites names the first never uses.
 
 ## 2.20.0
 

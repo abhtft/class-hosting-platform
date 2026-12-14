@@ -23,7 +23,7 @@ A website (`frontend/`) and one backend function (`backend/`), hosted on your cl
 ## Good to know
 
 - **Your teacher decides which features you have.** The backend, the class AI, class storage and your own domain are each switched on by your teacher, per student. Run `node portal-deploy.mjs status` (or ask your AI editor "which features do I have?") to see what is on. If the backend is off, `npm run deploy` still publishes your website and skips `backend/`.
-- **Every app has a Help page and Feedback button:** `frontend/src/HelpPage.tsx` tells visitors what your app does, how to use it, what is stored, and who to ask; `frontend/src/FeedbackButton.tsx` lets visitors send a short message (`POST /api/app-feedback`, stored in class storage when switched on, or falling back to `mailto:` using `contactEmail` from `HelpPage.tsx`). Keep both and fill in `HelpPage.tsx` for your app (`npm run check` requires them).
+- **Every app has a Help page and Feedback button:** `frontend/src/HelpPage.tsx` tells visitors what your app does, how to use it, what is stored, and who to ask; `frontend/src/FeedbackButton.tsx` opens the platform's Feedback form (type, part of the site, summary, details, page details; English or Hindi). The platform keeps the messages, with or without a backend, and you read them in the portal; your teacher can switch the form off. Keep both and fill in `HelpPage.tsx` for your app (`npm run check` requires them).
 - **The backend is small on purpose:** one function, Python's standard library or Node's built-ins only (no package installs), 27 seconds per request, no SQL database. Your AI editor knows these limits from `AGENTS.md`; if it suggests Express, Flask or a package, remind it.
 - **Your token belongs to this project.** Run `npm run login` once in each project. A lost token cannot be shown again: ask your teacher for a new one.
 - **The kit keeps itself up to date with your teacher's platform.** Before a deploy it may replace the kit's own files (`AGENTS.md`, `tools/`, `portal-deploy.mjs`, the helpers); a copy of every replaced file is saved in `.kit-backup/`. Your own code in `frontend/` and `backend/` is never touched. Do not edit the kit's files.
@@ -44,4 +44,5 @@ A website (`frontend/`) and one backend function (`backend/`), hosted on your cl
 
 - `npm run doctor` checks your computer (Node 22, Python 3.12, git).
 - `npm run check` tells you exactly what to fix before pushing; paste its output to your AI assistant.
+- `npm run check:visit` opens your app in a real browser like a visitor (phone and computer, light and dark) and gives a visitor score with the three fixes that would help most. The first run downloads its browser tools (once).
 - The portal's **Backend** card has the logs and your AI allowance.

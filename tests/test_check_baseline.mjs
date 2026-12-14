@@ -38,6 +38,31 @@ try {
   assert.equal(find(results, 'baseline-ok')?.level, 'ok');
   say('a renamed app has no baseline warning and the check says the baseline is in place');
 
+  // the kind of app (kit 2.22): the starter says "other"; a known word is reported, an unknown one only warns, and leaving it out says nothing
+  assert.equal(find(results, 'site-kind')?.level, 'ok');
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('"kind": "other"', '"kind": "school"'));
+  results = check(fresh);
+  assert.equal(find(results, 'site-kind-unknown')?.level, 'warn');
+  assert.match(find(results, 'site-kind-unknown').fix, /coaching, portfolio, shop, community, tool, event, other/);
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('  "kind": "school",\n', ''));
+  results = check(fresh);
+  assert.ok(!find(results, 'site-kind') && !find(results, 'site-kind-unknown'));
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('"language": "en",', '"language": "en",\n  "kind": "coaching",'));
+  results = check(fresh);
+  assert.equal(find(results, 'site-kind')?.text, 'Kind of app: coaching.');
+  say('the kind of app: a known word is shown, an unknown word only warns, and an app without one is not checked');
+
+  // kit 2.21: the old one-box feedback form is a warning (with the fix); the kit's wrapper and an app's own form are not
+  assert.ok(!find(results, 'feedback-old-form'), 'the kit\'s FeedbackButton.tsx uses the platform form');
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), readFileSync(join(here, 'fixtures', 'old-feedback-button.tsx'), 'utf8'));
+  results = check(fresh);
+  assert.equal(find(results, 'feedback-old-form')?.level, 'warn');
+  assert.match(find(results, 'feedback-old-form').fix, /from '\.\/platform'/);
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), "// my own designed form\nexport default function FeedbackButton() { return null }\n");
+  assert.ok(!find(check(fresh), 'feedback-old-form'), 'an app\'s own feedback button is left alone');
+  writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), readFileSync(join(repo, 'starter', 'template', 'frontend', 'src', 'FeedbackButton.tsx'), 'utf8'));
+  say('the old one-box feedback form is a warning that says how to switch; the kit\'s wrapper and an app\'s own form are not');
+
   // the shell removed: a core error
   const noShell = join(work, 'no-shell');
   buildKit(noShell);
@@ -127,6 +152,25 @@ try {
   assert.ok(!results.some((x) => x.level === 'error' && x.id.startsWith('baseline-')), 'speed only warns');
   assert.equal(JSON.parse(spawnSync(process.execPath, [join('tools', 'check.mjs'), '--json'], { cwd: heavy, encoding: 'utf8' }).stdout).baselineScore.points, 6);
   say('a picture over 500 KB or a bundle over 800 KB warns, and the baseline score counts what is in place');
+
+  // the security policy (EU16): a fresh kit is fine, a page or code it would block warns, the opt-out warns
+  const secure = join(work, 'secure');
+  buildKit(secure);
+  results = check(secure);
+  assert.equal(find(results, 'security-ok')?.level, 'ok');
+  edit(secure, 'frontend/index.html', (t) => t.replace('</head>', '<script src="https://cdn.example.com/x.js"></script></head>'));
+  writeFileSync(join(secure, 'frontend', 'src', 'Embed.tsx'), 'export const Embed = () => <iframe src="https://www.youtube.com/embed/x" title="x" />;\n');
+  results = check(secure);
+  const blocked = results.filter((x) => x.id === 'security-blocked');
+  assert.ok(blocked.length >= 2 && blocked.every((x) => x.level === 'warn'), JSON.stringify(blocked));
+  assert.ok(blocked.some((x) => x.text.includes('frontend/index.html') && x.text.includes('cdn.example.com')), JSON.stringify(blocked));
+  assert.ok(blocked.some((x) => x.text.includes('Embed.tsx')), JSON.stringify(blocked));
+  assert.ok(!find(results, 'security-ok'));
+  edit(secure, 'frontend/src/site.json', (t) => t.replace('{', '{\n  "strictSecurity": false,'));
+  results = check(secure);
+  assert.equal(find(results, 'security-off')?.level, 'warn');
+  assert.ok(!results.some((x) => x.id.startsWith('security-') && x.level === 'error'), 'the security policy never blocks a deploy');
+  say('the security policy: a fresh kit passes, a script or frame it would block warns, and "strictSecurity": false warns');
 
   // an older app (no appBaseline marker) is not checked
   const old = join(work, 'old');

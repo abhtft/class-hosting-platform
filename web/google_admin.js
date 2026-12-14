@@ -2,7 +2,7 @@
 // Everything a student typed (names, notes, e-mail addresses) is shown as text, never as HTML.
 import { ApiError, ask, date, h, toast } from './common.js';
 
-const FEATURE_LABELS = { backend: 'Backend', ai: 'AI', storage: 'Storage', knowledge: 'Knowledge', traces: 'Traces', domain: 'Custom domain' };
+const FEATURE_LABELS = { backend: 'Backend', ai: 'AI', storage: 'Storage', knowledge: 'Knowledge', traces: 'Traces', domain: 'Custom domain', playground: 'Playground' };
 const MODES = [
   ['token-only', 'Off: students use their token only'],
   ['invite', 'Invite: only the listed e-mail addresses'],
@@ -17,6 +17,44 @@ export function featuresText(features) {
     return `${FEATURE_LABELS[name] || name}: ${parts.join(', ')}`;
   });
   return names.length ? names.join(' · ') : 'no extra features';
+}
+
+// "Approve with changes" without JSON: one choice per feature (as the class default, on, off) and a box for each value the student asked for.
+const CHOICES = [['default', 'Class default (not set here)'], ['on', 'On'], ['off', 'Off']];
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+/** The dialog fields for the features: every known feature, then the values the student asked for inside each one. Pure, so it is tested. */
+export function featureFields(asked = {}) {
+  const fields = [];
+  for (const [name, label] of Object.entries(FEATURE_LABELS)) {
+    const block = asked[name];
+    const value = !block ? 'default' : block.enabled === false ? 'off' : 'on';
+    fields.push({ name: `f_${name}`, label, options: CHOICES, value });
+    for (const [key, v] of Object.entries(block || {})) {
+      if (key === 'enabled' || typeof v === 'boolean') continue;
+      fields.push({ name: `v_${name}_${key}`, label: `${label}: ${key.replace(/_/g, ' ')} (used when ${label} is on)`, type: typeof v === 'number' ? 'number' : 'text', value: v, maxlength: 60, step: typeof v === 'number' ? 'any' : null });
+    }
+  }
+  return fields;
+}
+
+/** The answer back to the features the server takes: "on" keeps the asked values (as edited), "off" sends enabled false, the default sends nothing. */
+export function featuresFromAnswer(answer, asked = {}) {
+  const out = {};
+  for (const name of Object.keys(FEATURE_LABELS)) {
+    const choice = answer[`f_${name}`];
+    if (choice === 'off') out[name] = { enabled: false };
+    if (choice !== 'on') continue;
+    const block = { ...(asked[name] || {}), enabled: true };
+    for (const key of Object.keys(block)) {
+      const typed = answer[`v_${name}_${key}`];
+      if (typed === undefined) continue;
+      const text = String(typed).trim();
+      block[key] = typeof block[key] === 'number' && NUMBER.test(text) ? Number(text) : text;
+    }
+    out[name] = block;
+  }
+  return out;
 }
 
 export function createGoogleTab({ call, render }) {
@@ -81,32 +119,26 @@ export function createGoogleTab({ call, render }) {
   async function decide(request, action) {
     const asked = request.requested;
     if (action === 'reject') {
-      const a = await ask({ title: 'Reject this request', text: 'The student sees your note.', fields: [{ name: 'note', label: 'Note (optional)', maxlength: 500 }], confirm: 'Reject', danger: true });
-      if (a) await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'reject', note: a.note }, 'Rejected');
+      const a = await ask({ title: 'Decline this request', text: 'Nothing is made. The student sees your note.', fields: [{ name: 'note', label: 'Note (optional)', maxlength: 500 }], confirm: 'Decline', danger: true });
+      if (a) await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'reject', note: a.note }, 'Request declined');
       return;
     }
     if (action === 'modify' && request.kind === 'new_site') {
       const a = await ask({
-        title: 'Accept with changes', text: `Asked for: ${asked.days} days. ${featuresText(asked.features)}. Change the numbers; to give no extra feature, leave the box empty.`,
+        title: 'Approve with changes', text: `Asked for: ${asked.days} days. ${featuresText(asked.features)}. Change what you need; “Class default” leaves a feature as your class settings have it.`,
         fields: [
           { name: 'days', label: 'Days', type: 'number', min: 1, value: asked.days, required: true },
           { name: 'slug', label: 'Site name (empty = from the student’s name)', value: asked.slug || '', maxlength: 30 },
-          { name: 'features', label: 'Features as JSON, for example {"backend":{"enabled":true,"runs_limit":500}}', value: JSON.stringify(asked.features || {}), maxlength: 2000 },
+          ...featureFields(asked.features || {}),
           { name: 'note', label: 'Note for the student (optional)', maxlength: 500 },
-        ], confirm: 'Accept with these',
+        ], confirm: 'Approve with these',
       });
       if (!a) return;
-      let features;
-      try {
-        features = a.features.trim() ? JSON.parse(a.features) : {};
-      } catch {
-        toast('The features are not valid JSON, so nothing was changed');
-        return;
-      }
-      await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'modify', granted: { days: Number(a.days), slug: a.slug.trim(), features }, note: a.note }, 'Accepted with changes');
+      const features = featuresFromAnswer(a, asked.features || {});
+      await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'modify', granted: { days: Number(a.days), slug: a.slug.trim(), features }, note: a.note }, 'Approved with changes');
       return;
     }
-    await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'accept' }, 'Accepted');
+    await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'accept' }, 'Request approved');
   }
 
   async function userAct(user, what) {
@@ -131,9 +163,9 @@ export function createGoogleTab({ call, render }) {
       r.error ? h('div', { class: 'notice warn small' }, `Last try failed: ${r.error}`) : null,
       h('div', { class: 'small muted' }, `${date(r.created_at)} · ${r.state}${r.teacher_note ? ` · your note: ${r.teacher_note}` : ''}`),
       open ? h('div', { class: 'btns' },
-        h('button', { class: 'primary small', onclick: () => decide(r, 'accept') }, 'Accept'),
-        r.kind === 'new_site' ? h('button', { class: 'small', onclick: () => decide(r, 'modify') }, 'Accept with changes…') : null,
-        h('button', { class: 'small', onclick: () => decide(r, 'reject') }, 'Reject…')) : null);
+        h('button', { class: 'primary small', onclick: () => decide(r, 'accept') }, 'Approve'),
+        r.kind === 'new_site' ? h('button', { class: 'small', onclick: () => decide(r, 'modify') }, 'Approve with changes…') : null,
+        h('button', { class: 'small danger', onclick: () => decide(r, 'reject') }, 'Decline…')) : null);
   }
 
   function userRow(u) {
@@ -167,5 +199,7 @@ export function createGoogleTab({ call, render }) {
     ].filter(Boolean);
   }
 
-  return { load, view, openRequests, count };
+  // the Inbox (web/inbox.js) lists the waiting requests with the same row and buttons as this tab
+  const waiting = () => (inbox.requests || []).filter((x) => x.state === 'pending');
+  return { load, view, openRequests, count, waiting, row: requestRow };
 }

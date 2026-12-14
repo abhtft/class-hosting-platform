@@ -57,6 +57,11 @@ try:
     fails("not_found", storage.files.url, "note.txt")
     print("  ok  files: put (multipart, file last), list, download link, upload target, delete, limits")
 
+    at = "@"
+    assert storage.forget_visitor_leads(f"v{at}mail.example.com") == {"deleted": 0, "available": False}, "a platform without lead analytics"
+    fails("bad_request", storage.forget_visitor_leads, "not an address")
+    print("  ok  forget_visitor_leads asks the platform to remove this site's leads for one e-mail")
+
     use(info["tight_key"])
     storage.put("t", "a", 1)
     storage.get("t", "a")
@@ -93,6 +98,7 @@ try:
         fails("bad_request", storage.put, "Bad", "x", 1)
         fails("too_large", storage.put, "notes", "big", "x" * 70000)
         assert os.path.isdir(os.environ["CLASS_STORAGE_DIR"])
+        assert storage.forget_visitor_leads("v" + "@" + "mail.example.com") == {"deleted": 0, "local": True}, "no leads on a student's computer"
     print("  ok  on a student's computer everything works from a local folder, with the same rules")
     print("test_class_storage.py: all passed")
 finally:

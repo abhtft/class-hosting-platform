@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 
+import class_account
 import class_auth
 import class_storage as storage
 
@@ -52,4 +53,9 @@ def route(method, path, event, body):
     except storage.StorageError as error:
         status = 403 if error.kind == "not_enabled" else 503
         return status, {"error": error.kind, "message": str(error)}
+    if user:
+        try:
+            class_account.register(user, "feedback", record_id)  # so "delete my account" finds it
+        except storage.StorageError:
+            pass  # the feedback is saved; the delete also scans the feedback collection
     return 201, {"ok": True}

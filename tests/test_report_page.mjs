@@ -32,4 +32,9 @@ assert.ok(vite.includes("fileName: '_routes.json'") && vite.includes('__PORTAL_U
 const shell = read('starter/template/frontend/src/platform/AppShell.tsx');
 assert.ok(shell.includes('/report.html?site=') && shell.includes('Report this site'), 'the shell links to the Report page');
 say('the kit build writes _routes.json for the sitemap and the footer links to the Report page');
+const teacher = read('web/teacher.js');
+assert.ok(teacher.includes('/status`') || teacher.includes("/status'"), 'the teacher page sets a report status');
+assert.ok(teacher.includes('Take site offline') && teacher.includes('/offline') && teacher.includes("confirm: 'Take offline'"), 'the report queue takes a site offline only after a confirm');
+for (const s of ['open', 'acted', 'dismissed']) assert.ok(teacher.includes(`'${s}'`), `the report queue knows the ${s} state`);
+say('the teacher page shows reports as a queue (open, acted on, dismissed) with a confirmed take-offline button');
 console.log('report page: all checks passed');

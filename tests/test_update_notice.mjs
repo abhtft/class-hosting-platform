@@ -15,10 +15,12 @@ const say = (m) => console.log(`  ok  ${m}`);
 const work = mkdtempSync(join(tmpdir(), 'kit-notice-'));
 
 let answer = { kitVersion: '9.9.9', minKit: '1.0.0', scripts: {} };
+let index = null; // kits/index.json: the released kits (kit versioning V2); null = an older portal without the list
 let asked = 0;
 const portal = createServer((req, res) => {
-  asked++;
+  if (req.url === '/kits/index.json' && index) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(index)); return; }
   if (req.url !== '/kit-version.json') { res.writeHead(404); res.end(); return; }
+  asked++;
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify(answer));
 });
@@ -53,7 +55,7 @@ try {
   setMine('1.4.0');
   let r = await check([], FORCE);
   assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stderr, /A newer class kit is available \(you have 1\.4\.0, the portal has 9\.9\.9\)\. Update:  npm run platform -- update --apply/);
+  assert.match(r.stderr, /A newer class kit is available \(you have 1\.4\.0, your teacher released 9\.9\.9\)\. Update:  npm run kit update/);
   assert.doesNotMatch(r.stdout, /newer class kit/, 'the notice goes to stderr, never into the report');
   assert.ok(existsSync(join(kit, '.platform-notice.json')));
   assert.equal(asked, 1);
@@ -104,6 +106,23 @@ try {
   assert.match(r.stderr, /package\.json is missing kit scripts \(login\)/);
   assert.doesNotMatch(r.stderr, /mcp-config/, 'only what is really missing is named');
   say('same version but a missing script is mentioned');
+
+  // only RELEASED kits are offered (kit versioning V2): a development kit on the portal is not news, the newest release in kits/index.json is
+  pkg.scripts.login = 'node portal-deploy.mjs login';
+  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2));
+  noCache();
+  answer = { kitVersion: '9.9.9-dev', minKit: '1.0.0', scripts: {} };
+  r = await check([], FORCE);
+  assert.equal(r.stderr, '', 'a development kit alone is never offered');
+  noCache();
+  index = { released: [{ version: '1.5.0' }, { version: '2.0.0' }, { version: '1.9.0' }, { version: '3.0.0-dev' }] };
+  r = await check([], FORCE);
+  assert.match(r.stderr, /you have 1\.4\.0, your teacher released 2\.0\.0\)/, 'the newest release in the list, never a pre-release');
+  noCache();
+  r = await check([], { ...FORCE, PLATFORM_KIT_CHANNEL: 'dev' });
+  assert.match(r.stderr, /you have 1\.4\.0, the newest development kit is 9\.9\.9-dev\)/, 'testers on the development channel hear about it');
+  index = null;
+  say('only released kits are offered (the newest in kits/index.json); the development kit only on PLATFORM_KIT_CHANNEL=dev');
 
   // an unreachable or broken portal never slows or breaks the check
   noCache();
