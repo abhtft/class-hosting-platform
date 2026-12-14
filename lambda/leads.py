@@ -61,6 +61,10 @@ LINK_RE = re.compile(r"(https?:|www\.|<|>)", re.I)
 MARK_START = b"<!-- class-platform-leads -->"
 MARK_END = b"<!-- /class-platform-leads -->"
 _BLOCK_RE = re.compile(re.escape(MARK_START) + rb".*?" + re.escape(MARK_END), re.S)
+# The kit's security policy (end user plan EU16): a page may carry <meta http-equiv="Content-Security-Policy" content="... script-src 'self'; ...">.
+# With the card on, its address joins script-src so the browser runs lead.js; with it off, the address is taken out again.
+_CSP_META_RE = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*[\"']?content-security-policy[\"']?[^>]*>", re.I)
+_SCRIPT_SRC_RE = re.compile(rb"(script-src)([^;\"]*)")
 _OPT_OUT_RE = re.compile(rb"<meta[^>]*name=[\"']lead-widget[\"'][^>]*content=[\"']off[\"']|<meta[^>]*content=[\"']off[\"'][^>]*name=[\"']lead-widget[\"']", re.I)
 
 _store = None
@@ -390,14 +394,37 @@ def script_tag(slug):
     return f'<script src="{url}/v1/lead.js" data-site="{slug}" defer></script>'.encode()
 
 
+def _origin():
+    m = re.match(r"^(https://[^/?#\s\"';]+)", os.environ.get("LEADS_URL", ""))
+    return m.group(1).encode() if m else b""
+
+
+def _allow_in_policy(data, on):
+    """Add the lead card's address to script-src of the page's security policy (on), or take it out (off). No policy: unchanged."""
+    origin = _origin()
+    if not origin:
+        return data
+
+    def meta(m):
+        def directive(d):
+            sources = [x for x in d.group(2).split() if x != origin]
+            if on:
+                sources.append(origin)
+            return d.group(1) + b" " + b" ".join(sources)
+        return _SCRIPT_SRC_RE.sub(directive, m.group(0), count=1)
+    return _CSP_META_RE.sub(meta, data)
+
+
 def inject(data, tag):
     """Remove the platform's block from an HTML page and, with a tag, add it again before </body>. A page with
-    <meta name="lead-widget" content="off"> is left without it. Pure bytes in, bytes out."""
+    <meta name="lead-widget" content="off"> is left without it. A page with the kit's security policy gets the card's address in its
+    script-src while the card is on, and loses it when the card is off. Pure bytes in, bytes out."""
     if len(data) > MAX_HTML_BYTES:
         return data
     data = _BLOCK_RE.sub(b"", data)
     if not tag or _OPT_OUT_RE.search(data):
-        return data
+        return _allow_in_policy(data, False)
+    data = _allow_in_policy(data, True)
     block = MARK_START + tag + MARK_END
     at = data.lower().rfind(b"</body>")
     return data[:at] + block + data[at:] if at >= 0 else data + block

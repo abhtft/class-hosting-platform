@@ -381,14 +381,14 @@ function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zipFiles(root, files) {
+function zipFiles(root, files, overrides = new Map()) {
   const dosDate = ((2024 - 1980) << 9) | (1 << 5) | 1;
   const parts = [];
   const central = [];
   let offset = 0;
   for (const file of files) {
     const name = Buffer.from(relative(root, file).split(sep).join('/'));
-    const data = readFileSync(file);
+    const data = overrides.get(file) ?? readFileSync(file);
     const packed = deflateRawSync(data);
     const crc = crc32(data);
 
@@ -429,6 +429,67 @@ function zipFiles(root, files) {
   return Buffer.concat([...parts, directory, end]);
 }
 
+// ---------- the security policy for the app's pages (end user plan EU16) ----------
+// A built page gets one <meta http-equiv="Content-Security-Policy"> right after its charset line: the browser then runs only the app's own
+// scripts, so an injected script cannot steal a visitor's sign-in or data. Only an app with the baseline (frontend/src/site.json) gets it,
+// "strictSecurity": false in site.json turns it off, and a page the policy would break (an inline script, a script or stylesheet from another
+// site, an onclick="..." attribute, a frame from another site) is published without it and named in a warning. The platform adds the lead
+// card's address to script-src when the teacher switches the card on (lambda/leads.py). tools/check.mjs imports policyBlockers from here, so the deploy and the check agree.
+export const SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'";
+const CSP_META_RE = /<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/i;
+
+/** What in this page the policy would block, in plain words (empty: safe to add it). */
+export function policyBlockers(html) {
+  const found = [];
+  const body = html.replace(/<!--[\s\S]*?-->/g, '');
+  for (const m of body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1];
+    const type = (attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '').toLowerCase();
+    if (type && !['module', 'text/javascript', 'application/javascript'].includes(type)) continue; // data blocks (JSON) are not run
+    const src = attrs.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i)?.[1];
+    if (!src) { if (m[2].trim()) found.push('an inline <script>'); }
+    else if (/^(https?:)?\/\//i.test(src)) found.push(`a script from ${src}`);
+  }
+  for (const m of body.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/\brel\s*=\s*["']?stylesheet/i.test(m[0])) continue;
+    const href = m[0].match(/\bhref\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '';
+    if (/^(https?:)?\/\//i.test(href) && !/^(https:)?\/\/fonts\.googleapis\.com\//i.test(href)) found.push(`a stylesheet from ${href}`);
+  }
+  for (const m of body.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)) if (/^(https?:)?\/\//i.test(m[1])) found.push(`a frame from ${m[1]}`);
+  if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(body)) found.push('an on...="" attribute (inline JavaScript)');
+  if (/\b(href|src|action)\s*=\s*["']?\s*javascript:/i.test(body)) found.push('a javascript: link');
+  return found;
+}
+
+/** The page with the policy right after its charset line (a page that already has its own policy is left as it is). */
+export function withPolicy(html) {
+  if (CSP_META_RE.test(html)) return html;
+  const tag = `<meta http-equiv="Content-Security-Policy" content="${SECURITY_POLICY}" />`;
+  const anchor = html.match(/<meta\b[^>]*\bcharset\s*=[^>]*>/i) ?? html.match(/<head\b[^>]*>/i); // after the charset line, which must come first
+  return anchor ? html.replace(anchor[0], `${anchor[0]}\n    ${tag}`) : html;
+}
+
+/** The pages to publish with the policy added: a Map of file -> new bytes, or none (and a warning) when the app opted out or a page would break. */
+export function securityOverrides(project, dir, files) {
+  let site;
+  try { site = JSON.parse(readFileSync(join(project, 'src', 'site.json'), 'utf8')); } catch { return new Map(); } // no baseline: unchanged
+  if (site?.strictSecurity === false) {
+    console.log('▶ Security policy: off ("strictSecurity": false in site.json)');
+    return new Map();
+  }
+  const pages = files.filter((f) => /\.html?$/i.test(f));
+  const blocked = pages.map((f) => [f, policyBlockers(readFileSync(f, 'utf8'))]).filter(([, b]) => b.length);
+  if (blocked.length) {
+    const [file, what] = blocked[0];
+    console.warn(`\n⚠ The security policy was NOT added this time: ${relative(dir, file).split(sep).join('/')} has ${what.slice(0, 3).join(', ')}, which it would block.`);
+    console.warn('  Move that code into the app (src/), or set "strictSecurity": false in src/site.json to say you know. npm run check lists what it found.\n');
+    return new Map();
+  }
+  const out = new Map(pages.map((f) => [f, Buffer.from(withPolicy(readFileSync(f, 'utf8')))]));
+  console.log(`▶ Security policy: added to ${out.size} page${out.size === 1 ? '' : 's'} (only the app's own scripts run)`);
+  return out;
+}
+
 // ---------- frontend ----------
 function buildFrontend(project) {
   const pkgPath = join(project, 'package.json');
@@ -449,7 +510,7 @@ async function deployFrontend(session, project) {
   if (!dir) fail(`No build folder with index.html found in ${project}/ (looked in dist/, build/, out/). Make sure "npm run build" creates one.`);
   const hidden = (f) => /(^|\/)(\.env(\..*)?|node_modules)(\/|$)/.test(relative(dir, f).split(sep).join('/'));
   const files = listFiles(dir).filter((f) => !JUNK.test(relative(dir, f).split(sep).join('/')) && !hidden(f));
-  const zip = zipFiles(dir, files);
+  const zip = zipFiles(dir, files, dir === project ? new Map() : securityOverrides(project, dir, files)); // a plain site (no build folder) is published as written
   console.log(`▶ Frontend: packed ${files.length} files from ${dir}/ (${(zip.length / 1024).toFixed(0)} KB)`);
   const { uploadUrl, maxBytes } = await api('POST', '/api/student/upload-url', { session });
   if (zip.length > maxBytes) fail(`The frontend is too large (${(zip.length / 1048576).toFixed(1)} MB, limit ${maxBytes / 1048576} MB).`);
