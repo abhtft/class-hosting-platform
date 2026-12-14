@@ -36,3 +36,24 @@ jobs:
         if: failure()
         run: |
           grep -A14 '✖' test-output.txt | head -60 | python -c "import sys; print('::error title=Failing checks::' + sys.stdin.read().replace('%', '%25').replace(chr(10), '%0A'))"
+
+  # The visit test on the starter app (student app quality plan, phase 1): builds the template's frontend and opens it in a real browser
+  # (Playwright, axe-core, Lighthouse). Warn-only: it never fails CI. The scores show on the run's summary page and in visit-report.json.
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the starter's frontend packages
+        run: npm ci --no-audit --no-fund
+        working-directory: starter/template/frontend
+      - name: Visit test on the starter
+        run: node tools/visit.mjs --out ../../visit-report.json
+        working-directory: starter/template
+      - name: Show the report
+        if: always()
+        run: test -f visit-report.json && node -e "const r=require('./visit-report.json');console.log(JSON.stringify({score:r.score,parts:r.parts,pages:r.pages.map(p=>({route:p.route,scores:p.scores,lighthouse:p.lighthouse,axe:p.axe.map(a=>a.id+':'+a.impact+':'+a.count+':'+a.where.join('/')),views:p.views.map(v=>({v:v.view+' '+v.scheme,wide:v.wide,overlaps:v.overlaps,pinned:v.pinned,covered:v.coveredShare,error:v.error,errors:v.errors}))})),top:r.top,notes:r.notes},null,1))" || echo "no report"

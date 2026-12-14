@@ -4,6 +4,14 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**The visit test, phase 1 of the student app quality plan (kit change only, no platform or AWS change).** Plan: the Claude Doc "Student apps: creative freedom with quality guardrails", phase 1, item 2.
+
+- **New `npm run check:visit`** (`tools/visit.mjs`): builds the app and opens each page in a real browser, on a phone (390 x 844) and a computer (1280 x 800), in light and dark. It reports speed with Lighthouse (main content within 2.5 s, layout shift 0.1 or less, blocked time 200 ms or less), accessibility with axe-core (WCAG 2.2 AA rules), sideways scrolling on a phone, and pinned bars or pop-ups that cover each other. It ends with a visitor score (0 to 100) and the three fixes that would help visitors most, and saves the full report in `.cache/visit/report.json`. `--url` visits a published site, `--quick` the home page only.
+- **Warn-only.** It always exits 0. The tools (Playwright, axe-core, Lighthouse, pinned) are installed once into `.cache/visit/` with install scripts off; nothing is added to the project's packages. `CLASS_VISIT_CHROME` uses a browser that is already installed.
+- **The GitHub deploy** (`tools/ci.mjs`) runs the quick form after a good deploy and shows a table on the run's summary page; it never changes the result. `CLASS_VISIT=off` skips it.
+- **Platform CI:** a new warn-only `visit` job runs the visit test on the starter on every push, so changes to the kit's look and overlays are measured.
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
 - **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.

@@ -44,4 +44,5 @@ A website (`frontend/`) and one backend function (`backend/`), hosted on your cl
 
 - `npm run doctor` checks your computer (Node 22, Python 3.12, git).
 - `npm run check` tells you exactly what to fix before pushing; paste its output to your AI assistant.
+- `npm run check:visit` opens your app in a real browser like a visitor (phone and computer, light and dark) and gives a visitor score with the three fixes that would help most. The first run downloads its browser tools (once).
 - The portal's **Backend** card has the logs and your AI allowance.
