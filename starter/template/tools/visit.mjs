@@ -147,27 +147,35 @@ function measureLayout() {
     const r = el.getBoundingClientRect();
     return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.05 && r.width > 0 && r.height > 0;
   };
+  // every element, also inside open shadow roots (the platform's lead card draws there)
+  const everything = [];
+  const collect = (node) => {
+    for (const el of node.querySelectorAll('*')) { everything.push(el); if (el.shadowRoot) collect(el.shadowRoot); }
+  };
+  collect(document.body);
+  const parentOf = (el) => el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   // sideways scrolling: the page is wider than the screen
   const scrollWidth = document.documentElement.scrollWidth;
   const wide = [];
   if (scrollWidth > vw + 1) {
-    for (const el of document.body.querySelectorAll('*')) {
+    for (const el of everything) {
       const r = el.getBoundingClientRect();
-      if (r.right > vw + 1 && r.width > 0 && visible(el) && !(el.parentElement && el.parentElement.getBoundingClientRect().right > vw + 1)) wide.push(`${describe(el)} (${Math.round(r.right - vw)}px too wide)`);
+      const up = parentOf(el);
+      if (r.right > vw + 1 && r.width > 0 && visible(el) && !(up && up !== document.body && up.getBoundingClientRect().right > vw + 1)) wide.push(`${describe(el)} (${Math.round(r.right - vw)}px too wide)`);
       if (wide.length >= 3) break;
     }
   }
   // fixed and sticky things (bars, buttons, pop-ups) that cover each other; a full-screen layer (a dialog's backdrop) is left out
   const pinned = [];
-  for (const el of document.querySelectorAll('body *')) {
+  for (const el of everything) {
     const pos = getComputedStyle(el).position;
     if (pos !== 'fixed' && pos !== 'sticky') continue;
     if (!visible(el)) continue;
-    let up = el.parentElement;
+    let up = parentOf(el);
     let inside = false;
-    while (up && up !== document.body) { const p = getComputedStyle(up).position; if (p === 'fixed' || p === 'sticky') { inside = true; break; } up = up.parentElement; }
+    while (up && up !== document.body) { const p = getComputedStyle(up).position; if (p === 'fixed' || p === 'sticky') { inside = true; break; } up = parentOf(up); }
     if (inside) continue;
     const r = el.getBoundingClientRect();
     if (r.width * r.height >= 0.9 * vw * vh) continue;
@@ -197,6 +205,31 @@ function offerInstall() {
   window.dispatchEvent(event);
 }
 /* eslint-enable no-undef */
+
+// ---------- plain fixes for the accessibility rules students meet most ----------
+export const AXE_FIXES = {
+  'color-contrast': 'Make the text darker or the background lighter (contrast 4.5:1 for body text, 3:1 for large text); check both light and dark.',
+  'label-content-name-mismatch': 'Start the aria-label with the words the button shows (a voice user says what they see), or remove the aria-label.',
+  'image-alt': 'Give the picture an alt text that says what it shows, or alt="" when it is only decoration.',
+  'button-name': 'Give the button words: visible text, or an aria-label for an icon-only button.',
+  'link-name': 'Give the link words that say where it goes (not only an icon).',
+  label: 'Give the field a <label> (or aria-label) that says what to type.',
+  'select-name': 'Give the choice list a <label> that says what it chooses.',
+  'target-size': 'Make the button or link at least 24 x 24 px, or leave space around it.',
+  'heading-order': 'Use headings in order (h1, then h2, then h3) without skipping a level.',
+  'page-has-heading-one': 'Give each page one main heading (h1).',
+  'landmark-one-main': 'Wrap the page content in <main> (the kit shell does this; keep it).',
+  region: 'Put all content inside the page landmarks (header, main, footer).',
+  'document-title': 'Give the page a <title> that says what it is.',
+  'html-has-lang': 'Set the page language: <html lang="en"> (or the app\'s language).',
+  'meta-viewport': 'Do not stop zooming: remove maximum-scale or user-scalable=no from the viewport tag.',
+  'duplicate-id-aria': 'Give each element an id of its own.',
+  'frame-title': 'Give the embedded frame (iframe) a title that says what it shows.',
+  'video-caption': 'Add captions to the video, or make it decoration only (muted, no sound needed).',
+  'aria-allowed-attr': 'Remove the aria- attribute that this kind of element cannot have.',
+  'nested-interactive': 'Do not put a button or link inside another button or link.',
+  list: 'Put only <li> items directly inside <ul> or <ol>.',
+};
 
 // ---------- scoring ----------
 const IMPACT = { critical: 12, serious: 8, moderate: 3, minor: 1 };
@@ -232,7 +265,7 @@ export function findings(pages) {
       for (const pair of view.overlaps) out.push({ weight: 35, where, text: `On a ${view.view}, ${pair} cover each other.`, fix: 'Move one of them, or let the attention manager (kit 2.22) show one at a time.' });
       if (view.coveredShare > 0.25) out.push({ weight: 20, where, text: `On a ${view.view}, pinned bars cover ${Math.round(view.coveredShare * 100)}% of the screen.`, fix: 'Keep pinned bars small; a visitor reads what is left.' });
     }
-    for (const v of page.axe) out.push({ weight: (IMPACT[v.impact] ?? 2) * 3, where, text: `${v.help} (${v.count} on the page${v.schemes ? `, ${v.schemes}` : ''})`, fix: v.fix });
+    for (const v of page.axe) out.push({ weight: (IMPACT[v.impact] ?? 2) * 3, where, text: `${v.help}: ${v.example || 'see the report'} (${v.count} on the page${v.schemes ? `, ${v.schemes}` : ''})`, fix: v.fix });
     const lh = page.lighthouse;
     if (lh?.lcpMs > LIMITS.lcpMs) out.push({ weight: 30, where, text: `The main content appears after ${(lh.lcpMs / 1000).toFixed(1)} s on a slow phone (aim for ${LIMITS.lcpMs / 1000} s).`, fix: lh.lcpHint || 'Make the first picture or video smaller (WebP or AVIF, a poster image for video) and load less script before it.' });
     if (lh?.cls > LIMITS.cls) out.push({ weight: 25, where, text: `Things jump around while the page loads (layout shift ${lh.cls.toFixed(2)}, aim for ${LIMITS.cls}).`, fix: 'Give pictures, videos and banners a fixed width and height (or aspect-ratio) so space is kept for them.' });
@@ -270,7 +303,7 @@ async function visitPage(browser, AxeBuilder, base, route) {
           const seen = axeSeen.get(v.id);
           const label = `${view.name} ${scheme}`;
           if (seen) { seen.count = Math.max(seen.count, v.nodes.length); if (!seen.where.includes(label)) seen.where.push(label); }
-          else axeSeen.set(v.id, { id: v.id, impact: v.impact, help: v.help, count: v.nodes.length, where: [label], example: v.nodes[0]?.target?.join(' ') ?? '', fix: v.nodes[0]?.failureSummary?.split('\n').slice(1, 2).join(' ').trim() || v.helpUrl });
+          else axeSeen.set(v.id, { id: v.id, impact: v.impact, help: v.help, count: v.nodes.length, where: [label], example: v.nodes[0]?.target?.join(' ') ?? '', fix: AXE_FIXES[v.id] || `See ${v.helpUrl}` });
         }
       } catch (error) {
         result.error = String(error.message || error).split('\n')[0];

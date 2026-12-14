@@ -54,6 +54,19 @@ jobs:
       - name: Visit test on the starter
         run: node tools/visit.mjs --out ../../visit-report.json
         working-directory: starter/template
-      - name: Show the report
+      # the same build as the platform publishes it with the get-in-touch card switched on (button only, no auto-open): the card's script
+      # from lambda/lead_widget.js and a stand-in for its config answer, so the overlays that share the screen are measured together
+      - name: Visit test on the starter as published with the lead card
+        working-directory: starter/template
+        run: |
+          mkdir -p frontend/dist/v1
+          cp ../../lambda/lead_widget.js frontend/dist/v1/lead.js
+          echo '{"enabled":true,"trigger":"button","delay":20,"interests":[]}' > frontend/dist/v1/config
+          sed -i 's#</body>#<script src="/v1/lead.js" data-site="starter" defer></script></body>#' frontend/dist/index.html
+          node tools/visit.mjs --no-build --out ../../visit-report-published.json
+      - name: Show the reports
         if: always()
-        run: test -f visit-report.json && node -e "const r=require('./visit-report.json');console.log(JSON.stringify({score:r.score,parts:r.parts,pages:r.pages.map(p=>({route:p.route,scores:p.scores,lighthouse:p.lighthouse,axe:p.axe.map(a=>a.id+':'+a.impact+':'+a.count+':'+a.where.join('/')),views:p.views.map(v=>({v:v.view+' '+v.scheme,wide:v.wide,overlaps:v.overlaps,pinned:v.pinned,covered:v.coveredShare,error:v.error,errors:v.errors}))})),top:r.top,notes:r.notes},null,1))" || echo "no report"
+        run: |
+          for f in visit-report.json visit-report-published.json; do
+            test -f $f && node -e "const r=require('./'+process.argv[1]);console.log(process.argv[1]);console.log(JSON.stringify({score:r.score,parts:r.parts,pages:r.pages.map(p=>({route:p.route,scores:p.scores,lighthouse:p.lighthouse,axe:p.axe.map(a=>[a.id,a.impact,a.count,a.example,a.where.join('/')].join(' | ')),views:p.views.map(v=>({v:v.view+' '+v.scheme,wide:v.wide,overlaps:v.overlaps,pinned:v.pinned,covered:v.coveredShare,error:v.error,errors:v.errors}))})),top:r.top,notes:r.notes},null,1))" $f || echo "no $f"
+          done
