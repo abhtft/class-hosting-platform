@@ -258,6 +258,52 @@ async function markFeedbackDone(id) {
 
 const TYPE_LABEL = { bug: 'Bug', idea: 'Idea', ux: 'UX', other: 'Other' };
 
+// ---------- reports about student sites: the takedown queue (lambda/feedback.py set_report_status) ----------
+const REPORT_STATE = { open: ['Open', 'warn'], acted: ['Acted on', 'active'], dismissed: ['Dismissed', 'offline'] };
+
+async function setReportStatus(item, status, done) {
+  try {
+    await call(`/api/admin/feedback/${item.id}/status`, { method: 'POST', body: { status } });
+    toast(done);
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/** Take the reported site offline (the existing archive action, restorable), then mark the report acted on. */
+async function takeReportedSiteOffline(item) {
+  const p = item.project;
+  const r = await ask({ title: `Take ${p.slug} offline?`, text: `Someone reported ${item.site}. The site stops being served now. Files are archived, not deleted, and come back if you bring it online or extend the token.`, confirm: 'Take offline', danger: true });
+  if (!r) return;
+  try {
+    await call(`/api/admin/tokens/${p.token_id}/offline`, { method: 'POST', body: {} });
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  tokens = await call('/api/admin/tokens').then((d) => d.tokens || tokens).catch(() => tokens);
+  await setReportStatus(item, 'acted', `${p.slug} is offline; report marked acted on`);
+}
+
+function reportRow(item) {
+  const [label, cls] = REPORT_STATE[item.status] || REPORT_STATE.open;
+  const p = item.project;
+  const where = p ? `Project ${p.slug}${p.archived ? ' (offline)' : ''}${p.revoked ? ' (revoked)' : ''}` : 'No project here serves this address';
+  const btns = item.status === 'open'
+    ? [p && !p.archived && !p.revoked ? h('button', { class: 'small danger', onclick: () => takeReportedSiteOffline(item) }, 'Take site offline…') : null,
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'acted', 'Marked acted on') }, 'Acted on'),
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'dismissed', 'Dismissed') }, 'Dismiss')]
+    : [h('button', { class: 'small', onclick: () => setReportStatus(item, 'open', 'Opened again') }, 'Open again')];
+  return h('div', { class: 'feedback-item' },
+    h('div', { class: 'student-main' },
+      h('div', {}, h('span', { class: 'fb-type fb-other' }, 'Report'), ' ', h('span', { class: 'title' }, item.site || 'a site'), ' ', h('span', { class: `pill ${cls}` }, label)),
+      h('div', { class: 'small muted' }, `${where} · ${date(item.created_at)}`),
+      h('p', { class: 'feedback-msg' }, item.message)),
+    h('div', { class: 'btns' }, ...btns.filter(Boolean)));
+}
+
 /** One portal feedback item: type, summary, area and sender, then details, screen details and the screenshot (structured form, lambda/feedback.py). */
 function feedbackRow(item) {
   const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
@@ -291,7 +337,7 @@ function feedbackTab() {
   if (!portalItems.length) {
     out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
   } else {
-    for (const item of portalItems) out.push(feedbackRow(item));
+    for (const item of portalItems) out.push(item.page === 'report' && item.status ? reportRow(item) : feedbackRow(item));
   }
   out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
   out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));

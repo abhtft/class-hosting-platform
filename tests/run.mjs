@@ -476,6 +476,13 @@ await step('public form helper for the app (Python and Node): a good entry is sa
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('moderation helper for the app (Python and Node): the word filter (English, Hindi, Hinglish, look-alike signs, the owner\u2019s words) with the same answers in both languages, rude posts refused, blocked visitors refused and hidden, under-18 first posts waiting until approved, hide and show, owner-only routes on the listed collections only, only ids and times kept, storage off says so plainly', () => {
+  let r = spawnSync(python, [join(here, 'test_class_moderation.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_moderation.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('npm run signin against a fake portal: the state, on and off, the app’s return address and the address the teacher registers on Google, the platform’s plain message when Google is not set up, an unknown word refused', () => {
   const r = spawnSync('node', [join(here, 'test_signin_command.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

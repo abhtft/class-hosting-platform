@@ -716,6 +716,11 @@ def dispatch(method, path, body, event, now, site_url):
         if (method, path) == ("GET", "/api/admin/feedback"):
             import feedback
             return reply(200, **feedback.teacher_list(now))
+        fb_status = re.fullmatch(r"/api/admin/feedback/([^/]+)/status", path)  # a report's place in the takedown queue (feedback.py)
+        if method == "POST" and fb_status:
+            import feedback
+            code, data = feedback.set_report_status(fb_status.group(1), body, now)
+            return reply(code, **data)
         fb_done = re.fullmatch(r"/api/admin/feedback/([^/]+)/done", path)
         if method == "POST" and fb_done:
             import feedback

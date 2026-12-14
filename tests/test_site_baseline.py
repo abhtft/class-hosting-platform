@@ -131,4 +131,44 @@ assert report(good, ip="7.7.7.7")[0] == 200, "another address is not affected"
 inbox = feedback.teacher_list(T0)
 assert any(item["page"] == "report" for item in inbox["portal"]), "the teacher sees it in the Feedback tab"
 
+# ---- the takedown queue (EU4): status, the site matched to its project, "take offline" offered ----
+assert rows[0]["site"] == "alice.apps.example.edu" and rows[0]["reason"] == "privacy" and rows[0]["status"] == "open"
+TID = "a" * 64
+portal.db().put({"pk": f"tok#{TID}", "id": TID, "slug": "alice", "alias": "robots", "domain": "alice-robots.example.org", "created_at": T0, "expires_at": T0 + 9 * 86400})
+first = [x for x in feedback.teacher_list(T0)["portal"] if x["page"] == "report"]
+assert all(x["status"] == "open" and x["site"] == "alice.apps.example.edu" for x in first)
+assert first[0]["project"] == {"token_id": TID, "slug": "alice", "archived": False, "revoked": False}, first[0]
+for host in ("robots.apps.example.edu", "alice-robots.example.org"):
+    assert report({**good, "site": host}, ip="6.6.6.6")[0] == 200
+    hit = next(x for x in feedback.teacher_list(T0)["portal"] if x.get("site") == host)
+    assert hit["project"]["token_id"] == TID, host
+assert report({**good, "site": "bob.apps.example.edu"}, ip="5.5.5.5")[0] == 200
+assert next(x for x in feedback.teacher_list(T0)["portal"] if x.get("site") == "bob.apps.example.edu")["project"] is None
+old_row = {"pk": f"{feedback.PORTAL_PREFIX}0000000001#{'b' * 16}", "id": "b" * 16, "page": "report", "sender": "visitor", "created_at": 1, "done": True,
+           "message": "Report about alice.apps.example.edu (Harmful or unsafe): old one"}
+portal.db().put(old_row)
+legacy = next(x for x in feedback.teacher_list(T0)["portal"] if x["id"] == "b" * 16)
+assert legacy["site"] == "alice.apps.example.edu" and legacy["status"] == "acted" and legacy["project"]["token_id"] == TID
+rid = first[0]["id"]
+assert feedback.set_report_status(rid, {"status": "nope"}, T0)[0] == 400 and feedback.set_report_status("x", {"status": "open"}, T0)[0] == 400
+assert feedback.set_report_status(rid, {"status": "dismissed"}, T0 + 5) == (200, {"ok": True, "id": rid, "status": "dismissed"})
+row = next(r for r in portal.db().list_prefix(feedback.PORTAL_PREFIX) if r["id"] == rid)
+assert row["done"] is True and row["done_at"] == T0 + 5 and row["status"] == "dismissed"
+assert feedback.set_report_status(rid, {"status": "open"}, T0 + 6)[0] == 200
+row = next(r for r in portal.db().list_prefix(feedback.PORTAL_PREFIX) if r["id"] == rid)
+assert row["done"] is False and "done_at" not in row and row["status"] == "open"
+assert feedback.set_report_status(rid, {"status": "acted"}, T0 + 7)[1]["status"] == "acted"
+open_before = feedback.teacher_list(T0)["open"]
+portal.db().put({"pk": f"{feedback.PORTAL_PREFIX}0000000002#{'c' * 16}", "id": "c" * 16, "page": "help", "sender": "visitor", "message": "hi", "created_at": 2, "done": False})
+assert "status" not in next(x for x in feedback.teacher_list(T0)["portal"] if x["id"] == "c" * 16), "other messages have no queue status"
+assert feedback.set_report_status("c" * 16, {"status": "acted"}, T0)[0] == 400, "only a report has a status"
+try:
+    feedback.set_report_status("d" * 16, {"status": "acted"}, T0)
+    raise AssertionError("an unknown report is a 404")
+except portal.PortalError as error:
+    assert error.status == 404
+assert feedback.teacher_list(T0)["open"] == open_before + 1
+src = open(os.path.join(os.path.dirname(__file__), "..", "lambda", "portal.py")).read()
+assert 'r"/api/admin/feedback/([^/]+)/status"' in src and "feedback.set_report_status(" in src, "the teacher route for the status exists"
+
 print("test_site_baseline.py: all passed")
