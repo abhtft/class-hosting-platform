@@ -91,7 +91,10 @@ try {
   writeFileSync(join(old, 'frontend', 'src', 'App.tsx'), '// MY OWN APP\n');
   writeFileSync(join(old, 'backend', 'app.py'), '# MY OWN BACKEND\n');
   const olderStatus = platform(old, 'status', '--portal', portal);
-  assert.ok(olderStatus.text.includes(`Your kit: 0.9.0   Newest released kit: none yet   (development kit on the portal: ${KIT_VERSION})`), olderStatus.text);
+  const expectedNewest = /-/.test(KIT_VERSION)
+    ? `Your kit: 0.9.0   Newest released kit: none yet   (development kit on the portal: ${KIT_VERSION})`
+    : `Your kit: 0.9.0   Newest released kit: ${KIT_VERSION}`;
+  assert.ok(olderStatus.text.includes(expectedNewest), olderStatus.text);
   assert.match(olderStatus.text, /newer kit is available/);
   const dry = platform(old, 'update', '--dry-run', '--portal', portal);
   assert.match(dry.text, /changed +tools\/doctor\.mjs/);
