@@ -2,7 +2,9 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased (2.21.0-dev)
+## 2.21.0
+
+Release 2.21.0: cumulative release covering everything since 2.20.0 (two-environment `develop`/`main` workflow, per-stack dev isolation, move-tool `transfer` upgrades for Chatwoot/AI/backend settings, Studio chat on client sites, Studio books store-now/read-later & cost caches, structured site Feedback form & `/api/_feedback`, Teacher Inbox & feedback replies, EU3 delete-my-data, EU4 moderation & takedown queue, EU16 enforced CSP, Student Media Phase M1, Student app quality Phase 1 visit test & attention manager, kit versioning V1, explicit `npm run kit update`, token-free site template repos, portal quick wins, four-zone docs, and Windows test fixes).
 
 **Student media resource folder, Phase M1 (kit only, no AWS change).** Guide: `docs/MEDIA.md`; plan: `docs/future/MEDIA_RESOURCE_PLAN.md`.
 
