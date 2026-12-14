@@ -27,7 +27,9 @@ TENANT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # always used with fullmatch
 MAX_DISPLAY_NAME = 60
 _LABEL = re.compile(r"[a-z][a-z_]{0,39}")  # a short lowercase word such as chatbot or lead_collection: Studio's own words, the platform only stores them
 _KEY = re.compile(r"cs_([a-z0-9][a-z0-9-]{0,29})\.([A-Za-z0-9_-]{32,64})")
-AGENT_FIELDS = ("account_id", "inbox_ids", "enabled", "type", "purpose", "expected_rev", "archived", "display_name")
+AGENT_FIELDS = ("account_id", "inbox_ids", "enabled", "type", "purpose", "expected_rev", "archived", "display_name", "websites")
+SITE_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # a client site's name on the platform (Studio chat on client sites); always used with fullmatch
+MAX_WEBSITES = 10
 _NO_KEY = hashlib.sha256(b"no such tenant").hexdigest()  # compared against when the tenant does not exist, so a wrong tenant and a wrong secret take the same path
 
 
@@ -41,6 +43,12 @@ def tenant_key(tenant_id):
 
 def agent_key(name):
     return f"agent#{name}"
+
+
+def site_key(slug):
+    """The link from a client site to the agent that answers its chat bubble: {tenant_id, agent_id, display_name}. Written only by put_agent; read by the
+    site chat function (sitechat/) and the portal's switch. One agent per site, so the key is the site alone."""
+    return f"site#{slug}"
 
 
 def teach_key(agent, sid):
@@ -153,6 +161,11 @@ def clean_agent(body, creating):
         if shown is not None and (not isinstance(shown, str) or len(shown.strip()) > MAX_DISPLAY_NAME or any(ord(c) < 32 for c in shown)):
             raise Invalid(f"display_name is a name of at most {MAX_DISPLAY_NAME} characters, or empty to clear it.")
         out["display_name"] = (shown or "").strip() or None
+    if "websites" in body:  # the client sites whose chat bubble this agent answers (the teacher still switches each site on)
+        sites = body["websites"]
+        if not isinstance(sites, list) or len(sites) > MAX_WEBSITES or not all(isinstance(x, str) and SITE_SLUG.fullmatch(x) for x in sites) or len(set(sites)) != len(sites):
+            raise Invalid(f"websites must be a list of up to {MAX_WEBSITES} different site names (lowercase letters, digits and dashes), or an empty list.")
+        out["websites"] = list(sites)
     if "archived" in body:
         if not isinstance(body["archived"], bool):
             raise Invalid("archived must be true (archive the agent) or false (restore it).")

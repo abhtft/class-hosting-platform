@@ -5102,6 +5102,7 @@
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit a teacher tunes."},
     {"code": "leads.GONE_KEEP_DAYS", "reason": "Days a \"deleted on request\" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details."},
     {"code": "storage_api.FORGET_PER_DAY", "reason": "Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the teacher's Leads tab, not a limit a teacher tunes."},
     {"code": "exports.CHECK_TIMEOUT", "reason": "Seconds one live site check waits (5): ten checks at once must finish inside the 29 second limit of the portal function."},
