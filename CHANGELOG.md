@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**Fixes: the kit's test runner works on Windows when Node is in a folder with a space (kit change, no AWS change).**
+
+- `npm test` ran the Node backend tests and the Vitest tests through a shell on Windows. A full path such as `C:\Program Files\nodejs\node.exe` was cut at the space and the test step failed. Full paths now run directly; a bare command name (such as `python`) still uses the shell.
+- The repository's own tests (`tests/`) no longer depend on the line endings of a Windows checkout, and the MCP status check test waits for the dev portal's kit version before it asks.
+- **What you must do:** nothing. Students get the fix with their next kit update (`npm run kit update`).
+
 **The move tool (`transfer`) now carries what a real class needs (installer and two template parameters; prod keeps every name).** Audit: `docs/notes/MIGRATION-AUDIT.md` (gaps G2, G3, G5, G6, G9, G10).
 
 - **Carried now:** the Chatwoot part (businesses, agents and versions, the link from a site to its agent, saved media and feedback, each bot's secret), your AI keys secret, and every student backend's own settings. Secret values pass through a private temporary file that is deleted at once.
