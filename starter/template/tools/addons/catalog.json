@@ -769,8 +769,8 @@
         {
           "from": "files/baseline/site.json",
           "to": "frontend/src/site.json",
-          "sha256": "9e4290dd524e80c2db457cdb4ef9fecc6e08cdfb52e3ff5d15cdaa0ae79ffd27",
-          "bytes": 384
+          "sha256": "cc05037dd6a59344e846a9c50425195c4c100b0369634d81b585c3556963769e",
+          "bytes": 403
         },
         {
           "from": "files/baseline/LegalPages.tsx",
