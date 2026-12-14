@@ -422,6 +422,29 @@ event["body"] = json.dumps({"value": "a" * 200000})
 assert storage_api.handler(event, now=now)["statusCode"] == 413
 print("  ok  unknown routes, bad JSON and oversized bodies get clear errors")
 
+# ---------- 13b. "delete my account" in the app removes that site's leads by e-mail (EU3) ----------
+import contextlib  # noqa: E402
+import leads  # noqa: E402
+AT = "@"
+assert api(a_key, "POST", "/v1/visitor/forget-leads", {"email": f"v{AT}mail.example.com"}) == (200, {"deleted": 0, "available": False}), "no leads table: nothing to do"
+assert api(a_key, "POST", "/v1/visitor/forget-leads", {})[0] == 400 and api(None, "POST", "/v1/visitor/forget-leads", {"email": "x"})[0] == 401
+os.environ["LEADS_TABLE"] = "leads-test"
+leads._store = portal.MemoryStore()
+for n, where in enumerate([a_slug, a_slug, b_slug]):
+    leads._store.put({"pk": f"lead#{where}#{now + n:010d}#beef{n:04d}", "kind": "lead", "slug": where, "email": f"v{AT}mail.example.com", "created_at": now + n})
+with contextlib.redirect_stdout(io.StringIO()):
+    assert api(a_key, "POST", "/v1/visitor/forget-leads", {"email": "not an address"})[0] == 400
+    status, body = api(a_key, "POST", "/v1/visitor/forget-leads", {"email": f"V{AT}mail.example.com", "site": b_slug})
+    assert status == 200 and body == {"deleted": 2, "available": True}, body
+    assert len(leads._store.list_prefix(f"lead#{b_slug}#")) == 1, "only the key's own site: a slug in the body is ignored"
+    codes = [api(a_key, "POST", "/v1/visitor/forget-leads", {"email": f"w{AT}mail.example.com"})[0] for _ in range(storage_api.FORGET_PER_DAY)]
+assert codes.count(200) == storage_api.FORGET_PER_DAY - 2 and codes[-1] == 429, codes
+with contextlib.redirect_stdout(io.StringIO()):
+    assert api(a_key, "POST", "/v1/visitor/forget-leads", {"email": f"w{AT}mail.example.com"}, at=now + 86400)[0] == 200, "the allowance resets the next day"
+os.environ.pop("LEADS_TABLE")
+leads._store = None
+print("  ok  the app asks the platform to remove its visitor's leads: this site only, by e-mail, 20 a day")
+
 # ---------- 14. off on a server without it ----------
 os.environ["STORAGE_ENABLED"] = "false"
 assert call("GET", "/api/student/me", session=a_session)[1]["token"]["storage"] == {"available": False}

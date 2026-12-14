@@ -42,6 +42,9 @@ Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ {
 ### `POST /api/admin/feedback/{id}/done`
 Teacher session required. Marks one portal feedback item done (`200 { "ok": true, "id": "..." }`). `400` invalid id; `404` not found.
 
+### `POST /api/admin/feedback/{id}/reply`
+Teacher session required. Body `{ "text": "..." }` (1 to 500 characters; control characters become spaces, line breaks kept). Stores a short reply on one feedback item a student sent from their page (`reply: { "text", "at" }` on the item) and marks it done; sending again replaces the reply. The student sees it in `GET /api/student/feedback` (each item may carry `reply`), and `GET /api/admin/feedback` includes it. Logs record the length only, never the text. → `200 { "ok": true, "id": "..." }`. `400` invalid id, empty or too long text, or a portal or visitor item (no student to read it: mark it done instead); `404` not found.
+
 ### `POST /api/admin/tokens/{id}/student-session`
 Teacher session required. The teacher's **Student view**: `200 { "session", "expires_at", "token": <view> }`. The session is a student session valid for 1 hour (`STUDENT_PREVIEW_SECONDS`, not renewed), signed with the student key and marked `"p": "teacher"`. Every write it makes is logged as `student_preview_write`. `409` if the project is revoked; `404` for an unknown token. A student session cannot call this route (`401`). Expired or offline projects are allowed: the student sees that state too.
 

@@ -17,12 +17,14 @@ import * as storage from './class_storage.mjs'; // the platform's helper for sav
 import * as classAccount from './class_account.mjs'; // profile, settings, "download my data", "delete my account" for signed-in visitors (see AGENTS.md, "The app baseline")
 import { App, HttpError } from './class_app.mjs'; // the route table: app.get('/notes'), {id} parts, checked bodies, one error shape (see AGENTS.md, "Backend routes")
 import * as log from './class_log.mjs'; // one JSON line per log message, secrets hidden (see AGENTS.md, "Backend routes")
+import * as classModeration from './class_moderation.mjs'; // keep posts kind: word filter, hide, block, approval of a first post on under-18 apps (see AGENTS.md, "Keeping posts kind")
 import * as classForms from './class_forms.mjs'; // a safe public form (the Contact page's message form): honeypot, limits, owner-only list (see AGENTS.md, "The app baseline")
 import * as classAuth from './class_auth.mjs'; // the platform's helper for "Sign in with Google" (see AGENTS.md, "Sign-in"): never write your own login
 import * as feedback from './feedback.mjs'; // the app's feedback button route (POST /app-feedback)
 import * as study from './study.mjs'; // EXAMPLE routes for the AI patterns (answer from books, feedback, an agent): read them, copy what you need, delete what you do not (see PATTERNS.md)
 
 classForms.configure({ ownerEmails: [] }); // who may read the messages at /owner: the Google e-mail addresses of the app's owners, in quotes
+classModeration.configure({ ownerEmails: [], postCollections: [], under18: false }); // who moderates at /owner/moderation, which collections hold posts
 classAccount.configure({ under18: false }); // set true when people under 18 may use the app (then keep audience.under18 in src/site.json the same)
 
 const json = (statusCode, data) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
@@ -86,6 +88,8 @@ export const handler = async (event) => {
   if (answer) return answer;
   const form = await classForms.handle(event); // POST /forms/<name> (the Contact form) and GET /forms/<name>/entries (the owner)
   if (form) return form;
+  const moderated = await classModeration.handle(event); // the owner's moderation routes under /moderation (the page /owner/moderation)
+  if (moderated) return moderated;
   const account = await classAccount.handle(event); // the account routes: /account/profile, /account/settings, /account/export, /account/delete, /account/signout-all
   if (account) return account;
 

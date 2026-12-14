@@ -6,12 +6,15 @@ import { FILTERS, SORTS, filterProjects, sortProjects, waitingIds } from './card
 import { addedText, inviteText, peopleSection } from './people.js';
 import { shown } from './limits.js';
 import { extrasSection, resourceRow } from './resource_requests.js';
+import { INBOX_KINDS, filterInbox, inboxCounts, inboxItems } from './inbox.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
 import { publicNameSection } from './public_name.js';
 import { buildLevelsSection } from './build_levels.js';
 import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
+import { createSiteFeedbackSection, siteFeedbackFeature } from './site_feedback.js';
+import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,8 +31,11 @@ let extrasData = null; // granted AWS extras: spend, caps, pauses, history (extr
 let overview = null; // storage across the class (null until loaded, {unavailable: true} when the server has no storage)
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
+let inboxKind = 'all'; // the Inbox filter chip: all or one kind (web/inbox.js)
+let firstLoad = true; // at the first load the page opens on the Inbox when something is waiting
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
+const siteFeedback = createSiteFeedbackSection({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id) }); // every site's Feedback form messages (site_feedback.js)
 const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
 let filterBy = 'all';
@@ -70,7 +76,7 @@ async function loadOverview() {
 
 async function loadFeedback() {
   try {
-    feedbackData = await call('/api/admin/feedback');
+    [feedbackData] = await Promise.all([call('/api/admin/feedback'), siteFeedback.load()]);
   } catch (e) {
     $('error').textContent = e.message;
   }
@@ -91,6 +97,10 @@ async function load() {
   } catch (e) {
     $('error').textContent = e.message;
     return;
+  }
+  if (firstLoad) {
+    firstLoad = false;
+    if (inboxCounts(inboxRows()).all) tab = 'inbox';
   }
   render();
 }
@@ -138,11 +148,18 @@ function render() {
   $('feedback-badge').classList.toggle('hidden', openFeedback === 0);
   $('google-badge').textContent = googleTab.openRequests();
   $('google-badge').classList.toggle('hidden', googleTab.openRequests() === 0);
-  for (const name of ['students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  const inbox = inboxCounts(inboxRows());
+  $('inbox-badge').textContent = inbox.requests;
+  $('inbox-badge').classList.toggle('hidden', inbox.requests === 0);
+  $('inbox-feedback').textContent = inbox.feedback;
+  $('inbox-feedback').classList.toggle('hidden', inbox.feedback === 0);
+  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
-  if (tab === 'students') {
+  if (tab === 'inbox') {
+    rows = inboxTab();
+  } else if (tab === 'students') {
     const shown = sortProjects(filterProjects(tokens, { q: query, filter: filterBy, now: now(), waiting: waitingIds(limitRequests, resourceRequests) }), sortBy);
     rows = [newProjectCard(), ...shown.map(projectCard)];
     if (!shown.length) rows.push(h('div', { class: 'empty', style: 'grid-column:1/-1' }, tokens.length ? 'No project matches your search.' : 'No projects yet. Click “New project” to create one.'));
@@ -173,6 +190,34 @@ function render() {
   $('panel').className = tab === 'students' ? 'cards' : 'card list'; // the projects are cards, every other tab keeps its list
   $('panel').replaceChildren(...rows);
   refreshDrawer();
+}
+
+// ---------- the Inbox: every request and open feedback in one list, oldest first (web/inbox.js) ----------
+function inboxRows() {
+  return inboxItems({ regen: requests, limits: limitRequests, extras: resourceRequests, access: googleTab.waiting(), feedback: feedbackData?.portal || [] });
+}
+
+/** One Inbox row: the same row and buttons as the tab the item comes from, so approving here is the same action as there. */
+function inboxRow(item) {
+  const s = item.source;
+  if (item.kind === 'time') return requestRow(s);
+  if (item.kind === 'setting') return limitRow(s);
+  if (item.kind === 'extras') return resourceRow(s, act);
+  if (item.kind === 'project') return googleTab.row(s);
+  return s.page === 'report' && s.status ? reportRow(s) : feedbackRow(s); // a report about a site keeps its takedown buttons
+}
+
+function inboxTab() {
+  const all = inboxRows();
+  const counts = inboxCounts(all);
+  const chip = (key, label, n) => h('button', { class: 'small inbox-chip', 'aria-pressed': String(inboxKind === key), onclick: () => { inboxKind = key; render(); } },
+    label, h('span', { class: 'muted' }, ` ${n}`));
+  const chips = h('div', { class: 'inbox-chips', role: 'group', 'aria-label': 'Show' },
+    chip('all', 'All', counts.all), ...INBOX_KINDS.map((k) => chip(k.key, k.label, counts.byKind[k.key])));
+  const intro = h('p', { class: 'privacy small muted' }, 'Everything waiting for you, oldest first. Answering here is the same as answering in the Requests, Google or Feedback tab; an answered item leaves this list.');
+  const shown = filterInbox(all, inboxKind);
+  const empty = all.length ? 'Nothing of this kind is waiting.' : 'Nothing is waiting for you.';
+  return [intro, chips, ...(shown.length ? shown.map(inboxRow) : [h('div', { class: 'empty' }, empty)])];
 }
 
 // Every kind of request that waits on the teacher: more time, a setting, extras (the Requests tab) and new projects or joins (the Google tab).
@@ -258,6 +303,52 @@ async function markFeedbackDone(id) {
 
 const TYPE_LABEL = { bug: 'Bug', idea: 'Idea', ux: 'UX', other: 'Other' };
 
+// ---------- reports about student sites: the takedown queue (lambda/feedback.py set_report_status) ----------
+const REPORT_STATE = { open: ['Open', 'warn'], acted: ['Acted on', 'active'], dismissed: ['Dismissed', 'offline'] };
+
+async function setReportStatus(item, status, done) {
+  try {
+    await call(`/api/admin/feedback/${item.id}/status`, { method: 'POST', body: { status } });
+    toast(done);
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/** Take the reported site offline (the existing archive action, restorable), then mark the report acted on. */
+async function takeReportedSiteOffline(item) {
+  const p = item.project;
+  const r = await ask({ title: `Take ${p.slug} offline?`, text: `Someone reported ${item.site}. The site stops being served now. Files are archived, not deleted, and come back if you bring it online or extend the token.`, confirm: 'Take offline', danger: true });
+  if (!r) return;
+  try {
+    await call(`/api/admin/tokens/${p.token_id}/offline`, { method: 'POST', body: {} });
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  tokens = await call('/api/admin/tokens').then((d) => d.tokens || tokens).catch(() => tokens);
+  await setReportStatus(item, 'acted', `${p.slug} is offline; report marked acted on`);
+}
+
+function reportRow(item) {
+  const [label, cls] = REPORT_STATE[item.status] || REPORT_STATE.open;
+  const p = item.project;
+  const where = p ? `Project ${p.slug}${p.archived ? ' (offline)' : ''}${p.revoked ? ' (revoked)' : ''}` : 'No project here serves this address';
+  const btns = item.status === 'open'
+    ? [p && !p.archived && !p.revoked ? h('button', { class: 'small danger', onclick: () => takeReportedSiteOffline(item) }, 'Take site offline…') : null,
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'acted', 'Marked acted on') }, 'Acted on'),
+      h('button', { class: 'small', onclick: () => setReportStatus(item, 'dismissed', 'Dismissed') }, 'Dismiss')]
+    : [h('button', { class: 'small', onclick: () => setReportStatus(item, 'open', 'Opened again') }, 'Open again')];
+  return h('div', { class: 'feedback-item' },
+    h('div', { class: 'student-main' },
+      h('div', {}, h('span', { class: 'fb-type fb-other' }, 'Report'), ' ', h('span', { class: 'title' }, item.site || 'a site'), ' ', h('span', { class: `pill ${cls}` }, label)),
+      h('div', { class: 'small muted' }, `${where} · ${date(item.created_at)}`),
+      h('p', { class: 'feedback-msg' }, item.message)),
+    h('div', { class: 'btns' }, ...btns.filter(Boolean)));
+}
+
 /** One portal feedback item: type, summary, area and sender, then details, screen details and the screenshot (structured form, lambda/feedback.py). */
 function feedbackRow(item) {
   const who = item.kind === 'student' ? (item.student_name || item.slug) : `Portal (${item.sender || 'visitor'})`;
@@ -274,8 +365,27 @@ function feedbackRow(item) {
       ctx ? h('div', { class: 'small muted' }, ctx) : null,
       item.image_url ? h('a', { class: 'fb-shot', href: item.image_url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the screenshot (link works for 15 minutes)' },
         h('img', { src: item.image_url, alt: `Screenshot for: ${item.summary || 'feedback'}`, loading: 'lazy' }))
-        : item.has_image ? h('div', { class: 'small muted' }, 'Screenshot attached (reload to view).') : null),
-    item.done ? h('span') : h('button', { class: 'small primary', onclick: () => markFeedbackDone(item.id) }, 'Mark done'));
+        : item.has_image ? h('div', { class: 'small muted' }, 'Screenshot attached (reload to view).') : null,
+      item.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Your reply: '), item.reply.text) : null),
+    h('div', { class: 'btns' },
+      item.kind === 'student' ? h('button', { class: `small${item.done ? '' : ' primary'}`, onclick: () => replyFeedback(item) }, item.reply ? 'Edit reply…' : 'Reply…') : null,
+      item.done ? null : h('button', { class: 'small', onclick: () => markFeedbackDone(item.id) }, 'Mark done')));
+}
+
+/** A short answer the student reads in their own feedback list (Feedback, then Inbox, on their page). Sending it also marks the item done. */
+async function replyFeedback(item) {
+  const who = item.student_name || item.slug;
+  const r = await ask({ title: `Reply to ${who}`, text: `${who} sees this under “${item.summary || 'their feedback'}” in their own feedback list. Sending it also marks the feedback done.`,
+    fields: [{ name: 'text', label: 'Your reply', type: 'textarea', maxlength: 500, value: item.reply?.text || '', required: true }], confirm: 'Send reply' });
+  if (!r) return;
+  try {
+    await call(`/api/admin/feedback/${item.id}/reply`, { method: 'POST', body: { text: r.text } });
+    toast('Reply sent');
+    await loadFeedback();
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 function feedbackTab() {
@@ -285,13 +395,14 @@ function feedbackTab() {
   const appTotal = apps.reduce((sum, a) => sum + (a.count || 0), 0);
   const head = h('div', { class: 'tiles inner' },
     tile('Portal messages', feedbackData.open || 0, `${portalItems.length} total`),
+    tile('Site feedback', siteFeedback.open(), 'open messages from the Feedback button on sites'),
     tile('Apps with feedback', apps.length, `${appTotal} message${appTotal === 1 ? '' : 's'} from storage`));
-  const out = [head];
+  const out = [head, ...siteFeedback.view()];
   out.push(h('h3', { class: 'section-title', style: 'padding:12px 16px 4px;margin:0' }, 'Portal feedback'));
   if (!portalItems.length) {
     out.push(h('div', { class: 'empty' }, 'No portal feedback yet.'));
   } else {
-    for (const item of portalItems) out.push(feedbackRow(item));
+    for (const item of portalItems) out.push(item.page === 'report' && item.status ? reportRow(item) : feedbackRow(item));
   }
   out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
   out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));
@@ -1003,6 +1114,8 @@ function drawerContent(t) {
   }
   if (t.playground?.available) features.push(playgroundFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature }));
   if (t.leads?.available) features.push(leadsFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-leads').click(); } }));
+  if (t.site_feedback?.available) features.push(siteFeedbackFeature(t, { live, call, reload: load, feature, openTab: () => { closeDrawer(); $('tab-feedback').click(); } }));
+  if (t.site_chat?.available) features.push(siteChatFeature(t, { live, call, reload: load, redraw: refreshDrawer, feature })); // Studio chat on client sites (site_chat.js)
 
   return h('div', { class: 'drawer-body' },
     h('header', { class: 'drawer-head' },
@@ -1364,6 +1477,7 @@ $('filter').replaceChildren(...FILTERS.map(([v, l]) => h('option', { value: v },
 $('sort').replaceChildren(...SORTS.map(([v, l]) => h('option', { value: v }, l)));
 $('filter').addEventListener('change', (e) => { filterBy = e.target.value; render(); });
 $('sort').addEventListener('change', (e) => { sortBy = e.target.value; render(); });
+$('tab-inbox').onclick = () => { tab = 'inbox'; render(); };
 $('tab-students').onclick = () => { tab = 'students'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };

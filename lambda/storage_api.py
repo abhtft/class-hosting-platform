@@ -10,6 +10,7 @@
   GET    /v1/files                       names and sizes
   GET    /v1/files/{name}                -> a short-lived download link
   DELETE /v1/files/{name}
+  POST   /v1/visitor/forget-leads    body {"email"}  a visitor deleted their account: remove this site's leads with that e-mail (leads.py)
 
 Every call: key check, token must be active, teacher switch must be on, then one operation off the allowance. Every error is JSON:
 {"error": "<code>", "message": "..."} with codes bad_key, token_inactive, not_enabled, allowance_used, quota_exceeded, too_large, not_found, bad_request.
@@ -21,6 +22,8 @@ import time
 import portal
 import storage
 from storage import ApiError
+
+FORGET_PER_DAY = 20  # "delete my account" calls that may reach the leads table per site per day
 
 DATA_ONE = re.compile(r"^/v1/data/([^/]+)/([^/]+)$")
 DATA_LIST = re.compile(r"^/v1/data/([^/]+)$")
@@ -48,6 +51,26 @@ def parse_body(event):
     return body
 
 
+def forget_leads(item, body, now):
+    """The app's backend (class_account, on "delete my account") asks to remove the leads of its signed-in visitor.
+
+    Only this site's leads are touched (the slug comes from the key, never from the body), and only FORGET_PER_DAY calls a day go through,
+    so a student cannot use it to empty the teacher's Leads tab."""
+    import leads
+    email = body.get("email")
+    if not isinstance(email, str) or not email.strip():
+        raise ApiError(400, "bad_request", 'The body must be {"email": "..."}.')
+    if not leads.available():
+        return {"deleted": 0, "available": False}
+    day = now // 86400
+    if portal.db().counter_add(f"vforget#{item['slug']}#{day}", 1, limit=FORGET_PER_DAY, ttl=now + 2 * 86400, now=now) is None:
+        raise ApiError(429, "allowance_used", "Too many account deletions for this site today. Try again tomorrow, or ask the teacher.")
+    try:
+        return leads.forget_visitor(item["slug"], email, now)
+    except portal.PortalError as error:
+        raise ApiError(error.status, "bad_request", str(error))
+
+
 def handler(event, context=None, now=None):
     now = int(now if now is not None else time.time())
     method = event["requestContext"]["http"]["method"]
@@ -69,6 +92,8 @@ def handler(event, context=None, now=None):
             return reply(200, **storage.delete_value(item, one.group(1), one.group(2), now))
         if many and method == "GET":
             return reply(200, **storage.list_values(item, many.group(1), query.get("after"), query.get("limit")))
+        if (method, path) == ("POST", "/v1/visitor/forget-leads"):
+            return reply(200, **forget_leads(item, parse_body(event), now))
         if (method, path) == ("POST", "/v1/files/upload-url"):
             body = parse_body(event)
             return reply(200, **storage.file_upload_url(item, body.get("name"), body.get("size"), body.get("content_type")))

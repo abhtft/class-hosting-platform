@@ -492,8 +492,8 @@
         {
           "from": "files/installable/install.js",
           "to": "frontend/public/install.js",
-          "sha256": "bace73f1579ba21b6cf01e39383a5a89be8551b7fbe638ba174c392f8b9df322",
-          "bytes": 3411
+          "sha256": "a80bfeb3f26df8e2234d1ecc3b02f8c6c4ee9fad485b1eeb25ba3b6be5e43508",
+          "bytes": 7149
         },
         {
           "from": "files/installable/icon-192.png",
@@ -769,14 +769,14 @@
         {
           "from": "files/baseline/site.json",
           "to": "frontend/src/site.json",
-          "sha256": "9e4290dd524e80c2db457cdb4ef9fecc6e08cdfb52e3ff5d15cdaa0ae79ffd27",
-          "bytes": 384
+          "sha256": "cc05037dd6a59344e846a9c50425195c4c100b0369634d81b585c3556963769e",
+          "bytes": 403
         },
         {
           "from": "files/baseline/LegalPages.tsx",
           "to": "frontend/src/LegalPages.tsx",
-          "sha256": "3cba239e2a0817ed0c5314faf17721d1ee61ec2e5ec72f2b320f2b3f5d36ad9b",
-          "bytes": 5269
+          "sha256": "3dd1c6f74c437955fc39951769027b1cf3d6ddc7f8497a00a34dfe3fa927d9de",
+          "bytes": 5468
         }
       ],
       "edits": [

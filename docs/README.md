@@ -63,6 +63,8 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [../student/README.md](../student/README.md) | students | The student guide |
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
 | [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of plans and features, their PRs, state (Planned, Built, Merged, Applied, Tested) and the owner's next step |
+| [ENVIRONMENTS.md](ENVIRONMENTS.md) | maintainers | **Branches and stacks**: `develop` and the dev stack, `main` and prod, the weekly release pull request, hotfix and rollback |
+| [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) | the owner, maintainers | **Step-by-step checklists**: the new account, the dev install, the move rehearsal, the move to the new account (27 Dec), emptying the old account, the weekly dev and prod applies, and the known bottlenecks |
 | [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas, and the laptop steps for the weekly apply |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
 | [DEPLOY-LOG.md](DEPLOY-LOG.md) | the author | One line per apply of the live stack |
@@ -99,13 +101,16 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages; the safety rules |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status record of sign in for student apps (built; the name is kept because code refers to it) |
+| [MEDIA.md](MEDIA.md) | Student media resource folder (`resources/`): catalog, `<Media id="..." />`, EXIF stripping, consent and safety checks |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
 | [PROJECT_HOME.md](PROJECT_HOME.md) | The project cards on the teacher and student homes, and people on a project by e-mail |
 | [AWS_EXTRAS.md](AWS_EXTRAS.md) | Teacher-approved AWS extras for student apps (requests, schedule, queue, table, bucket, e-mail, caps) |
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, consent, the Leads tab, spam limits |
+| [SITE_CHAT.md](SITE_CHAT.md) | Studio chat on client sites: the bubble, the two switches (Studio and the teacher), limits, privacy, permissions |
 | [EXPORTS.md](EXPORTS.md) | Teacher exports: sites status, short leads, leads per site |
 | [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site |
 | [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch in the teacher drawer |
+| [SITE_FEEDBACK.md](SITE_FEEDBACK.md) | The Feedback form on every student site, the teacher's switch and inbox |
 | [PLAYGROUND.md](PLAYGROUND.md) | The Playground: one click from an approved project to a private GitHub repo that publishes itself (parked, off by default) |
 | [APP_BASELINE.md](APP_BASELINE.md) | The standard frame every student app has and what `npm run check` requires |
 | [BUILD_LEVELS.md](BUILD_LEVELS.md) | Build levels (Low, Medium, High, Critical): how much care the AI gives a student's app |

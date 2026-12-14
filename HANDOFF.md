@@ -4,7 +4,7 @@ For a new session or a new maintainer. Read this first, then [docs/STATUS.md](do
 
 ## 1. Where things are
 
-- **Repository:** `github.com/abhtft/class-hosting-platform` (public), branch `main`, local clone `D:\Github_Codes\class-hosting-platform-github`. The only place to develop.
+- **Repository:** `github.com/abhtft/class-hosting-platform` (public), local clone `D:\Github_Codes\class-hosting-platform-github`. **Branches (2026-12-14):** every pull request targets `develop` (the default branch), which is applied to the dev stack `student-hosting-dev`; `main` changes only in the Sunday release pull request from `develop` or an emergency `hotfix/<name>`, and only `main` is applied to prod. Full rules: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md). **Before any AWS step** (the dev install, the move to the new account before 31 Dec 2026, a weekly apply), follow the checklists in [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md); its section 1 lists the known bottlenecks.
 - **Release:** see `VERSION` and the Releases page. Each release has `class-platform-teacher-<version>.tgz`, the alias `class-platform-teacher.tgz`, `sha256sums.txt` and Sigstore signatures (how to verify: `SECURITY.md`). One number covers the platform, the student kit and the editor package.
 - **Layout:** `template.yaml` and `lambda/` (the platform), `web/` (portal pages), `starter/` and `student/` (the student kit and helpers), `setup.mjs` and `installer/` (teacher tooling), `teacher-mcp/` (teacher editor tools), `worker/` (compute worker runner), `custom-domain/`, `tests/`, `docs/`.
 - **Decisions that shape the code:** the student token lives only in the project's `.env.local` (no computer-wide file); the teacher's portal is the only authority on versions (the kit syncs itself to the teacher's version, replaced files go to `.kit-backup/`); every feature is installed once and **off per student** until the teacher switches it on, enforced on the server.
@@ -32,7 +32,7 @@ CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t temp
 
 1. Change the version in **four files together**: `VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json` and `starter/template/platform.json` (`kitVersion`); a test fails if they differ. Add a `## X.Y.Z` section at the top of `CHANGELOG.md` (what is new, and what a teacher must do); update the pinned example version in `docs/TEACHER_SETUP.md`, the version facts in `docs/TECHNICAL_SPECIFICATION.md` (document control, the `spec-facts` block) and the release line in `docs/STATUS.md`. Move any item that the release completes from `docs/FUTURE.md` to `docs/STATUS.md`.
 2. If the student kit changed (`starter/`, `student/portal-deploy.mjs`, the rules or helpers), record the kit's content hash for the new version in `tests/kit-versions.json` (the failing test prints the line). **Since kit versioning V1 (2.21.0-dev):** work between releases is recorded under `X.Y.Z-dev`; a released (tagged) version is frozen and a test fails if its hash changes; the release turns `-dev` into the plain number (the Release workflow refuses a `-dev` version). Rules in `CONTRIBUTING.md`, plan in the project files `plans/KIT_VERSIONING_PLAN.md`.
-3. `node tests/run.mjs` passes. Check `git status`, commit, `git push origin main`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
+3. `node tests/run.mjs` passes. The version change goes to `develop` in a pull request and reaches `main` in the release pull request. Then, on `main`: `git pull`, `git tag vX.Y.Z`, `git push origin vX.Y.Z` (the Release workflow refuses a tag whose commit is not on `main`).
 4. The workflow takes about ten minutes. Confirm CI, Release, CodeQL and Scorecard succeed and the release page has the `.tgz`, `sha256sums.txt` and the `.sigstore.json` files.
 5. A teacher updates with `plan` and `apply`; students' projects follow on their next command. To go back, publish the previous release.
 
@@ -398,6 +398,32 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 **Not built (after the AWS move):** V2 several kits on the portal (`kits/<version>/` + `latest`), V3 the portal records each project's kit version, V4 teacher pin / class default with a `minKit` floor, V5 no auto-sync across a major.
 
+## 24. Built: a proper Feedback form on every student site (kit and portal code, no new AWS resource or permission, unreleased, 2026-12-14)
+
+**Why.** ani: the feedback on 2.20 sites is "absurd" (Spiti Valley Chronicles, Basera: bare text box and buttons inside the header, because the form's styles lived in the student's `styles.css`, which AI editors rewrite). Every site, new or synced, should have a strong structured form, and the teacher wants a per-project on/off switch, on by default. Guide: [docs/SITE_FEEDBACK.md](docs/SITE_FEEDBACK.md).
+
+**What changed.**
+- **Kit (2.21.0-dev, hash re-recorded):** `frontend/src/platform/SiteFeedback.tsx` (new platform file) + styles in `platform.css`: native `<dialog>` (top layer), phone bottom sheet, type / area / summary / details / page details, English or Hindi, honeypot. `src/FeedbackButton.tsx` is a three-line wrapper. `tools/platform.mjs` moves an unchanged old `FeedbackButton.tsx` once (backup in `.kit-backup/`); `tools/check.mjs` warns `feedback-old-form` and knows `/_feedback`; `tools/dev_server.py`/`.mjs` answer `/_feedback` locally; `vite.config.ts` defines `__KIT_VERSION__`; crash reports try `/app-feedback` then the platform; AGENTS.md "Help and feedback" rewritten.
+- **Platform:** `lambda/site_feedback.py` (new); `lambda/gateway.py` answers `/_feedback` right after the body-size check, before the backend checks; `lambda/portal.py` routes `GET /api/admin/site-feedback`, `POST /api/admin/site-feedback/{id}/done`, `POST /api/admin/tokens/{id}/site-feedback`, `GET /api/student/site-feedback`, `POST /api/student/site-feedback/{id}/done`, and `site_feedback` in the token view.
+- **Portal pages:** `web/site_feedback.js` (new): drawer switch "Feedback button", the Feedback tab's "Site feedback" section (filters, mark done, CSV), the student page card; `web/master_switch.js` includes it.
+
+**AWS: none new.** Rows go in the existing tokens table (`afb#...`, TTL 180 days; counters `afbip#`, `afbday#`). The gateway already has `GetItem/PutItem/UpdateItem` on it, the portal already scans it. The gateway only exists when the backend feature is on (it is on `student-hosting`); without it the form falls back to the site's own `/app-feedback`.
+
+**Laptop steps (Sunday apply).**
+1. `git checkout main && git pull`
+2. `node setup.mjs plan --profile default`: expect code updates to the gateway and portal functions, the portal pages and the kit; **no** new resource and **no** IAM change. Stop and ask if the plan shows anything else.
+3. `node setup.mjs apply <plan id> --profile default`
+4. Publish note "DEVELOPMENT kit 2.21.0-dev" is expected.
+
+**Post-apply checklist.** Run [docs/learning/testing/SITE_FEEDBACK_TESTING.md](docs/learning/testing/SITE_FEEDBACK_TESTING.md) (about 20 minutes). Short version:
+- [ ] A test site with no backend: Feedback opens a styled window, sends, shows Thank you.
+- [ ] Phone: a bottom sheet; Hindi words when the page is in Hindi.
+- [ ] Teacher Feedback tab shows it under Site feedback; filters, CSV and Mark done work.
+- [ ] Drawer switch off hides the button within a minute; on brings it back.
+- [ ] Gateway logs: `site_feedback saved` lines, no message text, no `AccessDenied`.
+
+**Not built:** visitor screenshots (needs an S3 grant on the gateway), alerts for new feedback.
+
 ## 25. Built: site template repo, token-free template + one copy per site (kit change, no AWS change, unreleased, 2026-12-14)
 
 **Why.** ani (2026-12-14): "the kit is a template, it should not take a token; it should make a replica repo where I put the token." `margdarshak-sites/class-student-sites` was a single 8 Dec project at kit 2.17.0 whose only Action run failed with "No token found". Plan: project files `plans/SITE_TEMPLATE_PLAN.md` (T1 to T5; TD1 to TD6 on the recommended answers: rename to `class-site-template`, private copies in `margdarshak-sites`, template on released kits only, weekly Update kit PR, drop the 8 Dec content, Playground stays parked). Guide: `docs/STUDENT_KIT.md` section 1b.
@@ -423,3 +449,91 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - [ ] The first copy's run is green, deploys, and the live URL answers.
 - [ ] In the copy, Actions > Update kit > Run workflow: says "already the same" (or opens one PR with only kit files).
 - [ ] After the next kit release: each copy gets one "Update kit to X.Y.Z" PR on Monday; merging it deploys green.
+
+## 26. Built: end user plan phase 1, EU3 delete my data (kit 2.21.0-dev and one IAM line, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of `plans/END_USER_PLAN.md`, with the defaults ED1 to ED9 and the six picks agreed in the thread. EU3 is the first of four pull requests (EU3, EU4, EU16, then EU7 after PR 63).
+
+**What changed.**
+- Kit: public page `/account/delete-info` (`src/platform/account.tsx`, linked from My data and the Privacy page). `class_account` (py and mjs): `register()`, `configure(scan_collections=...)`, and "Delete my account" now also removes registered and older (scanned) feedback and form entries and the site's leads by e-mail; the answer gains `leads`. `class_forms` and the starter `feedback.py` / `feedback.mjs` register signed-in entries. `class_storage.forget_visitor_leads(email)`.
+- Platform: `lambda/storage_api.py` route `POST /v1/visitor/forget-leads` (this site only, 20 a day, counter rows `vforget#<site>#<day>` in the tokens table). `lambda/leads.py` `forget_visitor()` and `removed_on_request()`; `gone#<site>#…` rows kept 180 days; the Leads tab shows **Deleted on request** (`web/leads_admin.js`).
+- Docs: `docs/APP_BASELINE.md`, `docs/LEADS.md`, rules, CHANGELOG, `docs/learning/testing/END_USER_PHASE1_TESTING.md`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: one change, needs `apply`.** `template.yaml`, `StorageFunction`: environment `LEADS_TABLE` and an IAM statement allowing `dynamodb:Scan`, `DeleteItem`, `PutItem` on `LeadsTable` (both only when lead analytics is installed, `UseLeads`). No new resource. Before the apply the app's delete still works and answers `leads: null`.
+
+**Laptop steps (Sunday).**
+1. `git checkout main && git pull` (or `develop`, whichever this PR merged into).
+2. Your usual `plan`, review that the only change is the `StorageFunction` environment and policy, then `apply`.
+
+**Post-apply checklist.** `docs/learning/testing/END_USER_PHASE1_TESTING.md`, parts 2 and 3.
+
+## 27. Built: moderation for student apps and a takedown queue for site reports (end user plan EU4, kit change and portal code, no new AWS resource, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of the end user plan, with the default picks. EU4 is the second of four pull requests (section 26, delete my data, is EU3's). Spec rows S9 to S12 and S15.
+
+**What changed.**
+- New kit helper `class_moderation` (`student/class_moderation.py` and `.mjs`, copied into the kit): rude-word check on save (English, Hindi, Hinglish, plus the owner's words), hide and block, approve-first on under-18 apps; owner page `/owner/moderation`. The starter configures it with empty lists, so existing apps do not change.
+- Portal: report rows keep site, reason and status; the Feedback tab shows them as a queue with a confirmed **Take site offline…**; new route `POST /api/admin/feedback/{id}/status`.
+- Tests: `tests/test_class_moderation.py` and `.mjs` (in `tests/run.mjs`), new asserts in `tests/test_site_baseline.py` and `tests/test_report_page.mjs`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: no new resource and no IAM change.** The portal function code changes, so it ships with your next usual Sunday `plan`, review, `apply`.
+
+**Laptop steps.**
+1. Merge the pull request into `develop` when you are happy with it.
+2. Your next usual Sunday apply ships the portal part; publish the kit as usual.
+
+**Post-apply checklist:** `docs/learning/testing/MODERATION_TESTING.md`.
+
+## 28. Built: end user plan phase 1, EU16 enforced security policy (kit 2.21.0-dev and portal function code, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): "Start Phase 1" of `plans/END_USER_PLAN.md`, spec rows S13 and S14 agreed in the thread. EU16 is the third of four pull requests (EU3, EU4, EU16, then EU7 after PR 63). Section 27 is the moderation pull request (EU4).
+
+**What changed.**
+- Kit: `student/portal-deploy.mjs` adds `<meta http-equiv="Content-Security-Policy">` after the charset line of every built page of an app with `frontend/src/site.json` (`SECURITY_POLICY`, `policyBlockers`, `withPolicy`, `securityOverrides`). A page it would break is published without it, with a warning; `"strictSecurity": false` turns it off. `tools/check.mjs`: `security-ok`, `security-blocked`, `security-off` (warnings only). Rules: one bullet in the app baseline section of `AGENTS.md`.
+- The policy is the report-only CloudFront text plus `https://fonts.googleapis.com` in `style-src`, `blob:` in `img-src`, and a new `media-src 'self' data: blob: https:` (pictures, audio and video from class storage links keep working).
+- Platform: `lambda/leads.py` `inject()` adds the lead card's address to the page's `script-src` when it adds the card, and removes it when the card goes off or the page opts out.
+- Not changed: the CloudFront `StudentSitesHeadersPolicy` stays report-only (`tests/test_report_page.mjs` still checks that), so hand-made sites and older kits behave as before.
+- Tests: `tests/test_security_policy.mjs` (new step in `tests/run.mjs`), `test_check_baseline.mjs`, `test_leads.py`, `test_kit_e2e.mjs`. Kit `2.21.0-dev` hash re-recorded.
+
+**AWS: no new resource, no IAM change.** The portal function's code changes (`leads.py`), so it needs the usual `apply`.
+
+**Order matters: apply and publish the kit in the same session.** A student who deploys with the new kit before the platform is applied gets a policy that blocks the get-in-touch card on a site where the teacher has it on. Apply first, then publish the kit.
+
+**Laptop steps (Sunday).**
+1. `git checkout develop && git pull` (or `main`, whichever this PR merged into).
+2. Your usual `plan`, check that the only change is the portal function code, then `apply`.
+3. Publish the kit as usual.
+
+**Post-apply checklist.** `docs/learning/testing/SECURITY_POLICY_TESTING.md`, parts 2 and 3.
+
+## 29. Built: Studio chat on client sites (new API and function, needs `plan` and `apply`, unreleased, 2026-12-14)
+
+**Why.** ani (2026-12-14): build the Studio chat feature from `STUDIO_CHAT_BUILD_GUIDE.md` (decisions D1 to D8), Chatwoot stays on, the chat code in its own folder. Spec rows S1 to S11 agreed in the Claude Doc "Studio chat on client sites: spec". Design: `docs/SITE_CHAT.md`.
+
+**What changed.**
+- New folder `sitechat/` (its own Lambda code, imports nothing from `lambda/`): the public API and the bubble.
+- Chatwoot worker kind `site`, the page as data in the prompt, `source: site` on traces; agent field `websites` and `site#<slug>` links (admin and purge).
+- Portal: `lambda/site_chat_switch.py`, route `GET/POST /api/admin/tokens/{id}/studio-chat`, the bubble's script line at publish and at once on switch, the chat's address in the page's `script-src`; drawer card `web/site_chat.js`.
+- Settings group `siteChat` (four limits). Studio: **Show on websites** card (separate pull request in `margdarshak-sites/Studio`).
+
+**AWS: new resources and permissions.**
+- New `SiteChatApi` (HTTP API, throttle 40 burst, 20 per second) and `SiteChatFunction` (Python 3.12, arm64, 256 MB, 29 s, code `sitechat/`), both only when Chatwoot is on. Output `SiteChatApiUrl`.
+- `SiteChatFunction` may: GetItem on the tokens table; GetItem on the Chatwoot table for `site#*`; UpdateItem for `chatrate#*` and `chatday#*`; InvokeFunction on the Chatwoot worker.
+- Portal function: env `SITE_CHAT_URL` and `CHATWOOT_TABLE`, and GetItem on the Chatwoot table for `site#*` only.
+- Chatwoot admin function: `site#*` added to its GetItem/PutItem and DeleteItem lists. Purge function: `site#*` added to its GetItem and DeleteItem lists.
+
+**Chatwoot must be on** in the stack you apply to (`ChatwootEnabled = true`); without it none of this is created and the drawer shows no card.
+
+**Laptop steps (only after the 31 Dec AWS move, on a Sunday).**
+1. `git checkout main && git pull` in both repos (after the release pull request has brought `develop` to `main`).
+2. `node setup.mjs plan --profile <p> > plan.txt`. Expect only: the new API, the new function and its role and policy, the portal function's two env vars and one policy statement, the admin and purge functions' policy lines, the new output, and the usual code updates. Anything else: stop and ask.
+3. `node setup.mjs apply <plan id> --profile <p>`.
+4. Deploy Studio as usual so the **Show on websites** card appears.
+
+**Post-apply checklist.** `docs/learning/testing/SITE_CHAT_TESTING.md`, parts 2 and 3.
+
+## 30. Built: student media resource folder, Phase M1 (kit only, no AWS change, 2.21.0-dev, 2026-12-13)
+
+**What it is.** A `resources/` folder and `resources/catalog.json` in every student kit so students can drop their own photos, videos, audio and PDFs into the project, have the AI inspect and catalog them with student approval, and publish EXIF-stripped copies safely via `<Media id="..." />`. Plan: `docs/future/MEDIA_RESOURCE_PLAN.md`; guide: `docs/MEDIA.md`; testing: `docs/learning/testing/MEDIA_TESTING.md`.
+
+**What changed in the kit.** `resources/catalog.json` and `resources/README.md`; `tools/media/catalog.schema.json` and `tools/media.mjs` (`npm run media`, `--dry-run`, `status`, `--prune`, `predev`/`prebuild` in root and `frontend/package.json`); `frontend/src/platform/Media.tsx` (`<Media>` and `media()`) + `frontend/src/media.gen.json`; `.gitignore` (`frontend/public/media/`, `resources/private/`) and `.syncignore` (`resources/private/`, `frontend/public/media/`); `tools/check.mjs` media rules (schema, missing/unscanned, unknown id, raw `/media/` path, missing `alt`, children/under-18 consent block, stock licence warn, 5 MB / 500 KB / 20 MB / 50 MB limits, unsafe files/SVGs); `MEDIA.md` (managed) + `AGENTS.md` + `INTERVIEW.md` + `PROMPTS.md`; MCP tools `media_status` and `media_scan` in `starter/mcp/server.mjs`. Tests: `tests/test_media.mjs`, updated `tests/test_mcp.mjs`, kit hash recorded for `2.21.0-dev` in `tests/kit-versions.json`. **No portal change, no AWS change.** M2a (Drive zip/CSV import) and M2b (linked Drive) are not built yet.

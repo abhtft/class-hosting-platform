@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runVerify } from './verify.mjs';
+import { chatwootChecks, runVerify } from './verify.mjs';
 
 export const REGION = 'us-east-1'; // CloudFront certificates must live here, so the whole stack does
 export const STATEFUL = new Set(['AWS::DynamoDB::Table', 'AWS::S3::Bucket', 'AWS::SSM::Parameter', 'AWS::SecretsManager::Secret', 'AWS::CloudFront::Distribution']);
@@ -18,6 +18,28 @@ export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 
 export const FEATURE_NAMES = [...Object.keys(FEATURES), 'customdomains']; // customdomains has three parameters (ids), not one true/false
 const NEEDS = { ai: ['backend'], gemini: ['backend', 'ai'], storage: ['backend'], knowledge: ['backend'], traces: ['backend'], customdomains: ['backend'] };
 const STACK_RE = /^[A-Za-z][A-Za-z0-9-]{0,40}$/;
+export const DEFAULT_STACK = 'student-hosting';
+
+/**
+ * The names of what one platform keeps OUTSIDE its stack's own resources: the SSM parameters (keys, teacher, Google sign-in, GitHub App) and the AI secret.
+ * The default stack keeps the names every platform has had, so a live platform never changes. Any other stack gets its own, so a second platform in the
+ * same account (for example the dev stack "student-hosting-dev", docs/ENVIRONMENTS.md) cannot read or overwrite the first one's keys:
+ * "student-hosting-dev" gives /student-deploy-dev/... and openrouter-dev; "lab" gives /student-deploy-lab/... and openrouter-lab.
+ */
+export function stackNames(stack = DEFAULT_STACK) {
+  const legacy = stack === DEFAULT_STACK;
+  const suffix = legacy ? '' : (stack.startsWith(`${DEFAULT_STACK}-`) && stack.length > DEFAULT_STACK.length + 1 ? stack.slice(DEFAULT_STACK.length + 1) : stack);
+  const root = legacy ? '/student-deploy' : `/student-deploy-${suffix}`;
+  return { KeysParameterName: `${root}/keys`, TeacherParameterName: `${root}/teacher`, AuthGoogleParameterName: `${root}/auth-google`,
+    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}`, ChatwootSecretPrefix: legacy ? 'chatwoot/' : `chatwoot-${suffix}/`,
+    BackendEnvParameterPrefix: `${root}/backend-env` };
+}
+
+/** The AI secret this platform reads: the live stack's own name when there is a stack (older platforms keep "openrouter" whatever the stack is called), else the name a new install would give it. */
+export function aiSecretName(ctx) {
+  try { const live = stackOutputs(ctx).parameters.AiSecretName; if (live) return live; } catch { /* no stack yet */ }
+  return stackNames(ctx.stack).AiSecretName;
+}
 const DOMAIN_RE = /^(?=.{4,100}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const MUTATING = /^(create|put|delete|request|execute|update|remove|empty|import|tag)-|^batch-write|^(mb|rb|rm|sync|cp|package|deploy|wait)$/;
 
@@ -59,10 +81,16 @@ const call = awsCall;
 // ---------- configuration ----------
 /** Where the install state lives: next to the clone, or (when run from the npm package, whose folder is a read-only cache) in the teacher's home folder. */
 export const stateDir = (ctx) => ctx.stateDir ?? (existsSync(join(ctx.repo, '.packaged')) ? (process.env.CLASS_PLATFORM_TEACHER_HOME || join(homedir(), '.class-platform-teacher')) : join(ctx.repo, '.class-platform'));
-const statePath = (ctx) => join(stateDir(ctx), 'install.json');
+// One file per platform: the default stack keeps install.json; any other stack (for example the dev stack) has install-<stack>.json beside it, so a plan
+// or apply with --stack never reads, or overwrites, another platform's saved choices from the same folder.
+export const statePath = (ctx) => join(stateDir(ctx), !ctx.stack || ctx.stack === DEFAULT_STACK ? 'install.json' : `install-${ctx.stack}.json`);
+
+const legacyPath = (ctx) => join(stateDir(ctx), 'install.json');
+/** The saved state of THIS stack. A platform installed under another stack name before each stack had its own file is still found in install.json. */
+const legacyStateOf = (ctx) => { try { const old = JSON.parse(readFileSync(legacyPath(ctx), 'utf8')); return old?.stack === ctx.stack ? old : null; } catch { return null; } };
 
 export function readState(ctx) {
-  try { return JSON.parse(readFileSync(statePath(ctx), 'utf8')); } catch { return null; }
+  try { return JSON.parse(readFileSync(statePath(ctx), 'utf8')); } catch { if (ctx.stack && ctx.stack !== DEFAULT_STACK) return legacyStateOf(ctx); return null; }
 }
 
 function writeState(ctx, state) {
@@ -134,22 +162,40 @@ export function normalise(input) {
     if (!FEATURE_NAMES.includes(f)) throw new InstallError(`Unknown feature "${f}".`, `Choose from: ${FEATURE_NAMES.join(', ')}.`);
     for (const need of NEEDS[f] ?? []) features.add(need); // gemini brings ai and backend, ai brings backend
   }
-  const stack = input.stack || 'student-hosting';
+  const stack = input.stack || DEFAULT_STACK;
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
   const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
   if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
   return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
 }
 
-/** The CloudFormation parameters for a configuration. `aliasOn` is the second step of the domain install (see PortalAlias in template.yaml). */
-export function parametersFor(config, { aliasOn = false } = {}) {
-  const p = { RootDomain: config.domain, CertificateArn: config.domain ? config.certificateArn : '', PortalAlias: config.domain && aliasOn ? 'true' : 'false' };
+/** The names of the parameters template.yaml declares (read from the text: the template uses CloudFormation tags a plain YAML reader refuses). Empty when it cannot be read. */
+export function templateParameterNames(repo) {
+  let text = '';
+  try { text = readFileSync(join(repo, 'template.yaml'), 'utf8'); } catch { return new Set(); }
+  const names = new Set();
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inside = /^Parameters:\s*$/.test(line);
+    else if (inside) { const m = /^ {2}([A-Za-z0-9]+):/.exec(line); if (m) names.add(m[1]); }
+  }
+  return names;
+}
+
+/**
+ * The CloudFormation parameters for a configuration. `aliasOn` is the second step of the domain install (see PortalAlias in template.yaml).
+ * `carry` holds settings copied from another platform (a move between accounts, see transfer.mjs); it is used on the first deploy only and
+ * everything the installer sets itself wins over it.
+ */
+export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
+  const p = { ...carry, RootDomain: config.domain, CertificateArn: config.domain ? config.certificateArn : '', PortalAlias: config.domain && aliasOn ? 'true' : 'false' };
   for (const [name, parameter] of Object.entries(FEATURES)) p[parameter] = config.features.includes(name) ? 'true' : 'false';
   // the custom-domain ids are carried on EVERY update (an update that left them out would switch custom domains off)
   p.TenantDistributionId = config.tenant?.distributionId ?? '';
   p.ConnectionGroupId = config.tenant?.connectionGroupId ?? '';
   p.RoutingEndpoint = config.tenant?.routingEndpoint ?? '';
   for (const [k, v] of Object.entries(config.capacity ?? {})) if (CAPACITY_DEFAULTS[k] !== v) p[k] = v; // only what differs from the defaults
+  for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // a first install sets these; an update passes only a name the live stack does not have yet (plan)
   if (config.alertParam) p.AlertEmailParameter = config.alertParam; // only when set: a stack that has one keeps it, and an empty value would switch the alarms off
   return Object.entries(p).map(([k, v]) => `${k}=${v}`);
 }
@@ -427,6 +473,7 @@ export async function install(ctx, input) {
     return afterDeploy(ctx, earlier, found, result);
   }
   config.alertParam = config.alertParam || earlier?.alertParam || '';
+  if (config.stack !== DEFAULT_STACK) config.names = stackNames(config.stack); // a second platform in the account gets its own keys and AI secret
   const quota = readLambdaQuota(ctx);
   config.capacity = capacityFor(quota ?? 10);
   const lowNote = capacityNote(quota);
@@ -451,7 +498,7 @@ export async function install(ctx, input) {
   const packaged = packageTemplate(ctx, bucket);
   say('Creating your platform in AWS. This takes 10 to 15 minutes (CloudFront is slow): leave this window open. If it closes, run the same command again and it carries on.');
   writeState(ctx, { ...config, account: found.account, phase: 'deploying', installedVersion: repoVersion(ctx) });
-  deployStack(ctx, deployArgs(ctx, packaged, parametersFor(config)));
+  deployStack(ctx, deployArgs(ctx, packaged, parametersFor(config, { carry: input.carry ?? {} }))); // the carried settings are not kept in the state: a later update must never put them back
   return afterDeploy(ctx, config, found, result);
 }
 
@@ -562,6 +609,9 @@ export async function plan(ctx, change = {}) {
   const live = stackOutputs({ ...ctx, stack: config.stack });
   config.tenant = tenantFromParameters(live.parameters); // the live stack is the truth: an update must never clear the ids it already has
   config.alertParam = live.parameters.AlertEmailParameter || config.alertParam || '';
+  // a name the stack already has never changes (CloudFormation keeps it). A second platform installed before a name existed gets that name's own value
+  // on this update, never the first platform's default (so the dev stack never shares the live stack's Chatwoot connections or saved backend settings)
+  if (config.stack !== DEFAULT_STACK) config.names = Object.fromEntries(Object.entries(stackNames(config.stack)).filter(([k]) => !(k in live.parameters)));
   const quota = readLambdaQuota({ ...ctx, stack: config.stack });
   config.capacity = capacityFor(quota ?? Number(live.parameters.BackendInflightGlobal ?? 3) * CHAIN + 10); // unreadable: keep what the stack has
   if (config.tenant && !config.features.includes('customdomains')) config.features = [...config.features, 'customdomains'].sort();
@@ -644,7 +694,7 @@ export async function removeCustomDomains(ctx) {
 
 // ---------- secrets (AI keys) ----------
 /** Store the AI keys in Secrets Manager (the name the template reads). Values come from a hidden prompt in the teacher's terminal, never from an editor. */
-export function saveAiSecret(ctx, { managementKey, googleKey, name = 'openrouter' }) {
+export function saveAiSecret(ctx, { managementKey, googleKey, name = aiSecretName(ctx) }) {
   const value = JSON.stringify({ ...(managementKey ? { OPENROUTER_MANAGEMENT_KEY: managementKey } : {}), ...(googleKey ? { GOOGLE_API_KEY: googleKey } : {}) });
   let exists = true;
   try { call(ctx, ['secretsmanager', 'describe-secret', '--secret-id', name]); } catch { exists = false; }
@@ -708,6 +758,13 @@ export async function verifyInstall(ctx, { login = null, portal } = {}) {
   const url = portal ?? found.outputs.PortalUrl;
   const features = [...Object.entries(FEATURES).filter(([, p]) => found.parameters[p] === 'true').map(([f]) => f), ...(tenantFromParameters(found.parameters) ? ['customdomains'] : [])];
   const result = await runVerify({ portal: url, login, features, repo: ctx.repo, fetchImpl: ctx.fetch ?? fetch, sleep: ctx.sleep, publish: ctx.publish, cleanup: async (slug) => { adminScript(ctx, ['verify-cleanup', slug]); } });
+  if (found.parameters.ChatwootEnabled === 'true' && found.outputs.ChatwootWebhookUrl) { // the Chatwoot adapter: its tables, and its two public doors from outside
+    const table = found.outputs.ChatwootTableName;
+    result.checks.push({ name: 'Chatwoot: its table exists', ok: Boolean(table) && exists(ctx, ['dynamodb', 'describe-table', '--table-name', table]), detail: 'the Chatwoot table is missing (the stack\'s last apply may have failed)' });
+    result.checks.push(...await chatwootChecks({ webhook: found.outputs.ChatwootWebhookUrl, fetchImpl: ctx.fetch ?? fetch }));
+    const failed = result.checks.filter((c) => !c.ok && !c.warn && !(result.publicOnly && c.name === 'Signed-in checks'));
+    Object.assign(result, { ok: failed.length === 0, failed: failed.length, ...(failed.length ? { message: `${failed.length} check${failed.length === 1 ? '' : 's'} failed: ${failed.map((c) => c.name).join('; ')}` } : {}) });
+  }
   const alertSet = Boolean(found.parameters.AlertEmailParameter);
   let budgetSet = false;
   try { call(ctx, ['budgets', 'describe-budget', '--account-id', call(ctx, ['sts', 'get-caller-identity'], { json: true }).Account, '--budget-name', budgetName(ctx.stack)]); budgetSet = true; } catch { /* none, or not allowed to read it */ }
@@ -745,6 +802,7 @@ export async function destroy(ctx, { everything = false } = {}) {
   let resources = [];
   try { resources = call(ctx, ['cloudformation', 'list-stack-resources', '--stack-name', ctx.stack], { json: true }).StackResourceSummaries ?? []; } catch { /* no stack: only leftovers to clean */ }
   const of = (type) => resources.filter((r) => r.ResourceType === type && r.ResourceStatus !== 'DELETE_COMPLETE').map((r) => r.PhysicalResourceId);
+  const secret = aiSecretName(ctx); // read before the stack goes: only THIS platform's AI secret, never another platform's in the same account
   const buckets = of('AWS::S3::Bucket');
   const tables = of('AWS::DynamoDB::Table');
   const parameters = of('AWS::SSM::Parameter');
@@ -785,10 +843,10 @@ export async function destroy(ctx, { everything = false } = {}) {
   if (everything && exists(ctx, ['ssm', 'get-parameter', '--name', alertParam])) call(ctx, ['ssm', 'delete-parameter', '--name', alertParam]);
   const staging = `${ctx.stack.toLowerCase()}-artifacts-${account}`;
   if (exists(ctx, ['s3api', 'head-bucket', '--bucket', staging])) { emptyBucket(ctx, staging); call(ctx, ['s3api', 'delete-bucket', '--bucket', staging]); }
-  const hasSecret = exists(ctx, ['secretsmanager', 'describe-secret', '--secret-id', 'openrouter']);
-  if (hasSecret && everything) call(ctx, ['secretsmanager', 'delete-secret', '--secret-id', 'openrouter', '--force-delete-without-recovery']);
-  else if (hasSecret) kept.push('secret openrouter (your AI keys)');
-  if (!ctx.dryRun) rmSync(join(stateDir(ctx), 'install.json'), { force: true });
+  const hasSecret = exists(ctx, ['secretsmanager', 'describe-secret', '--secret-id', secret]);
+  if (hasSecret && everything) call(ctx, ['secretsmanager', 'delete-secret', '--secret-id', secret, '--force-delete-without-recovery']);
+  else if (hasSecret) kept.push(`secret ${secret} (your AI keys)`);
+  if (!ctx.dryRun) { rmSync(statePath(ctx), { force: true }); if (legacyStateOf(ctx) && legacyPath(ctx) !== statePath(ctx)) rmSync(legacyPath(ctx), { force: true }); }
   const main = kept.length
     ? `Deleted the platform ${ctx.stack}. Kept on purpose (data you may want): ${kept.join(', ')}. For a completely clean account run destroy again with --everything. DNS records you added are yours to remove.`
     : `Deleted the platform ${ctx.stack} and everything the install created. DNS records you added are yours to remove.`;

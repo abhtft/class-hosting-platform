@@ -8,6 +8,8 @@
 //   3. the tests (npm test)                       a failure is shown but does not stop the deploy yet
 //   4. the deploy (npm run deploy)                only when PORTAL_TOKEN is set; without it (a template, or a copy before the secret was added)
 //                                                 the run ends green with a "Not deployed" notice
+//   5. the visit test (npm run check:visit -- --quick)   after the deploy: the home page in a real browser (speed, accessibility, layout).
+//                                                 It only warns and never changes the result; its summary shows on the run's page
 //
 // It runs on a computer too (npm run ci), the same way, without the GitHub notices.
 import { spawnSync } from 'node:child_process';
@@ -46,11 +48,17 @@ function main() {
   if (existsSync(join(root, 'tools', 'test.mjs')) && !step('Tests (npm test; a failure is shown but does not stop the deploy yet)', node, [join('tools', 'test.mjs')])) {
     notice('warning', 'Tests failed', 'Some tests failed. The site is still deployed for now; fix them soon.');
   }
+  let code = 0;
   if (!process.env.PORTAL_TOKEN) {
     notice('notice', 'Not deployed', 'This repository has no PORTAL_TOKEN secret, so nothing was published. That is right for a template. For a real site: Settings > Secrets and variables > Actions > New repository secret, name PORTAL_TOKEN, then push again.');
-    return 0;
+  } else {
+    code = step('Deploy', node, ['portal-deploy.mjs']) ? 0 : 1;
   }
-  return step('Deploy', node, ['portal-deploy.mjs']) ? 0 : 1;
+  // the deploy already built the app; without a deploy the visit test builds it. Warn-only: it never changes the result.
+  if (code === 0 && existsSync(join(root, 'tools', 'visit.mjs')) && process.env.CLASS_VISIT !== 'off') {
+    step('Visit test (how the home page feels to a visitor; warnings only)', node, [join('tools', 'visit.mjs'), '--quick', ...(process.env.PORTAL_TOKEN ? ['--no-build'] : [])]);
+  }
+  return code;
 }
 
 process.exitCode = main();

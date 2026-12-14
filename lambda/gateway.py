@@ -8,6 +8,8 @@ Checks, in order (each failure is a small JSON error, and only a run that passes
   7 in-flight limiter (protects the rest of the AWS account; waits briefly for a free slot when INFLIGHT_WAIT_MS is set)      8 run allowance (atomic)    9 invoke
 Then the response is validated and shaped. See docs/TECHNICAL_SPECIFICATION.md (the backend gateway).
 The reserved path /_jobs (background jobs, see jobs.py) is answered after check 6 and never reaches the student's function.
+The reserved path /_feedback (the site's Feedback form, see site_feedback.py) is answered right after check 3, so it works on
+sites with no backend and never counts as a backend run.
 """
 import base64
 import hashlib
@@ -23,6 +25,7 @@ from botocore.exceptions import ClientError
 import backends
 import jobs
 import portal
+import site_feedback
 from portal import db
 import platform_settings
 
@@ -60,6 +63,11 @@ def handler(event, context=None, now=None):
     item = load_token(slug, now)
     if item:
         slug = item["slug"]  # a public name (alias.py) reaches the same site: its allowance and counters belong to the real name
+    if item and (rest == "/_feedback" or rest.startswith("/_feedback/")):  # the site's Feedback form (site_feedback.py): needs no backend
+        if portal.status_of(item, now) in ("revoked", "offline", "expired"):
+            return reply(404, error="not_found")
+        ip = headers.get("x-viewer-ip") or (event.get("requestContext", {}).get("http", {}).get("sourceIp")) or "unknown"
+        return site_feedback.handle(item, event, rest, ip, now)
     b = backends.settings(item) if item else {}
     if not item or not b.get("function_name") or b.get("state") != "ready":
         return reply(404, error="no_backend", message="This site has no backend.")

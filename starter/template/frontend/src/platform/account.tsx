@@ -7,7 +7,8 @@ import type { Route } from './router'
 import type { SiteConfig } from './types'
 
 /**
- * The account pages every app with sign-in gets: Profile, Settings and My data (download it, delete the account, sign out everywhere).
+ * The account pages every app with sign-in gets: Profile, Settings and My data (download it, delete the account, sign out everywhere), plus a
+ * public page, /account/delete-info, that tells anyone (signed in or not) how to have their data deleted. App stores ask for that page.
  * They talk to the backend's class_account helper (/account/...), which only ever works with the signed-in visitor.
  *
  *   ...accountRoutes(site)   // in the routes of App.tsx
@@ -283,16 +284,61 @@ function DataPanel() {
       <p className="muted">A file with your profile, your settings and what you saved in this app.</p>
       <button type="button" onClick={() => void download()} disabled={busy}>{busy ? 'Preparing…' : 'Download my data'}</button>
       <h2>Delete</h2>
-      <p className="muted">Removes your account and what the app kept about you.</p>
+      <p className="muted">
+        Removes your account and what the app kept about you, including feedback and messages you sent while signed in.{' '}
+        <Link to="/account/delete-info">What is deleted</Link>
+      </p>
       <button type="button" className="shell-danger" onClick={() => void remove()}>Delete my account</button>
     </div>
   )
 }
 
-/** The three account pages. They are private: search engines skip them, and they are not in the sitemap. */
+/** How to have your data deleted: public, works signed out, and its address can be given to an app store. Words come from site.json. */
+export function DeleteInfoPage({ site }: { site: SiteConfig }) {
+  const owner = site.owner?.trim() || 'the people who made this app'
+  const write = site.contactEmail ? (
+    <a href={`mailto:${site.contactEmail}?subject=${encodeURIComponent(`Delete my data from ${site.name}`)}`}>{site.contactEmail}</a>
+  ) : (
+    <>the person who gave you this link</>
+  )
+  return (
+    <section aria-labelledby="delete-info-title">
+      <h1 id="delete-info-title">Delete your data from {site.name}</h1>
+      <p>{site.name} is made by {owner}. You can have what it keeps about you deleted at any time.</p>
+      <h2>If you have an account</h2>
+      <ol>
+        <li>
+          Open <Link to="/account/data">My data</Link> and sign in with the same Google account you used here.
+        </li>
+        <li>
+          Press <strong>Delete my account</strong> and confirm.
+        </li>
+      </ol>
+      <p>This removes at once, for good:</p>
+      <ul>
+        <li>your profile, your settings and your notices;</li>
+        <li>everything you saved in the app;</li>
+        <li>feedback and form messages you sent while signed in;</li>
+        <li>if this site shows a get-in-touch card, any request you left there with the same e-mail address.</li>
+      </ul>
+      <p className="muted">You can download a copy of your data first, on the same page.</p>
+      <h2>If you cannot sign in, or never made an account</h2>
+      <p>
+        Write to {write}. Say which app it is and what you want removed. The owner removes it and tells you when it is done. Messages you sent
+        without signing in carry no name, so describe them (roughly when, and what they said).
+      </p>
+      {site.audience?.under18 && (
+        <p>If you are under 18, a parent or guardian can ask for this for you, in the same way.</p>
+      )}
+    </section>
+  )
+}
+
+/** The account pages. The first four are private: search engines skip them, and they are not in the sitemap. */
 export function accountRoutes(site: SiteConfig): Route[] {
   const under18 = Boolean(site.audience?.under18)
   return [
+    { path: '/account/delete-info', title: 'Delete your data', element: <DeleteInfoPage site={site} /> },
     { path: '/account', title: 'Your profile', private: true, element: <ProfilePage under18={under18} /> },
     { path: '/account/notices', title: 'Notices', private: true, element: <NoticesPage /> },
     { path: '/account/settings', title: 'Settings', private: true, element: <SettingsPage /> },

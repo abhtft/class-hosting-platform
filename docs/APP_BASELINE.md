@@ -38,6 +38,7 @@ These happen at publish and in the CloudFront headers, with nothing for the stud
 | `sitemap.xml` | written from the build's `_routes.json` (the header and footer links, the standard pages and the optional `"routes"` list in `site.json`); list every other public page in `"routes"` |
 | Report this site | the footer links to the portal's public `report.html?site=<host>`; a report is saved for the teacher's Feedback tab (and e-mailed if an alert address is set). Not shown on localhost or when the portal address is not set |
 | Headers on student sites | `Permissions-Policy` (payment, USB, serial, Bluetooth off), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and a **report-only** `Content-Security-Policy` (the browser console lists what it would block; nothing is blocked). A student's own header still wins |
+| Enforced security policy (kit 2.21.0, EU16) | `npm run deploy` (`student/portal-deploy.mjs`) adds `<meta http-equiv="Content-Security-Policy">` right after the charset line of every built page of an app with `site.json`: the report-only text above plus `https://fonts.googleapis.com` styles, `blob:` pictures and `media-src` for stored audio and video. Only the app's own scripts run. A page it would break (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link) is published **without** it, with a warning; a page with its own policy keeps it; `"strictSecurity": false` in `site.json` turns it off. When the teacher switches the lead card on, the publish step (`lambda/leads.py` `inject`) adds the card's address to `script-src`, and takes it out when the card goes off. The CloudFront header stays report-only, so hand-made sites and older apps are not affected |
 
 **Not built yet: a real 404 status.** An unknown address still answers 200 with the "page not found" page (marked `noindex`). See DECISIONS.md.
 
@@ -50,10 +51,13 @@ For an app whose visitors sign in (`npm run signin -- on`), the starter has a sm
 | `/account` Profile | name shown in the app, optional short "about you", and a switch for letting others see them (never offered when `audience.under18` is true) |
 | `/account/settings` Settings | colour theme (kept on the server and applied on the next device), and **Sign out everywhere** (ends every older session of this visitor) |
 | `/account/data` My data | **Download my data** (one JSON file: profile, settings, and every record saved with `save_for`) and **Delete my account** (confirmation, then removes it all and signs out) |
+| `/account/delete-info` Delete your data | **Public** (works signed out, can be given to an app store): how to delete your account, what goes, and who to write to when you cannot sign in. Words come from `site.json` (`owner`, `contactEmail`, `audience.under18`). Linked from My data and the Privacy page. |
 
 How it works: `backend/class_account.py` (Node: `class_account.mjs`) is a platform file served from `class_account.handle(event)` (the starter calls it right after `class_auth.handle`). It keeps four class-storage collections, **`account-profile`, `account-settings`, `account-owned`, `account-notices`** (hyphens: class storage does not allow a leading underscore). The visitor always comes from the signed-in session, never from the page. The pages are `src/platform/account.tsx`; they are private (`noindex`, not in the sitemap).
 
 **Save a visitor's own records with `class_account.save_for(user, collection, id, value)`** (Node `saveFor`) instead of `storage.put`. It also remembers that the record belongs to the visitor, which is how download and delete find it. `forget_for` removes one. `npm run check` warns when a line names the user next to `storage.put` and nothing uses `save_for`.
+
+**What "Delete my account" removes (kit 2.21.0, EU3).** In this order: every record on the visitor's list (`save_for` and `register`); then, in the `scan_collections` (default `feedback` and `forms-contact`), every older record whose `visitor` is this visitor's id (at most 1000 records read per collection); then this site's lead-card entries with the visitor's e-mail, through the platform (`class_storage.forget_visitor_leads`, `POST /v1/visitor/forget-leads`, this site only, 20 a day; a soft step: if the platform cannot do it the account is still deleted and the answer says `leads: null`); last the four `account-*` records. The answer is `{ok, removed, leads}`. Signed-in feedback (`backend/feedback.py`) and `class_forms` entries are now registered with `class_account.register(user, collection, id)` when they are saved. Anonymous feedback carries no visitor id, so it cannot be matched: the page tells such visitors to write to the owner.
 
 Under 18: call `class_account.configure(under_18=True)` in the backend **and** set `audience.under18` in `site.json` (the check warns when they differ). The account then keeps no bio and no public profile.
 
@@ -66,6 +70,20 @@ Under 18: call `class_account.configure(under_18=True)` in the backend **and** s
 - **The Contact page form.** Set `"contactForm": true` in `site.json`: the Contact page shows a message form (`<ContactForm />` from `./platform`) and the Privacy page says the messages are kept. The form needs the backend's `class_forms` (the starter has it; an older app adds the same few lines as in phase D's step 4).
 - **Owner view.** `class_forms.configure(owner_emails=["..."])` (Node `ownerEmails`) in the backend names who may read the entries; they sign in with that Google address and open **`/owner`** (private, `noindex`; link to it yourself). Nobody else, and nobody when the list is empty, can read them.
 - Not built: forwarding form messages to the teacher's Leads tab (the lead card has its own consent wording; keep the two apart), an admin view of other visitors' accounts.
+
+## Keeping posts kind (moderation, end user plan EU4)
+
+For apps where visitors post (a guestbook, comments, shared notes). Kit file `backend/class_moderation.py` (Node `class_moderation.mjs`), a platform file.
+
+- **Set up once.** `class_moderation.configure(owner_emails=["..."], post_collections=["comments"], under_18=False)` (Node `ownerEmails`, `postCollections`, `under18`). The starter calls it with empty lists, so nothing changes until the student names the collections.
+- **Check on save.** `status = class_moderation.check(user, text)` before saving a post. A post with rude words (a short English, Hindi and Hinglish list plus the owner's own words, with look-alike letters such as `0` for `o` caught) is refused with `400 rude_words` "Please write this again without rude words." and is not saved. A blocked visitor gets `403 blocked`. Otherwise `check` answers `visible`, or `pending` on an under-18 app for a visitor the owner has not approved yet (and for a post with nobody signed in). Save the post with `"visitor"` and `"moderation": status` through `class_account.save_for`.
+- **Filter on read.** `class_moderation.visible(rows, viewer)` drops hidden posts and posts by blocked visitors; a pending post shows only to its author. The owner sees everything.
+- **Under-18 apps.** A new visitor's first post waits for the owner. One approval marks that visitor trusted (`moderation-trusted/<visitor>`), and their later posts show at once.
+- **Owner page.** `/owner/moderation` (private, `noindex`, linked from `/owner`), with the same Google sign-in as the form entries: posts waiting, recent posts, Hide and Show, Block and Unblock visitor (with a confirm), and the owner's own word list. Backend `GET /moderation` and `POST /moderation/<action>` answer the owner only (401 signed out, 403 anyone else).
+- **What it keeps.** One record `moderation/settings` (the owner's words and the blocked visitor ids, read once and cached 30 seconds) and one small record per approved visitor. No e-mail address and no text of a refused post is stored.
+- **Not built:** automatic AI moderation, reports from visitors inside the app (the platform's Report link covers that), muting for a time.
+
+**Reports about a site (teacher side).** A report sent from a site's "Report this site" link now keeps the site and the reason and starts as **open**. In the teacher portal's Feedback tab each report shows which project serves that address (by its own address, its public name or its custom domain) with **Take site offline…** (the existing offline action, after a confirm, restorable), **Acted on** and **Dismiss**; a closed report can be opened again. Route `POST /api/admin/feedback/{id}/status` with `{status: "open" | "acted" | "dismissed"}`.
 
 ## Where things live
 
@@ -101,6 +119,9 @@ For an app with `"appBaseline": true` in `platform.json` (new apps have it; the 
 | `baseline-save-for` | warning | a line names the user next to `storage.put` and nothing uses `save_for` |
 | `baseline-big-image` | warning | a picture in `frontend/` over 500 KB (the share and icon pictures are not counted) |
 | `baseline-big-bundle` | warning | after a build, the JavaScript in `frontend/dist/assets` is over 800 KB |
+| `security-blocked` | warning | something the enforced security policy would block: in `index.html` or `public/*.html` (an inline script, a script, stylesheet or frame from another site, `onclick="..."`, a `javascript:` link), or in `src/` (`eval`/`new Function`, a script loaded from another site, an `<iframe>` from another site). Checked whenever `site.json` exists |
+| `security-off` | warning | `"strictSecurity": false` in `site.json`: the policy is not added |
+| `security-ok` | ok | the policy will be added on the next deploy |
 | `baseline-score` | info | "App baseline score: N of 9": the core five, the app name, the share picture, alt text and keyboard-friendly buttons, and speed, each counted once |
 
 The owner chose "block a short core list, warn for the rest" (D1): the shell, the not-found page, the title and description, the language and the privacy page are the core five.

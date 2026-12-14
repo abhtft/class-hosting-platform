@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { attention } from './attention'
 
 /**
  * Small messages and confirmations, the same everywhere in the app.
@@ -53,6 +54,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
     },
     [asking],
   )
+
+  // Messages are the most important floating thing: while one shows, the install offer, the lead card pill and the update bar wait (attention.ts).
+  const showing = toasts.length > 0
+  useEffect(() => {
+    const manager = attention()
+    if (!manager) return
+    if (showing) manager.request('toast', { show: () => {}, hide: () => {} })
+    else manager.release('toast')
+  }, [showing])
 
   const value = useMemo(() => ({ toast, confirm }), [toast, confirm])
   return (

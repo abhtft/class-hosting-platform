@@ -10,6 +10,7 @@
     storage.files.put("photo.png", image_bytes, "image/png")  # save a file (up to 5 MB) from your function
     storage.files.upload_url("photo.png", 20000, "image/png") # or let the BROWSER send it: returns {"url", "fields"} for a form POST
     storage.files.list(); storage.files.url("photo.png"); storage.files.delete("photo.png")
+    storage.forget_visitor_leads(email)                       # used by class_account's "delete my account": this site's lead-card entries
 
 On the platform it talks to the class storage with the key the platform gives your function (CLASS_STORAGE_URL, CLASS_STORAGE_KEY): your
 teacher switches it on and sets the size limits. On your computer (npm run dev) it keeps everything in the folder .class-storage/ (git-ignored),
@@ -159,6 +160,17 @@ def delete(collection, key):
 
 
 # ---------- files ----------
+def forget_visitor_leads(email):
+    """A visitor deleted their account: ask the platform to remove this site's lead-card entries with their e-mail (class_account calls it).
+
+    Only this site's leads, never another's. On your computer there is no lead card, so nothing is removed. Returns {"deleted": n}."""
+    if not isinstance(email, str) or "@" not in email:
+        raise StorageError("bad_request", "Invalid e-mail.")
+    if _remote():
+        return _request("POST", "/v1/visitor/forget-leads", {"email": email})
+    return {"deleted": 0, "local": True}
+
+
 class _Files:
     def upload_url(self, name, size, content_type="application/octet-stream"):
         """A one-time upload form target. The browser (or your function) POSTs a multipart form to url with every field in `fields`, file last."""

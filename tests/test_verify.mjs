@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { localSigner } from '../starter/publish-files.mjs';
-import { checkTeacherLogin, runVerify, SAMPLE_MARKER, sampleHtml, unknownSite } from '../installer/verify.mjs';
+import { chatwootChecks, checkTeacherLogin, runVerify, SAMPLE_MARKER, sampleHtml, unknownSite } from '../installer/verify.mjs';
 
 const PORTAL = 'https://deploy.example.test';
 
@@ -182,4 +182,20 @@ assert.ok(sampleHtml().includes(SAMPLE_MARKER));
   assert.equal(await checkTeacherLogin(PORTAL, 'teacher', 'x', { fetchImpl: async () => ({ status: 503 }) }), 'unreachable');
 }
 console.log('  ok  unknown-site address, sample page, and the teacher-login check (ok / denied / unreachable)');
+// ---------- the Chatwoot adapter from outside ----------
+{
+  const HOOK = 'https://cw.example.test/hooks/chatwoot';
+  const seen = [];
+  const answers = (bot, admin) => async (url, init) => { seen.push([init?.method, url]); return { status: url.endsWith('/admin/agents') ? admin : bot }; };
+  let checks = await chatwootChecks({ webhook: HOOK, fetchImpl: answers(401, 401) });
+  assert.ok(checks.length === 2 && checks.every((c) => c.ok), JSON.stringify(checks));
+  assert.deepEqual(seen, [['POST', `${HOOK}/zz-verify-no-such-agent`], ['GET', 'https://cw.example.test/admin/agents']], 'one made-up agent and the admin list, nothing else');
+  checks = await chatwootChecks({ webhook: `${HOOK}/`, fetchImpl: answers(500, 200) });
+  assert.ok(checks.every((c) => !c.ok));
+  assert.match(checks[0].detail, /secret prefix/, 'a 500 points at the secrets');
+  assert.match(checks[1].detail, /without a key/);
+  checks = await chatwootChecks({ webhook: HOOK, fetchImpl: async () => { throw new Error('down'); } });
+  assert.ok(checks.every((c) => !c.ok && c.detail.includes('HTTP 0')));
+  console.log('  ok  Chatwoot: the bot receiver refuses an unknown agent, the admin API refuses no key, a 500 points at the secrets');
+}
 console.log('test_verify.mjs: all passed');

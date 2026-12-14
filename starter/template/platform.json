@@ -1,6 +1,6 @@
 {
   "kit": "class-platform-starter",
-  "kitVersion": "2.21.0-dev",
+  "kitVersion": "2.21.0",
   "minKit": "1.0.0",
   "helpAndFeedback": true,
   "appBaseline": true,
@@ -10,6 +10,7 @@
   "backend": "backend",
   "backendRuntime": "python",
   "managedScripts": [
+    "predev",
     "dev",
     "check",
     "doctor",
@@ -18,6 +19,7 @@
     "trust",
     "login",
     "mcp-config",
+    "prebuild",
     "logs",
     "knowledge",
     "pull",
@@ -29,6 +31,7 @@
     "traces",
     "eval",
     "icons",
+    "media",
     "deploy",
     "ci",
     "types",
@@ -74,6 +77,9 @@
     "backend/class_forms.py",
     "variants/node-backend/class_forms.mjs",
     "backend/class_forms.mjs",
+    "backend/class_moderation.py",
+    "variants/node-backend/class_moderation.mjs",
+    "backend/class_moderation.mjs",
     "backend/class_schema.py",
     "variants/node-backend/class_schema.mjs",
     "backend/class_schema.mjs",
@@ -87,6 +93,7 @@
     "INTERVIEW.md",
     "PATTERNS.md",
     "LOGO.md",
+    "MEDIA.md",
     "LEVELS.md"
   ]
 }

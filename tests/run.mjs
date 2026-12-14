@@ -12,6 +12,11 @@ const root = join(here, '..');
 const python = spawnSync('python', ['--version']).status === 0 ? 'python' : 'python3';
 // boto3 clients are created when the Lambda modules are imported; the tests never call AWS, but a region must be set (CI has none)
 process.env.AWS_DEFAULT_REGION ??= 'us-east-1';
+// Local HTTP test servers bind to 127.0.0.1; ensure an outer HTTP_PROXY does not intercept loopback calls.
+for (const k of ['NO_PROXY', 'no_proxy']) {
+  const cur = process.env[k] || '';
+  if (!cur.includes('127.0.0.1')) process.env[k] = cur ? `${cur},127.0.0.1,localhost` : '127.0.0.1,localhost';
+}
 const PORT = 8765;
 let failures = 0;
 
@@ -34,6 +39,17 @@ await step('lambda: zip validation, content types, warnings', () => {
 await step('leads: lead analytics switch, notice, form checks, rate limits, teacher tab, student view, publish hook', () => {
   const r = spawnSync(python, [join(here, 'test_leads.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_chat_widget.mjs', 'test_site_chat_page.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
 });
 
 await step('exports: sites status (working or not and why), short leads, leads per site, paging, privacy, audit, rate limit', () => {
@@ -272,6 +288,11 @@ await step('student kit: contents, IDE rule copies, checker rules, local dev ser
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('media resource folder (M1): scan, merge, rename by hash, EXIF strip, SVG safety, Media component, check rules, git/sync exclusions', () => {
+  const r = spawnSync('node', [join(here, 'test_media.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('student kit update: platform status and update, managed files only, hash and path checks', () => {
   const r = spawnSync('node', [join(here, 'test_kit_update.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -370,6 +391,11 @@ await step('installable starter: the manifest, three real PNG icons of the sizes
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('attention manager (creative freedom item 1): one floating thing at a time (messages, update bar, lead card, install offer), no install offer on a first visit, "Not now" kept 30 days, the app\'s own buttons keep floating ones away, older bars wait their turn, and install.js and app-update.js work with and without it', () => {
+  const r = spawnSync('node', [join(here, 'test_attention.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('update bar (update plan U1 and U2): the script shows a refresh bar for a new version and a blocking screen under minVersion, stores nothing; the kit build stamps the page and writes version.json; the portal publish writes and signs it; publish serves it no-store; the API rule is written down', () => {
   const r = spawnSync('node', [join(here, 'test_app_update.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -425,6 +451,11 @@ await step('Student view: the teacher opens a project’s student page in a new 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('Inbox: one list of what waits on the teacher (oldest first, answered items out), kind chips, request badge and feedback number, first tab, reply to student feedback', () => {
+  const r = spawnSync('node', [join(here, 'test_inbox_pages.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal help and feedback UI: Help page, Feedback button on all portal pages, and Teacher Feedback tab (no innerHTML, responsive)', () => {
   const r = spawnSync('node', [join(here, 'test_portal_help.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -447,6 +478,16 @@ await step('feedback form backend: type, area, summary, details, screen details,
 
 await step('feedback form page: current screen, screen details, image checks, request body', () => {
   const r = spawnSync('node', [join(here, 'test_feedback_form.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback: the Feedback form on every student site (/_feedback answered by the platform, no backend needed), honeypot, rate limits, the teacher switch (on by default), teacher inbox, student list', () => {
+  const r = spawnSync(python, [join(here, 'test_site_feedback.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('site feedback page: CSV download (formula-safe, Hindi kept), inbox filters (open, type, site, words)', () => {
+  const r = spawnSync('node', [join(here, 'test_site_feedback_page.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -473,6 +514,13 @@ await step('public form helper for the app (Python and Node): a good entry is sa
   let r = spawnSync(python, [join(here, 'test_class_forms.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   r = spawnSync('node', [join(here, 'test_class_forms.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('moderation helper for the app (Python and Node): the word filter (English, Hindi, Hinglish, look-alike signs, the owner\u2019s words) with the same answers in both languages, rude posts refused, blocked visitors refused and hidden, under-18 first posts waiting until approved, hide and show, owner-only routes on the listed collections only, only ids and times kept, storage off says so plainly', () => {
+  let r = spawnSync(python, [join(here, 'test_class_moderation.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_class_moderation.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -548,6 +596,11 @@ await step('diagrams: every Mermaid diagram in the docs has a current static PNG
 
 await step('student downloads: published files, the card and both workflows agree', () => {
   const r = spawnSync('node', [join(here, 'test_downloads.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('security policy: the deploy adds it to built pages, skips a page it would break, honours the opt-out', () => {
+  const r = spawnSync('node', [join(here, 'test_security_policy.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

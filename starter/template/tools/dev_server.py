@@ -96,6 +96,38 @@ def public_job(job, with_result=True):
     return out
 
 
+FEEDBACK_TYPES = ("bug", "idea", "ux", "other")
+
+
+def save_feedback(raw):
+    """The reserved /api/_feedback route, the way the platform answers it: the site's Feedback form. Locally the messages go to
+    .class-storage/site-feedback.jsonl (on the platform the teacher and the student read them in the portal). Returns (status, body)."""
+    try:
+        body = json.loads(raw or "{}")
+    except ValueError:
+        return 400, {"error": "bad_request", "message": "Send the feedback as JSON."}
+    if not isinstance(body, dict):
+        return 400, {"error": "bad_request", "message": "Send the feedback as JSON."}
+    if str(body.get("website") or "").strip():
+        return 200, {"ok": True}  # the honeypot: a bot filled the hidden field
+    summary = " ".join(str(body.get("summary") or body.get("message") or "").split())
+    if not summary:
+        return 400, {"error": "bad_request", "message": "Write a short summary first."}
+    if len(summary) > 140:
+        return 400, {"error": "bad_request", "message": "Keep the summary to 140 characters; put the rest in the details."}
+    details = str(body.get("details") or "").strip()
+    if len(details) > 2000:
+        return 400, {"error": "bad_request", "message": "Keep the details to 2000 characters."}
+    kind = body.get("type") if body.get("type") in FEEDBACK_TYPES else "other"
+    entry = {"type": kind, "area": str(body.get("area") or "")[:40], "summary": summary, "details": details,
+             "context": body.get("context") if isinstance(body.get("context"), dict) else None, "created_at": int(time.time())}
+    os.makedirs(os.path.join(ROOT, ".class-storage"), exist_ok=True)
+    with open(os.path.join(ROOT, ".class-storage", "site-feedback.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    print(f"  feedback [{kind}] {summary}  (saved in .class-storage/site-feedback.jsonl)", flush=True)
+    return 201, {"ok": True}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -138,6 +170,9 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode("utf-8", "replace") if length else None
         if parts.path == "/api/_jobs" or parts.path.startswith("/api/_jobs/"):
             return self.jobs(parts.path, body)
+        if parts.path in ("/api/_feedback", "/api/_feedback/"):  # the site's Feedback form: answered by the platform, never by your backend
+            code, answer = (200, {"enabled": True}) if self.command == "GET" else save_feedback(body) if self.command == "POST" else (405, {"error": "method_not_allowed"})
+            return self.reply(code, {"content-type": "application/json"}, json.dumps(answer))
         event = {
             "rawPath": parts.path[len("/api"):] or "/", "rawQueryString": parts.query,
             "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body, "isBase64Encoded": False,

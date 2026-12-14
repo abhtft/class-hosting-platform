@@ -29,8 +29,12 @@ __pycache__/
 .kit-backup/
 .build-limits.json
 
-# the logo tool's renderer and contact sheet (npm run icons, LOGO.md): made again when needed
+# the logo tool's renderer and contact sheet (npm run icons, LOGO.md) and the visit test's browser tools and last report (npm run check:visit): made again when needed
 .cache/
+
+# generated media copies (made by predev/prebuild from resources/) and private reference-only media
+frontend/public/media/
+resources/private/
 
 # editor and OS files
 .DS_Store

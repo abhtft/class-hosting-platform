@@ -6,6 +6,11 @@
 //   const user = await classAccount.currentUser(event);     // like classAuth.currentUser, but a session ended by "sign out everywhere" is refused
 //   await classAccount.saveFor(user, 'notes', 'n1', { text: 'hi' }); // saves under YOUR collection AND remembers it belongs to this visitor
 //   await classAccount.notify(user.id, 'Your answer was marked.');     // a short in-app notice the visitor sees in the app's Notices page
+//   await classAccount.register(user, 'feedback', recordId);          // a record saved another way (feedback, a form entry) that is still theirs
+//
+// "Delete my account" removes the visitor's records, their profile, settings and notices, the feedback and form entries they sent while signed in
+// (the ones registered, plus a scan of scanCollections for older ones), and this site's lead-card entries with their e-mail. Everyone, signed in or
+// not, can read how at /account/delete-info (the page app stores link to).
 //
 // Rules (AGENTS.md, "The app baseline"): save a visitor's own records with saveFor() so "download my data" and "delete my account" find them; the visitor
 // always comes from the signed-in session, never from the page; class storage must be switched on to keep anything on the server (else the routes answer
@@ -23,12 +28,19 @@ const MAX_OWNED = 500;
 const MAX_NOTICES = 50;
 const THEMES = ['system', 'light', 'dark'];
 const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
-const config = { under18: false };
+const SCAN_DEFAULT = ['feedback', 'forms-contact']; // where the starter keeps feedback and contact-form entries
+const SCAN_MAX_PER_COLLECTION = 1000;
+const config = { under18: false, scan: SCAN_DEFAULT };
 const floors = new Map(); // user id -> { at, value }: "sign out everywhere" is read at most every 30 seconds per visitor
 
-/** Call once at the top of your backend. under18: true when people under 18 may use the app (it then keeps the least). */
-export function configure({ under18 = false } = {}) {
+/**
+ * Call once at the top of your backend. under18: true when people under 18 may use the app (it then keeps the least).
+ * scanCollections: collections where records carry { visitor: <id> } (feedback, form entries). "Delete my account" also removes this visitor's
+ * records there, up to 1000 records read per collection. Records saved with saveFor() or register() are always found.
+ */
+export function configure({ under18 = false, scanCollections = SCAN_DEFAULT } = {}) {
   config.under18 = Boolean(under18);
+  config.scan = (Array.isArray(scanCollections) ? scanCollections : []).filter((c) => typeof c === 'string' && !OWN_COLLECTIONS.includes(c));
 }
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -73,14 +85,19 @@ async function owned(userId) {
   return (record.items || []).filter((pair) => Array.isArray(pair) && pair.length === 2);
 }
 
-/** Save a record that belongs to this visitor and remember it, so their data can be downloaded and deleted. */
-export async function saveFor(user, collection, id, value) {
+/** Remember that a record saved another way (feedback, a form entry) belongs to this visitor, so "download my data" and "delete my account" find it. */
+export async function register(user, collection, id) {
   if (OWN_COLLECTIONS.includes(collection)) throw new storage.StorageError('bad_request', 'That collection belongs to the account helper.');
   const pairs = await owned(user.id);
   if (!pairs.some(([c, i]) => c === collection && i === id)) {
     if (pairs.length >= MAX_OWNED) throw new storage.StorageError('quota_exceeded', 'This account has too many saved records.');
     await storage.put(OWNED, user.id, { items: [...pairs, [collection, id]] });
   }
+}
+
+/** Save a record that belongs to this visitor and remember it, so their data can be downloaded and deleted. */
+export async function saveFor(user, collection, id, value) {
+  await register(user, collection, id);
   return storage.put(collection, id, value);
 }
 
@@ -127,12 +144,55 @@ async function exportData(user) {
   };
 }
 
+// Older feedback and form entries carry { visitor: <id> } but were never registered: find them, at most 1000 records read per collection.
+async function scan(user, skip) {
+  let removed = 0;
+  for (const collection of config.scan) {
+    let after;
+    let seen = 0;
+    while (seen < SCAN_MAX_PER_COLLECTION) {
+      let page;
+      try {
+        page = await storage.items(collection, { limit: 100, after });
+      } catch (error) {
+        if (error && error.kind === 'not_found') break;
+        throw error;
+      }
+      for (const row of page) {
+        const value = row.value;
+        if (value && typeof value === 'object' && value.visitor === user.id && !skip.has(`${collection}\n${row.id}`)) {
+          if (await storage.del(collection, row.id)) removed++;
+        }
+      }
+      seen += page.length;
+      if (page.length < 100) break;
+      after = page[page.length - 1].id;
+    }
+  }
+  return removed;
+}
+
+// This site's lead-card entries with the visitor's e-mail. null when the platform could not do it (an older platform, storage off).
+async function forgetLeads(user) {
+  if (!user.email) return 0;
+  try {
+    return Number(((await storage.forgetVisitorLeads(user.email)) || {}).deleted) || 0;
+  } catch (error) {
+    if (error instanceof storage.StorageError) return null;
+    throw error;
+  }
+}
+
+// Everything the app keeps about this visitor. The account's own records go last, so a retry after a storage problem still finds the list.
 async function deleteAll(user) {
   let removed = 0;
-  for (const [collection, id] of await owned(user.id)) if (await storage.del(collection, id)) removed++;
+  const pairs = await owned(user.id);
+  for (const [collection, id] of pairs) if (await storage.del(collection, id)) removed++;
+  removed += await scan(user, new Set(pairs.map(([c, i]) => `${c}\n${i}`)));
+  const leads = await forgetLeads(user);
   for (const collection of OWN_COLLECTIONS) await storage.del(collection, user.id);
   floors.delete(user.id);
-  return removed;
+  return { removed, leads };
 }
 
 /** Serve the account routes. Resolves to an answer for /account/..., or null for every other path. */
@@ -176,7 +236,7 @@ export async function handle(event) {
     if (path === '/account/export' && method === 'GET') return answer(200, await exportData(user));
     if (path === '/account/delete' && method === 'POST') {
       if (readBody(event).confirm !== true) return answer(400, { error: 'bad_request', message: 'Send confirm: true to delete the account.' });
-      return answer(200, { ok: true, removed: await deleteAll(user) }, [classAuth.logoutCookie()]);
+      return answer(200, { ok: true, ...(await deleteAll(user)) }, [classAuth.logoutCookie()]);
     }
     if (path === '/account/signout-all' && method === 'POST') {
       const saved = (await storage.get(SETTINGS, user.id, {})) || {};

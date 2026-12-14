@@ -11,7 +11,7 @@ import { builtinModules } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
@@ -25,6 +25,8 @@ const config = (() => {
 const FRONTEND = config.frontend || 'frontend';
 const BACKEND = config.backend || 'backend';
 const LIMITS = { files: 500, unzippedBytes: 250 * 1024 * 1024, zippedBytes: 50 * 1024 * 1024 }; // the platform's backend limits
+/** The kinds of app site.json may name (INTERVIEW.md). */
+const APP_KINDS = ['coaching', 'portfolio', 'shop', 'community', 'tool', 'event', 'other'];
 const SKIP = new Set(['node_modules', '.git', '.kit-backup', 'dist', 'build', 'out', '__pycache__', '.venv', '.idea', '.vscode']);
 const ENTRIES = { 'index.mjs': 'node', 'index.js': 'node', 'app.py': 'python' };
 
@@ -249,6 +251,13 @@ if (config.helpAndFeedback === true) {
       hfMissing = true;
       add('error', 'feedback-button-missing', `${FRONTEND}/src/ is missing the required FeedbackButton component (or it is not used).`, 'Keep frontend/src/FeedbackButton.tsx and render <FeedbackButton /> from App.tsx (run  npm run addons -- add docs-and-feedback  to restore it).');
     }
+    // kit 2.21: the Feedback form is a platform part (src/platform/SiteFeedback.tsx). The old bare one-box form still works but looks broken
+    // on many sites (its styles lived in styles.css), so say how to switch. An app with its own designed feedback form is left alone.
+    const button = srcFiles.find((f) => /(^|\/)FeedbackButton\.(tsx?|jsx?)$/.test(f.rel) && !f.rel.includes('platform/'));
+    const buttonText = button ? readText(button) ?? '' : '';
+    if (existsSync(join(srcDir, 'platform', 'SiteFeedback.tsx')) && buttonText.includes('Share a suggestion or report a problem') && buttonText.includes("'/app-feedback'") && !/from\s+['"]\.\/platform['"]/.test(buttonText)) {
+      add('warn', 'feedback-old-form', `${FRONTEND}/src/FeedbackButton.tsx is the old one-box feedback form.`, "Replace the file with the kit's three-line version that uses the platform's Feedback form:  import { FeedbackButton } from './platform'  (see AGENTS.md, \"Help and feedback\"; npm run deploy does it by itself when the file is unchanged).");
+    }
   }
   if (hasBackend) {
     const serverFiles = walk(backendDir, new Set(['__pycache__', '.git', 'node_modules'])).filter((f) => /\.(py|mjs|js)$/.test(f.rel));
@@ -285,6 +294,11 @@ if (config.appBaseline === true && hasFrontend) {
   } else if (!site.name || site.name === 'My class project') {
     baselineOk = false;
     add('warn', 'baseline-site-name', `${FRONTEND}/src/site.json still has the starter's app name.`, 'Set "name" (and "description") to your app\'s own words.');
+  }
+  // the kind of app (kit 2.22): optional, one of seven words; it picks the interview questions now and the recipe and checks later
+  if (site && typeof site === 'object' && site.kind !== undefined) {
+    if (!APP_KINDS.includes(site.kind)) add('warn', 'site-kind-unknown', `"kind" in ${FRONTEND}/src/site.json is ${JSON.stringify(site.kind)}, which the kit does not know, so it is treated as "other".`, `Use one of: ${APP_KINDS.join(', ')} (INTERVIEW.md, "Extra questions by kind of app").`);
+    else add('ok', 'site-kind', `Kind of app: ${site.kind}.`);
   }
   // the other core items: a description and title, the page language, a privacy page
   const indexHtml = (() => { try { return readFileSync(join(frontendDir, 'index.html'), 'utf8'); } catch { return ''; } })();
@@ -326,7 +340,7 @@ if (config.appBaseline === true && hasFrontend) {
   {
     const BIG_IMAGE = 500 * 1024;
     const bigImages = walk(frontendDir, new Set(['node_modules', 'dist', '.git']))
-      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel))
+      .filter((f) => /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.rel) && !/(^|\/)(og-image|icon-[\w-]+|apple-touch-icon)\.png$/i.test(f.rel) && !f.rel.startsWith(`${FRONTEND}/public/media/`))
       .filter((f) => f.size > BIG_IMAGE);
     if (bigImages.length) add('warn', 'baseline-big-image', `${bigImages.map((f) => f.rel).slice(0, 3).join(', ')} ${bigImages.length > 1 ? 'are' : 'is'} over 500 KB: pages with big pictures load slowly on a phone.`, 'Make the picture smaller (about 1600 pixels wide is plenty) or save it as .webp or .jpg, then run npm run check again.');
     const assets = join(frontendDir, 'dist', 'assets');
@@ -336,6 +350,36 @@ if (config.appBaseline === true && hasFrontend) {
     }
   }
   if (baselineOk) add('ok', 'baseline-ok', 'The app shell, the not-found page, the privacy page, the page title, description and language are in place.');
+}
+
+// ---------- the security policy (end user plan EU16): a deploy adds it to every page unless site.json says "strictSecurity": false ----------
+// The rules live in portal-deploy.mjs (one source for the deploy and this check). A page it would break is published without it, so these
+// are warnings: they say what to move into the app so the policy can protect it.
+if (hasFrontend && existsSync(join(frontendDir, 'src', 'site.json'))) {
+  let site = {};
+  try { site = JSON.parse(readFileSync(join(frontendDir, 'src', 'site.json'), 'utf8')); } catch { /* reported by the baseline check */ }
+  let deploy = null;
+  try {
+    process.env.PORTAL_DEPLOY_NO_MAIN = '1';
+    deploy = await import(pathToFileURL(join(root, 'portal-deploy.mjs')).href);
+  } catch { /* reported as deploy-tool-missing */ }
+  if (site?.strictSecurity === false) {
+    add('warn', 'security-off', `The security policy is off for this app ("strictSecurity": false in ${FRONTEND}/src/site.json): a script someone manages to slip into a page could read what visitors type.`, 'Remove the line when the app no longer needs scripts from other sites; npm run check then says what the policy would still block.');
+  } else if (deploy?.policyBlockers) {
+    const pages = [join(frontendDir, 'index.html'), ...walk(join(frontendDir, 'public')).filter((f) => /\.html?$/i.test(f.rel)).map((f) => f.abs)];
+    for (const page of pages.filter((p) => existsSync(p))) {
+      const found = deploy.policyBlockers(readFileSync(page, 'utf8'));
+      if (found.length) add('warn', 'security-blocked', `${relative(root, page).split(sep).join('/')} has ${found.slice(0, 3).join(', ')}. The security policy would block it, so a deploy leaves the policy out of the whole app until it is fixed.`, 'Load the code from the app itself (put it in src/ or install the add-on that has it), move onclick="..." into a React handler, or set "strictSecurity": false in site.json if the app really needs it.');
+    }
+    const srcDir = join(frontendDir, 'src');
+    for (const f of walk(srcDir).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel) && !/(^|\/)platform\//.test(f.rel))) {
+      const code = stripComments(readText(f) ?? '');
+      if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(code)) add('warn', 'security-blocked', `${f.rel} uses eval or new Function: the security policy stops them on the published site.`, 'Write the code out instead of building it from text.');
+      if (/import\s*\(\s*['"`]https?:\/\/|\.src\s*=\s*['"`]https?:\/\/[^'"`]*\.m?js\b/.test(code)) add('warn', 'security-blocked', `${f.rel} loads a script from another site: the security policy stops it on the published site.`, 'Install the package from the approved add-ons (npm run addons) so it is part of the app, or set "strictSecurity": false in site.json.');
+      if (/<iframe\b[^>]*\bsrc\s*=\s*\{?\s*['"`]https?:\/\//i.test(code)) add('warn', 'security-blocked', `${f.rel} shows a frame from another site (for example a video): the security policy stops it on the published site.`, 'Link to the page instead of framing it, or set "strictSecurity": false in site.json.');
+    }
+    if (!results.some((r) => r.id === 'security-blocked')) add('ok', 'security-ok', 'A deploy adds the security policy to every page: only the app\'s own scripts run.');
+  }
 }
 
 // ---------- React 19 (kit 2.20.0+): the kit builds on React 19 and Vite 8; an older app keeps working, but should move up ----------
@@ -395,7 +439,7 @@ if (hasFrontend) {
       if (!/\.(py|mjs|js)$/.test(f.rel) || /(^|\/)class_(app|log)\.(py|mjs)$/.test(f.rel)) continue; // the route table's own examples answer nothing
       for (const m of (readText(f) ?? '').matchAll(/["'`]\^?(\/[A-Za-z0-9_\-/{}:.$]*)/g)) known.push(m[1].replace(/\$\{[^}]*\}|\$.*$/g, ''));
     }
-    known.push('/_jobs/'); // background jobs are answered by the platform itself
+    known.push('/_jobs/', '/_feedback'); // background jobs and the site's Feedback form are answered by the platform itself
     const segs = (p) => p.split('/').filter(Boolean);
     const wild = (s) => /^[{:]|^\*$/.test(s);
     const answers = (call) => known.some((k) => {
@@ -462,6 +506,111 @@ for (const file of walk(root)) {
 }
 if (!secretsFound) add('ok', 'secrets-ok', 'No keys or tokens found in your files.');
 
+// ---------- media resources (resources/ and MEDIA.md) ----------
+{
+  const resourcesDir = join(root, 'resources');
+  const catalogPath = join(resourcesDir, 'catalog.json');
+  const mediaToolPath = [join(root, 'tools', 'media.mjs'), join(dirname(fileURLToPath(import.meta.url)), 'media.mjs')].find(existsSync);
+  const mediaMod = mediaToolPath ? await import(pathToFileURL(mediaToolPath).href).catch(() => null) : null;
+  let siteCfg = null;
+  if (hasFrontend) { try { siteCfg = JSON.parse(readFileSync(join(frontendDir, 'src', 'site.json'), 'utf8')); } catch { /* reported above */ } }
+  const under18 = Boolean(siteCfg?.audience?.under18);
+
+  const usedIds = new Map(); // id -> first rel path
+  if (hasFrontend) {
+    const ownFrontend = walk(join(frontendDir, 'src')).filter((f) => /\.(tsx?|jsx?)$/.test(f.rel) && !/(^|\/)platform\//.test(f.rel));
+    const htmlFiles = walk(frontendDir, new Set([...SKIP, 'src', 'public'])).filter((f) => f.rel.endsWith('.html'));
+    for (const f of [...ownFrontend, ...htmlFiles]) {
+      const code = stripComments(readText(f) ?? '');
+      const rawMedia = code.match(/['"`]\/media\/[^'"`\s]+['"`]/);
+      if (rawMedia) {
+        add('error', 'media-raw-path', `${f.rel} uses a raw ${rawMedia[0]} path instead of <Media id="..." /> or media('...').`, 'Use <Media id="..." /> (or media("...") from ./platform) so alt text, sizes and EXIF-stripped files stay in sync with resources/catalog.json.');
+      }
+      if (!f.rel.endsWith('.html')) {
+        for (const m of code.matchAll(/<Media\b[^>]*\bid\s*=\s*["']([^"']+)["']|\bmedia\(\s*["']([^"']+)["']\s*\)/g)) {
+          const id = m[1] ?? m[2];
+          if (id && !usedIds.has(id)) usedIds.set(id, f.rel);
+        }
+      }
+    }
+  }
+
+  let catalog = null;
+  if (existsSync(catalogPath)) {
+    try {
+      catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+    } catch {
+      add('error', 'media-catalog-invalid', 'resources/catalog.json is not valid JSON.', 'Fix the JSON syntax in resources/catalog.json or run  npm run media  after repairing it.');
+    }
+    if (catalog && mediaMod) {
+      const schemaErrors = mediaMod.validateCatalog(catalog);
+      if (schemaErrors.length) {
+        add('error', 'media-catalog-invalid', `resources/catalog.json failed the schema: ${schemaErrors[0]}`, 'Fix resources/catalog.json so every item matches tools/media/catalog.schema.json (see MEDIA.md).');
+      }
+    }
+  } else if (existsSync(resourcesDir) && mediaMod && mediaMod.scanResources(root).files.length > 0) {
+    add('warn', 'media-unscanned', 'resources/ has files, but resources/catalog.json does not exist yet.', 'Run  npm run media  to scan your files and create resources/catalog.json.');
+  }
+
+  const items = Array.isArray(catalog?.items) ? catalog.items : [];
+  const byId = new Map(items.filter((i) => i && typeof i.id === 'string').map((i) => [i.id, i]));
+  for (const [id, rel] of usedIds) {
+    const item = byId.get(id);
+    if (!item) {
+      add('error', 'media-unknown-id', `${rel} uses media id "${id}", which is not in resources/catalog.json.`, 'Use an id from resources/catalog.json, or add the file to resources/ and run  npm run media .');
+    } else if (item.status !== 'ready' || item.publish !== true) {
+      add('warn', 'media-not-published', `${rel} uses "${id}", which is not published yet (status "${item.status}", publish ${item.publish}).`, 'Approve it in resources/catalog.json (status: "ready", publish: true) and run  npm run media .');
+    }
+  }
+
+  if (existsSync(resourcesDir) && mediaMod) {
+    const scan = mediaMod.scanResources(root);
+    for (const u of scan.unsafe) {
+      add('error', u.svgUnsafe ? 'media-svg-unsafe' : 'media-unsafe-file', `resources/${u.file}: ${u.reason}.`, 'Remove this file from resources/ (or fix the SVG so it has no scripts, <image>, or outside links).');
+    }
+    if (scan.totalBytes > mediaMod.MAX_FOLDER_BYTES) {
+      add('warn', 'media-folder-large', `resources/ is ${(scan.totalBytes / 1048576).toFixed(1)} MB (over ${mediaMod.MAX_FOLDER_BYTES / 1048576} MB).`, 'Keep media compact so project sync and repository clones stay fast.');
+    }
+    const diskByPath = new Map(scan.files.map((f) => [f.file, f]));
+    const unsafeByPath = new Set(scan.unsafe.map((u) => u.file));
+    const catalogPaths = new Set(items.map((i) => i?.file).filter(Boolean));
+    const unscanned = scan.files.filter((f) => !catalogPaths.has(f.file));
+    if (unscanned.length) {
+      add('warn', 'media-unscanned', `${unscanned.length} file(s) in resources/ have no catalog entry yet (${unscanned.slice(0, 3).map((f) => f.file).join(', ')}).`, 'Run  npm run media  to add them to resources/catalog.json.');
+    }
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      if (!item.file || (!diskByPath.has(item.file) && !unsafeByPath.has(item.file))) {
+        add('warn', 'media-file-missing', `resources/catalog.json lists "${item.id}" (${item.file}), which is missing from resources/.`, 'Restore the file, or run  npm run media -- --prune  to remove missing entries.');
+      }
+      if (item.kind === 'image' && item.status === 'ready' && item.publish === true && !item.decorative && !String(item.alt ?? '').trim()) {
+        add('error', 'media-alt-missing', `Media "${item.id}" is ready to publish with no alt text.`, 'Add a short description in "alt" in resources/catalog.json (or set "decorative": true if it is purely decoration).');
+      }
+      if (item.people === 'children' && item.consent !== 'yes' && item.publish === true) {
+        add('error', 'media-children-consent', `Media "${item.id}" shows children without recorded consent ("consent": "yes").`, 'Get parent/guardian consent and set "consent": "yes", or set "publish": false (or move it to resources/private/).');
+      } else if (under18 && item.publish === true && (item.status === 'ready' || (item.people && item.people !== 'none')) && item.people !== 'none' && item.consent !== 'yes') {
+        add('error', 'media-under18-consent', `This app may have under-18 visitors (site.json) and media "${item.id}" has people (${item.people || 'unreviewed'}) without consent.`, 'Set "people": "none" if no one is pictured, or get consent ("consent": "yes"), or set "publish": false.');
+      }
+      if (item.source === 'stock' && !String(item.licence ?? '').trim()) {
+        add('warn', 'media-stock-licence', `Stock media "${item.id}" has no licence recorded.`, 'Record the licence (for example "CC0" or "Unsplash") in resources/catalog.json.');
+      }
+      const bytes = diskByPath.get(item.file)?.bytes ?? item.bytes ?? 0;
+      if (item.kind !== 'video' && bytes > mediaMod.MAX_FILE_BYTES) {
+        add('error', 'media-too-large', `Media "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB; the limit is ${mediaMod.MAX_FILE_BYTES / 1048576} MB.`, 'Shrink or compress the file under 5 MB (or move it to resources/private/ if it is reference only).');
+      } else if (item.kind === 'image' && bytes > mediaMod.BIG_IMAGE_BYTES) {
+        add('warn', 'media-big-image', `Media "${item.id}" (${item.file}) is ${Math.round(bytes / 1024)} KB (over 500 KB): big pictures load slowly on phones.`, 'Resize to about 1600 px wide or save as .webp / .jpg.');
+      } else if (item.kind === 'video' && bytes > mediaMod.BIG_VIDEO_BYTES) {
+        add('warn', 'media-big-video', `Video "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB (over 20 MB).`, 'Host large videos on YouTube or Vimeo and link to them instead (project sync also skips files over 5 MB).');
+      } else if (item.kind === 'video' && bytes > mediaMod.MAX_FILE_BYTES) {
+        add('warn', 'media-video-sync-limit', `Video "${item.id}" (${item.file}) is ${(bytes / 1048576).toFixed(1)} MB (over 5 MB): project sync (npm run push) will skip it.`, 'Keep videos under 5 MB or embed a YouTube link.');
+      }
+    }
+    if (items.length && !results.some((r) => r.id.startsWith('media-') && r.level === 'error')) {
+      add('ok', 'media-ok', `Media catalog (${items.length} item${items.length === 1 ? '' : 's'}) looks right.`);
+    }
+  }
+}
+
 // ---------- git hygiene ----------
 const gitignore = join(root, '.gitignore');
 if (!existsSync(gitignore)) {
@@ -477,6 +626,8 @@ if (tracked.status === 0) {
     add('error', 'env-committed', `${name} is tracked by git, so it goes to GitHub.`, `Run  git rm --cached ${name}  and commit. If it held a key or token, treat it as leaked: revoke it.`);
   }
   if (list.some((n) => /^knowledge\//.test(n))) add('warn', 'knowledge-committed', 'Books in knowledge/ are tracked by git, so they go to GitHub.', 'If the repository is public, anyone can download them (and many books are copyrighted). Run  git rm -r --cached knowledge  and commit; keep the line  knowledge/  in .gitignore. The books are uploaded from your computer by  npm run knowledge  (it also runs on  npm run deploy ).');
+  if (list.some((n) => /^resources\/private\//.test(n))) add('warn', 'media-private-committed', 'Files in resources/private/ are tracked by git.', 'Run  git rm -r --cached resources/private  and commit; keep  resources/private/  in .gitignore.');
+  if (list.some((n) => new RegExp(`^${FRONTEND}/public/media/`).test(n))) add('warn', 'media-generated-committed', `Generated files in ${FRONTEND}/public/media/ are tracked by git.`, `Run  git rm -r --cached ${FRONTEND}/public/media  and commit; prebuild generates them from resources/.`);
   if (list.some((n) => /(^|\/)node_modules\//.test(n))) add('warn', 'node-modules-committed', 'node_modules is tracked by git.', 'Run  git rm -r --cached frontend/node_modules  and commit; the build installs packages itself.');
 }
 

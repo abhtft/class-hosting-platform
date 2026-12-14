@@ -73,6 +73,7 @@ def handler(event, context):
         portal.legacy_names = lambda: set(load_keys())
         portal.restore_site, portal.archive_site = restore_site, archive_site
         portal.apply_leads = apply_leads
+        portal.apply_site_chat = apply_site_chat
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
@@ -106,7 +107,8 @@ def portal_deploy(portal, event, publish_now):
         if not publish_now:
             return upload_url(item["slug"])
         import leads
-        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"))
+        import site_chat_switch
+        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
         if result["statusCode"] == 200:
             portal.db().update(item["pk"], {"last_deploy_at": now})
         return result
@@ -145,9 +147,10 @@ def upload_url(name):
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None, leads_tag=None, alias=None):
+def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None):
     """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
-    the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed.
+    the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed. `chat_tag` does the same for
+    the Studio chat bubble (site_chat_switch.tag_for and .inject).
     With `alias` (the project's public name, alias.py) the finished folder is also copied to sites/<alias>/, and the share tags and the answer
     carry the public address."""
     public = alias or name
@@ -173,7 +176,7 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None):
     overrides, added = baseline_touches(public, archive, entries)  # share tags, robots.txt, sitemap.xml for apps that asked for the baseline; never fails a publish
 
     with ThreadPoolExecutor(max_workers=16) as pool:
-        futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag), path) for path, info in entries.items()]
+        futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag, chat_tag), path) for path, info in entries.items()]
         futures += [pool.submit(put_file, prefix + path, data, path) for path, data in added.items()]
         for future in futures:
             future.result()
@@ -198,11 +201,12 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None):
     return reply(200, **result)
 
 
-def page_bytes(path, data, leads_tag):
+def page_bytes(path, data, leads_tag, chat_tag=None):
     if not path.lower().endswith((".html", ".htm")):
         return data
     import leads
-    return leads.inject(data, leads_tag)
+    import site_chat_switch
+    return site_chat_switch.inject(leads.inject(data, leads_tag), chat_tag)
 
 
 def apply_leads(name, tenant_id, on):
@@ -210,12 +214,25 @@ def apply_leads(name, tenant_id, on):
     Returns how many pages changed. Never touches anything but sites/<name>/*.html."""
     import leads
     tag = leads.script_tag(name) if on else None
+    return rewrite_pages(name, tenant_id, lambda data: leads.inject(data, tag))
+
+
+def apply_site_chat(name, tenant_id, on):
+    """The teacher switched Studio chat on or off for a project: add or remove the bubble's script line in the live pages at once (no new publish
+    needed). Returns how many pages changed. Never touches anything but sites/<name>/*.html."""
+    import site_chat_switch
+    return rewrite_pages(name, tenant_id, lambda data: site_chat_switch.inject(data, site_chat_switch.script_tag(name) if on else None))
+
+
+def rewrite_pages(name, tenant_id, change):
+    """Run `change(bytes) -> bytes` over the live HTML pages of sites/<name>/, write the ones that changed, clear the cache and refresh the public
+    name's copy. Returns how many pages changed."""
     prefix, changed = f"sites/{name}/", 0
     for key in list_keys(prefix):
         if not key.lower().endswith((".html", ".htm")):
             continue
         data = s3.get_object(Bucket=BUCKET, Key=key)["Body"].read()
-        updated = leads.inject(data, tag)
+        updated = change(data)
         if updated != data:
             put_file(key, updated, key[len(prefix):])
             changed += 1
