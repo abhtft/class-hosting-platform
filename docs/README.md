@@ -64,6 +64,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [STATUS.md](STATUS.md) | everyone | **What is built**, by area and release, how well each part is proven, the current limits |
 | [WORK_TRACKER.md](WORK_TRACKER.md) | the author | **What is in flight**: one table of plans and features, their PRs, state (Planned, Built, Merged, Applied, Tested) and the owner's next step |
 | [ENVIRONMENTS.md](ENVIRONMENTS.md) | maintainers | **Branches and stacks**: `develop` and the dev stack, `main` and prod, the weekly release pull request, hotfix and rollback |
+| [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) | the owner, maintainers | **Step-by-step checklists**: the new account, the dev install, the move rehearsal, the move to the new account (27 Dec), emptying the old account, the weekly dev and prod applies, and the known bottlenecks |
 | [../HANDOFF.md](../HANDOFF.md) | maintainers | How to work on the project, the release procedure, gotchas, and the laptop steps for the weekly apply |
 | [../CHANGELOG.md](../CHANGELOG.md) | teachers | Every release: what is new and what a teacher must do |
 | [DEPLOY-LOG.md](DEPLOY-LOG.md) | the author | One line per apply of the live stack |
