@@ -260,23 +260,23 @@ export function findings(pages) {
   for (const page of pages) {
     const where = page.route;
     for (const view of page.views) {
-      if (view.error) out.push({ weight: 50, where, text: `The ${view.view} (${view.scheme}) visit failed: ${view.error}`, fix: 'Open this page with npm run dev and look at the browser console.' });
-      if (view.wide.length) out.push({ weight: 40, where, text: `On a phone the page scrolls sideways (${view.wide[0]}).`, fix: 'Give that element max-width: 100% (pictures, tables, long words: overflow-wrap: anywhere), or let it wrap.' });
-      for (const pair of view.overlaps) out.push({ weight: 35, where, text: `On a ${view.view}, ${pair} cover each other.`, fix: 'Move one of them, or let the attention manager (kit 2.22) show one at a time.' });
-      if (view.coveredShare > 0.25) out.push({ weight: 20, where, text: `On a ${view.view}, pinned bars cover ${Math.round(view.coveredShare * 100)}% of the screen.`, fix: 'Keep pinned bars small; a visitor reads what is left.' });
+      if (view.error) out.push({ key: `error:${view.view}:${view.scheme}`, weight: 50, where, text: `The ${view.view} (${view.scheme}) visit failed: ${view.error}`, fix: 'Open this page with npm run dev and look at the browser console.' });
+      if (view.wide.length) out.push({ key: `wide:${view.view}`, weight: 40, where, text: `On a phone the page scrolls sideways (${view.wide[0]}).`, fix: 'Give that element max-width: 100% (pictures, tables, long words: overflow-wrap: anywhere), or let it wrap.' });
+      for (const pair of view.overlaps) out.push({ key: `overlap:${view.view}:${pair}`, weight: 35, where, text: `On a ${view.view}, ${pair} cover each other.`, fix: 'Move one of them, or let the attention manager (kit 2.22) show one at a time.' });
+      if (view.coveredShare > 0.25) out.push({ key: `covered:${view.view}`, weight: 20, where, text: `On a ${view.view}, pinned bars cover ${Math.round(view.coveredShare * 100)}% of the screen.`, fix: 'Keep pinned bars small; a visitor reads what is left.' });
     }
-    for (const v of page.axe) out.push({ weight: (IMPACT[v.impact] ?? 2) * 3, where, text: `${v.help}: ${v.example || 'see the report'} (${v.count} on the page${v.schemes ? `, ${v.schemes}` : ''})`, fix: v.fix });
+    for (const v of page.axe) out.push({ key: `axe:${v.id}`, weight: (IMPACT[v.impact] ?? 2) * 3, where, text: `${v.help}: ${v.example || 'see the report'} (${v.count} on the page${v.schemes ? `, ${v.schemes}` : ''})`, fix: v.fix });
     const lh = page.lighthouse;
-    if (lh?.lcpMs > LIMITS.lcpMs) out.push({ weight: 30, where, text: `The main content appears after ${(lh.lcpMs / 1000).toFixed(1)} s on a slow phone (aim for ${LIMITS.lcpMs / 1000} s).`, fix: lh.lcpHint || 'Make the first picture or video smaller (WebP or AVIF, a poster image for video) and load less script before it.' });
-    if (lh?.cls > LIMITS.cls) out.push({ weight: 25, where, text: `Things jump around while the page loads (layout shift ${lh.cls.toFixed(2)}, aim for ${LIMITS.cls}).`, fix: 'Give pictures, videos and banners a fixed width and height (or aspect-ratio) so space is kept for them.' });
-    if (lh?.tbtMs > LIMITS.tbtMs) out.push({ weight: 20, where, text: `The page is slow to answer taps while it starts (${Math.round(lh.tbtMs)} ms blocked, aim for ${LIMITS.tbtMs} ms).`, fix: 'Load less JavaScript at first: split big pages with lazy(), and drop libraries the page does not need.' });
+    if (lh?.lcpMs > LIMITS.lcpMs) out.push({ key: 'lcp', weight: 30, where, text: `The main content appears after ${(lh.lcpMs / 1000).toFixed(1)} s on a slow phone (aim for ${LIMITS.lcpMs / 1000} s).`, fix: lh.lcpHint || 'Make the first picture or video smaller (WebP or AVIF, a poster image for video) and load less script before it.' });
+    if (lh?.cls > LIMITS.cls) out.push({ key: 'cls', weight: 25, where, text: `Things jump around while the page loads (layout shift ${lh.cls.toFixed(2)}, aim for ${LIMITS.cls}).`, fix: 'Give pictures, videos and banners a fixed width and height (or aspect-ratio) so space is kept for them.' });
+    if (lh?.tbtMs > LIMITS.tbtMs) out.push({ key: 'tbt', weight: 20, where, text: `The page is slow to answer taps while it starts (${Math.round(lh.tbtMs)} ms blocked, aim for ${LIMITS.tbtMs} ms).`, fix: 'Load less JavaScript at first: split big pages with lazy(), and drop libraries the page does not need.' });
   }
   // the same problem on many pages counts once, with the pages listed
   const merged = new Map();
   for (const f of out) {
-    const key = f.text.replace(/\(\d+ on the page/, '(');
-    if (merged.has(key)) merged.get(key).pages.push(f.where);
-    else merged.set(key, { ...f, pages: [f.where] });
+    const known = merged.get(f.key);
+    if (!known) merged.set(f.key, { ...f, pages: [f.where] });
+    else if (!known.pages.includes(f.where)) known.pages.push(f.where);
   }
   return [...merged.values()].sort((a, b) => b.weight * b.pages.length - a.weight * a.pages.length);
 }
