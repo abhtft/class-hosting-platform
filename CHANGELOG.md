@@ -4,6 +4,15 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**The move tool (`transfer`) now carries what a real class needs (installer and two template parameters; prod keeps every name).** Audit: `docs/notes/MIGRATION-AUDIT.md` (gaps G2, G3, G5, G6, G9, G10).
+
+- **Carried now:** the Chatwoot part (businesses, agents and versions, the link from a site to its agent, saved media and feedback, each bot's secret), your AI keys secret, and every student backend's own settings. Secret values pass through a private temporary file that is deleted at once.
+- **Left behind on purpose:** sign-in state (pools belong to one account), the 7-day message records and Studio chat's short-lived counters, and platform settings that name one account.
+- **Student backends** get their saved settings back by themselves on their first publish in the new account; addresses of the old platform are changed to the new ones. The platform's own settings always win.
+- **`class-transfer-dns.csv`** has a row per Chatwoot bot with its old and new address. **`verify`** checks the Chatwoot part when it is on. The command ends with a short list of what people still do.
+- **Dev stack:** a second platform in the same account gets its own Chatwoot secret prefix and its own path for saved backend settings (new parameters `ChatwootSecretPrefix` and `BackendEnvParameterPrefix`, whose defaults are today's names).
+- **What you must do:** the next usual `plan` and `apply` (the deploy function may read and delete the saved backend settings under its path). `transfer` is still to be rehearsed with a throwaway class.
+
 **Studio chat on client sites: a chat bubble on a client's site answered by the business's Studio agent (new API and function, needs `apply`, only with the Chatwoot part).** Design: `docs/SITE_CHAT.md`.
 
 - **The bubble** sits bottom left and answers from the agent's live version and books. When it cannot answer, or the visitor asks for a person, it offers the site's lead form (when the lead card is on) or a contact line.

@@ -4756,6 +4756,18 @@
       "template": "Parameter:AiSecretName"
     },
     {
+      "key": "chatwoot.secretPrefix",
+      "group": "chatwoot",
+      "title": "Where the Chatwoot connections are kept",
+      "help": "The start of the name of each agent's Chatwoot connection secret (prefix plus agent name). The first platform keeps chatwoot/; another platform in the same account gets chatwoot-<name>/ on its first install.",
+      "unit": "secret name prefix",
+      "default": "chatwoot/",
+      "scope": "deploy",
+      "risk": "security",
+      "env": "CHATWOOT_SECRET_PREFIX",
+      "template": "Parameter:ChatwootSecretPrefix"
+    },
+    {
       "key": "install.authGoogleParameter",
       "group": "install",
       "title": "Parameter holding the Google sign-in setting",
@@ -4765,6 +4777,17 @@
       "risk": "security",
       "env": "AUTH_GOOGLE_PARAM",
       "template": "Parameter:AuthGoogleParameterName"
+    },
+    {
+      "key": "install.backendEnvParameterPrefix",
+      "group": "install",
+      "title": "Where a move leaves student backend settings",
+      "help": "Where a move between accounts leaves each student backend's own settings (one SecureString per site). The portal puts them on the new function when the student publishes the backend, then deletes the parameter. Another platform in the same account gets its own.",
+      "default": "/student-deploy/backend-env",
+      "scope": "deploy",
+      "risk": "security",
+      "env": "BACKEND_ENV_PARAM",
+      "template": "Parameter:BackendEnvParameterPrefix"
     },
     {
       "key": "auth.sessionDays",
