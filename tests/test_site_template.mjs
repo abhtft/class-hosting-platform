@@ -107,7 +107,7 @@ const update = join(kit, '.github', 'workflows', 'kit-update.yml');
   const changed = git(remote, 'diff', '--name-only', 'main', `kit-update/${version}`).trim().split('\n');
   assert.deepEqual(changed, ['AGENTS.md'], 'the pull request branch holds only the kit change');
   const log = read(ghLog);
-  assert.match(log, new RegExp(`pr create --head kit-update/${version.replace(/\./g, '\\.')} --title Update kit to ${version.replace(/\./g, '\\.')}`));
+  assert.ok(log.includes(`pr create --head kit-update/${version} --title Update kit to ${version}`), `one pull request "Update kit to ${version}": ${log}`);
   assert.match(log, /Not included.*\.github\/workflows\/deploy\.yml/s, 'the held-back workflow file is named');
   say('kit-update.yml: one pull request with only kit changes (no .kit-backup, no workflow files, which it names); nothing when nothing changed');
 }
