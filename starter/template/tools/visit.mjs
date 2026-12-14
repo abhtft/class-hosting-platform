@@ -289,6 +289,8 @@ async function visitPage(browser, AxeBuilder, base, route) {
     for (const scheme of ['light', 'dark']) {
       if (quick && view.name === 'computer' && scheme === 'dark') continue;
       const context = await browser.newContext({ viewport: { width: view.width, height: view.height }, isMobile: view.mobile, hasTouch: view.mobile, deviceScaleFactor: view.mobile ? 2 : 1, colorScheme: scheme });
+      // a returning visitor: the attention manager offers the install only from the second visit, and the test should see the offer too
+      await context.addInitScript(() => { try { localStorage.setItem('class-attention', JSON.stringify({ visits: 2 })); } catch { /* storage off */ } });
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e.message || e).slice(0, 200)));

@@ -18,6 +18,15 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **`INTERVIEW.md`:** a new **Coaching institute or tuition centre** kind, the `kind` word for every kind, and a **design brief** step: before `SPEC.md` the AI offers 2 or 3 really different directions (look, type, first screen, motion: still, gentle or lively, always stopping for reduced motion) and the student picks one. `SPEC.md` gains a **Kind** line and a **Design direction** block (in place of "Look").
 - **What you must do:** nothing. It reaches students when you publish the kit.
 
+**One floating thing at a time: the attention manager, `<InstallOffer>` and `<InquiryCta>`, phase 1 item 1 of the student app quality plan (kit change and the lead card script).**
+
+- **Attention manager** (`src/platform/attention.ts`, loaded by `AppShell`): at most one floating thing on screen, in this order: messages, the "new version" bar, the enquiry card, the install offer. The rest wait their turn. Older copies of `install.js` and `app-update.js` are recognised and wait too.
+- **Install offer:** never on a first visit; it comes from the second visit, or after a moment the app marks with `<InstallOffer>`. "Not now" is kept for 30 days on the device. The button's name now matches its text, its tap targets are 44 pixels tall, and it slides in only when the visitor allows motion.
+- **`<InstallOffer>` and `<InquiryCta>`** (exported from `./platform`): an install card and an enquiry button the app places in its own pages. `<InquiryCta>` opens the teacher's enquiry card (or links to `/contact` when the card is off) and hides the floating Enquire button.
+- **Colours:** the install bar, the update bar and the enquiry card take the app's theme (`--ui-accent` and the surface tokens), and neutral grey where an app has none. No fixed blue.
+- **Lead card** (`lambda/lead_widget.js`): hands over to the manager when the app has it, keeps today's floating pill otherwise, opens from `window.classLead.open()`, and has larger tap targets and focus outlines.
+- **What you must do:** `apply` for the lead card script and publish the kit; each works without the other.
+
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
 - **The deploy adds a `Content-Security-Policy` to every built page** of an app with `site.json` (`npm run deploy` and the GitHub deploy, through `portal-deploy.mjs`). Only the app's own scripts run, so a script slipped into a page cannot steal a visitor's sign-in or data. It is today's report-only header plus Google Fonts styles, `blob:` pictures and stored audio and video.

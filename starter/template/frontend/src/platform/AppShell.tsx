@@ -3,6 +3,7 @@ import ErrorBoundary from './ErrorBoundary'
 import { Link, Router, useRouter } from './router'
 import { useTheme, type Theme } from './theme'
 import { UiProvider } from './ui'
+import './attention' // one floating thing at a time: the install offer, the update bar, the lead card and messages
 import type { NavLink, SiteConfig } from './types'
 import './tokens.css'
 import './components/components.css'

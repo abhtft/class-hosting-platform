@@ -492,8 +492,8 @@
         {
           "from": "files/installable/install.js",
           "to": "frontend/public/install.js",
-          "sha256": "bace73f1579ba21b6cf01e39383a5a89be8551b7fbe638ba174c392f8b9df322",
-          "bytes": 3411
+          "sha256": "a80bfeb3f26df8e2234d1ecc3b02f8c6c4ee9fad485b1eeb25ba3b6be5e43508",
+          "bytes": 7149
         },
         {
           "from": "files/installable/icon-192.png",

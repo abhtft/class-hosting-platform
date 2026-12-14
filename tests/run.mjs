@@ -370,6 +370,11 @@ await step('installable starter: the manifest, three real PNG icons of the sizes
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('attention manager (creative freedom item 1): one floating thing at a time (messages, update bar, lead card, install offer), no install offer on a first visit, "Not now" kept 30 days, the app\'s own buttons keep floating ones away, older bars wait their turn, and install.js and app-update.js work with and without it', () => {
+  const r = spawnSync('node', [join(here, 'test_attention.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('update bar (update plan U1 and U2): the script shows a refresh bar for a new version and a blocking screen under minVersion, stores nothing; the kit build stamps the page and writes version.json; the portal publish writes and signs it; publish serves it no-store; the API rule is written down', () => {
   const r = spawnSync('node', [join(here, 'test_app_update.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

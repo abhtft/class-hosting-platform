@@ -1,7 +1,11 @@
 /* Lead card for student sites (docs/LEADS.md). Added by the platform to a project's pages only while the teacher has lead analytics switched on.
    No cookies and no other scripts. A random visitor id and a few dates are kept in localStorage; where the visitor came from (utm_*, fbclid,
    gclid) is kept for the tab in sessionStorage. A page opts out with <meta name="lead-widget" content="off">; any form with the attribute
-   data-lead opens this card, filled in, so the visitor still sees the notice before sending. */
+   data-lead opens this card, filled in, so the visitor still sees the notice before sending.
+   In an app built on the kit's AppShell it hands over to the app's attention manager (window.classAttention): the pill and the card wait their
+   turn with the app's other floating things, the pill stays away while the app shows its own <InquiryCta> button (which opens this card through
+   window.classLead), and the colours follow the app's theme. Without the manager the floating pill works as before. Grey, never a fixed
+   blue, where the app has no theme. */
 (function () {
   'use strict';
   var me = document.currentScript || document.querySelector('script[data-site][src*="/v1/lead.js"]');
@@ -54,35 +58,73 @@
     return n;
   }
 
+  var ACCENT = 'var(--ui-accent,#4b5563)', ON_ACCENT = 'var(--ui-accent-text,#fff)', SURFACE = 'var(--ui-surface,#fff)', TEXT = 'var(--ui-text,#111827)',
+    MUTED = 'var(--ui-text-muted,#4b5563)', LINE = 'var(--ui-border,#d1d5db)', FIELD = 'var(--ui-bg,#fff)', FOCUS = 'var(--ui-focus,#111827)';
   var CSS = ':host{all:initial}*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;border:0;border-radius:999px;padding:10px 16px;background:#1d4ed8;color:#fff;font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}' +
-    '.card{position:fixed;right:16px;bottom:16px;z-index:2147483001;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:#fff;color:#111827;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:18px;font-size:14px;line-height:1.4}' +
-    'h2{margin:0 28px 4px 0;font-size:17px}p{margin:0 0 10px;color:#4b5563}label{display:block;margin:8px 0 2px;font-weight:600;font-size:13px}' +
-    'input,select,textarea{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;color:#111827;background:#fff}textarea{height:56px;resize:vertical}' +
-    '.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:10px}.check input{width:auto;margin-top:2px}' +
-    '.small{font-size:12px;color:#6b7280;margin-top:10px}.small a{color:#1d4ed8}.err{color:#b91c1c;font-size:13px;min-height:1em;margin-top:8px}' +
-    '.send{margin-top:10px;width:100%;border:0;border-radius:8px;padding:10px;background:#1d4ed8;color:#fff;font-size:15px;font-weight:600;cursor:pointer}.send[disabled]{opacity:.6}' +
-    '.x{position:absolute;top:10px;right:12px;border:0;background:none;font-size:22px;line-height:1;color:#6b7280;cursor:pointer}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}';
+    '.pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;min-height:44px;border:0;border-radius:999px;padding:10px 16px;background:' + ACCENT + ';color:' + ON_ACCENT + ';font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}' +
+    '.card{position:fixed;right:16px;bottom:16px;z-index:2147483001;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:' + SURFACE + ';color:' + TEXT + ';border:1px solid ' + LINE + ';border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:18px;font-size:14px;line-height:1.4}' +
+    'h2{margin:0 36px 4px 0;font-size:17px}p{margin:0 0 10px;color:' + MUTED + '}label{display:block;margin:8px 0 2px;font-weight:600;font-size:13px}' +
+    'input,select,textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid ' + LINE + ';border-radius:8px;font-size:14px;color:' + TEXT + ';background:' + FIELD + '}textarea{height:56px;resize:vertical}' +
+    '.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:10px}.check input{width:24px;min-height:24px;height:24px;margin:0;flex:none}' +
+    '.small{font-size:12px;color:' + MUTED + ';margin-top:10px}.small a{color:inherit;text-decoration:underline}.err{color:var(--ui-danger,#b91c1c);font-size:13px;min-height:1em;margin-top:8px}' +
+    '.send{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:8px;padding:10px;background:' + ACCENT + ';color:' + ON_ACCENT + ';font-size:15px;font-weight:600;cursor:pointer}.send[disabled]{opacity:.6}' +
+    '.x{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:999px;background:none;font-size:22px;line-height:1;color:' + MUTED + ';cursor:pointer}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}' +
+    'button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid ' + FOCUS + ';outline-offset:2px}' +
+    '@media (prefers-reduced-motion:no-preference){.pill,.card{animation:cpl-in .2s ease-out}}@keyframes cpl-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}';
 
   function start(cfg) {
     var host = el('div', { 'data-class-platform': 'leads' });
     document.body.appendChild(host);
     var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.appendChild(el('style', { text: CSS }));
-    var pill = el('button', { class: 'pill', type: 'button', text: 'Enquire', onclick: function () { open(); } });
+    var pill = el('button', { class: 'pill', type: 'button', text: 'Enquire', onclick: function () { open(null, true); } });
     root.appendChild(pill);
-    var card = null, openedAt = 0;
+    var card = null, openedAt = 0, focusOnShow = false, cardByVisitor = false;
+
+    // The app's attention manager, when the app has one (kit AppShell): one floating thing at a time. visible is whether it is our turn.
+    var manager = null, visible = true;
+    function findManager() {
+      var m = window.classAttention;
+      if (m && m.version === 1 && m !== manager) {
+        manager = m;
+        visible = false;
+        window.addEventListener('class-attention-change', want);
+      }
+      return manager;
+    }
+    function pillWanted() { return !(manager && manager.inline('inquiry')); } // the app shows its own <InquiryCta>
+    function render() {
+      pill.style.display = visible && !card && pillWanted() ? '' : 'none';
+      if (card) {
+        card.style.display = visible ? '' : 'none';
+        if (visible && focusOnShow) { focusOnShow = false; var first = card.querySelector('input[name=name]'); if (first) first.focus({ preventScroll: true }); }
+      }
+    }
+    // A card the visitor opened with a tap comes before everything else; a card that opened by itself, and the pill, wait their turn.
+    function want() {
+      if (!findManager()) { visible = true; render(); return; }
+      if (card || pillWanted()) {
+        manager.request('lead', {
+          priority: card && cardByVisitor ? 50 : 20,
+          show: function () { visible = true; render(); },
+          hide: function () { visible = false; render(); }
+        });
+      } else {
+        manager.release('lead');
+      }
+      render();
+    }
+    window.addEventListener('class-attention-ready', function () { want(); });
 
     function close() {
       if (card) { card.remove(); card = null; }
-      pill.style.display = '';
       store.set('seen', String(Date.now()));
+      want();
     }
-    function open(prefill) {
+    function open(prefill, byVisitor) {
       if (card) return;
       prefill = prefill || {};
       openedAt = Date.now();
-      pill.style.display = 'none';
       var f = {};
       function field(name, label, type, extra) {
         f[name] = el(type === 'textarea' ? 'textarea' : 'input', Object.assign({ name: name, id: 'cpl-' + name }, type === 'textarea' ? {} : { type: type }, extra || {}));
@@ -141,8 +183,14 @@
           .catch(function () { err.textContent = 'Could not send. Check your connection and try again.'; send.disabled = false; });
       });
       root.appendChild(card);
-      f.name.focus({ preventScroll: true });
+      focusOnShow = true;
+      cardByVisitor = byVisitor === true;
+      want();
     }
+    want();
+    // <InquiryCta> in the app opens the card from the app's own button
+    window.classLead = { open: function (prefill) { open(prefill && typeof prefill === 'object' ? { interest: String(prefill.interest || '').slice(0, 120) } : null, true); } };
+    try { window.dispatchEvent(new Event('class-lead-ready')); } catch (e) { /* very old browser */ }
 
     // Forms the student marked with data-lead open the card, filled in from the form.
     Array.prototype.forEach.call(document.querySelectorAll('form[data-lead]'), function (form) {
@@ -151,7 +199,7 @@
         var d = new FormData(form), pre = {};
         ['name', 'phone', 'email', 'interest'].forEach(function (k) { if (d.get(k)) pre[k] = String(d.get(k)); });
         if (d.get('message') || d.get('note')) pre.note = String(d.get('message') || d.get('note')).slice(0, 300);
-        open(pre);
+        open(pre, true);
       });
     });
 
