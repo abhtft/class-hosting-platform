@@ -60,6 +60,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Documents in four zones, and a weekly upkeep (docs only, nothing to apply).** `docs/` is now organised as Reference (top level: what is built and applied), Plans (`docs/future/`, `docs/notes/`, each with a one-line status header), Learning (`docs/learning/`, test checklists in `docs/learning/testing/`) and Archive (`docs/archive/`, built or dropped plans with why). Built plans for AWS extras, master tokens, the Playground and student identity, a superseded release checklist and twelve finished notes moved to the archive; a new reference page `docs/AWS_EXTRAS.md`; the weekly runbook `docs/DOC_MAINTENANCE.md`; a new test step checks every relative link, every plan header and every archive banner. **What you must do:** nothing.
 
+**Two environments for maintainers: a `develop` branch and a planned dev stack (docs and the Release workflow only, no AWS change, no kit change).** Plan: the Claude Doc "Teacher platform: dev stack and develop branch plan".
+
+- **Development happens on `develop`**, which is now the default branch; `main` changes only through the weekly release pull request or a hotfix. See `docs/ENVIRONMENTS.md`.
+- **Releases come only from `main`.** The Release workflow refuses a tag whose commit is not on `main`.
+- **What you must do:** nothing for your own copy. If you tag releases from a fork, tag on its `main`.
+
 ## 2.20.0
 
 Release 2.20.0: cumulative release covering everything since 2.17.0 (teacher-approved AWS extras R1–R4, recoverable master tokens, phone layout and installable portals, app logos, Playground, lead analytics L1, app baseline A–G, new-version bar U1–U2, student kit phase 2 K1–K6, public project names, structured feedback form, "All features" master switch, teacher portal exports phase X1, build levels L1–L3, and expanded `verify` feature checks).
