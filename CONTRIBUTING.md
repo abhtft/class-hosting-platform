@@ -4,10 +4,10 @@ Thank you for helping. This is a small project with one rule that matters: **tea
 
 ## Have an idea? How to propose it
 
-You do not need access to this repository or an AWS account. `main` only changes when a maintainer merges a reviewed pull request, so you can work freely on your own copy.
+You do not need access to this repository or an AWS account. `develop` and `main` only change when a maintainer merges a reviewed pull request, so you can work freely on your own copy.
 
 1. **Small fix or a docs improvement?** Go straight to a pull request. **Bigger idea?** Open an issue first (use the feature request template) so we can agree on the direction before you spend time on it.
-2. **Get the code.** Fork the repository on GitHub (the Fork button), then clone *your* fork and make a branch. Always work on a branch, never on `main`:
+2. **Get the code.** Fork the repository on GitHub (the Fork button), then clone *your* fork and make a branch. Always work on a branch, never on `develop` or `main`:
 
    ```bash
    git clone https://github.com/<your-username>/class-hosting-platform.git
@@ -16,7 +16,7 @@ You do not need access to this repository or an AWS account. `main` only changes
    ```
 
 3. **Make the change and run the tests:** `node tests/run.mjs` (see below).
-4. **Push the branch to your fork and open a pull request** against `main` of this repository. GitHub shows a "Compare & pull request" button after you push. Say what you changed and why.
+4. **Push the branch to your fork and open a pull request** against `develop` (the default branch) of this repository. GitHub shows a "Compare & pull request" button after you push. Say what you changed and why.
 5. **What happens next.** The automated checks run (for a first-time contributor a maintainer may need to approve that run). A maintainer reviews, may ask for changes, and merges when it is ready. Please be patient: this is a small, volunteer-run project.
 
 Two things specific to this repository:
@@ -24,7 +24,7 @@ Two things specific to this repository:
 - **Do not change `VERSION` or the version numbers.** Maintainers do that when they cut a release.
 - **If you change the student kit** (anything under `starter/`, or `student/portal-deploy.mjs`, the class AI or class storage helpers), the test "kit 2.x: its contents match the version recorded" will fail. That is expected: kit changes must be released with a new version number. Just say in the pull request that you changed the kit, and a maintainer will bump the version and record it before merging.
 
-Teachers install from **releases**, not from `main`; `main` is where development happens. That is why changes are reviewed before they are merged.
+Teachers install from **releases**, not from a branch. `develop` is where development happens; `main` only changes in the weekly release pull request from `develop` (or an emergency hotfix), and releases are tagged only from `main` ([docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md)). That is why changes are reviewed before they are merged.
 
 ## Run the tests
 

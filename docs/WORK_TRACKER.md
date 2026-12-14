@@ -4,10 +4,11 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 **Last checked:** 2026-12-13, updated through release `2.20.0` (applied and verified live on `student-hosting`).
 
-**States:** Planned (plan doc only) · Built (PR open) · Merged (on `main`) · Applied (live on AWS) · Tested (checked live).
+**States:** Planned (plan doc only) · Built (PR open) · Merged (on `develop`) · Released (on `main`) · Applied (live on AWS) · Tested (checked live).
 
 | Date | Feature or plan | PRs | State | Ani's next step |
 |---|---|---|---|---|
+| 14 Dec | Two environments: `develop` (default branch) applied to a dev stack `student-hosting-dev`, `main` applied to prod only on Sunday via a release pull request; hotfix and rollback rules (`docs/ENVIRONMENTS.md`) | this PR | Built (docs and CI only, no AWS change) | Add the protection rules for `main` and `develop`; next: the per-stack names installer PR |
 | 14 Dec | End user plan phase 1, EU3 delete my data: public `/account/delete-info` page, delete also removes signed-in feedback, form entries and the site's leads by e-mail, "Deleted on request" in the Leads tab | this PR | Built (kit change, one IAM line: needs `apply`) | Merge; Sunday `apply`; run `docs/learning/testing/END_USER_PHASE1_TESTING.md` part 3 (HANDOFF 26) |
 | 14 Dec | Site template repo: `class-student-sites` becomes a token-free template, each site a copy with its own `PORTAL_TOKEN`; deploy skips green without a token; weekly Update kit pull request | this PR | Built (kit change, no AWS change) | Merge; release 2.21.0 and publish; then tick Template, rename, make the first copy (HANDOFF 25) |
 | 13 Dec | Kit versioning: tags not branches, honest version numbers (V1 built); several kits per portal, teacher pins, version per project (V2 to V5 after the AWS move) | this PR (V1) | V1 built, no AWS change; V2 to V5 waiting (reminder 7 Jan) | Nothing for V1 (git pull); after the move, say go for V2 and V3 |
