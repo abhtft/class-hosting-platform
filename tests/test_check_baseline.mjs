@@ -38,6 +38,20 @@ try {
   assert.equal(find(results, 'baseline-ok')?.level, 'ok');
   say('a renamed app has no baseline warning and the check says the baseline is in place');
 
+  // the kind of app (kit 2.22): the starter says "other"; a known word is reported, an unknown one only warns, and leaving it out says nothing
+  assert.equal(find(results, 'site-kind')?.level, 'ok');
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('"kind": "other"', '"kind": "school"'));
+  results = check(fresh);
+  assert.equal(find(results, 'site-kind-unknown')?.level, 'warn');
+  assert.match(find(results, 'site-kind-unknown').fix, /coaching, portfolio, shop, community, tool, event, other/);
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('  "kind": "school",\n', ''));
+  results = check(fresh);
+  assert.ok(!find(results, 'site-kind') && !find(results, 'site-kind-unknown'));
+  edit(fresh, 'frontend/src/site.json', (t) => t.replace('"language": "en",', '"language": "en",\n  "kind": "coaching",'));
+  results = check(fresh);
+  assert.equal(find(results, 'site-kind')?.text, 'Kind of app: coaching.');
+  say('the kind of app: a known word is shown, an unknown word only warns, and an app without one is not checked');
+
   // kit 2.21: the old one-box feedback form is a warning (with the fix); the kit's wrapper and an app's own form are not
   assert.ok(!find(results, 'feedback-old-form'), 'the kit\'s FeedbackButton.tsx uses the platform form');
   writeFileSync(join(fresh, 'frontend', 'src', 'FeedbackButton.tsx'), readFileSync(join(here, 'fixtures', 'old-feedback-button.tsx'), 'utf8'));

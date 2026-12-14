@@ -17,6 +17,11 @@ main:focus { outline: none; }
 .shell-footer { max-width: var(--ui-content-width); margin: 0 auto; padding: var(--ui-space-4); border-top: 1px solid var(--ui-border); display: grid; gap: var(--ui-space-1); color: var(--ui-text-muted); font-size: var(--ui-text-sm); }
 .shell-footer .muted { margin: 0; }
 .shell-notfound { text-align: center; padding: var(--ui-space-7) 0; display: grid; gap: var(--ui-space-2); justify-items: center; border: 0; }
+/* the attention manager (attention.ts) holds this floating thing back until it is its turn */
+[data-attention-wait] { display: none !important; }
+.shell-install-offer .shell-install-text, .shell-install-offer .ui-card-title { margin: 0; }
+.shell-install-steps { margin: 0; padding-left: var(--ui-space-5); }
+.shell-install-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); }
 .shell-toasts { position: fixed; right: 12px; bottom: 12px; display: grid; gap: var(--ui-space-2); z-index: 60; max-width: min(360px, calc(100vw - 24px)); }
 .shell-toast { margin: 0; padding: 10px 14px; border-radius: var(--ui-radius); background: var(--ui-surface); color: var(--ui-text); border: 1px solid var(--ui-border); border-left: 4px solid var(--ui-accent); box-shadow: var(--ui-shadow-md); }
 .shell-toast-success { border-left-color: var(--ui-success); }

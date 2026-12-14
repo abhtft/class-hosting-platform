@@ -4,6 +4,8 @@
   --ok: #1d8a4e; --ok-bg: #e4f5ea; --warn: #b26a00; --warn-bg: #fff0d6;
   --bad: #c0362c; --bad-bg: #fde8e6; --off: #5d6675; --off-bg: #eceef2;
   --radius: 10px; --gutter: 16px;
+  /* the install and update bars (install.js, app-update.js, shared with the student kit) read the kit's token names */
+  --ui-accent: var(--accent); --ui-accent-text: var(--accent-text); --ui-surface: var(--card); --ui-text: var(--text); --ui-border: var(--line);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

@@ -25,6 +25,8 @@ const config = (() => {
 const FRONTEND = config.frontend || 'frontend';
 const BACKEND = config.backend || 'backend';
 const LIMITS = { files: 500, unzippedBytes: 250 * 1024 * 1024, zippedBytes: 50 * 1024 * 1024 }; // the platform's backend limits
+/** The kinds of app site.json may name (INTERVIEW.md). */
+const APP_KINDS = ['coaching', 'portfolio', 'shop', 'community', 'tool', 'event', 'other'];
 const SKIP = new Set(['node_modules', '.git', '.kit-backup', 'dist', 'build', 'out', '__pycache__', '.venv', '.idea', '.vscode']);
 const ENTRIES = { 'index.mjs': 'node', 'index.js': 'node', 'app.py': 'python' };
 
@@ -292,6 +294,11 @@ if (config.appBaseline === true && hasFrontend) {
   } else if (!site.name || site.name === 'My class project') {
     baselineOk = false;
     add('warn', 'baseline-site-name', `${FRONTEND}/src/site.json still has the starter's app name.`, 'Set "name" (and "description") to your app\'s own words.');
+  }
+  // the kind of app (kit 2.22): optional, one of seven words; it picks the interview questions now and the recipe and checks later
+  if (site && typeof site === 'object' && site.kind !== undefined) {
+    if (!APP_KINDS.includes(site.kind)) add('warn', 'site-kind-unknown', `"kind" in ${FRONTEND}/src/site.json is ${JSON.stringify(site.kind)}, which the kit does not know, so it is treated as "other".`, `Use one of: ${APP_KINDS.join(', ')} (INTERVIEW.md, "Extra questions by kind of app").`);
+    else add('ok', 'site-kind', `Kind of app: ${site.kind}.`);
   }
   // the other core items: a description and title, the page language, a privacy page
   const indexHtml = (() => { try { return readFileSync(join(frontendDir, 'index.html'), 'utf8'); } catch { return ''; } })();

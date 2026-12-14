@@ -4,6 +4,29 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.21.0-dev)
 
+**The visit test, phase 1 of the student app quality plan (kit change only, no platform or AWS change).** Plan: the Claude Doc "Student apps: creative freedom with quality guardrails", phase 1, item 2.
+
+- **New `npm run check:visit`** (`tools/visit.mjs`): builds the app and opens each page in a real browser, on a phone (390 x 844) and a computer (1280 x 800), in light and dark. It reports speed with Lighthouse (main content within 2.5 s, layout shift 0.1 or less, blocked time 200 ms or less), accessibility with axe-core (WCAG 2.2 AA rules), sideways scrolling on a phone, and pinned bars or pop-ups that cover each other. It ends with a visitor score (0 to 100) and the three fixes that would help visitors most, and saves the full report in `.cache/visit/report.json`. `--url` visits a published site, `--quick` the home page only.
+- **Warn-only.** It always exits 0. The tools (Playwright, axe-core, Lighthouse, pinned) are installed once into `.cache/visit/` with install scripts off; nothing is added to the project's packages. `CLASS_VISIT_CHROME` uses a browser that is already installed.
+- **The GitHub deploy** (`tools/ci.mjs`) runs the quick form after a good deploy and shows a table on the run's summary page; it never changes the result. `CLASS_VISIT=off` skips it.
+- **Platform CI:** a new warn-only `visit` job runs the visit test on the starter on every push, so changes to the kit's look and overlays are measured.
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
+**Kind of app and the design brief, phase 1 item 3 of the student app quality plan (kit change only).**
+
+- **`"kind"` in `site.json`** (optional): `coaching`, `portfolio`, `shop`, `community`, `tool`, `event` or `other` (the starter says `other`). `npm run check` shows it, warns about any other word (`site-kind-unknown`, treated as `other`) and says nothing when it is left out, so older apps are not touched. It changes nothing on the page yet; later steps use it for recipes and checks.
+- **`INTERVIEW.md`:** a new **Coaching institute or tuition centre** kind, the `kind` word for every kind, and a **design brief** step: before `SPEC.md` the AI offers 2 or 3 really different directions (look, type, first screen, motion: still, gentle or lively, always stopping for reduced motion) and the student picks one. `SPEC.md` gains a **Kind** line and a **Design direction** block (in place of "Look").
+- **What you must do:** nothing. It reaches students when you publish the kit.
+
+**One floating thing at a time: the attention manager, `<InstallOffer>` and `<InquiryCta>`, phase 1 item 1 of the student app quality plan (kit change and the lead card script).**
+
+- **Attention manager** (`src/platform/attention.ts`, loaded by `AppShell`): at most one floating thing on screen, in this order: messages, the "new version" bar, the enquiry card, the install offer. The rest wait their turn. Older copies of `install.js` and `app-update.js` are recognised and wait too.
+- **Install offer:** never on a first visit; it comes from the second visit, or after a moment the app marks with `<InstallOffer>`. "Not now" is kept for 30 days on the device. The button's name now matches its text, its tap targets are 44 pixels tall, and it slides in only when the visitor allows motion.
+- **`<InstallOffer>` and `<InquiryCta>`** (exported from `./platform`): an install card and an enquiry button the app places in its own pages. `<InquiryCta>` opens the teacher's enquiry card (or links to `/contact` when the card is off) and hides the floating Enquire button.
+- **Colours:** the install bar, the update bar and the enquiry card take the app's theme (`--ui-accent` and the surface tokens), and neutral grey where an app has none. No fixed blue.
+- **Lead card** (`lambda/lead_widget.js`): hands over to the manager when the app has it, keeps today's floating pill otherwise, opens from `window.classLead.open()`, and has larger tap targets and focus outlines.
+- **What you must do:** `apply` for the lead card script and publish the kit; each works without the other.
+
 **A proper Feedback form on every student site (no new AWS resource or permission).** Guide: `docs/SITE_FEEDBACK.md`; checklist: `docs/learning/testing/SITE_FEEDBACK_TESTING.md`.
 
 - **Kit:** the Feedback button opens a styled form (a window on a laptop, a sheet on a phone, light and dark, English or Hindi): type, part of the site, summary, details, page details. It is a platform file (`frontend/src/platform/SiteFeedback.tsx`), so a rewritten `styles.css` can no longer break it. `npm run deploy` moves an unchanged old one-box `FeedbackButton.tsx` to the new one (backed up); `npm run check` warns `feedback-old-form` otherwise.
@@ -40,6 +63,7 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Two keys turn it on:** the business lists the site under **Show on websites** in Studio, and the teacher switches **Studio chat** on in the project's drawer. The switch is refused for a site whose `site.json` says it is for people under 18.
 - **Nothing a visitor writes is kept:** the conversation lives in the visitor's tab; logs and traces carry ids and numbers only. Limits: 20 messages per visitor per hour, 300 per site per day, 1000 characters (settings group `siteChat`).
 - **What you must do:** after the AWS move, `plan` and `apply` on a stack with Chatwoot on (new `SiteChatApi` and `SiteChatFunction`, narrow new permissions listed in HANDOFF 29), then deploy Studio. Checklist: `docs/learning/testing/SITE_CHAT_TESTING.md`.
+>>>>>>> develop
 
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
