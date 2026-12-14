@@ -520,6 +520,55 @@ assert gw("/b/ivy/x", at=t0 + 14)[0] == 200
 os.environ["GATEWAY_CACHE_SECONDS"], os.environ["GATEWAY_NEGATIVE_CACHE_SECONDS"] = "0", "0"
 gateway._cache.clear()
 
+# ===================== a move between accounts: the student's own settings come back on the first publish =====================
+class MovedSSM:
+    """The parameter installer/transfer.mjs leaves for each site with a backend (a SecureString holding a JSON object)."""
+    def __init__(self):
+        self.params, self.reads, self.deleted = {}, [], []
+
+    def get_parameter(self, Name, WithDecryption=False):
+        self.reads.append((Name, WithDecryption))
+        if Name not in self.params:
+            from botocore.exceptions import ClientError
+            raise ClientError({"Error": {"Code": "ParameterNotFound", "Message": ""}}, "GetParameter")
+        return {"Parameter": {"Value": self.params[Name]}}
+
+    def delete_parameter(self, Name):
+        self.deleted.append(Name)
+        self.params.pop(Name, None)
+
+
+moved = MovedSSM()
+backends._clients["ssm"] = moved
+os.environ["BACKEND_ENV_PARAM"] = "/student-deploy/backend-env"
+moved.params["/student-deploy/backend-env/jack"] = json.dumps({"GREETING": "moved-value-7", "AI_MODEL": "old-model", "AWS_REGION": "x", "NUMBER": 5})
+import ai  # noqa: E402
+real_env_for = ai.env_for
+ai.env_for = lambda item: {"AI_MODEL": "platform-model"}  # as if the class AI were on for this student
+try:
+    jack_id, jack, _ = new_student("jack")
+    teacher(jack_id, enabled=True)
+    assert deploy(jack, "jack", {"app.py": APP}) == "ready"
+finally:
+    ai.env_for = real_env_for
+variables = lam.functions["sd-jack"]["config"]["Environment"]["Variables"]
+assert variables == {"GREETING": "moved-value-7", "AI_MODEL": "platform-model"}, variables  # the platform wins; reserved names and non-text values are dropped
+assert moved.reads == [("/student-deploy/backend-env/jack", True)] and moved.deleted == ["/student-deploy/backend-env/jack"], (moved.reads, moved.deleted)
+assert backend_of(jack)["env_names"] == ["AI_MODEL", "GREETING"]
+assert deploy(jack, "jack", {"app.py": APP}) == "ready" and len(moved.reads) == 1, "only the first publish looks for saved settings"
+kelly_id, kelly, _ = new_student("kelly")
+teacher(kelly_id, enabled=True)
+assert deploy(kelly, "kelly", {"app.py": APP}) == "ready" and moved.deleted == ["/student-deploy/backend-env/jack"], "no saved settings: nothing deleted"
+assert lam.functions["sd-kelly"]["config"]["Environment"]["Variables"] == {}
+moved.params["/student-deploy/backend-env/liam"] = json.dumps({f"V{i:02d}": "x" * 900 for i in range(40)})
+liam_id, liam, _ = new_student("liam")
+teacher(liam_id, enabled=True)
+assert deploy(liam, "liam", {"app.py": APP}) == "ready", "settings too large for Lambda never stop a publish"
+assert "/student-deploy/backend-env/liam" in moved.params, "too large: kept for the teacher to look at"
+del os.environ["BACKEND_ENV_PARAM"]
+backends._clients.pop("ssm")
+print("  ok  a moved backend gets its own settings back on its first publish, the platform's values win, and the saved copy is deleted")
+
 # ===================== the REAL S3 client hands out SigV4 presigned URLs =====================
 # (fakes cannot show this: the first live run failed with SignatureDoesNotMatch because the default client signs with SigV2)
 fake_s3 = backends._clients.pop("s3")

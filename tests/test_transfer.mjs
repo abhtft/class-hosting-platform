@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDnsRows, carriedParameters, CSV_COLUMNS, dnsCsv, transfer } from '../installer/transfer.mjs';
+import { addressPairs, buildDnsRows, carriedParameters, CSV_COLUMNS, dnsCsv, saveBackendEnv, transfer } from '../installer/transfer.mjs';
 import { sampleHtml } from '../installer/verify.mjs';
 
 const work = mkdtempSync(join(tmpdir(), 'transfer-'));
@@ -83,6 +83,7 @@ function account(id, { stack = null, parameters = {}, tokens = [], stored = [], 
     if (svc === 'ssm' && op === 'put-parameter') { const b = JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8')); if (b.Name in w.ssm && !b.Overwrite) throw new Error('ParameterAlreadyExists'); w.ssm[b.Name] = b.Value; w.ssmTypes[b.Name] = b.Type; return ''; }
     if (svc === 's3' && op === 'sync') { if (args[2].startsWith('s3://')) { mkdirSync(args[3], { recursive: true }); writeFileSync(join(args[3], 'index.html'), 'x'); } return ''; }
     if (svc === 'cloudfront' && op === 'create-invalidation') return '{}';
+    if (svc === 'lambda' && op === 'get-function-configuration') { const env = w.lambdaEnv?.[opt('--function-name')]; if (!env) throw new Error('ResourceNotFoundException'); return JSON.stringify(env); }
     throw new Error(`fake aws (${id}): unexpected ${args.join(' ')}`);
   };
   return { fn, calls, w, log };
@@ -238,6 +239,31 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   for (const secret of SECRETS) assert.ok(!everything.includes(secret), `${secret} never appears on a command line, in the state, the report, the messages or the DNS file`);
   assert.ok(src.calls.every((a) => !/^(put|delete|create|update|batch|execute|request)/.test(a[1])), 'the source account was only read');
   console.log('  ok  secrets: Chatwoot connections, AI keys, Google client and GitHub App copied under the new stack\'s names, an existing one left as it is and named; no value on a command line, in the state, the report or the DNS file; the old account only read');
+}
+
+// ---------- a student backend's own settings wait in the new account for its first publish there ----------
+{
+  assert.deepEqual(addressPairs({ PortalUrl: 'https://old.example/x', BucketName: 'b', Same: 'https://same/' }, { PortalUrl: 'https://new.example/', Same: 'https://same/' }), [['https://old.example', 'https://new.example']]);
+  const { src, dst } = make();
+  src.w.parameters = { ...sourceParams, RootDomain: '', CertificateArn: '', PortalAlias: 'false' };
+  src.w.lambdaEnv = { 'sd-alice': { GREETING: 'BACKEND-SECRET-6', CALLBACK: 'https://old-portal.cloudfront.net/api/x', OPENAI_API_KEY: 'PLATFORM-KEY-7', AWS_LAMBDA_X: 'y' } };
+  const folder = stateDir();
+  const said = [];
+  const result = await transfer({ source: ctxFor(src), target: ctxFor(dst, { stack: 'student-hosting-rehearsal' }), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: folder, say: (t) => said.push(t) });
+  const param = '/student-deploy-rehearsal/backend-env/alice';
+  assert.equal(dst.w.ssmTypes[param], 'SecureString');
+  assert.deepEqual(JSON.parse(dst.w.ssm[param]), { GREETING: 'BACKEND-SECRET-6', CALLBACK: 'https://new-portal.cloudfront.net/api/x' }, 'what the student set, with the old portal address changed to the new one; the platform\'s own values are left out');
+  const state = JSON.parse(readFileSync(join(folder, 'transfer.json'), 'utf8'));
+  assert.deepEqual(state.backends, { saved: ['alice'], rewritten: 1 });
+  const everything = [JSON.stringify(result), JSON.stringify(state), said.join('\n'), ...[...src.calls, ...dst.calls].map((a) => a.join(' '))].join('\n');
+  for (const secret of ['BACKEND-SECRET-6', 'PLATFORM-KEY-7']) assert.ok(!everything.includes(secret), `${secret} never appears on a command line, in the state, the report or the messages`);
+  assert.ok(src.calls.every((a) => !/^(put|delete|create|update|batch|execute|request)/.test(a[1])), 'the source account was only read');
+  const dry = make();
+  dry.src.w.lambdaEnv = src.w.lambdaEnv;
+  const target = ctxFor(dry.dst);
+  assert.deepEqual(saveBackendEnv(ctxFor(dry.src), { ...target, dryRun: true }, tokenItems, '/student-deploy/backend-env/', [], {}), { saved: ['alice'], rewritten: 0 });
+  assert.ok(!dry.src.calls.length && !dry.dst.calls.length, 'a dry run reads and writes nothing');
+  console.log('  ok  student backends: the settings the student set wait in the new account (one SecureString per site), old addresses changed, platform values left out, no value anywhere else');
 }
 
 // ---------- a transfer between other accounts in the same folder is refused ----------

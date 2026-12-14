@@ -20,7 +20,7 @@ export const CSV_COLUMNS = ['who', 'name', 'type', 'old_value', 'new_value', 'no
 export const NOT_CARRIED = new Set(['RootDomain', 'CertificateArn', 'PortalAlias', 'TenantDistributionId', 'ConnectionGroupId', 'RoutingEndpoint', 'AlertEmailParameter',
   'BackendInflightGlobal', 'BackendInflightPerStudent', 'BackendApiRate', 'BackendApiBurst', 'BackendWaitMs',
   'GatewayReservedConcurrency', 'StorageReservedConcurrency', 'ChatwootAdminReservedConcurrency',
-  'KeysParameterName', 'TeacherParameterName', 'AuthGoogleParameterName', 'GitHubParameterName', 'AiSecretName', 'ChatwootSecretPrefix']);
+  'KeysParameterName', 'TeacherParameterName', 'AuthGoogleParameterName', 'GitHubParameterName', 'AiSecretName', 'ChatwootSecretPrefix', 'BackendEnvParameterPrefix']);
 
 /** The old platform's settings to give the new one: { carry, skipped }. `known` is the set of parameters the new template has; one it lacks is skipped and named. */
 export function carriedParameters(sourceParameters, known) {
@@ -116,6 +116,68 @@ export function copySecrets(source, target, from, to, { say = () => {} } = {}) {
   return { copied, kept };
 }
 
+// What the platform itself puts on a student backend (lambda/ai.py, storage.py, knowledge.py, auth.py, capabilities.py: their env_for). The new platform
+// sets these again on the first publish; only what the student set is kept. AWS's own names (AWS_*, LAMBDA_*, TZ) are never a student's.
+export const PLATFORM_ENV_NAMES = new Set(['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'AI_MODEL', 'CLASS_STORAGE_URL', 'CLASS_STORAGE_KEY', 'CLASS_KNOWLEDGE_URL', 'CLASS_KNOWLEDGE_KEY',
+  'CLASS_AUTH_HOST', 'CLASS_AUTH_CLIENT_ID', 'CLASS_AUTH_ISSUER', 'CLASS_AUTH_REDIRECT', 'CLASS_AUTH_HOME', 'CLASS_AUTH_KEY', 'CLASS_AUTH_DAYS',
+  'CLASS_RES_QUEUE_URL', 'CLASS_RES_SCHEDULE', 'CLASS_RES_TABLE', 'CLASS_RES_BUCKET', 'CLASS_RES_EMAIL_FROM']);
+const AWS_ENV = /^(AWS_|LAMBDA_|_)|^TZ$/;
+
+/** The old platform's web addresses and the new one's, output by output (only https addresses that changed), longest first: [[old origin, new origin]]. */
+export function addressPairs(fromOutputs, toOutputs) {
+  const origin = (v) => (typeof v === 'string' ? /^https:\/\/[^/?#\s"']+/.exec(v)?.[0] ?? '' : '');
+  const pairs = new Map();
+  for (const [key, value] of Object.entries(fromOutputs ?? {})) {
+    const a = origin(value);
+    const b = origin(toOutputs?.[key]);
+    if (a && b && a !== b) pairs.set(a, b);
+  }
+  return [...pairs].sort((x, y) => y[0].length - x[0].length);
+}
+
+/** A backend's own settings: what the student set (the platform's and AWS's names left out), with the old platform's addresses changed to the new ones. */
+export function studentEnv(variables, pairs = []) {
+  const kept = {};
+  let rewritten = 0;
+  for (const [name, value] of Object.entries(variables ?? {})) {
+    if (PLATFORM_ENV_NAMES.has(name) || AWS_ENV.test(name) || typeof value !== 'string') continue;
+    let out = value;
+    for (const [from, to] of pairs) out = out.split(from).join(to);
+    if (out !== value) rewritten += 1;
+    kept[name] = out;
+  }
+  return { kept, rewritten };
+}
+
+/**
+ * Keep each student backend's own settings for its first publish on the new platform (lambda/backends.py reads, applies and deletes them). The old
+ * function's settings are read from the old account and written to ONE SecureString per site in the new one, <prefix>/<site>, through a private
+ * temporary file deleted at once: never on a command line, in the backup, a message or the report. `items` are the old platform's token records.
+ * Returns the site names and how many values had an old platform address changed: { saved, rewritten }.
+ */
+export function saveBackendEnv(source, target, items, prefix, pairs, { say = () => {} } = {}) {
+  const saved = [];
+  let rewritten = 0;
+  for (const item of items ?? []) {
+    const slug = item.slug?.S;
+    const fn = item.backend?.M?.function_name?.S;
+    if (!slug || !fn) continue;
+    const name = `${String(prefix).replace(/\/+$/, '')}/${slug}`;
+    if (target.dryRun) { target.would.push(`aws ssm put-parameter --name ${name} --type SecureString (the backend's own settings, hidden)`); saved.push(slug); continue; }
+    let variables;
+    try { variables = engine.awsCall(source, ['lambda', 'get-function-configuration', '--function-name', fn, '--query', 'Environment.Variables'], { json: true }); } catch { continue; } // no such function any more: nothing to keep
+    const { kept, rewritten: changed } = studentEnv(variables, pairs);
+    if (!Object.keys(kept).length) continue;
+    // Intelligent-Tiering: a standard parameter (free) unless the settings are over 4 KB of text
+    const file = secretFile(JSON.stringify({ Name: name, Type: 'SecureString', Tier: 'Intelligent-Tiering', Overwrite: true, Value: JSON.stringify(kept) }));
+    try { engine.awsCall(target, ['ssm', 'put-parameter', '--cli-input-json', `file://${file.file}`]); } finally { file.done(); }
+    saved.push(slug);
+    rewritten += changed;
+  }
+  if (saved.length) say(`Student backends: the settings of ${saved.length} kept for their first publish on the new platform.`);
+  return { saved, rewritten };
+}
+
 const statePath = (dir) => join(dir, 'transfer.json');
 const readState = (dir) => { try { return JSON.parse(readFileSync(statePath(dir), 'utf8')); } catch { return null; } };
 const writeState = (dir, state) => { mkdirSync(dir, { recursive: true }); writeFileSync(statePath(dir), `${JSON.stringify(state, null, 2)}\n`); };
@@ -171,6 +233,10 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
       say('Copying the secrets (Chatwoot agents, AI keys, Google sign-in, GitHub App)...');
       const targetParams = engine.stackOutputs(targetCtx).parameters;
       state.secrets = copySecrets(source, targetCtx, secretNames(sourceInfo.parameters), secretNames(targetParams), { say });
+      say('Keeping the student backends\' own settings for their first publish on the new platform...');
+      const oldItems = existsSync(join(folder, 'tokens.json')) ? JSON.parse(readFileSync(join(folder, 'tokens.json'), 'utf8')) : [];
+      const prefix = targetParams.BackendEnvParameterPrefix || engine.stackNames(targetCtx.stack).BackendEnvParameterPrefix;
+      state.backends = saveBackendEnv(source, targetCtx, oldItems, prefix, addressPairs(sourceInfo.outputs, engine.stackOutputs(targetCtx).outputs), { say });
     } finally {
       if (!keepFolder) { try { rmSync(folder, { recursive: true, force: true }); } catch { /* removed with the system's temp clean-up */ } }
     }

@@ -31,7 +31,8 @@ export function stackNames(stack = DEFAULT_STACK) {
   const suffix = legacy ? '' : (stack.startsWith(`${DEFAULT_STACK}-`) && stack.length > DEFAULT_STACK.length + 1 ? stack.slice(DEFAULT_STACK.length + 1) : stack);
   const root = legacy ? '/student-deploy' : `/student-deploy-${suffix}`;
   return { KeysParameterName: `${root}/keys`, TeacherParameterName: `${root}/teacher`, AuthGoogleParameterName: `${root}/auth-google`,
-    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}`, ChatwootSecretPrefix: legacy ? 'chatwoot/' : `chatwoot-${suffix}/` };
+    GitHubParameterName: `${root}/github-app`, AiSecretName: legacy ? 'openrouter' : `openrouter-${suffix}`, ChatwootSecretPrefix: legacy ? 'chatwoot/' : `chatwoot-${suffix}/`,
+    BackendEnvParameterPrefix: `${root}/backend-env` };
 }
 
 /** The AI secret this platform reads: the live stack's own name when there is a stack (older platforms keep "openrouter" whatever the stack is called), else the name a new install would give it. */
@@ -194,7 +195,7 @@ export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
   p.ConnectionGroupId = config.tenant?.connectionGroupId ?? '';
   p.RoutingEndpoint = config.tenant?.routingEndpoint ?? '';
   for (const [k, v] of Object.entries(config.capacity ?? {})) if (CAPACITY_DEFAULTS[k] !== v) p[k] = v; // only what differs from the defaults
-  for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // only a first install sets these; an update leaves the stack's names as they are
+  for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // a first install sets these; an update passes only a name the live stack does not have yet (plan)
   if (config.alertParam) p.AlertEmailParameter = config.alertParam; // only when set: a stack that has one keeps it, and an empty value would switch the alarms off
   return Object.entries(p).map(([k, v]) => `${k}=${v}`);
 }
@@ -608,6 +609,9 @@ export async function plan(ctx, change = {}) {
   const live = stackOutputs({ ...ctx, stack: config.stack });
   config.tenant = tenantFromParameters(live.parameters); // the live stack is the truth: an update must never clear the ids it already has
   config.alertParam = live.parameters.AlertEmailParameter || config.alertParam || '';
+  // a name the stack already has never changes (CloudFormation keeps it). A second platform installed before a name existed gets that name's own value
+  // on this update, never the first platform's default (so the dev stack never shares the live stack's Chatwoot connections or saved backend settings)
+  if (config.stack !== DEFAULT_STACK) config.names = Object.fromEntries(Object.entries(stackNames(config.stack)).filter(([k]) => !(k in live.parameters)));
   const quota = readLambdaQuota({ ...ctx, stack: config.stack });
   config.capacity = capacityFor(quota ?? Number(live.parameters.BackendInflightGlobal ?? 3) * CHAIN + 10); // unreadable: keep what the stack has
   if (config.tenant && !config.features.includes('customdomains')) config.features = [...config.features, 'customdomains'].sort();
