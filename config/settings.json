@@ -5522,6 +5522,10 @@
       "reason": "Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small."
     },
     {
+      "code": "feedback.MAX_REPLY_CHARS",
+      "reason": "Length cap on a teacher's reply to a student's feedback (500 characters), agreed in the Inbox spec S3."
+    },
+    {
       "code": "feedback.MAX_PORTAL_ITEMS",
       "reason": "Cap on non-token portal feedback items (newest 100) in TokensTable."
     },

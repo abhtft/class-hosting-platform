@@ -733,6 +733,11 @@ def dispatch(method, path, body, event, now, site_url):
             import feedback
             code, data = feedback.mark_done(fb_done.group(1), now)
             return reply(code, **data)
+        fb_reply = re.fullmatch(r"/api/admin/feedback/([^/]+)/reply", path)  # a short answer the student sees in their feedback list
+        if method == "POST" and fb_reply:
+            import feedback
+            code, data = feedback.reply(fb_reply.group(1), body, now)
+            return reply(code, **data)
         people = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/people(/remove)?", path)  # who is on a project (access.py)
         if people:
             import access

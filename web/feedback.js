@@ -111,7 +111,8 @@ function studentInbox(items) {
     items.length ? h('div', { class: 'fb-list' }, items.map((x) => h('div', { class: 'fb-row' },
       h('div', {}, h('span', { class: `fb-type fb-${x.type}` }, (TYPES.find(([k]) => k === x.type) || [0, 'Other'])[1]), ' ',
         h('strong', {}, x.summary), x.has_image ? h('span', { class: 'small muted' }, ' · screenshot') : null),
-      h('div', { class: 'small muted' }, `${x.area ? `${x.area} · ` : ''}${date(x.created_at)} · `, x.done ? 'Done' : 'Open'))))
+      h('div', { class: 'small muted' }, `${x.area ? `${x.area} · ` : ''}${date(x.created_at)} · `, x.done ? 'Done' : 'Open'),
+      x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Teacher’s reply: '), x.reply.text) : null)))
       : h('div', { class: 'empty' }, 'Nothing sent yet.'),
     h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
   dialog.addEventListener('close', () => dialog.remove());
