@@ -310,6 +310,7 @@ SETTINGS = {
     "install.routingEndpoint": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.connectionGroupId": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "ai.secretName": {"type": "text", "default": "openrouter", "min": None, "max": None, "env": "AI_SECRET_NAME"},
+    "chatwoot.secretPrefix": {"type": "text", "default": "chatwoot/", "min": None, "max": None, "env": "CHATWOOT_SECRET_PREFIX"},
     "install.authGoogleParameter": {"type": "text", "default": "/student-deploy/auth-google", "min": None, "max": None, "env": "AUTH_GOOGLE_PARAM"},
     "auth.sessionDays": {"type": "int", "default": 7, "min": 1, "max": 30, "env": None},
     "identity.maxListedEmails": {"type": "int", "default": 300, "min": 1, "max": 1000, "env": None},
