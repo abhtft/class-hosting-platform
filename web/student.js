@@ -229,7 +229,7 @@ function renderDomain() {
   const c = token.custom_domain;
   if (!c || !c.available) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  const sig = JSON.stringify([c.enabled, c.domain, c.state, token.can_deploy, dnsHint?.message]);
+  const sig = JSON.stringify([c.enabled, c.domain, c.state, token.can_deploy, dnsHint?.message, c.bare?.domain, c.bare?.state, c.bare?.error]);
   if (sig === domainSig) return;
   domainSig = sig;
   clearTimeout(domainTimer);
@@ -259,7 +259,7 @@ function renderDomain() {
   } }, 'Save');
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save.click(); });
   fill(box, h('h2', {}, 'Custom domain'),
-    h('p', { class: 'muted small', style: 'margin:0' }, 'Use your own address, for example www.yourname.com. Use a subdomain such as www or app: a bare domain cannot use a CNAME at most DNS providers. You will add one DNS record, and HTTPS is set up automatically.'),
+    h('p', { class: 'muted small', style: 'margin:0' }, 'Use your own address, for example yourname.com. Your site opens at www.yourname.com first; after that you can add yourname.com (without www), which sends visitors to the www address. You add DNS records at your domain provider, and HTTPS is set up automatically.'),
     h('label', {}, 'Your domain', input), error, h('div', {}, save));
 }
 
@@ -294,8 +294,54 @@ function renderDomainProgress(box, c) {
   fill(box, h('h2', {}, 'Custom domain'), h('div', {}, h('div', { class: 'small muted' }, 'Domain'), h('div', { style: 'font-weight:600;word-break:break-all' }, c.domain)),
     steps, h('p', { class: 'muted small', style: 'margin:0', role: 'status' }, c.message), dns, error,
     h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-      c.state === 'live' ? h('a', { href: c.site_url, target: '_blank', rel: 'noopener' }, `Open ${c.site_url}`) : null, remove));
+      c.state === 'live' ? h('a', { href: c.site_url, target: '_blank', rel: 'noopener' }, `Open ${c.site_url}`) : null, remove),
+    c.state === 'live' ? renderBare(c, error) : null);
   if (c.state !== 'live') domainTimer = setTimeout(() => pollDomain(error), 8000);
+  else if (c.bare?.domain && c.bare.state !== 'live') domainTimer = setTimeout(() => pollDomain(error), 20000);
+}
+
+/** The name without www, beside a live www domain: offer it, show the record for it, follow its steps. */
+function renderBare(c, errorBox) {
+  const b = c.bare;
+  if (!b?.possible) return null;
+  const bare = b.domain || c.domain.replace(/^www\./, '');
+  if (!b.domain) {
+    const add = h('button', { class: 'small', onclick: async () => {
+      add.disabled = true;
+      try {
+        ({ token } = await call('/api/student/domain/bare', { method: 'PUT' }));
+        renderDomain();
+      } catch (e) {
+        errorBox.textContent = e.message;
+        add.disabled = false;
+      }
+    } }, `Also open ${bare}`);
+    return h('div', { class: 'stack', style: 'border-top:1px solid var(--line, #ddd);padding-top:12px' },
+      h('div', { style: 'font-weight:600' }, 'Without www'),
+      h('p', { class: 'muted small', style: 'margin:0' }, `Let visitors who type ${bare} reach your site too. They are sent to ${c.domain}.`), h('div', {}, add));
+  }
+  if (b.state === 'live') {
+    return h('div', { class: 'stack', style: 'border-top:1px solid var(--line, #ddd);padding-top:12px' },
+      h('div', { style: 'font-weight:600' }, `Without www: ${bare}`), h('p', { class: 'muted small', style: 'margin:0', role: 'status' }, b.message));
+  }
+  const waiting = b.state === 'waiting_dns';
+  return h('div', { class: 'stack', style: 'border-top:1px solid var(--line, #ddd);padding-top:12px' },
+    h('div', { style: 'font-weight:600' }, `Without www: ${bare}`),
+    h('p', { class: 'muted small', style: 'margin:0', role: 'status' }, b.message),
+    waiting ? h('div', { class: 'stack' },
+      h('p', { style: 'margin:0' }, 'A name without www cannot have a normal CNAME, so add the record your DNS provider offers for it:'),
+      h('table', { class: 'dns' },
+        h('tr', {}, h('th', {}, 'Provider'), h('th', {}, 'Type'), h('th', {}, 'Name'), h('th', {}, 'Target')),
+        h('tr', {}, h('td', {}, 'Cloudflare'), h('td', {}, 'CNAME (flattened)'), h('td', {}, '@'), h('td', {}, c.cname_target)),
+        h('tr', {}, h('td', {}, 'Route 53'), h('td', {}, 'A, Alias: yes'), h('td', {}, bare), h('td', {}, c.cname_target)),
+        h('tr', {}, h('td', {}, 'Others'), h('td', {}, 'ALIAS or ANAME'), h('td', {}, '@'), h('td', {}, c.cname_target))),
+      h('p', { style: 'margin:0' }, 'Then add these two TXT records too. They prove to AWS that the name is yours (a flattened or ALIAS record alone does not):'),
+      h('table', { class: 'dns' },
+        h('tr', {}, h('th', {}, 'Type'), h('th', {}, 'Name'), h('th', {}, 'Value')),
+        h('tr', {}, h('td', {}, 'TXT'), h('td', {}, '_cf-challenge'), h('td', {}, c.cname_target)),
+        h('tr', {}, h('td', {}, 'TXT'), h('td', {}, '_'), h('td', {}, c.cname_target))),
+      h('p', { class: 'muted small', style: 'margin:0' }, `Some providers want full names (${bare}, _cf-challenge.${bare}, _.${bare}). On Cloudflare, a CNAME on the root name is flattened automatically; set it to DNS only (grey cloud). If your provider has no ALIAS or ANAME record, use its "forwarding" or "redirect" to https://${c.domain} instead (some providers forward only http). This part updates by itself.`),
+      b.error ? h('p', { class: 'muted small', role: 'status', style: 'margin:0' }, `Last check: ${b.error}`) : null) : null);
 }
 
 /** Setup advances one step per call, so poll until live (or removed). */
@@ -308,6 +354,7 @@ async function pollDomain(errorBox) {
     renderDomain(); // a changed state rebuilds the card, which schedules its own next poll
     const c = token.custom_domain;
     if (domainSig === before && c.domain && c.state !== 'live') domainTimer = setTimeout(() => pollDomain(errorBox), 8000);
+    else if (domainSig === before && c.state === 'live' && c.bare?.domain && c.bare.state !== 'live') domainTimer = setTimeout(() => pollDomain(errorBox), 20000);
   } catch (e) {
     if (errorBox?.isConnected) errorBox.textContent = e.message;
     domainTimer = setTimeout(() => pollDomain(errorBox), 15000);

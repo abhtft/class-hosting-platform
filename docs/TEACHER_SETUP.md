@@ -180,7 +180,10 @@ A student can use **their own domain** (for example `www.theirname.com`) for the
 | "Your custom domain is live." | `https://<their domain>/` now shows their site |
 
 ### 7.2 What to tell students
-- Use a subdomain such as `www.` or `app.`; a **bare domain** (`theirname.com`) cannot be a CNAME at most DNS hosts (Cloudflare and a few others can flatten it).
+- Type `theirname.com` or `www.theirname.com`: the site goes live at **`www.theirname.com`** first (one CNAME). Any other subdomain (`app.theirname.com`) also works, with one name only.
+- **With and without www.** Once the www address is live, the card offers **"Also open theirname.com"**. A bare name cannot have a CNAME, so the student adds an ALIAS-style record pointing at the same custom-domain address (Cloudflare: a CNAME on `@`, flattened automatically; Route 53: an A record with Alias; others: ALIAS or ANAME) **plus two TXT records** (`_cf-challenge` and `_`, both with the custom-domain address as value) that prove ownership. The platform then issues one certificate for both names, and `theirname.com` sends visitors to `www.theirname.com` with a permanent (301) redirect, so search engines see one site.
+- A DNS host with no ALIAS/ANAME record: use the host's **forwarding/redirect** of `theirname.com` to `https://www.theirname.com` instead (no platform step; some hosts forward only `http`). On Cloudflare the simplest alternative is a proxied placeholder record on `@` plus a Redirect Rule to `https://www.theirname.com`.
+- The platform's own addresses (`<name>.<your domain>`) have **no www form**: the platform's certificate covers one level only.
 - At **Cloudflare** the record must be **DNS only** (grey cloud).
 - The CNAME must exist **before** saving the domain. CloudFront checks ownership first.
 - The domain must **not** be under your platform's own domain (`something.apps.example.com`): those names are already served by the platform.

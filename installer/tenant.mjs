@@ -28,6 +28,11 @@ export const tenantNames = (stack) => ({
 
 const methods = (items) => ({ Quantity: items.length, Items: items, CachedMethods: { Quantity: 2, Items: ['GET', 'HEAD'] } });
 
+const STUDENT_PARAMETER = { Name: 'student', Definition: { StringSchema: { Comment: 'Student name; the site lives at s3://bucket/sites/<student>/', Required: true } } };
+// Set by the portal (lambda/domains.py) on a tenant that serves both www.<domain> and <domain>: the name the other one is sent to with a 301
+// (custom-domain/spa-fallback.js). Not set: no redirect.
+export const CANONICAL_PARAMETER = { Name: 'canonical', Definition: { StringSchema: { Comment: 'The main name of a two-name custom domain (www); the other name redirects to it (none = no redirect)', Required: false, DefaultValue: 'none' } } };
+
 /** The multi-tenant distribution: the student's site from S3 (origin path /sites/<student>) and /api/* to the backend gateway. */
 export function distributionConfig({ stack, account, bucket, oacId, apiHost, secret }) {
   const names = tenantNames(stack);
@@ -38,7 +43,7 @@ export function distributionConfig({ stack, account, bucket, oacId, apiHost, sec
     Enabled: true,
     ConnectionMode: 'tenant-only',
     HttpVersion: 'http2and3',
-    TenantConfig: { ParameterDefinitions: [{ Name: 'student', Definition: { StringSchema: { Comment: 'Student name; the site lives at s3://bucket/sites/<student>/', Required: true } } }] },
+    TenantConfig: { ParameterDefinitions: [STUDENT_PARAMETER, CANONICAL_PARAMETER] },
     Origins: {
       Quantity: 2,
       Items: [
@@ -103,7 +108,11 @@ export async function enableCustomDomains(ctx, config, { say = () => {} } = {}) 
   let found;
   try { found = stackOutputs(ctx); } catch { found = { status: null, outputs: {}, parameters: {} }; } // the CLI reports a missing stack as an error
   if (!found.status) throw new InstallError(`There is no stack "${ctx.stack}" in this account.`, 'Install the platform first.');
-  if (found.parameters.TenantDistributionId) return { ok: true, already: true, tenant: tenantFromParameters(found.parameters), message: 'Custom domains are already set up.' };
+  if (found.parameters.TenantDistributionId) {
+    const tenant = tenantFromParameters(found.parameters);
+    const refreshed = await refreshCustomDomains(ctx, tenant.distributionId, { say });
+    return { ok: true, already: true, tenant, message: `Custom domains are already set up.${refreshed ? ' ' + refreshed : ''}` };
+  }
   if (!found.outputs.BackendApiUrl) throw new InstallError('Custom domains need the student backends (they route /api).', 'Switch backends on first: plan --enable backend, then apply.');
   const account = awsCall(ctx, ['sts', 'get-caller-identity'], { json: true }).Account;
   const resources = awsCall(ctx, ['cloudformation', 'list-stack-resources', '--stack-name', ctx.stack], { json: true }).StackResourceSummaries ?? [];
@@ -145,6 +154,30 @@ export async function enableCustomDomains(ctx, config, { say = () => {} } = {}) 
   return { ok: true, tenant, message: `Custom domains are ready. Students point a CNAME at ${tenant.routingEndpoint}.` };
 }
 
+
+/**
+ * Bring an existing custom-domain setup up to this version: publish the two functions again (the redirect of the bare name to www lives in
+ * spa-fallback.js) and add the "canonical" tenant parameter to a multi-tenant distribution made before it existed. Safe to repeat: the
+ * distribution is only updated when the parameter is missing. Returns a short note of what changed ('' when nothing did).
+ */
+export async function refreshCustomDomains(ctx, distributionId, { say = () => {} } = {}) {
+  if (ctx.dryRun) return 'Dry run: the two functions would be published again and the "canonical" parameter added if missing.';
+  const names = tenantNames(ctx.stack);
+  say('Custom domains: publishing the latest two CloudFront functions...');
+  ensureFunction(ctx, names.spa, readFileSync(join(ctx.repo, 'custom-domain', 'spa-fallback.js'), 'utf8'), 'Single-page-app fallback for custom domains');
+  ensureFunction(ctx, names.api, readFileSync(join(ctx.repo, 'custom-domain', 'tenant-api-route.js'), 'utf8'), 'The /api route for custom domains');
+  const current = awsCall(ctx, ['cloudfront', 'get-distribution-config', '--id', distributionId], { json: true });
+  const config = current.DistributionConfig;
+  const definitions = config.TenantConfig?.ParameterDefinitions ?? [];
+  if (definitions.some((d) => d.Name === CANONICAL_PARAMETER.Name)) return 'The functions were published again.';
+  say('Custom domains: adding the "canonical" parameter (sites open with and without www; CloudFront takes several minutes)...');
+  const body = privateFile('distribution.json', JSON.stringify({ ...config, TenantConfig: { ...(config.TenantConfig ?? {}), ParameterDefinitions: [...definitions, CANONICAL_PARAMETER] } }));
+  try {
+    awsCall(ctx, ['cloudfront', 'update-distribution', '--id', distributionId, '--if-match', current.ETag, '--distribution-config', `file://${body.path}`]);
+  } finally { body.done(); }
+  awsCall(ctx, ['cloudfront', 'wait', 'distribution-deployed', '--id', distributionId]);
+  return 'The functions were published again and the "canonical" parameter was added.';
+}
 
 /**
  * Switch custom domains off: remove every student's custom domain and the pieces (see teardownCustomDomains), then update the stack so the portal no

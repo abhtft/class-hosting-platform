@@ -497,6 +497,13 @@ DOMAIN_MESSAGES = {
     "removing": "Removing your custom domain...",
 }
 
+BARE_MESSAGES = {
+    "waiting_dns": "Waiting for the record of the name without www (see below). Your www address keeps working meanwhile.",
+    "issuing_certificate": "Found it. Issuing one HTTPS certificate for both names (usually 1-5 minutes).",
+    "finishing": "Certificate ready. Finishing setup (usually 1-5 minutes).",
+    "live": "Both names are live. The name without www sends visitors to the www address.",
+}
+
 
 def domain_view(item):
     domain = item.get("domain", "")
@@ -505,7 +512,17 @@ def domain_view(item):
         "available": bool(os.environ.get("TENANT_DISTRIBUTION_ID")), "enabled": bool(item.get("domain_enabled")),
         "domain": domain, "state": state, "message": DOMAIN_MESSAGES.get(state, ""),
         "cname_target": os.environ.get("ROUTING_ENDPOINT", ""), "site_url": f"https://{domain}/" if domain else "",
+        "bare": bare_view(item),
     }
+
+
+def bare_view(item):
+    """The name without www beside a www custom domain (domains.py): possible, its state, and CloudFront's last refusal while waiting."""
+    import domains
+    bare = item.get("domain_alt", "")
+    state = (item.get("alt_state") or "waiting_dns") if bare else "none"
+    return {"possible": bool(domains.bare_of(item.get("domain", ""))) and not item.get("domain_removing"), "domain": bare, "state": state,
+            "message": BARE_MESSAGES.get(state, ""), "error": item.get("alt_error", "") if state == "waiting_dns" else ""}
 
 
 def slugify(text):
@@ -698,11 +715,13 @@ def dispatch(method, path, body, event, now, site_url):
         if routed is None:
             return reply(404, error="Unknown route.")
         return reply(routed[0], **routed[1])
-    if path in ("/api/student/domain", "/api/student/domain/status") and method in ("PUT", "DELETE", "GET"):
+    if path in ("/api/student/domain", "/api/student/domain/status", "/api/student/domain/bare") and method in ("PUT", "DELETE", "GET"):
         import domains
         item = student_token(event, now)
         if (method, path) == ("PUT", "/api/student/domain"):
             item = domains.set_domain(item, body, now)
+        elif (method, path) == ("PUT", "/api/student/domain/bare"):
+            item = domains.add_bare(item)
         elif (method, path) == ("DELETE", "/api/student/domain"):
             item = domains.remove_domain(item)
         elif (method, path) == ("GET", "/api/student/domain/status"):
