@@ -2,7 +2,9 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased (2.22.0-dev)
+## Unreleased (2.23.0-dev)
+
+## 2.22.0
 
 **Custom domains open with and without www.** A student can type `theirshop.com` or `www.theirshop.com`; the site goes live at the www name, and the card then offers the bare name too (one certificate for both, the bare name 301-redirects to www). Platform addresses are unchanged.
 
