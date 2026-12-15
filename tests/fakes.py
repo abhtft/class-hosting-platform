@@ -87,7 +87,10 @@ class FakeTenantCloudFront:
         self.invalidations = []
         self.main_invalidations = []
         self.refuse_with = None  # (code, message): make create_distribution_tenant fail
+        self.no_canonical_parameter = False  # True: the multi-tenant distribution was made before the "canonical" parameter existed
+        self.updates = []  # every update_distribution_tenant call's arguments, for the tests
         self._n = 0
+        self._certs = 0
 
     @staticmethod
     def _error(code, message="", op="Call"):
@@ -104,8 +107,10 @@ class FakeTenantCloudFront:
             raise self._error("InvalidArgument", "Could not verify Domain Name ownership", "CreateDistributionTenant")
         assert kw["ManagedCertificateRequest"]["PrimaryDomainName"] == domain
         self._n += 1
+        self._certs += 1
         tenant = {"Id": f"dt_{self._n}", "Name": kw["Name"], "Enabled": True, "Parameters": kw["Parameters"],
-                  "Domains": [{"Domain": domain, "Status": "inactive"}], "Customizations": {}}
+                  "Domains": [{"Domain": domain, "Status": "inactive"}], "Customizations": {},
+                  "_pending_cert": f"arn:aws:acm:us-east-1:1:certificate/c{self._certs}"}
         self.tenants[tenant["Id"]] = tenant
         return {"DistributionTenant": tenant}
 
@@ -120,13 +125,31 @@ class FakeTenantCloudFront:
 
     def get_managed_certificate_details(self, Identifier):
         self._tenant(Identifier)
-        return {"ManagedCertificateDetails": {"CertificateArn": "arn:aws:acm:us-east-1:1:certificate/x", "CertificateStatus": self.cert_status}}
+        tenant = self._tenant(Identifier)
+        return {"ManagedCertificateDetails": {"CertificateArn": tenant["_pending_cert"], "CertificateStatus": self.cert_status}}
 
     def update_distribution_tenant(self, Id, IfMatch, Domains, **kw):
         tenant = self._tenant(Id)
+        self.updates.append(dict(kw, Id=Id, Domains=Domains))
+        known = {d["Domain"] for d in tenant["Domains"]}
+        added = [d["Domain"] for d in Domains if d["Domain"] not in known]
+        if any(not self._dns_ok(d) for d in added):
+            raise self._error("InvalidArgument", "Could not verify Domain Name ownership", "UpdateDistributionTenant")
+        if "Parameters" in kw:
+            if self.no_canonical_parameter and any(p["Name"] == "canonical" for p in kw["Parameters"]):
+                raise self._error("InvalidArgument", "The parameter canonical is not defined in the distribution", "UpdateDistributionTenant")
+            tenant["Parameters"] = kw["Parameters"]
+        if added:
+            tenant["Domains"] = tenant["Domains"] + [{"Domain": d, "Status": "inactive"} for d in added]
+        if "ManagedCertificateRequest" in kw:
+            self._certs += 1
+            tenant["_pending_cert"] = f"arn:aws:acm:us-east-1:1:certificate/c{self._certs}"
         if "Customizations" in kw:
             tenant["Customizations"] = kw["Customizations"]
-            tenant["Domains"][0]["Status"] = "active"
+            arn = (kw["Customizations"].get("Certificate") or {}).get("Arn")
+            if arn == tenant["_pending_cert"]:  # the certificate covers every domain the tenant had when it was requested
+                for d in tenant["Domains"]:
+                    d["Status"] = "active"
         if "Enabled" in kw:
             tenant["Enabled"] = kw["Enabled"]
 

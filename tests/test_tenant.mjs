@@ -69,10 +69,15 @@ function aws({ stack = 'CREATE_COMPLETE', parameters = {}, outputs = {}, existin
     if (svc === 'cloudfront' && op === 'update-connection-group') { w.groups.find((g) => g.Id === opt('--id')).Enabled = false; return ''; }
     if (svc === 'cloudfront' && op === 'delete-connection-group') { if (w.groups.find((g) => g.Id === opt('--id')).Enabled) throw new Error('must be disabled first'); w.groups = w.groups.filter((g) => g.Id !== opt('--id')); w.gone.push('group'); return ''; }
     if (svc === 'cloudfront' && op === 'list-distributions-by-connection-mode') return JSON.stringify({ DistributionList: { Items: w.distributions } });
-    if (svc === 'cloudfront' && op === 'create-distribution') { const c = JSON.parse(readFileSync(opt('--distribution-config').replace('file://', ''), 'utf8')); w.created = c; const d = { Id: 'EMT123', Comment: c.Comment, Enabled: true }; w.distributions.push(d); return JSON.stringify({ Distribution: d }); }
+    if (svc === 'cloudfront' && op === 'create-distribution') { const c = JSON.parse(readFileSync(opt('--distribution-config').replace('file://', ''), 'utf8')); w.created = c; const d = { Id: 'EMT123', Comment: c.Comment, Enabled: true, TenantConfig: c.TenantConfig }; w.distributions.push(d); return JSON.stringify({ Distribution: d }); }
     if (svc === 'cloudfront' && op === 'wait') return '';
-    if (svc === 'cloudfront' && op === 'get-distribution-config') { const d = w.distributions.find((x) => x.Id === opt('--id')); return JSON.stringify({ ETag: 'ED', DistributionConfig: { Enabled: d.Enabled, Comment: d.Comment } }); }
-    if (svc === 'cloudfront' && op === 'update-distribution') { w.distributions.find((x) => x.Id === opt('--id')).Enabled = false; w.gone.push('distribution disabled'); return JSON.stringify({}); }
+    if (svc === 'cloudfront' && op === 'get-distribution-config') { const d = w.distributions.find((x) => x.Id === opt('--id')); return JSON.stringify({ ETag: 'ED', DistributionConfig: { Enabled: d.Enabled, Comment: d.Comment, ...(d.TenantConfig ? { TenantConfig: d.TenantConfig } : {}) } }); }
+    if (svc === 'cloudfront' && op === 'update-distribution') {
+      const d = w.distributions.find((x) => x.Id === opt('--id'));
+      const c = JSON.parse(readFileSync(opt('--distribution-config').replace('file://', ''), 'utf8'));
+      if (c.Enabled === false) { d.Enabled = false; w.gone.push('distribution disabled'); } else { d.TenantConfig = c.TenantConfig; w.updatedConfig = c; }
+      return JSON.stringify({});
+    }
     if (svc === 'cloudfront' && op === 'delete-distribution') { if (w.distributions.find((x) => x.Id === opt('--id')).Enabled) throw new Error('DistributionNotDisabled'); w.distributions = w.distributions.filter((x) => x.Id !== opt('--id')); w.gone.push('distribution'); return ''; }
     if (svc === 'cloudfront' && op === 'list-distribution-tenants') return JSON.stringify({ DistributionTenantList: w.tenants.map((t) => ({ Id: t.Id, Name: t.Name })) });
     if (svc === 'cloudfront' && op === 'get-distribution-tenant') { const t = w.tenants.find((x) => x.Id === opt('--identifier')); return JSON.stringify({ ETag: 'ET', DistributionTenant: { ...t, Status: 'Deployed' } }); }
@@ -105,8 +110,30 @@ const config = { stack: 'student-hosting', profile: 'p', domain: '', certificate
   const callsBefore = fake.calls.length;
   const again = await enableCustomDomains(ctxFor(fake), config);
   assert.equal(again.already, true);
-  assert.equal(fake.calls.slice(callsBefore).filter((a) => /^(create|update|delete|publish)/.test(a[1])).length, 0, 'a repeat changes nothing');
-  console.log('  ok  enable: functions, connection group, distribution, then the portal gets the ids; progress shown; secret not printed; repeat is a no-op');
+  const repeated = fake.calls.slice(callsBefore).map((a) => a[1]);
+  assert.ok(!repeated.some((op) => /^(create-(distribution|connection-group)|delete)/.test(op) || op === 'deploy'), 'a repeat creates, deletes and deploys nothing');
+  assert.ok(!repeated.includes('update-distribution'), 'a distribution made by this version already has the canonical parameter');
+  assert.ok(fake.w.created.TenantConfig.ParameterDefinitions.some((d) => d.Name === 'canonical' && d.Definition.StringSchema.Required === false), 'new installs get the optional canonical parameter');
+  console.log('  ok  enable: functions, connection group, distribution, then the portal gets the ids; progress shown; secret not printed; repeat only refreshes the functions');
+}
+
+// ---------- an older setup: a repeat publishes the new functions and adds the canonical parameter, once ----------
+{
+  const old = { Name: 'student', Definition: { StringSchema: { Comment: 'Student', Required: true } } };
+  const fake = aws({ parameters: { TenantDistributionId: 'EOLD', ConnectionGroupId: 'cg_old', RoutingEndpoint: 'old.cloudfront.net' },
+    existing: { functions: ['student-hosting-spa-fallback', 'student-hosting-tenant-api'], distributions: [{ Id: 'EOLD', Comment: tenantNames('student-hosting').comment, Enabled: true, TenantConfig: { ParameterDefinitions: [old] } }] } });
+  const first = await enableCustomDomains(ctxFor(fake), config);
+  assert.equal(first.already, true);
+  assert.match(first.message, /canonical/);
+  assert.deepEqual(fake.w.published.sort(), ['student-hosting-spa-fallback', 'student-hosting-tenant-api'], 'both functions are published again');
+  assert.deepEqual(fake.w.updatedConfig.TenantConfig.ParameterDefinitions.map((d) => d.Name), ['student', 'canonical'], 'the student parameter is kept, canonical added');
+  assert.equal(fake.w.updatedConfig.Enabled, true, 'the distribution stays enabled');
+  const before = fake.calls.length;
+  await enableCustomDomains(ctxFor(fake), config);
+  assert.ok(!fake.calls.slice(before).some((a) => a[1] === 'update-distribution'), 'the parameter is added only once');
+  const dry = await enableCustomDomains(ctxFor(fake, { dryRun: true }), config);
+  assert.match(dry.message, /Dry run/);
+  console.log('  ok  refresh of an older setup: functions published again, canonical parameter added once, the distribution stays enabled');
 }
 
 // ---------- resuming from what already exists ----------

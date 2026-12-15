@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.22.0-dev)
 
+**Custom domains open with and without www.** A student can type `theirshop.com` or `www.theirshop.com`; the site goes live at the www name, and the card then offers the bare name too (one certificate for both, the bare name 301-redirects to www). Platform addresses are unchanged.
+
+- **What you must do:** after `apply`, run `custom-domains` once (it publishes the two CloudFront functions again and adds the optional `canonical` tenant parameter). No new resource or permission. Details and checklist: `HANDOFF.md` section 31.
+
 ## 2.21.0
 
 Release 2.21.0: cumulative release covering everything since 2.20.0 (two-environment `develop`/`main` workflow, per-stack dev isolation, move-tool `transfer` upgrades for Chatwoot/AI/backend settings, Studio chat on client sites, Studio books store-now/read-later & cost caches, structured site Feedback form & `/api/_feedback`, Teacher Inbox & feedback replies, EU3 delete-my-data, EU4 moderation & takedown queue, EU16 enforced CSP, Student Media Phase M1, Student app quality Phase 1 visit test & attention manager, kit versioning V1, explicit `npm run kit update`, token-free site template repos, portal quick wins, four-zone docs, and Windows test fixes).
