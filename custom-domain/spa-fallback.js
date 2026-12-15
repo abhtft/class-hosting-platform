@@ -11,7 +11,8 @@ import cf from 'cloudfront';
 //    route -> /index.html
 function canonicalHost() {
   try {
-    return String(cf.distributionTenant.parameters.get('canonical') || '').toLowerCase();
+    var value = String(cf.distributionTenant.parameters.get('canonical') || '').toLowerCase();
+    return !value || value === 'none' || value === '-' ? '' : value;
   } catch (e) {
     return ''; // no such parameter on this tenant (or on the distribution): no redirect
   }

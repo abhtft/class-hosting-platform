@@ -113,7 +113,7 @@ const config = { stack: 'student-hosting', profile: 'p', domain: '', certificate
   const repeated = fake.calls.slice(callsBefore).map((a) => a[1]);
   assert.ok(!repeated.some((op) => /^(create-(distribution|connection-group)|delete)/.test(op) || op === 'deploy'), 'a repeat creates, deletes and deploys nothing');
   assert.ok(!repeated.includes('update-distribution'), 'a distribution made by this version already has the canonical parameter');
-  assert.ok(fake.w.created.TenantConfig.ParameterDefinitions.some((d) => d.Name === 'canonical' && d.Definition.StringSchema.Required === false), 'new installs get the optional canonical parameter');
+  assert.ok(fake.w.created.TenantConfig.ParameterDefinitions.some((d) => d.Name === 'canonical' && d.Definition.StringSchema.Required === false && d.Definition.StringSchema.DefaultValue === 'none'), 'new installs get the optional canonical parameter with DefaultValue none');
   console.log('  ok  enable: functions, connection group, distribution, then the portal gets the ids; progress shown; secret not printed; repeat only refreshes the functions');
 }
 

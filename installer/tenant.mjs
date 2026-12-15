@@ -31,7 +31,7 @@ const methods = (items) => ({ Quantity: items.length, Items: items, CachedMethod
 const STUDENT_PARAMETER = { Name: 'student', Definition: { StringSchema: { Comment: 'Student name; the site lives at s3://bucket/sites/<student>/', Required: true } } };
 // Set by the portal (lambda/domains.py) on a tenant that serves both www.<domain> and <domain>: the name the other one is sent to with a 301
 // (custom-domain/spa-fallback.js). Not set: no redirect.
-export const CANONICAL_PARAMETER = { Name: 'canonical', Definition: { StringSchema: { Comment: 'The main name of a two-name custom domain (www); the other name redirects to it', Required: false } } };
+export const CANONICAL_PARAMETER = { Name: 'canonical', Definition: { StringSchema: { Comment: 'The main name of a two-name custom domain (www); the other name redirects to it (none = no redirect)', Required: false, DefaultValue: 'none' } } };
 
 /** The multi-tenant distribution: the student's site from S3 (origin path /sites/<student>) and /api/* to the backend gateway. */
 export function distributionConfig({ stack, account, bucket, oacId, apiHost, secret }) {
