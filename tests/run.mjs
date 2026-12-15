@@ -717,6 +717,8 @@ await step('custom-domain function: one address per site (the bare name 301s to 
   assert.equal(pair(request('www.alice.com', '/app.js')).uri, '/app.js');
   const single = load({ student: 'bob' });
   assert.equal(single(request('shop.bob.com', '/about')).uri, '/index.html', 'no canonical parameter: never redirected');
+  const defaulted = load({ student: 'bob', canonical: 'none' });
+  assert.equal(defaulted(request('shop.bob.com', '/about')).uri, '/index.html', 'default canonical="none": never redirected');
   const old = new Function('cf', `${code.replace("import cf from 'cloudfront';", '')}\nreturn handler;`)({ get distributionTenant() { throw new Error('distributionTenant module is not available'); } });
   assert.equal(old(request('x.com', '/a')).uri, '/index.html', 'without the tenant module the function still serves');
 });
