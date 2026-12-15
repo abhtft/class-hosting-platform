@@ -5,6 +5,7 @@
 //   npm run kit                          which kit you have, the newest released kit, and the released kits you can choose from
 //   npm run kit update                   update to your teacher's newest RELEASED kit (shows what changes, saves every replaced file first)
 //   npm run kit update -- --to 2.21.0    go to exactly that released kit (also back to an older one)
+//   npm run kit update -- --pin 2.21     take the newest released 2.21.x kit (a pin: patches only); KIT_PIN=2.21 in the environment does the same
 //   npm run kit update -- --dry-run      only show what would change
 //   npm run kit update -- --force        also replace platform files you edited yourself (they are saved in .kit-backup/ first)
 //   npm run kit update -- --dev          take your teacher's newest DEVELOPMENT kit (for testers; PLATFORM_KIT_CHANNEL=dev does the same)
@@ -76,9 +77,15 @@ async function main() {
   const newestRelease = newestOf(rootInfo, index);
   const dev = args.includes('--dev') || process.env.PLATFORM_KIT_CHANNEL === 'dev';
   const wanted = option('--to', '');
+  // a pin keeps a site on one kit line: "2.21" = the newest released 2.21.x, "2.21.0" = exactly that. --to always wins (an explicit choice).
+  const pinSpec = String(option('--pin', process.env.KIT_PIN || '')).trim().replace(/^v/, '');
+  if (pinSpec && !/^\d+(\.\d+){0,2}$/.test(pinSpec)) fail(`A kit pin looks like 2, 2.21 or 2.21.0 (got "${pinSpec}").`);
+  const pinned = pinSpec ? [...new Set([...released, ...(isRelease(rootInfo.kitVersion) ? [rootInfo.kitVersion] : [])])].filter((v) => v === pinSpec || v.startsWith(`${pinSpec}.`)).sort((a, b) => compareVersions(b, a))[0] ?? '' : '';
+  const targetRelease = pinSpec ? pinned : newestRelease; // what a plain update takes
   const mine = platform.kitVersion ?? 'unknown';
 
   if (command === 'status') {
+    if (pinSpec) console.log(pinned ? `Pinned to ${pinSpec}: a plain update takes kit ${pinned}.` : `Pinned to ${pinSpec}, but your teacher has no released kit in that line.`);
     console.log(`Your kit: ${mine}   Newest released kit: ${newestRelease || 'none yet'}${!isRelease(rootInfo.kitVersion) ? `   (development kit on the portal: ${rootInfo.kitVersion})` : ''}`);
     if (released.length) console.log(`Released kits you can choose:  ${released.join(', ')}   (npm run kit update -- --to <version>)`);
     const pin = platform.signingKey ?? '';
@@ -86,7 +93,7 @@ async function main() {
     console.log(!pin ? 'Kit signing: not pinned yet (your next kit update pins your teacher\'s key).' : judged.ok ? `✔ Kit signing: signed by your teacher's key ${fingerprint(pin)}.` : `✖ Kit signing: ${refusalText(judged.reason)}`);
     const lacking = Object.keys(missingScripts(root, rootInfo));
     if (lacking.length) console.log(`package.json is missing kit scripts: ${lacking.join(', ')}  (run: npm run kit update)`);
-    const target = dev ? rootInfo.kitVersion : newestRelease;
+    const target = dev ? rootInfo.kitVersion : targetRelease;
     if (target && compareVersions(mine, target) < 0) console.log(`A newer kit is available (${target}): run  npm run kit update`);
     else if (!lacking.length) console.log('✔ Up to date.');
     return;
@@ -103,11 +110,12 @@ async function main() {
       console.log(`Your kit: ${mine}. Your teacher has not released a kit yet (the portal has only the development kit ${rootInfo.kitVersion}), so there is nothing to update.\nTesters: npm run kit update -- --dev`);
       return;
     }
-    if (compareVersions(mine, newestRelease) > 0 && !Object.keys(missingScripts(root, rootInfo)).length) {
-      console.log(`Your kit: ${mine}, newer than the newest released kit ${newestRelease}. Nothing to do (to go back on purpose: npm run kit update -- --to ${newestRelease}).`);
+    if (!targetRelease) fail(`Pinned to ${pinSpec}, but your teacher has no released kit in that line. Released kits: ${released.join(', ') || 'none yet'}.`);
+    if (compareVersions(mine, targetRelease) > 0 && !Object.keys(missingScripts(root, rootInfo)).length) {
+      console.log(`Your kit: ${mine}, newer than ${pinSpec ? `the newest released ${pinSpec} kit` : 'the newest released kit'} ${targetRelease}. Nothing to do (to go back on purpose: npm run kit update -- --to ${targetRelease}).`);
       return;
     }
-    if (newestRelease !== rootInfo.kitVersion) base = `kits/${newestRelease}/`;
+    if (targetRelease !== rootInfo.kitVersion) base = `kits/${targetRelease}/`;
   }
   const rawInfo = base ? await download(`${base}kit-version.json`) : rawRoot;
   const remoteInfo = JSON.parse(rawInfo.toString('utf8'));

@@ -129,6 +129,47 @@ try {
   assert.equal(kitVersion(tester), '3.0.0-dev', '--dev takes the development kit (testers)');
   say('a kit newer than the newest release is left alone; --dev takes the development kit');
 
+  // a pin keeps a site on one kit line: --pin 1.5 (or KIT_PIN=1.5) takes the newest released 1.5.x and never crosses into 2.x
+  const pinPortal = await site({
+    ...kitAt('', rootDev), '/signing-key.pub': Buffer.from(signer.publicKeyPem),
+    '/kits/index.json': Buffer.from(JSON.stringify({ released: [{ version: '1.5.0' }, { version: '1.5.1' }, { version: '2.0.0' }] })),
+    ...kitAt('/kits/2.0.0', manifest('2.0.0', 2000)), ...kitAt('/kits/1.5.1', manifest('1.5.1', 1510)), ...kitAt('/kits/1.5.0', manifest('1.5.0', 1500)),
+  });
+  const runPin = (dir, env, ...args) => new Promise((resolve) => {
+    const e = { ...process.env, ...env };
+    delete e.PLATFORM_KIT_CHANNEL;
+    const child = spawn(process.execPath, [join(dir, 'tools', 'platform.mjs'), ...args, '--portal', pinPortal], { cwd: dir, env: e });
+    let text = '';
+    child.stdout.on('data', (d) => (text += d));
+    child.stderr.on('data', (d) => (text += d));
+    child.on('close', (status) => resolve({ status, text }));
+  });
+  const pinned = project();
+  r = await runPin(pinned, {}, 'status', '--pin', '1.5');
+  assert.match(r.text, /Pinned to 1\.5: a plain update takes kit 1\.5\.1\./);
+  assert.match(r.text, /Newest released kit: 2\.0\.0/);
+  r = await runPin(pinned, {}, 'update', '--pin', '1.5');
+  assert.equal(r.status, 0, r.text);
+  assert.equal(kitVersion(pinned), '1.5.1', 'a 1.5 pin takes the newest 1.5.x, not 2.0.0');
+  r = await runPin(pinned, { KIT_PIN: '1.5' }, 'update');
+  assert.match(r.text, /Nothing to do/, 'KIT_PIN in the environment is the same as --pin (the Update kit workflow sets it from a repository variable)');
+  const exact = project();
+  r = await runPin(exact, { KIT_PIN: '1.5.0' }, 'update');
+  assert.equal(kitVersion(exact), '1.5.0', 'an exact pin takes exactly that release');
+  const major = project();
+  assert.equal((await runPin(major, { KIT_PIN: '2' }, 'update')).status, 0);
+  assert.equal(kitVersion(major), '2.0.0', 'a major pin takes the newest of that major');
+  r = await runPin(project(), { KIT_PIN: '3' }, 'update');
+  assert.notEqual(r.status, 0);
+  assert.match(r.text, /Pinned to 3, but your teacher has no released kit in that line/);
+  r = await runPin(project(), { KIT_PIN: 'two' }, 'update');
+  assert.notEqual(r.status, 0);
+  assert.match(r.text, /A kit pin looks like/);
+  const override = project();
+  await runPin(override, { KIT_PIN: '1.5' }, 'update', '--to', '2.0.0');
+  assert.equal(kitVersion(override), '2.0.0', '--to is an explicit choice and wins over a pin');
+  say('a pin (--pin or KIT_PIN) keeps a site on one kit line: 1.5 takes 1.5.1 not 2.0.0; exact and major pins work; a line with no release or a bad pin is refused; --to wins');
+
   // a portal from before releases were kept: only a released root kit counts
   const devOnly = await site({ ...kitAt('', rootDev) });
   const lone = project();

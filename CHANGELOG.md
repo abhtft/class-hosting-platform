@@ -8,6 +8,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 - **What you must do:** after `apply`, run `custom-domains` once (it publishes the two CloudFront functions again and adds the optional `canonical` tenant parameter). No new resource or permission. Details and checklist: `HANDOFF.md` section 31.
 
+**Versioned site template (kit and maintainer tools, no AWS change).** Plan: project files `plans/TEMPLATE_VERSIONS_PLAN.md`.
+
+- **Kit pin:** `npm run kit update -- --pin 2.21` (or `KIT_PIN=2.21`) takes the newest released 2.21.x kit; the Update kit workflow reads the repository variable `KIT_PIN` and has a version box on "Run workflow" (empty = newest). `--to` always wins.
+- **Maintainer tools:** `node tools/new-site.mjs <name> [--kit X]` makes a site repository from one released kit (token typed hidden, only into the `PORTAL_TOKEN` secret); `node tools/template-release.mjs [X]` rebuilds the template repository from a release as a pull request and `--tag X` tags it.
+- **What you must do:** nothing on AWS. After each release: `node admin.mjs portal-publish` from the tag (as before), then `node tools/template-release.mjs` and `--tag`. Details: `HANDOFF.md` section 32.
+
 **One-command release promotion (`tools/promote.mjs`, maintainer tool only; no AWS or kit change).**
 
 - **`node tools/promote.mjs [version]`:** From `develop`, cuts `release/<version>`, strips `-dev` across `VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json`, `starter/template/platform.json`, and `docs/TECHNICAL_SPECIFICATION.md` (`spec-facts`), records the release kit hash in `tests/kit-versions.json`, promotes `CHANGELOG.md` `## Unreleased`, runs quick checks, opens and merges the PR into `main`, pushes tag `v<version>`, and syncs `main` back to `develop` at `<next>-dev`. Supports `--dry-run`, `--open-only`, `--no-wait`, `--next`, and `--finish`.

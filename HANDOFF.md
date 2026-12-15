@@ -571,3 +571,30 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - Remove the domain: both names stop, both are free to claim again.
 
 **Right now, by hand, for a live student domain at Cloudflare (no code needed):** in Cloudflare, either wait for this release and follow the card, or today add a proxied (orange) A record `@` -> `192.0.2.1` and a Redirect Rule "hostname equals <bare>" -> `https://www.<bare>${path}` (301, keep query). Leave the `www` CNAME DNS only (grey). Remove both before using the card's bare step later.
+
+## 32. Built: versioned site template (kit change + maintainer tools, no AWS change, unreleased, 2026-12-15)
+
+**Why.** ani (2026-12-15): the template should keep saved versions; a new site should be able to start from any version (or the latest); one command should move a copy to a chosen version or the latest; a Git copy of the template should not go stale. Plan: project files `plans/TEMPLATE_VERSIONS_PLAN.md`. The saved versions are the git tags in this repository and the portal shelf (`kits/<version>/`, built in 2.21.0); the template repository is only the "latest" shortcut (GitHub's "Use this template" copies the current default branch and never tags).
+
+**What changed.**
+- **S2, kit (2.22.0-dev):** `tools/platform.mjs` accepts `--pin <2 | 2.21 | 2.21.0>` (or `KIT_PIN` in the environment): a plain update takes the newest released kit in that line, `status` shows it, `--to` always wins. `.github/workflows/kit-update.yml` has a `version` box on "Run workflow" (empty = newest release, or the newest in the pin) and reads the repository variable `KIT_PIN` for the Monday run. Tests: `test_kit_releases.mjs`, `test_site_template.mjs`.
+- **S3, `node tools/template-release.mjs [version]`** (maintainer tool): checks and downloads the released kit from the portal shelf, rebuilds the template repository from it (README header names the version) as one pull request; after you merge it, `node tools/template-release.mjs --tag <version>` tags the template's main `v<version>` (refuses if main does not hold that kit yet).
+- **S4, `node tools/new-site.mjs <name> [--kit 2.21.0]`** (maintainer tool): makes a private repository from one released kit with the portal key pinned, asks for the project's token hidden and puts it only into the repository secret `PORTAL_TOKEN`, then lets Actions open pull requests. `--dry-run` and `--no-secret` exist. Shared code: `tools/kit-fetch.mjs`. Tests: `tests/test_new_site.mjs` (fake portal, fake gh).
+- Kit README: the old "keeps itself up to date" sentence is replaced by what `npm run kit` does now.
+- Done on GitHub (not in this repository): PR "Template: rebuild from the released kit 2.21.0" in `class-student-template` and "Bring the kit to the released 2.21.0" in `shashi2` (both were still on a 2.21.0-dev kit from before `npm run kit`).
+
+**AWS.** None. No `template.yaml`, IAM, Lambda or portal change. Republishing the kit to the portal (as for any kit change) happens only when 2.22.0 is released.
+
+**Laptop steps.**
+1. Merge the two GitHub pull requests above (template, then check shashi2 is green). Then: `git pull` here and `node tools/template-release.mjs --tag 2.21.0` (tags the template `v2.21.0`).
+2. Check the portal shelf holds 2.21.0: open `<portal>/kits/index.json`. If it does not, from a clean checkout of the tag: `git fetch --tags && git switch --detach v2.21.0 && node admin.mjs portal-publish`, then `git switch develop`.
+3. After each later release (`node tools/promote.mjs`, then `node admin.mjs portal-publish` from the tag): `node tools/template-release.mjs`, merge its pull request, then `node tools/template-release.mjs --tag <version>`.
+4. A new site at an exact version: `node tools/new-site.mjs shop1 --kit 2.21.0` (needs `gh auth login`; the token is typed hidden).
+5. To keep one site on a kit line: in that repository, Settings > Secrets and variables > Actions > Variables > `KIT_PIN` = `2.21`.
+
+**Post-apply (post-merge) checklist.**
+- The template repository shows tag `v2.21.0`, its README header says kit 2.21.0, and its Deploy run is green ("Not deployed").
+- `shashi2` Deploy is green after the merge and `npm run kit` in it shows kit 2.21.0.
+- `node tools/new-site.mjs zz-test --kit 2.21.0 --dry-run` prints kit 2.21.0 and creates nothing; a real run makes a private repo whose first Deploy is green.
+- In a copy: Actions > Update kit > Run workflow with version `2.21.0` opens (or reports nothing to do) without error.
+
