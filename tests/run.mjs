@@ -599,6 +599,11 @@ await step('student downloads: published files, the card and both workflows agre
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('release promote: one-command develop -> main release prep, changelog promotion, kit hash, next -dev bump', () => {
+  const r = spawnSync('node', [join(here, 'test_promote.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('security policy: the deploy adds it to built pages, skips a page it would break, honours the opt-out', () => {
   const r = spawnSync('node', [join(here, 'test_security_policy.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
