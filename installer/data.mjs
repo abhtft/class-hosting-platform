@@ -30,7 +30,7 @@ const EXTRA_TABLES = [
 ];
 // settings a TEACHER chooses stay; everything the PLATFORM made in the old account (functions, tenants, states) is dropped on a transfer
 const BACKEND_TEACHER_KEYS = new Set(['enabled', 'runs_limit', 'runs_period', 'inflight_per_student']);
-const DOMAIN_FIELDS = ['domain', 'domain_state', 'tenant_id', 'domain_removing'];
+const DOMAIN_FIELDS = ['domain', 'domain_state', 'tenant_id', 'domain_removing', 'domain_alt', 'alt_state', 'alt_error'];
 
 const text = (value) => `${JSON.stringify(value, null, 1)}\n`;
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));

@@ -58,7 +58,8 @@ bob_id, bob = new_student("bob")
 status, body = call("PUT", "/api/student/domain", {"domain": "www.alice.com"}, alice)
 assert status == 403 and body["error"] == domains.NOT_ENABLED == "Owner not enabled for you. Please contact site owner.", (status, body)
 assert domain_of(alice) == {"available": True, "enabled": False, "domain": "", "state": "none", "message": "",
-                            "cname_target": "route.cloudfront.net", "site_url": ""}
+                            "cname_target": "route.cloudfront.net", "site_url": "",
+                            "bare": {"possible": False, "domain": "", "state": "none", "message": "", "error": ""}}
 
 # ---- only the teacher can flip the switch ----
 assert call("POST", f"/api/admin/tokens/{alice_id}/domain-access", {"enabled": True}, alice)[0] == 401
@@ -69,14 +70,19 @@ listed = {t["slug"]: t for t in call("GET", "/api/admin/tokens", session=admin)[
 assert listed["alice"]["custom_domain"]["enabled"] is True and listed["bob"]["custom_domain"]["enabled"] is False
 
 # ---- validation ----
-for bad in ["", "nodots", "example.org", "a b.com", "d1.cloudfront.net", "-x.foo.com", "foo.example.com", "example.com", "alice.com"]:
+for bad in ["", "nodots", "a b.com", "d1.cloudfront.net", "-x.foo.com", "foo.example.com", "example.com"]:
     assert call("PUT", "/api/student/domain", {"domain": bad}, alice)[0] == 400, bad
 assert domains.validate_domain(" WWW.Alice.COM. ") == "www.alice.com"
+assert domains.validate_domain("Alice.com") == "www.alice.com", "a bare name means the www site (the bare name is added beside it)"
+assert domains.validate_domain("shop.alice.com") == "shop.alice.com", "any other subdomain is kept as typed"
+assert [domains.bare_of(d) for d in ("www.alice.com", "www.alice.co.in", "shop.alice.com", "www.com", "")] == ["alice.com", "alice.co.in", "", "", ""]
 
 # ---- DNS not visible yet -> waiting_dns, then one domain per student ----
-status, body = call("PUT", "/api/student/domain", {"domain": "WWW.alice.com"}, alice)
+status, body = call("PUT", "/api/student/domain", {"domain": "alice.com"}, alice)  # typed bare: the site is www, the bare name is reserved too
 c = body["token"]["custom_domain"]
 assert status == 200 and c["state"] == "waiting_dns" and c["domain"] == "www.alice.com" and "DNS" in c["message"], body
+assert c["bare"] == {"possible": True, "domain": "alice.com", "state": "waiting_dns", "message": c["bare"]["message"], "error": ""} and c["bare"]["message"], c
+assert portal.db().get("domain#alice.com")["token"] == alice_id, "the bare name is locked to alice as well"
 assert call("PUT", "/api/student/domain", {"domain": "www.other.com"}, alice)[0] == 409
 assert call("GET", "/api/student/domain/status", session=alice)[1]["token"]["custom_domain"]["state"] == "waiting_dns"
 
@@ -101,6 +107,7 @@ assert "dns" not in call("DELETE", "/api/student/domain", session=bob)[1]
 switch(bob_id, True)
 status, body = call("PUT", "/api/student/domain", {"domain": "www.alice.com"}, bob)
 assert status == 409 and "already used" in body["error"]
+assert call("PUT", "/api/student/domain", {"domain": "alice.com"}, bob)[0] == 409, "nor its bare form"
 
 # ---- CNAME appears -> tenant -> certificate -> applied -> live ----
 cf.dns_ok = True
@@ -117,6 +124,35 @@ cf.deployed = True
 c = state()
 assert c["state"] == "live" and c["site_url"] == "https://www.alice.com/", c
 assert portal.db().get(f"tok#{alice_id}")["tenant_id"] == "dt_1"
+assert tenant["Domains"] == [{"Domain": "www.alice.com", "Status": "active"}], "the www name goes live first, alone"
+
+# ---- then the bare name: added to the same tenant once its record points at CloudFront, never touching the live www name ----
+cf.dns_ok = lambda d: d != "alice.com"
+cf.cert_status = "pending-validation"
+www_cert = tenant["Customizations"]["Certificate"]["Arn"]
+bare = lambda: state()["bare"]  # noqa: E731
+b = bare()
+assert b["state"] == "waiting_dns" and "ownership" in b["error"] and state()["state"] == "live", b
+assert [d["Domain"] for d in tenant["Domains"]] == ["www.alice.com"] and tenant["Customizations"]["Certificate"]["Arn"] == www_cert
+cf.dns_ok = True
+cf.updates.clear()
+b = bare()
+assert b["state"] == "issuing_certificate" and b["error"] == "", b
+asked = cf.updates[-1]
+assert asked["Domains"] == [{"Domain": "www.alice.com"}, {"Domain": "alice.com"}]
+assert asked["ManagedCertificateRequest"] == {"ValidationTokenHost": "cloudfront", "PrimaryDomainName": "www.alice.com"}
+assert asked["Customizations"]["Certificate"]["Arn"] == www_cert, "the www name keeps its certificate while the new one is issued"
+assert asked["Parameters"] == [{"Name": "student", "Value": "alice"}, {"Name": "canonical", "Value": "www.alice.com"}], "the bare name redirects to www"
+assert bare()["state"] == "issuing_certificate" and state()["state"] == "live"
+cf.cert_status = "issued"
+cf.deployed = False
+assert bare()["state"] == "finishing" and tenant["Customizations"]["Certificate"]["Arn"] != www_cert, "the new certificate (both names) is applied"
+assert bare()["state"] == "finishing", "still deploying"
+cf.deployed = True
+b = bare()
+assert b["state"] == "live" and "Both names" in b["message"] and state()["state"] == "live", b
+calls = len(cf.updates)
+assert bare()["state"] == "live" and len(cf.updates) == calls, "a live pair is left alone"
 
 # ---- switching the teacher switch off later does not break a live domain ----
 switch(alice_id, False)
@@ -148,7 +184,9 @@ assert body["token"]["custom_domain"]["state"] == "removing" and cf.tenants["dt_
 assert state()["state"] == "removing"
 cf.deployed = True
 assert state()["state"] == "none" and "dt_1" not in cf.tenants
-assert domain_of(alice)["domain"] == "" and portal.db().get("domain#www.alice.com") is None
+assert cf.updates[-1]["Domains"] == [{"Domain": "www.alice.com"}, {"Domain": "alice.com"}] and cf.updates[-1]["Enabled"] is False, "both names are disabled"
+assert domain_of(alice)["domain"] == "" and portal.db().get("domain#www.alice.com") is None and portal.db().get("domain#alice.com") is None
+assert domain_of(alice)["bare"]["domain"] == ""
 assert call("PUT", "/api/student/domain", {"domain": "www.alice.com"}, bob)[1]["token"]["custom_domain"]["state"] == "issuing_certificate", "freed name can be claimed"
 
 # ---- removing before DNS ever worked just clears it ----
@@ -177,6 +215,43 @@ assert call("DELETE", "/api/student/domain", session=bob)[1]["token"]["custom_do
 assert portal.sweep(now)["domains_removed"] == []
 cf.deployed = True
 assert portal.sweep(now)["domains_removed"] == ["bob"] and bob_tenant_id not in cf.tenants
+
+# ---- a www domain made before bare names existed: the student asks for the bare name later; an old distribution without the
+#      "canonical" parameter still gets both names, just without the redirect ----
+cf.dns_ok, cf.cert_status, cf.deployed = True, "issued", True
+dave_id, dave = new_student("dave")
+switch(dave_id, True)
+portal.db().put({"pk": "domain#dave.com", "token": "someone-else"})  # make it look like the old setup: no bare name reserved
+call("PUT", "/api/student/domain", {"domain": "www.dave.com"}, dave)
+for _ in range(3):
+    call("GET", "/api/student/domain/status", session=dave)
+dave_item = portal.db().get(f"tok#{dave_id}")
+assert not dave_item.get("domain_alt")
+portal.db().delete("domain#dave.com")
+d = domain_of(dave)
+assert d["state"] == "live" and d["bare"] == {"possible": True, "domain": "", "state": "none", "message": "", "error": ""}, d
+cf.no_canonical_parameter = True
+cf.cert_status = "pending-validation"
+status, body = call("PUT", "/api/student/domain/bare", session=dave)
+assert status == 200 and body["token"]["custom_domain"]["bare"]["state"] == "issuing_certificate", body
+dave_tenant = cf.tenants[dave_item["tenant_id"]]
+assert [d["Domain"] for d in dave_tenant["Domains"]] == ["www.dave.com", "dave.com"] and "Parameters" not in cf.updates[-1], "added without the redirect"
+assert call("PUT", "/api/student/domain/bare", session=dave)[0] == 200, "asking again is harmless"
+cf.no_canonical_parameter = False
+# a domain that is not www has no bare partner
+erin_id, erin = new_student("erin")
+switch(erin_id, True)
+call("PUT", "/api/student/domain", {"domain": "shop.erin.com"}, erin)
+assert domain_of(erin)["bare"]["possible"] is False and domain_of(erin)["bare"]["domain"] == ""
+assert call("PUT", "/api/student/domain/bare", session=erin)[0] == 400
+# no domain yet: nothing to add a bare name to
+frank_id, frank = new_student("frank")
+assert call("PUT", "/api/student/domain/bare", session=frank)[0] == 409
+# the bare name held by someone else is refused with a clear message
+gina_id, gina = new_student("gina")
+switch(gina_id, True)
+call("PUT", "/api/student/domain", {"domain": "dave.com"}, gina)  # gina tries the bare name: it means www.dave.com, which dave holds
+assert domain_of(gina)["domain"] == ""
 
 # ---- feature not configured on the server ----
 os.environ["TENANT_DISTRIBUTION_ID"] = ""

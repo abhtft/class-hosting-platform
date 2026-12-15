@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.22.0-dev)
 
+**Custom domains open with and without www.** A student can type `theirshop.com` or `www.theirshop.com`; the site goes live at the www name, and the card then offers the bare name too (one certificate for both, the bare name 301-redirects to www). Platform addresses are unchanged.
+
+- **What you must do:** after `apply`, run `custom-domains` once (it publishes the two CloudFront functions again and adds the optional `canonical` tenant parameter). No new resource or permission. Details and checklist: `HANDOFF.md` section 31.
+
 **One-command release promotion (`tools/promote.mjs`, maintainer tool only; no AWS or kit change).**
 
 - **`node tools/promote.mjs [version]`:** From `develop`, cuts `release/<version>`, strips `-dev` across `VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json`, `starter/template/platform.json`, and `docs/TECHNICAL_SPECIFICATION.md` (`spec-facts`), records the release kit hash in `tests/kit-versions.json`, promotes `CHANGELOG.md` `## Unreleased`, runs quick checks, opens and merges the PR into `main`, pushes tag `v<version>`, and syncs `main` back to `develop` at `<next>-dev`. Supports `--dry-run`, `--open-only`, `--no-wait`, `--next`, and `--finish`.

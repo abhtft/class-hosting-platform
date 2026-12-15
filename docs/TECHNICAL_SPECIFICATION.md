@@ -213,7 +213,7 @@ flowchart TB
 
 ### 3.1 DynamoDB (one table, string key `pk`)
 
-<!-- diagram:2046e7e2 -->
+<!-- diagram:6ebff16b -->
 ![Diagram: 3.1 DynamoDB (one table, string key pk)](diagrams/technical-specification/03-3-1-dynamodb-one-table-string-key-pk.png)
 
 <details><summary>Diagram source (Mermaid, editable; GitHub also draws it)</summary>
@@ -243,7 +243,7 @@ erDiagram
     int archived_at
     json backend "enabled, runs_limit, runs_period, state, runtime, function_name, env_names"
     json ai "enabled, hash, key, limit_micro, period, model, used_micro, key_disabled"
-    string domain "plus domain_enabled, domain_state, tenant_id, domain_removing"
+    string domain "plus domain_enabled, domain_state, tenant_id, domain_removing, domain_alt, alt_state, alt_error"
   }
   SLUG_LOCK {
     string table_key "pk: slug# plus the name"
@@ -472,7 +472,9 @@ sequenceDiagram
 </details>
 <!-- /diagram -->
 
-Rules: needs `domain_enabled` set by the teacher, an active token and no existing domain; one domain per student; subdomains only; refused names: the platform's own, AWS addresses, bare apex domains; unique through `domain#<name>` locks. CloudFront refuses to create the tenant until the CNAME is visible, so the first step simply retries. Removal (`DELETE /api/student/domain`) starts `removing`; the next poll or the daily sweeper completes it. Teacher switch off stops *adding*; a live domain keeps working. The multi-tenant distribution is not in CloudFormation yet: see [FUTURE.md](FUTURE.md) item O9.
+Rules: needs `domain_enabled` set by the teacher, an active token and no existing domain; one domain per student; refused names: the platform's own and AWS addresses; unique through `domain#<name>` locks. A bare name (`example.com`) means `www.example.com`.
+
+**With and without www.** For a `www.` domain the bare name is locked too (`domain_alt`) and, once the www name is `live`, added to the same tenant as a second step that never touches the live name: `alt_state` `waiting_dns` (CloudFront refuses the bare name until it points at the routing endpoint through an ALIAS / CNAME flattening; the refusal is kept in `alt_error` for the page) -> `issuing_certificate` (one new managed certificate for both names, requested with the tenant update; the www name keeps its certificate meanwhile) -> `finishing` (the new certificate applied) -> `live`. The update sets the tenant parameter `canonical` to the www name, and `custom-domain/spa-fallback.js` answers the other name with a 301 to it (path and query kept). A tenant without the parameter is never redirected; a distribution made before the parameter existed gets it from `custom-domains` (`refreshCustomDomains`), and until then the bare name is added without the redirect. `PUT /api/student/domain/bare` asks for the bare name of a www domain set up before this existed. The custom domain card answers carry `custom_domain.bare: {possible, domain, state, message, error}`. CloudFront refuses to create the tenant until the CNAME is visible, so the first step simply retries. Removal (`DELETE /api/student/domain`) starts `removing`; the next poll or the daily sweeper completes it. Teacher switch off stops *adding*; a live domain keeps working. The multi-tenant distribution is not in CloudFormation yet: see [FUTURE.md](FUTURE.md) item O9.
 
 **DNS hint.** While the state is `waiting_dns`, the `PUT` and `GET .../status` answers carry a `dns` object: `{state: ok | missing | wrong, found, target, message}`. The portal asks a public resolver over HTTPS (`lookup_cname` in `domains.py`, two seconds at most) for the student's CNAME and compares it with the routing endpoint, so the student page can say "your CNAME points at X, but it must point at Y" (the usual mistake is the platform's site address). When the lookup cannot answer, `dns` is `null` and nothing is invented.
 
@@ -1174,7 +1176,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
   "kitVersion": "2.22.0-dev",
   "mcpPackage": { "version": "2.22.0-dev" },
-  "testSteps": 116,
+  "testSteps": 117,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }

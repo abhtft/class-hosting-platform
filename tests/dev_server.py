@@ -92,6 +92,10 @@ class DevTenantCloudFront(FakeTenantCloudFront):
         return super().get_managed_certificate_details(Identifier)
 
     def update_distribution_tenant(self, Id, IfMatch, Domains, **kw):
+        for d in Domains:  # a name added later (the bare name beside www) becomes "visible" STEP seconds after its first attempt
+            self.first_seen.setdefault(d["Domain"], time.time())
+        if "ManagedCertificateRequest" in kw:
+            self.created[Id] = time.time()  # the new certificate takes STEP seconds too
         super().update_distribution_tenant(Id, IfMatch, Domains, **kw)
         self.changed[Id] = time.time()
 
