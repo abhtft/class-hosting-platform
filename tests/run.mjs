@@ -690,6 +690,27 @@ await step('tenant api route function: strips /api, passes the viewer IP', () =>
   assert.equal(run('/api/x', { 'x-viewer-ip': { value: '6.6.6.6' } }).headers['x-viewer-ip'].value, '203.0.113.9', 'a client-supplied viewer IP is overwritten');
 });
 
+await step('custom-domain function: one address per site (the bare name 301s to the canonical www name, path and query kept), no redirect without the parameter, single-page-app fallback', () => {
+  const code = readFileSync(join(root, 'custom-domain', 'spa-fallback.js'), 'utf8');
+  assert.ok(code.startsWith("import cf from 'cloudfront';"), 'the tenant parameters come from the cloudfront module');
+  const load = (parameters) => {
+    const cf = { distributionTenant: { parameters: { get: (key) => { if (!(key in parameters)) throw new Error('DistributionTenantParameterKeyNotFound'); return parameters[key]; } } } };
+    return new Function('cf', `${code.replace("import cf from 'cloudfront';", '')}\nreturn handler;`)(cf);
+  };
+  const request = (host, uri, querystring = {}) => ({ request: { uri, querystring, headers: host ? { host: { value: host } } : {} } });
+  const pair = load({ student: 'alice', canonical: 'www.alice.com' });
+  const moved = pair(request('alice.com', '/shop/item', { q: { value: 'a%20b' }, tag: { value: 'x', multiValue: [{ value: 'x' }, { value: 'y' }] }, flag: { value: '' } }));
+  assert.equal(moved.statusCode, 301);
+  assert.equal(moved.headers.location.value, 'https://www.alice.com/shop/item?q=a%20b&tag=x&tag=y&flag');
+  assert.equal(pair(request('ALICE.com', '/')).headers.location.value, 'https://www.alice.com/', 'the host is compared without case');
+  assert.equal(pair(request('www.alice.com', '/shop/item')).uri, '/index.html', 'the canonical name is served (with the SPA fallback)');
+  assert.equal(pair(request('www.alice.com', '/app.js')).uri, '/app.js');
+  const single = load({ student: 'bob' });
+  assert.equal(single(request('shop.bob.com', '/about')).uri, '/index.html', 'no canonical parameter: never redirected');
+  const old = new Function('cf', `${code.replace("import cf from 'cloudfront';", '')}\nreturn handler;`)({ get distributionTenant() { throw new Error('distributionTenant module is not available'); } });
+  assert.equal(old(request('x.com', '/a')).uri, '/index.html', 'without the tenant module the function still serves');
+});
+
 // ---- 3. End to end: real deploy.mjs -> real Lambda code -> fake AWS ----
 const server = spawn(python, [join(here, 'fake_api.py'), join(root, 'lambda'), String(PORT), 'example.edu'], { stdio: 'inherit' });
 const state = async () => (await fetch(`http://127.0.0.1:${PORT}/`)).json();

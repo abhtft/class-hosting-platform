@@ -537,3 +537,37 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 **What it is.** A `resources/` folder and `resources/catalog.json` in every student kit so students can drop their own photos, videos, audio and PDFs into the project, have the AI inspect and catalog them with student approval, and publish EXIF-stripped copies safely via `<Media id="..." />`. Plan: `docs/future/MEDIA_RESOURCE_PLAN.md`; guide: `docs/MEDIA.md`; testing: `docs/learning/testing/MEDIA_TESTING.md`.
 
 **What changed in the kit.** `resources/catalog.json` and `resources/README.md`; `tools/media/catalog.schema.json` and `tools/media.mjs` (`npm run media`, `--dry-run`, `status`, `--prune`, `predev`/`prebuild` in root and `frontend/package.json`); `frontend/src/platform/Media.tsx` (`<Media>` and `media()`) + `frontend/src/media.gen.json`; `.gitignore` (`frontend/public/media/`, `resources/private/`) and `.syncignore` (`resources/private/`, `frontend/public/media/`); `tools/check.mjs` media rules (schema, missing/unscanned, unknown id, raw `/media/` path, missing `alt`, children/under-18 consent block, stock licence warn, 5 MB / 500 KB / 20 MB / 50 MB limits, unsafe files/SVGs); `MEDIA.md` (managed) + `AGENTS.md` + `INTERVIEW.md` + `PROMPTS.md`; MCP tools `media_status` and `media_scan` in `starter/mcp/server.mjs`. Tests: `tests/test_media.mjs`, updated `tests/test_mcp.mjs`, kit hash recorded for `2.21.0-dev` in `tests/kit-versions.json`. **No portal change, no AWS change.** M2a (Drive zip/CSV import) and M2b (linked Drive) are not built yet.
+
+## 31. Built: custom domains open with and without www (portal code + custom-domains refresh, no new AWS resource or permission, unreleased, 2026-12-15)
+
+**Why.** ani (2026-12-15): every student's own domain must open both as `www.theirshop.com` and `theirshop.com`. Until now only one name per student (a CNAME, so in practice `www.`), and the bare name was refused. Example seen live: `sterlingadvisoryservice.com` (Cloudflare) does not resolve, `www.` works. Plan: project files `plans/WWW_AND_BARE_DOMAIN_PLAN.md`. Platform addresses (`<name>.<root>`) stay without www (the wildcard certificate covers one level only).
+
+**What changed.**
+- `lambda/domains.py`: a bare name typed by the student means `www.<name>`; for a `www.` domain the bare name is locked too (`domain_alt`) and, after the www name is live, added to the same tenant with one new managed certificate for both names (`alt_state` waiting_dns -> issuing_certificate -> finishing -> live, `alt_error` = CloudFront's last refusal). The live www name is never re-checked and keeps its certificate until the new one is applied. The tenant parameter `canonical` = the www name. Removal disables and frees both names.
+- `custom-domain/spa-fallback.js`: reads `canonical` (`cf.distributionTenant.parameters`) and answers the other name with a 301 to `https://<www name><path>?<query>`; no parameter, no redirect; SPA fallback unchanged.
+- `installer/tenant.mjs`: new distributions get the optional `canonical` parameter; on an existing setup, `custom-domains` now runs `refreshCustomDomains`: publishes both functions again and adds the parameter to the multi-tenant distribution once (an `update-distribution` outside CloudFormation).
+- Portal: `PUT /api/student/domain/bare` (for www domains set up before this), `custom_domain.bare` in the view; student card: "Also open <bare>" button and a record table (Cloudflare flattened CNAME on `@`, Route 53 A Alias, others ALIAS/ANAME, plus TXT `_cf-challenge` and `_`, or the host's forwarding).
+- Tests: `tests/test_domains.py` (bare accepted and locked, two-step state machine, old domains, old distribution without the parameter), `tests/test_tenant.mjs` (refresh), `tests/run.mjs` (redirect function). Docs: TEACHER_SETUP 7.2, API_REFERENCE, TECHNICAL_SPECIFICATION 4.4.
+
+**AWS.** No `template.yaml` change, no new resource, no new IAM permission (the portal already has Create/Get/UpdateDistributionTenant and GetManagedCertificateDetails). Outside CloudFormation: the two CloudFront functions are published again and the multi-tenant distribution gets one optional tenant parameter (`custom-domains`).
+
+**To prove on dev first (facts the fakes cannot check).**
+1. CloudFront accepts `update-distribution-tenant` with two Domains + `ManagedCertificateRequest` + the existing `Customizations` (keeps the www certificate), and the new certificate covers both names.
+2. Which TXT name CloudFront accepts for a flattened apex (`_cf-challenge.<bare>` or `_.<bare>`; the card asks for both).
+3. A non-required tenant parameter with no default: `get('canonical')` throws on tenants without it (the function catches it) and does not block creating a tenant without it.
+
+**Laptop steps (dev first, then prod on the Sunday release).**
+1. `git checkout develop && git pull`
+2. `node setup.mjs plan --stack student-hosting-dev --profile <p> > plan-dev.txt`. Expect only the portal Lambda code update (and the usual code updates). Anything else: stop and ask. Then `node setup.mjs apply <plan id> --stack student-hosting-dev --profile <p>`.
+3. `node setup.mjs custom-domains --stack student-hosting-dev --profile <p>`: prints "Custom domains are already set up. The functions were published again and the "canonical" parameter was added." (CloudFront takes several minutes.)
+4. `node setup.mjs publish --stack student-hosting-dev --profile <p>` if the plan did not already publish the portal pages (the student card is in `web/student.js`).
+5. Prod: the same three commands on `main` after the release pull request, without `--stack`.
+
+**Post-apply checklist (dev, with a test domain at Cloudflare).**
+- An existing live `www.` domain still serves, unchanged, and its card now shows "Also open <bare>".
+- New domain typed bare (`test.com`): saved as `www.test.com`, goes live as before.
+- Add the bare record (Cloudflare CNAME `@`, DNS only) + the two TXT records: the card moves to "Both names are live".
+- `curl -sI https://<bare>/some/page?x=1` answers `301` with `location: https://www.<bare>/some/page?x=1`; `openssl s_client -servername <bare> -connect <bare>:443` shows a certificate that names both.
+- Remove the domain: both names stop, both are free to claim again.
+
+**Right now, by hand, for sterlingadvisoryservice.com (no code needed):** in Cloudflare, either wait for this release and follow the card, or today add a proxied (orange) A record `@` -> `192.0.2.1` and a Redirect Rule "hostname equals sterlingadvisoryservice.com" -> `https://www.sterlingadvisoryservice.com${path}` (301, keep query). Leave the `www` CNAME DNS only (grey). Remove both before using the card's bare step later.
