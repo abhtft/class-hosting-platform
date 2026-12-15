@@ -44,7 +44,7 @@ Everything runs against in-memory fakes (and a fake AWS CLI for the installer). 
 
 ## How releases are made (maintainers)
 
-Bump `VERSION` and `CHANGELOG.md`, merge, then push a tag `v<version>`. The Release workflow tests, builds the teacher package and publishes the GitHub Release.
+Run `node tools/promote.mjs` (or `node tools/promote.mjs <version>`) from `develop` once CI and dev checks pass: it updates the four version files, `docs/TECHNICAL_SPECIFICATION.md`, `tests/kit-versions.json`, and `CHANGELOG.md`, opens and merges the release pull request into `main`, pushes the `v<version>` tag (triggering the Release workflow), and opens/merges the bump PR starting the next `-dev` cycle on `develop`. Or do it by hand: bump `VERSION` and `CHANGELOG.md`, merge into `main`, then push a tag `v<version>`. The Release workflow tests, builds the teacher package and publishes the GitHub Release.
 
 **Kit version rules (kit versioning V1).**
 

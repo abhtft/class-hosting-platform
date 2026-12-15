@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.22.0-dev)
 
+**One-command release promotion (`tools/promote.mjs`, maintainer tool only; no AWS or kit change).**
+
+- **`node tools/promote.mjs [version]`:** From `develop`, cuts `release/<version>`, strips `-dev` across `VERSION`, `teacher-mcp/package.json`, `starter/mcp/package.json`, `starter/template/platform.json`, and `docs/TECHNICAL_SPECIFICATION.md` (`spec-facts`), records the release kit hash in `tests/kit-versions.json`, promotes `CHANGELOG.md` `## Unreleased`, runs quick checks, opens and merges the PR into `main`, pushes tag `v<version>`, and syncs `main` back to `develop` at `<next>-dev`. Supports `--dry-run`, `--open-only`, `--no-wait`, `--next`, and `--finish`.
+- **Tests:** `tests/test_promote.mjs` (in `tests/run.mjs`).
+
 ## 2.21.0
 
 Release 2.21.0: cumulative release covering everything since 2.20.0 (two-environment `develop`/`main` workflow, per-stack dev isolation, move-tool `transfer` upgrades for Chatwoot/AI/backend settings, Studio chat on client sites, Studio books store-now/read-later & cost caches, structured site Feedback form & `/api/_feedback`, Teacher Inbox & feedback replies, EU3 delete-my-data, EU4 moderation & takedown queue, EU16 enforced CSP, Student Media Phase M1, Student app quality Phase 1 visit test & attention manager, kit versioning V1, explicit `npm run kit update`, token-free site template repos, portal quick wins, four-zone docs, and Windows test fixes).
@@ -73,7 +78,6 @@ Release 2.21.0: cumulative release covering everything since 2.20.0 (two-environ
 - **Two keys turn it on:** the business lists the site under **Show on websites** in Studio, and the teacher switches **Studio chat** on in the project's drawer. The switch is refused for a site whose `site.json` says it is for people under 18.
 - **Nothing a visitor writes is kept:** the conversation lives in the visitor's tab; logs and traces carry ids and numbers only. Limits: 20 messages per visitor per hour, 300 per site per day, 1000 characters (settings group `siteChat`).
 - **What you must do:** after the AWS move, `plan` and `apply` on a stack with Chatwoot on (new `SiteChatApi` and `SiteChatFunction`, narrow new permissions listed in HANDOFF 29), then deploy Studio. Checklist: `docs/learning/testing/SITE_CHAT_TESTING.md`.
->>>>>>> develop
 
 **An enforced security policy for student apps, phase 1 of the end user plan (EU16): kit change and one platform change, shipped together.** Plan: `plans/END_USER_PLAN.md` (EU16).
 
