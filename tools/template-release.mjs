@@ -22,6 +22,7 @@ const DEFAULT_REPO = 'margdarshak-sites/class-student-template';
 function run(cmd, args, { cwd, allowFail = false } = {}) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: false });
   if (r.status !== 0 && !allowFail) throw new Error(`${cmd} ${args.slice(0, 3).join(' ')} failed: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ')}`);
+  if (r.status !== 0) return null; // allowFail: a failed command is null (gh prints its error JSON on stdout, which must not count as an answer)
   return (r.stdout ?? '').trim();
 }
 

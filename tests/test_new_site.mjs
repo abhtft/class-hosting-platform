@@ -80,6 +80,8 @@ if [ "$1" = secret ]; then cat > '${secretLog.replace(/\\/g, '/')}'; fi
 if [ "$1" = repo ] && [ "$2" = clone ]; then cp -a '${tplRepo.replace(/\\/g, "/")}/.' "$4/"; (cd "$4" && git init -q -b main && git add -A && git -c user.name=t -c user.email=tester commit -q -m old && git init -q --bare -b main '${join(work, 'remote.git').replace(/\\/g, '/')}' && git remote add origin '${join(work, 'remote.git').replace(/\\/g, '/')}'); fi
 if [ "$1" = pr ]; then echo https://github.com/x/y/pull/1; fi
 if [ "$1" = api ] && echo "$2" | grep -q contents/platform.json; then printf '%s' '{"portal":"${portal}","kitVersion":"2.0.0"}' | base64 | tr -d '\\n'; fi
+if [ "$1" = api ] && echo "$2" | grep -q 'git/ref/tags'; then echo '{"message":"Not Found","status":"404"}'; exit 1; fi
+if [ "$1" = api ] && echo "$2" | grep -q 'commits/main'; then echo abc123; fi
 exit 0
 `);
   chmodSync(join(bin, 'gh'), 0o755);
@@ -132,6 +134,15 @@ exit 0
   assert.match(header, /^# My class project\n\n> \*\*This is the class site TEMPLATE \(kit 2\.1\.0\)\.\*\*/);
   assert.match(header, /`v2\.1\.0`/);
   assert.match(header, /\nA website\.\n$/);
+  // --tag: refuses while main holds another kit; tags (a missing tag answers an error JSON on stdout, which is not "the tag exists")
+  rmSync(ghLog);
+  r = await node('template-release.mjs', ['--tag', '2.1.0', '--repo', 'o/tpl']);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /main holds kit 2\.0\.0, not 2\.1\.0/);
+  r = await node('template-release.mjs', ['--tag', '2.0.0', '--repo', 'o/tpl']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(read(ghLog), /api repos\/o\/tpl\/git\/refs -f ref=refs\/tags\/v2\.0\.0 -f sha=abc123/);
+  assert.match(r.stdout, /Tagged o\/tpl main as v2\.0\.0/);
   say('template-release: opens a pull request that rebuilds the template from the chosen release; the README header names the version and the tag');
 
   console.log('test_new_site.mjs: all passed');
