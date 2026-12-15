@@ -540,7 +540,7 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 
 ## 31. Built: custom domains open with and without www (portal code + custom-domains refresh, no new AWS resource or permission, unreleased, 2026-12-15)
 
-**Why.** ani (2026-12-15): every student's own domain must open both as `www.theirshop.com` and `theirshop.com`. Until now only one name per student (a CNAME, so in practice `www.`), and the bare name was refused. Example seen live: `sterlingadvisoryservice.com` (Cloudflare) does not resolve, `www.` works. Plan: project files `plans/WWW_AND_BARE_DOMAIN_PLAN.md`. Platform addresses (`<name>.<root>`) stay without www (the wildcard certificate covers one level only).
+**Why.** ani (2026-12-15): every student's own domain must open both as `www.theirshop.com` and `theirshop.com`. Until now only one name per student (a CNAME, so in practice `www.`), and the bare name was refused. Plan: project files `plans/WWW_AND_BARE_DOMAIN_PLAN.md`. Platform addresses (`<name>.<root>`) stay without www (the wildcard certificate covers one level only).
 
 **What changed.**
 - `lambda/domains.py`: a bare name typed by the student means `www.<name>`; for a `www.` domain the bare name is locked too (`domain_alt`) and, after the www name is live, added to the same tenant with one new managed certificate for both names (`alt_state` waiting_dns -> issuing_certificate -> finishing -> live, `alt_error` = CloudFront's last refusal). The live www name is never re-checked and keeps its certificate until the new one is applied. The tenant parameter `canonical` = the www name. Removal disables and frees both names.
@@ -570,4 +570,4 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - `curl -sI https://<bare>/some/page?x=1` answers `301` with `location: https://www.<bare>/some/page?x=1`; `openssl s_client -servername <bare> -connect <bare>:443` shows a certificate that names both.
 - Remove the domain: both names stop, both are free to claim again.
 
-**Right now, by hand, for sterlingadvisoryservice.com (no code needed):** in Cloudflare, either wait for this release and follow the card, or today add a proxied (orange) A record `@` -> `192.0.2.1` and a Redirect Rule "hostname equals sterlingadvisoryservice.com" -> `https://www.sterlingadvisoryservice.com${path}` (301, keep query). Leave the `www` CNAME DNS only (grey). Remove both before using the card's bare step later.
+**Right now, by hand, for a live student domain at Cloudflare (no code needed):** in Cloudflare, either wait for this release and follow the card, or today add a proxied (orange) A record `@` -> `192.0.2.1` and a Redirect Rule "hostname equals <bare>" -> `https://www.<bare>${path}` (301, keep query). Leave the `www` CNAME DNS only (grey). Remove both before using the card's bare step later.
