@@ -195,7 +195,7 @@ function render() {
 
 // ---------- the Inbox: every request and open feedback in one list, oldest first (web/inbox.js) ----------
 function inboxRows() {
-  return inboxItems({ regen: requests, limits: limitRequests, extras: resourceRequests, access: googleTab.waiting(), feedback: feedbackData?.portal || [] });
+  return inboxItems({ regen: requests, limits: limitRequests, extras: resourceRequests, access: googleTab.waiting(), live: tokens, feedback: feedbackData?.portal || [] });
 }
 
 /** One Inbox row: the same row and buttons as the tab the item comes from, so approving here is the same action as there. */
@@ -205,6 +205,7 @@ function inboxRow(item) {
   if (item.kind === 'setting') return limitRow(s);
   if (item.kind === 'extras') return resourceRow(s, act);
   if (item.kind === 'project') return googleTab.row(s);
+  if (item.kind === 'live') return liveRow(s);
   return s.page === 'report' && s.status ? reportRow(s) : feedbackRow(s); // a report about a site keeps its takedown buttons
 }
 
@@ -286,6 +287,30 @@ function requestRow(t) {
     h('div', { class: 'btns' },
       h('button', { class: 'small primary', onclick: () => approve(t, original) }, 'Approve'),
       h('button', { class: 'small danger', onclick: () => deny(t) }, 'Decline')));
+}
+
+// ---------- a student's Make live waiting for the teacher's approval (releases.py, dev and prod plan step 4) ----------
+function liveRow(t) {
+  const r = t.release || {};
+  const preview = String(r.preview_url || '').replace('https://', '').replace(/\/$/, '');
+  return h('div', { class: 'request' },
+    avatar(t),
+    h('div', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug),
+      h('span', { class: 'small muted' }, `${t.slug} · asked to make ${(r.request?.parts || []).join(' and ') || 'the preview'} live ${date(r.request?.at)}`),
+      h('a', { class: 'small', href: r.preview_url, target: '_blank', rel: 'noopener' }, `Look at the preview: ${preview}`)),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small primary', onclick: () => approveLive(t) }, 'Approve'),
+      h('button', { class: 'small danger', onclick: () => declineLive(t) }, 'Decline')));
+}
+
+async function approveLive(t) {
+  const yes = await ask({ title: `Make ${t.slug} live?`, text: 'Visitors will see what the student asked for, as it was when they asked. You can undo it from the project.', confirm: 'Approve' });
+  if (yes) act(`/api/admin/tokens/${t.id}/live/approve`, { confirm: true }, 'Approved: it is live now');
+}
+
+async function declineLive(t) {
+  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The live site stays as it is.', fields: [{ name: 'note', label: 'A note for the student (optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  if (r) act(`/api/admin/tokens/${t.id}/live/decline`, { note: r.note || '' }, 'Request declined');
 }
 
 const expiryText = (t) => (t.status === 'active' ? `Expires in ${duration(t.expires_at - now())}` : `Expired ${duration(now() - t.expires_at)} ago`);

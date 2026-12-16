@@ -45,7 +45,7 @@ assert.deepEqual(tie.map((r) => r.key), ['extras:a', 'extras:b']);
 say('items sent at the same second keep a stable order');
 
 // 3. The filter chips and the counts: the badge counts requests only, feedback has its own number (S6 A)
-assert.deepEqual(INBOX_KINDS.map((k) => k.label), ['More time', 'Settings', 'Extras', 'New projects', 'Feedback']);
+assert.deepEqual(INBOX_KINDS.map((k) => k.label), ['More time', 'Settings', 'Extras', 'New projects', 'Make live', 'Feedback']);
 assert.equal(filterInbox(rows, 'all').length, 5);
 assert.equal(filterInbox(rows).length, 5);
 assert.deepEqual(filterInbox(rows, 'feedback').map((r) => r.key), ['feedback:f1']);
@@ -54,9 +54,17 @@ const counts = inboxCounts(rows);
 assert.equal(counts.requests, 4);
 assert.equal(counts.feedback, 1);
 assert.equal(counts.all, 5);
-assert.deepEqual(counts.byKind, { time: 1, setting: 1, extras: 1, project: 1, feedback: 1 });
-assert.deepEqual(inboxCounts([]), { requests: 0, feedback: 0, all: 0, byKind: { time: 0, setting: 0, extras: 0, project: 0, feedback: 0 } });
+assert.deepEqual(counts.byKind, { time: 1, setting: 1, extras: 1, project: 1, live: 0, feedback: 1 });
+assert.deepEqual(inboxCounts([]), { requests: 0, feedback: 0, all: 0, byKind: { time: 0, setting: 0, extras: 0, project: 0, live: 0, feedback: 0 } });
 say('the chips filter by kind; the badge counts requests only and feedback is a separate number');
+
+// 3b. A student's Make live waiting for the teacher (dev and prod plan step 4): one row per project with a request, counted as a request
+const live = inboxItems({ live: [{ id: 'p1', slug: 'zz-shop', student_name: 'Shop', release: { request: { at: 7, parts: ['site'] } } }, { id: 'p2', slug: 'zz-calm', release: { request: null } }, { id: 'p3', slug: 'zz-old' }] });
+assert.deepEqual(live.map((r) => [r.key, r.kind, r.who, r.what, r.at]), [['live:p1', 'live', 'Shop', 'Make live', 7]]);
+assert.equal(inboxCounts(live).requests, 1, 'a waiting Make live counts on the badge');
+assert.ok(read('web/teacher.js').includes('live: tokens,'), 'the page feeds its projects list to the Inbox');
+assert.ok(read('web/teacher.js').includes('`/api/admin/tokens/${t.id}/live/approve`') && read('web/teacher.js').includes('`/api/admin/tokens/${t.id}/live/decline`'), 'the row approves or declines through the teacher routes');
+say('a student\u2019s Make live that waits for approval shows in the Inbox as a request');
 
 // 4. The page: the Inbox is the first tab, the old Requests and Feedback tabs stay (S4 B, S8 A)
 const html = read('web/teacher.html');
@@ -67,7 +75,7 @@ assert.ok(tabs.includes('requests') && tabs.includes('feedback'), 'the Requests 
 assert.ok(html.includes('id="inbox-badge"') && html.includes('id="inbox-feedback"'), 'the Inbox tab has the request badge and the feedback number');
 const teacher = read('web/teacher.js');
 assert.ok(teacher.includes("if (inboxCounts(inboxRows()).all) tab = 'inbox';"), 'the page opens on the Inbox at the first load only when something waits');
-for (const reuse of ["return requestRow(s)", "return limitRow(s)", "return resourceRow(s, act)", "return googleTab.row(s)", "reportRow(s) : feedbackRow(s)"]) {
+for (const reuse of ["return requestRow(s)", "return limitRow(s)", "return resourceRow(s, act)", "return googleTab.row(s)", "return liveRow(s)", "reportRow(s) : feedbackRow(s)"]) {
   assert.ok(teacher.includes(reuse), `the Inbox reuses the existing row: ${reuse}`);
 }
 assert.ok(read('web/google_admin.js').includes('return { load, view, openRequests, count, waiting, row: requestRow };'), 'the Google tab shares its waiting list and row');
