@@ -1,0 +1,11 @@
+# Rules for AI tools working in this repository
+
+These rules are for every AI tool that opens branches or pull requests here (Claude, Claude Code, Antigravity and others). `CLAUDE.md` and `GEMINI.md` import this file.
+
+## Feature labels and FEATURES.md
+
+1. **Every piece of work has one feature label** from [FEATURES.md](FEATURES.md), like `F-preview`. Use the existing label when the work belongs to a feature already listed. For new work, make a short new one: `F-` and one to three lowercase words joined by hyphens.
+2. **Put the label in the branch name and the PR title.** Branch: `<prefix>/F-<label>-<short-name>`, for example `claude/F-preview-make-live`. PR title: starts with `[F-<label>]`, for example `[F-preview] Make live and Undo in the portal`.
+3. **Update FEATURES.md in the same PR.** Add a row for a new feature at the top, or update the existing row: date started, the label and a one-line gist, state, PR numbers with the tool that opened them, and the next step for Ani. Keep it newest first, one line per feature, and update the "Last checked" line.
+4. **Fill in the Feature section of the PR template:** the label, the state the PR leaves the feature in, and what comes next.
+5. PRs target `develop`, the default branch. Ani merges.
