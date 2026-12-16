@@ -20,6 +20,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing.
 - **Tests:** `portal/src/lib/projects.test.ts`, a Projects render in `portal/src/App.test.tsx`, and `portal/e2e/projects.spec.ts` in CI.
 
+**New portal app, step 5: Insights, Library and Settings (no AWS change; the classic tabs are unchanged).** Insights opens on an overview: four numbers (projects, deployed this week, AI answers and AI cost over 14 days), a bar chart of projects by state (click a bar to see those projects), how recently each site was published, and a chart of AI answers per day with the share refused and the errors. The Usage tab shows every student with the backend or the class AI on, as meters against their allowance, fullest first. Storage and Traces keep the classic screens. Settings is one page that lists every setting area in three groups with a line on each; an area opens on its own page (`#/teacher/settings/<area>`) with the classic screen below. Library gets a heading and a line on what it holds.
+- **What you must do:** nothing.
+- **Tests:** `portal/src/lib/insights.test.ts`, Insights and Settings renders in `portal/src/App.test.tsx`, and `portal/e2e/insights-settings.spec.ts` in CI.
+
 **Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
 
 - **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.
