@@ -2,7 +2,7 @@
 
 Every feature and plan, newest first, whichever tool did the work (Claude, Antigravity, Claude Code or by hand). Each feature has one **label** like `F-preview`. The same label goes on every branch and pull request for that feature, and the pull request that changes a feature also updates its row here. The rule for AI tools is in [AGENTS.md](AGENTS.md).
 
-Ani's tracker sheet in Drive ("Teacher platform - feature and night schedule") mirrors this table. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
+Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
 **Last checked:** 16 Dec 2026, through PR #96. `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
 
