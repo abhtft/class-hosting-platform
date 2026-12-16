@@ -1,7 +1,7 @@
 // The teacher side: sidebar sections Home, Inbox, Projects, Leads, Insights, Library, Settings (decision 4). Screens without their
 // native version yet show the classic screen in a frame, so every part of the classic page is reachable from day one.
 import { BarChart3, BookOpen, FolderKanban, Home, Inbox, Settings, Users } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { AppShell, type NavItem } from '@/components/shell/AppShell';
 import { useCommands } from '@/lib/commands';
 import { navigate, useRoute } from '@/lib/router';
@@ -10,6 +10,10 @@ import { S } from '@/lib/strings';
 import { TeacherContext, countsFrom, useTeacherResource } from '@/lib/teacher-data';
 import { TeacherLogin } from '../TeacherLogin';
 import { LegacyTabs } from './sections';
+import { Loading } from '@/components/ui/states';
+
+// Screens with charts load on first visit, so the first page stays small (decision 13)
+const LeadsPage = lazy(() => import('./leads/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 import { NotFound } from '../NotFound';
 
 const SECTIONS = ['home', 'inbox', 'projects', 'leads', 'insights', 'library', 'settings'] as const;
@@ -43,7 +47,7 @@ function TeacherSignedIn() {
       case 'projects':
         return <LegacyTabs page="projects" title={S.teacherNav.projects} tabs={[{ key: 'all', label: S.teacherNav.projects, embed: 'students' }]} />;
       case 'leads':
-        return <LegacyTabs page="leads" title={S.teacherNav.leads} tabs={[{ key: 'all', label: S.teacherNav.leads, embed: 'leads' }]} />;
+        return <LeadsPage />;
       case 'insights':
         return <LegacyTabs page="insights" title={S.teacherNav.insights} current={route.parts[2]} tabs={[{ key: 'usage', label: 'Usage', embed: 'usage' }, { key: 'traces', label: 'Traces', embed: 'traces' }]} />;
       case 'library':
@@ -67,7 +71,7 @@ function TeacherSignedIn() {
   return (
     <TeacherContext.Provider value={data}>
       <AppShell side="teacher" items={items} active={section} title={title} account={S.app.teacher} onSignOut={signOut} classicHref="../teacher.html?classic">
-        {page}
+        <Suspense fallback={<Loading />}>{page}</Suspense>
       </AppShell>
     </TeacherContext.Provider>
   );
