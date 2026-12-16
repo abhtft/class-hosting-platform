@@ -3,6 +3,8 @@
     "title": "Unreleased (2.23.0-dev)",
     "items": [
       "New portal app, step 1: the foundation (no AWS change; the classic pages are unchanged).",
+      "New portal app, step 2: Leads (no AWS change; the classic Leads tab is unchanged).",
+      "New portal app, step 3: Home and Inbox (no AWS change; the classic Inbox is unchanged).",
       "Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).",
       "Preview backend, step 1b (same switch, off by default; no kit change).",
       "Make live and Undo, step 2 (same switch, off by default; no kit change).",

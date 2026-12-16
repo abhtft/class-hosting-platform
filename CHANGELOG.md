@@ -12,6 +12,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing.
 - **Tests:** `portal/src/lib/leads.test.ts`, a Leads render in `portal/src/App.test.tsx`, and `portal/e2e/leads.spec.ts` in CI.
 
+**New portal app, step 3: Home and Inbox (no AWS change; the classic Inbox is unchanged).** Home now shows four numbers (projects, ending soon, waiting for you, new leads this week), the five oldest requests, projects that end soon, recent deploys, new leads over 14 days, and a short first-run checklist (hide it any time). The Inbox is native: every request and open feedback in one list, oldest first, with a chip per kind and its count. More time, a setting, Make live, a new project or join request, replies and Mark done are answered on the row, with the same calls as the classic Inbox; Mark done, approving a project request and a report's Acted on or Dismiss can be undone for a few seconds. Extras, changing a project request and taking a reported site offline open the classic screen in a side panel.
+- **What you must do:** nothing.
+- **Tests:** `portal/src/lib/inbox.test.ts`, Inbox and Home renders in `portal/src/App.test.tsx`, and `portal/e2e/home-inbox.spec.ts` in CI.
+
 **Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
 
 - **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.
