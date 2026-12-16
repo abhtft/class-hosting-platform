@@ -8,6 +8,7 @@ import { renderLimits } from './limits.js';
 import { renderLeads } from './leads_student.js';
 import { renderStudentSiteFeedback } from './site_feedback.js';
 import { renderPlaygroundCard } from './playground.js';
+import { embedMode, startEmbed } from './embed.js';
 
 const $ = (id) => document.getElementById(id);
 let token = null; // the latest token view from the server
@@ -492,6 +493,13 @@ $('logout').onclick = () => {
 $('my-projects').onclick = leaveProject;
 if ($('student-feedback')) $('student-feedback').replaceChildren(feedbackButton({ page: 'student', project: () => token?.slug || '' }));
 setInterval(() => { if (session('student') && !busy && !document.hidden) refresh(); }, 60000);
+// Shown inside the new portal (web/embed.js): ?embed=domain,backend shows only those cards (the portal draws the rest itself)
+const EMBED = embedMode();
+startEmbed(EMBED);
+if (EMBED && EMBED.what !== 'all') {
+  const keep = new Set(EMBED.what.split(','));
+  for (const card of document.querySelectorAll('.page-stack > [id]')) card.classList.toggle('embed-hidden', !keep.has(card.id));
+}
 if (previewMode) {
   document.body.classList.add('preview-mode'); // hides the sign-in form and the Google part, see shared.css
   $('logout').textContent = 'End preview';

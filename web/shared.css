@@ -387,3 +387,10 @@ body:has(dialog[open]) { overflow: hidden; }
 .inbox-chip[aria-pressed="true"] { border-color: var(--text); font-weight: 700; }
 .badge.soft { background: var(--line); color: var(--text); }
 .fb-reply { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); }
+
+/* Embed mode (web/embed.js): a classic screen shown inside the new portal. Its own header, tabs and tiles are hidden; the portal has them. */
+body.embed main { max-width: none; padding: 0 0 24px; }
+body.embed .topbar, body.embed #stats, body.embed .tabs, body.embed #created, body.embed .site-header { display: none !important; }
+body.embed .embed-hidden { display: none !important; }
+body.embed #panel { border: 0; box-shadow: none; padding: 0; background: transparent; }
+body.embed dialog.drawer[open] { position: static; inset: auto; margin: 0; width: 100%; max-width: none; height: auto; max-height: none; border: 0; box-shadow: none; transform: none; }

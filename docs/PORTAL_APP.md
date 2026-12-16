@@ -1,0 +1,41 @@
+# The new portal app
+
+The teacher and student portal, rebuilt as one React app beside the classic pages (plan: the Claude Doc "Teacher and student portal UI upgrade plan", all 22 decisions agreed).
+
+- **Where it lives:** sources in `portal/`, built into `web/app/`. The build is **committed**, so a teacher who installs or upgrades never runs a build: `portal-publish` uploads `web/app/**` as `app/...` next to the classic pages. Open it at `<portal>/app/index.html`.
+- **Stack:** Vite, React 19, TypeScript, Tailwind CSS 4 on the kit's design tokens (`starter/template/frontend/src/platform/tokens.css`, the same tokens student apps use), Radix primitives in the shadcn/ui style, Recharts for charts, TanStack Table, dnd-kit, cmdk (Ctrl+K), lucide icons, date-fns. Neutral greys with a graphite primary; never blue.
+- **Classic pages stay.** `teacher.html` and `student.html` keep working (open them with `?classic`). Screens that have no native version yet show the classic screen inside the new shell, in a same-origin frame (`LegacyFrame`), so every part of the classic page is reachable from the new one from day one.
+
+## Embed mode of the classic pages (`web/embed.js`)
+
+`teacher.html?embed=<tab>` or `teacher.html?embed=drawer&id=<project id>`, and `student.html?embed=<card ids>` (or `all`):
+
+- the page hides its own header, tabs and summary tiles (the new shell has them), takes the portal's theme (`&theme=light|dark`),
+- opens on the tab (or the project's panel) that was asked for,
+- tells the portal its height (`portal-embed-height`), that something changed (`portal-embed-changed`, the portal then refreshes its own numbers) and that its panel closed (`portal-embed-close`). Messages are same-origin only.
+
+Without `?embed` nothing changes.
+
+## Working on it
+
+```bash
+cd portal
+npm ci
+python3 ../tests/dev_server.py        # the real Lambda code with in-memory AWS, port 8777 (teacher / teacher-pass-123)
+npm run dev                           # http://localhost:5173/  (talks to the dev server for /api and the classic pages)
+npm test                              # unit tests and a render of every screen (vitest, jsdom)
+npm run e2e                           # browser tests: navigation, accessibility (axe), screenshots (Playwright)
+npm run build                         # builds web/app/ and stamps web/app/build.json; commit web/app/ with your change
+```
+
+`node tests/run.mjs` (no npm install needed) fails when `web/app/` is older than its sources, when a built file would not be published, when the bundle grows past its budget, or when a house rule is broken.
+
+## House rules (checked by `tests/test_portal_app.mjs`)
+
+- **Words:** every word a person reads is in `portal/src/lib/strings.ts`. `VERBS` is the glossary: one word per action, everywhere.
+- **Formats:** numbers and dates through `portal/src/lib/format.ts` (Indian formats: 1,23,456 and 16 Dec 2026).
+- **No inline styles**, except a value computed at run time, marked `inline-style-ok: <why>`.
+- **No blue.** Colours come from the tokens.
+- **Undo, not "are you sure?":** a reversible action shows at once and reaches the server after a few seconds (`withUndo`); only a permanent delete asks first.
+- **Addresses:** every screen has a hash link (`#/teacher/leads/<id>`), so reload, back and sharing work.
+- **Development-only style guide:** `#/ui` in `npm run dev` shows every building block in both themes.

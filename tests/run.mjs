@@ -288,6 +288,11 @@ await step('web: folder checks and zip builder (zip validated by the Lambda code
   assert.equal(exportsPage.status, 0, exportsPage.stderr || exportsPage.stdout);
 });
 
+await step('portal app: web/app is built from portal/, published, inside its budget; embed mode of the classic pages', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {
   const r = spawnSync(python, [join(here, 'test_class_ai.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

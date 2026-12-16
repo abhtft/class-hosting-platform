@@ -332,6 +332,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/"):
             return self.api("GET")
         name = self.path.split("?")[0].lstrip("/") or "index.html"
+        if name in ("app", "app/"):  # the new portal (web/app/, built by `npm run build` in portal/)
+            name = "app/index.html"
         path = os.path.normpath(os.path.join(WEB, name))
         if name in ("starter-kit.zip", "kit-version.json", "kit-version.json.sig", "signing-key.pub", "mcp-version.json") or is_mcp_tarball(name):  # built on first request exactly like portal-publish does
             return self.send(200, kit_file(name), "application/zip" if name.endswith(".zip") else "application/gzip" if name.endswith(".tgz") else "text/plain" if name.endswith((".sig", ".pub")) else "application/json")

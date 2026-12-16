@@ -17,6 +17,7 @@ import { createLeadsTab, leadsFeature } from './leads_admin.js';
 import { createSiteFeedbackSection, siteFeedbackFeature } from './site_feedback.js';
 import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
+import { closeEmbed, embedChanged, embedMode, startEmbed } from './embed.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -33,7 +34,8 @@ let overview = null; // storage across the class (null until loaded, {unavailabl
 let feedbackData = null; // { portal: [...], open: 0, apps: [...] }
 let tab = 'students';
 let inboxKind = 'all'; // the Inbox filter chip: all or one kind (web/inbox.js)
-let firstLoad = true; // at the first load the page opens on the Inbox when something is waiting
+const EMBED = embedMode(); // shown inside the new portal (web/embed.js): no header or tabs, opens on the screen the portal asked for
+let firstLoad = !EMBED; // at the first load the page opens on the Inbox when something is waiting
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
 const siteFeedback = createSiteFeedbackSection({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id) }); // every site's Feedback form messages (site_feedback.js)
@@ -55,7 +57,9 @@ function show(signedIn) {
 /** Run an API call for the teacher; a 401 means the session ended, so go back to the sign-in form. */
 async function call(path, options) {
   try {
-    return await api(path, { role: 'teacher', ...options });
+    const result = await api(path, { role: 'teacher', ...options });
+    if (EMBED && options?.method && options.method !== 'GET') embedChanged(); // the portal refreshes its own numbers
+    return result;
   } catch (e) {
     if (e instanceof ApiError && e.status === 401 && session('teacher')) {
       session('teacher', null);
@@ -1003,7 +1007,7 @@ async function editTraces(t) {
 const drawer = h('dialog', { class: 'drawer', 'aria-label': 'Student details' });
 document.body.append(drawer);
 drawer.addEventListener('click', (e) => { if (e.target === drawer) closeDrawer(); });
-drawer.addEventListener('close', () => { openId = null; });
+drawer.addEventListener('close', () => { openId = null; if (EMBED?.what === 'drawer') closeEmbed(); });
 
 async function loadPeople(id) {
   try {
@@ -1486,7 +1490,7 @@ $('login-form').addEventListener('submit', async (e) => {
     session('teacher', s);
     e.target.reset();
     show(true);
-    load();
+    load().then(() => { if (EMBED) openEmbedded(); });
   } catch (err) {
     $('login-error').textContent = err.message;
   }
@@ -1519,4 +1523,12 @@ $('tab-google').onclick = async () => { tab = 'google'; render(); await googleTa
 $('tab-worker').onclick = async () => { tab = 'worker'; render(); await loadWorker(); render(); };
 
 setInterval(() => { if (session('teacher') && !document.hidden && !document.querySelector('dialog[open]:not(.drawer)')) load(); }, 60000);
-if (session('teacher')) { show(true); load(); } else show(false);
+startEmbed(EMBED);
+/** Open the screen the portal asked for: a tab (?embed=library) or one project's panel (?embed=drawer&id=...). */
+async function openEmbedded() {
+  if (EMBED.what === 'drawer') {
+    if (tokens.some((t) => t.id === EMBED.id)) { openId = EMBED.id; fillDrawer(); loadPeople(EMBED.id); drawer.show(); }
+    else $('error').textContent = 'That project is not on the list.';
+  } else $(`tab-${EMBED.what}`)?.click();
+}
+if (session('teacher')) { show(true); load().then(() => { if (EMBED) openEmbedded(); }); } else show(false);

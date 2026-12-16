@@ -1,0 +1,22 @@
+[
+  {
+    "title": "Unreleased (2.23.0-dev)",
+    "items": [
+      "New portal app, step 1: the foundation (no AWS change; the classic pages are unchanged).",
+      "Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).",
+      "Preview backend, step 1b (same switch, off by default; no kit change).",
+      "Make live and Undo, step 2 (same switch, off by default; no kit change).",
+      "The kit deploys to the preview, step 3 (kit 2.23.0-dev).",
+      "Teacher approval of Make live, step 4 (same switch, off by default; no kit change).",
+      "Versioned site template (kit and maintainer tools, no AWS change).",
+      "Fixes found by testing a real copy (shashi2) as a visitor (lead card script and kit; no new AWS resource or permission)."
+    ]
+  },
+  {
+    "title": "2.22.0",
+    "items": [
+      "Custom domains open with and without www.",
+      "One-command release promotion (tools/promote.mjs, maintainer tool only; no AWS or kit change)."
+    ]
+  }
+]
