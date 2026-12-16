@@ -5,6 +5,7 @@
 import { api, ApiError, ask, date, expiryBar, feedbackButton, fill, h, session, statusPill, toast } from './common.js';
 import { studentCards } from './cards.js';
 import { githubReturnNotice, loadGitHub, playgroundRow } from './playground.js';
+import { releaseSection } from './releases.js';
 
 const $ = (id) => document.getElementById(id);
 const PKCE_KEY = 'google-pkce';
@@ -143,6 +144,7 @@ function projectCard(s, github, reload) {
     s.people > 1 ? h('div', { class: 'small muted' }, `${s.people} people work on this project`) : null,
     revoked ? h('div', { class: 'notice bad' }, 'This project is revoked. Ask your teacher.') : [
       h('div', {}, worker('Open', () => openProject(s), 'primary')),
+      releaseSection(s, { base: `/api/student/google/sites/${s.id}`, call: go, reload: () => reload() }),
       tokenRow(s),
       playgroundRow(s, github, reload)]);
 }

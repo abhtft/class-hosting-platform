@@ -75,7 +75,7 @@ assert len(grants) == 2, "the upload-handling functions list their prefixes; a n
 for statement in grants:
     for line in statement.strip().split("\n"):
         if "SitesBucket.Arn" in line:  # (the list ends where the next statement starts)
-            assert re.search(r"/(sites|previews|archive|uploads)/\*'", line), f"a function that handles uploads may only write its own prefixes: {line.strip()}"
+            assert re.search(r"/(sites|previews|archive|uploads|releases)/\*'", line), f"a function that handles uploads may only write its own prefixes: {line.strip()}"
 for name in ("DeployFunction", "SweeperFunction"):
     assert not [l for l in block(name).split("\n") if "SitesBucket.Arn}/" in l and "portal" in l], f"{name} must not be granted portal/"
 assert re.search(r"Action: s3:DeleteObject\n\s+Resource: !Sub '\$\{SitesBucket\.Arn\}/userdata/\*'", block("DeployFunction")), "the portal may only delete students' stored files (the teacher's clear), never read or write them"

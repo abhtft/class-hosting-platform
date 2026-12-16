@@ -7,7 +7,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
 | Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
 
-This is steps 1 and 1b of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website and a preview backend with its own data. Later steps add, in order: the rule that the portal token publishes to preview only, with **Make live** and **Undo** in the portal (a student signed in to the portal is the only one who can make a site live); the kit change that makes `npm run deploy` go to preview; and an optional teacher approval.
+This is steps 1, 1b and 2 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, and **Make live** and **Undo** in the portal. Later steps add, in order: the kit change that makes `npm run deploy` go to preview, and an optional teacher approval.
 
 ## What a preview is
 
@@ -48,6 +48,16 @@ A project whose backend is switched on can also publish a backend to its preview
 - **Goes with the live backend.** Removing the live backend removes the preview one too.
 
 Portal routes (the same student session): `POST /api/student/backend/preview/upload-url` (the zip goes to `uploads/<slug>-backend-preview.zip`), `POST /api/student/backend/preview/publish`, `GET /api/student/backend/preview` (checks progress), `DELETE /api/student/backend/preview`. All answer 404 while `PreviewEnabled` is off.
+
+## Make live and Undo
+
+Every preview publish keeps a private copy of what it published (`releases/<slug>/candidate/`, never served). **Make live** publishes that copy to the live side through the usual live publish, so the live site gets its lead card, chat bubble and public name as before, and never the Preview label. The backend goes first: if the live backend refuses it, the live site stays as it was. **Undo** puts back the version before the last Make live. The last 5 versions are kept.
+
+**Who can press them.** A person on the project signed in to the portal with Google (the buttons are on the project card), or the teacher (the project drawer). Never the portal token, so an editor's AI that holds the token can publish previews but can't change the live site.
+
+**Preview first.** A per-project switch, off by default, so existing projects keep publishing live as before. While it is on, the token's live publishes answer 403 (website upload and publish, and the live backend's upload, publish and removal) and say to use Make live. The token can switch it on, never off: switching it off needs Google sign-in or the teacher. On a platform where Google sign-in is off, only the teacher can make live or switch it off.
+
+What Undo can't do: the first Make live has no earlier version, and versions published with the token before preview first was on are not kept. Variables of the live backend (set in the portal) are not part of a version.
 
 ## Names
 

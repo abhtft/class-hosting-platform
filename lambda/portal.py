@@ -21,6 +21,7 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
+  POST /api/admin/tokens/{id}/live {confirm}, .../live/undo {confirm}, .../release-mode {preview_first}   Make live, Undo and "preview first" (releases.py)
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
   POST /api/admin/tokens/{id}/deny       {reason?}
@@ -50,6 +51,7 @@ Student (the token itself is the login -> signed session, 12 h):
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
   POST .../backend/preview/upload-url|publish, GET/DELETE .../backend/preview (the preview side, preview_backend.py; 404 unless PreviewEnabled),
+  POST /api/student/release-mode {preview_first: true}   switch "preview first" on (the token can't switch it off; releases.py),
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
   POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
@@ -406,8 +408,14 @@ def view(item, now, site_url):
         "site_chat": site_chat_view(item),
         "build_levels": build_levels_view(item),
         "kit": kit_view(item),
+        "release": release_view(item),
         **master_token_view(item),
     }
+
+
+def release_view(item):
+    import releases
+    return releases.view(item)
 
 
 def master_token_view(item):
@@ -638,6 +646,9 @@ def dispatch(method, path, body, event, now, site_url):
         import feedback
         code, data = feedback.portal_upload_form(event, body, now)
         return reply(code, **data)
+    if (method, path) == ("POST", "/api/student/release-mode"):  # "preview first": the token may switch it on, never off (releases.py)
+        import releases
+        return reply(200, token=view(releases.set_preview_first(student_token(event, now), body, now, "token"), now, site_url))
     if (method, path) == ("POST", "/api/student/regen-request"):
         return regen_request(student_token(event, now), body, now, site_url)
     if (method, path) == ("POST", "/api/student/limit-requests"):  # ask the teacher to change a setting; nothing changes until approved (student_limits.py)
@@ -806,6 +817,14 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
+        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|release-mode)", path)
+        if method == "POST" and release_route:  # the teacher's Make live, Undo and "preview first" switch (releases.py)
+            import releases
+            item, action = get_token(release_route.group(1)), release_route.group(2)
+            if action == "release-mode":
+                return reply(200, token=view(releases.set_preview_first(item, body, now, "teacher"), now, site_url))
+            item, out = (releases.make_live if action == "live" else releases.undo)(item, body, now, f"teacher:{teacher}")
+            return reply(200, token=view(item, now, site_url), published=out)
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
             import alias
@@ -1021,8 +1040,12 @@ def student_backend(method, path, body, event, now, site_url):
     if (method, sub) == ("GET", ""):
         item = backends.advance(item, now)  # setup advances one step per call, like the custom-domain poll
     elif (method, sub) == ("POST", "/upload-url"):
+        import releases
+        releases.refuse_live_publish(item)  # "preview first": the live backend changes only through Make live
         return reply(200, **backends.upload_url(item, now))
     elif (method, sub) == ("POST", "/publish"):
+        import releases
+        releases.refuse_live_publish(item)
         item = backends.publish(item, now)
     elif (method, sub) == ("PUT", "/env"):
         item = backends.set_env(item, body.get("name"), body.get("value"), now)
@@ -1032,6 +1055,8 @@ def student_backend(method, path, body, event, now, site_url):
         query = event.get("queryStringParameters") or {}
         return reply(200, **backends.logs(item, now, minutes=query.get("minutes"), limit=query.get("limit"), errors=query.get("errors") in ("1", "true")))
     elif (method, sub) == ("DELETE", ""):
+        import releases
+        releases.refuse_live_publish(item)  # removing the live backend changes the live site too
         item = backends.remove(item, now)
     elif sub.startswith("/preview"):  # the preview side's backend (preview_backend.py)
         import preview_backend

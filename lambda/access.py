@@ -589,12 +589,25 @@ def card_route(user, level, site_id, action, now, site_url, request_id=None):
     return 200, {"token": token, "site": site["slug"]}
 
 
+def release_route(user, level, site_id, action, body, now, site_url, request_id=None):
+    import releases
+    site = _card_site(user, level, site_id, request_id)
+    if action == "release-mode":
+        return 200, {"token": portal.view(releases.set_preview_first(site, body, now, "user"), now, site_url)}
+    site, out = (releases.make_live if action == "live" else releases.undo)(site, body, now, f"user:{user['sub']}")
+    log("release_" + ("made_live" if action == "live" else "undone") + "_by_member", request_id=request_id, user_id=user["sub"], site_id=site_id)
+    return 200, {"token": portal.view(site, now, site_url), "published": out}
+
+
 # ---------- the routes ----------
 def student_route(method, path, body, user, level, now, site_url, request_id=None):
     """Returns (status, data) or None. `user` and `level` come from a checked Google session."""
     if path.startswith("/api/student/google/github") or re.fullmatch(r"/api/student/google/sites/[0-9a-f]{64}/playground(/check)?", path):
         import playground  # the Playground: the student's GitHub account and a project's repo (playground.py)
         return playground.student_route(method, path, body, user, level, now, site_url)
+    found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(live|live/undo|release-mode)", path)
+    if found and method == "POST":  # Make live, Undo and "preview first": a person signed in with Google, never the token (releases.py)
+        return release_route(user, level, found.group(1), found.group(2), body, now, site_url, request_id)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)
     if found and method == "POST":
         return card_route(user, level, found.group(1), found.group(2), now, site_url, request_id)
