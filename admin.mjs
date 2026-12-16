@@ -114,7 +114,7 @@ if (command === 'add') {
   if (outputs.WorkerInstanceId) aws('s3', 'cp', join(root, 'worker', 'runner.py'), `s3://${outputs.BucketName}/worker/runner.py`, '--content-type', 'text/x-python', '--cache-control', 'no-cache');
   console.log(`Published ${files.length} files (including the ${built.signed ? 'signed ' : ''}student kit ${kit.version} and class-platform-mcp ${built.mcpVersion}). Portal: ${outputs.PortalUrl}`);
 } else if (command === 'verify-cleanup') {
-  // Remove what `setup.mjs verify` left behind: the throwaway student's token rows and its sample site. Only names that verify itself makes.
+  // Remove what `setup.mjs verify` left behind: the throwaway student's token rows and its sample site (live, preview and kept versions). Only names that verify itself makes.
   const slug = names[0] ?? '';
   if (!/^zz-verify-[a-z0-9]{1,10}$/.test(slug)) {
     console.error('verify-cleanup only removes the throwaway student that verify creates (zz-verify-...).');
@@ -125,7 +125,7 @@ if (command === 'add') {
   const token = row.Item?.token?.S;
   if (token) aws('dynamodb', 'delete-item', '--table-name', outputs.TokensTableName, '--key', key(`tok#${token}`));
   if (row.Item) aws('dynamodb', 'delete-item', '--table-name', outputs.TokensTableName, '--key', key(`slug#${slug}`));
-  for (const prefix of ['sites', 'archive']) aws('s3', 'rm', `s3://${outputs.BucketName}/${prefix}/${slug}/`, '--recursive');
+  for (const prefix of ['sites', 'archive', 'previews', 'archive/_previews', 'releases']) aws('s3', 'rm', `s3://${outputs.BucketName}/${prefix}/${slug}/`, '--recursive');
   console.log(`Removed the throwaway student ${slug}.`);
 } else if (command === 'teacher-setup') {
   const username = names[0];

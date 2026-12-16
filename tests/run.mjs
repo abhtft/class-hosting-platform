@@ -634,6 +634,11 @@ await step('student CLI: portal-deploy.mjs publishes backend and frontend with a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only, switches "preview first" on once, never changes the live site; status says so', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_cli_preview.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 // ---- 2. CloudFront router function (extracted from template.yaml) ----
 function loadRouter(rootDomain, previewEnabled = 'false') {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replace(/\r\n/g, '\n');
