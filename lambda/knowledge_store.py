@@ -31,6 +31,10 @@ SCOPES = ("class", "student", "tenant")  # "tenant": a business's shelves for th
 CACHE_COLLECTIONS = platform_settings.value("knowledge.cacheShelves")          # collections kept in memory by one warm container
 CACHE_PASSAGES = platform_settings.value("knowledge.cachePassages")         # and never more passages than this in total
 REBUILD_TRIES = platform_settings.value("knowledge.rebuildTries")
+# A question is embedded inside a search request, which the HTTP API ends after 29 seconds: short tries, few of them, all inside one time budget.
+SEARCH_EMBED_ATTEMPTS = platform_settings.value("knowledge.searchEmbedAttempts")
+SEARCH_EMBED_TIMEOUT = platform_settings.value("knowledge.searchEmbedTimeoutSeconds")
+SEARCH_EMBED_BUDGET = platform_settings.value("knowledge.searchEmbedBudgetSeconds")
 DEFAULT_THRESHOLDS = {"min_similarity": platform_settings.value("knowledge.minSimilarity"), "min_coverage": platform_settings.value("knowledge.minCoverage")}  # starting points: calibrated per collection from an evaluation set on real books
 
 
@@ -450,7 +454,8 @@ class Store:
     # -- search
     def _query_vector(self, loaded, query, cache):
         emb = loaded.meta["embedding"]
-        done = em.embed([query], model=emb["model"], dims=emb["dims"], task="query", task_types=emb["task_types"], cache=cache)
+        done = em.embed([query], model=emb["model"], dims=emb["dims"], task="query", task_types=emb["task_types"], cache=cache,
+                        timeout=SEARCH_EMBED_TIMEOUT, attempts=SEARCH_EMBED_ATTEMPTS, deadline=time.monotonic() + SEARCH_EMBED_BUDGET)
         return done["vectors"][0], done
 
     def search(self, base, query, k=5, cache=None):
