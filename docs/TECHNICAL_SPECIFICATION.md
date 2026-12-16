@@ -444,7 +444,8 @@ sequenceDiagram
 - **Presigned URLs** must use a SigV4 client (virtual addressing); a legacy signature fails with `SignatureDoesNotMatch` as soon as the browser adds a `Content-Type` (found in testing, pinned by a test).
 - **Legacy CLI** (`x-deploy-key: <name>.<secret>`, keys in the SSM map managed with `admin.mjs add|remove|list`): routes `POST /upload-url` and `POST /publish` on `DeployApi`, same publish code.
 - **Serving** (`RouterFunction`): the host `<slug>.<RootDomain>` selects `sites/<slug>/`; a last path segment without a dot is a client-side route and becomes `/index.html` (SPA fallback); names failing the slug pattern get 404. Without a `RootDomain` the path form `/<slug>/...` is used.
-- **Preview side** (only with `PreviewEnabled`, which needs a `RootDomain`; [PREVIEW.md](PREVIEW.md)): `POST /api/student/preview/upload-url` and `.../preview/publish` take the same session and the same checks, read `uploads/preview/<slug>.zip` and write `previews/<slug>/`; they never touch `sites/<slug>/`, add no lead card, chat bubble, share tags, robots.txt or sitemap, copy nothing to a public name and clear only `/previews/<slug>/*` (never a custom-domain tenant). Every page gets a marked `noindex` line in `<head>` and a small Preview label before `</body>` (`preview.mark`). The host `<slug>.preview.<RootDomain>` selects `previews/<slug>/`, and `/robots.txt` there is answered by the router with `Disallow: /`. Success records `last_preview_at`. When the site goes offline the preview moves to `archive/_previews/<slug>/` and comes back with it. Off, the routes answer 404 and the preview host is a 404 like any name that fails the slug pattern. Backends, data and Make live come in later steps.
+- **Preview side** (only with `PreviewEnabled`, which needs a `RootDomain`; [PREVIEW.md](PREVIEW.md)): `POST /api/student/preview/upload-url` and `.../preview/publish` take the same session and the same checks, read `uploads/preview/<slug>.zip` and write `previews/<slug>/`; they never touch `sites/<slug>/`, add no lead card, chat bubble, share tags, robots.txt or sitemap, copy nothing to a public name and clear only `/previews/<slug>/*` (never a custom-domain tenant). Every page gets a marked `noindex` line in `<head>` and a small Preview label before `</body>` (`preview.mark`). The host `<slug>.preview.<RootDomain>` selects `previews/<slug>/`, and `/robots.txt` there is answered by the router with `Disallow: /`. Success records `last_preview_at`. When the site goes offline the preview moves to `archive/_previews/<slug>/` and comes back with it. Off, the routes answer 404 and the preview host is a 404 like any name that fails the slug pattern. Make live comes in a later step.
+- **Preview backend** (same switch; `lambda/preview_backend.py`): `POST /api/student/backend/preview/upload-url` and `.../preview/publish` read `uploads/<slug>-backend-preview.zip` and create or update the function `sd-<slug>_preview` (an underscore never occurs in a slug) with the plain sandbox role, so no AWS extras; `GET /api/student/backend/preview` advances its state and `DELETE` removes it. It sits under the live backend's teacher switch, run allowance and in-flight limits, and is removed with the live backend. Its variables, written on every preview publish: the student's own variables copied from the live function, class AI and class knowledge as on the live side, class storage with its own key `cs_<slug>_p.<secret>` (data and files under the namespace `<slug>_p`, a space of the same size, the operations allowance shared; a teacher clear empties both), and sign-in with the preview host's return addresses added to the same app client. The backend route function sets `x-class-side` (`preview` on `<slug>.preview.<RootDomain>`, else `live`, always overwriting the client's value); the gateway trusts it only with the origin secret, strips it before the student function, sends `preview` requests to the preview function and answers `/_jobs` and `/_feedback` on a preview with `404 live_only`.
 
 ### 4.4 Custom domains (F5)
 
@@ -558,7 +559,7 @@ flowchart TD
 
 - A **run is counted only at step 8**; slots are released in a `finally` block. A slot counter stuck above zero for 60 seconds (a crash between increment and decrement) heals itself.
 - **Settings cache:** a site with a ready backend is cached for 10 s (teacher changes take effect within about 10 s); a site without one for 2 s (a fresh deploy is served within about 2 s).
-- **Request to the function:** an API Gateway HTTP API payload v2 event, with `x-origin-secret` and `x-viewer-ip` removed from the headers.
+- **Request to the function:** an API Gateway HTTP API payload v2 event, with `x-origin-secret`, `x-viewer-ip` and `x-class-side` removed from the headers.
 - **Response shaping:** the function's return value becomes an HTTP response as API Gateway would: a dict with `statusCode` (100 to 599), string headers, string `body` (a non-string body is serialized as JSON), optional `isBase64Encoded` and `cookies`; a plain value becomes `200`. Hop-by-hop headers are dropped; `x-content-type-options: nosniff` and `cache-control: no-store` are added if missing; a response over 1 MB is refused (`502 response_too_large`).
 - **Function failures:** a timeout is `504 function_timeout`; a crash is `502 function_error` (the details stay in the student's own logs, never in the response or platform logs); an unreadable reply is `502 bad_response`; AWS throttling is `429 busy`; any other invoke failure is `502 backend_unavailable`.
 - **Same-origin `/api`:** CloudFront routes `<slug>.<RootDomain>/api/*` (and custom domains through a tenant function) to the gateway, so the browser sees one origin: no CORS.
@@ -1180,7 +1181,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
   "kitVersion": "2.23.0-dev",
   "mcpPackage": { "version": "2.23.0-dev" },
-  "testSteps": 120,
+  "testSteps": 121,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }
@@ -1195,6 +1196,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
 | 403 | `forbidden` | missing or wrong origin secret, or the token is revoked | |
 | 404 | `not_found` | the path is not `/b/<slug>/...` | |
 | 404 | `no_backend` | no backend deployed, still creating, or removed | |
+| 404 | `live_only` | `/_jobs` or `/_feedback` asked on a preview address | |
 | 413 | `payload_too_large` | request body over 1 MB | |
 | 403 | `token_expired` | the student's token has expired | |
 | 503 | `site_offline` | the site is offline or archived | |

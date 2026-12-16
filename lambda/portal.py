@@ -49,6 +49,7 @@ Student (the token itself is the login -> signed session, 12 h):
   POST /api/student/github-deploy        {id_token}  a Playground repo's GitHub OIDC token -> a short deploy token mdg_... (playground.py)
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
+  POST .../backend/preview/upload-url|publish, GET/DELETE .../backend/preview (the preview side, preview_backend.py; 404 unless PreviewEnabled),
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
   POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
@@ -1032,6 +1033,18 @@ def student_backend(method, path, body, event, now, site_url):
         return reply(200, **backends.logs(item, now, minutes=query.get("minutes"), limit=query.get("limit"), errors=query.get("errors") in ("1", "true")))
     elif (method, sub) == ("DELETE", ""):
         item = backends.remove(item, now)
+    elif sub.startswith("/preview"):  # the preview side's backend (preview_backend.py)
+        import preview_backend
+        if (method, sub) == ("POST", "/preview/upload-url"):
+            return reply(200, **preview_backend.upload_url(item, now))
+        if (method, sub) == ("POST", "/preview/publish"):
+            item = preview_backend.publish(item, now)
+        elif (method, sub) == ("GET", "/preview"):
+            item = preview_backend.advance(item, now)
+        elif (method, sub) == ("DELETE", "/preview"):
+            item = preview_backend.remove(item)
+        else:
+            return reply(404, error="Unknown route.")
     else:
         return reply(404, error="Unknown route.")
     return reply(200, token=view(item, now, site_url))

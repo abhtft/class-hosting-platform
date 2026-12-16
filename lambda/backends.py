@@ -126,7 +126,18 @@ def view(item, now):
         "limits": {"memory_mb": MEMORY_MB, "timeout_seconds": TIMEOUT_SECONDS, "zip_mb": MAX_ZIP_BYTES // 1048576},
         "inflight_per_student": int(b.get("inflight_per_student") or 0),  # 0: the platform's default
         "usage": usage(item, now) if b.get("enabled") or b.get("state", "none") != "none" else None,
+        **({"preview": _preview_view(item)} if _preview_on() else {}),
     }
+
+
+def _preview_on():
+    import preview
+    return preview.enabled()
+
+
+def _preview_view(item):
+    import preview_backend
+    return preview_backend.view(item)
 
 
 # ---------- teacher ----------
@@ -163,6 +174,9 @@ def set_backend(item, body, now):
     item = _save(item, **changes)
     if "enabled" in changes and settings(item).get("function_name"):
         _apply_concurrency(settings(item)["function_name"], changes["enabled"])
+    if "enabled" in changes:
+        import preview_backend
+        preview_backend.apply_switch(item, changes["enabled"])
     if job_changes:  # create, resize or refuse the second function that runs the jobs
         item = jobs.sync_function(item)
     return item
@@ -506,7 +520,10 @@ def remove(item, now):
     b = settings(item)
     name = b.get("function_name")
     import jobs
+    import preview_backend
     jobs.remove_function(item)
+    if b.get("preview"):  # the preview function goes with the live one
+        item = preview_backend.remove(item)
     if name:
         try:
             client("lambda").delete_function(FunctionName=name)

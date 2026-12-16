@@ -1019,23 +1019,30 @@ Resources:
       Name: !Sub '${AWS::StackName}-backend-route'
       AutoPublish: true
       FunctionConfig:
-        Comment: Map <slug>.<RootDomain>/api/* to /b/<slug>/* for the gateway and pass the real viewer IP
+        Comment: Map <slug>.<RootDomain>/api/* (and <slug>.preview.<RootDomain>/api/*) to /b/<slug>/* for the gateway and pass the real viewer IP
         Runtime: cloudfront-js-2.0
       FunctionCode: !Sub |
         var ROOT_DOMAIN = '${RootDomain}'.toLowerCase();
+        var PREVIEW = '${PreviewEnabled}' === 'true' && ROOT_DOMAIN !== '';
         var NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
         function handler(event) {
           var request = event.request;
           var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
           var suffix = '.' + ROOT_DOMAIN;
+          var side = 'live';
+          if (PREVIEW && host.length > ('.preview' + suffix).length && host.slice(-('.preview' + suffix).length) === '.preview' + suffix) {
+            suffix = '.preview' + suffix;
+            side = 'preview';
+          }
           if (!ROOT_DOMAIN || host.length <= suffix.length || host.slice(-suffix.length) !== suffix) return notFound();
           var slug = host.slice(0, host.length - suffix.length);
           if (!NAME.test(slug)) return notFound();
           var rest = request.uri.slice('/api'.length);
           request.uri = '/b/' + slug + (rest.length ? rest : '/');
-          // Overwrites anything the client sent; the gateway trusts it only together with the origin secret header.
+          // Both overwrite anything the client sent; the gateway trusts them only together with the origin secret header.
           request.headers['x-viewer-ip'] = { value: event.viewer.ip };
+          request.headers['x-class-side'] = { value: side };
           return request;
         }
 

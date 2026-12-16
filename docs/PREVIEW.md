@@ -7,7 +7,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
 | Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
 
-This is step 1 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec). This step adds the preview website only. Later steps add, in order: a preview backend with its own data; the rule that the portal token publishes to preview only, with **Make live** and **Undo** in the portal (a student signed in to the portal is the only one who can make a site live); the kit change that makes `npm run deploy` go to preview; and an optional teacher approval.
+This is steps 1 and 1b of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website and a preview backend with its own data. Later steps add, in order: the rule that the portal token publishes to preview only, with **Make live** and **Undo** in the portal (a student signed in to the portal is the only one who can make a site live); the kit change that makes `npm run deploy` go to preview; and an optional teacher approval.
 
 ## What a preview is
 
@@ -35,6 +35,19 @@ Until the kit change in a later step, a preview is published through the portal 
 - `POST /api/student/preview/publish` publishes it and answers `{"url": "https://<slug>.preview.<RootDomain>/", "files": ..., "removed": ..., "side": "preview"}`.
 
 Both answer 404 while `PreviewEnabled` is off.
+
+## The preview backend
+
+A project whose backend is switched on can also publish a backend to its preview side. It is a second function, `sd-<slug>_preview`, and only requests that arrive on the preview address reach it.
+
+- **Same switch, same allowance.** The teacher's backend switch, the run allowance and the requests-at-once limit are the live backend's. Preview runs count against the same allowance. Switching the backend off stops both.
+- **The student's own variables** are copied from the live function each time a preview is published. Class AI and class knowledge work as on the live side.
+- **Its own data.** Class storage gives the preview its own key, so preview data and files live apart from the live data (a space of the same size; the operations allowance is shared). A teacher clear empties both.
+- **Sign-in works on the preview address.** The platform adds the preview address to the app's sign-in client. A sign-in on the preview never counts on the live site.
+- **No AWS extras, jobs or feedback.** The preview runs with the plain sandbox role, so it can't reach a granted queue, table or bucket. `/api/_jobs` and `/api/_feedback` on a preview answer `404 live_only`.
+- **Goes with the live backend.** Removing the live backend removes the preview one too.
+
+Portal routes (the same student session): `POST /api/student/backend/preview/upload-url` (the zip goes to `uploads/<slug>-backend-preview.zip`), `POST /api/student/backend/preview/publish`, `GET /api/student/backend/preview` (checks progress), `DELETE /api/student/backend/preview`. All answer 404 while `PreviewEnabled` is off.
 
 ## Names
 

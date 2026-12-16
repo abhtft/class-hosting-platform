@@ -10,6 +10,8 @@ Then the response is validated and shaped. See docs/TECHNICAL_SPECIFICATION.md (
 The reserved path /_jobs (background jobs, see jobs.py) is answered after check 6 and never reaches the student's function.
 The reserved path /_feedback (the site's Feedback form, see site_feedback.py) is answered right after check 3, so it works on
 sites with no backend and never counts as a backend run.
+A request from a preview address (the backend route function sets x-class-side: preview, trusted only with the origin secret) goes to the
+preview function sd-<slug>_preview instead (preview_backend.py), under the same switch, allowance and limits; /_jobs and /_feedback stay live-only.
 """
 import base64
 import hashlib
@@ -25,6 +27,7 @@ from botocore.exceptions import ClientError
 import backends
 import jobs
 import portal
+import preview as preview_mod
 import site_feedback
 from portal import db
 import platform_settings
@@ -33,7 +36,7 @@ SLUG_PATH = re.compile(r"^/b/([a-z0-9][a-z0-9-]{0,29})(/.*)?$")
 MAX_BODY_CHARS = platform_settings.kb("gateway.maxBodyKB")
 MAX_RESPONSE_BYTES = platform_settings.kb("gateway.maxResponseKB")
 LEAK_SECONDS = platform_settings.value("gateway.leakSeconds")  # an in-flight counter untouched for this long while above zero is considered leaked
-STRIP_REQUEST_HEADERS = {"x-origin-secret", "x-viewer-ip"}
+STRIP_REQUEST_HEADERS = {"x-origin-secret", "x-viewer-ip", "x-class-side"}
 DROP_RESPONSE_HEADERS = {"transfer-encoding", "connection", "content-length", "keep-alive"}
 
 _cache = {}
@@ -60,16 +63,25 @@ def handler(event, context=None, now=None):
     if len(event.get("body") or "") > MAX_BODY_CHARS:
         return reply(413, error="payload_too_large", message="The request body is too large.")
 
-    item = load_token(slug, now)
+    side = "preview" if headers.get("x-class-side") == "preview" else "live"
+    if side == "preview" and not preview_mod.enabled():
+        return reply(404, error="not_found")
+    item = load_token(slug, now, side)
     if item:
         slug = item["slug"]  # a public name (alias.py) reaches the same site: its allowance and counters belong to the real name
+    reserved = rest in ("/_feedback", "/_jobs") or rest.startswith(("/_feedback/", "/_jobs/"))
+    if side == "preview" and reserved:  # a preview's test messages and jobs would land in the live site's inbox and queue
+        return reply(404, error="live_only", message="This works on the live site only, not on a preview.")
     if item and (rest == "/_feedback" or rest.startswith("/_feedback/")):  # the site's Feedback form (site_feedback.py): needs no backend
         if portal.status_of(item, now) in ("revoked", "offline", "expired"):
             return reply(404, error="not_found")
         ip = headers.get("x-viewer-ip") or (event.get("requestContext", {}).get("http", {}).get("sourceIp")) or "unknown"
         return site_feedback.handle(item, event, rest, ip, now)
     b = backends.settings(item) if item else {}
-    if not item or not b.get("function_name") or b.get("state") != "ready":
+    target = (b.get("preview") or {}) if side == "preview" else b
+    if not item or not target.get("function_name") or target.get("state") != "ready":
+        if side == "preview":
+            return reply(404, error="no_backend", message="This preview has no backend. Publish one to the preview side.")
         return reply(404, error="no_backend", message="This site has no backend.")
     status = portal.status_of(item, now)
     if status == "revoked":
@@ -105,20 +117,21 @@ def handler(event, context=None, now=None):
             return reply(429, retry, error="allowance_exhausted", resets_at=resets_at,
                          message="This site's backend has used its allowed runs. Please contact the site owner.")
 
-        result = invoke(b["function_name"], student_event(event, headers, rest, ip))
-        print(json.dumps({"slug": slug, "status": result["statusCode"], "ms": int((time.time() - started) * 1000)}))
+        result = invoke(target["function_name"], student_event(event, headers, rest, ip))
+        print(json.dumps({"slug": slug, "side": side, "status": result["statusCode"], "ms": int((time.time() - started) * 1000)}))
         return result
     finally:
         for key in taken:
             db().counter_sub(key, now=now)
 
 
-def load_token(slug, now):
-    """Settings are cached briefly. A site WITHOUT a ready backend is cached for much less, so a student who has just finished
-    deploying is not told "no backend" for seconds afterwards (found in the first live run)."""
+def load_token(slug, now, side="live"):
+    """Settings are cached briefly. A site WITHOUT a ready backend (on the side asked for) is cached for much less, so a student who has just
+    finished deploying is not told "no backend" for seconds afterwards (found in the first live run)."""
     cached = _cache.get(slug)
     if cached:
-        ready = cached[1] is not None and backends.settings(cached[1]).get("state") == "ready"
+        b = backends.settings(cached[1]) if cached[1] is not None else {}
+        ready = (((b.get("preview") or {}) if side == "preview" else b).get("state") == "ready")
         ttl = platform_settings.value("gateway.cacheSeconds") if ready else platform_settings.value("gateway.negativeCacheSeconds")
         if 0 <= now - cached[0] < ttl:  # a negative age (clock skew) is never treated as fresh
             return cached[1]
