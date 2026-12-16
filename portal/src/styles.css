@@ -11,6 +11,10 @@
   --ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --app-radius: 10px;
   --ui-focus: light-dark(#52525b, #a1a1aa);
+  /* status colours, darker in light mode so badge text on a soft tint passes 4.5:1 contrast */
+  --ui-success: light-dark(#166534, #4ade80);
+  --ui-warning: light-dark(#854d0e, #facc15);
+  --ui-danger: light-dark(#991b1b, #f87171);
   /* chart series: greys plus two calm colours for "good" and "needs you"; never blue */
   --chart-1: light-dark(#27272a, #e4e4e7);
   --chart-2: light-dark(#71717a, #a1a1aa);

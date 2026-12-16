@@ -1,5 +1,5 @@
 // Screens that still show the classic page inside a frame (LegacyFrame). Each moves to a native screen in its own step.
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Segmented } from '@/components/ui/segmented';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { PageHeader } from '@/components/shell/AppShell';
 import { navigate } from '@/lib/router';
@@ -13,11 +13,8 @@ export function LegacyTabs({ page, title, description, tabs, current }: { page: 
     <>
       <PageHeader title={title} description={description} />
       {tabs.length > 1 ? (
-        <Tabs value={picked.key} onValueChange={(v) => navigate(`/teacher/${page}/${v}`)}>
-          <TabsList className="mb-4 flex-wrap h-auto">
-            {tabs.map((t) => <TabsTrigger key={t.key} value={t.key}>{t.label}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
+        <Segmented className="mb-4" label={title} value={picked.key} onChange={(v) => navigate(`/teacher/${page}/${v}`)}
+          options={tabs.map((t) => ({ value: t.key, label: t.label }))} />
       ) : null}
       <LegacyFrame key={picked.embed} target={{ page: 'teacher', embed: picked.embed }} title={`${title}: ${picked.label}`} />
     </>

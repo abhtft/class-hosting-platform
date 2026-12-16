@@ -35,7 +35,7 @@ export function ProjectCard({ t, waiting }: { t: Token; waiting: boolean }) {
   const name = t.student_name || t.slug;
   return (
     <li>
-      <a href={href(`/teacher/projects/${t.id}`)} aria-label={P.open(name)}
+      <a href={href(`/teacher/projects/${t.id}`)}
         className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-fg no-underline shadow-sm transition-colors hover:border-fg/30 hover:bg-surface-2/40">
         <span className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" aria-hidden>{initials(t)}</span>

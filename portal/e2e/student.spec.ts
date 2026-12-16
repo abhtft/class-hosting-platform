@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, signInTeacher } from './helpers';
+import { expectAccessible, openSection, signInTeacher } from './helpers';
 
 // The dev server's student tokens are random, so each test makes a fresh project as the teacher and signs in with its token.
 async function newStudentToken(page: Page, name: string) {
@@ -30,9 +30,9 @@ test('a student signs in with a token and sees the overview', async ({ page }) =
   await expectAccessible(page);
 });
 
-test('publish shows the steps and the upload card', async ({ page }) => {
+test('publish shows the steps and the upload card', async ({ page, isMobile }) => {
   await signInStudent(page, 'Omar Test');
-  await page.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: 'Publish' }).click();
+  await openSection(page, 'Publish', isMobile);
   await expect(page).toHaveURL(/#\/student\/publish/);
   await expect(page.locator('li[data-step="upload"]')).toHaveAttribute('data-state', 'current');
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed=github%2Cdeploy%2Cguide/);

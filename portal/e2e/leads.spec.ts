@@ -15,6 +15,7 @@ test('a lead moves on the board with its menu, and Undo puts it back', async ({ 
   await signInTeacher(page);
   await page.goto('#/teacher/leads');
   const newColumn = page.getByRole('region', { name: 'New' });
+  await expect(newColumn.getByRole('listitem').first()).toBeVisible();
   const before = await newColumn.getByRole('listitem').count();
   await newColumn.getByRole('listitem').first().getByRole('button', { name: 'Move to…' }).click();
   await page.getByRole('menuitem', { name: 'Contacted' }).click();

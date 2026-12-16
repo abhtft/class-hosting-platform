@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/components/ui/dropdown';
 import { Input, Select } from '@/components/ui/input';
 import { Empty, ErrorState, Skeleton } from '@/components/ui/states';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Segmented } from '@/components/ui/segmented';
 import { api } from '@/lib/api';
 import { useCommands } from '@/lib/commands';
 import { collectExport, saveCsv } from '@/lib/exports';
@@ -70,7 +70,7 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
         <Kpi label={L.kpi.winRate} value={pct(sum.wonShown, sum.closed)} sub={L.kpi.winSub(sum.wonShown, sum.closed)} tone={sum.wonShown ? 'good' : undefined} />
       </div>
       <div className="mb-6 grid gap-3 lg:grid-cols-3">
-        <ChartCard title={L.funnel.title} description={L.funnel.description}
+        <ChartCard interactive title={L.funnel.title} description={L.funnel.description}
           rows={steps.map((s) => ({ label: L.statuses[s.status], value: `${s.count} (${Math.round(s.share * 100)}%)` }))}>
           <Funnel onPick={onStatus} steps={steps.map((s) => ({ key: s.status, label: L.statuses[s.status], count: s.count, share: s.share, display: `${Math.round(s.share * 100)}%` }))} />
         </ChartCard>
@@ -179,12 +179,8 @@ export function LeadsPage() {
         <Overview data={data} slug={slug} onStatus={(s) => setQuery({ view: 'table', status: s })} />
 
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Tabs value={view} onValueChange={(v) => setQuery({ view: v === 'table' ? 'table' : undefined })}>
-            <TabsList aria-label={L.views.label}>
-              <TabsTrigger value="board">{L.views.board}</TabsTrigger>
-              <TabsTrigger value="table">{L.views.table}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <Segmented label={L.views.label} value={view} onChange={(v) => setQuery({ view: v === 'table' ? 'table' : undefined })}
+            options={[{ value: 'board', label: L.views.board }, { value: 'table', label: L.views.table }]} />
           <Select aria-label={L.filters.site} className="w-auto" value={slug} onChange={(e) => setQuery({ site: e.target.value || undefined })}>
             <option value="">{L.filters.allSites}</option>
             {data.sites.map((s) => <option key={s.slug} value={s.slug}>{`${s.slug} (${s.total})`}</option>)}

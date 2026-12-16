@@ -7,7 +7,7 @@ import { BarList } from '@/components/charts/Bars';
 import { ChartCard, Kpi } from '@/components/charts/ChartCard';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Segmented } from '@/components/ui/segmented';
 import { ErrorState, Loading, Skeleton } from '@/components/ui/states';
 import { dayShort, num, pct, usd } from '@/lib/format';
 import { capsText, classUsage, deployRecency, loadTraceDays, stateCounts, traceTotals } from '@/lib/insights';
@@ -26,9 +26,8 @@ export function InsightsPage() {
   return (
     <>
       <PageHeader title={I.title} description={I.description} />
-      <Tabs value={tab} onValueChange={(v) => navigate(`/teacher/insights/${v === 'overview' ? '' : v}`.replace(/\/$/, ''))}>
-        <TabsList className="mb-4 h-auto flex-wrap">{TABS.map((t) => <TabsTrigger key={t} value={t}>{I.tabs[t]}</TabsTrigger>)}</TabsList>
-      </Tabs>
+      <Segmented className="mb-4" label={I.title} value={tab} onChange={(v) => navigate(`/teacher/insights/${v === 'overview' ? '' : v}`.replace(/\/$/, ''))}
+        options={TABS.map((t) => ({ value: t, label: I.tabs[t] }))} />
       {tab === 'overview' ? <Overview /> : tab === 'usage' ? <Usage />
         : <LegacyFrame key={tab} target={{ page: 'teacher', embed: tab }} title={`${I.title}: ${I.tabs[tab]}`} />}
     </>
@@ -57,7 +56,7 @@ function Overview() {
         <Kpi label={I.kpi.aiCost} value={traces.data ? usd(totals.costUsd) : '–'} sub={traces.data ? I.kpi.aiCostSub(days.length || 14) : I.kpi.off} />
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title={I.states.title} description={I.states.description} rows={states.map((s) => ({ label: S.projects.states[s.state], value: String(s.count) }))}>
+        <ChartCard interactive title={I.states.title} description={I.states.description} rows={states.map((s) => ({ label: S.projects.states[s.state], value: String(s.count) }))}>
           <BarList bars={states.map((s) => ({ key: s.state, label: S.projects.states[s.state], value: s.count, tone: s.state === 'ending' ? 'warn' : s.state === 'active' ? 'good' : 'muted' }))}
             max={Math.max(1, ...states.map((s) => s.count))}
             onPick={(k) => navigate('/teacher/projects', { filter: k === 'ending' ? 'soon' : k === 'active' ? 'active' : 'ended' })} />
