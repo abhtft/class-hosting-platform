@@ -29,6 +29,14 @@ Parameters:
       Attach deploy.<RootDomain> to the portal distribution. Keep 'false' on the first deploy: CloudFront refuses the alias while
       DNS (e.g. a *.<RootDomain> wildcard) still points deploy.<RootDomain> at another distribution. Create the DNS record
       deploy -> PortalDistributionDomain, then redeploy with 'true'.
+  PreviewEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
+      Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
+      DistributionDomain. CloudFront refuses the alias otherwise. Off ('false') changes nothing.
   TeacherParameterName:
     Type: String
     Default: /student-deploy/teacher
@@ -315,6 +323,7 @@ Rules:
 Conditions:
   UseCustomDomain: !Not [!Equals [!Ref RootDomain, '']]
   UsePortalAlias: !And [!Condition UseCustomDomain, !Equals [!Ref PortalAlias, 'true']]
+  UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]
   UseBackend: !Equals [!Ref BackendEnabled, 'true']
   UseAi: !Equals [!Ref AiEnabled, 'true']
   UseGemini: !And [!Condition UseAi, !Condition UseBackend, !Equals [!Ref AiGeminiEnabled, 'true']]
@@ -350,6 +359,7 @@ Globals:
         TENANT_DISTRIBUTION_ID: !Ref TenantDistributionId
         ROUTING_ENDPOINT: !Ref RoutingEndpoint
         CONNECTION_GROUP_ID: !Ref ConnectionGroupId
+        PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']
         BACKEND_ENABLED: !Ref BackendEnabled
         SANDBOX_ROLE_ARN: !GetAtt StudentSandboxRole.Arn
         BACKEND_RESERVED_CONCURRENCY: '0' # the account limit is 10, so no reservation; the gateway's in-flight limiter is the cap
@@ -479,6 +489,18 @@ Resources:
                 AWS:SourceArn:
                   - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${TenantDistributionId}'
                   - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution-tenant/*'
+          - !If
+            - UsePreview
+            - Sid: CloudFrontReadsPreviewsOnTheMainDistributionOnly # never a custom-domain tenant: a client's own domain shows only the live site
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${SitesBucket.Arn}/previews/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+            - !Ref AWS::NoValue
           - Sid: PortalCloudFrontReadsPortalFolderOnly
             Effect: Allow
             Principal:
@@ -818,6 +840,7 @@ Resources:
         SigningProtocol: sigv4
 
   # Maps alice.<RootDomain>/cart or <dist>.cloudfront.net/alice/cart to s3://bucket/sites/alice/...
+  # With PreviewEnabled, alice.preview.<RootDomain>/cart maps to s3://bucket/previews/alice/... and /robots.txt there says "Disallow: /".
   RouterFunction:
     Type: AWS::CloudFront::Function
     Properties:
@@ -828,6 +851,7 @@ Resources:
         Runtime: cloudfront-js-2.0
       FunctionCode: !Sub |
         var ROOT_DOMAIN = '${RootDomain}'.toLowerCase();
+        var PREVIEW = '${PreviewEnabled}' === 'true' && ROOT_DOMAIN !== '';
         var NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
         function handler(event) {
@@ -835,8 +859,16 @@ Resources:
           var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
           var student;
           var rest;
+          var folder = '/sites/';
 
-          if (ROOT_DOMAIN && host.endsWith('.' + ROOT_DOMAIN)) {
+          if (PREVIEW && host.endsWith('.preview.' + ROOT_DOMAIN)) {
+            // alice.preview.apps.example.com/cart -> previews/alice/cart (never indexed)
+            student = host.slice(0, host.length - ROOT_DOMAIN.length - 9);
+            if (!NAME.test(student)) return notFound();
+            if (request.uri === '/robots.txt') return noRobots();
+            folder = '/previews/';
+            rest = request.uri;
+          } else if (ROOT_DOMAIN && host.endsWith('.' + ROOT_DOMAIN)) {
             // alice.apps.example.com/cart -> sites/alice/cart
             student = host.slice(0, host.length - ROOT_DOMAIN.length - 1);
             rest = request.uri;
@@ -862,12 +894,21 @@ Resources:
           var last = rest.slice(rest.lastIndexOf('/') + 1);
           if (last.indexOf('.') === -1) rest = '/index.html';
 
-          request.uri = '/sites/' + student + rest;
+          request.uri = folder + student + rest;
           return request;
         }
 
         function notFound() {
           return { statusCode: 404, statusDescription: 'Not Found' };
+        }
+
+        function noRobots() {
+          return {
+            statusCode: 200,
+            statusDescription: 'OK',
+            headers: { 'content-type': { value: 'text/plain; charset=utf-8' }, 'cache-control': { value: 'max-age=300' } },
+            body: { encoding: 'text', data: 'User-agent: *\nDisallow: /\n' }
+          };
         }
 
   Distribution:
@@ -880,7 +921,10 @@ Resources:
         PriceClass: PriceClass_200
         Aliases: !If
           - UseCustomDomain
-          - [!Sub '*.${RootDomain}']
+          - !If
+            - UsePreview
+            - [!Sub '*.${RootDomain}', !Sub '*.preview.${RootDomain}']
+            - [!Sub '*.${RootDomain}']
           - !Ref AWS::NoValue
         ViewerCertificate: !If
           - UseCustomDomain
@@ -2281,6 +2325,7 @@ Resources:
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject] # never portal/: that folder holds the student kit and the portal pages, and only the teacher's own credentials publish there
               Resource:
                 - !Sub '${SitesBucket.Arn}/sites/*'
+                - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
             - Effect: Allow # project sync: upload forms and download links for the files of a project (the portal never reads them), and the teacher's clean-up
@@ -2483,6 +2528,7 @@ Resources:
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject] # never portal/ (the kit and portal pages)
               Resource:
                 - !Sub '${SitesBucket.Arn}/sites/*'
+                - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
             - Effect: Allow

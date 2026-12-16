@@ -4706,6 +4706,21 @@
       "template": "Parameter:PortalAlias"
     },
     {
+      "key": "install.previewEnabled",
+      "group": "install",
+      "title": "Preview addresses for projects",
+      "help": "Gives every project a private preview address, <slug>.preview.<domain>, next to its live one (docs/PREVIEW.md). Needs the domain, a certificate that also covers *.preview.<domain> and that DNS record. Keep false until both exist.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "low",
+      "template": "Parameter:PreviewEnabled"
+    },
+    {
       "key": "install.keysParameter",
       "group": "install",
       "title": "Parameter holding the signing keys",

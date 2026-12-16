@@ -150,6 +150,11 @@ await step('portal deploy: session-bound upload/publish, expiry, revoke', () => 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('preview side: off by default, its own folder and address, never the live site, noindex and a Preview label, no lead card or chat, offline with the site, template guards', () => {
+  const r = spawnSync(python, [join(here, 'test_preview.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP status tool, revoked and expired tokens refused, off by default, no secret in the logs', () => {
   const r = spawnSync(python, [join(here, 'test_connector.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -620,15 +625,15 @@ await step('student CLI: portal-deploy.mjs publishes backend and frontend with a
 });
 
 // ---- 2. CloudFront router function (extracted from template.yaml) ----
-function loadRouter(rootDomain) {
+function loadRouter(rootDomain, previewEnabled = 'false') {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replace(/\r\n/g, '\n');
   const body = template.split('FunctionCode: !Sub |\n')[1].split('\n  Distribution:')[0];
-  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', rootDomain);
+  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', rootDomain).replace('${PreviewEnabled}', previewEnabled);
   return new Function(`${code}\nreturn handler;`)();
 }
 const route = (handler, host, uri) => {
   const r = handler({ request: { uri, headers: { host: { value: host } } } });
-  return r.uri ?? `${r.statusCode}${r.headers ? ' ' + r.headers.location.value : ''}`;
+  return r.uri ?? `${r.statusCode}${r.headers?.location ? ' ' + r.headers.location.value : ''}`;
 };
 
 await step('router: subdomain mode (RootDomain set)', () => {
@@ -639,6 +644,23 @@ await step('router: subdomain mode (RootDomain set)', () => {
   assert.equal(route(h, 'a.b.example.edu', '/'), '404');
   assert.equal(route(h, 'Bad_Name.example.edu', '/'), '404');
   assert.equal(route(h, 'd123.cloudfront.net', '/alice/'), '/sites/alice/index.html'); // path mode still works
+});
+await step('router: preview addresses only with PreviewEnabled, to previews/<slug>/, and never indexed', () => {
+  const off = loadRouter('example.edu');
+  assert.equal(route(off, 'alice.preview.example.edu', '/'), '404', 'off: a preview host is not a site');
+  const h = loadRouter('example.edu', 'true');
+  assert.equal(route(h, 'alice.preview.example.edu', '/'), '/previews/alice/index.html');
+  assert.equal(route(h, 'alice.preview.example.edu', '/cart/42'), '/previews/alice/index.html'); // SPA route
+  assert.equal(route(h, 'Alice.Preview.Example.edu', '/assets/x.css'), '/previews/alice/assets/x.css');
+  assert.equal(route(h, 'alice.example.edu', '/'), '/sites/alice/index.html', 'the live address is unchanged');
+  assert.equal(route(h, 'preview.example.edu', '/'), '/sites/preview/index.html', 'a reserved name, never a project');
+  for (const host of ['a.b.preview.example.edu', '-bad.preview.example.edu', 'bad_name.preview.example.edu']) assert.equal(route(h, host, '/'), '404', host);
+  const robots = h({ request: { uri: '/robots.txt', headers: { host: { value: 'alice.preview.example.edu' } } } });
+  assert.equal(robots.statusCode, 200);
+  assert.equal(robots.body.data, 'User-agent: *\nDisallow: /\n');
+  assert.equal(route(h, 'alice.example.edu', '/robots.txt'), '/sites/alice/robots.txt', 'the live robots.txt is the site\'s own');
+  const pathMode = loadRouter('', 'true');
+  assert.equal(route(pathMode, 'd.cloudfront.net', '/alice/'), '/sites/alice/index.html', 'no RootDomain: no preview, path mode unchanged');
 });
 await step('router: path mode (RootDomain empty)', () => {
   const h = loadRouter('');
@@ -682,7 +704,7 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   assert.equal(run('alice.example.com', '/api/').uri, '/b/alice/');
   assert.equal(run('alice-2.example.com', '/api/a/b/c').uri, '/b/alice-2/a/b/c');
   assert.equal(run('ALICE.Example.com', '/api/x').uri, '/b/alice/x', 'host matching is case-insensitive');
-  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '']) {
+  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '', 'alice.preview.example.com']) {
     assert.equal(run(host, '/api/x').statusCode, 404, host);
   }
   const forged = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-viewer-ip': { value: '6.6.6.6' } } }, viewer: { ip: '203.0.113.9' } });

@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
+
+- **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.
+- **What you must do:** nothing while the parameter stays `false` (the router, the bucket policy and the permissions gain parts that do nothing). To switch it on: reissue the certificate to also cover `*.preview.<RootDomain>`, add the DNS record `*.preview.<RootDomain>` to the distribution, then apply with `PreviewEnabled=true`.
+- **Tests:** `tests/test_preview.py` and a router step in `tests/run.mjs`.
+
 **Versioned site template (kit and maintainer tools, no AWS change).** Plan: project files `plans/TEMPLATE_VERSIONS_PLAN.md`.
 
 - **Kit pin:** `npm run kit update -- --pin 2.21` (or `KIT_PIN=2.21`) takes the newest released 2.21.x kit; the Update kit workflow reads the repository variable `KIT_PIN` and has a version box on "Run workflow" (empty = newest). `--to` always wins.

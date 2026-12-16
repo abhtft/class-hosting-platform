@@ -73,7 +73,7 @@ import threading
 import time
 import platform_settings
 
-RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"}
+RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 GRACE_DAYS = platform_settings.value("tokens.graceDays")
 WARN_DAYS = platform_settings.value("tokens.warnDays")
