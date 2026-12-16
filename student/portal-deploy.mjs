@@ -497,6 +497,14 @@ function buildFrontend(project) {
   const pkgPath = join(project, 'package.json');
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {};
   if (!pkg.scripts?.build) return;
+  // The root's prebuild (`node tools/media.mjs --build`) does not run when the build starts inside frontend/, and Media.tsx imports
+  // src/media.gen.json, which it writes. A copy that never ran it (an older app brought up to date) would fail with "Could not resolve".
+  const media = join(process.cwd(), 'tools', 'media.mjs');
+  if (existsSync(media)) {
+    console.log('▶ node tools/media.mjs --build (media catalog for the build)');
+    const made = spawnSync(process.execPath, [media, '--build'], { cwd: process.cwd(), stdio: 'inherit' });
+    if (made.status !== 0) fail('The media step failed - run "npm run media" to see why, fix it and try again.');
+  }
   console.log(`▶ npm run build (in ${project}/)`);
   const result = spawnSync('npm run build', { cwd: project, stdio: 'inherit', shell: true });
   if (result.status !== 0) fail('Build failed - fix the errors above and try again.');

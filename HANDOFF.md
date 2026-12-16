@@ -598,3 +598,20 @@ Owner said "execute plan" on [PR 55](https://github.com/abhtft/class-hosting-pla
 - `node tools/new-site.mjs zz-test --kit 2.21.0 --dry-run` prints kit 2.21.0 and creates nothing; a real run makes a private repo whose first Deploy is green.
 - In a copy: Actions > Update kit > Run workflow with version `2.21.0` opens (or reports nothing to do) without error.
 
+## 33. Fix: Enquire over an older Install bar, and the media step in deploy (lead card script + kit 2.23.0-dev, no new AWS resource or permission, unreleased, 2026-12-15)
+
+**Why.** ani asked for an independent visitor test of shashi2 (screenshot: Chat bottom-left, Enquire bottom-right). Tested a local copy of the live build with the platform's lead and chat scripts on desktop, Android and iPhone widths.
+
+**What changed.**
+- `lambda/lead_widget.js`: without the attention manager (kit before 2.21.0), the pill and card sit above an older `.install-bar` (its height + 24 px) while it shows; back to 16 px when it hides. With the manager nothing changes.
+- `student/portal-deploy.mjs`: `buildFrontend` runs `node tools/media.mjs --build` first when the kit has it (the build runs inside `frontend/`, so the root `prebuild` never ran; an upgraded copy without `src/media.gen.json` failed to build).
+- Tests: `tests/test_attention.mjs` (pill and card lift over an older bar), `tests/test_media.mjs` (deploy runs the media step; `--build` with no `resources/` writes `{}`). Kit hash for 2.23.0-dev re-recorded.
+
+**AWS.** No `template.yaml` change. The lead card script ships with the next `apply` (gateway/leads function code).
+
+**Laptop steps.** None of their own: join the Sunday train (`plan` on dev, review: only Lambda code updates, `apply`, publish the kit; then prod after the release PR).
+
+**Post-apply checklist.**
+- A site on an old kit with the Lead card on (shashi2 before its kit update, titrip): on Android Chrome after the browser offers install, "Install app" and Enquire are stacked, not on top of each other. On iPhone Safari, "Add to Home Screen" sits under Enquire.
+- Tap Install's close/after install: Enquire drops back to the corner.
+- A site on kit 2.21.0+: only one floating thing at a time, as before.

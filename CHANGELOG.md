@@ -30,6 +30,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **Maintainer tools:** `node tools/new-site.mjs <name> [--kit X]` makes a site repository from one released kit (token typed hidden, only into the `PORTAL_TOKEN` secret); `node tools/template-release.mjs [X]` rebuilds the template repository from a release as a pull request and `--tag X` tags it.
 - **What you must do:** nothing on AWS. After each release: `node admin.mjs portal-publish` from the tag (as before), then `node tools/template-release.mjs` and `--tag`. Details: `HANDOFF.md` section 32.
 
+**Fixes found by testing a real copy (shashi2) as a visitor (lead card script and kit; no new AWS resource or permission).**
+
+- **Enquire no longer sits on top of an older Install bar.** On a site still on a kit before the attention manager, `install.js` draws "Install app" (or "Add to Home Screen" on iPhone, on every visit) in the same corner as the Enquire pill. `lambda/lead_widget.js` now lifts the pill and the card above that bar while it shows and drops back when it goes. Sites with the manager are unchanged. Reaches every live site with the Lead card on after `apply` (no student republish).
+- **The deploy builds the media catalog itself.** `portal-deploy.mjs` runs `node tools/media.mjs --build` before `npm run build` in `frontend/`. A copy brought up from an older kit keeps its own `frontend/package.json` (no `prebuild`) and may have no `src/media.gen.json`, so its deploy failed with "Could not resolve '../media.gen.json'".
+- **What you must do:** the usual `plan` and `apply` (lead card script) and publish the kit.
+
 ## 2.22.0
 
 **Custom domains open with and without www.** A student can type `theirshop.com` or `www.theirshop.com`; the site goes live at the www name, and the card then offers the bare name too (one certificate for both, the bare name 301-redirects to www). Platform addresses are unchanged.
