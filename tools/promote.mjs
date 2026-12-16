@@ -229,6 +229,7 @@ function finishRelease(repo, version, nextDev, { wait = true, dryRun = false } =
   runVisible('git', ['checkout', 'develop'], { cwd: repo });
   runVisible('git', ['pull', 'origin', 'develop'], { cwd: repo });
   console.log(`\nRelease ${tag} promoted and develop synced to ${nextDev}.`);
+  console.log(`Next on laptop: publish the release kit (git switch --detach ${tag}; node admin.mjs portal-publish; git switch develop), then refresh the site template: node tools/template-release.mjs ${version}, merge its pull request, node tools/template-release.mjs --tag ${version}.`);
   console.log(`Next on laptop (when ready for prod):\n  git checkout main && git pull\n  node setup.mjs plan --profile default > plan-prod.txt\n  node setup.mjs apply <plan-id> --profile default`);
 }
 

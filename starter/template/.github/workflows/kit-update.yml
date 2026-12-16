@@ -3,6 +3,8 @@
 # It runs `node tools/platform.mjs update --force` (only kit files change, never your own code; a development kit is never offered) and, if
 # anything changed, opens ONE pull request "Update kit to X.Y.Z" with the release's change notes. Read it, then merge it: the merge deploys.
 # Needs: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
+# To stay on one kit line, add a repository variable KIT_PIN (Settings > Secrets and variables > Actions > Variables), for example 2.21: the weekly run then
+# only offers 2.21.x patches. A version typed into "Run workflow" always wins over the pin.
 # No secret is used: the kit is public and signed, and the pull request is opened with the run's own short-lived GitHub token.
 name: Update kit
 
@@ -10,6 +12,11 @@ on:
   schedule:
     - cron: '30 3 * * 1' # Monday 03:30 UTC (09:00 in India)
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'A released kit version to go to (for example 2.21.0, also an older one). Leave empty for the newest release (or the newest one in your pin).'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -27,8 +34,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Take the newest released kit
-        run: node tools/platform.mjs update --force --notes "$RUNNER_TEMP/kit-notes.md"
+      - name: Take the newest released kit (or the chosen version)
+        env:
+          KIT_VERSION: ${{ inputs.version }}
+          KIT_PIN: ${{ vars.KIT_PIN }}
+        run: node tools/platform.mjs update --force --notes "$RUNNER_TEMP/kit-notes.md" ${KIT_VERSION:+--to "$KIT_VERSION"}
       - name: Open a pull request when something changed
         env:
           GH_TOKEN: ${{ github.token }}
