@@ -10,6 +10,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing while the parameter stays `false` (the router, the bucket policy and the permissions gain parts that do nothing). To switch it on: reissue the certificate to also cover `*.preview.<RootDomain>`, add the DNS record `*.preview.<RootDomain>` to the distribution, then apply with `PreviewEnabled=true`.
 - **Tests:** `tests/test_preview.py` and a router step in `tests/run.mjs`.
 
+**Preview backend, step 1b (same switch, off by default; no kit change).** A project can publish a backend to its preview side: a second function `sd-<slug>_preview` with the plain sandbox role, under the live backend's switch, run allowance and limits. It gets the student's own variables, class AI and knowledge, class storage under its own key and namespace (`<slug>_p`, operations allowance shared), and sign-in with the preview address added to the app's client. The backend route function marks each `/api` request with `x-class-side`; the gateway sends preview requests to the preview function and answers `/_jobs` and `/_feedback` there with `404 live_only`. New portal routes under `/api/student/backend/preview`.
+- **What you must do:** nothing. It takes effect only with `PreviewEnabled=true`.
+- **Tests:** `tests/test_preview_backend.py`, and the backend route step in `tests/run.mjs` covers both sides.
+
 **Versioned site template (kit and maintainer tools, no AWS change).** Plan: project files `plans/TEMPLATE_VERSIONS_PLAN.md`.
 
 - **Kit pin:** `npm run kit update -- --pin 2.21` (or `KIT_PIN=2.21`) takes the newest released 2.21.x kit; the Update kit workflow reads the repository variable `KIT_PIN` and has a version box on "Run workflow" (empty = newest). `--to` always wins.

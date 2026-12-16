@@ -208,6 +208,44 @@ def is_on(item):
     return bool((item.get("auth") or {}).get("enabled"))
 
 
+def preview_base(slug):
+    import preview
+    return preview.site_url(slug).rstrip("/")
+
+
+def ensure_preview_addresses(item):
+    """When the app has a preview backend (preview_backend.py), its client also accepts the preview host's return addresses, so sign-in works
+    on the preview side. Done once per client: the addresses stay until sign-in is turned off (which removes the client)."""
+    current = dict(item.get("auth") or {})
+    if not (current.get("enabled") and current.get("client_id")) or current.get("preview_callback"):
+        return item
+    base = preview_base(item["slug"])
+    callback = base + CALLBACK_PATH
+    cognito = client("cognito-idp")
+    try:
+        found = cognito.describe_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"])["UserPoolClient"]
+        keep = {k: found[k] for k in ("ClientName", "AllowedOAuthFlows", "AllowedOAuthFlowsUserPoolClient", "AllowedOAuthScopes", "SupportedIdentityProviders",
+                                      "ExplicitAuthFlows", "PreventUserExistenceErrors", "EnableTokenRevocation", "RefreshTokenValidity",
+                                      "AccessTokenValidity", "IdTokenValidity", "TokenValidityUnits", "ReadAttributes", "WriteAttributes") if k in found}
+        # update_user_pool_client resets every setting it is not given, so the client's own settings go back with the two new addresses
+        cognito.update_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"], **keep,
+                                        CallbackURLs=sorted(set(found.get("CallbackURLs") or []) | {callback}),
+                                        LogoutURLs=sorted(set(found.get("LogoutURLs") or []) | {base + "/"}))
+    except ClientError as e:
+        print(f"could not add the preview addresses to the sign-in client: {e.response['Error'].get('Code')}")  # not fatal: the preview publishes without sign-in
+        return item
+    return db().update(item["pk"], {"auth": {**current, "preview_callback": callback, "preview_logout": base + "/"}})
+
+
+def preview_env_for(item):
+    """The sign-in values for the preview function: the same client, pool and session key (a cookie belongs to one host, so a preview session
+    never works on the live site) with the preview host's return addresses. Empty while sign-in is off or the preview addresses could not be added."""
+    a = item.get("auth") or {}
+    if not (a.get("enabled") and a.get("preview_callback")):
+        return {}
+    return {**env_for(item), "CLASS_AUTH_REDIRECT": a["preview_callback"], "CLASS_AUTH_HOME": a["preview_logout"]}
+
+
 def reserved_name(item, name):
     """These names always belong to the platform: a student never sets the sign-in values by hand."""
     return name in ENV_NAMES

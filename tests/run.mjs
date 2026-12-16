@@ -190,6 +190,11 @@ await step('backends: allowance, limiter, gateway, deploy flow, Python and Node 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('preview backend: off unless preview sites are on, its own function with the sandbox role, the student\'s variables, its own storage key and data on one allowance, sign-in on the preview host, gateway routing by side, jobs and feedback live-only, removed with the live backend', () => {
+  const r = spawnSync(python, [join(here, 'test_preview_backend.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('background jobs: teacher limits, the job function, start and read through the gateway, runner, failures, limits, removal', () => {
   const r = spawnSync(python, [join(here, 'test_jobs.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -696,8 +701,9 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replaceAll('\r\n', '\n');
   const after = template.split('${AWS::StackName}-backend-route')[1];
   const body = after.split('FunctionCode: !Sub |\n')[1].split('\n\n  # Upper limit')[0];
-  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', 'example.com');
-  const handler = new Function(`${code}\nreturn handler;`)();
+  const source = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', 'example.com');
+  const load = (preview) => new Function(`${source.replace('${PreviewEnabled}', preview)}\nreturn handler;`)();
+  const handler = load('false');
   const run = (host, uri, ip = '203.0.113.9') => handler({ request: { uri, headers: { host: { value: host } } }, viewer: { ip } });
   assert.equal(run('alice.example.com', '/api/hello').uri, '/b/alice/hello');
   assert.equal(run('alice.example.com', '/api').uri, '/b/alice/');
@@ -709,6 +715,19 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   }
   const forged = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-viewer-ip': { value: '6.6.6.6' } } }, viewer: { ip: '203.0.113.9' } });
   assert.equal(forged.headers['x-viewer-ip'].value, '203.0.113.9', 'a client-supplied viewer IP is overwritten');
+  assert.equal(run('alice.example.com', '/api/x').headers['x-class-side'].value, 'live', 'a live request is marked live');
+  const forgedSide = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-class-side': { value: 'preview' } } }, viewer: { ip: '203.0.113.9' } });
+  assert.equal(forgedSide.headers['x-class-side'].value, 'live', 'a client-supplied side is overwritten');
+  // With preview sites on, <slug>.preview.<root> reaches the same backend path, marked as the preview side.
+  const withPreview = load('true');
+  const prun = (host, uri) => withPreview({ request: { uri, headers: { host: { value: host } } }, viewer: { ip: '203.0.113.9' } });
+  const p = prun('alice.preview.example.com', '/api/x');
+  assert.equal(p.uri, '/b/alice/x');
+  assert.equal(p.headers['x-class-side'].value, 'preview');
+  assert.equal(prun('alice.example.com', '/api/x').headers['x-class-side'].value, 'live');
+  for (const host of ['a.b.preview.example.com', '-bad.preview.example.com', 'alice.preview.other.com']) {
+    assert.equal(prun(host, '/api/x').statusCode, 404, host);
+  }
 });
 
 await step('tenant api route function: strips /api, passes the viewer IP', () => {
