@@ -1,8 +1,10 @@
 /* The portal's look. Colours, sizes and spaces come from the kit's design tokens (one source of truth with student apps);
    the portal only overrides the accent: neutral greys with a graphite primary, never blue (decision 10). */
-@import "../../starter/template/frontend/src/platform/tokens.css";
 @import "./fonts/inter.css";
 @import "tailwindcss";
+/* The kit's tokens go in the base layer: its plain-element styles (button and link colours, heading sizes) must not beat
+   the portal's own classes, which they would as unlayered rules (a dark button showed dark text). */
+@import "../../starter/template/frontend/src/platform/tokens.css" layer(base);
 
 :root {
   --app-accent: light-dark(#27272a, #e4e4e7);
