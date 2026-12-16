@@ -317,8 +317,8 @@ say('AppShell loads it, <InstallOffer> and <InquiryCta> are exported, messages g
 const leadScript = readFileSync(join(repo, 'lambda', 'lead_widget.js'), 'utf8');
 assert.ok(!/#1d4ed8|#2563eb/i.test(leadScript), 'no fixed blue in the lead card: the app\'s accent, grey without one');
 assert.ok(leadScript.includes("var(--ui-accent,#4b5563)"), 'the lead card reads the app\'s accent with a grey fallback');
-async function leadPage({ manager = true, local = { 'class-attention': JSON.stringify({ visits: 3 }) }, cfg = {} } = {}) {
-  const w = browser({ local });
+async function leadPage({ manager = true, local = { 'class-attention': JSON.stringify({ visits: 3 }) }, cfg = {}, win = null } = {}) {
+  const w = win || browser({ local });
   const doc = w.document;
   doc.currentScript = { getAttribute: () => 'asha', src: 'https://leads.example.com/v1/lead.js' };
   doc.referrer = '';
@@ -371,6 +371,21 @@ assert.equal(lead.pill.style.display, '', 'no manager (a site without AppShell):
 lead.pill.click();
 assert.ok(lead.card() && lead.card().style.display !== 'none', 'and the pill opens the card');
 assert.equal(lead.pill.style.display, 'none');
+
+// An older install.js (kit before the manager) draws its Install bar in the same corner: the pill and the card sit above it.
+{
+  const w = browser({ local: {} });
+  const bar = { hidden: false, offsetHeight: 44 };
+  const realQuery = w.document.querySelector;
+  w.document.querySelector = (sel) => (sel === '.install-bar' ? bar : realQuery ? realQuery.call(w.document, sel) : null);
+  const page = await leadPage({ manager: false, win: w });
+  assert.equal(page.pill.style.bottom, '68px', 'the pill sits above an older Install bar (44 px + 24)');
+  page.pill.click();
+  assert.equal(page.card().style.bottom, '68px', 'and so does the card');
+  bar.hidden = true;
+  page.card().listeners.keydown[0]({ key: 'Escape' });
+  assert.equal(page.pill.style.bottom, '16px', 'the bar gone: back to the corner');
+}
 say('the lead card hands over to the manager: waits its turn, no pill beside <InquiryCta>, opens from the app\'s button, works as before without it, theme colours');
 
 console.log('attention manager: all checks passed');

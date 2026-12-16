@@ -93,7 +93,17 @@
       return manager;
     }
     function pillWanted() { return !(manager && manager.inline('inquiry')); } // the app shows its own <InquiryCta>
+    // Without the manager (a site on an older kit), an older install.js may draw its Install bar in this same corner: sit above it.
+    function lift() {
+      if (manager) return;
+      var bar = document.querySelector && document.querySelector('.install-bar');
+      var up = bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight + 24 : 16;
+      pill.style.bottom = up + 'px';
+      if (card) card.style.bottom = up + 'px';
+    }
+    if (window.MutationObserver) new window.MutationObserver(lift).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
     function render() {
+      lift();
       pill.style.display = visible && !card && pillWanted() ? '' : 'none';
       if (card) {
         card.style.display = visible ? '' : 'none';
