@@ -331,7 +331,8 @@ A phone can keep the app open for days, so an old copy of the page keeps calling
 When the student says "deploy", "publish" or "put it online":
 
 1. Run `npm run check`. If it reports a `✖`, fix it first; never skip the check.
-2. Run `npm run deploy` and read the result back to the student: the site address printed after "Frontend live at", and whether the backend is ready.
+2. Run `npm run deploy` and read the result back to the student: the site address printed after "Frontend live at" (or "Frontend preview at"), and whether the backend is ready.
+   - **Preview first.** On a platform with a preview side, `npm run deploy` publishes only to the project's **preview address** and says "The live site has NOT changed". Tell the student plainly: the preview is ready to try, and the live site changes only when **they** open the portal, sign in with Google and press **Make live** (or ask their teacher). Undo is there too. You cannot make anything live: never look for another way, never try to switch "preview first" off, and never press Make live for them in a browser.
 3. If it says **No token found** (or the token is not accepted / expired), the student must run **`npm run login`** in their own terminal and paste the token there (it is hidden). Do not run it for them, do not ask for the token, and do not look for it in any file. Then run `npm run deploy` again.
 4. If it says the token cannot deploy (expired), tell the student to ask the teacher for an extension or regeneration on the portal.
 

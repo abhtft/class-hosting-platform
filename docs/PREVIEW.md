@@ -7,7 +7,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
 | Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
 
-This is steps 1, 1b and 2 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, and **Make live** and **Undo** in the portal. Later steps add, in order: the kit change that makes `npm run deploy` go to preview, and an optional teacher approval.
+This is steps 1 to 3 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** and **Undo** in the portal, and the kit (2.23.0) that makes `npm run deploy` go to the preview. A later step adds an optional teacher approval.
 
 ## What a preview is
 
@@ -27,9 +27,11 @@ It is off for the whole platform until you switch it on. Off changes nothing.
 
 CloudFront refuses the new address if step 1 or 2 is missing. Nothing else changes when that happens: set the parameter back to `false` and run apply again.
 
-## Publishing a preview (for now)
+## Publishing a preview
 
-Until the kit change in a later step, a preview is published through the portal API with the student's session:
+From kit 2.23.0, `npm run deploy` (and the editor tool `deploy`) publishes to the preview side whenever the platform offers it: the backend to `sd-<slug>_preview`, the site to the preview address. It prints "Frontend preview at ..." and "The live site has NOT changed", with where to press Make live. The first such deploy switches **preview first** on for the project (see below), so from then on the token can't publish live at all. On a platform without the preview side the kit publishes live as before. Older kits keep publishing live until preview first is on; after that their live publishes are refused with a message that points to the portal.
+
+Underneath, the kit uses the portal API with the student's session:
 
 - `POST /api/student/preview/upload-url` gives a link for `uploads/preview/<slug>.zip`.
 - `POST /api/student/preview/publish` publishes it and answers `{"url": "https://<slug>.preview.<RootDomain>/", "files": ..., "removed": ..., "side": "preview"}`.

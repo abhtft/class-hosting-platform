@@ -90,7 +90,7 @@ try {
   const list = await (await fetch(`${URL}/api/admin/tokens`, { headers: { authorization: `Bearer ${teacher}` } })).json();
   await post(`/api/admin/tokens/${list.tokens.find((t) => t.slug === 'alice').id}/ai`, { enabled: true, limit_usd: 0.05 }, teacher);
   const deploy = spawnSync(process.execPath, [join(dir, 'portal-deploy.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, PORTAL_URL: URL, PORTAL_TOKEN: token, PORTAL_READY_TIMEOUT_MS: '60000' } });
-  report.deploy = { passed: deploy.status === 0, backendReady: /Backend ready/.test(deploy.stdout), frontendLive: /Frontend live at/.test(deploy.stdout), tail: deploy.status === 0 ? '' : `${deploy.stdout}${deploy.stderr}`.split('\n').slice(-10).join('\n') };
+  report.deploy = { passed: deploy.status === 0, backendReady: /Backend ready/.test(deploy.stdout), frontendLive: /Frontend (live|preview) at/.test(deploy.stdout), tail: deploy.status === 0 ? '' : `${deploy.stdout}${deploy.stderr}`.split('\n').slice(-10).join('\n') };
 
   // 5. smoke-test every route the backend source mentions
   if (report.deploy.backendReady) {

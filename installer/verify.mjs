@@ -51,7 +51,7 @@ export function publishSample({ repo, portal, token, spawn = spawnSync }) {
       cwd: work, encoding: 'utf8', timeout: 180000,
       env: { ...process.env, PORTAL_URL: portal, PORTAL_TOKEN: token, CLASS_PLATFORM_HOME: join(work, 'no-home'), PORTAL_READY_TIMEOUT_MS: '60000' },
     });
-    const live = String(run.stdout ?? '').match(/Frontend live at (https?:\/\/\S+)/);
+    const live = String(run.stdout ?? '').match(/Frontend (?:live|preview) at (https?:\/\/\S+)/);
     return run.status === 0 && live ? live[1] : '';
   } finally {
     try { rmSync(work, { recursive: true, force: true }); } catch { /* Windows may hold the folder a moment */ }
