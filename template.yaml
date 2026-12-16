@@ -37,6 +37,13 @@ Parameters:
       A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
       Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
       DistributionDomain. CloudFront refuses the alias otherwise. Off ('false') changes nothing.
+  LeadsSummaryEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Lead summaries for the new teacher portal (docs/PORTAL_APP.md): exact counts and new leads per day, a time stamp on each lead status
+      change, and the site chat's lead counters per agent. Reads only, no new table. Off ('false') changes nothing.
   TeacherParameterName:
     Type: String
     Default: /student-deploy/teacher
@@ -360,6 +367,7 @@ Globals:
         ROUTING_ENDPOINT: !Ref RoutingEndpoint
         CONNECTION_GROUP_ID: !Ref ConnectionGroupId
         PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']
+        LEADS_SUMMARY_ENABLED: !Ref LeadsSummaryEnabled
         BACKEND_ENABLED: !Ref BackendEnabled
         SANDBOX_ROLE_ARN: !GetAtt StudentSandboxRole.Arn
         BACKEND_RESERVED_CONCURRENCY: '0' # the account limit is 10, so no reservation; the gateway's in-flight limiter is the cap

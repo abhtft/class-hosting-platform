@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Lead summaries for the new portal app (off by default; no kit change).** Guide: `docs/LEADS.md`, "Summaries for the new portal".
+
+- **New stack parameter `LeadsSummaryEnabled` (default `false`).** When `true`, `GET /api/admin/leads/summary` gives exact lead counts by status, source and day (up to `leads.summaryMaxDays`, a new setting, default 90) and the median time to first contact, and `GET /api/admin/leads/chat` counts site chat contacts per Studio agent. A status change also saves its time on the lead (`status_at`). Reads only; no new table.
+- **What you must do:** nothing. To use it, apply with `LeadsSummaryEnabled=true`.
+- **Tests:** `tests/test_leads_summary.py`.
+
 **New portal app, step 1: the foundation (no AWS change; the classic pages are unchanged).** Guide: `docs/PORTAL_APP.md`. A new teacher and student portal at `<portal>/app/index.html`, built from `portal/` into `web/app/` (committed, so teachers never build). This step brings the shell: a sidebar with Home, Inbox, Projects, Leads, Insights, Library and Settings, a header with search and Ctrl+K, a freshness stamp, light and dark themes, What's new, keyboard shortcuts, hash links and Undo toasts. Every section shows the classic screen inside the new shell until its native screen lands. The classic pages gain an embed mode (`?embed=`, `web/embed.js`) and change nothing without it. `portal-publish` also uploads `web/app/**`.
 - **What you must do:** nothing. The next `portal-publish` adds the app; `teacher.html` and `student.html` work as before.
 - **Tests:** `tests/test_portal_app.mjs` in `tests/run.mjs`; in `portal/`, `npm test` and `npm run e2e` (a new `portal` job in CI).

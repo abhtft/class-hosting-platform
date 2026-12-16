@@ -600,6 +600,8 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `GET /api/admin/leads?slug=&status=&q=` | | `{available, leads: [...], total, cut, sites: [{slug, enabled, total, new, week, won, last_at}], sources, statuses, class, retention_days}`, newest first, at most `leads.listMax`. `no-store` |
 | `POST /api/admin/leads/{lead id}` | any of `{status, tags, notes}` | `{lead}`; a lead id is `<slug>~<created>~<8 hex>` |
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
+| `GET /api/admin/leads/summary?slug=&days=` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, total, statuses, sources, days: [{day, count}], contact: {measured, median_hours}}`: exact counts over all leads, `days` 1 to `leads.summaryMaxDays` (default 30, UTC days). For the new portal app |
+| `GET /api/admin/leads/chat` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, agents: [{agent, sites, total, new, warm, hot, last_at}]}`: site chat contacts counted per Studio agent, no contact details |
 | `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
 | `POST /api/admin/leads/forget` | `{phone}` or `{email}` | `{deleted}`: every lead of that person on every site |
 | `GET /api/admin/exports` | | `{exports: [{name, title, about, personal, columns, last: {at, rows}}], limits}`: the files the teacher can download ([EXPORTS.md](EXPORTS.md)) |

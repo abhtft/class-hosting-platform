@@ -4721,6 +4721,21 @@
       "template": "Parameter:PreviewEnabled"
     },
     {
+      "key": "install.leadsSummaryEnabled",
+      "group": "install",
+      "title": "Lead summaries for the new portal",
+      "help": "Exact lead counts, new leads per day and the first-contact time for the new portal's Leads charts, a time stamp on each lead status change, and the site chat's lead counters per agent (docs/PORTAL_APP.md). Reads only; no new table. Keep false to change nothing.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "low",
+      "template": "Parameter:LeadsSummaryEnabled"
+    },
+    {
       "key": "install.keysParameter",
       "group": "install",
       "title": "Parameter holding the signing keys",
@@ -5150,6 +5165,7 @@
     {"key": "leads.perContactPerDay", "group": "leads", "title": "Most forms from one phone or e-mail per day", "help": "The same phone number or e-mail address may send at most this many forms in one day (UTC).", "unit": "forms", "default": 3, "min": 1, "max": 50, "scope": "runtime", "risk": "low", "code": ["leads.PER_CONTACT_DAY"]},
     {"key": "leads.minFillMs", "group": "leads", "title": "Fastest believable form", "help": "A form sent less than this many milliseconds after the card opened is treated as a bot and dropped silently.", "unit": "milliseconds", "default": 3000, "min": 0, "max": 30000, "scope": "runtime", "risk": "low", "code": ["leads.MIN_FILL_MS"]},
     {"key": "leads.listMax", "group": "leads", "title": "Most leads in one Leads tab page", "help": "The teacher's Leads tab and the CSV export show at most this many leads at once (newest first); filter by site or status to see older ones.", "unit": "leads", "default": 500, "min": 50, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.LIST_MAX"]},
+    {"key": "leads.summaryMaxDays", "group": "leads", "title": "Longest lead summary", "help": "The new portal's lead summary (LeadsSummaryEnabled) counts new leads per day for at most this many days.", "unit": "days", "default": 90, "min": 7, "max": 730, "scope": "runtime", "risk": "low", "code": ["leads_summary.MAX_DAYS"]},
     {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
@@ -5675,6 +5691,7 @@
       "reason": "The App's JWT is dated one minute back, as GitHub recommends for clock differences."
     },
     {"code": "leads.DAY", "reason": "One day in seconds (86400): the unit of retention and of the daily counters."},
+    {"code": "leads_summary.DAY", "reason": "One day in seconds (86400): the width of one bar in the per-day lead counts."},
     {"code": "leads.HOUR", "reason": "One hour in seconds (3600): the window of the per-connection counter."},
     {"code": "leads.FIELD_MAX", "reason": "Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes."},
     {"code": "leads.TEXT_MAX", "reason": "Length caps of the texts the teacher types (heading 80, intro 200, notes 1000 ...): bound the item size."},
