@@ -133,7 +133,8 @@ status, body = ai_set(tid, enabled=True, provider="gemini")
 assert status == 200, body
 view = body["token"]["ai"]
 assert view["provider"] == "gemini" and view["model"] == "gemini-3.5-flash-lite" and view["base_url"] == PROXY + "/v1", view
-assert view["providers"] == ["openrouter", "gemini", "bedrock"] and view["gemini_models"] == ["gemini-3.5-flash-lite"] and view["key_active"], view
+assert view["providers"] == ["openrouter", "gemini"] and view["gemini_models"] == ["gemini-3.5-flash-lite"] and view["key_active"], view
+assert view["bedrock_models"] == [], "Bedrock is switched off by default (ai.bedrockEnabled): not offered, no models listed"
 assert not [c for c in router.calls if c[:2] == ("POST", "/keys")], "no OpenRouter key is made for a Gemini student"
 gkey = stored(tid)["gkey"]
 assert gkey.startswith(f"ga_{slug}."), gkey
@@ -340,6 +341,10 @@ class FakeBedrock:
 
 bedrock.client_factory = FakeBedrock
 tidb, sessionb, slugb = new_student("Bea")
+status, body = ai_set(tidb, enabled=True, provider="bedrock")
+assert status == 503 and "switched off" in body["error"] and stored(tidb).get("provider") != "bedrock" and not bedrock_asked, (status, body)
+print("  ok  Bedrock switched off (the default): the teacher cannot choose it and nothing calls it")
+os.environ.update(AI_BEDROCK_ENABLED="true")
 assert ai_set(tidb, enabled=True, provider="bedrock", model="gemini-3.5-flash-lite")[0] == 400, "a Gemini model is not a Bedrock model"
 status, body = ai_set(tidb, enabled=True, provider="bedrock")
 view = body["token"]["ai"]
@@ -362,8 +367,18 @@ bedrock.client_factory = Refused
 assert ai_set(tidb, provider="bedrock")[0] == 200
 status, body = proxy(*CHAT, bkey, {"messages": [{"role": "user", "content": "x"}]})
 assert status == 403 and "arn:aws" not in json.dumps(body), (status, body)
+print("  ok  provider=bedrock (switch on): private key and the proxy, its own models and prices, no Google or OpenRouter call, no AWS detail in a refusal")
+bedrock.client_factory = FakeBedrock
+asked_before, before = len(bedrock_asked), len(google_calls)
+os.environ.update(AI_BEDROCK_ENABLED="false")
+item_b = portal.db().get(f"tok#{tidb}")
+assert stored(tidb)["provider"] == "bedrock" and ai.provider(item_b) == "gemini" and ai.model_of(item_b) == "gemini-3.5-flash-lite", "a student set to Bedrock is answered by Gemini while it is off"
+status, body = proxy(*CHAT, bkey, {"messages": [{"role": "user", "content": "hi"}]})
+assert status == 200 and len(bedrock_asked) == asked_before and len(google_calls) > before, "the same private key works and Gemini answers"
+assert proxy("GET", "/v1/models", bkey)[1]["data"][0]["owned_by"] == "google"
+assert "bedrock" not in call("GET", "/api/student/me", session=sessionb)[1]["token"]["ai"]["providers"]
 bedrock.client_factory = None
-print("  ok  provider=bedrock: private key and the proxy, its own models and prices, no Google or OpenRouter call, no AWS detail in a refusal")
+print("  ok  Bedrock switched off after use: the student keeps their key and Gemini answers; Bedrock is not offered")
 
 # ---------- 9. nothing secret in any response ----------
 blob = "\n".join(EXPOSED)

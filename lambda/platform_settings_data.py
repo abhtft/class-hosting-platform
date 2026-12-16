@@ -52,6 +52,7 @@ SETTINGS = {
     "ai.maxTokens": {"type": "int", "default": 2048, "min": 16, "max": 8192, "env": None},
     "ai.proxyMaxBodyChars": {"type": "int", "default": 1000000, "min": 1000, "max": 5000000, "env": None},
     "ai.keyCacheSeconds": {"type": "int", "default": 300, "min": 0, "max": 3600, "env": None},
+    "ai.bedrockEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "AI_BEDROCK_ENABLED"},
     "storage.maxValueKB": {"type": "int", "default": 64, "min": 1, "max": 380, "env": None},
     "storage.maxItems": {"type": "int", "default": 5000, "min": 10, "max": 100000, "env": None},
     "storage.maxFileMB": {"type": "int", "default": 5, "min": 1, "max": 100, "env": None},

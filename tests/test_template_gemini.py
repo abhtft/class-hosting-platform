@@ -17,6 +17,10 @@ params = template[template.index("\nParameters:"):template.index("\nConditions:"
 assert re.search(r"  AiGeminiEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "Gemini is off unless asked for"
 assert "UseGemini: !And [!Condition UseAi, !Condition UseBackend, !Equals [!Ref AiGeminiEnabled, 'true']]" in template
 assert "AI_GEMINI_ENABLED: !Ref AiGeminiEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
+# Bedrock is switched off unless asked for (ai.bedrockEnabled): every function reads the switch, and nothing else about Bedrock changes with it
+assert re.search(r"  AiBedrockEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "Bedrock is off unless asked for"
+assert "AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
+assert "AiBedrockEnabled" not in template[template.index("\nConditions:"):template.index("\nGlobals:")], "the switch creates and removes nothing: the code and the permission stay"
 
 for name, kind in (("AiProxyApi", "AWS::Serverless::HttpApi"), ("AiProxyFunction", "AWS::Serverless::Function")):
     part = block(name)

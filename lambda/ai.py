@@ -57,15 +57,27 @@ def gemini_available():
     return available() and os.environ.get("AI_GEMINI_ENABLED", "") == "true" and bool(proxy_url())
 
 
+def bedrock_enabled():
+    """The ai.bedrockEnabled switch (template parameter AiBedrockEnabled), off by default: while it is off nothing calls Bedrock."""
+    return platform_settings.value("ai.bedrockEnabled") == "true"
+
+
 def bedrock_available():
-    """Bedrock needs no key, only the platform's proxy (ai_proxy.py) in front of it and the model access in the AWS account."""
-    return gemini_available()
+    """Bedrock needs no key, only the platform's proxy (ai_proxy.py) in front of it, the model access in the AWS account and the switch on."""
+    return gemini_available() and bedrock_enabled()
+
+
+def offered():
+    """The services the teacher can choose from on this server."""
+    return ["openrouter"] + (["gemini"] if gemini_available() else []) + (["bedrock"] if bedrock_available() else [])
 
 
 def provider(item):
     """Gemini is the default for a student who never had AI (when the server offers it); students already on OpenRouter stay there."""
     s = settings(item)
     chosen = s.get("provider") or ("openrouter" if (s.get("hash") or s.get("key")) else "gemini" if gemini_available() else "openrouter")
+    if chosen == "bedrock" and not bedrock_enabled():
+        chosen = "gemini"  # Bedrock is switched off: a student set to it keeps the same private key and is answered by Gemini
     return chosen if chosen in PROVIDERS else "openrouter"
 
 
@@ -163,7 +175,7 @@ def view(item, now):
         used_micro = gemini_used_micro(item, now)  # our own counter: always current
     out = {
         "available": True, "enabled": bool(s.get("enabled")), "model": model, "base_url": (proxy_url() + "/v1") if gem else base_url(),
-        "default_model": default_model(), "provider": provider(item), "providers": ["openrouter"] + (["gemini", "bedrock"] if gemini_available() else []), "gemini_models": gemini.models(), "bedrock_models": bedrock.models(),
+        "default_model": default_model(), "provider": provider(item), "providers": offered(), "gemini_models": gemini.models(), "bedrock_models": bedrock.models() if bedrock_available() else [],
         "limit_usd": limit_micro / MICRO, "period": s.get("period", "month"),
         "used_usd": used_micro / MICRO, "remaining_usd": max(limit_micro - used_micro, 0) / MICRO,
         "checked_at": s.get("checked_at"), "env_names": list(AI_ENV_NAMES) if s.get("enabled") else [], "timeout_seconds": student_timeout(),
@@ -196,6 +208,8 @@ def _parse(body, item):
             raise PortalError(400, "provider must be openrouter, gemini or bedrock.")
         if body["provider"] in PROXIED and not gemini_available():
             raise PortalError(503, "Gemini and Bedrock are not set up on this server.")
+        if body["provider"] == "bedrock" and not bedrock_available():
+            raise PortalError(503, "Bedrock is switched off on this server: choose Gemini or OpenRouter.")
         changes["provider"] = body["provider"]
         if changes["provider"] != provider(item) and "model" not in body:
             changes["model"] = ""  # a model id of one provider means nothing to the other: back to that provider's default

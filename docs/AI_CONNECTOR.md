@@ -327,7 +327,7 @@ student function --Bearer ga_<slug>.<secret>--> AI proxy API --> ai_proxy.py --G
 
 **Tests:** `tests/test_ai_gemini.py` (switch, proxy, caps, cost, lifecycle, provider moves, no key in any response) and `tests/test_template_gemini.py` (off by default, one secret, narrow rights, own throttled API).
 
-## 13. Which model answers the Chatwoot bot: key failover (built) and Bedrock (planned)
+## 13. Which model answers the Chatwoot bot: key failover (built) and Bedrock (built, switched off)
 
 Sections 1 to 12 are about **students**. This section is about the **Chatwoot adapter** (the customers' WhatsApp bot): it does not use a student's key. Its worker calls the model itself, through `lambda/gemini.py`, with keys from the platform secret. The same `gemini.chat` also serves the suite runs and the AI proxy, so a change there reaches all of them.
 
@@ -378,9 +378,9 @@ call 3  -> key C (turn)   429 -> key A 429 -> key B 429 -> OpenRouter -> answer
 
 **How to see it working:** `python tools/chatwoot_ctl.py ... suite-run <agent> --tenant <tenant> --wait` prints each case; a failed case shows `error` and `http_status`. A dry run shows `via`. Tests: `tests/test_ai_gemini.py` (section 8c: round robin, failover, OpenRouter last, no key in a message) and `tests/test_chatwoot_runtime.py` (one retry on 429/503, none on 400).
 
-### 13.3 What is only a plan: Amazon Bedrock as another provider
+### 13.3 Amazon Bedrock as another provider (built, switched off)
 
-Full plan: [notes/BEDROCK-HAIKU-PLAN.md](notes/BEDROCK-HAIKU-PLAN.md). Nothing of it is built yet.
+Full plan: [notes/BEDROCK-HAIKU-PLAN.md](notes/BEDROCK-HAIKU-PLAN.md). The code is built (`lambda/bedrock.py`), but the stack parameter `AiBedrockEnabled` (setting `ai.bedrockEnabled`) is `false` by default until the account has Bedrock model access. While it is off nothing calls Bedrock: the teacher's dialog does not offer it, a student set to it is answered by Gemini with the same private key, and the Chatwoot bot's chain is the Google keys, then OpenRouter. The notes below are from the plan.
 
 - **Idea.** Bedrock is Amazon's own model service (it runs Claude Haiku 5.5 and others). The platform already lives in one AWS account, so a Lambda calls Bedrock with **its IAM role: there is no key to paste and none to leak**. A new AWS account only needs Bedrock access switched on for the models used.
 - **Why add it.** (a) A choice in the teacher portal, next to OpenRouter and Gemini, per student and for the Chatwoot bot. (b) A real comparison of quality: switch the provider, run the standard suite, compare passes, flaky cases, Hindi answers, speed and cost. (c) One more place to fail over to, outside Google's quotas.
@@ -393,7 +393,7 @@ Full plan: [notes/BEDROCK-HAIKU-PLAN.md](notes/BEDROCK-HAIKU-PLAN.md). Nothing o
 
 | | Google keys + failover | Bedrock |
 |---|---|---|
-| State | Built, deployed | Plan only |
+| State | Built, deployed | Built, switched off (`AiBedrockEnabled`) |
 | Secret to keep | Yes, fields in the `openrouter` secret | None (IAM role) |
 | Rate limit | Per Google project | Per AWS account and model (raise in Service Quotas) |
 | Cost | Cheapest (Flash-Lite) | Higher; must be measured |

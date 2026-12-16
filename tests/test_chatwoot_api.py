@@ -1345,7 +1345,10 @@ assert f.llm_calls[-1][1] == api.mcaption.MAX_TOKENS and f.store.usage(MONTH) ==
 assert api.worker({**DESCRIBE, "key": PHOTO_KEY.replace(".jpg", ".mp4")}, None, now=NOW + 61, deps=f.wdeps) == {"error": "not_an_image"}
 assert api.worker({**DESCRIBE, "key": "chatwoot-media/other/shop/" + "a" * 32 + ".jpg"}, None, now=NOW + 62, deps=f.wdeps) == {"error": "bad_event"}, "another tenant's key is refused, not fetched"
 assert api.worker({**DESCRIBE, "key": "chatwoot-media/acme/shop/" + "b" * 32 + ".jpg"}, None, now=NOW + 63, deps=f.wdeps) == {"error": "file_not_found"}
+os.environ["AI_BEDROCK_ENABLED"] = "true"
 assert api.worker({**DESCRIBE, "config": {**LIVE_CONFIG, "provider": "bedrock"}}, None, now=NOW + 64, deps=f.wdeps) == {"error": "bedrock_not_supported"}, "Bedrock cannot see the photo yet: refused plainly, never a caption written blind"
+os.environ["AI_BEDROCK_ENABLED"] = "false"
+assert "result" in api.worker({**DESCRIBE, "config": {**LIVE_CONFIG, "provider": "bedrock"}}, None, now=NOW + 64, deps=f.wdeps), "Bedrock switched off: an agent set to it gets its photo described by Gemini"
 f.llm_answer = {"text": "   ", "tokens": 1, "cost_micro": 1}
 assert api.worker(DESCRIBE, None, now=NOW + 65, deps=f.wdeps) == {"error": "bad_answer"}
 f.llm_error = RuntimeError("down")
