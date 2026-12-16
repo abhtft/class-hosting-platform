@@ -287,10 +287,12 @@ Rules: counters change only through atomic conditional updates (`counter_add` / 
 | `sites/<slug>/` | the student's published site | old versions expire after 30 days |
 | `uploads/` | temporary zips (`<slug>.zip`, `<slug>-backend.zip`) | deleted after 1 day, with their old versions |
 | `archive/<slug>/` | sites taken offline (moved, never deleted automatically) | kept; restorable |
+| `previews/<slug>/` | the project's preview (only with `PreviewEnabled`; [PREVIEW.md](PREVIEW.md)) | old versions expire after 30 days |
+| `archive/_previews/<slug>/` | the preview of a site taken offline (moves with the site; `_` never starts a slug) | kept; restorable |
 | `portal/` | the portal pages and downloads (written by `admin.mjs portal-publish` with the teacher's own credentials; no platform function can write there) | replaced on publish |
 | `userdata/<slug>/` | a student's files (class storage only; never served by CloudFront) | kept; old versions expire after 30 days; the bucket allows browser POST and GET only through presigned links |
 
-Versioning makes an overwritten or deleted file recoverable for 30 days (runbook in [TEACHER_SETUP.md](TEACHER_SETUP.md), recovering a file). CloudFront reads only `sites/*` (and `portal/*` for the portal) through origin access control; the bucket blocks all public access.
+Versioning makes an overwritten or deleted file recoverable for 30 days (runbook in [TEACHER_SETUP.md](TEACHER_SETUP.md), recovering a file). CloudFront reads only `sites/*` (and `portal/*` for the portal, and `previews/*` on the main distribution only when `PreviewEnabled`) through origin access control; the bucket blocks all public access.
 
 ### 3.3 State machines
 
@@ -403,7 +405,7 @@ sequenceDiagram
 </details>
 <!-- /diagram -->
 
-- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden`), not used by a legacy CLI student, unique through the `slug#` lock.
+- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden preview previews`), not used by a legacy CLI student, unique through the `slug#` lock.
 - **Teacher actions** (`POST /api/admin/tokens/{id}/...`): `revoke` (student cannot sign in or deploy; the live site is unchanged), `extend {days}` (adds to the current expiry, or counts from now if lapsed, and restores an archived site; refused if revoked), `offline` (archives the site now), `approve {days}` and `deny {reason}` for regeneration requests, plus the switches in 4.5 to 4.8. Revoke, extend, approve and offline also **sync the student's AI key** (4.9).
 - **Daily sweeper** (`cron(0 3 * * ? *)` UTC): archives the site of every token past expiry plus grace (moves `sites/<slug>/` to `archive/<slug>/`, never deletes), finishes pending custom-domain removals, and corrects any AI key whose state does not match the token (`ai_keys_changed`). One bad record never stops the rest; a failure raises an error that trips the sweeper alarm, and everything is retried the next day.
 
@@ -442,6 +444,7 @@ sequenceDiagram
 - **Presigned URLs** must use a SigV4 client (virtual addressing); a legacy signature fails with `SignatureDoesNotMatch` as soon as the browser adds a `Content-Type` (found in testing, pinned by a test).
 - **Legacy CLI** (`x-deploy-key: <name>.<secret>`, keys in the SSM map managed with `admin.mjs add|remove|list`): routes `POST /upload-url` and `POST /publish` on `DeployApi`, same publish code.
 - **Serving** (`RouterFunction`): the host `<slug>.<RootDomain>` selects `sites/<slug>/`; a last path segment without a dot is a client-side route and becomes `/index.html` (SPA fallback); names failing the slug pattern get 404. Without a `RootDomain` the path form `/<slug>/...` is used.
+- **Preview side** (only with `PreviewEnabled`, which needs a `RootDomain`; [PREVIEW.md](PREVIEW.md)): `POST /api/student/preview/upload-url` and `.../preview/publish` take the same session and the same checks, read `uploads/preview/<slug>.zip` and write `previews/<slug>/`; they never touch `sites/<slug>/`, add no lead card, chat bubble, share tags, robots.txt or sitemap, copy nothing to a public name and clear only `/previews/<slug>/*` (never a custom-domain tenant). Every page gets a marked `noindex` line in `<head>` and a small Preview label before `</body>` (`preview.mark`). The host `<slug>.preview.<RootDomain>` selects `previews/<slug>/`, and `/robots.txt` there is answered by the router with `Disallow: /`. Success records `last_preview_at`. When the site goes offline the preview moves to `archive/_previews/<slug>/` and comes back with it. Off, the routes answer 404 and the preview host is a 404 like any name that fails the slug pattern. Backends, data and Make live come in later steps.
 
 ### 4.4 Custom domains (F5)
 
@@ -858,7 +861,7 @@ Complete request and response shapes: [API_REFERENCE.md](API_REFERENCE.md). Rout
 |---|---|
 | Logins | `POST /api/teacher/login`, `POST /api/student/login` |
 | Teacher | `GET/POST /api/admin/tokens`, `POST /api/admin/tokens/{id}/revoke\|extend\|offline\|approve\|deny\|domain-access\|backend\|ai\|storage\|storage/clear`, `GET /api/admin/requests`, `GET /api/admin/storage` |
-| Student | `GET /api/student/me`, `POST /api/student/regen-request`, `POST /api/student/upload-url`, `POST /api/student/publish`, `GET /api/student/ai`, `GET /api/student/storage` |
+| Student | `GET /api/student/me`, `POST /api/student/regen-request`, `POST /api/student/upload-url`, `POST /api/student/publish`, `POST /api/student/preview/upload-url`, `POST /api/student/preview/publish` (404 unless `PreviewEnabled`), `GET /api/student/ai`, `GET /api/student/storage` |
 | Domain | `PUT/DELETE /api/student/domain`, `GET /api/student/domain/status` |
 | Backend | `GET/DELETE /api/student/backend`, `POST .../backend/upload-url`, `POST .../backend/publish`, `PUT .../backend/env`, `DELETE .../backend/env/{NAME}`, `GET .../backend/logs` |
 | Legacy CLI | `POST /upload-url`, `POST /publish` with `x-deploy-key` |
@@ -879,6 +882,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | `RootDomain` | none | `example.edu` | student sites are `<slug>.<RootDomain>`, portal is `deploy.<RootDomain>` |
 | `CertificateArn` | none | (an ACM wildcard certificate in us-east-1) | TLS for the two distributions |
 | `PortalAlias` | `false` | `true` | attach the portal host name to `PortalDistribution` (two-phase DNS cutover) |
+| `PreviewEnabled` | `false` | `false` | a private preview address per project, `<slug>.preview.<RootDomain>` ([PREVIEW.md](PREVIEW.md)); needs `RootDomain`, a certificate that also covers `*.preview.<RootDomain>` and that DNS record |
 | `TenantDistributionId` | empty | `<TENANT_DISTRIBUTION_ID>` | the hand-made multi-tenant distribution; empty switches custom domains off |
 | `RoutingEndpoint` | empty | `<id>.cloudfront.net` | the CNAME target students use |
 | `BackendEnabled` | `false` | `true` | student backends (Backend API, gateway, `/api/*` route) |
@@ -894,7 +898,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 
 ### 6.2 Lambda environment (set for every function through `Globals`)
 
-`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
+`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `PREVIEW_ENABLED`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
 
 ### 6.3 Secrets and where they live
 
@@ -1173,10 +1177,10 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "deployedParameters": { "BackendEnabled": "true", "AiEnabled": "true", "StorageEnabled": "true", "PortalAlias": "true" },
   "sweeperCron": "cron(0 3 * * ? *)",
   "s3Lifecycle": { "uploadsExpireDays": 1, "noncurrentVersionDays": 30 },
-  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
+  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
   "kitVersion": "2.23.0-dev",
   "mcpPackage": { "version": "2.23.0-dev" },
-  "testSteps": 117,
+  "testSteps": 119,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
 }

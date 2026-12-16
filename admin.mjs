@@ -23,7 +23,7 @@ const STACK = process.env.STACK_NAME || 'student-hosting';
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
 // Names that would clash with internal folders or subdomains you are likely to use yourself.
 // Add your own (e.g. "bs") here; an existing explicit DNS record always wins over the wildcard.
-const RESERVED = new Set(['sites', 'uploads', 'www', 'api', 'admin', 'mail', 'ftp', 'app', 'apps', 'static', 'assets', 'archive', 'deploy', 'bs', 'lenden']);
+const RESERVED = new Set(['sites', 'uploads', 'www', 'api', 'admin', 'mail', 'ftp', 'app', 'apps', 'static', 'assets', 'archive', 'deploy', 'bs', 'lenden', 'preview', 'previews']);
 const [command, ...names] = process.argv.slice(2);
 
 const aws = (...args) => execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8' });

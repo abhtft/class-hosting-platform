@@ -21,6 +21,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 import platform_settings
+import preview as preview_mod
 
 BUCKET = os.environ["BUCKET"]
 DISTRIBUTION_ID = os.environ["DISTRIBUTION_ID"]
@@ -77,6 +78,8 @@ def handler(event, context):
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
+        if path in ("/api/student/preview/upload-url", "/api/student/preview/publish") and event["requestContext"]["http"]["method"] == "POST":
+            return portal_deploy(portal, event, publish_now=path.endswith("/publish"), side="preview")
         return portal.handle(event, site_url)
     import connector
     if connector.is_connector_path(path):  # the Claude connector: sign-in and MCP (connector.py)
@@ -97,13 +100,23 @@ def handler(event, context):
     return reply(404, error=f"Unknown route {route}")
 
 
-def portal_deploy(portal, event, publish_now):
-    """Deploy for a web-portal student: the session decides the site folder, so a student can only touch their own."""
+def portal_deploy(portal, event, publish_now, side="live"):
+    """Deploy for a web-portal student: the session decides the site folder, so a student can only touch their own.
+    With side="preview" the same upload and publish go to the project's preview address (preview.py) and never to the live site."""
     now = int(time.time())
     try:
+        if side == "preview" and not preview_mod.enabled():
+            raise portal.PortalError(404, "Preview sites are not switched on for this platform. Ask your teacher.")
         item = portal.student_token(event, now)
         if portal.status_of(item, now) != "active":
             raise portal.PortalError(403, "Your token has expired, so you can't deploy. Request regeneration from your dashboard.")
+        if side == "preview":
+            if not publish_now:
+                return upload_url(item["slug"], preview=True)
+            result = publish(item["slug"], preview=True)
+            if result["statusCode"] == 200:
+                portal.db().update(item["pk"], {"last_preview_at": now})
+            return result
         if not publish_now:
             return upload_url(item["slug"])
         import leads
@@ -138,23 +151,27 @@ def load_keys():
     return _keys["value"]
 
 
-def upload_url(name):
+def upload_url(name, preview=False):
     url = s3.generate_presigned_url(
         "put_object",
-        Params={"Bucket": BUCKET, "Key": f"uploads/{name}.zip"},
+        Params={"Bucket": BUCKET, "Key": preview_mod.upload_key(name) if preview else f"uploads/{name}.zip"},
         ExpiresIn=600,
     )
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None):
+def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, preview=False):
     """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
     the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed. `chat_tag` does the same for
     the Studio chat bubble (site_chat_switch.tag_for and .inject).
     With `alias` (the project's public name, alias.py) the finished folder is also copied to sites/<alias>/, and the share tags and the answer
-    carry the public address."""
+    carry the public address.
+    With `preview` the zip comes from uploads/preview/<name>.zip and goes to previews/<name>/ (preview.py): no lead card, no chat bubble, no
+    public-name copy, no share tags or sitemap; every page gets the noindex line and the Preview label, and the live site is never touched."""
+    if preview:
+        tenant_id = leads_tag = alias = chat_tag = None
     public = alias or name
-    zip_key = f"uploads/{name}.zip"
+    zip_key = preview_mod.upload_key(name) if preview else f"uploads/{name}.zip"
     try:
         size = s3.head_object(Bucket=BUCKET, Key=zip_key)["ContentLength"]
     except ClientError as e:
@@ -172,11 +189,12 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None):
         raise DeployError("Upload is not a valid zip file.")
 
     entries = site_entries(archive)
-    prefix = f"sites/{name}/"
-    overrides, added = baseline_touches(public, archive, entries)  # share tags, robots.txt, sitemap.xml for apps that asked for the baseline; never fails a publish
+    prefix = preview_mod.folder(name) if preview else f"sites/{name}/"
+    # share tags, robots.txt, sitemap.xml for apps that asked for the baseline (never on a preview); never fails a publish
+    overrides, added = ({}, {}) if preview else baseline_touches(public, archive, entries)
 
     with ThreadPoolExecutor(max_workers=16) as pool:
-        futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag, chat_tag), path) for path, info in entries.items()]
+        futures = [pool.submit(put_file, prefix + path, page_bytes(path, overrides.get(path) or archive.read(info), leads_tag, chat_tag, preview), path) for path, info in entries.items()]
         futures += [pool.submit(put_file, prefix + path, data, path) for path, data in added.items()]
         for future in futures:
             future.result()
@@ -184,7 +202,7 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None):
     stale = [key for key in list_keys(prefix) if key[len(prefix):] not in entries and key[len(prefix):] not in added]
     delete_keys(stale)
 
-    cache_note = invalidate(name, tenant_id)
+    cache_note = invalidate_preview(name) if preview else invalidate(name, tenant_id)
     alias_note = ""
     if alias:  # the public name's folder is a copy; a failed copy never fails the publish (the real address is already live)
         try:
@@ -194,16 +212,20 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None):
             alias_note = f"Your site is published at {site_url(name)}, but the copy for {site_url(alias)} could not be refreshed. Publish again in a few minutes."
     s3.delete_object(Bucket=BUCKET, Key=zip_key)
 
-    result = {"url": site_url(public), "files": len(entries), "removed": len(stale)}
+    result = {"url": preview_mod.site_url(name) if preview else site_url(public), "files": len(entries), "removed": len(stale)}
+    if preview:
+        result["side"] = "preview"
     warning = " ".join(w for w in (base_path_warning(public, archive.read(entries["index.html"])), cache_note, alias_note) if w)
     if warning:
         result["warning"] = warning
     return reply(200, **result)
 
 
-def page_bytes(path, data, leads_tag, chat_tag=None):
+def page_bytes(path, data, leads_tag, chat_tag=None, preview=False):
     if not path.lower().endswith((".html", ".htm")):
         return data
+    if preview:
+        return preview_mod.mark(data)
     import leads
     import site_chat_switch
     return site_chat_switch.inject(leads.inject(data, leads_tag), chat_tag)
@@ -286,6 +308,32 @@ def invalidate(name, tenant_id=None):
     return " ".join(notes)
 
 
+def invalidate_preview(name):
+    """Clear the CDN copies of a preview. Like invalidate, it never fails the publish."""
+    paths = preview_mod.cdn_paths(name)
+    try:
+        cloudfront.create_invalidation(
+            DistributionId=DISTRIBUTION_ID,
+            InvalidationBatch={"Paths": {"Quantity": len(paths), "Items": paths}, "CallerReference": f"{name}-preview-{time.time_ns()}"},
+        )
+    except Exception as e:
+        print(f"preview cache invalidation failed for {name}: {e}")
+        return "Your preview is published, but the old version may still show for up to a day. Publish again in a few minutes to refresh it."
+    return ""
+
+
+def move_folder(src, dst):
+    """Copy every file under src to dst, remove what dst had beyond that, then delete src. Returns how many files moved."""
+    keys = list_keys(src)
+    if not keys:  # nothing to move: dst is left exactly as it is
+        return 0
+    for key in keys:
+        s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
+    delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])
+    delete_keys(keys)
+    return len(keys)
+
+
 def delete_keys(keys):
     for i in range(0, len(keys), 1000):
         s3.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": k} for k in keys[i:i + 1000]], "Quiet": True})
@@ -299,6 +347,8 @@ def restore_site(name, tenant_id=None):
         s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
     delete_keys(keys)
     invalidate(name, tenant_id)
+    if move_folder(preview_mod.archive_folder(name), preview_mod.folder(name)):  # the preview comes back with the site
+        invalidate_preview(name)
     alias = alias_of(name)
     if alias:
         mirror_site(name, alias)
@@ -313,6 +363,8 @@ def archive_site(name, tenant_id=None):
     delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])  # leftovers of an older archive
     delete_keys(keys)
     invalidate(name, tenant_id)
+    if move_folder(preview_mod.folder(name), preview_mod.archive_folder(name)):  # the preview goes offline with the site
+        invalidate_preview(name)
     alias = alias_of(name)
     if alias:  # the public name's copy goes offline with the site (it is made again when the site comes back)
         drop_alias_files(alias)

@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
+
+- **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.
+- **What you must do:** nothing while the parameter stays `false` (the router, the bucket policy and the permissions gain parts that do nothing). To switch it on: reissue the certificate to also cover `*.preview.<RootDomain>`, add the DNS record `*.preview.<RootDomain>` to the distribution, then apply with `PreviewEnabled=true`.
+- **Tests:** `tests/test_preview.py` and a router step in `tests/run.mjs`.
+
 ## 2.22.0
 
 **Custom domains open with and without www.** A student can type `theirshop.com` or `www.theirshop.com`; the site goes live at the www name, and the card then offers the bare name too (one certificate for both, the bare name 301-redirects to www). Platform addresses are unchanged.

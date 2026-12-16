@@ -305,6 +305,7 @@ SETTINGS = {
     "install.rootDomain": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.certificateArn": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.portalAlias": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
+    "install.previewEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "install.keysParameter": {"type": "text", "default": "/student-deploy/keys", "min": None, "max": None, "env": None},
     "install.teacherParameter": {"type": "text", "default": "/student-deploy/teacher", "min": None, "max": None, "env": None},
     "install.tenantDistributionId": {"type": "text", "default": "", "min": None, "max": None, "env": None},
