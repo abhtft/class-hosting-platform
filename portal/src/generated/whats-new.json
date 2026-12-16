@@ -7,13 +7,13 @@
       "New portal app, step 3: Home and Inbox (no AWS change; the classic Inbox is unchanged).",
       "New portal app, step 4: Projects (no AWS change; the classic Projects tab is unchanged).",
       "New portal app, step 5: Insights, Library and Settings (no AWS change; the classic tabs are unchanged).",
+      "New portal app, step 8: switching over, exact lead counts and polish (no AWS change; off by default).",
       "New portal app, step 6: the student workspace (no AWS change; the classic student page is unchanged).",
       "Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).",
       "Preview backend, step 1b (same switch, off by default; no kit change).",
       "Make live and Undo, step 2 (same switch, off by default; no kit change).",
       "The kit deploys to the preview, step 3 (kit 2.23.0-dev).",
-      "Teacher approval of Make live, step 4 (same switch, off by default; no kit change).",
-      "Versioned site template (kit and maintainer tools, no AWS change)."
+      "Teacher approval of Make live, step 4 (same switch, off by default; no kit change)."
     ]
   },
   {

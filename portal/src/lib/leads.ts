@@ -59,8 +59,8 @@ export function countBy(leads: Pick<Lead, 'status'>[]) {
  * The funnel: how many leads reached each step. A lead counts at its own step and every step before it, so a won lead was also
  * contacted and qualified. Lost and spam are left out (where they dropped off is not recorded).
  */
-export function funnel(leads: Pick<Lead, 'status'>[]) {
-  const c = countBy(leads);
+export function funnel(leads: Pick<Lead, 'status'>[], counts?: Partial<Record<Status, number>>) {
+  const c = counts ? { ...countBy([]), ...counts } : countBy(leads);
   const steps = FUNNEL.map((s, i) => ({ status: s, count: FUNNEL.slice(i).reduce((a, x) => a + c[x], 0) }));
   const top = steps[0]?.count || 0;
   return steps.map((s) => ({ ...s, share: top ? s.count / top : 0 }));
@@ -110,4 +110,21 @@ export function parseTags(text: string) {
     if (t && !out.includes(t)) out.push(t);
   }
   return out;
+}
+
+/** Exact counts from the server (lead summaries, off unless the stack has LeadsSummaryEnabled): by status, source and UTC day. */
+export type ExactSummary = {
+  total: number; statuses: Partial<Record<Status, number>>; sources: Record<string, number>;
+  days: { day: string; count: number }[]; contact: { measured: number; median_hours: number | null };
+};
+
+/** The exact summary, or null when the platform doesn't offer it (switch off, older server, no table, any error): the screen then counts the list. */
+export async function loadExactSummary(slug: string, signal?: AbortSignal): Promise<ExactSummary | null> {
+  try {
+    const r = await api<ExactSummary & { enabled?: boolean; available?: boolean }>(
+      `/api/admin/leads/summary${slug ? `?slug=${encodeURIComponent(slug)}` : ''}`, { role: 'teacher', signal });
+    return r && r.enabled && r.available ? r : null;
+  } catch {
+    return null;
+  }
 }

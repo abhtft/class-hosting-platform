@@ -4,7 +4,7 @@ The teacher and student portal, rebuilt as one React app beside the classic page
 
 - **Where it lives:** sources in `portal/`, built into `web/app/`. The build is **committed**, so a teacher who installs or upgrades never runs a build: `portal-publish` uploads `web/app/**` as `app/...` next to the classic pages. Open it at `<portal>/app/index.html`.
 - **Stack:** Vite, React 19, TypeScript, Tailwind CSS 4 on the kit's design tokens (`starter/template/frontend/src/platform/tokens.css`, the same tokens student apps use), Radix primitives in the shadcn/ui style, Recharts for charts, TanStack Table, dnd-kit, cmdk (Ctrl+K), lucide icons, date-fns. Neutral greys with a graphite primary; never blue.
-- **Classic pages stay.** `teacher.html` and `student.html` keep working (open them with `?classic`). Screens that have no native version yet show the classic screen inside the new shell, in a same-origin frame (`LegacyFrame`), so every part of the classic page is reachable from the new one from day one.
+- **Classic pages stay.** `teacher.html` and `student.html` keep working (open them with `?classic`, or see "Switching over"). Screens that have no native version yet show the classic screen inside the new shell, in a same-origin frame (`LegacyFrame`), so every part of the classic page is reachable from the new one from day one.
 
 ## Embed mode of the classic pages (`web/embed.js`)
 
@@ -15,6 +15,19 @@ The teacher and student portal, rebuilt as one React app beside the classic page
 - tells the portal its height (`portal-embed-height`), that something changed (`portal-embed-changed`, the portal then refreshes its own numbers) and that its panel closed (`portal-embed-close`). Messages are same-origin only.
 
 Without `?embed` nothing changes.
+
+## Switching over (`web/portal-switch.js`)
+
+Which portal a plain address (`index.html`, `teacher.html`, `student.html`) opens is decided before the page draws:
+
+| Who | How | What they get |
+|---|---|---|
+| Everyone, by default | nothing | The classic pages, as before (`web/portal-default.js` says `classic`) |
+| One browser | **Try the new portal** on a classic page, or `?portal=new` | The new portal from then on, in that browser |
+| The same browser, going back | **Classic page** in the new portal's account menu, or `?portal=classic` | The classic pages again |
+| The whole class | Publish with `PORTAL_NEW_DEFAULT=1 node admin.mjs portal-publish` | The new portal for every browser that has not picked |
+
+Never moved, whatever the choice: Google and GitHub sign-in returns (any query), screens shown inside the new portal (`?embed`), the teacher's student view (`?preview`), `?classic` (one visit), deep links with a hash, and a student signed in with Google (their Google home is on the classic page). The classic pages are not removed: the new portal still shows some of their screens in frames.
 
 ## Working on it
 

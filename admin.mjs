@@ -78,12 +78,14 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
-  const pages = portalPageFiles(root);
-  const uploads = [...pages];
+  const { buildPublishFiles, changeNotes, kmsSigner, portalPageFiles, sourceInfo, withPortalDefault } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
+  // PORTAL_NEW_DEFAULT=1: plain addresses open the new portal (docs/PORTAL_APP.md, "Switching over"); without it they open the classic pages
+  const pages = withPortalDefault(portalPageFiles(root), kitTemp, Boolean(process.env.PORTAL_NEW_DEFAULT));
+  if (process.env.PORTAL_NEW_DEFAULT) console.log('Plain addresses will open the new portal (PORTAL_NEW_DEFAULT). Anyone can still pick with ?portal=classic.');
+  const uploads = [...pages];
   // The kit is signed with the platform's KMS key (created by the stack; the platform's functions cannot use it). A stack without the key (installed
   // before 2.1) publishes unsigned until `upgrade` adds it.
   const signer = outputs.KitSigningKeyId ? kmsSigner(aws, outputs.KitSigningKeyId) : null;

@@ -18,7 +18,7 @@ import { api } from '@/lib/api';
 import { useCommands } from '@/lib/commands';
 import { collectExport, saveCsv } from '@/lib/exports';
 import { ago, day, num, pct } from '@/lib/format';
-import { STATUSES, funnel, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
+import { STATUSES, funnel, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
@@ -54,11 +54,13 @@ async function exportPages(name: string, params: Record<string, string>, persona
   }
 }
 
-function Overview({ data, onStatus }: { data: LeadsData; onStatus: (s: string) => void }) {
+function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onStatus: (s: string) => void }) {
+  // When the list was cut at its cap, ask the server for exact counts (only some platforms have them; null means count the list)
+  const exact = useResource((signal) => (data.cut ? loadExactSummary(slug, signal) : Promise.resolve(null)), [slug, data.cut], { poll: false }).data;
   const sum = summary(data);
-  const steps = funnel(data.leads);
-  const points = trend(data.leads);
-  const sources = sourceRows(data.sources);
+  const steps = funnel(data.leads, exact?.statuses);
+  const points = exact ? exact.days : trend(data.leads);
+  const sources = sourceRows(exact?.sources ?? data.sources);
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -73,7 +75,7 @@ function Overview({ data, onStatus }: { data: LeadsData; onStatus: (s: string) =
           <Funnel onPick={onStatus} steps={steps.map((s) => ({ key: s.status, label: L.statuses[s.status], count: s.count, share: s.share, display: `${Math.round(s.share * 100)}%` }))} />
         </ChartCard>
         <ChartCard title={L.trend.title} description={L.trend.description} rows={points.filter((p) => p.count).map((p) => ({ label: p.day, value: String(p.count) }))}
-          footer={data.cut ? L.trend.partial(data.leads.length) : undefined}>
+          footer={data.cut && !exact ? L.trend.partial(data.leads.length) : undefined}>
           <TrendChart points={points} />
         </ChartCard>
         <ChartCard title={L.sources.title} description={L.sources.description} rows={sources.map((s) => ({ label: s.name, value: String(s.count) }))}>
@@ -174,7 +176,7 @@ export function LeadsPage() {
     const filtered = !!(slug || q || (view === 'table' && status));
     body = (
       <>
-        <Overview data={data} onStatus={(s) => setQuery({ view: 'table', status: s })} />
+        <Overview data={data} slug={slug} onStatus={(s) => setQuery({ view: 'table', status: s })} />
 
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Tabs value={view} onValueChange={(v) => setQuery({ view: v === 'table' ? 'table' : undefined })}>

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { countBy, funnel, matches, parseTags, sourceOf, sourceRows, summary, trend, whatsappLink, type Lead } from './leads';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { countBy, funnel, loadExactSummary, matches, parseTags, sourceOf, sourceRows, summary, trend, whatsappLink, type Lead } from './leads';
 
 const lead = (status: Lead['status'], created_at = 0, extra: Partial<Lead> = {}): Lead => ({ id: `${status}${created_at}`, slug: 'a', name: 'X', created_at, status, ...extra });
 
@@ -67,5 +68,26 @@ describe('lead details', () => {
 
   it('tags are cleaned like the server does', () => {
     expect(parseTags(' Hot, evening ,, hot,  Two  words ')).toEqual(['hot', 'evening', 'two words']);
+  });
+});
+
+describe('exact lead counts from the server', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+
+  it('the funnel can take exact counts by status instead of counting the list', () => {
+    const f = funnel([lead('new')], { new: 10, contacted: 5, won: 2 });
+    expect(f.map((s) => s.count)).toEqual([17, 7, 2, 2]);
+    expect(f[0].share).toBe(1);
+  });
+
+  it('uses the summary only when the platform has it switched on', async () => {
+    const on = { enabled: true, available: true, total: 3, statuses: { new: 3 }, sources: { direct: 3 }, days: [{ day: '2026-12-16', count: 3 }], contact: { measured: 0, median_hours: null } };
+    vi.stubGlobal('fetch', reply(200, on));
+    expect(await loadExactSummary('asha')).toMatchObject({ total: 3 });
+    vi.stubGlobal('fetch', reply(200, { enabled: false }));
+    expect(await loadExactSummary('')).toBeNull();
+    vi.stubGlobal('fetch', reply(404, { error: 'not found' }));
+    expect(await loadExactSummary('')).toBeNull();
   });
 });
