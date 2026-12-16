@@ -22,6 +22,7 @@ Teacher (password -> signed session, 8 h):
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
   POST /api/admin/tokens/{id}/live {confirm}, .../live/undo {confirm}, .../release-mode {preview_first}   Make live, Undo and "preview first" (releases.py)
+  POST /api/admin/tokens/{id}/release-approval {required}, .../live/approve {confirm}, .../live/decline {note?}   teacher approval of a student's Make live
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
   POST /api/admin/tokens/{id}/deny       {reason?}
@@ -817,13 +818,18 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
-        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|release-mode)", path)
-        if method == "POST" and release_route:  # the teacher's Make live, Undo and "preview first" switch (releases.py)
+        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|live/approve|live/decline|release-mode|release-approval)", path)
+        if method == "POST" and release_route:  # the teacher's Make live, Undo, approval of a student's request and the two switches (releases.py)
             import releases
             item, action = get_token(release_route.group(1)), release_route.group(2)
             if action == "release-mode":
                 return reply(200, token=view(releases.set_preview_first(item, body, now, "teacher"), now, site_url))
-            item, out = (releases.make_live if action == "live" else releases.undo)(item, body, now, f"teacher:{teacher}")
+            if action == "release-approval":
+                return reply(200, token=view(releases.set_approval(item, body, now, teacher), now, site_url))
+            if action == "live/decline":
+                return reply(200, token=view(releases.decline(item, body, now, f"teacher:{teacher}"), now, site_url))
+            run = {"live": releases.make_live, "live/undo": releases.undo, "live/approve": releases.approve}[action]
+            item, out = run(item, body, now, f"teacher:{teacher}")
             return reply(200, token=view(item, now, site_url), published=out)
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)

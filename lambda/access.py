@@ -595,7 +595,8 @@ def release_route(user, level, site_id, action, body, now, site_url, request_id=
     if action == "release-mode":
         return 200, {"token": portal.view(releases.set_preview_first(site, body, now, "user"), now, site_url)}
     site, out = (releases.make_live if action == "live" else releases.undo)(site, body, now, f"user:{user['sub']}")
-    log("release_" + ("made_live" if action == "live" else "undone") + "_by_member", request_id=request_id, user_id=user["sub"], site_id=site_id)
+    done = "undone" if action != "live" else ("requested" if out.get("requested") else "made_live")  # with teacher approval on, Make live asks
+    log(f"release_{done}_by_member", request_id=request_id, user_id=user["sub"], site_id=site_id)
     return 200, {"token": portal.view(site, now, site_url), "published": out}
 
 

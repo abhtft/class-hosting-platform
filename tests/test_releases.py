@@ -173,4 +173,58 @@ live_zip = zipfile.ZipFile(io.BytesIO(lam.functions[f"sd-{slug}"]["zip"])).read(
 assert b"previewed backend" in live_zip
 assert lam.functions[f"sd-{slug}"]["config"]["Role"], "published with the live backend's own role"
 print("  ok  Make live publishes the previewed backend to the live function")
+
+# ---- teacher approval (step 4): a member's Make live waits as a request; Approve publishes exactly that copy ----
+status, body = call("POST", f"/api/admin/tokens/{pid}/release-approval", {"required": "yes"}, admin)
+assert status == 400, body
+assert call("POST", route("release-mode"), {"preview_first": False}, dana)[0] == 200, "switch off first, to see approval switch it on again"
+status, body = call("POST", f"/api/admin/tokens/{pid}/release-approval", {"required": True}, admin)
+assert status == 200 and body["token"]["release"]["approval_required"] and body["token"]["release"]["preview_first"], "approval switches preview first on"
+status, body = call("POST", route("release-mode"), {"preview_first": False}, dana)
+assert status == 403 and "teacher" in body["error"], "while the teacher approves, a member can't switch preview first off"
+for path in (f"/api/admin/tokens/{pid}/release-approval", f"/api/admin/tokens/{pid}/live/approve", f"/api/admin/tokens/{pid}/live/decline"):
+    assert call("POST", path, {"required": False, "confirm": True}, student)[0] in (401, 404), path
+    assert call("POST", path, {"required": False, "confirm": True}, dana)[0] in (401, 404), path
+assert call("POST", f"/api/admin/tokens/{pid}/live/approve", {"confirm": True}, admin)[0] == 409, "nothing waits yet"
+history_before = len(call("GET", "/api/student/me", session=student)[1]["token"]["release"]["history"])
+assert upload(student, "asked for", side="/preview")[0] == 200
+status, body = call("POST", route("live"), {"confirm": True}, dana)
+assert status == 200 and body["published"] == {"requested": True}, body
+release = body["token"]["release"]
+assert release["request"]["parts"] == ["site"] and release["request"]["by"] == "user:sub-dana"
+assert len(release["history"]) == history_before and b"asked for" not in live_page(slug), "a request changes nothing live"
+assert store.get(releases.request_key(slug, "site")), "the request keeps its own copy"
+assert upload(student, "published after asking", side="/preview")[0] == 200
+status, body = call("POST", f"/api/admin/tokens/{pid}/live/approve", {}, admin)
+assert status == 400, "Approve needs confirm"
+status, body = call("POST", f"/api/admin/tokens/{pid}/live/approve", {"confirm": True}, admin)
+assert status == 200, body
+page = live_page(slug)
+assert b"asked for" in page and b"published after asking" not in page, "Approve publishes what the student asked for, not a later preview"
+release = body["token"]["release"]
+assert release["request"] is None and release["history"][0]["by"].startswith("teacher:") and "user:sub-dana" in release["history"][0]["by"]
+assert release["preview_is_newer"] and release["can_make_live"], "the later preview is still new"
+assert not store.get(releases.request_key(slug, "site")), "the request copy is gone"
+print("  ok  with approval on, a member's Make live waits; Approve publishes exactly what was asked for")
+
+status, body = call("POST", route("live"), {"confirm": True}, dana)
+assert status == 200 and body["published"] == {"requested": True}
+status, body = call("POST", f"/api/admin/tokens/{pid}/live/decline", {"note": 7}, admin)
+assert status == 400
+status, body = call("POST", f"/api/admin/tokens/{pid}/live/decline", {"note": "  The logo is cut off.  "}, admin)
+assert status == 200 and body["token"]["release"]["request"] is None and body["token"]["release"]["declined"]["note"] == "The logo is cut off."
+assert b"asked for" in live_page(slug), "Decline changes nothing live"
+assert call("POST", f"/api/admin/tokens/{pid}/live/decline", {}, admin)[0] == 409, "nothing waits any more"
+status, body = call("POST", route("live"), {"confirm": True}, dana)
+assert status == 200 and body["token"]["release"]["declined"] is None, "a new request clears the old decline"
+status, body = call("POST", f"/api/admin/tokens/{pid}/live", {"confirm": True}, admin)
+assert status == 200 and body["token"]["release"]["request"] is None and b"published after asking" in live_page(slug), "the teacher's own Make live answers a waiting request"
+assert upload(student, "undo test", side="/preview")[0] == 200
+status, body = call("POST", route("live/undo"), {"confirm": True}, dana)
+assert status == 200 and b"asked for" in live_page(slug), "a member's Undo does not wait (it puts back a version that was live)"
+status, body = call("POST", f"/api/admin/tokens/{pid}/release-approval", {"required": False}, admin)
+assert status == 200 and not body["token"]["release"]["approval_required"] and body["token"]["release"]["preview_first"]
+status, body = call("POST", route("live"), {"confirm": True}, dana)
+assert status == 200 and "site" in body["published"], "approval off: Make live publishes again"
+print("  ok  Decline keeps the live site with a note; the teacher's own Make live and a member's Undo don't wait; approval switches off")
 print("All release checks passed.")

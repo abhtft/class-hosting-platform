@@ -1,6 +1,7 @@
 // The teacher's Inbox: everything that waits on the teacher, in one list (the Inbox spec, decisions S1 to S8).
 // Pure functions only (no page, no network), so the merge and the filter are tested without a browser (tests/test_inbox_pages.mjs).
-// The page merges the five lists it already loads (S1 A): more time, a setting, extras, new projects or joins, and open portal feedback.
+// The page merges the lists it already loads (S1 A): more time, a setting, extras, new projects or joins, a student's Make live waiting for
+// the teacher's approval (the projects list, dev and prod plan step 4), and open portal feedback.
 
 /** The kinds, in the order of the filter chips. `request` is false for feedback: the Inbox count counts requests only (S6 A). */
 export const INBOX_KINDS = [
@@ -8,6 +9,7 @@ export const INBOX_KINDS = [
   { key: 'setting', label: 'Settings', request: true },
   { key: 'extras', label: 'Extras', request: true },
   { key: 'project', label: 'New projects', request: true },
+  { key: 'live', label: 'Make live', request: true },
   { key: 'feedback', label: 'Feedback', request: false },
 ];
 
@@ -17,7 +19,7 @@ const seconds = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
  * One list of what waits on the teacher, oldest first (S5 A). Answered items are left out (S7 A).
  * Each row: { key, kind, who, slug, what, at, source } where `source` is the original item, for the page to draw its own row and buttons.
  */
-export function inboxItems({ regen = [], limits = [], extras = [], access = [], feedback = [] } = {}) {
+export function inboxItems({ regen = [], limits = [], extras = [], access = [], live = [], feedback = [] } = {}) {
   const rows = [];
   for (const t of regen) {
     if (t?.regen?.state !== 'pending') continue;
@@ -36,6 +38,11 @@ export function inboxItems({ regen = [], limits = [], extras = [], access = [], 
     const who = r.requester?.name || r.requester?.email || 'Someone';
     const what = r.kind === 'new_site' ? 'A new site' : `Join ${r.requested?.project || 'a project'}`;
     rows.push({ key: `project:${r.id}`, kind: 'project', who, slug: r.requested?.slug || '', what, at: seconds(r.created_at), source: r });
+  }
+  for (const t of live) {
+    const request = t?.release?.request;
+    if (!request) continue;
+    rows.push({ key: `live:${t.id}`, kind: 'live', who: t.student_name || t.slug, slug: t.slug, what: 'Make live', at: seconds(request.at), source: t });
   }
   for (const f of feedback) {
     if (!f || f.done) continue;

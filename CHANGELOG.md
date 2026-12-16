@@ -20,6 +20,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing on AWS. Students get it with the next kit release.
 - **Tests:** `tests/test_portal_cli_preview.mjs`.
 
+**Teacher approval of Make live, step 4 (same switch, off by default; no kit change).** In a project's drawer the teacher can switch on "Approve every Make live". A student's Make live then becomes a request: an exact copy of that preview waits in the teacher's Inbox, and Approve publishes it (Decline takes an optional note the student sees). The teacher's own Make live and a student's Undo don't wait.
+- **What you must do:** nothing. It takes effect only with `PreviewEnabled=true` and only on projects where you switch it on.
+- **Tests:** more checks in `tests/test_releases.py` and `tests/test_inbox_pages.mjs`.
+
 **Versioned site template (kit and maintainer tools, no AWS change).** Plan: project files `plans/TEMPLATE_VERSIONS_PLAN.md`.
 
 - **Kit pin:** `npm run kit update -- --pin 2.21` (or `KIT_PIN=2.21`) takes the newest released 2.21.x kit; the Update kit workflow reads the repository variable `KIT_PIN` and has a version box on "Run workflow" (empty = newest). `--to` always wins.

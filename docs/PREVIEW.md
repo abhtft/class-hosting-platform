@@ -7,7 +7,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
 | Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
 
-This is steps 1 to 3 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** and **Undo** in the portal, and the kit (2.23.0) that makes `npm run deploy` go to the preview. A later step adds an optional teacher approval.
+This is steps 1 to 4 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** and **Undo** in the portal, the kit (2.23.0) that makes `npm run deploy` go to the preview, and an optional teacher approval of Make live.
 
 ## What a preview is
 
@@ -60,6 +60,16 @@ Every preview publish keeps a private copy of what it published (`releases/<slug
 **Preview first.** A per-project switch, off by default, so existing projects keep publishing live as before. While it is on, the token's live publishes answer 403 (website upload and publish, and the live backend's upload, publish and removal) and say to use Make live. The token can switch it on, never off: switching it off needs Google sign-in or the teacher. On a platform where Google sign-in is off, only the teacher can make live or switch it off.
 
 What Undo can't do: the first Make live has no earlier version, and versions published with the token before preview first was on are not kept. Variables of the live backend (set in the portal) are not part of a version.
+
+## Teacher approval (optional)
+
+A per-project switch in the teacher's project drawer, **Approve every Make live**, off by default. Switching it on also switches preview first on, and while it is on a student can't switch preview first off.
+
+- **A student presses "Ask to make live".** Nothing live changes. The platform keeps an exact copy of the preview at that moment (`releases/<slug>/request/`), and the request shows in the teacher's **Inbox** as "Make live". Pressing again replaces the request with the newer preview.
+- **The teacher presses Approve.** That copy goes live, the same way as Make live. A preview the student published after asking stays waiting for the next Make live. The history shows who approved and who asked.
+- **The teacher presses Decline**, with an optional note (up to 300 characters) that the student sees on their project card. The live site does not change.
+- **Not waiting:** the teacher's own Make live (it also answers a waiting request) and a student's Undo (it only puts back a version that was already live).
+- The portal token can't reach any of this.
 
 ## Names
 
