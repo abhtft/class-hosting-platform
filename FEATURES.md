@@ -4,13 +4,13 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature and night schedule") mirrors this table. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 16 Dec 2026, through PR #95. `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
+**Last checked:** 16 Dec 2026, through PR #96. `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
 
 **States:** Planned (plan only) · In progress · PR open · Merged (on `develop`) · Released (on `main`, with the version) · Live (applied to prod) · Tested (checked live). GitHub does not show applies, so a Released row may already be Live: change it when you apply.
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
-| 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | PR open | #PRNUM (Claude) | Merge, then every tool follows `AGENTS.md` |
+| 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | PR open | #96 (Claude) | Merge, then every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Planned | none yet | Answer the 19 decisions in the plan |
 | 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript built beside `web/` screen by screen, sidebar, leads funnel, student workspace | Planned (all picks taken) | none yet | Say go to start the build |
 | 16 Dec | **F-error-pages** Proper error pages for student sites (missing, offline, not found) behind an `ErrorPagesEnabled` switch | Planned (all 11 picks taken) | none yet | Say go; dev proof first |
