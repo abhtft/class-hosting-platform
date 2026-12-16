@@ -75,6 +75,51 @@ export const S = {
   teacherNav: {
     home: 'Home', inbox: 'Inbox', projects: 'Projects', leads: 'Leads', insights: 'Insights', library: 'Library', settings: 'Settings',
   },
+  student: {
+    login: {
+      title: 'Sign in to your site', token: 'Your token', tokenHint: 'Your teacher gave you a token. Paste it here.', google: 'Sign in with Google',
+      googleHint: 'Signed in with Google before? Use the classic page, then come back here.', wrong: 'That token did not work.',
+    },
+    myProjects: 'My projects',
+    overview: {
+      description: 'Your site at a glance: its address, how long it stays up and what to do next.',
+      address: 'Your site address', copy: 'Copy link', copied: 'Link copied', visit: 'Visit site',
+      lastUpload: (when: string) => `Last upload ${when}`, nothingYet: 'Nothing uploaded yet',
+      kpi: { days: 'Days left', daysSub: (d: string) => `until ${d}`, upload: 'Last upload', never: 'never', switchedOn: 'Switched on', none: 'nothing extra yet' },
+      time: 'Time used', moreTime: 'Ask for more time',
+      next: { title: 'Next steps', upload: 'Upload your site', live: 'Make your latest preview live', domain: 'Connect your own domain', allDone: 'All done. Nice work.' },
+      notices: {
+        pending: (d: string) => `You asked for more time on ${d}. Your teacher will answer.`,
+        offline: 'Your site is offline. Ask for more time to bring it back.',
+        expired: (days: number) => `Your token has expired, so you cannot upload. Your site goes offline in ${days} ${days === 1 ? 'day' : 'days'}. Ask for more time to keep it.`,
+        ending: (days: number) => `Your token ends in ${days} ${days === 1 ? 'day' : 'days'}. Ask for more time now if you need it.`,
+        denied: (reason: string) => (reason ? `Your teacher declined your last request: “${reason}”` : 'Your teacher declined your last request.'),
+        approved: (d: string) => `Your last request was approved on ${d}.`,
+      },
+      ask: { title: 'Ask for more time', description: 'Your teacher will approve or decline. You can add a short note.', note: 'Note (optional)', placeholder: 'For example, I need two more weeks for my project', send: 'Send request', sent: 'Request sent' },
+    },
+    publish: {
+      description: 'Put your site online in a few steps. The upload and GitHub tools are below the steps.',
+      steps: {
+        upload: ['Upload', 'Pick your site folder or a zip and upload it.'],
+        preview: ['Check the preview', 'Open the preview address and check every page.'],
+        live: ['Make it live', 'Publish the preview to your real address. You can undo.'],
+      } as Record<string, [string, string]>,
+      state: { done: 'Done', current: 'Now', todo: 'Next', waiting: 'Waiting for your teacher' } as Record<string, string>,
+      openPreview: 'Open preview', declined: (note: string) => (note ? `Your teacher declined your last Make live: “${note}”` : 'Your teacher declined your last Make live.'),
+      tools: 'Upload and GitHub',
+    },
+    leads: {
+      description: 'People who contacted you through your site, and what visitors told you about it.',
+      off: 'The lead card is off for your site', offText: 'Your teacher can switch it on. It adds a contact card to your site.',
+      kpi: { total: 'Leads so far', new: 'New', contacted: 'Contacted', won: 'Won' },
+      chart: 'Leads per day', chartText: 'The last 14 days.', sources: 'Where they came from', sourcesHint: 'Add ?utm_source= to the links you share to see which one works.',
+      list: 'Latest leads', none: 'No leads yet. The card shows in the corner of your site.', noChoice: 'no choice',
+      masked: 'Contacts are partly hidden. Only your teacher sees them in full.', unmasked: 'Contacts are shown in full. Keep them private.',
+      followUp: 'Your teacher follows them up.', feedback: 'Feedback from visitors',
+    },
+    settings: { description: 'Your site’s settings, domain, backend and playground. Only what your teacher switched on shows here.' },
+  },
   studentNav: { overview: 'Overview', publish: 'Publish', leads: 'Leads and feedback', settings: 'Settings' },
   shortcuts: {
     title: 'Keyboard shortcuts',
