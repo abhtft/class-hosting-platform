@@ -2335,6 +2335,7 @@ Resources:
                 - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
             - Effect: Allow # project sync: upload forms and download links for the files of a project (the portal never reads them), and the teacher's clean-up
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SitesBucket.Arn}/projects/*'
@@ -2538,6 +2539,7 @@ Resources:
                 - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SitesBucket.Arn

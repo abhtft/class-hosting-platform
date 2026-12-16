@@ -76,6 +76,7 @@ def handler(event, context):
         portal.apply_leads = apply_leads
         portal.apply_site_chat = apply_site_chat
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
+        portal.publish_live = live_publish  # Make live (releases.py) publishes through the same live path as a token publish
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         if path in ("/api/student/preview/upload-url", "/api/student/preview/publish") and event["requestContext"]["http"]["method"] == "POST":
@@ -115,13 +116,17 @@ def portal_deploy(portal, event, publish_now, side="live"):
                 return upload_url(item["slug"], preview=True)
             result = publish(item["slug"], preview=True)
             if result["statusCode"] == 200:
-                portal.db().update(item["pk"], {"last_preview_at": now})
+                import releases
+                item = portal.db().update(item["pk"], {"last_preview_at": now})
+                if result.get("kept"):
+                    releases.note_candidate(item, "site", now)
+            result.pop("kept", None)
             return result
+        import releases
+        releases.refuse_live_publish(item)  # "preview first": the token publishes previews only; Make live is in the portal
         if not publish_now:
             return upload_url(item["slug"])
-        import leads
-        import site_chat_switch
-        result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
+        result = live_publish(item)
         if result["statusCode"] == 200:
             portal.db().update(item["pk"], {"last_deploy_at": now})
         return result
@@ -129,6 +134,13 @@ def portal_deploy(portal, event, publish_now, side="live"):
         return reply(e.status, error=str(e))
     except DeployError as e:
         return reply(400, error=str(e))
+
+
+def live_publish(item):
+    """The live publish of a project: its lead card, chat bubble and public name, from uploads/<slug>.zip. Used by a token publish and by Make live."""
+    import leads
+    import site_chat_switch
+    return publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
 
 
 def authenticate(event):
@@ -210,6 +222,10 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
         except Exception as e:
             print(f"public name copy failed for {name} -> {alias}: {e}")
             alias_note = f"Your site is published at {site_url(name)}, but the copy for {site_url(alias)} could not be refreshed. Publish again in a few minutes."
+    kept = False
+    if preview:  # keep what the preview shows, so Make live publishes exactly this (releases.py); never fails the preview publish
+        import releases
+        kept = releases.keep_candidate(name, "site", zip_key)
     s3.delete_object(Bucket=BUCKET, Key=zip_key)
 
     result = {"url": preview_mod.site_url(name) if preview else site_url(public), "files": len(entries), "removed": len(stale)}
@@ -218,7 +234,10 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
     warning = " ".join(w for w in (base_path_warning(public, archive.read(entries["index.html"])), cache_note, alias_note) if w)
     if warning:
         result["warning"] = warning
-    return reply(200, **result)
+    response = reply(200, **result)
+    if preview:
+        response["kept"] = kept  # read (and removed) by portal_deploy; never part of the answer's body
+    return response
 
 
 def page_bytes(path, data, leads_tag, chat_tag=None, preview=False):

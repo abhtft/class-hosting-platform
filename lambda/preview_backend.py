@@ -137,8 +137,12 @@ def publish(item, now):
             p["env_pending"] = False
     except ClientError as e:
         raise PortalError(502, f"Could not deploy your preview backend: {e.response['Error'].get('Message', 'AWS error')}")
-    return _save(item, state="creating", runtime=runtime, handler=handler, function_name=name, env_pending=p["env_pending"],
+    item = _save(item, state="creating", runtime=runtime, handler=handler, function_name=name, env_pending=p["env_pending"],
                  pending_sha=hashlib.sha256(body).hexdigest(), error="")
+    import releases
+    if releases.keep_candidate(slug, "backend", key):  # what Make live publishes to the live backend (releases.py)
+        item = releases.note_candidate(item, "backend", now)
+    return item
 
 
 def advance(item, now):

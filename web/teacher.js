@@ -10,6 +10,7 @@ import { INBOX_KINDS, filterInbox, inboxCounts, inboxItems } from './inbox.js';
 import { tokenRow } from './master_token.js';
 import { playgroundFeature } from './playground_admin.js';
 import { publicNameSection } from './public_name.js';
+import { releaseSection } from './releases.js';
 import { buildLevelsSection } from './build_levels.js';
 import { masterSwitch } from './master_switch.js';
 import { createLeadsTab, leadsFeature } from './leads_admin.js';
@@ -1136,6 +1137,7 @@ function drawerContent(t) {
         h('dt', {}, 'Kit'), h('dd', {}, kitLabel(t.kit))),
       live ? h('div', { class: 'btns' }, studentViewButton(t), btn('Extend…', () => extend(t)), !t.archived ? btn('Take offline…', () => offline(t)) : (t.expires_at > now() ? btn('Bring online', () => online(t)) : null), btn('Revoke…', () => revoke(t), 'danger')) : h('p', { class: 'small muted', style: 'margin:0' }, 'This token is revoked. Features are locked.')),
     publicNameSection(t, { live, call, reload: load }),
+    releaseSection(t, { base: `/api/admin/tokens/${t.id}`, call, reload: load, who: 'teacher' }),
     buildLevelsSection(t, { live, call, reload: load }),
     peopleSection({ data: peopleBy[t.id] || null, locked: !live, onAdd: () => addPeople(t), onRemove: (who, label) => removePerson(t, who, label),
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),

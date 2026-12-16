@@ -195,6 +195,11 @@ await step('preview backend: off unless preview sites are on, its own function w
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('make live and undo: the preview keeps a private candidate, preview first refuses the token\'s live publishes and can\'t be switched off with the token, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
+  const r = spawnSync(python, [join(here, 'test_releases.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('background jobs: teacher limits, the job function, start and read through the gateway, runner, failures, limits, removal', () => {
   const r = spawnSync(python, [join(here, 'test_jobs.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
