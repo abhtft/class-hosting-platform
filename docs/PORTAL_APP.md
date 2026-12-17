@@ -41,6 +41,10 @@ npm run build                         # builds web/app/ and stamps web/app/build
 | Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/teacher/insights/<tab>`) |
 | Settings | step 5 | one page of setting areas in three groups; each area at `#/teacher/settings/<area>` with the classic screen below |
 | Library | step 5 | heading and description over the classic library screen |
+| Student: Overview | step 6 | token sign-in (Google sign-in on the classic page); address, state, time used, notices, Ask for more time, next steps |
+| Student: Publish | step 6 | the publish steps from the project's state, then the classic GitHub, upload and guide cards (`embed=github,deploy,guide`) |
+| Student: Leads and feedback | step 6 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback card when on |
+| Student: Settings | step 6 | the classic settings, domain, backend and playground cards (`embed=settings,domain,backend,playground`) |
 
 Every other section still shows the classic screen in a frame. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
 

@@ -24,6 +24,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing.
 - **Tests:** `portal/src/lib/insights.test.ts`, Insights and Settings renders in `portal/src/App.test.tsx`, and `portal/e2e/insights-settings.spec.ts` in CI.
 
+**New portal app, step 6: the student workspace (no AWS change; the classic student page is unchanged).** Students sign in with their token and get four sections. Overview shows the site address with Copy and Visit, the state, a bar of how much of the project's time is used, the same notices as before, Ask for more time with a note, and a short list of next steps. Publish shows where the site stands (upload, check the preview, make it live, or upload then live without preview sites), then the classic GitHub and upload cards below. Leads and feedback shows the lead numbers, a 14-day chart, where leads came from and the latest leads (contacts masked as before), then the visitor feedback card when it is on. Settings shows the classic settings, domain, backend and playground cards. Google sign-in and the teacher's student view stay on the classic page.
+- **What you must do:** nothing.
+- **Tests:** `portal/src/lib/student.test.ts`, student renders in `portal/src/App.test.tsx`, and `portal/e2e/student.spec.ts` in CI.
+
 **Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
 
 - **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.

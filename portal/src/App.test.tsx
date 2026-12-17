@@ -59,6 +59,22 @@ const busyFetch = vi.fn(async (url: string, init?: RequestInit) => {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
+const ME = { id: 's1', slug: 'asha', student_name: 'Asha', url: 'https://asha.example.com/', status: 'active', created_at: NOW - 20 * 86400, expires_at: NOW + 3 * 86400,
+  warn_at: NOW - 86400, can_request_regen: true, regen: { state: 'none' }, last_deploy_at: NOW - 7200,
+  release: { available: true, preview_url: 'https://preview.example.com', candidate: { site: NOW - 60 }, preview_is_newer: true },
+  leads: { available: true, enabled: true }, site_feedback: { available: true, enabled: false } };
+const studentFetch = vi.fn(async (url: string) => {
+  const body = url.includes('/api/student/me') ? { token: ME }
+    : url.includes('/api/student/leads') ? { enabled: true, total: 2, statuses: { new: 1, contacted: 1, won: 0 }, last14: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], sources: { instagram: 2 },
+      leads: [{ name: 'Riya S.', phone: '+91 98•••01', status: 'new', created_at: NOW - 60 }] } : {};
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+});
+
+/** Wait (up to a second) for a lazily loaded screen to draw. */
+async function until(check: () => unknown) {
+  for (let i = 0; i < 50 && !check(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+}
+
 async function render(hash: string) {
   location.hash = hash;
   const el = document.createElement('div');
@@ -187,10 +203,34 @@ describe('the app renders', () => {
     root.unmount();
   });
 
-  it('the student side and an unknown address', async () => {
+  it('the student sign-in, workspace sections and an unknown address', async () => {
     let { el, root } = await render('#/student');
-    expect(el.querySelector('iframe')).not.toBeNull();
+    expect(el.querySelector('input[name="token"]')).not.toBeNull();
     root.unmount();
+    vi.stubGlobal('fetch', studentFetch);
+    sessionStorage.setItem('session-student', 'x');
+    ({ el, root } = await render('#/student'));
+    await until(() => el.querySelector('h1'));
+    expect(el.querySelector('h1')?.textContent).toBe('Asha');
+    expect(el.textContent).toContain('asha.example.com');
+    expect(el.querySelector('[data-notice="ending"]')).not.toBeNull();
+    expect(el.textContent).toContain('Ask for more time');
+    root.unmount();
+    ({ el, root } = await render('#/student/publish'));
+    await until(() => el.querySelector('li[data-step]'));
+    expect([...el.querySelectorAll('li[data-step]')].map((x) => x.getAttribute('data-state'))).toEqual(['done', 'current', 'todo']);
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=github%2Cdeploy%2Cguide');
+    root.unmount();
+    ({ el, root } = await render('#/student/leads'));
+    await until(() => el.textContent?.includes('Riya S.'));
+    expect(el.textContent).toContain('Leads so far');
+    expect(el.textContent).toContain('Riya S.');
+    root.unmount();
+    ({ el, root } = await render('#/student/settings'));
+    await until(() => el.querySelector('iframe'));
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=settings%2Cdomain%2Cbackend%2Cplayground');
+    root.unmount();
+    sessionStorage.removeItem('session-student');
     ({ el, root } = await render('#/nowhere'));
     expect(el.textContent).toContain('There is nothing at this address.');
     root.unmount();
