@@ -34,6 +34,8 @@ npm run build                         # builds web/app/ and stamps web/app/build
 
 | Section | Native since | What it shows |
 |---|---|---|
+| Home | step 3 | four numbers, the five oldest requests, projects ending soon, recent deploys, new leads over 14 days, first-run checklist |
+| Inbox | step 3 | every request and open feedback, oldest first, chips per kind (`?kind=`); answers on the row; extras, project changes and report takedowns open the classic screen in a side panel |
 | Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/teacher/leads/<id>`; exports, card notice, delete a person everywhere |
 
 Every other section still shows the classic screen in a frame. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).

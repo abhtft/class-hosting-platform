@@ -34,6 +34,30 @@ const fetchMock = vi.fn(async (url: string) => {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
+// A class with one of every Inbox kind waiting, an expiring project and a recent deploy.
+const TOKENS = [
+  { id: 't1', slug: 'alice', student_name: 'Alice', status: 'active', created_at: NOW - 30 * 86400, expires_at: NOW + 2 * 86400, warn_at: NOW - 86400, last_deploy_at: NOW - 600,
+    regen: { state: 'pending', requested_at: NOW - 5000, note: 'Exams next week' } },
+  { id: 't2', slug: 'bob', student_name: 'Bob', status: 'active', created_at: NOW - 86400, expires_at: NOW + 60 * 86400, warn_at: NOW + 50 * 86400,
+    release: { preview_url: 'https://preview.example.com', request: { at: NOW - 4000, parts: ['site'] } } },
+];
+const BUSY: Record<string, unknown> = {
+  '/api/admin/tokens': { tokens: TOKENS },
+  '/api/admin/requests': { requests: [TOKENS[0]], limit_requests: [{ token_id: 't2', slug: 'bob', student_name: 'Bob', label: 'Storage', kind: 'number', unit: 'GB', current: 1, minimum: 1, maximum: 10, integer: true,
+    request: { id: 'r1', value: 5, created_at: NOW - 3000, note: 'Photos' } }] },
+  '/api/admin/resource-requests': { waiting: [{ id: 'x1', slug: 'bob', student_name: 'Bob', created_at: NOW - 2000 }] },
+  '/api/admin/access-requests': { requests: [{ id: 'a1', state: 'pending', kind: 'new_site', requester: { name: 'Chitra' }, requested: { slug: 'chitra', days: 30 }, created_at: NOW - 1000 }] },
+  '/api/admin/feedback': { portal: [
+    { id: 'f1', kind: 'student', slug: 'alice', student_name: 'Alice', summary: 'The deploy button is hidden', details: 'On a phone', created_at: NOW - 900 },
+    { id: 'f2', kind: 'visitor', page: 'report', status: 'open', site: 'bob.example.com', message: 'Spam', created_at: NOW - 800 },
+  ] },
+};
+const busyFetch = vi.fn(async (url: string, init?: RequestInit) => {
+  const key = Object.keys(BUSY).find((k) => url.includes(k) && !url.includes(`${k}/`));
+  const body = init?.method === 'POST' ? { ok: true } : url.includes('/api/admin/leads') ? LEADS : key ? BUSY[key] : {};
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+});
+
 async function render(hash: string) {
   location.hash = hash;
   const el = document.createElement('div');
@@ -84,6 +108,39 @@ describe('the app renders', () => {
     root.unmount();
     ({ el, root } = await render('#/teacher/leads/alice~3~c'));
     expect(document.body.textContent).toContain('tara@example.com');
+    root.unmount();
+  });
+
+  it('the inbox: every kind, the chips and an answer', async () => {
+    vi.stubGlobal('fetch', busyFetch);
+    sessionStorage.setItem('session-teacher', 'x');
+    let { el, root } = await render('#/teacher/inbox');
+    const rows = el.querySelectorAll('ul[aria-label="Inbox"] > li');
+    expect([...rows].map((r) => r.getAttribute('data-kind'))).toEqual(['time', 'live', 'setting', 'extras', 'project', 'feedback', 'feedback']);
+    expect(el.textContent).toContain('Exams next week');
+    expect(el.textContent).toContain('1 GB → asked 5 GB');
+    expect(el.querySelector('button[aria-pressed="true"]')?.textContent).toContain('7');
+    const approve = [...rows[0].querySelectorAll('button')].find((b) => b.textContent === 'Approve…')!;
+    await act(async () => { approve.click(); });
+    expect(document.body.querySelector('select')?.value).toBe('32');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/inbox?kind=feedback'));
+    expect(el.querySelectorAll('ul[aria-label="Inbox"] > li')).toHaveLength(2);
+    expect(el.textContent).toContain('Report about bob.example.com');
+    expect(el.textContent).toContain('Reply…');
+    root.unmount();
+  });
+
+  it('home: numbers, what needs the teacher and the ending projects', async () => {
+    vi.stubGlobal('fetch', busyFetch);
+    sessionStorage.setItem('session-teacher', 'x');
+    localStorage.removeItem('portal.home.start.hidden');
+    const { el, root } = await render('#/teacher');
+    expect(el.textContent).toMatch(/Good (morning|afternoon|evening)/);
+    expect(el.querySelectorAll('ul[aria-label="Needs you"] > li')).toHaveLength(5);
+    expect(el.querySelector('ul[aria-label="Ending soon"]')?.textContent).toContain('Alice');
+    expect(el.querySelector('ul[aria-label="Recent deploys"]')?.textContent).toContain('Alice');
+    expect(el.querySelector('ul[aria-label="Get started"]')).toBeNull(); // a project, a deploy and a lead card: nothing left to start
     root.unmount();
   });
 

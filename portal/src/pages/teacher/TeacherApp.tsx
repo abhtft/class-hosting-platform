@@ -13,6 +13,8 @@ import { LegacyTabs } from './sections';
 import { Loading } from '@/components/ui/states';
 
 // Screens with charts load on first visit, so the first page stays small (decision 13)
+const HomePage = lazy(() => import('./home/HomePage').then((m) => ({ default: m.HomePage })));
+const InboxPage = lazy(() => import('./inbox/InboxPage').then((m) => ({ default: m.InboxPage })));
 const LeadsPage = lazy(() => import('./leads/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 import { NotFound } from '../NotFound';
 
@@ -42,8 +44,9 @@ function TeacherSignedIn() {
   const page = (() => {
     switch (section) {
       case 'home':
+        return <HomePage />;
       case 'inbox':
-        return <LegacyTabs page="inbox" title={S.teacherNav.inbox} tabs={[{ key: 'all', label: S.teacherNav.inbox, embed: 'inbox' }]} />;
+        return <InboxPage />;
       case 'projects':
         return <LegacyTabs page="projects" title={S.teacherNav.projects} tabs={[{ key: 'all', label: S.teacherNav.projects, embed: 'students' }]} />;
       case 'leads':
