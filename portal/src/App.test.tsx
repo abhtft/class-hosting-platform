@@ -144,6 +144,25 @@ describe('the app renders', () => {
     root.unmount();
   });
 
+  it('projects: cards, the table with bulk actions, and one project', async () => {
+    vi.stubGlobal('fetch', busyFetch);
+    sessionStorage.setItem('session-teacher', 'x');
+    let { el, root } = await render('#/teacher/projects');
+    expect(el.querySelectorAll('ul[aria-label="Projects"] > li')).toHaveLength(2);
+    expect(el.textContent).toContain('2 projects');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/projects?view=table&filter=soon'));
+    expect(el.querySelectorAll('tr[data-selected]')).toHaveLength(1);
+    const box = el.querySelector('tr[data-selected] button[role="checkbox"]') as HTMLButtonElement;
+    await act(async () => { box.click(); });
+    expect(el.querySelector('[role="toolbar"]')?.textContent).toContain('1 selected');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/projects/t1'));
+    expect(el.querySelector('h1')?.textContent).toBe('Alice');
+    expect(el.querySelector('iframe')?.getAttribute('src')).toMatch(/embed=drawer.*id=t1/);
+    root.unmount();
+  });
+
   it('the student side and an unknown address', async () => {
     let { el, root } = await render('#/student');
     expect(el.querySelector('iframe')).not.toBeNull();

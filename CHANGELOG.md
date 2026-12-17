@@ -16,6 +16,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** nothing.
 - **Tests:** `portal/src/lib/inbox.test.ts`, Inbox and Home renders in `portal/src/App.test.tsx`, and `portal/e2e/home-inbox.spec.ts` in CI.
 
+**New portal app, step 4: Projects (no AWS change; the classic Projects tab is unchanged).** Projects is native: every student site as cards or a sortable table, with search, the classic filters (all, active, expiring soon, waiting for you, ended) and sorts, all kept in the address. In the table, tick several projects to extend them, take their sites offline, bring them back or export them as CSV (no tokens in it). Offline and back online can be undone for a few seconds. New project asks the same questions as before and shows the token with Copy buttons. A project opens its own page with its dates, state and what is switched on, buttons to extend, take offline or revoke, and the full classic project panel below for every switch and limit.
+- **What you must do:** nothing.
+- **Tests:** `portal/src/lib/projects.test.ts`, a Projects render in `portal/src/App.test.tsx`, and `portal/e2e/projects.spec.ts` in CI.
+
 **Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
 
 - **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.
