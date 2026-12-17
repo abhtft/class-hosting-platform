@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Beta onboarding: a start-here panel on every approved project (portal pages only; no AWS or kit change).** Guide: `docs/BETA_ONBOARDING.md`. After the teacher's Accept, the person's project card says "You're approved. Start building." and asks phone or computer. Phone: add the portal's Claude connector address, Connect with the token from the card, and build in a chat (shown only while the connector answers; otherwise it points to a computer). Computer: the starter kit, `npm run login`, `npm run deploy`. With the preview on, the last step is Make live on the card. The panel folds to one line after the first publish. The request form offers the Playground only once the class GitHub App is stored, and Start here (after Open) shows the starter kit first with the editor command and GitHub auto-deploy under "Other ways".
+- **What you must do:** nothing. The next `portal-publish` brings the pages.
+- **Tests:** new checks in `tests/test_google_pages.mjs`.
+
 **Night runs: Claude Code builds the features you pick, while you sleep (a tool on your laptop; no AWS or kit change).** Guide: `docs/NIGHT_RUNS.md`. `npm run night` reads a Google Sheet that you publish as CSV: a row runs only when you fill its Order and Model (`opus`, `sonnet` or `haiku`), with an optional Effort. For each row, lowest Order first, it makes a fresh worktree on a new branch, runs `claude -p` once to build the next checkpoint of the feature's plan (`tools/night/rules.md`), runs the tests and opens a draft PR. It never merges and never pushes to `develop` or `main`. Rows can be for this repo or for Studio. `--dry-run` shows what would run and changes nothing. Windows Task Scheduler can start it at 11:55 PM.
 - **What you must do:** nothing. To use it, follow the guide's one-time setup.
 - **Tests:** `tests/test_night.mjs` in `tests/run.mjs`.

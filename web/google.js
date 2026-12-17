@@ -6,6 +6,7 @@ import { api, ApiError, ask, date, expiryBar, feedbackButton, fill, h, session, 
 import { studentCards } from './cards.js';
 import { githubReturnNotice, loadGitHub, playgroundRow } from './playground.js';
 import { releaseSection } from './releases.js';
+import { connectorOn, startPanel } from './start_panel.js';
 
 const $ = (id) => document.getElementById(id);
 const PKCE_KEY = 'google-pkce';
@@ -135,7 +136,7 @@ async function openProject(site) {
   location.reload();
 }
 
-function projectCard(s, github, reload) {
+function projectCard(s, github, reload, connector = false) {
   const revoked = s.status === 'revoked';
   return h('div', { class: 'card pcard stack' },
     h('div', {}, h('strong', {}, s.student_name || s.slug), ' ', statusPill(s)),
@@ -143,13 +144,19 @@ function projectCard(s, github, reload) {
     expiryBar(s),
     s.people > 1 ? h('div', { class: 'small muted' }, `${s.people} people work on this project`) : null,
     revoked ? h('div', { class: 'notice bad' }, 'This project is revoked. Ask your teacher.') : [
+      startPanel(s, { connector }),
       h('div', {}, worker('Open', () => openProject(s), 'primary')),
       releaseSection(s, { base: `/api/student/google/sites/${s.id}`, call: go, reload: () => reload() }),
       tokenRow(s),
       playgroundRow(s, github, reload)]);
 }
 
-function sections(home, reload, github = null) {
+/** The features the request form offers. The Playground box shows only once the teacher stored the class GitHub App. */
+export function requestFeatures(github) {
+  return FEATURES.filter(([name]) => name !== 'playground' || Boolean(github && github.available));
+}
+
+function sections(home, reload, github = null, connector = false) {
   const run = (fn, ok) => async (...args) => {
     try {
       await fn(...args);
@@ -171,7 +178,7 @@ function sections(home, reload, github = null) {
     out.push(card(h('div', {}, `Nothing is shared with ${home.user.email} yet. Ask your teacher to add this address.`)));
   }
   out.push(h('div', { class: 'cards', id: 'project-cards' },
-    projects.map((s) => projectCard(s, github, reload)),
+    projects.map((s) => projectCard(s, github, reload, connector)),
     waiting.map((r) => h('div', { class: 'card pcard stack waiting' },
       h('div', {}, h('strong', {}, r.kind === 'new_site' ? (r.requested.slug || 'New project') : `Join ${r.requested.project}`), ' ', h('span', { class: 'pill warn' }, STATE[r.state] || r.state)),
       h('div', { class: 'small muted' }, r.kind === 'new_site' ? `${r.requested.days} days · asked ${date(r.created_at)}` : `asked ${date(r.created_at)}`),
@@ -198,7 +205,7 @@ function sections(home, reload, github = null) {
   h('label', {}, 'How long do you need it? ', h('select', { name: 'days' }, DAYS.map(([v, l]) => h('option', { value: v, selected: v === 30 }, l)))),
   h('label', {}, 'A name for your project (optional) ', h('input', { name: 'slug', maxlength: 30, placeholder: 'lowercase letters, digits and -', autocomplete: 'off' })),
   h('fieldset', {}, h('legend', { class: 'small muted' }, 'What would you like to use? (your teacher decides)'),
-    FEATURES.map(([name, label]) => h('label', { class: 'small' }, h('input', { type: 'checkbox', name: `f-${name}` }), ` ${label}`)),
+    requestFeatures(github).map(([name, label]) => h('label', { class: 'small' }, h('input', { type: 'checkbox', name: `f-${name}` }), ` ${label}`)),
     h('label', { class: 'small' }, 'Backend runs per day ', h('input', { name: 'runs', type: 'number', min: 1, placeholder: 'optional' })),
     h('label', { class: 'small' }, 'AI budget in dollars per month ', h('input', { name: 'usd', type: 'number', min: 0.01, step: 0.01, placeholder: 'optional' })),
     h('label', { class: 'small' }, 'Storage in MB ', h('input', { name: 'mb', type: 'number', min: 1, placeholder: 'optional' }))),
@@ -241,11 +248,12 @@ export async function initGoogle(tokenSignedIn) {
   if (session('user') && !tokenSignedIn) {
     const show = async () => {
       const home = await go('/api/student/google/home');
-      const github = await loadGitHub(home.level === 'member' ? home.sites : []);
+      const github = (await loadGitHub(home.level === 'member' ? home.sites : [])) ?? (await go('/api/student/google/github').catch(() => null));
+      const connector = await connectorOn();
       $('login').style.display = 'none';
       account.classList.remove('hidden');
       const signOut = () => { session('user', null); location.reload(); };
-      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show, github)));
+      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show, github, connector)));
     };
     try {
       await show();

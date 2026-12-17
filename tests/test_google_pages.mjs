@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(here, '..', p), 'utf8');
 const say = (m) => console.log(`  ok  ${m}`);
 
-for (const file of ['web/google.js', 'web/google_admin.js']) {
+for (const file of ['web/google.js', 'web/google_admin.js', 'web/start_panel.js']) {
   const text = read(file);
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(text), `${file} must never build HTML from text`);
 }
@@ -98,4 +98,43 @@ assert.equal(addedText({ added: [], invited: [], already: [], refused: [] }), 'N
 assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(read('web/people.js')), 'people.js builds every element as text');
 assert.ok(read('web/teacher.js').includes('peopleSection('), 'the project panel shows the people');
 say('the People section: the teacher sees what happened to each address, and the names are shown as text');
+// the start-here panel on an approved card (web/start_panel.js, beta onboarding): phone or computer, shown until the first publish
+const { published, startPlan, doorSteps } = await import('../web/start_panel.js');
+const fresh = { id: 'x', status: 'active', last_deploy_at: null, release: { available: true, history: [], candidate: {} } };
+assert.equal(published(fresh), false);
+assert.equal(published({ ...fresh, last_deploy_at: 5 }), true, 'a live publish counts');
+assert.equal(published({ ...fresh, release: { available: true, history: [], candidate: { site: 'v1' } } }), true, 'a preview publish counts');
+assert.equal(published({ ...fresh, release: { available: true, history: [{ id: 'a' }], candidate: {} } }), true, 'a Make live counts');
+assert.equal(published({ ...fresh, release: { available: false } }), false, 'no preview on this platform and no deploy: not published');
+assert.deepEqual(startPlan(fresh), { kind: 'open', door: '', preview: true, connector: false }, 'a new project shows the open panel and asks phone or computer');
+assert.equal(startPlan({ ...fresh, last_deploy_at: 5 }).kind, 'folded', 'after the first publish it folds to one line');
+assert.equal(startPlan({ ...fresh, status: 'revoked' }).kind, 'none');
+assert.equal(startPlan({ ...fresh, archived: true }).kind, 'none');
+assert.equal(startPlan(fresh, { door: 'tablet' }).door, '', 'an unknown remembered door asks again');
+const phoneOff = doorSteps(startPlan(fresh, { door: 'phone', connector: false }), 'https://deploy.example.edu');
+assert.equal(phoneOff.ready, false, 'with the connector off the phone door says so and points to a computer');
+assert.match(phoneOff.steps[0], /not switched on/);
+const phone = doorSteps(startPlan(fresh, { door: 'phone', connector: true }), 'https://deploy.example.edu/');
+assert.equal(phone.address, 'https://deploy.example.edu/mcp');
+assert.ok(phone.steps.some((t) => /Never paste it into a chat/.test(t)), 'the token goes on the portal page, never in a chat');
+assert.match(phone.steps.at(-1), /Make live/, 'with a preview, the person makes the site live');
+const computer = doorSteps(startPlan(fresh, { door: 'computer' }), 'https://deploy.example.edu');
+assert.ok(computer.steps.some((t) => t.includes('`npm run login`')) && computer.steps.some((t) => t.includes('`npm run deploy`')));
+assert.ok(!computer.steps.some((t) => /--google/.test(t)), 'no step sends the person to pairing, which the page no longer takes');
+assert.ok(!/github/i.test(computer.steps.join(' ')), 'the computer door needs no GitHub');
+const noPreview = doorSteps(startPlan({ ...fresh, release: { available: false } }, { door: 'computer' }), 'https://x.example');
+assert.ok(!/Make live/.test(noPreview.steps.at(-1)), 'without a preview there is no Make live step');
+for (const d of [phone, computer, phoneOff]) assert.ok(!/md[sp]_/.test(JSON.stringify(d)), 'no token in any step');
+assert.ok(home.includes('startPanel(s, { connector })'), 'the project card shows the panel');
+say('the start-here panel: phone or computer, the connector only when it answers, Make live with a preview, folded after the first publish');
+const { requestFeatures } = await import('../web/google.js');
+assert.ok(!requestFeatures(null).some(([n]) => n === 'playground'), 'no class GitHub App: no Playground box');
+assert.ok(!requestFeatures({ available: false }).some(([n]) => n === 'playground'));
+assert.ok(requestFeatures({ available: true }).some(([n]) => n === 'playground'), 'with the App stored, the Playground stays an option');
+assert.equal(requestFeatures(null).length, 6);
+say('the request form offers the Playground only once the class GitHub App is stored');
+const startHere = read('web/github.js');
+assert.ok(startHere.indexOf("'Download the starter kit and build with your AI editor'") < startHere.indexOf("'Other ways'"), 'the starter kit comes first, the rest under Other ways');
+assert.ok(!/'[ABC]\. /.test(startHere), 'no more three equal paths');
+say('Start here: one recommended path, the editor command and GitHub under Other ways');
 console.log('test_google_pages.mjs: passed');

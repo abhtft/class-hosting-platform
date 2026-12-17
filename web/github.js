@@ -62,7 +62,7 @@ function checklist(token) {
     h('span', {}, text, !done && hint ? h('span', { class: 'muted' }, ` · ${hint}`) : null));
   const backendReady = token.backend?.available && token.backend.state === 'ready';
   return h('ul', { class: 'small', 'aria-label': 'Setup progress', style: 'list-style:none;margin:0;padding:0;display:grid;gap:4px' },
-    item(Boolean(token.last_deploy_at), 'Your site is published', 'push to GitHub, or upload a build folder above'),
+    item(Boolean(token.last_deploy_at), 'Your site is published', 'run npm run deploy, push to GitHub, or upload a build folder above'),
     token.backend?.available ? item(backendReady, 'Your backend is running', token.backend.enabled ? 'it appears after your first push' : 'ask your teacher to switch Backend on') : null,
     token.ai?.available ? item(Boolean(token.ai.enabled), 'Class AI is switched on for you', 'ask your teacher if your project needs it') : null);
 }
@@ -115,9 +115,9 @@ export function renderGithub(box, token) {
     agConfig = antigravityConfig(entry);
     copyAg.disabled = false;
   }).catch(() => {});
-  // Three ways to begin, one open at a time in spirit: the first is open because it is the fastest. Each one is a <details>, so the card stays short.
-  const pathEditor = h('details', { class: 'path', open: true },
-    h('summary', {}, 'A. Connect your AI editor (fastest, nothing to download)'),
+  // One recommended way (the starter kit, open), and the others folded under "Other ways", so a new person sees one clear path.
+  const pathEditor = h('details', { class: 'path' },
+    h('summary', {}, 'Connect your AI editor with one command'),
     h('div', { class: 'path-body' },
       h('p', { class: 'small muted', style: 'margin:0' }, 'Run this once on your computer (it needs Node). It asks for your token, saves it for every project, and adds the class tools to VS Code and Antigravity.'),
       h('div', { class: 'secret' }, command),
@@ -128,10 +128,10 @@ export function renderGithub(box, token) {
         h('li', {}, 'Restart your editor, or press Refresh in its MCP list. (Antigravity without the command: ', h('em', {}, 'Manage MCP servers, View raw config'), ', paste the copied config, save.)'),
         h('li', {}, 'Open an ', h('strong', {}, 'empty folder'), ' and tell the AI: ', h('code', {}, 'set up my class project'), '. Then describe your app, and say ', h('code', {}, 'publish my site'), ' when you are happy.'))));
 
-  const pathKit = h('details', { class: 'path' },
-    h('summary', {}, 'B. Download the starter kit (build it with your AI editor)'),
+  const pathKit = h('details', { class: 'path', open: true },
+    h('summary', {}, 'Download the starter kit and build with your AI editor'),
     h('div', { class: 'path-body' },
-      h('p', { class: 'small muted', style: 'margin:0' }, 'Build your site and backend with your AI editor, push to GitHub, and it deploys by itself. You only need your token.'),
+      h('p', { class: 'small muted', style: 'margin:0' }, 'Build your site and backend with your AI editor on your own computer. You do not need GitHub.'),
       h('div', { class: 'actions' },
         h('a', { class: 'btn primary', href: KIT_FILES.zip, download: 'class-platform-starter.zip' }, 'Download the starter kit'),
         TEMPLATE_URL ? h('a', { class: 'btn', href: `${TEMPLATE_URL}/generate`, target: '_blank', rel: 'noopener noreferrer' }, 'or use the GitHub template') : null,
@@ -139,11 +139,11 @@ export function renderGithub(box, token) {
       h('ol', {},
         h('li', {}, 'Unzip it and open the folder in your AI editor (Antigravity, Cursor, VS Code, Claude Code, ...). It already contains the rules your AI follows.'),
         h('li', {}, 'Tell the AI what to build. Ideas are in ', h('code', {}, 'PROMPTS.md'), '. Try it with ', h('code', {}, 'npm run dev'), ' (the AI is an offline mock there, nothing is spent).'),
-        h('li', {}, 'Run ', h('code', {}, 'npm run check'), ', then create a GitHub repository for the folder and push it.'),
-        h('li', {}, 'Paste the repository address in path C for one-click links to add your token and watch the deploy.'))));
+        h('li', {}, 'Run ', h('code', {}, 'npm run login'), ' and paste your token, then ', h('code', {}, 'npm run deploy'), ', or tell the AI ', h('code', {}, 'publish my site'), '.'),
+        h('li', {}, 'If your project has a preview, check it there, then press Make live in the portal.'))));
 
   const pathGithub = h('details', { class: 'path' },
-    h('summary', {}, 'C. Auto-deploy from GitHub (after you have a repository)'),
+    h('summary', {}, 'Auto-deploy from your own GitHub repository'),
     h('div', { class: 'path-body' },
       h('div', { class: 'stack', style: 'gap:6px' }, h('strong', {}, 'Your GitHub repository'), input, links),
       h('details', { class: 'path' },
@@ -159,9 +159,10 @@ export function renderGithub(box, token) {
           h('p', { class: 'small muted', style: 'margin:0' }, 'Put ', h('code', {}, 'portal-deploy.mjs'), ' in the root of your repo, save the workflow as ', h('code', {}, '.github/workflows/deploy.yml'),
             ', and add the secret ', h('code', {}, 'PORTAL_TOKEN'), '. The pipeline stops when your token expires: request regeneration here, then update the secret.')))));
 
-  // Progress sits at the top, so the student sees what is done before choosing a path.
+  // Progress sits at the top, so the student sees what is done before starting.
   fill(box,
-    h('div', { class: 'card-head' }, h('h2', {}, 'Start here'), h('span', { class: 'muted' }, 'Pick one way to begin.')),
+    h('div', { class: 'card-head' }, h('h2', {}, 'Start here'), h('span', { class: 'muted' }, 'The starter kit is the simplest way to begin.')),
     h('div', { class: 'stack', style: 'gap:6px' }, h('strong', {}, 'Your progress'), checklist(token)),
-    pathEditor, pathKit, pathGithub);
+    pathKit,
+    h('details', { class: 'path', id: 'other-ways' }, h('summary', {}, 'Other ways'), h('div', { class: 'path-body' }, pathEditor, pathGithub)));
 }
