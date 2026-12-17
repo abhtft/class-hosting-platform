@@ -12,7 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
-| 17 Dec | **F-night-script** Night runs: `npm run night` builds the rows Ani picks in the night sheet with Claude Code, one checkpoint each, as draft PRs | PR open | #108 (Claude) | Merge, publish the sheet, run `npm run night -- --dry-run` |
+| 17 Dec | **F-night-script** Night runs: `npm run night` builds the rows Ani picks in the night sheet with Claude Code, one checkpoint each, as draft PRs | Merged | #108 (Claude), plan files #TBD | Publish the sheet, add `night.config.json`, run `npm run night -- --dry-run`, then the 11:55 PM task |
 | 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | Merged | #96 (Claude) | Every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Step 0 Merged (Bedrock off by a setting); the rest Planned | #106 (Claude) | Test step 0 on dev, then say go for step 1 |
 | 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript built beside `web/` screen by screen, sidebar, leads funnel, student workspace | Merged | #97, #98, #99, #100, #101, #102, #105; #103 server lead summaries, off by default (Claude) | Test on dev with the portal testing guide |
