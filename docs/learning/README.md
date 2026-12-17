@@ -7,6 +7,7 @@
 | Guide | What it teaches |
 |---|---|
 | [LEARNING.md](LEARNING.md) | How the product was planned and decided: timeline, plan A to B switches, building blocks, decision log, 100 questions with answers |
+| [AWS_FOUNDATIONS.md](AWS_FOUNDATIONS.md) | Guide 1 (18 Dec 2026): account, region, IAM, stacks, money and the account move, with six PNG diagrams |
 | [PLAYGROUND_LEARNING.md](PLAYGROUND_LEARNING.md) | The Playground's architecture: GitHub App, OAuth, OIDC keyless deploys, the real calls, lessons, GitHub vs AWS mode, exercises |
 | [../AWS_LEARNINGS.md](../AWS_LEARNINGS.md) | The AWS ideas in this project (kept at its old path because the diagrams test names it) |
 | `SECURITY_LEARNING.md` (project files only, `learning/SECURITY_LEARNING.md`) | Tokens, hashes, secrets in AWS, the Playground's trust chain, and the open security gaps W1 to W12. **Kept out of this public repository on purpose**, because it lists unfixed gaps |

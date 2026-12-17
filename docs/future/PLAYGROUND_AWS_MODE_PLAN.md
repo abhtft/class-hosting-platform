@@ -1,6 +1,6 @@
 # Playground, second mode: save the project in AWS instead of GitHub
 
-**Status:** Planned · decide whether to build phase A. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Planned · decide whether to build phase A. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked whether the Playground could keep a project's files in AWS (the project sync built in version 2.3.2) instead of a GitHub repo, as a per-project choice in the teacher portal, **without removing the GitHub mode**. Builds on [PLAYGROUND_PLAN.md](../archive/plans/PLAYGROUND_PLAN.md), [../PLAYGROUND.md](../PLAYGROUND.md) and [../PROJECT_SYNC.md](../PROJECT_SYNC.md).
 

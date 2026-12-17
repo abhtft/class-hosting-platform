@@ -35,4 +35,4 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 | 13 Dec | **F-media** Student media folder phase M1: `resources/`, `npm run media`, photo location stripped, `<Media id>` | Released `v2.21.0` (M2a and M2b: Planned) | #59 (plan, Claude), #78 (Antigravity) | Run the media testing guide; decide M2a and M2b |
 | 13 Dec | **F-site-feedback** A proper Feedback form on every student site, teacher switch and inbox | Released `v2.21.0` | #63 (Claude) | Apply; run the site feedback test |
 | 13 Dec | **F-studio-books** Studio books: store now, read later, embedding cache | PR open (platform part Released `v2.21.0`) | #62 (Claude); Studio #7 open | Apply the platform, then merge Studio #7 |
-| 13 Dec | **F-docs-zones** Docs in four zones and the weekly upkeep runbook | Released `v2.21.0` | #60 (Claude) | Nothing |
+| 13 Dec | **F-docs-zones** Docs in four zones and the weekly upkeep runbook | Released `v2.21.0`; weekly run 18 Dec PR open | #60, weekly run 18 Dec (Claude) | Read the weekly report; merge the weekly run PR |
