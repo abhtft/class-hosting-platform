@@ -16,3 +16,12 @@ declare module '@web/cards.js' {
   export function filterProjects<T extends Project>(list: T[], options?: { q?: string; filter?: string; now?: number; waiting?: Set<string> }): T[];
   export function sortProjects<T extends Project>(list: T[], sort?: string): T[];
 }
+declare module '@web/usage.js' {
+  type Meter = { used: number; limit: number; period: string; percent: number };
+  type AiMeter = { spent: number; cap: number; period: string; percent: number };
+  export type UsageRow = { id: string; slug: string; name: string; status: string; runs: Meter | null; ai: AiMeter | null; worst: number };
+  export type UsageTotals = { students: number; backendOn: number; runsUsed: number; runsAllowed: number; aiOn: number; aiSpent: number; aiCaps: Record<'day' | 'month' | 'total', number>; attention: number };
+  export const percentOf: (used: number, limit: number) => number;
+  export function classUsage(tokens: unknown[]): { rows: UsageRow[]; totals: UsageTotals };
+  export function capsText(caps: Record<string, number>, usd: (n: number) => string): string;
+}

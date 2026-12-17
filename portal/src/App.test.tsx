@@ -43,6 +43,7 @@ const TOKENS = [
 ];
 const BUSY: Record<string, unknown> = {
   '/api/admin/tokens': { tokens: TOKENS },
+  '/api/admin/traces/summary': { days: [{ day: '2026-12-02', answers: 4, refused: 1, errors: 0, cost_micro: 20000 }, { day: '2026-12-01', answers: 6, refused: 0, errors: 1, cost_micro: 30000 }] },
   '/api/admin/requests': { requests: [TOKENS[0]], limit_requests: [{ token_id: 't2', slug: 'bob', student_name: 'Bob', label: 'Storage', kind: 'number', unit: 'GB', current: 1, minimum: 1, maximum: 10, integer: true,
     request: { id: 'r1', value: 5, created_at: NOW - 3000, note: 'Photos' } }] },
   '/api/admin/resource-requests': { waiting: [{ id: 'x1', slug: 'bob', student_name: 'Bob', created_at: NOW - 2000 }] },
@@ -160,6 +161,29 @@ describe('the app renders', () => {
     ({ el, root } = await render('#/teacher/projects/t1'));
     expect(el.querySelector('h1')?.textContent).toBe('Alice');
     expect(el.querySelector('iframe')?.getAttribute('src')).toMatch(/embed=drawer.*id=t1/);
+    root.unmount();
+  });
+
+  it('insights: the overview charts, usage, and settings areas', async () => {
+    vi.stubGlobal('fetch', busyFetch);
+    sessionStorage.setItem('session-teacher', 'x');
+    let { el, root } = await render('#/teacher/insights');
+    expect(el.textContent).toContain('Projects by state');
+    expect(el.textContent).toContain('Last deploy');
+    expect(el.textContent).toContain('$0.05');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/insights/usage'));
+    expect(el.textContent).toContain('Backend on');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/insights/traces'));
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=traces');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/settings'));
+    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(7);
+    root.unmount();
+    ({ el, root } = await render('#/teacher/settings/team'));
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=projects');
+    expect(el.textContent).toContain('All settings');
     root.unmount();
   });
 

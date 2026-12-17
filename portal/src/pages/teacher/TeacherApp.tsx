@@ -16,6 +16,8 @@ import { Loading } from '@/components/ui/states';
 const HomePage = lazy(() => import('./home/HomePage').then((m) => ({ default: m.HomePage })));
 const InboxPage = lazy(() => import('./inbox/InboxPage').then((m) => ({ default: m.InboxPage })));
 const ProjectsPage = lazy(() => import('./projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const InsightsPage = lazy(() => import('./insights/InsightsPage').then((m) => ({ default: m.InsightsPage })));
+const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const LeadsPage = lazy(() => import('./leads/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 import { NotFound } from '../NotFound';
 
@@ -53,19 +55,11 @@ function TeacherSignedIn() {
       case 'leads':
         return <LeadsPage />;
       case 'insights':
-        return <LegacyTabs page="insights" title={S.teacherNav.insights} current={route.parts[2]} tabs={[{ key: 'usage', label: 'Usage', embed: 'usage' }, { key: 'traces', label: 'Traces', embed: 'traces' }]} />;
+        return <InsightsPage />;
       case 'library':
-        return <LegacyTabs page="library" title={S.teacherNav.library} tabs={[{ key: 'all', label: S.teacherNav.library, embed: 'library' }]} />;
+        return <LegacyTabs page="library" title={S.library.title} description={S.library.description} tabs={[{ key: 'all', label: S.teacherNav.library, embed: 'library' }]} />;
       case 'settings':
-        return <LegacyTabs page="settings" title={S.teacherNav.settings} current={route.parts[2]} tabs={[
-          { key: 'google', label: 'Google sign-in', embed: 'google' },
-          { key: 'storage', label: 'Storage', embed: 'storage' },
-          { key: 'team', label: 'Team projects', embed: 'projects' },
-          { key: 'worker', label: 'Worker', embed: 'worker' },
-          { key: 'exports', label: 'Exports', embed: 'exports' },
-          { key: 'feedback', label: 'Feedback', embed: 'feedback' },
-          { key: 'requests', label: 'Requests', embed: 'requests' },
-        ]} />;
+        return <SettingsPage />;
       default:
         return <NotFound />;
     }
