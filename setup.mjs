@@ -311,7 +311,7 @@ export async function main(argv, overrides = {}) {
         return finish(await engine.setupCustomDomains(ctx));
       }
       case 'status': return finish(await engine.status(ctx));
-      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish']) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
+      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish'], { env: engine.publishEnv(engine.readState(ctx)) }) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
       case 'check': return finish(engine.checkEnvironment(ctx));
       case 'plan': {
         const feature = flags.enable ?? flags.disable;

@@ -438,6 +438,10 @@ export function adminScript(ctx, args, { env = {}, inherit = false } = {}) {
   }
 }
 
+/** What every portal publish is told about the install (update plan, step 2): whether the teacher chose at install to be told about new releases,
+ *  so the update card on the portal's Home follows that choice (web/updates.js). */
+export const publishEnv = (state) => ({ PORTAL_UPDATE_NOTICES: state?.updateNotices === false ? 'false' : 'true' });
+
 /** Fetch the portal's front page (and the MCP version file) and say whether it works. */
 export async function smoke(ctx, portalUrl) {
   const get = ctx.fetch ?? fetch;
@@ -527,7 +531,7 @@ async function afterDeploy(ctx, config, found, result) {
 
 /** After the stack exists (and, with a domain, after DNS): publish the portal pages and check it answers. */
 async function finishInstall(ctx, config, outputs) {
-  adminScript(ctx, ['portal-publish']);
+  adminScript(ctx, ['portal-publish'], { env: publishEnv(config) });
   const portalUrl = outputs.PortalUrl ?? (config.domain ? `https://deploy.${config.domain}/` : '');
   const checks = ctx.dryRun || !portalUrl ? [] : await smoke(ctx, portalUrl);
   return { portalUrl, checks, steps: ['portal published'], next: `Create your teacher login: ${cli(ctx)} teacher <username>` };
@@ -648,7 +652,7 @@ export async function apply(ctx, id) {
   const { plan: _done, ...rest } = state;
   const { outputs } = stackOutputs({ ...ctx, stack: saved.config.stack });
   writeState(ctx, { ...rest, ...saved.config, installedVersion: saved.toVersion, installedAt: ctx.now() });
-  adminScript({ ...ctx, stack: saved.config.stack }, ['portal-publish']);
+  adminScript({ ...ctx, stack: saved.config.stack }, ['portal-publish'], { env: publishEnv(saved.config) });
   const release = releaseInfo(ctx);
   const editorCommand = release?.url ? `npx -y ${release.url} editor` : null; // the editor's teacher tools stay on the version they were set up with until this is run
   // going back: publishing the PREVIOUS release puts its portal pages, student kit and editor package back, and every student's next command syncs to it

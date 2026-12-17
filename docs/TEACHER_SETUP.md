@@ -206,6 +206,8 @@ A student can use **their own domain** (for example `www.theirname.com`) for the
 
 You are told about a new version in three ways (if you said yes at install): the notice in `status`, the "Teacher tools" notice in your editor, and the changelog on GitHub. **Nothing ever updates by itself.**
 
+**In your portal.** The teacher page shows a card on its main screen when a newer release is out (only if you said yes at install), with what changed and the `upgrade` command to copy; **Hide** keeps it away until the next version, and a release whose notes start with "Security" shows in red and comes back once a day. The **Version** tab always shows the version your portal runs, the newest release, the command, and the command to go back to the version you ran before (8.1). Your browser asks GitHub at most once a day; the tab has a **Check for a newer version now** button. Each project shows its kit as up to date, behind or a development kit, and a student's page shows the same with the kit's notes and `npm run kit update`. These cards only show and copy: nothing in the portal can start an update.
+
 ```bash
 <package> status                    # the version your account runs, the features, and whether a newer release exists
 <package> plan                      # what updating to this package's version would change (changes nothing)

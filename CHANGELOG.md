@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Update cards in the portal (read-only; no AWS change; the classic pages).** Every publish now writes four more fields into the portal's `version.json`: the platform version it runs, where its releases are (`release.json` or the git remote, never a token), your install-time notice choice and the version published before. The teacher page shows a Home card when GitHub has a newer release (once a day per browser, only with notices on; a release whose notes start with "Security" is red and returns daily), a **Version** tab with the installed and newest version, the notes, the `upgrade` command and the go-back command, and kit badges (behind, development) on projects. The student page shows a kit card: up to date or behind, the kit's notes, `npm run kit update` and a link to the open Update kit pull request. Nothing in the portal can start an update; the commands still run on your laptop.
+- **What you must do:** nothing. The cards appear after the next publish (install, apply or `publish`). Until then the Version tab asks you to publish once.
+- **Tests:** `tests/test_updates.mjs`, in the update bar step of `tests/run.mjs`.
+
 **Night runs: Claude Code builds the features you pick, while you sleep (a tool on your laptop; no AWS or kit change).** Guide: `docs/NIGHT_RUNS.md`. `npm run night` reads a Google Sheet that you publish as CSV: a row runs only when you fill its Order and Model (`opus`, `sonnet` or `haiku`), with an optional Effort. For each row, lowest Order first, it makes a fresh worktree on a new branch, runs `claude -p` once to build the next checkpoint of the feature's plan (`tools/night/rules.md`), runs the tests and opens a draft PR. It never merges and never pushes to `develop` or `main`. Rows can be for this repo or for Studio. `--dry-run` shows what would run and changes nothing. Windows Task Scheduler can start it at 11:55 PM.
 - **What you must do:** nothing. To use it, follow the guide's one-time setup.
 - **Tests:** `tests/test_night.mjs` in `tests/run.mjs`.
