@@ -1,0 +1,7 @@
+{
+  "sheetCsvUrl": "paste the sheet's published CSV link here (File > Share > Publish to web > Comma-separated values)",
+  "repos": {
+    "platform": { "dir": "C:/path/to/class-hosting-platform", "base": "develop", "test": "node tests/run.mjs" },
+    "studio": { "dir": "C:/path/to/Studio", "base": "main", "test": "npm run check" }
+  }
+}

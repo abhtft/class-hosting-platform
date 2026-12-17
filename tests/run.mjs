@@ -641,6 +641,11 @@ await step('release promote: one-command develop -> main release prep, changelog
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('night runs: the night sheet picks rows by Order and Model, the claude command, no API key, draft PRs only', () => {
+  const r = spawnSync('node', [join(here, 'test_night.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('new site and template release tools: one released kit fetched from the portal shelf (signature and hash checked), the repository made with gh, the token only on stdin to the secret, the template rebuilt by pull request and tagged', () => {
   const r = spawnSync('node', [join(here, 'test_new_site.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
