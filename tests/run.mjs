@@ -160,9 +160,11 @@ await step('preview side: off by default, its own folder and address, never the 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP status tool, revoked and expired tokens refused, off by default, no secret in the logs', () => {
-  const r = spawnSync(python, [join(here, 'test_connector.py')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
+await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP tools, revoked and expired tokens refused, off by default, no secret in the logs; P2: read, save, publish to the preview only and undo for plain pages, every limit, a kit project left alone', () => {
+  for (const file of ['test_connector.py', 'test_connector_site.py']) {
+    const r = spawnSync(python, [join(here, file)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
 });
 
 await step('custom domains: switch, setup states, removal, cache invalidation, sweeper', () => {

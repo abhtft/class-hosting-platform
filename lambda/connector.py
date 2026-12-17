@@ -7,6 +7,7 @@ Served by the portal function, through the portal's CloudFront address only:
 The student types the portal token on /oauth/authorize, never in a chat. Claude receives its own tokens: a signed access token
 that names the site (checked against the live token record on every call) and a one-use refresh token. No tool takes a site name:
 the sign-in decides the site. Off unless the stack parameter ConnectorEnabled is 'true'.
+Phase P2 (connector_site.py) adds reading, saving, publishing to the preview and undo for a plain-pages site.
 """
 import base64
 import hashlib
@@ -37,18 +38,70 @@ PKCE_RE = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
 SCOPE = "site"
 
 INSTRUCTIONS = (
-    "This connector is the student's own website on their class hosting platform. Call site_status to see the address and state. "
-    "This version can only report status: it cannot read, change or publish files. Say so plainly if the student asks for that. "
+    "This connector is the student's own website on their class hosting platform. Start with site_status: it gives the addresses, the "
+    "limits and whether publishing from a chat is switched on. "
+    "The site is plain pages: HTML, CSS and JavaScript in text files, with index.html as the front page. No React, no build step, no "
+    "pictures (the student uploads those in the portal and you link them). "
+    "Before changing a site, call list_files and read the files you will change, because the student may have changed them in another "
+    "chat. Save with save_files: saving publishes nothing. "
+    "Publish only after the student says yes to it in this chat, then call publish with student_said_yes: true. Publishing goes to the "
+    "preview address, which only the student sees; to put it on the live site the student presses Make live in the portal. You can't "
+    "make a site live. undo brings back the previous chat publish, also only after the student says yes. "
+    "If a tool says the preview came from somewhere else, tell the student and ask before using replace_other. "
     "Never ask the student for their portal token."
 )
 
+_YES = {"type": "boolean", "description": "true only after the student said yes to this in the chat."}
 TOOLS = [{
     "name": "site_status",
     "title": "Site status",
-    "description": "The signed-in student's website: its address, whether the token is active, when it expires, the last publish "
-                   "and whether the teacher switched the backend on.",
+    "description": "The signed-in student's website: its live and preview addresses, whether the token is active, when it expires, the "
+                   "last publish, the saved draft, the limits for a chat-built site and whether the teacher switched the backend on.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}, {
+    "name": "list_files",
+    "title": "List saved files",
+    "description": "The files saved in the site's draft, with their sizes. Call it before reading or changing anything.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}, {
+    "name": "read_file",
+    "title": "Read a saved file",
+    "description": "The text of one saved file, such as index.html or css/style.css.",
+    "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "description": "The file's path, as list_files shows it."}},
+                    "required": ["path"], "additionalProperties": False},
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}, {
+    "name": "save_files",
+    "title": "Save files",
+    "description": "Add or replace text files in the site's draft, and delete files from it. Each file is sent whole. Nothing is published: "
+                   "the draft keeps every earlier version for the teacher.",
+    "inputSchema": {"type": "object", "properties": {
+        "files": {"type": "array", "description": "Files to add or replace.", "items": {"type": "object", "properties": {
+            "path": {"type": "string", "description": "A relative path such as index.html, about.html or css/style.css."},
+            "content": {"type": "string", "description": "The whole file, as text."}}, "required": ["path", "content"], "additionalProperties": False}},
+        "delete": {"type": "array", "description": "Paths to delete from the draft.", "items": {"type": "string"}},
+    }, "additionalProperties": False},
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+}, {
+    "name": "publish",
+    "title": "Publish to the preview",
+    "description": "Publish the saved draft to the site's preview address, replacing what the preview showed. Only after the student says "
+                   "yes. The live site does not change: the student makes it live in the portal.",
+    "inputSchema": {"type": "object", "properties": {
+        "student_said_yes": _YES,
+        "replace_other": {"type": "boolean", "description": "true only after the student agreed to replace a preview that came from "
+                                                            "somewhere else (a tool answer says when)."},
+    }, "required": ["student_said_yes"], "additionalProperties": False},
+    "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
+}, {
+    "name": "undo",
+    "title": "Undo the last publish",
+    "description": "Bring back the version the previous chat publish showed, on the preview and in the saved draft. One step back. Only "
+                   "after the student says yes.",
+    "inputSchema": {"type": "object", "properties": {"student_said_yes": _YES}, "required": ["student_said_yes"], "additionalProperties": False},
+    "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
 }]
 
 
@@ -182,7 +235,7 @@ def sign_in_form(params, error=""):
         for name in ("response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "resource"))
     message = f'<p class="error">{html.escape(error)}</p>' if error else ""
     return page(200, (
-        "<h1>Connect your site to Claude</h1><p>Claude will be able to see your site's address and status.</p>"
+        "<h1>Connect your site to Claude</h1><p>Claude will be able to read and save your site's files and publish them to your preview. Only you can make it live, in the portal.</p>"
         f'{message}<form method="post" action="/oauth/authorize" autocomplete="off">{hidden}'
         '<label for="token">Your class token</label><input id="token" name="token" type="password" required autofocus>'
         '<button type="submit">Connect</button></form>'
@@ -344,9 +397,22 @@ def site_status(item, now, site_url):
         f"Token: {portal.status_of(item, now)}, expires on {day(item['expires_at'])} (UTC)",
         f"Last publish: {day(last) + ' (UTC)' if last else 'never'}",
         f"Backend: {'switched on' if backends.settings(item).get('enabled') else 'not switched on'} by the teacher",
-        "Publishing from a chat is not available yet.",
     ]
-    return "\n".join(lines)
+    import connector_site
+    return "\n".join(lines + connector_site.status_lines(item, now))
+
+
+def call_tool(item, now, site_url, name, args):
+    """One tool call. A refusal is a tool result with isError (Claude reads it and tells the student), never a protocol error."""
+    import connector_site
+    try:
+        if name == "site_status":
+            text = site_status(item, now, site_url)
+        else:
+            text = connector_site.TOOLS[name](item, now, args)
+        return {"content": [{"type": "text", "text": text}], "isError": False}
+    except portal.PortalError as e:
+        return {"content": [{"type": "text", "text": str(e)}], "isError": True}
 
 
 def mcp(event, method, base, now, site_url):
@@ -382,7 +448,7 @@ def mcp(event, method, base, now, site_url):
         wanted = params.get("protocolVersion")
         return rpc_result(request_id, {
             "protocolVersion": wanted if wanted in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
-            "capabilities": {"tools": {}}, "serverInfo": {"name": "class-site", "title": "Class site", "version": "0.1.0"},
+            "capabilities": {"tools": {}}, "serverInfo": {"name": "class-site", "title": "Class site", "version": "0.2.0"},
             "instructions": INSTRUCTIONS,
         })
     if name == "ping":
@@ -390,9 +456,12 @@ def mcp(event, method, base, now, site_url):
     if name == "tools/list":
         return rpc_result(request_id, {"tools": TOOLS})
     if name == "tools/call":
-        if params.get("name") != "site_status":
+        tool = params.get("name")
+        if tool not in {t["name"] for t in TOOLS}:
             return rpc_error(request_id, -32602, "Unknown tool.")
-        return rpc_result(request_id, {"content": [{"type": "text", "text": site_status(item, now, site_url)}], "isError": False})
+        args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+        log("connector_tool", event, tool=tool, slug=item["slug"])
+        return rpc_result(request_id, call_tool(item, now, site_url, tool, args))
     return rpc_error(request_id, -32601, "Method not found.")
 
 

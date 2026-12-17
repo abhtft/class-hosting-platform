@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Claude connector: build a site from a chat, published to the preview (off by default; no kit change).** Guide: `docs/CLAUDE_CONNECTOR.md`. With the connector on, Claude gets five more tools: list, read and save the files of a plain-pages site (HTML, CSS, JavaScript; up to 50 files of 200 KB, new settings `connector.maxFiles` and `connector.maxFileKB`), publish to the project's preview address, and undo the last chat publish. Saves are commits to the student's personal project in project sync, so you see them in the project's history. A chat never makes a site live: the student presses Make live in the portal. Publishing from a chat needs preview sites on. A kit project made on a computer is read-only from a chat.
+- **What you must do:** nothing. To use it, switch on preview sites and the connector (`node setup.mjs plan --enable connector`).
+- **Tests:** `tests/test_connector_site.py` and updated `tests/test_connector.py`, in `tests/run.mjs`.
+
 **Night runs: Claude Code builds the features you pick, while you sleep (a tool on your laptop; no AWS or kit change).** Guide: `docs/NIGHT_RUNS.md`. `npm run night` reads a Google Sheet that you publish as CSV: a row runs only when you fill its Order and Model (`opus`, `sonnet` or `haiku`), with an optional Effort. For each row, lowest Order first, it makes a fresh worktree on a new branch, runs `claude -p` once to build the next checkpoint of the feature's plan (`tools/night/rules.md`), runs the tests and opens a draft PR. It never merges and never pushes to `develop` or `main`. Rows can be for this repo or for Studio. `--dry-run` shows what would run and changes nothing. Windows Task Scheduler can start it at 11:55 PM.
 - **What you must do:** nothing. To use it, follow the guide's one-time setup.
 - **Tests:** `tests/test_night.mjs` in `tests/run.mjs`.

@@ -88,7 +88,7 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 
 ## Claude connector (off by default)
 
-`lambda/connector.py` lets a student add the portal to Claude as a custom connector. `app.handler` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to it; the portal CloudFront function passes the real host in `x-viewer-host`. It reuses `portal.token_owner` (the token typed on the sign-in page) and `portal.site_for_subject` (checked on every call). Grants are items `oac#`, `ort#` and `used#` in the tokens table, removed by TTL. Details: `docs/CLAUDE_CONNECTOR.md`.
+`lambda/connector.py` lets a student add the portal to Claude as a custom connector. `app.handler` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to it; the portal CloudFront function passes the real host in `x-viewer-host`. It reuses `portal.token_owner` (the token typed on the sign-in page) and `portal.site_for_subject` (checked on every call). Grants are items `oac#`, `ort#` and `used#` in the tokens table, removed by TTL. Its tools (`lambda/connector_site.py`) keep a chat-built site in the student's personal project (project sync) and publish it to the preview only, through `app.publish(slug, preview=True)` (`app.connector_preview`); the item `conn#<slug>` records what the last two chat publishes showed, for undo. Details: `docs/CLAUDE_CONNECTOR.md`.
 
 ## Google Sheets: linking a sheet and reading it
 

@@ -419,6 +419,9 @@ def _delete_prefix(prefix):
 def compact(project):
     """Delete the file versions the project no longer shows (older revisions can then not be restored). Returns what was freed."""
     keep = {f["sha"] for f in (project.get("files") or {}).values()}
+    if project["kind"] == "p":  # what the last two chat publishes showed (connector_site.py), so undo still works
+        shown = db().get(f"conn#{project['name']}") or {}
+        keep |= {f["sha"] for side in ("current", "previous") for f in (shown.get(side) or {}).values()}
     prefix = f"projects/{project['kind']}/{project['name']}/blobs/"
     s3, token, freed, removed = _s3(), None, 0, 0
     while True:
@@ -444,4 +447,6 @@ def remove_all(project):
     for row in db().list_prefix(f"projh#{project['kind']}#{project['name']}#"):
         db().delete(row["pk"])
     db().delete(project["pk"])
+    if project["kind"] == "p":
+        db().delete(f"conn#{project['name']}")  # the chat publish record (connector_site.py) points at blobs that are gone now
 
