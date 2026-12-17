@@ -129,7 +129,8 @@
     },
     {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
     {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."},
-    {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."}
+    {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."},
+    {"id": "staff", "title": "Owner and admins", "help": "Admin e-mail addresses that sign in to the teacher portal with Google, next to the owner's password login (docs/ADMINS.md). Off until StaffEnabled is true."}
   ],
   "settings": [
     {
@@ -671,6 +672,19 @@
       "code": [
         "portal.TEACHER_SESSION_SECONDS"
       ]
+    },
+    {
+      "key": "sessions.adminHours",
+      "group": "sessions",
+      "title": "Admin session length",
+      "help": "How long an admin who signed in with Google stays signed in (docs/ADMINS.md).",
+      "unit": "hours",
+      "default": 8,
+      "min": 1,
+      "max": 24,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.ADMIN_SESSION_SECONDS"]
     },
     {
       "key": "sessions.studentHours",
@@ -5264,7 +5278,47 @@
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
-    {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
+    {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"},
+    {
+      "key": "staff.enabled",
+      "group": "staff",
+      "title": "Admin e-mails for the teacher portal",
+      "help": "Lets the owner add admin e-mail addresses that sign in with Google and work projects, requests, leads and the Inbox; a few risky actions stay the owner's. The owner may also set an owner e-mail that signs in with Google. Off: only the owner's password login opens the teacher portal, as before.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": ["false", "true"],
+      "scope": "deploy",
+      "risk": "security",
+      "env": "STAFF_ENABLED",
+      "template": "Parameter:StaffEnabled",
+      "code": ["staff.enabled"]
+    },
+    {
+      "key": "staff.maxAdmins",
+      "group": "staff",
+      "title": "Most admins",
+      "help": "How many admin e-mail addresses the owner may add, besides the owner.",
+      "unit": "admins",
+      "default": 5,
+      "min": 1,
+      "max": 20,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.MAX_ADMINS"]
+    },
+    {
+      "key": "staff.activityDays",
+      "group": "staff",
+      "title": "Days the activity record is kept",
+      "help": "How long Settings, Activity keeps each change made by the owner or an admin (who, what, when).",
+      "unit": "days",
+      "default": 365,
+      "min": 30,
+      "max": 730,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["staff.ACTIVITY_SECONDS"]
+    }
   ],
   "fixed": [
     {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Undo (5): the history the portal shows, private zips under releases/, not a limit a teacher tunes."},
@@ -5812,6 +5866,10 @@
     {
       "code": "retrying.CAP_SECONDS",
       "reason": "The longest wait between two tries in the shared retry helper (4 seconds); a provider asking for a longer wait is not retried."
+    },
+    {
+      "code": "staff.PASS_SECONDS",
+      "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit a teacher tunes."
     }
   ]
 }

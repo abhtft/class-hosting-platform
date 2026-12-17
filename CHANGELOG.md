@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**The owner and up to 5 admin e-mails for the teacher portal (off by default; no kit change).** Guide: `docs/ADMINS.md`. New stack parameter `StaffEnabled` (setting `staff.enabled`, default `false`). When it is on, the owner (whoever holds the teacher password) gets an Admins tab: add or remove up to 5 Google addresses (`staff.maxAdmins`) and set an optional owner e-mail, each change confirmed with the teacher password again. Admins sign in with "Sign in with Google (admins)" on `teacher.html` and do the day-to-day work; tokens, exports, the Google and Worker tabs, the admin list and other owner-only actions answer 403 for them. A removed admin stops at their next click. Admin sessions last `sessions.adminHours` (8). The tab also lists who changed what, kept `staff.activityDays` (365), and request decisions save who decided. The password login always works.
+- **What you must do:** nothing. To use it, apply with `StaffEnabled=true`, then add addresses in the Admins tab.
+- **Tests:** `tests/test_staff.py` in `tests/run.mjs`.
+
 **Night runs: Claude Code builds the features you pick, while you sleep (a tool on your laptop; no AWS or kit change).** Guide: `docs/NIGHT_RUNS.md`. `npm run night` reads a Google Sheet that you publish as CSV: a row runs only when you fill its Order and Model (`opus`, `sonnet` or `haiku`), with an optional Effort. For each row, lowest Order first, it makes a fresh worktree on a new branch, runs `claude -p` once to build the next checkpoint of the feature's plan (`tools/night/rules.md`), runs the tests and opens a draft PR. It never merges and never pushes to `develop` or `main`. Rows can be for this repo or for Studio. `--dry-run` shows what would run and changes nothing. Windows Task Scheduler can start it at 11:55 PM.
 - **What you must do:** nothing. To use it, follow the guide's one-time setup.
 - **Tests:** `tests/test_night.mjs` in `tests/run.mjs`.

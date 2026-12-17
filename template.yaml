@@ -118,6 +118,14 @@ Parameters:
     Description: >
       Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
       AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
+  StaffEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Admin e-mails for the teacher portal (docs/ADMINS.md): the owner (the password login) may add up to 5 admin addresses that sign in
+      with Google, and set an owner e-mail that signs in with Google too. A short list of risky actions stays the owner's. Off ('false')
+      changes nothing: only the password login opens the teacher portal.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -388,6 +396,7 @@ Globals:
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
         AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
+        STAFF_ENABLED: !Ref StaffEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']
