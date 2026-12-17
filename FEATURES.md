@@ -10,7 +10,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
-| 17 Dec | **F-brand-logo** New platform logo in the Studio logo's style: the guiding star over a tech stack (tab icon and install icons; sidebar mark next) | PR open | #107 (Claude) | Merge, then `portal-publish`; say yes to the sidebar mark step |
+| 17 Dec | **F-brand-logo** New platform logo in the Studio logo's style: the guiding star over a tech stack (tab icon, install icons, and the new portal's sidebar and start page) | PR open | #107 (Claude) | Merge, then `portal-publish` |
 | 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | PR open | #96 (Claude) | Merge, then every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Planned | none yet | Answer the 19 decisions in the plan |
 | 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript built beside `web/` screen by screen, sidebar, leads funnel, student workspace | Planned (all picks taken) | none yet | Say go to start the build |

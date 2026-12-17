@@ -4,7 +4,7 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
-**New platform logo (no AWS change; no kit change).** The portal's logo is now a guiding star over a tech stack, drawn in the Studio logo's style (navy disc, dotted cyan ring, amber star). It is the tab icon on every portal page and the new portal app, and the install icons for Android and iPhone. `tools/make_logo.py` draws it, so the SVG and the PNG icons come from the same numbers. The PNG icons now fill the whole square with the disc's dark edge, so a phone can cut its own shape.
+**New platform logo (no AWS change; no kit change).** The portal's logo is now a guiding star over a tech stack, drawn in the Studio logo's style (navy disc, dotted cyan ring, amber star). It is the tab icon on every portal page and the new portal app, the mark in the new portal's sidebar and start page (in place of the "CP" letters), and the install icons for Android and iPhone. `tools/make_logo.py` draws it, so the SVG and the PNG icons come from the same numbers. The PNG icons now fill the whole square with the disc's dark edge, so a phone can cut its own shape.
 - **What you must do:** nothing. The next `portal-publish` uploads the new icons; an installed app may keep its old icon until the phone refreshes it.
 - **Tests:** `tests/test_portal_mobile.mjs` and `tests/test_installable.mjs` (unchanged, passing).
 
