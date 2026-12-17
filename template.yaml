@@ -118,6 +118,13 @@ Parameters:
     Description: >
       Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
       AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
+  AiRouterEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Sends the Gemini proxy's and the site chat's model calls through one shared router (lambda/ai_router.py): a route list, one time
+      limit per call, short random pauses and a quick move to the next route when one is refused. Off: today's code runs unchanged.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -388,6 +395,7 @@ Globals:
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
         AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
+        AI_ROUTER_ENABLED: !Ref AiRouterEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']
