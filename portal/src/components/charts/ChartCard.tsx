@@ -5,8 +5,10 @@ import { cn } from '@/lib/utils';
 
 export type ChartRow = { label: string; value: string };
 
-export function ChartCard({ title, description, rows, footer, className, children }: {
-  title: string; description?: string; rows: ChartRow[]; footer?: ReactNode; className?: string; children: ReactNode;
+export function ChartCard({ title, description, rows, footer, className, interactive, children }: {
+  title: string; description?: string; rows: ChartRow[]; footer?: ReactNode; className?: string;
+  /** The chart is made of labelled buttons (a bar opens a filtered list): screen readers use them, so it is not hidden and needs no table. */
+  interactive?: boolean; children: ReactNode;
 }) {
   return (
     <Card className={cn('flex flex-col', className)}>
@@ -15,11 +17,15 @@ export function ChartCard({ title, description, rows, footer, className, childre
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent className="flex-1">
-        <div aria-hidden="true">{children}</div>
-        <table className="sr-only">
-          <caption>{title}</caption>
-          <tbody>{rows.map((r) => <tr key={r.label}><th scope="row">{r.label}</th><td>{r.value}</td></tr>)}</tbody>
-        </table>
+        {interactive ? children : (
+          <>
+            <div aria-hidden="true">{children}</div>
+            <table className="sr-only">
+              <caption>{title}</caption>
+              <tbody>{rows.map((r) => <tr key={r.label}><th scope="row">{r.label}</th><td>{r.value}</td></tr>)}</tbody>
+            </table>
+          </>
+        )}
         {footer ? <p className="m-0 mt-3 text-xs text-muted">{footer}</p> : null}
       </CardContent>
     </Card>

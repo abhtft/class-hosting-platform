@@ -1,8 +1,10 @@
 /* The portal's look. Colours, sizes and spaces come from the kit's design tokens (one source of truth with student apps);
    the portal only overrides the accent: neutral greys with a graphite primary, never blue (decision 10). */
-@import "../../starter/template/frontend/src/platform/tokens.css";
 @import "./fonts/inter.css";
 @import "tailwindcss";
+/* The kit's tokens go in the base layer: its plain-element styles (button and link colours, heading sizes) must not beat
+   the portal's own classes, which they would as unlayered rules (a dark button showed dark text). */
+@import "../../starter/template/frontend/src/platform/tokens.css" layer(base);
 
 :root {
   --app-accent: light-dark(#27272a, #e4e4e7);
@@ -11,6 +13,10 @@
   --ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --app-radius: 10px;
   --ui-focus: light-dark(#52525b, #a1a1aa);
+  /* status colours, darker in light mode so badge text on a soft tint passes 4.5:1 contrast */
+  --ui-success: light-dark(#166534, #4ade80);
+  --ui-warning: light-dark(#854d0e, #facc15);
+  --ui-danger: light-dark(#991b1b, #f87171);
   /* chart series: greys plus two calm colours for "good" and "needs you"; never blue */
   --chart-1: light-dark(#27272a, #e4e4e7);
   --chart-2: light-dark(#71717a, #a1a1aa);
@@ -50,6 +56,11 @@
   body { font-feature-settings: 'cv11', 'ss01'; }
   :focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
   ::selection { background: light-dark(#e4e4e7, #3f3f46); }
+}
+
+/* People who ask their device for less motion get no slides, fades or chart animations (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 /* Frames that host the classic screens */

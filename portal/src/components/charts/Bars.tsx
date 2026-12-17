@@ -40,6 +40,7 @@ export function Funnel({ steps, onPick }: { steps: { key: string; label: string;
           <span className="truncate text-muted">{s.label}</span>
           <button
             type="button"
+            aria-label={`${s.label}: ${s.count} (${s.display})`}
             onClick={() => onPick?.(s.key)}
             className="flex h-8 cursor-pointer justify-center rounded-md hover:bg-surface-2"
           >

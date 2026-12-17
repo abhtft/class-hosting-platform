@@ -30,7 +30,7 @@ export function Landing() {
           <Door href="#/student" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
         </div>
         <p className="m-0 text-sm text-muted">
-          {S.landing.classic} <a className="text-fg" href="../teacher.html?classic">{S.landing.classicTeacher}</a> · <a className="text-fg" href="../student.html?classic">{S.landing.classicStudent}</a>
+          {S.landing.classic} <a className="text-fg" href="../teacher.html?portal=classic">{S.landing.classicTeacher}</a> · <a className="text-fg" href="../student.html?portal=classic">{S.landing.classicStudent}</a>
         </p>
       </main>
     </div>

@@ -8,7 +8,7 @@ export function TrendChart({ points, height = 180, unit = '' }: { points: { day:
   return (
     <div className="w-full" style={{ height }}>{/* inline-style-ok: the chart's height is a prop */}
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
+        <AreaChart accessibilityLayer={false} data={points} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
           <defs>
             <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.25} />

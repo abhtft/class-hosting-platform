@@ -21,7 +21,7 @@ test('a new project shows its token once created', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('new-token')).not.toBeEmpty();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
-  await expect(page.getByText('Esha Test')).toBeVisible();
+  await expect(page.getByText('Esha Test').first()).toBeVisible();
 });
 
 test('the table extends selected projects and opens one', async ({ page }) => {

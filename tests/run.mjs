@@ -293,6 +293,11 @@ await step('portal app: web/app is built from portal/, published, inside its bud
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('portal switch: plain addresses open the new portal only when picked or made the default; sign-in returns, embeds and previews stay', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_switch.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {
   const r = spawnSync(python, [join(here, 'test_class_ai.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
