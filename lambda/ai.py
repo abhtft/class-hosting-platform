@@ -180,7 +180,7 @@ def view(item, now):
         "used_usd": used_micro / MICRO, "remaining_usd": max(limit_micro - used_micro, 0) / MICRO,
         "checked_at": s.get("checked_at"), "env_names": list(AI_ENV_NAMES) if s.get("enabled") else [], "timeout_seconds": student_timeout(),
         "key_active": True if gem else bool(s.get("key")) and not s.get("key_disabled", False),
-        "logo_ideas": bool(s.get("logo_ideas")), "logo_ideas_offered": provider(item) == "openrouter",
+        "logo_ideas": bool(s.get("logo_ideas")), "logo_ideas_offered": provider(item) == "openrouter", "no_fallback": bool(s.get("no_fallback")),
     }
     if not gem and model == default_model() and typical_call_usd() > 0:
         out["approx_calls"] = int(limit_micro / MICRO / typical_call_usd())
@@ -217,6 +217,10 @@ def _parse(body, item):
         if not isinstance(body["logo_ideas"], bool):
             raise PortalError(400, "logo_ideas must be true or false.")
         changes["logo_ideas"] = body["logo_ideas"]
+    if "no_fallback" in body:  # the AI router's pin (ai_router.py): this student is answered by their own model only, for answer-quality tests
+        if not isinstance(body["no_fallback"], bool):
+            raise PortalError(400, "no_fallback must be true or false.")
+        changes["no_fallback"] = body["no_fallback"]
     if "model" in body:
         model = str(body["model"] or "").strip()
         chosen = changes.get("provider", provider(item))

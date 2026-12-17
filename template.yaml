@@ -1712,6 +1712,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['mem#*']
+            - Effect: Allow # the central AI route list (aicfg#platform), read about once a minute by the AI router (ai_routes.py); nothing else in the tokens table
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aicfg#*']
             - !If # traces: it writes the trace of each message it answered, under a business's own prefix (t#cw:<business>#...) and nowhere else in that table; it never reads or deletes
               - UseTraces
               - Effect: Allow
@@ -2978,6 +2984,9 @@ Outputs:
     Value: !GetAtt PortalDistribution.DomainName
   PortalDistributionId:
     Value: !Ref PortalDistribution
+  DeployFunctionName:
+    Description: The deploy function's name (used by node setup.mjs ai-routes, which calls it directly)
+    Value: !Ref DeployFunction
   TokensTableName:
     Value: !Ref TokensTable
   AlertsTopicArn:

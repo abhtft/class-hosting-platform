@@ -970,6 +970,36 @@
     ]
     },
     {
+    "key": "ai.routesCacheSeconds",
+    "group": "ai",
+    "title": "How long the AI route list is kept in memory",
+    "help": "Each function reads the central AI route list again after this many seconds, so a saved change reaches every answer within this time.",
+    "unit": "seconds",
+    "default": 60,
+    "min": 10,
+    "max": 600,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.CACHE_SECONDS"
+    ]
+    },
+    {
+    "key": "ai.maxRoutes",
+    "group": "ai",
+    "title": "Most routes in one AI list",
+    "help": "The most routes one list may hold (Priority 1 and its fallbacks). More routes can make a failing call wait longer before it gives up.",
+    "unit": "routes",
+    "default": 6,
+    "min": 2,
+    "max": 10,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.MAX_ROUTES"
+    ]
+    },
+    {
       "key": "storage.maxValueKB",
       "group": "storage",
       "title": "Largest stored value",
@@ -5302,6 +5332,7 @@
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "ai_routes.HISTORY", "reason": "Earlier saves of the AI route list kept on its item (20), so a teacher can see what changed: a record, not a limit a teacher tunes."},
     {"code": "ai_router.RETRY_STATUSES", "reason": "HTTP statuses that mean busy for a moment (408, 429, 500, 502, 503, 504): the meaning of each status, documented in AI_CONNECTOR.md section 14, not a limit a teacher tunes."},
     {"code": "ai_router.NEXT_STATUSES", "reason": "HTTP statuses that mean this route cannot answer (401, 402, 403, 404): the meaning of each status, not a limit a teacher tunes."},
     {"code": "ai_router.PAUSE_BASE", "reason": "First pause before a busy route is tried again (0.5 s, random below it): kept short so a fallback still fits the call's time limit."},

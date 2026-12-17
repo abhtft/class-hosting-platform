@@ -233,6 +233,11 @@ def clean_config(config):
         out["provider"] = provider
     if model is not None:
         out["model"] = model
+    pin = config.get("no_fallback", False)
+    if not isinstance(pin, bool):
+        raise ConfigError("no_fallback must be true or false (true: answer with this version's own model only, never a fallback route).")
+    if pin:
+        out["no_fallback"] = True  # for answer-quality tests: with the AI router on, only this version's own provider and model answer
     return out
 
 
@@ -626,7 +631,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         metrics["sources"] = [[hit["doc"], hit["page"]] for hit in included]
         started = time.monotonic()
         try:
-            answer = runtime.llm(messages, LLM_MAX_TOKENS, **({k: config[k] for k in ("provider", "model") if config.get(k)}))  # only when the version names them
+            answer = runtime.llm(messages, LLM_MAX_TOKENS, **({k: config[k] for k in ("provider", "model", "no_fallback") if config.get(k)}))  # only when the version names them
         except Exception as error:
             raise RuntimeFailure("llm_error", {**metrics, "error": type(error).__name__, "http_status": getattr(error, "status", None)}) from None
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))
