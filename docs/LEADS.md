@@ -32,6 +32,16 @@ Leads hold what visitors typed, so: their own table (`LeadsTable`), deleted auto
 
 **When a visitor deletes their account in the student's app** (kit 2.21.0, EU3), the app's `class_account` asks the platform (`POST /v1/visitor/forget-leads` on the storage API, with the app's own storage key) to remove that site's leads with the visitor's e-mail. Only the key's own site is touched, at most 20 calls a site a day, and the e-mail is never logged. The Leads tab then shows a **Deleted on request** line for that site (date and count, never who), kept 180 days (`gone#<site>#…` rows). It needs the storage function to reach the leads table: one IAM line in `template.yaml` (`StorageFunction`), so an `apply`. Before that apply the app's delete still works and answers `leads: null`.
 
+## Summaries for the new portal (off by default)
+
+The new portal app draws the funnel and the trend from what the Leads list already returns, which is capped at `leads.listMax`. With the stack parameter `LeadsSummaryEnabled=true` it can ask for exact numbers instead:
+
+- `GET /api/admin/leads/summary` counts every lead of the class (or one site) by status and source, per day over the last 30 days (up to `leads.summaryMaxDays`), and the median time from a lead arriving to its first status change.
+- From the moment the switch is on, each real status change is saved with its time (`status_at`), so the time to first contact covers only leads changed after that.
+- `GET /api/admin/leads/chat` counts site chat contacts (new, warm, hot) per Studio agent from the chat's own index. It returns no names, numbers or messages.
+
+It reads only; there is no new table. With the switch off both routes answer `{"enabled": false}` and nothing is saved.
+
 ## How it is built
 
 | Part | Where |
@@ -42,7 +52,8 @@ Leads hold what visitors typed, so: their own table (`LeadsTable`), deleted auto
 | The script line at publish, and at once when the switch changes | `lambda/app.py` `page_bytes`, `apply_leads` |
 | Teacher tab and drawer switch | `web/leads_admin.js` |
 | Student card | `web/leads_student.js` |
-| Tests | `tests/test_leads.py` |
+| Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

@@ -450,7 +450,7 @@ def pk_for(lid):
 
 def _lead_view(item, masked=False):
     keep = ("slug", "created_at", "updated_at", "name", "phone", "email", "interest", "interests", "note", "page", "ref", "utm", "click",
-            "status", "tags", "notes", "visits")
+            "status", "tags", "notes", "visits", "status_at")
     out = {k: item.get(k) for k in keep}
     out["id"] = lead_id(item["pk"])
     out["marketing"] = bool((item.get("consent") or {}).get("marketing"))
@@ -556,6 +556,8 @@ def update_lead(lid, body, now):
             if tag and tag not in clean:
                 clean.append(tag)
         fields["tags"] = clean
+    import leads_summary
+    fields = leads_summary.stamp(current, fields, now)
     item = store().update(pk, fields)
     log("lead_updated", lead=lid, fields=sorted(k for k in fields if k != "updated_at"))
     return _lead_view(item)
@@ -660,8 +662,21 @@ def admin_route(method, path, body, query, now, apply_site=None):
         return 200, {"available": available(), "class": set_class_settings(body, now)}
     if (method, path) == ("POST", "/api/admin/leads/forget"):
         return 200, forget(body)
+    if (method, path) == ("GET", "/api/admin/leads/summary"):
+        import leads_summary
+        if not leads_summary.enabled():
+            return 200, {"enabled": False}
+        if not available():
+            return 200, {"enabled": True, "available": False}
+        slug = query.get("slug") or None
+        if slug and not SLUG_RE.match(slug):
+            raise PortalError(400, "That site name is not valid.")
+        return 200, {"available": True, **leads_summary.summary(_all(slug), STATUSES, query, now)}
+    if (method, path) == ("GET", "/api/admin/leads/chat"):
+        import leads_summary
+        return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
-    if one and one.group(1) not in ("export", "settings", "forget"):
+    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat"):
         if method == "POST":
             return 200, {"lead": update_lead(one.group(1), body, now)}
         if method == "DELETE":
