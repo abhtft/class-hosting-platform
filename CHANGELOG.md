@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**New platform logo (no AWS change; no kit change).** The portal's logo is now a guiding star over a tech stack, drawn in the Studio logo's style (navy disc, dotted cyan ring, amber star). It is the tab icon on every portal page and the new portal app, and the install icons for Android and iPhone. `tools/make_logo.py` draws it, so the SVG and the PNG icons come from the same numbers. The PNG icons now fill the whole square with the disc's dark edge, so a phone can cut its own shape.
+- **What you must do:** nothing. The next `portal-publish` uploads the new icons; an installed app may keep its old icon until the phone refreshes it.
+- **Tests:** `tests/test_portal_mobile.mjs` and `tests/test_installable.mjs` (unchanged, passing).
+
 **Amazon Bedrock switched off by a setting; site chat falls back to OpenRouter (no kit change).** New stack parameter `AiBedrockEnabled` (setting `ai.bedrockEnabled`, default `false`). While it is off nothing calls Bedrock: it is not offered in the teacher's AI allowance dialog, a student already set to it keeps the same private key and is answered by Gemini, and the site chat's chain is Gemini's keys, then OpenRouter with the same model (before, a refused Bedrock call ended the chain, so OpenRouter was never reached). A site chat agent or draft set to Bedrock still loads and is answered by Gemini, photos included. The Bedrock code, its permission and its tests stay, so `AiBedrockEnabled=true` is the only step once the account has Bedrock model access.
 - **What you must do:** nothing. The next plan and apply adds the parameter at `false`.
 - **Tests:** new checks in `tests/test_ai_gemini.py`, `tests/test_chatwoot_runtime.py`, `tests/test_chatwoot_api.py`, `tests/test_chatwoot_admin.py` and `tests/test_template_gemini.py`.
