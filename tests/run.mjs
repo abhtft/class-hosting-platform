@@ -112,9 +112,11 @@ await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads +
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
+await step('portal: tokens, teacher/student login, sessions, lifecycle, sign-in hardening (origin secret, account slowdown, encrypted login)', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const signin = spawnSync(python, [join(here, 'test_teacher_signin.py')], { encoding: 'utf8' });
+  assert.equal(signin.status, 0, signin.stderr || signin.stdout);
 });
 
 await step('master token: derived, hash is the id, shown only to the teacher, never in the list, not stored for old projects, revoked and changed secret refused, hourly cap', () => {

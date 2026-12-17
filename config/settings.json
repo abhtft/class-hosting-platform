@@ -691,7 +691,7 @@
       "key": "sessions.maxFailedLogins",
       "group": "sessions",
       "title": "Wrong passwords before a lock",
-      "help": "After this many wrong teacher passwords in a row the login is locked.",
+      "help": "After this many wrong teacher passwords in a row from one network address, that address is locked.",
       "unit": "attempts",
       "default": 5,
       "min": 3,
@@ -717,6 +717,10 @@
         "portal.LOCKOUT_SECONDS"
       ]
     },
+    {"key": "sessions.accountFreeFailures", "group": "sessions", "title": "Wrong passwords before the account slows down", "help": "After this many wrong teacher passwords in a row, from any address, every next try has to wait. A right password or teacher-setup clears it.", "unit": "attempts", "default": 5, "min": 3, "max": 20, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_FREE_FAILURES"]},
+    {"key": "sessions.accountFirstWaitSeconds", "group": "sessions", "title": "First wait of a slowed account", "help": "The wait after the first wrong password past the free ones; it doubles with each further wrong password.", "unit": "seconds", "default": 60, "min": 10, "max": 600, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_FIRST_WAIT"]},
+    {"key": "sessions.accountMaxWaitMinutes", "group": "sessions", "title": "Longest wait of a slowed account", "help": "The doubling wait never grows past this, so a guesser can never keep the teacher out for long.", "unit": "minutes", "default": 15, "min": 1, "max": 240, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_MAX_WAIT"]},
+    {"key": "sessions.loginAlertMinutes", "group": "sessions", "title": "Gap between wrong-password e-mails", "help": "When the teacher account starts to slow down, one e-mail goes through the alerts topic; no other one for this long.", "unit": "minutes", "default": 60, "min": 10, "max": 1440, "scope": "runtime", "risk": "low", "code": ["portal.LOGIN_ALERT_SECONDS"]},
     {
       "key": "tokens.maxDays",
       "group": "tokens",
@@ -4851,6 +4855,7 @@
       "risk": "low",
       "template": "Parameter:TeacherParameterName"
     },
+    {"key": "install.originSecret", "group": "install", "title": "Origin secret", "help": "The random value CloudFront sends to the platform's APIs so the visitor address can be trusted. The installer makes it and keeps it in an encrypted SSM parameter; empty uses the older value from the stack id.", "unit": "secret", "default": "", "scope": "deploy", "risk": "security", "template": "Parameter:OriginSecret"},
     {
       "key": "install.tenantDistributionId",
       "group": "install",

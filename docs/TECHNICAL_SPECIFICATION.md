@@ -199,7 +199,7 @@ flowchart TB
 | `web/` | portal pages (`index`, `teacher`, `student`, `help`) and modules (`teacher.js`, `student.js`, `help.js`, `backend.js`, `github.js`, `common.js`, `check.js`, `backend-check.js`, `zip.js`), `shared.css` |
 | `student/` | files students and the kit use: `portal-deploy.mjs`, `class_ai.py/.mjs`, workflow templates, guides, starter backend templates, legacy `deploy.mjs`; `class_storage.py/.mjs` (the storage helpers) |
 | `starter/` | the student kit: `template/`, `rules/AGENTS.md`, `build-kit.mjs`, `zip.mjs`, `eval/` (AI evaluation); the MCP package: `mcp/` (server, setup, jsonc reader, package.json), `build-mcp-package.mjs` (deterministic tarball), `publish-files.mjs` (everything `portal-publish` uploads and the dev portal serves) |
-| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `portal-publish`, `verify-cleanup` |
+| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `teacher-migrate`, `portal-publish`, `verify-cleanup` |
 | `setup.mjs`, `installer/` | the teacher's installer and updater (section 4.16): `engine.mjs` (install, plan/apply, destroy), `verify.mjs`, `data.mjs`, `transfer.mjs`, `credentials.mjs`, `prompts.mjs` |
 | `teacher-mcp/`, `teacher-package/`, `build-teacher-package.mjs` | the teacher's editor tools (MCP), the npm/GitHub package entry point and its builder |
 | `VERSION`, `CHANGELOG.md` | the single version number and what each version means for a teacher |
@@ -892,6 +892,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | `BackendEnabled` | `false` | `true` | student backends (Backend API, gateway, `/api/*` route) |
 | `OfflineGraceDays` | `3` | `3` | read-only period after expiry |
 | `KeysParameterName`, `TeacherParameterName` | `/student-deploy/keys`, `/student-deploy/teacher` | same | legacy keys map; teacher account |
+| `OriginSecret` | empty | (made by the installer, never typed) | header CloudFront sends to the APIs; the installer keeps it in the encrypted SSM parameter `<root>/origin-secret` and passes it on install and plan; empty falls back to the stack id part ([TEACHER_SIGNIN.md](TEACHER_SIGNIN.md)) |
 | `AlertEmailParameter` | empty | `/student-deploy/alert-email` | SSM parameter holding the alert address (the address itself is never committed) |
 | `ConcurrencyAlarmThreshold` | `8` | `8` | alarm level for account-wide Lambda concurrency |
 | `AiEnabled` | `false` | `true` | class AI connector |
