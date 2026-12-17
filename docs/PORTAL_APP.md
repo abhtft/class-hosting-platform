@@ -30,12 +30,22 @@ npm run build                         # builds web/app/ and stamps web/app/build
 
 `node tests/run.mjs` (no npm install needed) fails when `web/app/` is older than its sources, when a built file would not be published, when the bundle grows past its budget, or when a house rule is broken.
 
+## Screens
+
+| Section | Native since | What it shows |
+|---|---|---|
+| Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/teacher/leads/<id>`; exports, card notice, delete a person everywhere |
+
+Every other section still shows the classic screen in a frame. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
+
+The local preview (`tests/dev_server.py`) seeds 48 made-up leads on the demo sites alice and bob, so the Leads screens have data.
+
 ## House rules (checked by `tests/test_portal_app.mjs`)
 
 - **Words:** every word a person reads is in `portal/src/lib/strings.ts`. `VERBS` is the glossary: one word per action, everywhere.
 - **Formats:** numbers and dates through `portal/src/lib/format.ts` (Indian formats: 1,23,456 and 16 Dec 2026).
 - **No inline styles**, except a value computed at run time, marked `inline-style-ok: <why>`.
 - **No blue.** Colours come from the tokens.
-- **Undo, not "are you sure?":** a reversible action shows at once and reaches the server after a few seconds (`withUndo`); only a permanent delete asks first.
+- **Undo, not "are you sure?":** an action shows at once and reaches the server after a few seconds (`withUndo`), so even a delete can be undone in that time; only an action that reaches beyond the screen at once (such as deleting a person's details on every site) asks first.
 - **Addresses:** every screen has a hash link (`#/teacher/leads/<id>`), so reload, back and sharing work.
 - **Development-only style guide:** `#/ui` in `npm run dev` shows every building block in both themes.

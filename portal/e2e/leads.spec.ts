@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+import { expectAccessible, signInTeacher } from './helpers';
+
+// The dev server seeds 48 made-up leads on the sites alice and bob (tests/dev_server.py).
+
+test('the leads screen shows the numbers, the funnel and the board', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/teacher/leads');
+  await expect(page.getByRole('heading', { name: 'Funnel' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'New' }).getByRole('listitem').first()).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('a lead moves on the board with its menu, and Undo puts it back', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/teacher/leads');
+  const newColumn = page.getByRole('region', { name: 'New' });
+  const before = await newColumn.getByRole('listitem').count();
+  await newColumn.getByRole('listitem').first().getByRole('button', { name: 'Move to…' }).click();
+  await page.getByRole('menuitem', { name: 'Contacted' }).click();
+  await expect(newColumn.getByRole('listitem')).toHaveCount(before - 1);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(newColumn.getByRole('listitem')).toHaveCount(before);
+});
+
+test('the table filters, selects and changes many leads at once', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/teacher/leads?view=table&site=bob');
+  await expect(page).toHaveURL(/site=bob/);
+  const rows = page.locator('tr[data-selected]');
+  await expect(rows.first()).toBeVisible();
+  await rows.nth(0).getByRole('checkbox').check();
+  await rows.nth(1).getByRole('checkbox').check();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Set status' }).click();
+  await page.getByRole('menuitem', { name: 'Qualified' }).click();
+  await expect(page.getByText('2 leads moved to Qualified')).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('a lead opens at its own address, and the address survives a reload', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/teacher/leads?view=table');
+  await page.locator('tr[data-selected]').first().getByRole('button').first().click();
+  await expect(page).toHaveURL(/#\/teacher\/leads\/[a-z0-9-]+~/);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Came from')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('dialog').getByText('Came from')).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/teacher\/leads\?view=table/);
+});

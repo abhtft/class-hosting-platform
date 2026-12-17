@@ -153,6 +153,36 @@ traces.record(_alice, None, "llm", "llm", {"model": "gemini-3.5-flash-lite", "pr
               ts_ms=(t0 - 80 * DAY) * 1000, dur_ms=900, tokens=980, cost_micro=150, now=t0 - 80 * DAY)  # about to expire: the banner shows
 
 
+# Lead analytics with demo leads, so the Leads screens have something to show (any lead seen here is made up)
+import leads  # noqa: E402
+os.environ["LEADS_TABLE"] = "leads"
+leads._store = portal.MemoryStore()
+
+
+def seed_leads():
+    import random
+    rnd = random.Random(7)
+    names = ["Aarav", "Diya", "Kabir", "Meera", "Rohan", "Saanvi", "Vihaan", "Ananya", "Ishaan", "Kavya", "Arjun", "Riya", "Neel", "Tara", "Dev", "Zoya"]
+    sources = [{"utm_source": "instagram", "utm_campaign": "dec-batch"}, {"utm_source": "google", "utm_campaign": "search"}, {}, {}, {"utm_source": "whatsapp"}]
+    statuses = ["new"] * 6 + ["contacted"] * 4 + ["qualified"] * 3 + ["won"] * 2 + ["lost"] * 2 + ["spam"]
+    for slug in ("alice", "bob"):
+        tid = next(k for k, v in portal.db().items.items() if k.startswith("tok#") and v.get("slug") == slug)
+        portal.db().update(tid, {"leads": {"enabled": True, "interests": ["Maths", "Science", "English"]}})
+    for n in range(48):
+        slug = "alice" if n % 3 else "bob"
+        created = t0 - int(rnd.random() ** 1.6 * 34 * DAY)
+        name = f"{names[n % len(names)]} {chr(65 + n % 26)}."
+        interest = ["Maths", "Science", "English"][n % 3]
+        leads._store.put({"pk": f"lead#{slug}#{created:010d}#{n:08x}", "kind": "lead", "slug": slug, "created_at": created, "updated_at": created,
+                          "name": name, "phone": f"+9198{n:08d}", "email": f"demo{n}@example.com" if n % 2 else "", "interest": interest, "interests": [interest],
+                          "note": "Is there a weekend batch?" if n % 7 == 0 else "", "page": "/courses", "ref": "", "utm": sources[n % len(sources)], "click": {},
+                          "consent": {"version": "demo", "adult": True, "marketing": n % 4 == 0, "at": created}, "status": statuses[n % len(statuses)],
+                          "tags": ["hot"] if n % 9 == 0 else [], "notes": "", "visits": 1 + (n % 5 == 0), "ttl": created + 180 * DAY})
+
+
+seed_leads()
+
+
 class DevEC2:
     """A pretend machine for the Worker tab: Start makes it 'running' after a few seconds, a run lasts a few seconds, Stop stops it."""
 

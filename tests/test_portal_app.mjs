@@ -43,10 +43,14 @@ assert.ok(pages.has('teacher.html') && pages.has('student.html'), 'the classic p
 const admin = readFileSync(join(root, 'admin.mjs'), 'utf8');
 for (const ext of new Set(built.map((f) => f.slice(f.lastIndexOf('.'))))) assert.ok(admin.includes(`'${ext}':`), `portal-publish knows the content type of ${ext} files`);
 
-// ---- bundle budget (decision 13): what a teacher downloads on first open ----
-const BUDGET_KB = { js: 950, css: 80 };
-const size = (ext) => built.filter((f) => f.endsWith(ext)).reduce((n, f) => n + statSync(join(app, f)).size, 0) / 1024;
-assert.ok(size('.js') <= BUDGET_KB.js, `scripts are ${Math.round(size('.js'))} KB, over the ${BUDGET_KB.js} KB budget`);
+// ---- bundle budget (decision 13): what a teacher downloads on first open (the scripts index.html loads), and everything together ----
+const BUDGET_KB = { first: 650, js: 1600, css: 80 };
+const kb = (files) => files.reduce((n, f) => n + statSync(join(app, f)).size, 0) / 1024;
+const size = (ext) => kb(built.filter((f) => f.endsWith(ext)));
+const first = kb([...index.matchAll(/(?:src|href)="\.\/([^"]+\.js)"/g)].map((m) => m[1]));
+assert.ok(first > 0, 'index.html loads a script');
+assert.ok(first <= BUDGET_KB.first, `the first page loads ${Math.round(first)} KB of scripts, over the ${BUDGET_KB.first} KB budget`);
+assert.ok(size('.js') <= BUDGET_KB.js, `scripts are ${Math.round(size('.js'))} KB in all, over the ${BUDGET_KB.js} KB budget`);
 assert.ok(size('.css') <= BUDGET_KB.css, `styles are ${Math.round(size('.css'))} KB, over the ${BUDGET_KB.css} KB budget`);
 
 // ---- house rules for the sources ----
