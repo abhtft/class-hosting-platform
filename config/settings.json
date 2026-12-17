@@ -914,6 +914,27 @@
       ]
     },
     {
+      "key": "ai.bedrockEnabled",
+      "group": "ai",
+      "title": "Amazon Bedrock as an AI service",
+      "help": "Off: nothing calls Amazon Bedrock. It is hidden from the teacher's AI dialog, left out of the site chat's chain (Gemini's keys, then OpenRouter, answer instead), and anyone set to it is answered by Gemini. The code stays, so switching this on is the only step once the account has Bedrock model access.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "cost": "Bedrock answers are paid by the AWS account.",
+      "env": "AI_BEDROCK_ENABLED",
+      "template": "Parameter:AiBedrockEnabled",
+      "code": [
+        "ai.bedrock_enabled",
+        "chatwoot_runtime.bedrock_enabled"
+      ]
+    },
+    {
       "key": "storage.maxValueKB",
       "group": "storage",
       "title": "Largest stored value",

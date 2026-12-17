@@ -111,6 +111,13 @@ Parameters:
       Lets the teacher give a student Google Gemini instead of OpenRouter (needs AiEnabled='true'). Google has no per-student keys, so the
       platform runs its own OpenAI-compatible proxy that holds the Google key (field GOOGLE_API_KEY in the same secret as above), checks the
       student's private key and enforces the cap. Off by default.
+  AiBedrockEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
+      AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -380,6 +387,7 @@ Globals:
         ORIGIN_SECRET: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
+        AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']

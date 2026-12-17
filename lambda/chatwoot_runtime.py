@@ -34,7 +34,7 @@ LLM_MAX_TOKENS = platform_settings.value("chatwoot.llmMaxTokens")
 LLM_TIMEOUT_SECONDS = platform_settings.value("chatwoot.llmTimeoutSeconds")
 LLM_RETRY_PAUSE_SECONDS = platform_settings.value("chatwoot.llmRetryPauseSeconds")
 DEFAULT_PROVIDER = platform_settings.value("chatwoot.provider")  # the model provider of a version that does not name one
-PROVIDERS = ("gemini", "bedrock")
+PROVIDERS = ("gemini", "bedrock")  # every name a version may hold; offered() says which ones answer on this server
 MAX_COLLECTIONS = platform_settings.value("chatwoot.maxCollections")
 MAX_INSTRUCTION_CHARS = platform_settings.value("chatwoot.maxInstructionChars")
 MAX_EXTRAS = platform_settings.value("chatwoot.maxExtras")
@@ -190,8 +190,10 @@ def clean_config(config):
     provider, model = config.get("provider"), config.get("model")
     if provider is not None and provider not in PROVIDERS:
         raise ConfigError("provider must be " + " or ".join(PROVIDERS) + " (left out: the platform's own choice).")
-    if model is not None and model not in (gemini.models() if (provider or DEFAULT_PROVIDER) == "gemini" else bedrock.models()):
-        raise ConfigError("model must be one offered by the provider: " + ", ".join(gemini.models() if (provider or DEFAULT_PROVIDER) == "gemini" else bedrock.models()) + ".")
+    if "bedrock" not in offered() and (provider == "bedrock" or (provider is None and model in bedrock.models())):
+        provider, model = None, None  # Bedrock is switched off: a version set to it is answered by the platform's choice (Gemini), its Bedrock model with it
+    if model is not None and model not in (gemini.models() if (provider or default_provider()) == "gemini" else bedrock.models()):
+        raise ConfigError("model must be one offered by the provider: " + ", ".join(gemini.models() if (provider or default_provider()) == "gemini" else bedrock.models()) + ".")
     records = clean_extras(config.get("extras", []))
     try:
         items = media.clean_items(config.get("media"), limits=media.ceilings())
@@ -434,12 +436,30 @@ def not_sure(text):
 
 # ---------- the LLM ----------
 
+def bedrock_enabled():
+    """The ai.bedrockEnabled switch (template parameter AiBedrockEnabled), off by default: while it is off nothing calls Bedrock."""
+    return platform_settings.value("ai.bedrockEnabled") == "true"
+
+
+def offered():
+    """The providers that answer on this server, in PROVIDERS order: Bedrock only while its switch is on."""
+    return tuple(p for p in PROVIDERS if p != "bedrock" or bedrock_enabled())
+
+
+def default_provider():
+    """The platform's choice for a version that names no provider (or one that is switched off): chatwoot.provider when it answers here, else Gemini."""
+    return DEFAULT_PROVIDER if DEFAULT_PROVIDER in offered() else "gemini"
+
+
 def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None):
     """One model call: {"text", "model", "tokens", "cost_micro", "via"}. The version's provider (gemini or bedrock; else the platform's choice) is asked first; when it is refused
-    (too many requests, busy, not allowed) the other one is asked; Gemini's own keys take turns first and OpenRouter comes last. A refusal of every way raises gemini.GeminiError.
+    (too many requests, busy, not allowed) the other one is asked; Gemini's own keys take turns first and OpenRouter comes last. While Bedrock is switched off the chain is
+    Gemini's keys, then OpenRouter, and a request for Bedrock (with its model) goes to that chain. A refusal of every way raises gemini.GeminiError.
     The cost is the price of the provider that answered. (The name is kept from the days of one provider.)"""
-    first = provider if provider in PROVIDERS else DEFAULT_PROVIDER
-    order = [first] + [p for p in PROVIDERS if p != first]
+    if "bedrock" not in offered() and (provider == "bedrock" or (provider is None and model in bedrock.models())):
+        provider, model = None, None
+    first = provider if provider in offered() else default_provider()
+    order = [first] + [p for p in offered() if p != first]
     limit = LLM_TIMEOUT_SECONDS if timeout is None else timeout
     via = []  # the names of the keys tried (never values)
 

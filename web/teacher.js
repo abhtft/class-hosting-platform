@@ -1326,7 +1326,7 @@ async function editAi(t) {
   if (!gemini) delete fields[fields.length - 1].follows;
   const r = await ask({ title: `AI allowance for ${t.slug}`,
     text: gemini
-      ? `Used so far: ${usd(a.used_usd)}. Gemini and Bedrock (Amazon, no key to paste: the platform's own AWS access): the platform counts the cost of every answer itself (an answer already under way can overshoot the cap by one answer). OpenRouter enforces its own cap. Compare the quality of two services by switching here and asking the same questions. Changing the service gives the student a new key setup and stops the old one.`
+      ? `Used so far: ${usd(a.used_usd)}. ${(a.providers || []).includes('bedrock') ? "Gemini and Bedrock (Amazon, no key to paste: the platform's own AWS access)" : 'Gemini'}: the platform counts the cost of every answer itself (an answer already under way can overshoot the cap by one answer). OpenRouter enforces its own cap. Compare the quality of two services by switching here and asking the same questions. Changing the service gives the student a new key setup and stops the old one.`
       : `Used so far: ${usd(a.used_usd)}. OpenRouter enforces the cap itself, so it holds even if the student's code misbehaves. Usage is counted a few seconds late.`,
     fields, confirm: 'Save' });
   if (!r) return;

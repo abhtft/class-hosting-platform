@@ -1021,7 +1021,7 @@ def media_describe(event, deps, now):
         extra = {k: event[k] for k in ("provider", "model") if isinstance(event.get(k), str) and event.get(k)}
     if not mcaption.describable(key):
         return {"error": "not_an_image"}
-    chosen = extra.get("provider") if extra.get("provider") in engine.PROVIDERS else engine.DEFAULT_PROVIDER
+    chosen = extra.get("provider") if extra.get("provider") in engine.offered() else engine.default_provider()  # Bedrock switched off: Gemini describes it
     if chosen == "bedrock":
         return {"error": "bedrock_not_supported"}
     if deps.files is None:
