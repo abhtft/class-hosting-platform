@@ -13,3 +13,7 @@ dist/
 
 # scratch notes and pasted transcripts: never commit
 .temp/
+
+# portal browser tests
+portal/test-results/
+portal/playwright-report/

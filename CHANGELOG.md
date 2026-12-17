@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**New portal app, step 1: the foundation (no AWS change; the classic pages are unchanged).** Guide: `docs/PORTAL_APP.md`. A new teacher and student portal at `<portal>/app/index.html`, built from `portal/` into `web/app/` (committed, so teachers never build). This step brings the shell: a sidebar with Home, Inbox, Projects, Leads, Insights, Library and Settings, a header with search and Ctrl+K, a freshness stamp, light and dark themes, What's new, keyboard shortcuts, hash links and Undo toasts. Every section shows the classic screen inside the new shell until its native screen lands. The classic pages gain an embed mode (`?embed=`, `web/embed.js`) and change nothing without it. `portal-publish` also uploads `web/app/**`.
+- **What you must do:** nothing. The next `portal-publish` adds the app; `teacher.html` and `student.html` work as before.
+- **Tests:** `tests/test_portal_app.mjs` in `tests/run.mjs`; in `portal/`, `npm test` and `npm run e2e` (a new `portal` job in CI).
+
 **Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change).** Guide: `docs/PREVIEW.md`.
 
 - **New stack parameter `PreviewEnabled` (default `false`).** When `true` (with a `RootDomain`), every project also has `https://<slug>.preview.<RootDomain>/`, served from `previews/<slug>/`. New portal routes `POST /api/student/preview/upload-url` and `.../preview/publish` publish there and never touch the live site. Preview pages are marked `noindex` and carry a small Preview label, `/robots.txt` on a preview address says `Disallow: /`, and previews get no lead card, chat bubble, share tags, sitemap, public-name copy or custom domain. A preview goes offline and comes back with its site (`archive/_previews/<slug>/`). `preview` and `previews` are now reserved names.

@@ -11,7 +11,7 @@
 //   node starter/publish-files.mjs <folder> <portal url>      (signs with a throwaway key: this is the local dev portal)
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign as ecdsaSign } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +31,13 @@ import { compareVersions } from './template/tools/update-notice.mjs';
 export function portalPageFiles(root) {
   const web = join(root, 'web');
   const downloads = JSON.parse(readFileSync(join(root, 'portal-downloads.json'), 'utf8'));
+  // the new portal app, built into web/app/ by `npm run build` in portal/ and committed (docs/PORTAL_APP.md); published as app/<path>
+  const app = join(web, 'app');
+  const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)).map((p) => `${f}/${p}`) : [f]));
+  const appFiles = existsSync(app) ? walk(app).sort().map((f) => [`app/${f}`, join(app, ...f.split('/'))]) : [];
   return [
     ...readdirSync(web).filter((f) => statSync(join(web, f)).isFile()).map((f) => [f, join(web, f)]),
+    ...appFiles,
     ...Object.entries(downloads).map(([name, source]) => [name, join(root, source)]),
   ];
 }

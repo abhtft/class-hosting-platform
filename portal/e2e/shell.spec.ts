@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import { expectAccessible, signInTeacher } from './helpers';
+
+test('the start page offers the teacher and the student door', async ({ page }) => {
+  await page.goto('#/');
+  await expect(page.getByRole('heading', { name: 'Class portal' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /I am a teacher/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /I am a student/ })).toBeVisible();
+  await expectAccessible(page);
+  await expect(page).toHaveScreenshot('landing.png');
+});
+
+test('a teacher signs in, moves through the sections and the address follows', async ({ page, isMobile }) => {
+  await signInTeacher(page);
+  for (const name of ['Leads', 'Projects', 'Settings']) {
+    if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('link', { name, exact: true }).last().click();
+    await expect(page).toHaveURL(new RegExp(`#/teacher/${name.toLowerCase()}`));
+  }
+  await page.reload();
+  await expect(page).toHaveURL(/#\/teacher\/settings/);
+});
+
+test('Ctrl+K opens the palette and jumps to a page', async ({ page }) => {
+  await signInTeacher(page);
+  await page.keyboard.press('Control+k');
+  await page.getByPlaceholder(/Type a page/).fill('Library');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/teacher\/library/);
+});
+
+test('the theme switch changes the whole page', async ({ page }) => {
+  await page.goto('#/');
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectAccessible(page);
+});
+
+test('the signed-in shell is accessible', async ({ page }) => {
+  await signInTeacher(page);
+  await expectAccessible(page);
+});
+
+test('a classic screen opens inside the portal without its own header', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/teacher/library');
+  const frame = page.frameLocator('iframe[title^="Library"]');
+  await expect(frame.locator('body.embed')).toBeAttached();
+  await expect(frame.locator('.topbar')).toBeHidden();
+});

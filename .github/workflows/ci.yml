@@ -70,3 +70,43 @@ jobs:
           for f in visit-report.json visit-report-published.json; do
             test -f $f && node -e "const r=require('./'+process.argv[1]);console.log(process.argv[1]);console.log(JSON.stringify({score:r.score,parts:r.parts,pages:r.pages.map(p=>({route:p.route,scores:p.scores,lighthouse:p.lighthouse,axe:p.axe.map(a=>[a.id,a.impact,a.count,a.example,a.where.join('/')].join(' | ')),views:p.views.map(v=>({v:v.view+' '+v.scheme,wide:v.wide,overlaps:v.overlaps,pinned:v.pinned,covered:v.coveredShare,error:v.error,errors:v.errors}))})),top:r.top,notes:r.notes},null,1))" $f || echo "no $f"
           done
+
+  # The new portal app (portal/, built into web/app/; docs/PORTAL_APP.md): types, unit tests, that the committed build matches its sources,
+  # then the browser tests (sign-in and navigation, axe accessibility, screenshots) against tests/dev_server.py. Screenshots missing from
+  # the repository are created on this run and uploaded with the report, so they can be looked at and committed.
+  portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: The committed web/app matches portal/
+        run: npm run check-build
+      - name: Browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (navigation, accessibility, screenshots)
+        run: npx playwright test --update-snapshots=missing
+      - name: Keep the report and new screenshots
+        if: always()
+        uses: actions/upload-artifact@v4 # by tag for now: pin it to the release commit like the other actions
+        with:
+          name: portal-report
+          path: |
+            portal/playwright-report
+            portal/test-results
+            portal/e2e/**/*-snapshots
+          if-no-files-found: ignore
