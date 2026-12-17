@@ -190,7 +190,14 @@ def save(saved, version, by, now):
     if not done:
         raise RoutesError(409, "Someone saved the list at the same moment. Reload and make your change again.")
     forget()
-    return view()
+    found = view()
+    if ai_router.enabled():  # OpenRouter students carry the list's OpenRouter models as their fallbacks (ai.fallback_models)
+        try:
+            import ai
+            found["students_updated"] = ai.reapply_fallbacks()
+        except Exception:
+            found["students_updated"] = None
+    return found
 
 
 def reset(version, by, now):

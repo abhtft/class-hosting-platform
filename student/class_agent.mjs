@@ -40,7 +40,6 @@ const MAX_RESULT_CHARS = 1500;
 const MAX_ARG_CHARS = 1000;
 export const MAX_FINAL_CHARS = 4000;
 const MAX_INVALID_IN_A_ROW = 2;
-const RETRY_KINDS = ['busy', 'provider_error'];
 const FRIENDLY = {
   steps: 'I could not finish in the number of steps I am allowed.',
   seconds: 'I ran out of time before I could finish.',
@@ -199,14 +198,7 @@ async function loop(state, tools, model, limits, started) {
     const t0 = Date.now();
     let reply;
     try {
-      try {
-        reply = await model(messages, limits.stepTokens);
-      } catch (error) { // a hiccup at the AI provider (busy, or an empty answer) gets exactly one more try, never a budget bypass
-        if (!RETRY_KINDS.includes(error?.kind) || Date.now() - started >= (limits.maxSeconds - 3) * 1000) throw error;
-        step(trace, 'retry', t0, { kind_of_error: error.kind });
-        await new Promise((done) => setTimeout(done, 400));
-        reply = await model(messages, limits.stepTokens);
-      }
+      reply = await model(messages, limits.stepTokens); // no second try here: class_ai and the platform's AI address already retry and fall back
     } catch (error) { // an AI problem (the friendly text comes from class_ai's AiError) or anything else: stop cleanly
       step(trace, 'error', t0, { kind_of_error: error?.kind || error?.name || 'Error' });
       return finish('error', error?.message && error?.kind ? error.message : 'The AI could not be reached. Try again in a moment.', state, started, tokens);
