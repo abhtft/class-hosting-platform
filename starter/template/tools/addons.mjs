@@ -3,6 +3,7 @@
 //   npm run addons                    list what can be added, and what this project already has
 //   npm run addons -- show <name>     what one add-on is, its licence and what it adds
 //   npm run addons -- add <name>      add it to this project (a guide in skills/, and for a module the package in frontend/)
+//                                     a lettering preset (kind "preset") adds its font packages and one CSS file, frontend/src/type-preset.css
 //   npm run addons -- remove <name>   take it out again
 //   npm run addons -- verify          check the catalogue and what this project has against it
 //
@@ -28,7 +29,15 @@ const APP_LINE_LIMIT = 300;
 const MAX_APP_EDITS = 8;
 const MAX_EDIT_LINES = 20;
 /** The only files an add-on may edit: the starter's own entry points. */
-const EDITABLE = ['frontend/src/App.tsx', 'backend/app.py', 'backend/index.mjs'];
+const EDITABLE = ['frontend/src/App.tsx', 'frontend/src/main.tsx', 'backend/app.py', 'backend/index.mjs'];
+/** The kinds of app a lettering preset can say it fits (the same list as site.json "kind"). */
+export const APP_KINDS = ['coaching', 'portfolio', 'shop', 'community', 'tool', 'event', 'other'];
+/** A lettering preset: its CSS file lands here, and main.tsx imports it just before styles.css (so the student's own rules still win). */
+export const PRESET_CSS = 'frontend/src/type-preset.css';
+const PRESET_IMPORT = "import './type-preset.css'";
+const MAX_PRESET_CSS_BYTES = 16 * 1024;
+/** The font budget for one page (D8): heading, accent and Hindi files together, in KB. */
+export const FONT_BUDGET_KB = 200;
 /** Licences the catalogue accepts. */
 export const LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'OFL-1.1', '0BSD', 'CC0-1.0', 'BlueOak-1.0.0'];
 /** A skill is text for an AI: it may advise, it may not give orders about commands, links, secrets or the AI's own rules. */
@@ -72,7 +81,7 @@ export function validateCatalog(catalog, read) {
     if (!ID_RE.test(id)) { add(id, 'the id must be lowercase letters, digits and - (2 to 40 characters).'); continue; }
     if (seen.has(id)) add(id, 'the id is used twice.');
     seen.add(id);
-    if (!['skill', 'module', 'app'].includes(entry.kind)) add(id, 'kind must be "skill", "module" or "app".');
+    if (!['skill', 'module', 'app', 'preset'].includes(entry.kind)) add(id, 'kind must be "skill", "module", "app" or "preset".');
     if (!entry.title || String(entry.title).length > 60) add(id, 'a title (up to 60 characters) is needed.');
     if (!entry.description || String(entry.description).length > 220) add(id, 'a description (up to 220 characters) is needed.');
     if (!licenseOk(entry.license)) add(id, `the licence "${entry.license}" is not accepted (accepted: ${LICENSES.join(', ')}).`);
@@ -145,8 +154,74 @@ export function validateCatalog(catalog, read) {
       if (howto.length < 40 || howto.length > 1800) add(id, 'howto (40 to 1800 characters) is needed: it tells the AI what the add-on does and what to change.');
       for (const [pattern, what] of BANNED) if (pattern.test(howto)) add(id, `howto contains ${what}, which add-on text may not contain.`);
     }
+    if (entry.kind === 'preset') for (const text of presetProblems(entry, read)) add(id, text);
   }
   return problems;
+}
+
+/** What is wrong with a lettering preset entry: its fonts, its pinned packages and its one CSS file. */
+function presetProblems(entry, read) {
+  const out = [];
+  const fonts = Array.isArray(entry.fonts) ? entry.fonts : [];
+  if (!fonts.length || fonts.length > 3) out.push('a preset needs 1 to 3 fonts.');
+  const roles = fonts.map((f) => f.role);
+  if (roles.filter((r) => r === 'display').length !== 1) out.push('a preset needs exactly one font with role "display".');
+  if (roles.filter((r) => r === 'accent').length > 1 || roles.filter((r) => r === 'hindi').length > 1) out.push('a preset has at most one accent font and one Hindi font.');
+  const tree = Array.isArray(entry.packages) ? entry.packages : [];
+  for (const f of fonts) {
+    if (!['display', 'accent', 'hindi'].includes(f.role)) out.push(`the font ${JSON.stringify(f.family)} needs role "display", "accent" or "hindi".`);
+    if (!/^@fontsource(-variable)?\/[a-z0-9-]+$/.test(f.package || '')) out.push(`${f.package} is not a Fontsource package.`);
+    if (!VERSION_RE.test(f.version || '')) out.push(`${f.package}: the version must be exact (for example 5.3.1).`);
+    if (!f.family || typeof f.family !== 'string' || f.family.length > 40) out.push('every font needs its family name.');
+    if (!Number.isFinite(f.latinKb) || !Number.isFinite(f.devanagariKb) || f.latinKb < 0 || f.devanagariKb < 0) out.push(`${f.package}: latinKb and devanagariKb (measured file sizes) are needed.`);
+    if (!tree.some((p) => p.name === f.package && p.version === f.version)) out.push(`the package list must include ${f.package}@${f.version} (run node starter/addons/pin.mjs).`);
+  }
+  for (const p of tree) {
+    if (!PACKAGE_RE.test(p.name || '') || !VERSION_RE.test(p.version || '') || !INTEGRITY_RE.test(p.integrity || '')) out.push(`the package entry ${JSON.stringify(p.name)} is not valid (run node starter/addons/pin.mjs).`);
+    if (!licenseOk(p.license)) out.push(`${p.name}@${p.version} has the licence "${p.license}", which is not accepted.`);
+  }
+  if (presetBudgetKb(entry) > FONT_BUDGET_KB) out.push(`its fonts come to ${presetBudgetKb(entry)} KB on a Hindi page; the budget is ${FONT_BUDGET_KB} KB.`);
+  const fits = Array.isArray(entry.fits) ? entry.fits : [];
+  if (!fits.length || fits.some((k) => !APP_KINDS.includes(k))) out.push(`fits must list kinds of app (${APP_KINDS.join(', ')}).`);
+  if (!Number.isFinite(entry.installedKb) || entry.installedKb <= 0) out.push('installedKb is missing (run node starter/addons/pin.mjs).');
+  const file = entry.file || {};
+  if (!/^files\/type\/[a-z0-9-]+\.css$/.test(file.from || '')) out.push('file.from must be files/type/<name>.css.');
+  else {
+    const data = read(file.from);
+    if (!data) out.push(`the file ${file.from} is missing.`);
+    else {
+      if (data.length > MAX_PRESET_CSS_BYTES) out.push(`${file.from} is ${data.length} bytes; the limit is ${MAX_PRESET_CSS_BYTES}.`);
+      if (file.sha256 !== fileHash(data)) out.push(`the checksum of ${file.from} does not match (run node starter/addons/pin.mjs after editing).`);
+      const css = data.toString('utf8');
+      if (/@import|https?:|\/\/[a-z]/i.test(css.replace(/\/\*[\s\S]*?\*\//g, ''))) out.push(`${file.from} may not import anything or name another site.`);
+      const names = fonts.map((f) => f.package);
+      for (const [, url] of css.matchAll(/url\(\s*'([^']*)'\s*\)/g)) {
+        const hit = url.match(/^\.\.\/node_modules\/(@fontsource(?:-variable)?\/[a-z0-9-]+)\/files\/[a-z0-9-]+\.woff2$/);
+        if (!hit || !names.includes(hit[1])) out.push(`${file.from} loads ${url}, which is not a font file of the preset's own packages.`);
+      }
+      if (/url\(\s*[^'\s]/.test(css)) out.push(`${file.from}: every url() must be quoted with ' (so it can be checked).`);
+      if (!/--ui-font-display\s*:/.test(css)) out.push(`${file.from} must set --ui-font-display.`);
+    }
+  }
+  const howto = String(entry.howto || '');
+  if (howto.length < 40 || howto.length > 1800) out.push('howto (40 to 1800 characters) is needed: it tells the AI how to use the preset.');
+  for (const [pattern, what] of BANNED) if (pattern.test(howto)) out.push(`howto contains ${what}, which add-on text may not contain.`);
+  return out;
+}
+
+/** The font files a preset can put on one page, in KB: Latin heading and accent files, plus the Devanagari files on a Hindi page. */
+export function presetBudgetKb(entry) {
+  return Math.round((entry.fonts ?? []).reduce((sum, f) => sum + (Number(f.latinKb) || 0) + (Number(f.devanagariKb) || 0), 0));
+}
+/** Does the preset have Devanagari letters for headings? */
+export const presetHasHindi = (entry) => (entry.fonts ?? []).some((f) => f.devanagariKb > 0);
+/** The app-style steps of a preset: one CSS file, and one import line in main.tsx just before styles.css. */
+function presetAsApp(entry) {
+  return {
+    ...entry,
+    files: [{ from: entry.file.from, to: PRESET_CSS, sha256: entry.file.sha256 }],
+    edits: [{ file: 'frontend/src/main.tsx', find: "^import\\s+['\"]\\./styles\\.css['\"]", where: 'before', lines: [PRESET_IMPORT] }],
+  };
 }
 
 export function loadCatalog(root) {
@@ -186,6 +261,11 @@ export function list(root) {
 const sizeText = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`);
 
 export function describe(entry) {
+  if (entry.kind === 'preset') {
+    const role = (r) => entry.fonts.filter((f) => f.role === r).map((f) => f.family).join(', ');
+    const hindi = presetHasHindi(entry) ? `Hindi headings in ${role('hindi') || role('display')}` : 'Hindi in the device font';
+    return `${entry.title} [${entry.id}]: ${entry.description}\n    Headings in ${role('display')}${role('accent') ? `, a script accent in ${role('accent')}` : ''}, ${hindi}. Fits: ${entry.fits.join(', ')}. Up to ${presetBudgetKb(entry)} KB of font files on a page. Licence ${entry.license}.`;
+  }
   const what = entry.kind === 'module'
     ? `a package for your site (${entry.package} ${entry.version}, about ${sizeText(entry.installedKb)} installed) with a guide for your AI editor`
     : entry.kind === 'app'
@@ -196,7 +276,9 @@ export function describe(entry) {
 
 function guideText(entry) {
   const related = (entry.with ?? []).length ? `\nRelated add-ons: ${entry.with.join(', ')}.\n` : '';
-  const origin = entry.kind === 'app'
+  const origin = entry.kind === 'preset'
+    ? `This project uses the lettering preset ${entry.title}: ${entry.fonts.map((f) => `${f.family} (${f.package}@${f.version})`).join(', ')}, licence ${entry.license}. It was added from the class platform's approved add-ons; its CSS is ${PRESET_CSS}.`
+    : entry.kind === 'app'
     ? `This add-on was added from the class platform's approved add-ons (licence ${entry.license}).`
     : `This project uses ${entry.package}@${entry.version} (licence ${entry.license}). It was added from the class platform's approved add-ons.`;
   return `# ${entry.title} (add-on)\n\n${origin}\n\n${entry.howto}\n${related}`;
@@ -377,6 +459,45 @@ export function unapproved(before, after, approved) {
   return bad;
 }
 
+/** Install a set of exact packages in the frontend with scripts off, and keep them only if every new or changed package is one the teacher approved.
+ *  Returns { ok, message, undo } (undo puts package.json and the lock file back). */
+function installApproved(root, entry, specs, npm) {
+  const folder = platformFolder(root, 'frontend', 'frontend');
+  const frontend = join(root, folder);
+  const packageFile = join(frontend, 'package.json');
+  const lockFile = join(frontend, 'package-lock.json');
+  if (!existsSync(packageFile) || !existsSync(lockFile)) return { ok: false, message: `${folder}/package.json and package-lock.json are needed. Run  npm ci  inside ${folder}/ first.` };
+  const before = readLock(frontend);
+  if (!before) return { ok: false, message: 'The frontend package-lock.json cannot be read.' };
+  const savedPackage = readFileSync(packageFile);
+  const savedLock = readFileSync(lockFile);
+  const undo = () => { writeFileSync(packageFile, savedPackage); writeFileSync(lockFile, savedLock); npm.restore(frontend); };
+  const fail = (why) => { undo(); return { ok: false, message: `${entry.title} was NOT added: ${why}\nYour project is as it was before.` }; };
+  const done = npm.install(frontend, specs.map((p) => `${p.name}@${p.version}`).join(' '));
+  if (!done.ok) return fail(`npm could not install it.\n${done.out.split('\n').slice(-6).join('\n')}`);
+  const after = readLock(frontend);
+  if (!after) return fail('the lock file could not be read after the install.');
+  const bad = unapproved(before, after, entry.packages);
+  if (bad.length) return fail(`it would bring packages the teacher did not approve:\n  ${bad.slice(0, 6).join('\n  ')}${bad.length > 6 ? `\n  ...and ${bad.length - 6} more` : ''}\nTell your teacher; the catalogue may need a newer version of this add-on.`);
+  const deps = JSON.parse(readFileSync(packageFile, 'utf8')).dependencies ?? {};
+  for (const p of specs) if (deps[p.name] !== p.version) return fail(`the package ${p.name} is recorded as "${deps[p.name]}" instead of exactly ${p.version}.`);
+  return { ok: true, undo, folder };
+}
+
+/** Add a lettering preset: its font packages (exact, approved, scripts off), its CSS file and the import line in main.tsx. One preset per project. */
+function addPreset(root, entry, record, guide, read, npm) {
+  const other = Object.entries(record.added).find(([, have]) => have.kind === 'preset');
+  if (other) return { ok: false, message: `${entry.title} was NOT added: this project already has the lettering preset ${other[0]}. A site uses one preset; remove it first (npm run addons -- remove ${other[0]}), then add this one.` };
+  const installed = installApproved(root, entry, entry.fonts.map((f) => ({ name: f.package, version: f.version })), npm);
+  if (!installed.ok) return installed;
+  const result = addApp(root, presetAsApp(entry), record, guide, read);
+  if (!result.ok) { installed.undo(); return { ok: false, message: `${result.message}\nThe font packages were taken out again.` }; }
+  const saved = loadRecord(root);
+  saved.added[entry.id] = { ...saved.added[entry.id], kind: 'preset', packages: entry.fonts.map((f) => ({ name: f.package, version: f.version })) };
+  saveRecord(root, saved);
+  return { ok: true, message: `Added the lettering preset ${entry.title}: its fonts are in ${installed.folder}/package.json, its CSS is ${PRESET_CSS.replace(/^frontend\//, `${installed.folder}/`)} and main.tsx imports it. Headings use it now; read ${SKILLS_DIR}/${entry.id}.md before you mark a script line.` };
+}
+
 /** Add one add-on. Returns { ok, message }. Never throws for an expected problem (it returns ok:false and leaves the project as it was). */
 export function add(root, id, { npm = defaultNpm } = {}) {
   const { catalog, read } = loadCatalog(root);
@@ -389,6 +510,7 @@ export function add(root, id, { npm = defaultNpm } = {}) {
   if (existsSync(guide)) return { ok: false, message: `${SKILLS_DIR}/${id}.md already exists in your project and is not from an add-on. Rename or move it, then run the command again.` };
 
   if (entry.kind === 'app') return addApp(root, entry, record, guide, read);
+  if (entry.kind === 'preset') return addPreset(root, entry, record, guide, read, npm);
   let note = '';
   if (entry.kind === 'module') {
     const frontend = join(root, platformFolder(root, 'frontend', 'frontend'));
@@ -432,7 +554,7 @@ export function remove(root, id, { npm = defaultNpm } = {}) {
   if (!have) return { ok: false, message: `${id} is not in this project (see  npm run addons ).` };
   const entry = catalog.addons.find((candidate) => candidate.id === id);
   let note = '';
-  if (have.kind === 'app') {
+  if (have.kind === 'app' || have.kind === 'preset') {
     const kept = [];
     for (const f of have.files ?? []) {
       const target = join(root, f.to);
@@ -474,6 +596,16 @@ export function remove(root, id, { npm = defaultNpm } = {}) {
       }
     }
   }
+  if (have.kind === 'preset') {
+    // a package another add-on still uses (the Inter module, for one) stays
+    const inUse = new Set(Object.entries(record.added).filter(([other]) => other !== id).flatMap(([, h]) => [h.package, ...(h.packages ?? []).map((p) => p.name)]).filter(Boolean));
+    const names = (have.packages ?? []).map((p) => p.name).filter((name) => !inUse.has(name));
+    if (names.length) {
+      const done = npm.uninstall(join(root, platformFolder(root, 'frontend', 'frontend')), names.join(' '));
+      if (!done.ok) note += ` npm could not remove ${names.join(', ')}; remove ${names.length === 1 ? 'it' : 'them'} by hand (npm uninstall inside the frontend folder).`;
+      else note += ` The font package${names.length === 1 ? '' : 's'} ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} removed.`;
+    }
+  }
   if (have.kind === 'module') {
     const frontend = join(root, platformFolder(root, 'frontend', 'frontend'));
     const done = npm.uninstall(frontend, have.package);
@@ -503,7 +635,7 @@ export function verify(root) {
     const entry = catalog.addons.find((candidate) => candidate.id === id);
     if (!entry) lines.push(`${id}: no longer in the teacher's catalogue (it keeps working; no new projects can add it).`);
     if (!existsSync(join(root, have.guide))) lines.push(`${id}: the guide ${have.guide} is missing. Run  npm run addons -- remove ${id}  and add it again.`);
-    if (have.kind === 'app') {
+    if (have.kind === 'app' || have.kind === 'preset') {
       for (const f of have.files ?? []) {
         const target = join(root, f.to);
         if (!existsSync(target) || fileHash(readFileSync(target)) !== f.sha256) lines.push(`${id}: ${f.to} is missing or changed. Remove the add-on and add it again to restore it.`);
@@ -526,6 +658,12 @@ export function verify(root) {
         if (installed !== have.version) lines.push(`${id}: ${have.package} is ${installed ?? 'not installed'} but ${have.version} was added. Run  npm ci  inside the frontend folder, or add it again.`);
       } catch { lines.push(`${id}: the frontend package.json cannot be read.`); }
     }
+    if (have.kind === 'preset') {
+      try {
+        const deps = JSON.parse(readFileSync(join(root, platformFolder(root, 'frontend', 'frontend'), 'package.json'), 'utf8')).dependencies ?? {};
+        for (const p of have.packages ?? []) if (deps[p.name] !== p.version) lines.push(`${id}: ${p.name} is ${deps[p.name] ?? 'not installed'} but ${p.version} was added. Run  npm ci  inside the frontend folder, or add it again.`);
+      } catch { lines.push(`${id}: the frontend package.json cannot be read.`); }
+    }
     if (entry && entry.kind === 'module' && have.version !== entry.version) lines.push(`${id}: the teacher now approves ${entry.version} (this project has ${have.version}).`);
   }
   return { ok: !lines.some((line) => !line.includes('no longer in') && !line.includes('now approves')), lines };
@@ -542,8 +680,8 @@ function main(argv) {
     if (command === 'list') {
       const rows = list(root);
       out('Add-ons your teacher approved:\n');
-      for (const kind of ['skill', 'module', 'app']) {
-        out(kind === 'skill' ? 'Guides for your AI editor:' : kind === 'module' ? '\nPackages for your site (each comes with a guide):' : '\nFeatures for your site (files and a guide):');
+      for (const kind of ['skill', 'module', 'app', 'preset']) {
+        out({ skill: 'Guides for your AI editor:', module: '\nPackages for your site (each comes with a guide):', app: '\nFeatures for your site (files and a guide):', preset: '\nLettering presets (heading fonts for one kind of site; a site uses one):' }[kind]);
         for (const { entry, state } of rows.filter((row) => row.entry.kind === kind)) out(`  ${state === 'added' ? '✔ added  ' : '          '}${describe(entry)}`);
       }
       out('\nAdd one with  npm run addons -- add <name>  (or ask your AI editor: "add the charts add-on").');
@@ -551,6 +689,7 @@ function main(argv) {
       const { catalog } = loadCatalog(root);
       const entry = findEntry(catalog, args[0] || '');
       out(describe(entry));
+      if (entry.kind === 'preset') out(`\nFont packages it brings (all approved, none runs an install script):\n${entry.packages.map((p) => `  ${p.name} ${p.version} (${p.license})`).join('\n')}`);
       if (entry.kind === 'module') out(`\nPackages it brings (all approved, none runs an install script):\n${entry.packages.map((p) => `  ${p.name} ${p.version} (${p.license})`).join('\n')}`);
     } else if (command === 'add' || command === 'remove') {
       if (!args.length) throw new Error(`Say which one:  npm run addons -- ${command} <name>`);
