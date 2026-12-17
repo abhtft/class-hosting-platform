@@ -1659,6 +1659,66 @@
       ]
     },
     {
+      "key": "knowledge.embedAttempts",
+      "group": "knowledge",
+      "title": "Tries for one embedding request",
+      "help": "How many times a batch of passages is sent when the embedding service is busy or failing, with a growing random wait between tries. Reading a book uses this; a question in a search uses fewer.",
+      "unit": "tries",
+      "default": 4,
+      "min": 1,
+      "max": 6,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "embeddings.ATTEMPTS"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedAttempts",
+      "group": "knowledge",
+      "title": "Tries to embed a search question",
+      "help": "How many times a question is sent to the embedding service during a search. More tries do not help once the search's 29 second limit is near.",
+      "unit": "tries",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_ATTEMPTS"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedTimeoutSeconds",
+      "group": "knowledge",
+      "title": "Wait for one question embedding",
+      "help": "How long one try to embed a search question waits for the embedding service. A question is one short text, so a few seconds is plenty.",
+      "unit": "seconds",
+      "default": 8,
+      "min": 2,
+      "max": 20,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_TIMEOUT"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedBudgetSeconds",
+      "group": "knowledge",
+      "title": "Time for embedding a search question",
+      "help": "All tries to embed a search question, waits included, end within this time, so the search answers before the HTTP API's 29 second limit. A retry only starts if it fits.",
+      "unit": "seconds",
+      "default": 20,
+      "min": 5,
+      "max": 25,
+      "scope": "runtime",
+      "risk": "careful",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_BUDGET"
+      ]
+    },
+    {
       "key": "knowledge.workers",
       "group": "knowledge",
       "title": "Book readers at once",
@@ -4479,6 +4539,19 @@
       "template": "Parameter:ChatwootAdminReservedConcurrency"
     },
     {
+      "key": "lambdas.awsMaxAttempts",
+      "group": "lambdas",
+      "title": "Tries per AWS call",
+      "help": "How many times the platform's functions try one AWS call (DynamoDB, S3, Secrets Manager and others) in the standard retry mode. Calls that must never repeat, such as running a student's function, set their own.",
+      "unit": "tries",
+      "default": 3,
+      "min": 1,
+      "max": 5,
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Globals:AWS_MAX_ATTEMPTS"
+    },
+    {
       "key": "storageLifecycle.uploadsExpireDays",
       "group": "storageLifecycle",
       "title": "Days an upload zip is kept",
@@ -5403,10 +5476,6 @@
       "reason": "Derived: twice the largest stored value (storage.maxValueKB), so it follows that setting."
     },
     {
-      "code": "embeddings.RETRY_DELAYS",
-      "reason": "The back-off schedule (1, 2 and 4 seconds) for a failing embedding call: a design choice, not a limit."
-    },
-    {
       "code": "embeddings.DEFAULT_PRICES",
       "reason": "A price table for embedding models: facts from the providers, kept in code (or in the EMBEDDING_PRICES environment variable)."
     },
@@ -5714,6 +5783,14 @@
     {
       "code": "site_reports.MAX_DETAILS",
       "reason": "The longest report text (800 characters): the same scale as portal feedback (1,000)."
+    },
+    {
+      "code": "retrying.BASE_SECONDS",
+      "reason": "The first retry waits up to 1 second, then up to twice as long each time (the shared retry helper's back-off shape): a design choice, not a limit."
+    },
+    {
+      "code": "retrying.CAP_SECONDS",
+      "reason": "The longest wait between two tries in the shared retry helper (4 seconds); a provider asking for a longer wait is not retried."
     }
   ]
 }

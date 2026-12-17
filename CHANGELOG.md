@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Retries that stay within their time limit (no kit change).** One shared retry helper (`lambda/retrying.py`: random growing waits, `Retry-After`, a time limit, one log format) now handles embedding retries. A book search no longer keeps retrying a slow embedding service past its 29 second limit: a question gets 2 tries of 8 seconds, all within 20 seconds (new settings `knowledge.searchEmbedAttempts`, `knowledge.searchEmbedTimeoutSeconds`, `knowledge.searchEmbedBudgetSeconds`; reading a book keeps 4 tries, `knowledge.embedAttempts`). Every platform function's AWS calls use the SDK's standard retry mode with 3 tries (`AWS_RETRY_MODE`, `AWS_MAX_ATTEMPTS`; setting `lambdas.awsMaxAttempts`). A student job, book read or books task that crashes or runs out of time is kept in a new encrypted queue (`AsyncFailuresQueue`, 14 days, read by nothing) and the new alarm `background-run-failed` emails you; nothing is run twice.
+- **What you must do:** nothing. The queue and the alarm are added on the next upgrade; the alarm needs your alert email, like the others.
+- **Tests:** `tests/test_retrying.py`, `tests/test_template_retries.py`, and the retry part of `tests/test_embeddings.py`.
+
 **Lead summaries for the new portal app (off by default; no kit change).** Guide: `docs/LEADS.md`, "Summaries for the new portal".
 
 - **New stack parameter `LeadsSummaryEnabled` (default `false`).** When `true`, `GET /api/admin/leads/summary` gives exact lead counts by status, source and day (up to `leads.summaryMaxDays`, a new setting, default 90) and the median time to first contact, and `GET /api/admin/leads/chat` counts site chat contacts per Studio agent. A status change also saves its time on the lead (`status_at`). Reads only; no new table.

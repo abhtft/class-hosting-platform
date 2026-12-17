@@ -28,13 +28,14 @@ import urllib.request
 import gemini
 import knowledge_core as kc
 import platform_settings
+import retrying
 
 DEFAULT_MODEL = platform_settings.default("knowledge.embeddingModel")
 DEFAULT_DIMS = platform_settings.default("knowledge.embeddingDims")
 MAX_DIMS = platform_settings.maximum("knowledge.embeddingDims")
 BATCH = platform_settings.value("knowledge.embedBatch")  # texts per request (Google accepts 100)
 MAX_TEXT_CHARS = platform_settings.value("knowledge.embedMaxTextChars")  # about 3000 tokens: a passage is far smaller; anything bigger is a mistake upstream
-RETRY_DELAYS = (1, 2, 4)
+ATTEMPTS = platform_settings.value("knowledge.embedAttempts")  # tries per batch when no caller asks for fewer (reading a book); a question asks for fewer
 GOOGLE_URL = os.environ.get("EMBEDDING_GOOGLE_URL", "https://generativelanguage.googleapis.com/v1beta")
 OPENROUTER_URL = os.environ.get("EMBEDDING_OPENROUTER_URL", "https://openrouter.ai/api/v1")
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/~-]{0,79}$")
@@ -47,9 +48,10 @@ _openrouter_secret = {"value": None, "at": 0.0}
 
 
 class EmbeddingError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after  # seconds, when the provider said how long to wait (Retry-After)
 
 
 def prices():
@@ -132,9 +134,20 @@ def _openrouter_key():
     return _openrouter_secret["value"]
 
 
+def _seconds(value):
+    """A Retry-After header in seconds (the date form is not used by these providers), or None."""
+    try:
+        return max(0.0, float(value)) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _send(provider, url, headers, body, key, timeout):
+    retry_after = None
     if transport is not None:
-        status, data = transport(provider, url, headers, body)
+        answer = transport(provider, url, headers, body)
+        status, data = answer[0], answer[1]
+        retry_after = _seconds((answer[2] if len(answer) > 2 else {}).get("Retry-After"))
     else:
         request = urllib.request.Request(url, method="POST", data=json.dumps(body).encode(), headers=headers)
         try:
@@ -142,6 +155,7 @@ def _send(provider, url, headers, body, key, timeout):
                 status, text = response.status, response.read().decode().strip()
         except urllib.error.HTTPError as e:
             status, text = e.code, e.read().decode().strip()
+            retry_after = _seconds(e.headers.get("Retry-After") if e.headers else None)
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise EmbeddingError(502, f"Could not reach the embedding service ({type(e).__name__}).")
         try:
@@ -152,7 +166,7 @@ def _send(provider, url, headers, body, key, timeout):
         err = data[0] if isinstance(data, list) and data else data
         detail = (err or {}).get("error") if isinstance(err, dict) else None
         message = detail.get("message") if isinstance(detail, dict) else (detail if isinstance(detail, str) else None)
-        raise EmbeddingError(status, str(message or f"The embedding service answered HTTP {status}.").replace(key, "***"))
+        raise EmbeddingError(status, str(message or f"The embedding service answered HTTP {status}.").replace(key, "***"), retry_after=retry_after)
     return data
 
 
@@ -182,23 +196,34 @@ def _request(model, dims, texts, task, task_types, timeout):
     return [kc.normalize(r) for r in rows], tokens
 
 
-def _with_retries(call, sleep):
-    for attempt, delay in enumerate(RETRY_DELAYS + (None,)):
-        try:
-            return call()
-        except EmbeddingError as e:
-            if delay is None or not (e.status == 429 or e.status >= 500):
-                raise
-            sleep(delay)
+def _retry_reason(error):
+    """Busy (429), a server or network failure, a timeout or an odd answer (5xx, our 502) may pass; any other client error will not."""
+    if isinstance(error, EmbeddingError) and (error.status == 429 or error.status >= 500):
+        return str(error.status)
+    return None
+
+
+def _try_timeout(timeout, deadline, clock):
+    """One try waits `timeout` seconds at most, and never past the deadline."""
+    if deadline is None:
+        return timeout
+    left = deadline - clock()
+    if left <= 0:
+        raise EmbeddingError(504, "The embedding service did not answer in time.")
+    return min(timeout, left)
 
 
 # ------------------------------------------------------------------ the one entry point
 
-def embed(texts, model=DEFAULT_MODEL, dims=DEFAULT_DIMS, task="document", task_types=False, cache=None, sleep=time.sleep, timeout=25):
+def embed(texts, model=DEFAULT_MODEL, dims=DEFAULT_DIMS, task="document", task_types=False, cache=None, sleep=time.sleep, timeout=25, attempts=None, deadline=None,
+          clock=time.monotonic):
     """Embed `texts`. Returns {"vectors": [unit-length list per text, same order], "tokens", "cost_micro", "cached", "calls"}.
 
     `task` ("document" or "query") only matters when task_types is True. Identical texts in one call are sent once. With a `cache`, texts already
-    embedded for the same (model, dims, task types) cost nothing; `tokens` and `cost_micro` count only what was really sent."""
+    embedded for the same (model, dims, task types) cost nothing; `tokens` and `cost_micro` count only what was really sent.
+
+    Retries (lambda/retrying.py): a busy or failing service is asked again, up to `attempts` tries per batch (default: the knowledge.embedAttempts
+    setting). A caller with a time limit passes `deadline` (a clock() value): no try waits past it and no retry starts unless one more try fits."""
     check_settings(model, dims)
     if task not in ("document", "query"):
         raise EmbeddingError(400, "task must be document or query.")
@@ -218,7 +243,8 @@ def embed(texts, model=DEFAULT_MODEL, dims=DEFAULT_DIMS, task="document", task_t
     tokens_used, calls, fresh = 0, 0, {}
     for start in range(0, len(pending), BATCH):
         batch = pending[start:start + BATCH]
-        vectors, reported = _with_retries(lambda: _request(model, dims, batch, task, task_types, timeout), sleep)
+        vectors, reported = retrying.call(lambda: _request(model, dims, batch, task, task_types, _try_timeout(timeout, deadline, clock)), _retry_reason, "embed",
+                                          attempts or ATTEMPTS, deadline=deadline, reserve=timeout, sleep=sleep, clock=clock)
         calls += 1
         tokens_used += reported if reported is not None else sum(kc.estimate_tokens(t) for t in batch)
         for text, vector in zip(batch, vectors):

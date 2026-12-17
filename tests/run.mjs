@@ -220,6 +220,13 @@ await step('operations: versioning, budget and alarms are in place (no email in 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('retries: the shared helper (random growing waits, Retry-After, time limit, one log format), a search question fits in 29 s; template: standard AWS retries, background runs never retried and kept in one failure queue with an alarm', () => {
+  for (const test of ['test_retrying.py', 'test_template_retries.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+});
+
 await step('class AI connector: template keeps it off by default and the management key out of reach', () => {
   const r = spawnSync(python, [join(here, 'test_template_ai.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

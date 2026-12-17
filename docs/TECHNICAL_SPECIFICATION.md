@@ -902,7 +902,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 
 ### 6.2 Lambda environment (set for every function through `Globals`)
 
-`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `PREVIEW_ENABLED`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
+`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `PREVIEW_ENABLED`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`), `AWS_RETRY_MODE` (`standard`) and `AWS_MAX_ATTEMPTS` (`3`): every AWS client retries a busy or failed call up to 3 tries with random back-off, except clients that set their own retries in code (the student-function Lambda client never retries; Bedrock allows one retry). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
 
 ### 6.3 Secrets and where they live
 
@@ -1077,8 +1077,23 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
+| `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
 
 All notify `AlertsTopic`; the subscription is confirmed (a test alarm email was received). The cost budget on the account is the owner's own AWS Budget (not managed here).
+
+### 10.2b Retries
+
+The rules for calling something again after it failed. The shared helper is `lambda/retrying.py`; it logs `retry step=... attempt=n/m reason=... wait=...` per retry and `retry step=... gave_up ... why=attempts|deadline|retry_after` when it stops.
+
+| Rule | How |
+|---|---|
+| Only what is safe is retried | a read, or a write that carries its own de-duplication key. Student functions, student jobs and Chatwoot replies are never retried (a second run could do the work twice) |
+| Only errors that may pass | busy (429), server errors (5xx), network errors and timeouts; never another 4xx |
+| Waits | random between 0 and min(4 s, 1 s x 2^(try-1)) ("full jitter"); a provider's `Retry-After` is waited for, and one over 4 s is not retried |
+| Within the caller's time | with a deadline, a retry starts only if its wait and one more try end before it, so no function runs past its own limit because of a retry |
+| Embeddings | reading a book: up to `knowledge.embedAttempts` (4) tries per batch; a search question: `knowledge.searchEmbedAttempts` (2) tries of `knowledge.searchEmbedTimeoutSeconds` (8 s), all within `knowledge.searchEmbedBudgetSeconds` (20 s), inside the search's 29 s limit |
+| AWS calls | the SDK's standard mode, 3 tries (6.2) |
+| Background runs | Lambda never retries them; a crashed run goes to `AsyncFailuresQueue` and the `background-run-failed` alarm (10.2) |
 
 ### 10.3 Emergencies
 
@@ -1184,9 +1199,9 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
   "kitVersion": "2.23.0-dev",
   "mcpPackage": { "version": "2.23.0-dev" },
-  "testSteps": 126,
+  "testSteps": 127,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed"]
 }
 ```
 

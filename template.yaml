@@ -349,6 +349,8 @@ Conditions:
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
+  UseAsyncFailures: !Or [!Condition UseBackend, !Condition UseChatwoot]
+  UseAsyncFailuresAlerts: !And [!Condition UseAsyncFailures, !Condition UseAlerts]
 
 Globals:
   Function:
@@ -389,6 +391,10 @@ Globals:
         AI_DEFAULT_MODEL: !Ref AiDefaultModel
         AI_DEFAULT_LIMIT_USD: !Ref AiDefaultLimitUsd
         AI_STUDENT_TIMEOUT: '27' # a student's function may run this long; the gateway below waits up to 29 (the HTTP API's own limit is 30), so 27 keeps a safe margin
+        # Every AWS client (DynamoDB, S3, Secrets Manager, SSM, SNS, CloudFront...) retries a busy or failed call in the standard mode: 3 tries with random
+        # back-off. A client that must never repeat its call (running a student's function) or that has its own rule (Bedrock) sets retries in code, which wins.
+        AWS_RETRY_MODE: standard
+        AWS_MAX_ATTEMPTS: '3'
 
 Resources:
   # ---------- Storage ----------
@@ -1239,6 +1245,10 @@ Resources:
       Timeout: 900
       EventInvokeConfig:
         MaximumRetryAttempts: 0
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Environment:
         Variables:
           DISTRIBUTION_ID: ''
@@ -1521,6 +1531,10 @@ Resources:
       Timeout: 900
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # a failed book is reported in its own status; an automatic second try would only spend twice
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Policies:
         - Statement:
             - Effect: Allow
@@ -1617,6 +1631,7 @@ Resources:
       Timeout: 120
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # the message item decides what was done; an automatic second run could answer a customer twice
+        # No failure queue on purpose: this event carries the customer's message text, which is kept nowhere else. ChatwootWorkerErrorsAlarm and the sweeper cover a failed run.
       Environment:
         Variables:
           CHATWOOT_SECRET_PREFIX: !Ref ChatwootSecretPrefix # the agents' connection secrets: <prefix><agent name>
@@ -2046,6 +2061,10 @@ Resources:
       Timeout: 600
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # a failed book is shown as failed; an automatic second try would only spend twice
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Environment:
         Variables:
           CHATWOOT_TABLE: !Ref ChatwootTable
@@ -2639,6 +2658,32 @@ Resources:
             Condition:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
+
+  # Background runs that crashed or ran out of time (job runner, book reader, books function): Lambda puts the event (ids only, no text) here instead of
+  # dropping it, and the alarm below emails the teacher. Nothing reads the queue automatically: a second run could do the work twice.
+  AsyncFailuresQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseAsyncFailures
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  AsyncFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAsyncFailuresAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-background-run-failed'
+      AlarmDescription: A background run (a student job, a book being read) crashed or ran out of time and was not retried. The failed event is in the queue for 14 days; check the function's CloudWatch logs.
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent # a new failure, so each one alerts again (the queue's length would keep the alarm on for 14 days)
+      Dimensions: [{Name: QueueName, Value: !GetAtt AsyncFailuresQueue.QueueName}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
 
   # AWS emails a confirmation link once; alerts only arrive after it is clicked.
   AlertsEmail:
