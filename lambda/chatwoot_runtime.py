@@ -508,9 +508,9 @@ def _llm_routed(messages, max_tokens, limit, provider, model, use, no_fallback):
     first = provider if provider in offered() else default_provider()
     module = bedrock if first == "bedrock" else gemini
     chosen = model if (first == provider and model) else module.DEFAULT_MODEL
-    routes = ai_router.build({"provider": first, "model": chosen}, ai_router.routes_for(use or "default", chosen if first == "gemini" else None), pinned=no_fallback)
+    routes = ai_router.build({"provider": first, "model": chosen}, ai_router.routes_for(use or "default", chosen if first == "gemini" else None), pinned=no_fallback, health=True)
     body = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2}
-    result = ai_router.chat(body, routes, time.monotonic() + limit, on_attempt=ai_router.on_attempt)
+    result = ai_router.chat(body, routes, time.monotonic() + limit, on_attempt=ai_router.on_attempt, on_finish=ai_router.on_finish)
     data = result["data"]
     content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
     usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}

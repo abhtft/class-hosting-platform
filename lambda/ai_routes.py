@@ -158,7 +158,18 @@ def view():
     return {"version": int(item.get("version") or 0), "saved": saved is not None, "lists": saved or built_in, "built_in": built_in,
             "updated_at": item.get("updated_at"), "by": item.get("by"),
             "history": [{"version": h.get("version"), "at": h.get("at"), "by": h.get("by"), "lists": h.get("lists")} for h in reversed(item.get("history") or [])],
-            "uses": list(USES), "max_routes": MAX_ROUTES, "gemini_models": gemini.models()}
+            "uses": list(USES), "max_routes": MAX_ROUTES, "gemini_models": gemini.models(), "health": health(saved or built_in)}
+
+
+def health(shown):
+    """Each shown route's health and today's counts (ai_health.report): green, amber, red, or unknown when the counters cannot be read."""
+    import ai_health
+    ids = []
+    for routes in list(shown.values()) + [ai_router.default_routes()]:
+        for route in routes:
+            if ai_router.route_id(route) not in ids:
+                ids.append(ai_router.route_id(route))
+    return ai_health.report(ids)
 
 
 def save(saved, version, by, now):

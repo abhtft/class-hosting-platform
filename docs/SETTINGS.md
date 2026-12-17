@@ -587,6 +587,11 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `ai_health.RED_FAILURES` | Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not a teacher's knob. |
+| `ai_health.PROBE_SECONDS` | A red AI route is tried again after a quiet minute (60 s): part of the health rule. |
+| `ai_health.BUCKET_SECONDS` | One failure counter per route per minute (60 s): the unit of the health rule. |
+| `ai_health.CACHE_SECONDS` | A function re-reads a route's health at most every 10 s, so health reads stay cheap. |
+| `ai_health.DAY_TTL_SECONDS` | Daily AI route counters are kept five weeks, then DynamoDB removes them. |
 | `ai_routes.HISTORY` | Earlier saves of the AI route list kept on its item (20), so a teacher can see what changed: a record, not a limit a teacher tunes. |
 | `ai_router.RETRY_STATUSES` | HTTP statuses that mean busy for a moment (408, 429, 500, 502, 503, 504): the meaning of each status, documented in AI_CONNECTOR.md section 14, not a limit a teacher tunes. |
 | `ai_router.NEXT_STATUSES` | HTTP statuses that mean this route cannot answer (401, 402, 403, 404): the meaning of each status, not a limit a teacher tunes. |

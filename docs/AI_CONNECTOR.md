@@ -443,4 +443,13 @@ Example file for `set`:
 
 **What is recorded.** The answer's trace gets `attempts` (route, key name, status, outcome, milliseconds) and `fallback`. Only key names appear, never a key: a provider's message is cleaned of every secret value before it is shown or logged.
 
+**Health (`lambda/ai_health.py`).** Every try is counted under the route's name, never a key:
+- `aihealth#<route>#<minute>`: the route's failures in that minute (a temporary error, a refusal of the route, a timeout or a network error; a 400 is the request's fault and is not counted). Kept three minutes.
+- A route with 5 failures or more in this minute and the last one, the newest under a minute old, is **red**: every call asks it last instead of first (a pinned call keeps its one route). After a minute with no new failure the next call tries it in its place again (the probe), and its answer decides. 1 to 4 failures: **amber**, which keeps its place. Functions re-read a route's health at most every 10 seconds.
+- `aistat#<day>#<route>`: the day's (UTC) answers, failures and fallbacks (answers given after Priority 1 failed); `aistat#<day>#all` counts calls that no route could answer. Kept five weeks.
+- A teacher's route test counts nothing.
+- `GET /api/admin/ai-routes` and `node setup.mjs ai-routes list` show each route's state and today's counts.
+- Each finished call prints one CloudWatch metric line (namespace `ClassPlatform/AI`): `FinalFailures` and `FallbackAnswers`. With an alert address and `AiRouterEnabled=true`, two alarms e-mail you: 3 or more final failures in 15 minutes, and 20 or more fallback answers in an hour.
+- The site chat worker may read and add to `aihealth#*` and `aistat#*` (and read `aicfg#*`), nothing else in the tokens table. When the table cannot be reached, answers are unchanged and the view says "unknown".
+
 **What changes for site chat.** The 3 second second round (`chatwoot.llmRetryPauseSeconds`) is not used: the router's own pause and the next route replace it.

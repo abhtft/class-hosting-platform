@@ -82,7 +82,28 @@ def routes_for(use="default", model=None):
 
 
 def on_attempt(route, status, kind):
-    """Hears every try (see chat). Nothing is kept yet."""
+    """Hears every try (see chat): the route's health memory and its daily counters (ai_health.py)."""
+    import ai_health
+    ai_health.record(route_id(route), kind)
+
+
+def on_finish(result=None, error=None):
+    """Hears every finished call (see chat): the day's fallbacks and final failures, and the metric line the alarms read (ai_health.py).
+    A refusal of the request itself (400) is the caller's, not a failure of the routes, so it is not counted as one."""
+    import ai_health
+    if result is not None:
+        ai_health.finish(answered_by=route_id(result["route"]), fallback=result["fallback"])
+    elif error is not None and outcome(error.status, str(error)) != "stop":
+        ai_health.finish(failed=True)
+
+
+def healthy_order(routes):
+    """The routes with every red one (ai_health.py) moved to the end: kept, so a call still has a route when all are red."""
+    import ai_health
+    try:
+        return ai_health.order(routes, route_id)
+    except Exception:  # health is a help, never a need
+        return routes
 
 
 def usable(route):
@@ -91,9 +112,10 @@ def usable(route):
         (route["provider"] != "bedrock" or bedrock_enabled())
 
 
-def build(first=None, routes=None, pinned=False):
+def build(first=None, routes=None, pinned=False, health=False):
     """The routes of one call: the site's own choice first (a student's or an agent version's provider and model), then the list without a repeat
-    of it. `pinned` (the site's "no fallback") keeps only the first. A route this server cannot ask is left out."""
+    of it. `pinned` (the site's "no fallback") keeps only the first. A route this server cannot ask is left out. With `health`, a red route is
+    asked last (healthy_order)."""
     chosen = [first] if usable(first) else []
     if pinned and chosen:
         return chosen
@@ -102,7 +124,7 @@ def build(first=None, routes=None, pinned=False):
         if usable(route) and route_id(route) not in seen:
             chosen.append(route)
             seen.add(route_id(route))
-    return chosen
+    return healthy_order(chosen) if health and len(chosen) > 1 else chosen
 
 
 def pause(attempt, retry_after=None):
@@ -243,9 +265,28 @@ def cost_micro(route, usage):
     return math.ceil(prompt * price_in + output * price_out)
 
 
-def chat(body, routes, deadline, clock=time.monotonic, sleep=time.sleep, on_attempt=None):
+def chat(body, routes, deadline, clock=time.monotonic, sleep=time.sleep, on_attempt=None, on_finish=None):
     """Ask the routes in order within `deadline`. Returns {"data", "route", "model", "cost_micro", "attempts", "fallback", "via"}; raises RouterError.
-    `on_attempt(route, status, outcome)`, if given, hears every try (the health memory and the daily counters use it)."""
+    `on_attempt(route, status, outcome)`, if given, hears every try, and `on_finish(result=..., error=...)` the end of the call (the health memory,
+    the daily counters and the alarms' metric use them). A route test (ai_routes.test_route) passes neither, so a test never counts."""
+
+    def finished(**kw):
+        if on_finish is not None:
+            try:
+                on_finish(**kw)
+            except Exception:  # bookkeeping must never change an answer
+                pass
+
+    try:
+        result = _chat(body, routes, deadline, clock, sleep, on_attempt)
+    except RouterError as e:
+        finished(error=e)
+        raise
+    finished(result=result)
+    return result
+
+
+def _chat(body, routes, deadline, clock, sleep, on_attempt):
     attempts, last = [], None
     hidden = _hidden()
 

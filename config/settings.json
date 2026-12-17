@@ -5332,6 +5332,11 @@
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not a teacher's knob."},
+    {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},
+    {"code": "ai_health.BUCKET_SECONDS", "reason": "One failure counter per route per minute (60 s): the unit of the health rule."},
+    {"code": "ai_health.CACHE_SECONDS", "reason": "A function re-reads a route's health at most every 10 s, so health reads stay cheap."},
+    {"code": "ai_health.DAY_TTL_SECONDS", "reason": "Daily AI route counters are kept five weeks, then DynamoDB removes them."},
     {"code": "ai_routes.HISTORY", "reason": "Earlier saves of the AI route list kept on its item (20), so a teacher can see what changed: a record, not a limit a teacher tunes."},
     {"code": "ai_router.RETRY_STATUSES", "reason": "HTTP statuses that mean busy for a moment (408, 429, 500, 502, 503, 504): the meaning of each status, documented in AI_CONNECTOR.md section 14, not a limit a teacher tunes."},
     {"code": "ai_router.NEXT_STATUSES", "reason": "HTTP statuses that mean this route cannot answer (401, 402, 403, 404): the meaning of each status, not a limit a teacher tunes."},

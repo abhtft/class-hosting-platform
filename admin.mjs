@@ -221,8 +221,13 @@ if (command === 'add') {
       console.log(`Version ${r.version}${r.saved ? '' : ' (built-in list, nothing saved yet)'}`);
       for (const [use, rows] of Object.entries(r.lists)) {
         console.log(`  ${use}:`);
-        rows.forEach((x, i) => console.log(`    ${i === 0 ? 'Priority 1' : `Fallback ${i}`}: ${x.provider}:${x.model}${x.keys ? ` (keys ${x.keys.join(', ')})` : ''}`));
+        rows.forEach((x, i) => {
+          const h = (r.health?.routes ?? {})[`${x.provider}:${x.model}`];
+          const health = h ? `  [${h.state}; today ${h.answers_today} answers, ${h.failures_today} failures, ${h.fallbacks_today} as fallback]` : '';
+          console.log(`    ${i === 0 ? 'Priority 1' : `Fallback ${i}`}: ${x.provider}:${x.model}${x.keys ? ` (keys ${x.keys.join(', ')})` : ''}${health}`);
+        });
       }
+      if (r.health && r.health.final_failures_today !== null) console.log(`  Calls no route could answer today (${r.health.day}, UTC): ${r.health.final_failures_today}`);
     } else {
       console.log(`${r.route}: ${r.answered ? `answered in ${r.ms} ms (key ${r.via}, ${r.cost_micro} micro-dollars)` : `failed ${r.status_code} in ${r.ms} ms: ${r.error}`}`);
     }

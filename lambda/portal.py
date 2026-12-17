@@ -186,6 +186,21 @@ class DynamoStore:
             raise
         return int(result["Attributes"]["count"])
 
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        """Atomically add each number in `deltas` to its field (made at 0 when missing), and set updated_at (and ttl). Returns nothing."""
+        names, values = {"#u": "updated_at"}, {":u": int(now if now is not None else time.time())}
+        update = "SET #u = :u"
+        if ttl is not None:
+            names["#t"], values[":t"] = "ttl", ttl
+            update += ", #t = :t"
+        adds = []
+        for i, (field, delta) in enumerate(deltas.items()):
+            names[f"#a{i}"], values[f":a{i}"] = field, delta
+            adds.append(f"#a{i} :a{i}")
+        if adds:
+            update += " ADD " + ", ".join(adds)
+        self.table.update_item(Key={"pk": pk}, UpdateExpression=update, ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+
     def counter_sub(self, pk, now=None):
         """Decrement item["count"] but never below zero. Returns the new count or None if it was already zero."""
         from botocore.exceptions import ClientError
@@ -249,6 +264,15 @@ class MemoryStore:
             if ttl is not None:
                 item["ttl"] = ttl
             return item["count"]
+
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        with self.lock:
+            item = self.items.setdefault(pk, {"pk": pk})
+            for field, delta in deltas.items():
+                item[field] = item.get(field, 0) + delta
+            item["updated_at"] = int(now if now is not None else time.time())
+            if ttl is not None:
+                item["ttl"] = ttl
 
     def counter_sub(self, pk, now=None):
         with self.lock:
