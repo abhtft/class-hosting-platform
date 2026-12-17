@@ -1,12 +1,14 @@
 // Home (decision 4, S21): what needs the teacher today and how the class is doing. Four numbers, the oldest requests, projects that end
-// soon, recent deploys, new leads over two weeks, and a first-run checklist until it is done or hidden.
-import { ArrowRight, Check, Circle } from 'lucide-react';
+// soon, recent deploys, new leads over two weeks, and a first-run checklist until it is done or hidden. A banner when the AI routes'
+// Priority 1 is failing (AI retries plan, Step 5).
+import { ArrowRight, Check, Circle, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Kpi } from '@/components/charts/ChartCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState, Loading, Skeleton } from '@/components/ui/states';
+import { firstRed, loadRoutes, routeId } from '@/lib/ai-routes';
 import { ago, inTime, num, nowSeconds } from '@/lib/format';
 import { loadLeads, summary, trend } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
@@ -47,6 +49,9 @@ function readHidden() {
 export function HomePage() {
   const teacher = useTeacher();
   const leads = useResource((signal) => loadLeads({}, signal).catch((e) => { if ((e as Error).name === 'AbortError') throw e; return null; }), []);
+  // The AI routes banner: only when Priority 1 is failing. A platform without the list (or an error) shows nothing.
+  const routes = useResource((signal) => loadRoutes(signal).catch((e) => { if ((e as Error).name === 'AbortError') throw e; return null; }), []);
+  const red = firstRed(routes.data);
   const [hidden, setHidden] = useState(readHidden);
   const tokens = teacher.data?.tokens ?? [];
   const facts = useMemo(() => homeFacts(tokens), [tokens]);
@@ -67,6 +72,14 @@ export function HomePage() {
   return (
     <>
       <PageHeader title={H.greeting(greetingPart())} description={H.description} />
+
+      {red ? (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-2 p-4 text-sm" role="alert">
+          <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
+          <span className="min-w-0 flex-1">{S.aiRoutes.banner(routeId(red.route))}</span>
+          <Button size="sm" variant="outline" onClick={() => navigate('/teacher/settings/ai')}>{S.aiRoutes.bannerOpen}<ArrowRight /></Button>
+        </div>
+      ) : null}
 
       {showStart ? (
         <Card className="mb-6">

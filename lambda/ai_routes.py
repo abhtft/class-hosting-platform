@@ -146,7 +146,8 @@ def validate(saved):
 
 
 def view():
-    """What the teacher sees: the saved lists (or the built-in one), the version, who saved last and the history (newest first)."""
+    """What the teacher sees: the saved lists (or the built-in one), the version, who saved last and the history (newest first), whether the
+    router is on, and Gemini's price table (US dollars per million tokens, in and out) so the screen can compare a route's price with Priority 1."""
     item = store().get(PK) or {}
     saved = None
     if isinstance(item.get("lists"), dict):
@@ -158,7 +159,8 @@ def view():
     return {"version": int(item.get("version") or 0), "saved": saved is not None, "lists": saved or built_in, "built_in": built_in,
             "updated_at": item.get("updated_at"), "by": item.get("by"),
             "history": [{"version": h.get("version"), "at": h.get("at"), "by": h.get("by"), "lists": h.get("lists")} for h in reversed(item.get("history") or [])],
-            "uses": list(USES), "max_routes": MAX_ROUTES, "gemini_models": gemini.models(), "health": health(saved or built_in)}
+            "uses": list(USES), "max_routes": MAX_ROUTES, "gemini_models": gemini.models(), "health": health(saved or built_in),
+            "enabled": ai_router.enabled(), "price_table": {m: list(p) for m, p in gemini.prices().items()}}
 
 
 def health(shown):

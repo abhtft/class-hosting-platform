@@ -45,6 +45,8 @@ assert ai_routes.lists() is None and ai_routes.routes("images") is None
 assert [ai_router.route_id(r) for r in ai_router.routes_for("default")] == [ai_router.route_id(r) for r in ai_router.default_routes()]
 status, body = call("GET", "/api/admin/ai-routes", session=admin)
 assert status == 200 and body["version"] == 0 and body["saved"] is False and body["lists"]["default"] == ai_router.default_routes() and body["history"] == []
+assert body["enabled"] is ai_router.enabled() and body["price_table"][gemini.DEFAULT_MODEL] == list(gemini.prices()[gemini.DEFAULT_MODEL]), "the screen's switch and prices"
+assert "key" not in json.dumps(body["price_table"]).lower()
 assert call("GET", "/api/admin/ai-routes")[0] == 401, "teacher only"
 print("  ok  nothing saved: every reader and the teacher's view use the built-in list; teacher only")
 

@@ -1,17 +1,21 @@
 // Settings (decision 4): one page that lists every setting area in three groups with a line on what each holds; an area opens below
-// its own header at #/teacher/settings/<area>, with the classic screen inside until it gets a native one.
+// its own header at #/teacher/settings/<area>, with the classic screen inside until it gets a native one (AI routes is native).
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { Button } from '@/components/ui/button';
+import { Loading } from '@/components/ui/states';
 import { href, navigate, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 
 const T = S.settings;
-export const SETTING_GROUPS: { group: string; items: { key: string; embed: string }[] }[] = [
+// The one native area so far (no classic page behind it): the central AI route list.
+const AiRoutesPage = lazy(() => import('./AiRoutesPage').then((m) => ({ default: m.AiRoutesPage })));
+export const SETTING_GROUPS: { group: string; items: { key: string; embed?: string }[] }[] = [
   { group: 'people', items: [{ key: 'google', embed: 'google' }, { key: 'team', embed: 'projects' }, { key: 'requests', embed: 'requests' }, { key: 'feedback', embed: 'feedback' }] },
   { group: 'data', items: [{ key: 'storage', embed: 'storage' }, { key: 'exports', embed: 'exports' }] },
-  { group: 'platform', items: [{ key: 'worker', embed: 'worker' }] },
+  { group: 'platform', items: [{ key: 'worker', embed: 'worker' }, { key: 'ai' }] },
 ];
 const ALL = SETTING_GROUPS.flatMap((g) => g.items);
 
@@ -24,7 +28,8 @@ export function SettingsPage() {
       <>
         <div className="mb-2"><Button variant="ghost" size="sm" onClick={() => navigate('/teacher/settings')}><ArrowLeft />{T.back}</Button></div>
         <PageHeader title={title} description={text} />
-        <LegacyFrame key={picked.embed} target={{ page: 'teacher', embed: picked.embed }} title={`${T.title}: ${title}`} />
+        {picked.embed ? <LegacyFrame key={picked.embed} target={{ page: 'teacher', embed: picked.embed }} title={`${T.title}: ${title}`} />
+          : <Suspense fallback={<Loading />}><AiRoutesPage /></Suspense>}
       </>
     );
   }

@@ -195,11 +195,46 @@ describe('the app renders', () => {
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=traces');
     root.unmount();
     ({ el, root } = await render('#/teacher/settings'));
-    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(7);
+    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(8);
     root.unmount();
     ({ el, root } = await render('#/teacher/settings/team'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=projects');
     expect(el.textContent).toContain('All settings');
+    root.unmount();
+  });
+
+  it('the AI routes screen and the Home banner when Priority 1 is failing', async () => {
+    const g = { provider: 'gemini', model: 'gemini-2.5-flash' };
+    const pro = { provider: 'gemini', model: 'gemini-2.5-pro' };
+    const routes = {
+      version: 2, saved: true, lists: { default: [g, pro] }, built_in: { default: [g] }, updated_at: NOW - 60, by: 'teacher', history: [], uses: ['default', 'images'],
+      max_routes: 6, gemini_models: ['gemini-2.5-flash', 'gemini-2.5-pro'], enabled: true, price_table: { 'gemini-2.5-flash': [0.3, 2.5], 'gemini-2.5-pro': [1.25, 10] },
+      health: { routes: { 'gemini:gemini-2.5-flash': { state: 'red', failures: 6, answers_today: 1, failures_today: 9, fallbacks_today: 0 },
+        'gemini:gemini-2.5-pro': { state: 'green', failures: 0, answers_today: 7, failures_today: 0, fallbacks_today: 7 } }, final_failures_today: 2 },
+    };
+    const aiFetch = vi.fn(async (url: string) => {
+      const body = url.includes('/api/admin/ai-routes') ? routes : url.includes('/api/admin/tokens') ? { tokens: [] } : url.includes('/api/admin/requests') ? { requests: [], limit_requests: [] }
+        : url.includes('/api/admin/access-requests') ? { requests: [] } : url.includes('/api/admin/resource-requests') ? { waiting: [] } : url.includes('/api/admin/feedback') ? { portal: [] } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', aiFetch);
+    sessionStorage.setItem('session-teacher', 'x');
+    let { el, root } = await render('#/teacher/settings/ai');
+    await until(() => el.querySelector('li[data-route]'));
+    expect(el.querySelectorAll('li[data-route]')).toHaveLength(2);
+    expect(el.textContent).toContain('Failing, asked last');
+    expect(el.textContent).toContain('Costs about 4.2 times Priority 1');
+    expect(el.textContent).toContain('2 questions no route could answer today');
+    expect(el.querySelector('iframe')).toBeNull();
+    const save = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Save list') as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await act(async () => { (el.querySelector('button[aria-label^="Move down"]') as HTMLButtonElement).click(); });
+    expect(el.querySelector('li[data-route]')?.getAttribute('data-route')).toBe('gemini:gemini-2.5-pro');
+    expect(save.disabled).toBe(false);
+    root.unmount();
+    ({ el, root } = await render('#/teacher'));
+    await until(() => el.querySelector('[role="alert"]'));
+    expect(el.textContent).toContain('Your Priority 1 AI model (gemini:gemini-2.5-flash) is failing');
     root.unmount();
   });
 
