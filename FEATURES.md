@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 17 Dec 2026, through PR #106 (PR #104, retry time limits, has no row yet). `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
+**Last checked:** 18 Dec 2026, through PR #106 (PR #104, retry time limits, has no row yet). Newer rows come with their own PRs. `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 18 Dec | **F-install-update** Update cards in the portal: the platform version in version.json, a Home card when a release is out, a Version tab with update and go-back commands, kit badges and a student kit card (read-only) | PR open | #116 (Claude) | Merge, publish dev, run the CP1 and CP2 tests in the PR; the React parts need a yes to install the portal packages |
 | 17 Dec | **F-night-script** Night runs: `npm run night` builds the rows Ani picks in the night sheet with Claude Code, one checkpoint each, as draft PRs | PR open | #108 (Claude) | Merge, publish the sheet, run `npm run night -- --dry-run` |
 | 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | Merged | #96 (Claude) | Every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Step 0 Merged (Bedrock off by a setting); the rest Planned | #106 (Claude) | Test step 0 on dev, then say go for step 1 |
