@@ -1077,6 +1077,7 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
+| `engine-job-dead-letter` (only with the workflow engine) | a workflow job failed five times on the engine and went to its dead-letter queue (`EngineJobsDeadLetterQueue`); its fallback still runs at its deadline (docs/WORKFLOW_ENGINE.md) |
 | `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
 
 All notify `AlertsTopic`; the subscription is confirmed (a test alarm email was received). The cost budget on the account is the owner's own AWS Budget (not managed here).
@@ -1199,9 +1200,9 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
   "kitVersion": "2.23.0-dev",
   "mcpPackage": { "version": "2.23.0-dev" },
-  "testSteps": 128,
+  "testSteps": 129,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "engine-job-dead-letter"]
 }
 ```
 

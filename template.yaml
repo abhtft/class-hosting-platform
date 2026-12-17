@@ -210,6 +210,19 @@ Parameters:
     Description: >
       Claude connector: students add the portal to Claude as a custom connector and sign in with their token on a portal page. Served by the
       portal's own function (no new resource). While 'false' every connector address answers "Not found". See docs/CLAUDE_CONNECTOR.md.
+  WorkflowEngineEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Workflow engine for work that can wait (docs/WORKFLOW_ENGINE.md): a job queue that an engine (n8n on the teacher's laptop) pulls from, a signed route for its
+      results and heartbeat, and a sweeper that runs a fallback on AWS when a job passes its deadline. Live customer replies never wait on it. Needs ChatwootEnabled.
+      Before 'true': create the engine's secret (node tools/engine_ctl.mjs secret). Off ('false') creates nothing and changes nothing.
+  WorkflowEngineName:
+    Type: String
+    Default: laptop
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,39}$'
+    Description: The engine's short name, shown in Studio ("Engine laptop online"). Its signing secret is the Secrets Manager secret workflow-engine/<StackName>/<name>.
   WorkerEnabled:
     Type: String
     Default: 'false'
@@ -348,6 +361,8 @@ Conditions:
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
+  UseWorkflowEngine: !And [!Condition UseChatwoot, !Equals [!Ref WorkflowEngineEnabled, 'true']]
+  UseWorkflowEngineAlerts: !And [!Condition UseWorkflowEngine, !Condition UseAlerts]
   UseGatewayReserved: !Not [!Equals [!Ref GatewayReservedConcurrency, '0']]
   UseStorageReserved: !Not [!Equals [!Ref StorageReservedConcurrency, '0']]
   UseChatwootAdminReserved: !Not [!Equals [!Ref ChatwootAdminReservedConcurrency, '0']]
@@ -1776,6 +1791,107 @@ Resources:
           Properties:
             Schedule: rate(10 minutes)
 
+  # ---------- Workflow engine (docs/WORKFLOW_ENGINE.md): jobs that can wait, pulled by an engine on the teacher's laptop ----------
+  # The laptop opens no port: its bridge long-polls this queue with a key that can only receive, delete and extend messages on it (EngineBridgePolicy), and reports back
+  # through signed calls to /engine on the adapter's API. A message that fails five times lands in the dead-letter queue and the operators get an e-mail. SQS keeps a
+  # waiting job 14 days, so a laptop that is off delays the work but loses nothing; a job past its deadline runs its fallback on AWS (the sweeper below).
+  EngineJobsDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseWorkflowEngine
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  EngineJobsQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseWorkflowEngine
+    Properties:
+      MessageRetentionPeriod: 1209600 # a job waits up to 14 days for the engine
+      ReceiveMessageWaitTimeSeconds: 20 # long polling: one call a 20 seconds while idle
+      VisibilityTimeout: 120 # the bridge deletes a message once n8n has saved its job (seconds); otherwise it comes back for another try
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt EngineJobsDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  # Attach this to the one IAM user whose key sits on the laptop (docs/WORKFLOW_ENGINE.md, E2): it can take jobs from this queue and nothing else.
+  EngineBridgePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: UseWorkflowEngine
+    Properties:
+      Description: The workflow engine's bridge on the laptop - receive, delete and extend messages on the engine's job queue only.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:ChangeMessageVisibility, sqs:GetQueueAttributes]
+            Resource: !GetAtt EngineJobsQueue.Arn
+
+  # The engine's own function: the signed routes the bridge calls (POST /engine/jobs/<id>/events, PUT /engine/heartbeat) and, every 5 minutes, the deadline sweeper.
+  # It reads only the engine's signing secret, writes only job items, and never sends anything to a customer (only the platform does, in a later step).
+  WorkflowEngineFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseWorkflowEngine
+    Properties:
+      CodeUri: lambda/
+      Handler: workflow_engine.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 29
+      Environment:
+        Variables:
+          CHATWOOT_TABLE: !Ref ChatwootTable
+          WORKFLOW_ENGINE_ENABLED: 'true'
+          WORKFLOW_ENGINE_NAME: !Ref WorkflowEngineName
+          WORKFLOW_ENGINE_SECRET: !Sub 'workflow-engine/${AWS::StackName}/${WorkflowEngineName}'
+          ALERTS_TOPIC_ARN: !If [UseWorkflowEngineAlerts, !Ref AlertsTopic, '']
+      Policies:
+        - Statement:
+            - Effect: Allow # job items, the once-only event and action items, the heartbeat, the sweeper's hour buckets (read) and its cursor; single items, no scan
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['job#*', 'jobevent#*', 'jobaction#*', 'engine#*', 'jobdue#*', 'jobsweep#*']
+            - Effect: Allow # the engine's signing secret, read only
+              Action: secretsmanager:GetSecretValue
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:workflow-engine/${AWS::StackName}/${WorkflowEngineName}-??????'
+            - !If # an overdue job's fallback: one e-mail to the operators
+              - UseWorkflowEngineAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+      Events:
+        Engine:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatwootApi
+            Path: /engine/{proxy+}
+            Method: ANY
+        Every5Minutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+
+  EngineDeadLettersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseWorkflowEngineAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-engine-job-dead-letter'
+      AlarmDescription: A workflow job failed five times on the engine and went to the dead-letter queue. Its fallback runs at its deadline; check the bridge's log on the laptop (docs/WORKFLOW_ENGINE.md).
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent
+      Dimensions: [{Name: QueueName, Value: !GetAtt EngineJobsDeadLetterQueue.QueueName}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
   # ---------- Bedrock Knowledge Base trial (track B, step B0): the books on S3 Vectors, next to the current search, not used for answers ----------
   # The sources are copied by the teacher's tool (tools/kb_compare.py) to kb-sources/<business>/<shelf>/ with a metadata file each; the Knowledge Base reads only that prefix.
   BooksVectorBucket:
@@ -1976,6 +2092,9 @@ Resources:
           CHATWOOT_BOOKS_FUNCTION: !Ref ChatwootBooksFunction
           CHATWOOT_PROVIDER: !Ref ChatwootProvider
           ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']
+          WORKFLOW_ENGINE_ENABLED: !If [UseWorkflowEngine, 'true', 'false'] # the /admin/jobs and /admin/engine routes (workflow_engine.py)
+          WORKFLOW_ENGINE_QUEUE_URL: !If [UseWorkflowEngine, !Ref EngineJobsQueue, '']
+          WORKFLOW_ENGINE_NAME: !Ref WorkflowEngineName
       Policies:
         - Statement:
             - Effect: Allow # the registry only (tenant#..., agent#...) and the business's tool library (toolconn#..., tool#..., toolrev#...): single items, never a scan or a query, never a message item
@@ -2011,6 +2130,21 @@ Resources:
             - Effect: Allow # Studio's test chat: ask the one worker for a dry run and wait for its answer
               Action: lambda:InvokeFunction
               Resource: !GetAtt ChatwootWorkerFunction.Arn
+            - !If # workflow engine: make a job (job#, its idempotency item jobkey#, the business's list jobidx#, its deadline hour's bucket jobdue#) and read the engine's heartbeat (engine#); single items, no update
+              - UseWorkflowEngine
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['job#*', 'jobkey#*', 'jobidx#*', 'jobdue#*', 'engine#*']
+              - !Ref AWS::NoValue
+            - !If # workflow engine: put a new job on the engine's queue (send only, that one queue)
+              - UseWorkflowEngine
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt EngineJobsQueue.Arn
+              - !Ref AWS::NoValue
             - Effect: Allow # media upload forms and the check that a file arrived: only chatwoot-media/ (the form is signed with this role, so it can write nowhere else, and only up to the announced size)
               Action: [s3:PutObject, s3:GetObject]
               Resource: !Sub '${SitesBucket.Arn}/chatwoot-media/*'
@@ -3004,6 +3138,18 @@ Outputs:
     Condition: UseGemini
     Description: Class AI proxy for Gemini (given to student functions as OPENAI_BASE_URL, plus /v1)
     Value: !Sub 'https://${AiProxyApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  EngineJobsQueueUrl:
+    Condition: UseWorkflowEngine
+    Description: The workflow engine's job queue. Give it to the bridge on the laptop as JOBS_QUEUE_URL (engine/.env)
+    Value: !Ref EngineJobsQueue
+  EngineBridgePolicyArn:
+    Condition: UseWorkflowEngine
+    Description: Attach this policy to the IAM user whose key the bridge on the laptop uses (it can take jobs from the queue and nothing else)
+    Value: !Ref EngineBridgePolicy
+  EngineApiUrl:
+    Condition: UseWorkflowEngine
+    Description: Where the bridge reports results and its heartbeat. Give it to the bridge as PLATFORM_ENGINE_URL (engine/.env)
+    Value: !Sub 'https://${ChatwootApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/engine'
   ChatwootTableName:
     Condition: UseChatwoot
     Description: The Chatwoot adapter's table. Give it to tools/chatwoot_ctl.py as --table to create businesses (tenants), their service keys and agents

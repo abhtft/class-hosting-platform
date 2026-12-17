@@ -51,6 +51,7 @@ import chatwoot_runtime as engine
 import platform_settings
 import sheet_ownership
 import tool_library
+import workflow_engine
 from chatwoot_store import DynamoStore
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxVersionKB") * 2  # a version plus the room a request needs around it
@@ -1870,6 +1871,11 @@ def save_teach_test(store, tenant, name, sid, number, now):
 
 
 def route(store, tenant, method, path, event, now, invoke=None, files=None, trace_store=None, vault=None):
+    if path == "/admin/engine" or path == "/admin/jobs" or path.startswith("/admin/jobs/"):  # the workflow engine's jobs (workflow_engine.py; off unless WorkflowEngineEnabled)
+        try:
+            return workflow_engine.admin_route(tenant["tenant_id"], method, path, lambda: parse_body(event), now)
+        except workflow_engine.Invalid as error:
+            raise reg.Invalid(str(error))
     if path == "/admin/usage":  # this month's spend against the cap (any key of the business)
         return projects.usage_view(store, tenant, now) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     if path == "/admin/audit":  # the recent changes made through Studio

@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Workflow engine beside Studio, platform side (off by default; no kit change).** Guide: `docs/WORKFLOW_ENGINE.md`. Work that can wait runs on n8n on your laptop, which pulls jobs from a new SQS queue and sends back signed results; a customer's live reply never waits on it. New stack parameters `WorkflowEngineEnabled` (default `false`, needs the Chatwoot adapter) and `WorkflowEngineName` (default `laptop`). When on: the job queue and its dead-letter queue, a policy for the laptop's queue-only key, the engine's own function (`/engine/*` on the adapter's API and a 5-minute deadline sweeper that runs a fallback on AWS), the alarm `engine-job-dead-letter`, and Studio routes `GET`/`POST /admin/jobs`, `GET /admin/jobs/<id>`, `GET /admin/engine`. `engine/` holds the laptop's Docker setup (n8n, PostgreSQL, the bridge) and a hello flow; `tools/engine_ctl.mjs` makes the engine secret and the bridge's IAM user.
+- **What you must do:** nothing. To use it, follow the guide's setup on the dev stack first.
+- **Tests:** `tests/test_workflow_engine.py`, `tests/test_engine_bridge.py`, `tests/test_engine_flow.mjs`, `tests/test_engine_ctl.mjs`, `tests/test_template_engine.py`.
+
 **Night runs: Claude Code builds the features you pick, while you sleep (a tool on your laptop; no AWS or kit change).** Guide: `docs/NIGHT_RUNS.md`. `npm run night` reads a Google Sheet that you publish as CSV: a row runs only when you fill its Order and Model (`opus`, `sonnet` or `haiku`), with an optional Effort. For each row, lowest Order first, it makes a fresh worktree on a new branch, runs `claude -p` once to build the next checkpoint of the feature's plan (`tools/night/rules.md`), runs the tests and opens a draft PR. It never merges and never pushes to `develop` or `main`. Rows can be for this repo or for Studio. `--dry-run` shows what would run and changes nothing. Windows Task Scheduler can start it at 11:55 PM.
 - **What you must do:** nothing. To use it, follow the guide's one-time setup.
 - **Tests:** `tests/test_night.mjs` in `tests/run.mjs`.
