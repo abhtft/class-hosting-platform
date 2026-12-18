@@ -88,7 +88,8 @@ def handler(event, context):
     import connector
     if connector.is_connector_path(path):  # the Claude connector: sign-in and MCP (connector.py)
         import connector_site
-        connector_site.publish_preview = connector_preview  # a chat publishes to the preview only (connector_site.py)
+        connector_site.publish_preview = connector_preview
+        connector_site.publish_live = connector_live
         return connector.handle(event, site_url)
 
     name = authenticate(event)
@@ -146,6 +147,15 @@ def connector_preview(slug):
     import portal
     try:
         return publish(slug, preview=True)
+    except DeployError as e:
+        raise portal.PortalError(400, str(e))
+
+
+def connector_live(item):
+    """Direct live publish from a chat when previews are switched off (connector_site.py)."""
+    import portal
+    try:
+        return live_publish(item)
     except DeployError as e:
         raise portal.PortalError(400, str(e))
 

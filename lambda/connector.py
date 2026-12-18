@@ -40,15 +40,18 @@ SCOPE = "site"
 
 INSTRUCTIONS = (
     "This connector is the student's own website on their class hosting platform. Start with site_status: it gives the addresses, the "
-    "limits and whether publishing from a chat is switched on. "
+    "limits, whether preview sites are on, and whether a Python backend is switched on. "
     "The site is plain pages: HTML, CSS and JavaScript in text files, with index.html as the front page. No React, no build step, no "
     "pictures (the student uploads those in the portal and you link them). "
+    "When site_status says Backend is switched on, you can also save a Python 3.12 backend in backend/app.py (defining handler(event, context) "
+    "using class_app.App() -> app.handle(event), class_ai.ask, class_storage, class_log, and standard library only — helpers are bundled "
+    "automatically on publish) and call backend_logs to inspect /api/... logs and errors. "
     "Before changing a site, call list_files and read the files you will change, because the student may have changed them in another "
     "chat. Save with save_files: saving publishes nothing. "
-    "Publish only after the student says yes to it in this chat, then call publish with student_said_yes: true. Publishing goes to the "
-    "preview address, which only the student sees; to put it on the live site the student presses Make live in the portal. You can't "
-    "make a site live. undo brings back the previous chat publish, also only after the student says yes. "
-    "If a tool says the preview came from somewhere else, tell the student and ask before using replace_other. "
+    "Publish only after the student says yes to it in this chat, then call publish with student_said_yes: true. When previews are on, "
+    "publishing goes to the preview address and the student presses Make live in the portal; when previews are off, publishing updates "
+    "the live site directly. undo brings back the previous chat publish, also only after the student says yes. "
+    "If a tool says the site or preview came from somewhere else, tell the student and ask before using replace_other. "
     "Never ask the student for their portal token."
 )
 
@@ -57,7 +60,7 @@ TOOLS = [{
     "name": "site_status",
     "title": "Site status",
     "description": "The signed-in student's website: its live and preview addresses, whether the token is active, when it expires, the "
-                   "last publish, the saved draft, the limits for a chat-built site and whether the teacher switched the backend on.",
+                   "last publish, the saved draft, the limits for a chat-built site and the Python backend state.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     "annotations": {"readOnlyHint": True, "openWorldHint": False},
 }, {
@@ -76,8 +79,8 @@ TOOLS = [{
 }, {
     "name": "save_files",
     "title": "Save files",
-    "description": "Add or replace text files in the site's draft, and delete files from it. Each file is sent whole. Nothing is published: "
-                   "the draft keeps every earlier version for the teacher.",
+    "description": "Add or replace text files in the site's draft (including backend/app.py when Backend is switched on), and delete files "
+                   "from it. Each file is sent whole. Nothing is published: the draft keeps every earlier version for the teacher.",
     "inputSchema": {"type": "object", "properties": {
         "files": {"type": "array", "description": "Files to add or replace.", "items": {"type": "object", "properties": {
             "path": {"type": "string", "description": "A relative path such as index.html, about.html or css/style.css."},
@@ -87,22 +90,32 @@ TOOLS = [{
     "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 }, {
     "name": "publish",
-    "title": "Publish to the preview",
-    "description": "Publish the saved draft to the site's preview address, replacing what the preview showed. Only after the student says "
-                   "yes. The live site does not change: the student makes it live in the portal.",
+    "title": "Publish the site",
+    "description": "Publish the saved draft (and backend/app.py when present) to the preview address, or directly to the live site when "
+                   "previews are off. Only after the student says yes.",
     "inputSchema": {"type": "object", "properties": {
         "student_said_yes": _YES,
-        "replace_other": {"type": "boolean", "description": "true only after the student agreed to replace a preview that came from "
+        "replace_other": {"type": "boolean", "description": "true only after the student agreed to replace a site published from "
                                                             "somewhere else (a tool answer says when)."},
     }, "required": ["student_said_yes"], "additionalProperties": False},
     "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
 }, {
     "name": "undo",
     "title": "Undo the last publish",
-    "description": "Bring back the version the previous chat publish showed, on the preview and in the saved draft. One step back. Only "
+    "description": "Bring back the version the previous chat publish showed, on the site/preview and in the saved draft. One step back. Only "
                    "after the student says yes.",
     "inputSchema": {"type": "object", "properties": {"student_said_yes": _YES}, "required": ["student_said_yes"], "additionalProperties": False},
     "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
+}, {
+    "name": "backend_logs",
+    "title": "Read backend logs",
+    "description": "Recent log lines and errors from this site's Python backend (secrets masked). Use after testing /api/... routes.",
+    "inputSchema": {"type": "object", "properties": {
+        "minutes": {"type": "integer", "description": "Minutes back to check (1 to 60, default 15)."},
+        "limit": {"type": "integer", "description": "Maximum log lines to return (1 to 100, default 50)."},
+        "errors_only": {"type": "boolean", "description": "true to show only errors and tracebacks."},
+    }, "additionalProperties": False},
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
 }]
 
 
