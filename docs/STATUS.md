@@ -1,10 +1,10 @@
-# Project status (release 2.21.0)
+# Project status (release 2.22.0)
 
 > This document says **what is built** and **how well each part is proven**. What is not built yet is in [FUTURE.md](FUTURE.md). The release-by-release record is [CHANGELOG.md](../CHANGELOG.md); the exact facts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md). Updated at every release.
 
 ## 1. Summary
 
-- **Version 2.21.0**, public beta. One version number covers the platform, the student kit and the editor package (`VERSION`).
+- **Version 2.22.0** on `main` (prod still runs 2.20.0; `develop` is at 2.23.0-dev), public beta. One version number covers the platform, the student kit and the editor package (`VERSION`).
 - **Built and released:** the install and update tooling, student sites with custom domains, student backends, class AI, class storage, class knowledge (books), background jobs, traces, project sync, add-ons, sign in with Google for student apps, the settings registry, the optional compute worker, the signed student kit that keeps itself in step with the teacher's version, teacher-approved AWS extras (R1–R4), Playground, lead analytics (L1), app baseline (A–G), student kit phase 2 (K1–K6), public project names, structured feedback, master switch, teacher exports (X1), build levels (L1–L3), two-environment dev/prod workflow & per-stack names, upgraded `transfer` move tool, kit versioning V1 & `npm run kit update`, token-free site template repos, Teacher Inbox, site feedback (`/api/_feedback`), EU3 delete-my-data, EU4 moderation, EU16 strict CSP, Student Media Phase M1, app quality visit test & attention manager, Studio books store/read & cost caches, and Studio chat on client sites.
 - **Proven:** the author installed, updated, deployed and used the `2.20.0` platform on a real AWS account (`node setup.mjs verify --user abhishek --profile default` passes end-to-end against `2.20.0`; `2.21.0` AWS changes wait for `plan` and `apply` on dev/prod), and the test suite (`node tests/run.mjs`, 115 steps) runs without AWS and passes on Windows and Linux. The live smoke test (`tests/live_smoke.py`) covers sites, backends, storage and the portal, but **not yet** knowledge, traces, jobs or the compute worker.
 - **Not proven:** use by anyone other than the author, classes of more than a few dozen students, regions other than `us-east-1`, a clean install of the current version on a new account, and moving a class to another account.
@@ -17,7 +17,7 @@
 | **Backup and move** | `export` and `import` (including books and projects; not traces), `transfer` between accounts (rehearsed with simulated accounts only), point-in-time recovery for stored student data | [TEACHER_SETUP.md](TEACHER_SETUP.md) | 1.1, 2.3.2 |
 | **Teacher portal** | Tokens, extend, take a site offline, feature switches per student, Usage, Requests, Feedback, Leads, Exports, Library, Traces, Projects, Worker; "All features" master switch, public project names, and build-level limits in the drawer | [TEACHER_SETUP.md](TEACHER_SETUP.md), [API_REFERENCE.md](API_REFERENCE.md) | 1.0 to 2.20.0 |
 | **Student sites** | Publish a site to `https://<name>.<domain>/` or a `cloudfront.net` address; security headers; install as an app (add to home screen); app baseline shell and standard pages | [STUDENT_KIT.md](STUDENT_KIT.md), [APP_BASELINE.md](APP_BASELINE.md) | 1.0, 2.0.0, 2.6.0, 2.20.0 |
-| **Custom domains** | A student's own domain, switched on per student | [TEACHER_SETUP.md](TEACHER_SETUP.md) | 1.2.1 |
+| **Custom domains** | A student's own domain, switched on per student; since 2.22.0 (released, not yet applied) it opens with and without `www.` (the bare name answers with a 301 to the `www.` name) | [TEACHER_SETUP.md](TEACHER_SETUP.md) | 1.2.1, 2.22.0 |
 | **Student backends** | One Python or Node function per student behind `/api/...`; 27 s per request, 3,008 MB memory, 50 MB zipped; monthly run allowance; logs | [STUDENT_KIT.md](STUDENT_KIT.md), [../student/BACKEND.md](../student/BACKEND.md) | 1.0, 2.5.2 |
 | **Class AI** | A capped, revocable AI key per student (OpenRouter or Google Gemini); the teacher sets the dollar cap | [AI_CONNECTOR.md](AI_CONNECTOR.md) | 1.0, 1.1 |
 | **Class storage** | Capped records and files per student, reached through one helper | [STORAGE_CONNECTOR.md](STORAGE_CONNECTOR.md) | 1.x (live 2026-10-24) |

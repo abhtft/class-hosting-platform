@@ -17,6 +17,8 @@ import { createLeadsTab, leadsFeature } from './leads_admin.js';
 import { createSiteFeedbackSection, siteFeedbackFeature } from './site_feedback.js';
 import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
+import { OWNER_ONLY_TABS, createAdminsTab } from './staff_admin.js';
+import { start as startGoogle } from './google.js';
 import { closeEmbed, embedChanged, embedMode, startEmbed } from './embed.js';
 import { kitStatus } from './updates.js';
 import { homeUpdateCard, readLatestRelease, readNewestKit, readPortalVersion, versionSection } from './updates_view.js';
@@ -40,6 +42,7 @@ const EMBED = embedMode(); // shown inside the new portal (web/embed.js): no hea
 let firstLoad = !EMBED; // at the first load the page opens on the Inbox when something is waiting
 const googleTab = createGoogleTab({ call: (path, options) => call(path, options), render: () => render() }); // Google sign-in, students and requests (google_admin.js)
 const exportsTab = createExportsTab({ call: (path, options) => call(path, options), render: () => render() }); // spreadsheet files (exports.js)
+const adminsTab = createAdminsTab({ call: (path, options) => call(path, options), render: () => render() }); // the owner's admins and activity (staff_admin.js)
 const siteFeedback = createSiteFeedbackSection({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id) }); // every site's Feedback form messages (site_feedback.js)
 const leadsTab = createLeadsTab({ call: (path, options) => call(path, options), render: () => render(), openDrawer: (id) => openDrawer(id), tokens: () => tokens }); // every site's leads (leads_admin.js)
 let query = '';
@@ -195,7 +198,7 @@ function render() {
   $('inbox-badge').classList.toggle('hidden', inbox.requests === 0);
   $('inbox-feedback').textContent = inbox.feedback;
   $('inbox-feedback').classList.toggle('hidden', inbox.feedback === 0);
-  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports', 'version']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports', 'version', 'admins']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -228,6 +231,8 @@ function render() {
     rows = googleTab.view();
   } else if (tab === 'worker') {
     rows = workerTab();
+  } else if (tab === 'admins') {
+    rows = adminsTab.view();
   } else {
     rows = storageTab();
   }
@@ -1529,6 +1534,7 @@ $('login-form').addEventListener('submit', async (e) => {
     session('teacher', s);
     e.target.reset();
     show(true);
+    applyRole();
     load().then(() => { if (EMBED) openEmbedded(); });
   } catch (err) {
     $('login-error').textContent = err.message;
@@ -1561,6 +1567,27 @@ $('tab-traces').onclick = async () => { tab = 'traces'; render(); await loadTrac
 $('tab-projects').onclick = async () => { tab = 'projects'; render(); await loadProjects(); render(); };
 $('tab-google').onclick = async () => { tab = 'google'; render(); await googleTab.load(); render(); };
 $('tab-worker').onclick = async () => { tab = 'worker'; render(); await loadWorker(); render(); };
+$('tab-admins').onclick = async () => { tab = 'admins'; render(); await adminsTab.load(); };
+
+/** Admins (docs/ADMINS.md): the owner sees the Admins tab when admins are switched on; an admin does not see the owner-only tabs. */
+async function applyRole() {
+  const me = await adminsTab.whoAmI();
+  $('tab-admins').classList.toggle('hidden', !(me.enabled && me.role === 'owner'));
+  for (const name of OWNER_ONLY_TABS) $(`tab-${name}`).classList.toggle('hidden', me.role === 'admin');
+  if (me.role === 'admin' && OWNER_ONLY_TABS.includes(tab)) { tab = 'inbox'; render(); }
+}
+
+/** The sign-in page's Sign in with Google (admins): shown only when the server says admins can sign in. */
+async function staffGoogle() {
+  try {
+    const config = await api('/api/teacher/google/config');
+    if (!config.enabled) return;
+    $('staff-google').classList.remove('hidden');
+    $('staff-google-button').onclick = () => startGoogle(config, 'admin').catch(() => { $('staff-google-error').textContent = 'Could not start the sign-in. Try again.'; });
+  } catch {
+    // the button is a convenience: the password login is always there
+  }
+}
 
 setInterval(() => { if (session('teacher') && !document.hidden && !document.querySelector('dialog[open]:not(.drawer)')) load(); }, 60000);
 startEmbed(EMBED);
@@ -1571,4 +1598,4 @@ async function openEmbedded() {
     else $('error').textContent = 'That project is not on the list.';
   } else $(`tab-${EMBED.what}`)?.click();
 }
-if (session('teacher')) { show(true); load().then(() => { if (EMBED) openEmbedded(); }); } else show(false);
+if (session('teacher')) { show(true); applyRole(); load().then(() => { if (EMBED) openEmbedded(); }); } else { show(false); staffGoogle(); }

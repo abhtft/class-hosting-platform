@@ -652,24 +652,49 @@ def get_token(tid):
 
 
 # ---------- routing ----------
+# Who is behind the admin request being handled (staff.py): set by the admin routes, cleared for every request.
+_actor = {"now": None}
+
+
+def actor_by():
+    """How a teacher-side decision records who made it: "teacher" for the owner (as before), "admin:<address>" for an admin."""
+    actor = _actor["now"]
+    return f"admin:{actor['name']}" if actor and actor["role"] == "admin" else "teacher"
+
+
 def handle(event, site_url, now=None):
     now = int(now if now is not None else time.time())
     method = event["requestContext"]["http"]["method"]
     path = event["rawPath"].rstrip("/")
+    _actor["now"] = None
     if path.startswith("/api/teacher/") and os.environ.get("TEACHER_NEEDS_ORIGIN") == "true" and not trusted_ip.origin_ok(trusted_ip.lower_headers(event)):
         # the teacher pages are reached only through the portal's CloudFront address, never the API's own execute-api address
         log("teacher_direct_call_refused", ip=trusted_ip.ip_hash(client_ip(event)))
         return reply(403, error="Open the teacher page through the portal's own address.")
     try:
         body = parse_body(event) if method in ("POST", "PUT") else {}
-        return dispatch(method, path, body, event, now, site_url)
+        result = dispatch(method, path, body, event, now, site_url)
+        actor = _actor["now"]
+        if actor and method != "GET" and result.get("statusCode", 500) < 400:
+            import staff
+            if staff.enabled():
+                staff.record_route(actor, method, path, now)  # the owner's and admins' changes, in Settings, Activity
+        return result
     except PortalError as e:
         return reply(e.status, error=str(e))
+    finally:
+        _actor["now"] = None
 
 
 def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("POST", "/api/teacher/login"):
         return teacher_login(body, event, now)
+    if path.startswith("/api/teacher/google/"):  # the owner's and admins' sign-in with Google (staff.py)
+        import staff
+        routed = staff.teacher_route(method, path, body, event, now)
+        if routed is None:
+            return reply(404, error="Unknown route.")
+        return reply(routed[0], **routed[1])
     if (method, path) == ("POST", "/api/student/login"):
         return student_login(body, now, site_url)
     if path in ("/api/student/pair/start", "/api/student/pair/poll"):  # a computer asks for a pairing code, before anybody is signed in (access.py)
@@ -802,7 +827,16 @@ def dispatch(method, path, body, event, now, site_url):
         return reply(200, token=view(item, now, site_url), **extra)
 
     if path.startswith("/api/admin/"):
-        teacher = verify_session("teacher", event, now)
+        import staff
+        actor = staff.current(event, now)  # the teacher session, or (with admins switched on) an admin's (staff.py)
+        staff.check_route(actor, method, path)  # a short list stays the owner's
+        _actor["now"] = actor
+        teacher = actor["label"]
+        if path.startswith("/api/admin/staff"):
+            routed = staff.admin_route(method, path, body, event, actor, now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            return reply(routed[0], **routed[1])
         if (method, path) == ("GET", "/api/admin/tokens"):
             items = sorted(db().list_prefix("tok#"), key=lambda i: -i["created_at"])
             return reply(200, tokens=[view(i, now, site_url) for i in items])
