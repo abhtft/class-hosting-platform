@@ -28,7 +28,10 @@ Teacher (password -> signed session, 8 h):
   POST /api/admin/tokens/{id}/deny       {reason?}
   POST /api/admin/tokens/{id}/domain-access   {enabled}   switch custom domains on/off for a student
   POST /api/admin/tokens/{id}/backend    {enabled?, runs_limit?, runs_period?, inflight_per_student?}   backend on/off, run allowance, requests at once
-  POST /api/admin/tokens/{id}/ai         {enabled?, limit_usd?, period?, model?, provider? (openrouter|gemini)}   class AI connector (ai.py); {} refreshes usage
+  POST /api/admin/tokens/{id}/ai         {enabled?, limit_usd?, period?, model?, provider? (openrouter|gemini), no_fallback?}   class AI connector (ai.py); {} refreshes usage
+  GET  /api/admin/ai-routes              the central AI route list, its version and history (ai_routes.py)
+  PUT  /api/admin/ai-routes              {version, lists: {default: [route], images?: [route]}} or {version, reset: true}   save (409 when someone saved in between)
+  POST /api/admin/ai-routes/test         {route}   ask one route a tiny question, no fallback
   POST /api/admin/tokens/{id}/storage    {enabled?, data_mb?, files_mb?, ops_limit?, ops_period?}   class storage connector (storage.py)
   POST /api/admin/tokens/{id}/storage/clear   {scope: data | files | all}   delete a student's stored data and/or files
   GET  /api/admin/storage                storage across the class: per student sizes and counts, totals (never the content)
@@ -191,6 +194,21 @@ class DynamoStore:
             raise
         return int(result["Attributes"]["count"])
 
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        """Atomically add each number in `deltas` to its field (made at 0 when missing), and set updated_at (and ttl). Returns nothing."""
+        names, values = {"#u": "updated_at"}, {":u": int(now if now is not None else time.time())}
+        update = "SET #u = :u"
+        if ttl is not None:
+            names["#t"], values[":t"] = "ttl", ttl
+            update += ", #t = :t"
+        adds = []
+        for i, (field, delta) in enumerate(deltas.items()):
+            names[f"#a{i}"], values[f":a{i}"] = field, delta
+            adds.append(f"#a{i} :a{i}")
+        if adds:
+            update += " ADD " + ", ".join(adds)
+        self.table.update_item(Key={"pk": pk}, UpdateExpression=update, ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+
     def counter_sub(self, pk, now=None):
         """Decrement item["count"] but never below zero. Returns the new count or None if it was already zero."""
         from botocore.exceptions import ClientError
@@ -254,6 +272,15 @@ class MemoryStore:
             if ttl is not None:
                 item["ttl"] = ttl
             return item["count"]
+
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        with self.lock:
+            item = self.items.setdefault(pk, {"pk": pk})
+            for field, delta in deltas.items():
+                item[field] = item.get(field, 0) + delta
+            item["updated_at"] = int(now if now is not None else time.time())
+            if ttl is not None:
+                item["ttl"] = ttl
 
     def counter_sub(self, pk, now=None):
         with self.lock:
@@ -781,6 +808,12 @@ def dispatch(method, path, body, event, now, site_url):
             return reply(200, tokens=[view(i, now, site_url) for i in items])
         if (method, path) == ("POST", "/api/admin/tokens"):
             return reply(201, **create_token(body, now, site_url))
+        if path == "/api/admin/ai-routes" or path == "/api/admin/ai-routes/test":  # the central AI route list (ai_routes.py)
+            import ai_routes
+            routed = ai_routes.admin_route(method, path, body, "teacher", now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            return reply(routed[0], **routed[1])
         if path == "/api/admin/access-requests" or path.startswith("/api/admin/access-requests/"):  # requests from Google-signed-in students (access.py)
             import access
             routed = access.admin_route(method, path, body, now, site_url)

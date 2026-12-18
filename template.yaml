@@ -128,6 +128,13 @@ Parameters:
     Description: >
       Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
       AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
+  AiRouterEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Sends the Gemini proxy's and the site chat's model calls through one shared router (lambda/ai_router.py): a route list, one time
+      limit per call, short random pauses and a quick move to the next route when one is refused. Off: today's code runs unchanged.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -364,6 +371,7 @@ Conditions:
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
   HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
@@ -402,6 +410,7 @@ Globals:
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
         AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
+        AI_ROUTER_ENABLED: !Ref AiRouterEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']
@@ -1722,6 +1731,18 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['mem#*']
+            - Effect: Allow # the central AI route list (aicfg#platform), read about once a minute by the AI router (ai_routes.py); nothing else in the tokens table
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aicfg#*']
+            - Effect: Allow # the AI routes' health memory and daily counters (ai_health.py): a counter per route per minute and per day; no other item
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aihealth#*', 'aistat#*']
             - !If # traces: it writes the trace of each message it answered, under a business's own prefix (t#cw:<business>#...) and nowhere else in that table; it never reads or deletes
               - UseTraces
               - Effect: Allow
@@ -2774,6 +2795,38 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
 
+  AiFinalFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-final-failures'
+      AlarmDescription: Several AI calls failed on every route of the central list in 15 minutes. Open Settings, AI routes, to see which route is red, or run node setup.mjs ai-routes list.
+      Namespace: ClassPlatform/AI
+      MetricName: FinalFailures
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFallbackAnswersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-fallback-answers'
+      AlarmDescription: Many AI answers came from a fallback route in an hour, so Priority 1 is failing. Answers still go out; a fallback may cost more.
+      Namespace: ClassPlatform/AI
+      MetricName: FallbackAnswers
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
   ChatwootFailedAnswersAlarm:
     Type: AWS::CloudWatch::Alarm
     Condition: UseChatwootAlerts
@@ -2989,6 +3042,9 @@ Outputs:
     Value: !GetAtt PortalDistribution.DomainName
   PortalDistributionId:
     Value: !Ref PortalDistribution
+  DeployFunctionName:
+    Description: The deploy function's name (used by node setup.mjs ai-routes, which calls it directly)
+    Value: !Ref DeployFunction
   TokensTableName:
     Value: !Ref TokensTable
   AlertsTopicArn:

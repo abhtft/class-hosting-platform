@@ -939,6 +939,71 @@
       ]
     },
     {
+    "key": "ai.routerEnabled",
+    "group": "ai",
+    "title": "Shared AI router with a priority list",
+    "help": "On: the Gemini proxy and the site chat ask models through one router: a route list (Priority 1, Fallback 1, ...), one time limit per call, short random pauses, and a quick move to the next route when one is refused. Off: today's code runs unchanged.",
+    "unit": "true or false",
+    "default": "false",
+    "choices": [
+      "false",
+      "true"
+    ],
+    "scope": "deploy",
+    "risk": "careful",
+    "cost": "A fallback route may cost more per answer than Priority 1.",
+    "env": "AI_ROUTER_ENABLED",
+    "template": "Parameter:AiRouterEnabled",
+    "code": [
+      "ai_router.enabled"
+    ]
+    },
+    {
+    "key": "ai.routeWaitSeconds",
+    "group": "ai",
+    "title": "Wait per try on one AI route",
+    "help": "How long the router waits for one route before it moves on, when the route names no wait of its own. Always cut to the time left in the call.",
+    "unit": "seconds",
+    "default": 12,
+    "min": 3,
+    "max": 28,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_router.WAIT_SECONDS"
+    ]
+    },
+    {
+    "key": "ai.routesCacheSeconds",
+    "group": "ai",
+    "title": "How long the AI route list is kept in memory",
+    "help": "Each function reads the central AI route list again after this many seconds, so a saved change reaches every answer within this time.",
+    "unit": "seconds",
+    "default": 60,
+    "min": 10,
+    "max": 600,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.CACHE_SECONDS"
+    ]
+    },
+    {
+    "key": "ai.maxRoutes",
+    "group": "ai",
+    "title": "Most routes in one AI list",
+    "help": "The most routes one list may hold (Priority 1 and its fallbacks). More routes can make a failing call wait longer before it gives up.",
+    "unit": "routes",
+    "default": 6,
+    "min": 2,
+    "max": 10,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.MAX_ROUTES"
+    ]
+    },
+    {
       "key": "storage.maxValueKB",
       "group": "storage",
       "title": "Largest stored value",
@@ -5272,6 +5337,19 @@
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter student's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
+    {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not a teacher's knob."},
+    {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},
+    {"code": "ai_health.BUCKET_SECONDS", "reason": "One failure counter per route per minute (60 s): the unit of the health rule."},
+    {"code": "ai_health.CACHE_SECONDS", "reason": "A function re-reads a route's health at most every 10 s, so health reads stay cheap."},
+    {"code": "ai_health.DAY_TTL_SECONDS", "reason": "Daily AI route counters are kept five weeks, then DynamoDB removes them."},
+    {"code": "ai_routes.HISTORY", "reason": "Earlier saves of the AI route list kept on its item (20), so a teacher can see what changed: a record, not a limit a teacher tunes."},
+    {"code": "ai_router.RETRY_STATUSES", "reason": "HTTP statuses that mean busy for a moment (408, 429, 500, 502, 503, 504): the meaning of each status, documented in AI_CONNECTOR.md section 14, not a limit a teacher tunes."},
+    {"code": "ai_router.NEXT_STATUSES", "reason": "HTTP statuses that mean this route cannot answer (401, 402, 403, 404): the meaning of each status, not a limit a teacher tunes."},
+    {"code": "ai_router.PAUSE_BASE", "reason": "First pause before a busy route is tried again (0.5 s, random below it): kept short so a fallback still fits the call's time limit."},
+    {"code": "ai_router.PAUSE_CAP", "reason": "Longest pause before a busy route is tried again (4 s), and the longest Retry-After kept: more would leave no time for the next route."},
+    {"code": "ai_router.RESERVE_SECONDS", "reason": "Seconds kept free at the end of an AI call (1) for the caller's own work after the answer: part of the time limit's design, not a tuning knob."},
+    {"code": "ai_router.MIN_TRY_SECONDS", "reason": "Shortest try worth making (2 s): a model cannot answer faster, so the call stops instead of a try that is sure to time out."},
     {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Undo (5): the history the portal shows, private zips under releases/, not a limit a teacher tunes."},
     {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit a teacher tunes."},
     {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit a teacher tunes."},
