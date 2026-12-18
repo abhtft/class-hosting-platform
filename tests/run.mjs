@@ -269,6 +269,17 @@ await step('Chatwoot adapter: the runtime (the live version configuration, fence
   }
 });
 
+await step('workflow engine: off by default; a job is made once per business and key with its input only in the queue; signed engine calls (bad, old and replayed signatures refused); a repeated event ignored, status only forward, each action once; the sweeper reads only its hour buckets and runs the fallback of an overdue job once; the heartbeat; the job routes of Studio; the bridge on the laptop deletes a job only once n8n has it and its signatures match the checks of the platform and the hello flow; the template keeps it off, separate and least-privilege', () => {
+  for (const test of ['test_workflow_engine.py', 'test_engine_bridge.py', 'test_template_engine.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_engine_flow.mjs', 'test_engine_ctl.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8', env: { ...process.env, PYTHON: python } });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+});
+
 await step('traces from the student kit (Node): one answer carries one trace id to the search and the AI call, the helper own steps are sent once, an agent run sends a step per tool call and keeps its trace across approval, an unreachable trace service changes nothing; npm run traces lists and shows the own answers of a student in both views', () => {
   for (const test of ['test_class_trace.mjs', 'test_traces_cli.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
