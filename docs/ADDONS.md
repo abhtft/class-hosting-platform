@@ -1,6 +1,6 @@
 # Add-ons: approved skills and open-source packages
 
-Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI editor can add to a project: a **skill** (a guide that makes the AI better at one job) or a **module** (an open-source package for the site, with a guide). The later phases are in [FUTURE.md](FUTURE.md) section 6.
+Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI editor can add to a project: a **skill** (a guide that makes the AI better at one job), a **module** (an open-source package for the site, with a guide), an **app** (a few files and short edits) or, since kit 2.23.0, a **lettering preset** (heading fonts for one kind of site, see [Lettering presets](#lettering-presets-kit-2230)). The later phases are in [FUTURE.md](FUTURE.md) section 6.
 
 ## For students (and their AI editor)
 
@@ -34,6 +34,29 @@ Kit 2.4.0. An **add-on** is something the teacher approved that a student's AI e
 | `installable-app` | app | Install button and home-screen icon: a manifest, the install script and default icons, plus six lines in `index.html` (`frontend/public`, no store) | written for this platform |
 | `app-baseline` | app | Wraps an app made before kit 2.20.0 in the platform's shell (header, footer, routes, not-found page, crash screen, theme switch): `site.json` plus three short edits in `App.tsx`, see [APP_BASELINE.md](APP_BASELINE.md) | written for this platform |
 
+## Lettering presets (kit 2.23.0)
+
+A lettering preset gives a site its heading font, chosen for one kind of site, with a Hindi partner font where the site needs one. A site uses one preset at most. All fonts are open-source (OFL-1.1) packages from Fontsource, built into the site, so nothing is loaded from Google Fonts or any other site.
+
+| Preset | Headings | Script line | Hindi | Fits | Largest download |
+|---|---|---|---|---|---|
+| `type-classic` | Playfair Display 700 | | Tiro Devanagari Hindi | coaching | about 120 KB |
+| `type-modern` | Inter (also the body text) | | | tool, portfolio | about 47 KB |
+| `type-warm` | DM Serif Display | Dancing Script | Kalam | shop | about 155 KB |
+| `type-celebration` | Playfair Display 700 | Great Vibes | Amita | event | about 115 KB |
+| `type-friendly` | Baloo 2 700 (Latin and Hindi) | | Baloo 2 | community, coaching | about 83 KB |
+| `type-hindi-first` | Rozha One (Latin and Hindi) | | Rozha One | coaching, shop, other | about 89 KB |
+
+How it works:
+
+1. `npm run addons -- add type-warm` installs the font packages (pinned like a module), copies `frontend/src/type-preset.css` and adds `import './type-preset.css'` above the `styles.css` import in `main.tsx`.
+2. The file loads only the weights it names, with `font-display: swap`, a fallback face sized to match (so the page does not jump when the font arrives) and, for Hindi, a Devanagari-only range, so an English page never downloads the Hindi font.
+3. It sets `--ui-font-display` (and `--ui-font-accent` for a script line) and uses them for `h1`, `h2`, `h3` and the `.ui-script` class. The rules live in the preset file, not in the kit's `tokens.css`, so a site without a preset (and the teacher portal, which shares `tokens.css`) looks exactly as before. Because the preset is imported before `styles.css`, the student's own styles can still override it.
+4. The script font is for one short line in a hero (a greeting, a tagline), on the `.ui-script` class. It is never for body text, buttons, links, prices or phone numbers.
+5. `remove` takes the file, the import and the font packages out again (a package that another add-on still uses, such as Inter with `font-inter`, stays).
+
+`npm run check` adds a lettering section: more than two font families, more than 200 KB of fonts on a page, a Hindi page whose fonts have no Devanagari, and a script font in the wrong place each give a warning. A `<link>` to Google Fonts or a stylesheet `@import` from another site is a `security-blocked` warning: since kit 2.23.0 the security policy allows stylesheets only from the site itself.
+
 Each module was added to a fresh kit with real npm, built with TypeScript and Vite using exactly the code in its guide, and removed again, before it went in.
 
 ## What makes it safe
@@ -65,7 +88,9 @@ Phase 2 (a teacher tab with per-class switches and usage counts) and phase 3 (te
 | `starter/template/tools/addons.mjs` | The command and the editor tools' engine: `list`, `show`, `add`, `remove`, `verify` |
 | `starter/template/tools/addons/catalog.json` | The approved add-ons |
 | `starter/template/tools/addons/skills/*.md` | The eleven skills |
+| `starter/template/tools/addons/files/type/*.css` | The six lettering presets |
 | `starter/addons/pin.mjs` | Maintainer tool that pins the catalogue (not part of the student kit) |
 | `starter/mcp/server.mjs` | The tools `list_addons`, `add_addon`, `remove_addon` |
 | `tests/test_addons.mjs` | The catalogue rules, add and remove, the refusals and rollbacks, the command from a built kit |
+| `tests/test_type_presets.mjs` | The lettering presets: catalogue rules, add and remove, the tokens, the check warnings |
 | `skills/`, `addons.json` (in a student's project) | The guides and the record of what was added |
