@@ -45,13 +45,13 @@ BASE = f"http://127.0.0.1:{server.server_address[1]}/v1"
 
 
 def env(**values):
-    for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_MOCK", "AI_TIMEOUT", "AWS_LAMBDA_FUNCTION_NAME"):
+    for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_MOCK", "AI_TIMEOUT", "AWS_LAMBDA_FUNCTION_NAME", "AI_FALLBACK_MODELS"):
         os.environ.pop(name, None)
     os.environ.update(values)
 
 
 def platform(**extra):
-    env(OPENAI_API_KEY=KEY, OPENAI_BASE_URL=BASE, AI_MODEL="the-model", **extra)
+    env(**{"OPENAI_API_KEY": KEY, "OPENAI_BASE_URL": BASE, "AI_MODEL": "the-model", **extra})
     script.clear()
     seen.clear()
 
@@ -106,6 +106,29 @@ result, out = run(class_ai.ask, PROMPT)
 assert isinstance(result, class_ai.AiError) and result.kind == "busy" and len(seen) == 2, result
 everything += [out, str(result)]
 print("  ok  429/5xx are retried once, then busy")
+
+# 4b. the platform's own AI address (keys ga_...) retries and falls back itself: one try; a used-up allowance is cap_reached
+platform(OPENAI_API_KEY="ga_site.platformkey0123456789")
+script += [(503, "oops", 0), (200, OK, 0)]
+result, _ = run(class_ai.ask, "hi")
+assert isinstance(result, class_ai.AiError) and result.kind == "busy" and len(seen) == 1, "no second try through the platform"
+platform(OPENAI_API_KEY="ga_site.platformkey0123456789")
+script.append((429, json.dumps({"error": {"code": "insufficient_quota", "message": "Your AI allowance is used up for now."}}), 0))
+result, _ = run(class_ai.ask, "hi")
+assert isinstance(result, class_ai.AiError) and result.kind == "cap_reached" and len(seen) == 1, result
+print("  ok  through the platform: one try (it already retries and falls back); 429 insufficient_quota is cap_reached")
+
+# 4c. AI_FALLBACK_MODELS: an OpenRouter key sends OpenRouter's own fallback list; a chosen model or a platform key does not
+platform(AI_FALLBACK_MODELS="google/gemini-3.5-flash-lite, anthropic/claude-haiku-5.5,the-model,a/b,c/d")
+result, _ = run(class_ai.ask, "hi")
+assert seen[0]["body"]["model"] == "the-model" and seen[0]["body"]["models"] == ["the-model", "google/gemini-3.5-flash-lite", "anthropic/claude-haiku-5.5", "a/b"], seen[0]["body"]
+platform(AI_FALLBACK_MODELS="a/b")
+run(class_ai.ask, "hi", model="my/own")
+assert "models" not in seen[0]["body"] and seen[0]["body"]["model"] == "my/own"
+platform(OPENAI_API_KEY="ga_site.platformkey0123456789", AI_FALLBACK_MODELS="a/b")
+run(class_ai.ask, "hi")
+assert "models" not in seen[0]["body"]
+print("  ok  AI_FALLBACK_MODELS: sent as models (own model first, 3 more at most), not with a chosen model or a platform key")
 
 # 5. timeouts
 platform(AI_TIMEOUT="1")

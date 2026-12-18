@@ -452,4 +452,11 @@ Example file for `set`:
 - Each finished call prints one CloudWatch metric line (namespace `ClassPlatform/AI`): `FinalFailures` and `FallbackAnswers`. With an alert address and `AiRouterEnabled=true`, two alarms e-mail you: 3 or more final failures in 15 minutes, and 20 or more fallback answers in an hour.
 - The site chat worker may read and add to `aihealth#*` and `aistat#*` (and read `aicfg#*`), nothing else in the tokens table. When the table cannot be reached, answers are unchanged and the view says "unknown".
 
+**Student kits (kit 2.23.0).**
+- **OpenRouter students.** With the router on, an OpenRouter student's function also gets `AI_FALLBACK_MODELS`: up to 3 other OpenRouter models of the central `default` list, in its order, without the student's own model. A pinned student (`no_fallback`) gets none. `class_ai` sends them with `AI_MODEL` as OpenRouter's own `models` list, so OpenRouter answers with the next model when the student's is down. A student who passes their own `model=` asks only that model.
+- **Saving the list** re-applies every OpenRouter student's function. This is best effort: a busy function keeps the old list until its next AI change. The save's answer lists `students_updated`.
+- **Through the platform's AI address** (keys `ga_...`), `class_ai` makes one try and no second one, because the proxy already retries and falls back. With an OpenRouter key it still tries twice.
+- A 429 that says `insufficient_quota` is `cap_reached`, not `busy`.
+- `class_agent` no longer retries a step itself.
+
 **What changes for site chat.** The 3 second second round (`chatwoot.llmRetryPauseSeconds`) is not used: the router's own pause and the next route replace it.

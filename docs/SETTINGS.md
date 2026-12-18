@@ -587,6 +587,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `ai.MAX_FALLBACK_MODELS` | OpenRouter models an OpenRouter student's function gets as fallbacks (3), so a direct call stays short and its cost easy to read. |
 | `ai_health.RED_FAILURES` | Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not a teacher's knob. |
 | `ai_health.PROBE_SECONDS` | A red AI route is tried again after a quiet minute (60 s): part of the health rule. |
 | `ai_health.BUCKET_SECONDS` | One failure counter per route per minute (60 s): the unit of the health rule. |

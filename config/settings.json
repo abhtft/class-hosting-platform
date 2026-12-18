@@ -5332,6 +5332,7 @@
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
   ],
   "fixed": [
+    {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter student's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
     {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not a teacher's knob."},
     {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},
     {"code": "ai_health.BUCKET_SECONDS", "reason": "One failure counter per route per minute (60 s): the unit of the health rule."},
