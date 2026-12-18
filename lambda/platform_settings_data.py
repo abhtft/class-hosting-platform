@@ -53,6 +53,8 @@ SETTINGS = {
     "ai.proxyMaxBodyChars": {"type": "int", "default": 1000000, "min": 1000, "max": 5000000, "env": None},
     "ai.keyCacheSeconds": {"type": "int", "default": 300, "min": 0, "max": 3600, "env": None},
     "ai.bedrockEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "AI_BEDROCK_ENABLED"},
+    "ai.routerEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "AI_ROUTER_ENABLED"},
+    "ai.routeWaitSeconds": {"type": "int", "default": 12, "min": 3, "max": 28, "env": None},
     "storage.maxValueKB": {"type": "int", "default": 64, "min": 1, "max": 380, "env": None},
     "storage.maxItems": {"type": "int", "default": 5000, "min": 10, "max": 100000, "env": None},
     "storage.maxFileMB": {"type": "int", "default": 5, "min": 1, "max": 100, "env": None},

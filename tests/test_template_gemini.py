@@ -21,6 +21,8 @@ assert "AI_GEMINI_ENABLED: !Ref AiGeminiEnabled" in template[template.index("\nG
 assert re.search(r"  AiBedrockEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "Bedrock is off unless asked for"
 assert "AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
 assert "AiBedrockEnabled" not in template[template.index("\nConditions:"):template.index("\nGlobals:")], "the switch creates and removes nothing: the code and the permission stay"
+assert re.search(r"  AiRouterEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "the shared AI router is off unless asked for"
+assert "AI_ROUTER_ENABLED: !Ref AiRouterEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
 
 for name, kind in (("AiProxyApi", "AWS::Serverless::HttpApi"), ("AiProxyFunction", "AWS::Serverless::Function")):
     part = block(name)

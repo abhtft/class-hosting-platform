@@ -17,6 +17,7 @@ import re
 import time
 
 import embeddings as em
+import ai_router
 import bedrock
 import chatwoot_media as media
 import chatwoot_orchestrator as orchestrator
@@ -451,13 +452,18 @@ def default_provider():
     return DEFAULT_PROVIDER if DEFAULT_PROVIDER in offered() else "gemini"
 
 
-def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None):
+def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None, use=None, no_fallback=False):
     """One model call: {"text", "model", "tokens", "cost_micro", "via"}. The version's provider (gemini or bedrock; else the platform's choice) is asked first; when it is refused
     (too many requests, busy, not allowed) the other one is asked; Gemini's own keys take turns first and OpenRouter comes last. While Bedrock is switched off the chain is
     Gemini's keys, then OpenRouter, and a request for Bedrock (with its model) goes to that chain. A refusal of every way raises gemini.GeminiError.
-    The cost is the price of the provider that answered. (The name is kept from the days of one provider.)"""
+    The cost is the price of the provider that answered. (The name is kept from the days of one provider.)
+    With the shared router on (AiRouterEnabled) the version's provider and model are Priority 1 and the central list follows (`use` picks a use's own
+    list, "images" for photo captions); `no_fallback` (a version pinned for answer-quality tests) asks the version's choice only. One time limit covers
+    the whole call, so the 3 second second round is not needed there."""
     if "bedrock" not in offered() and (provider == "bedrock" or (provider is None and model in bedrock.models())):
         provider, model = None, None
+    if ai_router.enabled():
+        return _llm_routed(messages, max_tokens, LLM_TIMEOUT_SECONDS if timeout is None else timeout, provider, model, use, no_fallback)
     first = provider if provider in offered() else default_provider()
     order = [first] + [p for p in offered() if p != first]
     limit = LLM_TIMEOUT_SECONDS if timeout is None else timeout
@@ -490,6 +496,22 @@ def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None):
     content = ((choices or [{}])[0].get("message") or {}).get("content") if choices else None
     usage = data.get("usage") if isinstance(data, dict) and isinstance(data.get("usage"), dict) else {}
     return {"text": content if isinstance(content, str) else "", "model": chosen, "tokens": int(usage.get("total_tokens") or 0), "cost_micro": module.cost_micro(chosen, usage), "via": via[-1] if via else None}
+
+
+def _llm_routed(messages, max_tokens, limit, provider, model, use, no_fallback):
+    """llm_gemini through the shared router (ai_router.py): same answer shape, plus the route that answered, the tries before it and whether a fallback answered."""
+    first = provider if provider in offered() else default_provider()
+    module = bedrock if first == "bedrock" else gemini
+    chosen = model if (first == provider and model) else module.DEFAULT_MODEL
+    routes = ai_router.build({"provider": first, "model": chosen}, ai_router.routes_for(use or "default", chosen if first == "gemini" else None), pinned=no_fallback)
+    body = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2}
+    result = ai_router.chat(body, routes, time.monotonic() + limit, on_attempt=ai_router.on_attempt)
+    data = result["data"]
+    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    return {"text": content if isinstance(content, str) else "", "model": result["model"], "tokens": int(usage.get("total_tokens") or 0),
+            "cost_micro": result["cost_micro"], "via": result["via"], "route": ai_router.route_id(result["route"]), "attempts": result["attempts"],
+            "fallback": result["fallback"]}
 
 
 class Runtime:

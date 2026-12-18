@@ -401,3 +401,29 @@ Full plan: [notes/BEDROCK-HAIKU-PLAN.md](notes/BEDROCK-HAIKU-PLAN.md). The code 
 | Decided by | The order in the secret | A setting in the portal (planned) |
 
 The order the bot would try, once both exist: the chosen provider first, then the others that are available. The suite is the judge: after any provider or model change, run it before and after, and read the failed cases.
+
+## 14. The AI router (built, switched off: `AiRouterEnabled`)
+
+One shared way to ask a model, `lambda/ai_router.py`, used by the student Gemini proxy (`ai_proxy.py`) and the site chat worker (`chatwoot_runtime.llm_gemini`) when the stack parameter `AiRouterEnabled` (setting `ai.routerEnabled`) is `true`. While it is `false` both keep their own code, unchanged.
+
+**The list.** A call tries routes in order. A route is a provider and a model: `gemini:gemini-3.5-flash-lite`, `openrouter:google/gemini-3.5-flash-lite`, `openrouter:anthropic/claude-haiku-5.5`. The site's own choice (a student's provider and model, or an agent version's) is Priority 1, then the platform's list without a repeat. Today the list is fixed: Gemini direct with every Google key in turns, OpenRouter with the same Gemini model, then OpenRouter with `ai.defaultModel`. Bedrock is left out while `AiBedrockEnabled` is off.
+
+**One deadline.** The caller gives one time limit for the whole call (a student request: the proxy's limit minus 3 seconds; site chat: `chatwoot.llmTimeoutSeconds`). Each try waits at most `ai.routeWaitSeconds` (default 12) and never past the time left, keeping 1 second free for the caller. With less than 2 seconds left the call stops with 504.
+
+**Four outcomes.**
+
+| Answer | Outcome | What happens |
+|---|---|---|
+| 2xx with an answer | done | Returned. A safety block by the model is an answer too. |
+| 408, 429, 500, 502, 503, 504, network error, empty answer | retry | The route's next key; after the last key, one pause (random, 0.5 s base, 4 s cap, or the provider's `Retry-After` when it is 4 s or less) and one more try with the first key; then the next route. |
+| 401, 403 | next | The route's next key, then the next route. |
+| 402, 404, a 429 that says the quota or credit is used up, a timeout | next | The next route at once. |
+| 400 and anything else | stop | Raised at once. A request one model refuses is not sent to another. |
+
+**The price.** A fallback answer is counted at the price of the route that answered: OpenRouter's own `usage.cost` when it sends one, else the route's price, else Gemini's table (also for `google/` models through OpenRouter). The student's cap is checked before the call, as before.
+
+**No fallback (pin).** A student's AI setting `no_fallback`, or a site chat version's `no_fallback`, keeps only the site's own route, for answer-quality tests.
+
+**What is recorded.** The answer's trace gets `attempts` (route, key name, status, outcome, milliseconds) and `fallback`. Only key names appear, never a key: a provider's message is cleaned of every secret value before it is shown or logged.
+
+**What changes for site chat.** The 3 second second round (`chatwoot.llmRetryPauseSeconds`) is not used: the router's own pause and the next route replace it.
