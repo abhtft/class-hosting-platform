@@ -2,18 +2,18 @@
   {
     "title": "Unreleased (2.23.0-dev)",
     "items": [
+      "New React portal (/app/) is now the default on develop (web/portal-default.js = new), with update cards and admin login wired in (no AWS change; no kit change).",
+      "Claude connector: build a site from a chat, published to the preview (off by default; no kit change).",
+      "Beta onboarding: a start-here panel on every approved project (portal pages only; no AWS or kit change).",
+      "Update cards in the portal (read-only; no AWS change; the classic pages).",
+      "Workflow engine beside Studio, platform side (off by default; no kit change).",
+      "Lettering presets: heading fonts by kind of site (kit change, kit 2.23.0).",
       "New platform logo (no AWS change; no kit change).",
-      "Amazon Bedrock switched off by a setting; site chat falls back to OpenRouter (no kit change).",
-      "Retries that stay within their time limit (no kit change).",
-      "Lead summaries for the new portal app (off by default; no kit change).",
-      "New portal app, step 1: the foundation (no AWS change; the classic pages are unchanged).",
-      "New portal app, step 2: Leads (no AWS change; the classic Leads tab is unchanged).",
-      "New portal app, step 3: Home and Inbox (no AWS change; the classic Inbox is unchanged).",
-      "New portal app, step 4: Projects (no AWS change; the classic Projects tab is unchanged).",
-      "New portal app, step 5: Insights, Library and Settings (no AWS change; the classic tabs are unchanged).",
-      "New portal app, step 8: switching over, exact lead counts and polish (no AWS change; off by default).",
-      "New portal app, step 6: the student workspace (no AWS change; the classic student page is unchanged).",
-      "Preview addresses for student projects, step 1 of the dev and prod plan (off by default; no kit change)."
+      "The owner and up to 5 admin e-mails for the teacher portal (off by default; no kit change).",
+      "Teacher sign-in hardening (no kit change).",
+      "Shared AI router, step 4: fallbacks in the student kit (kit change, 2.23.0).",
+      "Shared AI router, step 3: route health, daily counts and two alarms (no kit change).",
+      "Shared AI router, step 2: one central list of models (no kit change)."
     ]
   },
   {

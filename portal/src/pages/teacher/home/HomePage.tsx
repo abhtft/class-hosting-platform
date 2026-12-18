@@ -1,6 +1,6 @@
 // Home (decision 4, S21): what needs the teacher today and how the class is doing. Four numbers, the oldest requests, projects that end
 // soon, recent deploys, new leads over two weeks, and a first-run checklist until it is done or hidden.
-import { ArrowRight, Check, Circle } from 'lucide-react';
+import { ArrowRight, Check, Circle, Copy } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Kpi } from '@/components/charts/ChartCard';
@@ -11,8 +11,11 @@ import { ago, inTime, num, nowSeconds } from '@/lib/format';
 import { loadLeads, summary, trend } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { href, navigate } from '@/lib/router';
-import { S } from '@/lib/strings';
+import { S, VERBS } from '@/lib/strings';
 import { inboxFrom, useTeacher, type Token } from '@/lib/teacher-data';
+import { toast } from '@/lib/toast';
+import { notesText, usePortalUpdates } from '@/lib/updates';
+import { cn } from '@/lib/utils';
 import { InboxRowView } from '../inbox/InboxRows';
 
 const TrendChart = lazy(() => import('@/components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
@@ -47,6 +50,7 @@ function readHidden() {
 export function HomePage() {
   const teacher = useTeacher();
   const leads = useResource((signal) => loadLeads({}, signal).catch((e) => { if ((e as Error).name === 'AbortError') throw e; return null; }), []);
+  const updates = usePortalUpdates({ askGitHub: true });
   const [hidden, setHidden] = useState(readHidden);
   const tokens = teacher.data?.tokens ?? [];
   const facts = useMemo(() => homeFacts(tokens), [tokens]);
@@ -63,10 +67,47 @@ export function HomePage() {
   if (!teacher.data) return <Loading />;
 
   const hide = () => { try { localStorage.setItem(HIDE_KEY, '1'); } catch { /* private mode */ } setHidden(true); };
+  const updateNotes = updates.card && updates.release ? notesText(updates.release.notes) : '';
+  const copyCommand = async (cmd: string) => {
+    try { await navigator.clipboard.writeText(cmd); toast(S.toast.copied, { ms: 1800 }); }
+    catch (e) { toast((e as Error).message, { tone: 'danger' }); }
+  };
 
   return (
     <>
       <PageHeader title={H.greeting(greetingPart())} description={H.description} />
+
+      {updates.card ? (
+        <Card className={cn('mb-6', updates.card.security && 'border-danger/40 bg-danger/10')} role="status">
+          <CardHeader className="flex-row items-start justify-between gap-4">
+            <div>
+              <CardTitle>{updates.card.security ? S.updates.securityTitle(updates.card.version) : S.updates.releaseTitle(updates.card.version)}</CardTitle>
+              <CardDescription>{S.updates.homeBody(updates.card.current)}</CardDescription>
+            </div>
+            <Button size="sm" variant="ghost" onClick={updates.dismiss}>
+              {updates.card.security ? S.updates.hideToday : S.updates.hideNext}
+            </Button>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {updateNotes ? (
+              <details className="text-sm">
+                <summary className="cursor-pointer font-medium">{S.updates.whatChanged}</summary>
+                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-md border border-border bg-surface-2 p-3 text-xs">{updateNotes}</pre>
+              </details>
+            ) : null}
+            {updates.card.commands.upgrade ? (
+              <div className="flex flex-col gap-1.5">
+                <div className="text-xs text-muted">{S.updates.onLaptop}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <pre className="m-0 min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2 text-xs">{updates.card.commands.upgrade}</pre>
+                  <Button size="sm" variant="outline" onClick={() => copyCommand(updates.card!.commands.upgrade)}><Copy />{VERBS.copy}</Button>
+                </div>
+              </div>
+            ) : null}
+            <div><Button size="sm" variant="ghost" onClick={() => navigate('/teacher/settings/version')}>{S.updates.openVersion}</Button></div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {showStart ? (
         <Card className="mb-6">

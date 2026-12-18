@@ -1,6 +1,6 @@
 // Overview: the site's address, how much of its time is used, the classic notices, Ask for more time and the next steps.
 import { Check, Circle, Copy, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Kpi } from '@/components/charts/ChartCard';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { href } from '@/lib/router';
 import { daysLeft, lifePercent, nextSteps, noticesOf, requestMoreTime, useStudent, type Notice, type StudentToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
+import { kitPullRequests, kitStatus, notesText, readKitNotes, savedStudentRepoBase, usePortalUpdates } from '@/lib/updates';
 import { cn } from '@/lib/utils';
 import { StateBadge, lifeLine } from '../teacher/projects/parts';
 
@@ -75,6 +76,17 @@ function AskDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange
 export function OverviewPage({ t }: { t: StudentToken }) {
   const res = useStudent();
   const [asking, setAsking] = useState(false);
+  const { newest } = usePortalUpdates();
+  const [kitNotes, setKitNotes] = useState('');
+  const kitState = kitStatus(t.kit, newest);
+  useEffect(() => {
+    let alive = true;
+    if (kitState.state === 'behind' && newest) {
+      readKitNotes(newest).then((text) => { if (alive) setKitNotes(notesText(text)); });
+    } else setKitNotes('');
+    return () => { alive = false; };
+  }, [kitState.state, newest]);
+  const repoPrs = kitState.state === 'behind' ? kitPullRequests(savedStudentRepoBase()) : '';
   const percent = lifePercent(t);
   const notices = noticesOf(t);
   const steps = nextSteps(t);
@@ -136,6 +148,41 @@ export function OverviewPage({ t }: { t: StudentToken }) {
             {steps.every((s) => s.done) ? <p className="m-0 mt-2 text-sm text-muted">{O.next.allDone}</p> : null}
           </CardContent>
         </Card>
+        {kitState.state !== 'unknown' && t.kit?.version ? (
+          <Card>
+            <CardHeader><CardTitle>{S.updates.studentKitTitle}</CardTitle></CardHeader>
+            <CardContent className="flex flex-col gap-3 text-sm">
+              {kitState.state === 'behind' ? (
+                <>
+                  <p className="m-0">{S.updates.studentKitBehind(t.kit.version, newest)}</p>
+                  {kitNotes ? (
+                    <details>
+                      <summary className="cursor-pointer font-medium">{S.updates.whatChanged}</summary>
+                      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-md border border-border bg-surface-2 p-3 text-xs">{kitNotes}</pre>
+                    </details>
+                  ) : null}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="text-xs text-muted">{S.updates.studentKitCommandLabel}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <pre className="m-0 min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2 text-xs">{S.updates.studentKitCommand}</pre>
+                      <Button size="sm" variant="outline" onClick={() => copyLink(S.updates.studentKitCommand)}><Copy />{VERBS.copy}</Button>
+                    </div>
+                    <div className="text-xs text-muted">{S.updates.studentKitHint}</div>
+                  </div>
+                  {repoPrs ? <a href={repoPrs} target="_blank" rel="noopener noreferrer" className="text-sm underline underline-offset-4">{S.updates.studentKitPrLink}</a> : null}
+                </>
+              ) : (
+                <p className="m-0 text-muted">
+                  {kitState.state === 'development'
+                    ? S.updates.studentKitDev(t.kit.version, newest)
+                    : kitState.state === 'current'
+                      ? S.updates.studentKitCurrent(t.kit.version)
+                      : S.updates.studentKitOther(t.kit.version)}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
       <AskDialog open={asking} onOpenChange={setAsking} onDone={(next) => res.set(next)} />
     </>

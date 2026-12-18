@@ -10,7 +10,7 @@
   'use strict';
   var KEY = 'portal-choice';
 
-  function target(path, search, hash, choice, fallback, googleUser) {
+  function target(path, search, hash, choice, fallback, googleUser, studentSession) {
     var m = /(?:^|\/)(index|teacher|student)(?:\.html)?$/.exec(path) || (/\/$/.test(path) ? [null, 'index'] : null);
     if (!m) return null;
     var q = new URLSearchParams(search);
@@ -21,7 +21,7 @@
     var want = pick === 'new' || pick === 'classic' ? pick : choice === 'new' || choice === 'classic' ? choice : fallback === 'new' ? 'new' : 'classic';
     var save = pick === 'new' || pick === 'classic' ? pick : null;
     var clean = pick !== null ? keep : null; // the pick leaves the address bar
-    if (want !== 'new' || rest || hash.length > 1 || (m[1] === 'student' && googleUser)) return { save: save, go: null, clean: clean };
+    if (want !== 'new' || rest || hash.length > 1 || (m[1] === 'student' && googleUser && !studentSession)) return { save: save, go: null, clean: clean };
     var base = path.replace(/[^/]*$/, '');
     return { save: save, go: base + 'app/index.html#/' + (m[1] === 'index' ? '' : m[1]), clean: null };
   }
@@ -31,8 +31,10 @@
     var stored = null;
     try { stored = localStorage.getItem(KEY); } catch (e) { /* private window: no stored choice */ }
     var googleUser = false;
+    var studentSession = false;
     try { googleUser = Boolean(sessionStorage.getItem('session-user')); } catch (e) { /* no storage: no Google session either */ }
-    var t = target(location.pathname, location.search, location.hash, stored, window.PORTAL_DEFAULT, googleUser);
+    try { studentSession = Boolean(sessionStorage.getItem('session-student')); } catch (e) { /* no storage: no project session */ }
+    var t = target(location.pathname, location.search, location.hash, stored, window.PORTAL_DEFAULT, googleUser, studentSession);
     if (!t) return;
     if (t.save) { try { localStorage.setItem(KEY, t.save); } catch (e) { /* the pick lasts for this visit only */ } }
     if (t.go) location.replace(t.go);

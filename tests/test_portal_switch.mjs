@@ -12,8 +12,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const code = read('web/portal-switch.js');
 
-/** Run the script as a page at `url` would, with the given stored choice, default and Google session; returns what it did. */
-function open(url, { stored = null, fallback, google = false, storage = true } = {}) {
+/** Run the script as a page at `url` would, with the given stored choice, default and sessions; returns what it did. */
+function open(url, { stored = null, fallback, google = false, student = false, storage = true } = {}) {
   const u = new URL(url, 'https://portal.test');
   const did = { replaced: null, cleaned: null, saved: stored };
   const store = (get, set) => (storage ? { getItem: get, setItem: set } : { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } });
@@ -22,7 +22,7 @@ function open(url, { stored = null, fallback, google = false, storage = true } =
     location: { pathname: u.pathname, search: u.search, hash: u.hash, replace: (to) => { did.replaced = to; } },
     history: { replaceState: (_s, _t, to) => { did.cleaned = to; } },
     localStorage: store((k) => (k === 'portal-choice' ? did.saved : null), (k, v) => { if (k === 'portal-choice') did.saved = v; }),
-    sessionStorage: store((k) => (k === 'session-user' && google ? 'jwt' : null), () => {}),
+    sessionStorage: store((k) => ((k === 'session-user' && google) || (k === 'session-student' && student) ? 'jwt' : null), () => {}),
     URLSearchParams,
   };
   window.window = window;
@@ -30,9 +30,11 @@ function open(url, { stored = null, fallback, google = false, storage = true } =
   return did;
 }
 
-// ---- off by default: the committed default is classic and plain addresses stay ----
-assert.match(read('web/portal-default.js'), /window\.PORTAL_DEFAULT = 'classic';/);
-for (const page of ['/teacher.html', '/student.html', '/index.html', '/', '/teacher']) assert.equal(open(page).replaced, null, `${page} stays classic`);
+// ---- on by default: the committed default is 'new' unless ?portal=classic is picked ----
+assert.match(read('web/portal-default.js'), /window\.PORTAL_DEFAULT = 'new';/);
+for (const page of ['/teacher.html', '/student.html', '/index.html', '/', '/teacher']) {
+  assert.equal(open(page, { fallback: 'new' }).replaced, page === '/' || page === '/index.html' ? '/app/index.html#/' : `/app/index.html#${page.replace('.html', '')}`, `${page} opens the new portal`);
+}
 assert.equal(open('/teacher.html', { fallback: 'classic' }).replaced, null);
 
 // ---- a browser's own pick, kept and taken out of the address ----
@@ -64,6 +66,7 @@ for (const url of ['/student.html?code=abc&state=xyz', '/student.html?error=acce
   assert.equal(open(url, { fallback: 'new' }).replaced, null, `${url} stays on the classic page`);
 }
 assert.equal(open('/student.html', { stored: 'new', google: true }).replaced, null, 'the Google home lives on the classic page');
+assert.equal(open('/student.html', { stored: 'new', google: true, student: true }).replaced, '/app/index.html#/student', 'an opened project can switch to the new portal');
 assert.equal(open('/teacher.html', { stored: 'new', google: true }).replaced, '/app/index.html#/teacher');
 assert.equal(open('/help.html', { stored: 'new' }).replaced, null, 'other pages are not touched');
 

@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 18 Dec 2026, through PR #106 (PR #104, retry time limits, has no row yet). Newer rows come with their own PRs. `main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`.
+**Last checked:** 18 Dec 2026, through PR #121 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -22,7 +22,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 | 17 Dec | **F-brand-logo** New platform logo in the Studio logo's style: the guiding star over a tech stack (tab icon, install icons, and the new portal's sidebar and start page) | Merged | #107 (Claude) | `portal-publish` |
 | 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | Merged | #96 (Claude) | Every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Step 0 Merged (Bedrock off by a setting); the rest Planned | #106 (Claude) | Test step 0 on dev, then say go for step 1 |
-| 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript built beside `web/` screen by screen, sidebar, leads funnel, student workspace | Merged | #97, #98, #99, #100, #101, #102, #105; #103 server lead summaries, off by default (Claude) | Test on dev with the portal testing guide |
+| 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript now default (`web/portal-default.js` = `new`), sidebar, leads funnel, student workspace, home/version update cards, admin Google login + settings, kit badges | Merged (default on `develop`) | #97, #98, #99, #100, #101, #102, #105; #103 server lead summaries; latest follow-up (Antigravity) | Run `portal-publish` to dev and test the default new portal on `develop` |
 | 16 Dec | **F-error-pages** Proper error pages for student sites (missing, offline, not found) behind an `ErrorPagesEnabled` switch | Planned (all 11 picks taken) | none yet | Say go; dev proof first |
 | 16 Dec | **F-domain-headers** Security headers on student custom domains (the gap the error pages plan found) | Planned | none yet | Nothing yet |
 | 16 Dec | **F-preview** Preview address per project; the token publishes to the preview, and only a signed-in person presses Make live (with Undo); teacher can approve every Make live; kit deploys to the preview | Merged (kit `2.23.0-dev`) | #91, #92, #93, #94, #95 (Claude) | Apply dev with `PreviewEnabled=true` and run the test checklist |

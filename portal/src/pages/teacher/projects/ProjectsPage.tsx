@@ -15,6 +15,7 @@ import { setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
+import { usePortalUpdates } from '@/lib/updates';
 import { cn } from '@/lib/utils';
 import { setOffline } from './actions';
 import { CreateDialog, ExtendDialog } from './dialogs';
@@ -33,6 +34,7 @@ export function ProjectsPage() {
 function ProjectList() {
   const route = useRoute();
   const teacher = useTeacher();
+  const { newest } = usePortalUpdates();
   const q = route.query.get('q') ?? '';
   const filter = route.query.get('filter') ?? 'all';
   const sort = route.query.get('sort') ?? 'recent';
@@ -125,7 +127,7 @@ function ProjectList() {
               </>
             ) : (
               <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3" aria-label={P.title}>
-                {rows.map((t) => <ProjectCard key={t.id} t={t} waiting={waiting.has(t.id) || t.regen?.state === 'pending'} />)}
+                {rows.map((t) => <ProjectCard key={t.id} t={t} waiting={waiting.has(t.id) || t.regen?.state === 'pending'} newest={newest} />)}
               </ul>
             )}
           </>
