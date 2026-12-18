@@ -1,7 +1,8 @@
 import { analyze, LIMITS, skippedFolders } from './check.js';
 import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, fill, h, now, session, statusPill, toast } from './common.js';
 import { renderBackend, stopBackend } from './backend.js';
-import { hasRepo, renderGithub, stopGithub } from './github.js';
+import { hasRepo, renderGithub, savedRepo, stopGithub } from './github.js';
+import { readKitNotes, readNewestKit, studentKitCard } from './updates_view.js';
 import { buildZip } from './zip.js';
 import { initGoogle } from './google.js';
 import { renderLimits } from './limits.js';
@@ -72,6 +73,7 @@ function render() {
   $('title').textContent = token.student_name || token.slug;
   renderPreviewBanner();
   renderStatus();
+  renderKit();
   renderLimits($('settings'), token, { call, onChanged: (next) => { token = next; render(); } });
   renderLeads($('leads'), token, { call });
   renderStudentSiteFeedback($('site-feedback'), token, { call });
@@ -102,6 +104,22 @@ function banner() {
   if (regen.state === 'denied') notices.push(h('div', { class: 'notice' }, `Your teacher declined your last request${regen.reason ? `: “${regen.reason}”` : '.'}`));
   if (regen.state === 'approved' && now() - regen.resolved_at < 7 * 86400) notices.push(h('div', { class: 'notice ok' }, `Your last request was approved on ${date(regen.resolved_at)}.`));
   return notices;
+}
+
+// ---------- the kit card (update plan 7A): the project's kit against the newest released kit on this portal ----------
+const kitInfo = { newest: '', notes: '', loaded: false };
+async function loadKitInfo() {
+  kitInfo.loaded = true;
+  kitInfo.newest = await readNewestKit();
+  kitInfo.notes = kitInfo.newest ? await readKitNotes(kitInfo.newest) : '';
+  renderKit();
+}
+function renderKit() {
+  if (!kitInfo.loaded) { loadKitInfo(); return; }
+  const repo = previewMode ? null : savedRepo(); // in a teacher's preview the saved repository is the teacher's browser
+  const parts = studentKitCard({ kit: token.kit, newest: kitInfo.newest, notes: kitInfo.notes, repoBase: repo?.base || '' });
+  fill($('kit'), ...(parts || []));
+  $('kit').classList.toggle('hidden', !parts);
 }
 
 function renderStatus() {

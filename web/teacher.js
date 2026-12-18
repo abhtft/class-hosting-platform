@@ -20,6 +20,8 @@ import { createExportsTab } from './exports.js';
 import { OWNER_ONLY_TABS, createAdminsTab } from './staff_admin.js';
 import { start as startGoogle } from './google.js';
 import { closeEmbed, embedChanged, embedMode, startEmbed } from './embed.js';
+import { kitStatus } from './updates.js';
+import { homeUpdateCard, readLatestRelease, readNewestKit, readPortalVersion, versionSection } from './updates_view.js';
 
 const $ = (id) => document.getElementById(id);
 const DURATIONS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '180 days']];
@@ -49,8 +51,42 @@ let sortBy = 'recent';
 let peopleBy = {}; // the people on each project whose panel was opened: {site id: {members, invites, limit}}
 let openId = null; // the student whose detail panel is open
 
-/** The kit version the project's last deploy was made with (kit versioning V3). */
-const kitLabel = (kit) => (kit && typeof kit.version === 'string' ? `${kit.version}${kit.released ? '' : ' (development kit)'}` : 'not reported yet');
+/** The update plan's read-only part (web/updates.js): this portal's platform version, the newest release on GitHub, the newest kit. */
+const updates = { info: null, release: null, newestKit: '', checking: false, loaded: false };
+
+/** The kit version the project's last deploy was made with (kit versioning V3), against the newest released kit (update plan 8A). */
+const kitLabel = (kit) => kitStatus(kit, updates.newestKit).text;
+/** The small badge on a project card when its kit is behind the newest or a development kit; nothing when current or unknown. */
+function kitBadge(kit) {
+  const status = kitStatus(kit, updates.newestKit);
+  if (status.state === 'behind') return h('span', { class: 'pill warn', title: status.text }, 'Kit behind');
+  if (status.state === 'development') return h('span', { class: 'pill', title: status.text }, 'Development kit');
+  return null;
+}
+
+/** Read the version files once per page load; GitHub is asked at most once a day (decision 4A) unless the teacher presses Check now. */
+async function loadUpdates({ force = false } = {}) {
+  if (updates.loaded && !force) return;
+  updates.loaded = true;
+  updates.checking = true;
+  render();
+  const [info, newestKit] = await Promise.all([readPortalVersion(), readNewestKit()]);
+  updates.info = info;
+  updates.newestKit = newestKit;
+  const ask = info?.repo && (info.notices || force || tab === 'version');
+  updates.release = ask ? await readLatestRelease(info.repo, { force }) : null;
+  updates.checking = false;
+  renderUpdatesCard();
+  render();
+}
+
+/** The Home card (decision 6A, 11A): only on the full page, only when notices are on and a newer release exists. */
+function renderUpdatesCard() {
+  const box = $('updates');
+  const card = EMBED ? null : homeUpdateCard({ info: updates.info, release: updates.release, onHidden: renderUpdatesCard });
+  box.replaceChildren(...(card ? [card] : []));
+  box.classList.toggle('hidden', !card);
+}
 
 function show(signedIn) {
   $('login').classList.toggle('hidden', signedIn);
@@ -111,6 +147,7 @@ async function load() {
     if (inboxCounts(inboxRows()).all) tab = 'inbox';
   }
   render();
+  loadUpdates(); // once per page: the version files, and GitHub at most once a day
 }
 
 // ---------- small building blocks ----------
@@ -161,7 +198,7 @@ function render() {
   $('inbox-badge').classList.toggle('hidden', inbox.requests === 0);
   $('inbox-feedback').textContent = inbox.feedback;
   $('inbox-feedback').classList.toggle('hidden', inbox.feedback === 0);
-  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports', 'admins']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
+  for (const name of ['inbox', 'students', 'requests', 'feedback', 'leads', 'storage', 'library', 'traces', 'projects', 'google', 'worker', 'usage', 'exports', 'version', 'admins']) $(`tab-${name}`).setAttribute('aria-selected', tab === name);
   $('toolbar').classList.toggle('hidden', tab !== 'students');
   $('stats').replaceChildren(...stats());
   let rows;
@@ -180,6 +217,8 @@ function render() {
     rows = usageTab();
   } else if (tab === 'exports') {
     rows = exportsTab.view();
+  } else if (tab === 'version') {
+    rows = [h('h2', {}, 'Version'), ...versionSection({ info: updates.info, release: updates.release, checking: updates.checking, onCheck: () => loadUpdates({ force: true }) })];
   } else if (tab === 'leads') {
     rows = leadsTab.view();
   } else if (tab === 'library') {
@@ -272,7 +311,7 @@ function projectCard(t) {
       h('span', { class: 'student-main' }, h('span', { class: 'title' }, t.student_name || t.slug), h('span', { class: 'small muted' }, t.slug))),
     h('span', { class: 'student-chips' }, enabled),
     h('span', { class: 'student-state' }, statusPill(t), h('span', { class: 'small muted' }, lifeText(t)),
-      t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null),
+      t.regen.state === 'pending' ? h('span', { class: 'pill warn' }, 'Regeneration requested') : null, kitBadge(t.kit)),
     h('span', { class: 'small muted' }, t.last_deploy_at ? `Last deploy ${date(t.last_deploy_at)}` : 'Never deployed'));
   return h('div', { class: 'pcard' }, details, tokenRow(t, { call, compact: true }), studentViewButton(t));
 }
@@ -1519,6 +1558,7 @@ $('tab-students').onclick = () => { tab = 'students'; render(); };
 $('tab-requests').onclick = () => { tab = 'requests'; render(); };
 $('tab-feedback').onclick = async () => { tab = 'feedback'; render(); await loadFeedback(); render(); };
 $('tab-usage').onclick = () => { tab = 'usage'; render(); };
+$('tab-version').onclick = () => { tab = 'version'; render(); loadUpdates(); };
 $('tab-exports').onclick = async () => { tab = 'exports'; render(); await exportsTab.load(); };
 $('tab-leads').onclick = async () => { tab = 'leads'; render(); await leadsTab.load(); };
 $('tab-storage').onclick = async () => { tab = 'storage'; render(); await loadOverview(); render(); };

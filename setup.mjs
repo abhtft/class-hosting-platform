@@ -312,7 +312,7 @@ export async function main(argv, overrides = {}) {
         return finish(await engine.setupCustomDomains(ctx));
       }
       case 'status': return finish(await engine.status(ctx));
-      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish']) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
+      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish'], { env: engine.publishEnv(engine.readState(ctx)) }) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
       case 'ai-routes': {
         if (!['list', 'set', 'test', 'reset'].includes(args[0])) throw new engine.InstallError('Usage: node setup.mjs ai-routes list | set <file.json> | test <priority> | reset', 'The file holds {"default": [{"provider": "gemini", "model": "..."}, ...], "images": [...]}: names only, never a key.');
         engine.adminScript(ctx, ['ai-routes', ...args], { inherit: true });
