@@ -471,9 +471,11 @@ await step('sign-in for student apps (platform side): one shared Cognito pool wi
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('student identity (phase 1a): the teacher’s admission rules for signing in with Google (off by default; invite, domain, request), the exact domain match and look-alike domains refused, an unverified e-mail refused, identities kept by account id, a disabled student staying disabled, and routes only the teacher can open', () => {
+await step('student identity (phase 1a): the teacher’s admission rules for signing in with Google (off by default; invite, domain, request), the exact domain match and look-alike domains refused, an unverified e-mail refused, identities kept by account id, a disabled student staying disabled, and routes only the teacher can open; the owner and up to 5 admin e-mails (off by default): a password pass for each change, Google sign-in for admins and the owner e-mail, owner-only actions refused to admins, a removal ending access at the next click, and the activity record', () => {
   const r = spawnSync(python, [join(here, 'test_identity.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const s = spawnSync(python, [join(here, 'test_staff.py')], { encoding: 'utf8' });
+  assert.equal(s.status, 0, s.stderr || s.stdout);
 });
 
 await step('student sign-in with Google (phase 1b): the token check using only the standard library (only RS256 from the pool’s keys; a wrong key, a changed payload, the wrong issuer, another app’s client, an access token, an expired or future token all refused), the portal’s own client in the shared pool, the code exchange, the teacher’s rules applied at once, a separate session kind, linking a token to an account once, and the attempt limit', () => {

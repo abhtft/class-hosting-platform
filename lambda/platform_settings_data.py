@@ -37,6 +37,7 @@ SETTINGS = {
     "connector.codeMinutes": {"type": "int", "default": 5, "min": 1, "max": 15, "env": None},
     "connector.maxWrongTokens": {"type": "int", "default": 30, "min": 5, "max": 500, "env": None},
     "sessions.teacherHours": {"type": "int", "default": 8, "min": 1, "max": 24, "env": None},
+    "sessions.adminHours": {"type": "int", "default": 8, "min": 1, "max": 24, "env": None},
     "sessions.studentHours": {"type": "int", "default": 12, "min": 1, "max": 72, "env": None},
     "sessions.maxFailedLogins": {"type": "int", "default": 5, "min": 3, "max": 20, "env": None},
     "sessions.lockoutMinutes": {"type": "int", "default": 15, "min": 1, "max": 240, "env": None},
@@ -388,4 +389,7 @@ SETTINGS = {
     "engine.deadlineFollowupSeconds": {"type": "int", "default": 86400, "min": 60, "max": 1209600, "env": None},
     "engine.deadlineReviewSeconds": {"type": "int", "default": 259200, "min": 60, "max": 1209600, "env": None},
     "engine.deadlineLeadSyncSeconds": {"type": "int", "default": 21600, "min": 60, "max": 1209600, "env": None},
+    "staff.enabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "STAFF_ENABLED"},
+    "staff.maxAdmins": {"type": "int", "default": 5, "min": 1, "max": 20, "env": None},
+    "staff.activityDays": {"type": "int", "default": 365, "min": 30, "max": 730, "env": None},
 }

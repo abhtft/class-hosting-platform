@@ -376,6 +376,7 @@ Each feature lists its purpose, the main flow, the rules, the failure behaviour 
 ### 4.1 Authentication and sessions (F1)
 
 - **Teacher login** `POST /api/teacher/login {username, password}`: the password is checked with scrypt (N=16384, r=8, p=1, 32 bytes) against the account in the SSM parameter (`TEACHER_PARAM`, JSON with `username`, `salt`, `hash`, `secret`). The hash is computed even for a wrong username (no timing leak). **Five** failures from one address lock it for **15 minutes** (`fail#<ip>` items with a TTL).
+- **Owner and admins** (`lambda/staff.py`, off by default, `StaffEnabled`): the password login is the owner; the owner may add up to 5 admin e-mails (`staff#<email>` items in the tokens table) and an owner e-mail (`staffcfg#owner`). Admins sign in with Google (`POST /api/teacher/google/login`, the portal's Cognito client) and get an `admin` session (own signing key, `sessions.adminHours`); every admin request re-reads the list, and owner-only routes answer 403. Each list change needs a one-use, 5-minute password pass (`staffpass#`) that counts toward the login lockout. Successful changes on admin routes are kept as `act#` items for `staff.activityDays`. See `docs/ADMINS.md`.
 - **Student login** `POST /api/student/login {token}`: hashes the token and looks up `tok#<sha256>`; a revoked or unknown token is refused (`401`). A token in its read-only or offline period still signs in so the student can request regeneration.
 - **Sessions** are HMAC-signed payloads `{r: role, s: subject, e: expiry}`: **8 hours** for teachers, **12 hours** for students, signed with **different keys** derived from the account secret (`teacher-session` and `student-session`), so a student session can never pass a teacher check and vice versa. The browser keeps the session in `sessionStorage`.
 - **Real client address** behind CloudFront: the CloudFront function sets `x-viewer-ip`, and the API trusts it only together with the secret `x-origin-secret` header (derived from the stack id); direct calls to the API URL cannot forge it.
@@ -1003,7 +1004,7 @@ Least privilege per role; the code students run is signed (the kit's version fil
 |---|---|
 | Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap); expiry; revoke; regeneration requires teacher approval |
 | Sessions | HMAC-signed, role-specific keys, short life, 401 on any mismatch |
-| Teacher login | scrypt, constant-time compare, per-address lockout |
+| Teacher login | scrypt, constant-time compare, per-address lockout; owner plus up to 5 admin e-mails (Google sign-in, re-checked on every request, owner-only actions refused) |
 | Student isolation | the session decides the site folder and function name; a student can only reach their own `sites/<slug>/`, `sd-<slug>` and AI key |
 | Bucket | private; only CloudFront reads `sites/*` and `portal/*` through origin access control; presigned PUT URLs expire in 10 minutes |
 | Student functions | sandbox role (logs only) under a permission boundary; 3,008 MB; 27 s; no AWS credentials worth having; internet egress is open (accepted for a class) |

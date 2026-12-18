@@ -23,6 +23,10 @@
         <div id="login-error" class="error" role="alert"></div>
         <button class="primary" type="submit">Sign in</button>
       </form>
+      <div id="staff-google" class="stack hidden" style="margin-top:12px">
+        <button id="staff-google-button" type="button">Sign in with Google (admins)</button>
+        <div id="staff-google-error" class="error" role="alert"></div>
+      </div>
       <p class="small muted" style="margin-bottom:0"><a href="index.html">← Back</a></p>
     </div>
   </section>
@@ -55,6 +59,7 @@
       <button role="tab" id="tab-worker" aria-selected="false">Worker</button>
       <button role="tab" id="tab-usage" aria-selected="false">Usage</button>
       <button role="tab" id="tab-exports" aria-selected="false">Exports</button>
+      <button role="tab" id="tab-admins" aria-selected="false" class="hidden">Admins</button>
     </div>
     <div id="toolbar" class="toolbar">
       <input id="search" type="search" placeholder="Search projects by name" aria-label="Search projects" autocomplete="off">

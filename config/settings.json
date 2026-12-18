@@ -130,7 +130,8 @@
     {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
     {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."},
     {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."},
-    {"id": "engine", "title": "Workflow engine", "help": "Jobs that can wait, run by n8n on the teacher's laptop from a queue: signatures, deadlines, sizes and how long job records are kept (docs/WORKFLOW_ENGINE.md)."}
+    {"id": "engine", "title": "Workflow engine", "help": "Jobs that can wait, run by n8n on the teacher's laptop from a queue: signatures, deadlines, sizes and how long job records are kept (docs/WORKFLOW_ENGINE.md)."},
+    {"id": "staff", "title": "Owner and admins", "help": "Admin e-mail addresses that sign in to the teacher portal with Google, next to the owner's password login (docs/ADMINS.md). Off until StaffEnabled is true."}
   ],
   "settings": [
     {
@@ -672,6 +673,19 @@
       "code": [
         "portal.TEACHER_SESSION_SECONDS"
       ]
+    },
+    {
+      "key": "sessions.adminHours",
+      "group": "sessions",
+      "title": "Admin session length",
+      "help": "How long an admin who signed in with Google stays signed in (docs/ADMINS.md).",
+      "unit": "hours",
+      "default": 8,
+      "min": 1,
+      "max": 24,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.ADMIN_SESSION_SECONDS"]
     },
     {
       "key": "sessions.studentHours",
@@ -5352,7 +5366,47 @@
     {"key": "engine.deadlineHelloSeconds", "group": "engine", "title": "Deadline of a hello job", "help": "How long a hello test job may wait for the engine before its fallback runs.", "unit": "seconds", "default": 3600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
-    {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]}
+    {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {
+      "key": "staff.enabled",
+      "group": "staff",
+      "title": "Admin e-mails for the teacher portal",
+      "help": "Lets the owner add admin e-mail addresses that sign in with Google and work projects, requests, leads and the Inbox; a few risky actions stay the owner's. The owner may also set an owner e-mail that signs in with Google. Off: only the owner's password login opens the teacher portal, as before.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": ["false", "true"],
+      "scope": "deploy",
+      "risk": "security",
+      "env": "STAFF_ENABLED",
+      "template": "Parameter:StaffEnabled",
+      "code": ["staff.enabled"]
+    },
+    {
+      "key": "staff.maxAdmins",
+      "group": "staff",
+      "title": "Most admins",
+      "help": "How many admin e-mail addresses the owner may add, besides the owner.",
+      "unit": "admins",
+      "default": 5,
+      "min": 1,
+      "max": 20,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.MAX_ADMINS"]
+    },
+    {
+      "key": "staff.activityDays",
+      "group": "staff",
+      "title": "Days the activity record is kept",
+      "help": "How long Settings, Activity keeps each change made by the owner or an admin (who, what, when).",
+      "unit": "days",
+      "default": 365,
+      "min": 30,
+      "max": 730,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["staff.ACTIVITY_SECONDS"]
+    }
   ],
   "fixed": [
     {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter student's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
@@ -5917,6 +5971,10 @@
     {"code": "workflow_engine.RANK", "reason": "The order of a job's statuses (queued, running, waiting for approval, final): the rule that status only moves forward, not a limit."},
     {"code": "workflow_engine.SWEEP_HOURS", "reason": "How far back a sweeper with no cursor looks (15 days): one day more than SQS keeps a message, so no job is missed; not a limit a teacher tunes."},
     {"code": "workflow_engine.LIST_WRITE_TRIES", "reason": "Retries when two jobs are made at the same moment and both write the same list item (6): a guard, not a limit."},
-    {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."}
+    {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."},
+    {
+      "code": "staff.PASS_SECONDS",
+      "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit a teacher tunes."
+    }
   ]
 }

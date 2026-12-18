@@ -141,6 +141,8 @@ def request_view(r, with_requester=False):
     if r.get("site_id"):
         out["site"] = r.get("site_slug", "")
     if with_requester:
+        if r.get("decided_by"):  # "teacher" (the owner) or "admin:<address>" (staff.py); the teacher side only
+            out["decided_by"] = r["decided_by"]
         user = db().get(identity.USER_PREFIX + r["requester"]) or {}
         out["requester"] = {"sub": r["requester"], "email": user.get("email", ""), "name": user.get("name", "")}
     return out
@@ -292,7 +294,7 @@ def decide(rid, body, now, site_url, appliers=None):
     if r["state"] != "pending":
         raise PortalError(409, f"This request is {r['state']}, so it cannot be decided now.")
     if action == "reject":
-        if not db().replace_if({**r, "state": "rejected", "teacher_note": note, "decided_at": now, "error": ""}, "state", "pending"):
+        if not db().replace_if({**r, "state": "rejected", "teacher_note": note, "decided_at": now, "decided_by": portal.actor_by(), "error": ""}, "state", "pending"):
             raise PortalError(409, "This request was just decided by someone else.")
         return request_view(db().get(REQ + rid), True)
     if action == "modify" and body.get("granted") is None:
@@ -320,7 +322,8 @@ def decide(rid, body, now, site_url, appliers=None):
                 db().update(user["pk"], {"granted": True})  # an approved student is let in even if their address is not on a list
         else:
             _join(r["requested"], user)
-        done = {**db().get(REQ + rid), "state": "approved", "granted": granted, "teacher_note": note, "decided_at": now, "error": ""}
+        done = {**db().get(REQ + rid), "state": "approved", "granted": granted, "teacher_note": note, "decided_at": now, "decided_by": portal.actor_by(),
+                "error": ""}
         db().put(done)
     except Exception as e:  # nothing is lost: back to pending, with the reason, and the site (if made) is reused next time
         message = str(e) if isinstance(e, PortalError) else "Something went wrong while granting this. Try again."
@@ -770,7 +773,7 @@ def add_people(site, emails, now):
             if user.get("status") == "disabled":
                 result["refused"].append({"email": address, "reason": "This account is turned off. Turn it on in the Google tab first."})
                 continue
-            members[user["sub"]] = {"at": now, "by": "teacher"}
+            members[user["sub"]] = {"at": now, "by": portal.actor_by()}
             if not user.get("granted"):
                 db().update(user["pk"], {"granted": True})  # a person the teacher put on a project is let in
             result["added"].append(address)
