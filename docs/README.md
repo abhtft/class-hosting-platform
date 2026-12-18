@@ -101,6 +101,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages; the safety rules |
 | [BETA_ONBOARDING.md](BETA_ONBOARDING.md) | How a colleague gets from a request to a published site: the start-here panel, phone or computer |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build |
+| [TEACHER_SIGNIN.md](TEACHER_SIGNIN.md) | What protects the teacher login (account slowdown, alert, origin secret, encrypted login) and the one-time `teacher-migrate` |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status record of sign in for student apps (built; the name is kept because code refers to it) |
 | [MEDIA.md](MEDIA.md) | Student media resource folder (`resources/`): catalog, `<Media id="..." />`, EXIF stripping, consent and safety checks |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |
