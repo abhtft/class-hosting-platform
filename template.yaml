@@ -48,7 +48,17 @@ Parameters:
     Type: String
     Default: /student-deploy/teacher
     AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
-    Description: 'SSM parameter holding the teacher login (set with `node admin.mjs teacher-setup`).'
+    Description: >
+      SSM parameter name of the teacher login. The login itself lives encrypted in "<this name>-secure" (a SecureString that
+      `node admin.mjs teacher-setup` or `teacher-migrate` writes); this plain parameter is only read while the encrypted one does not exist yet.
+  OriginSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+    AllowedPattern: '^$|^[A-Za-z0-9_-]{32,128}$'
+    Description: >
+      The random value CloudFront sends to the platform's APIs in x-origin-secret, so the visitor address it passes can be trusted (docs/SECURITY.md).
+      The installer makes it and keeps it in an encrypted SSM parameter beside the teacher login. Empty uses the older value (part of the stack id).
   AuthGoogleParameterName:
     Type: String
     Default: /student-deploy/auth-google
@@ -118,6 +128,21 @@ Parameters:
     Description: >
       Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
       AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
+  StaffEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Admin e-mails for the teacher portal (docs/ADMINS.md): the owner (the password login) may add up to 5 admin addresses that sign in
+      with Google, and set an owner e-mail that signs in with Google too. A short list of risky actions stays the owner's. Off ('false')
+      changes nothing: only the password login opens the teacher portal.
+  AiRouterEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Sends the Gemini proxy's and the site chat's model calls through one shared router (lambda/ai_router.py): a route list, one time
+      limit per call, short random pauses and a quick move to the next route when one is refused. Off: today's code runs unchanged.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -352,7 +377,9 @@ Conditions:
   UseStorageReserved: !Not [!Equals [!Ref StorageReservedConcurrency, '0']]
   UseChatwootAdminReserved: !Not [!Equals [!Ref ChatwootAdminReservedConcurrency, '0']]
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
+  HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
@@ -370,6 +397,7 @@ Globals:
         KEYS_PARAM: !Ref KeysParameterName
         TOKENS_TABLE: !Ref TokensTable
         TEACHER_PARAM: !Ref TeacherParameterName
+        TEACHER_SECURE_PARAM: !Sub '${TeacherParameterName}-secure'
         BACKEND_ENV_PARAM: !Ref BackendEnvParameterPrefix
         OFFLINE_GRACE_DAYS: !Ref OfflineGraceDays
         TENANT_DISTRIBUTION_ID: !Ref TenantDistributionId
@@ -384,10 +412,14 @@ Globals:
         INFLIGHT_STUDENT: !Ref BackendInflightPerStudent
         INFLIGHT_WAIT_MS: !Ref BackendWaitMs
         PER_IP_PER_MINUTE: '1000'
-        ORIGIN_SECRET: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+        ORIGIN_SECRET: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
+        TEACHER_NEEDS_ORIGIN: 'true' # /api/teacher/* answers 403 without the origin secret, so the teacher login cannot be reached past CloudFront (portal.py)
+        ORIGIN_SECRET_PREVIOUS: !If [HasOriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']], ''] # accepted for one release after the random secret arrives (trusted_ip.py)
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
         AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
+        STAFF_ENABLED: !Ref StaffEnabled
+        AI_ROUTER_ENABLED: !Ref AiRouterEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']
@@ -541,9 +573,13 @@ Resources:
       Type: String
       Value: '{}'
 
-  # Teacher login (username + scrypt hash + session secret). CloudFormation only sets the initial "{}".
+  # The OLD place of the teacher login (username + scrypt hash + session secret, plain text). The login now lives in the SecureString
+  # "<TeacherParameterName>-secure", which CloudFormation cannot make; `node admin.mjs teacher-migrate` moves it there and empties this one.
+  # Retain: CloudFormation must never delete the login while it lets go of this parameter (a later release removes the resource).
   TeacherAccount:
     Type: AWS::SSM::Parameter
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Name: !Ref TeacherParameterName
       Type: String
@@ -970,7 +1006,7 @@ Resources:
                 OriginKeepaliveTimeout: 60 # the default 5 s opens a new TLS connection after every quiet moment
               OriginCustomHeaders:
                 - HeaderName: x-origin-secret
-                  HeaderValue: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+                  HeaderValue: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
             - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: sites
@@ -1704,6 +1740,18 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['mem#*']
+            - Effect: Allow # the central AI route list (aicfg#platform), read about once a minute by the AI router (ai_routes.py); nothing else in the tokens table
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aicfg#*']
+            - Effect: Allow # the AI routes' health memory and daily counters (ai_health.py): a counter per route per minute and per day; no other item
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aihealth#*', 'aistat#*']
             - !If # traces: it writes the trace of each message it answered, under a business's own prefix (t#cw:<business>#...) and nowhere else in that table; it never reads or deletes
               - UseTraces
               - Effect: Allow
@@ -2235,7 +2283,7 @@ Resources:
               OriginSSLProtocols: [TLSv1.2]
             OriginCustomHeaders:
               - HeaderName: x-origin-secret
-                HeaderValue: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+                HeaderValue: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
         DefaultCacheBehavior:
           TargetOriginId: portal
           ViewerProtocolPolicy: redirect-to-https
@@ -2391,6 +2439,7 @@ Resources:
               Resource:
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${KeysParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}-secure' # the encrypted login (the AWS-managed SSM key decrypts it)
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AuthGoogleParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GitHubParameterName}'
             - Effect: Allow # a student backend's own settings left by a move between accounts: read once on its first publish here, then deleted (backends.py)
@@ -2755,6 +2804,38 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
 
+  AiFinalFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-final-failures'
+      AlarmDescription: Several AI calls failed on every route of the central list in 15 minutes. Open Settings, AI routes, to see which route is red, or run node setup.mjs ai-routes list.
+      Namespace: ClassPlatform/AI
+      MetricName: FinalFailures
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFallbackAnswersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-fallback-answers'
+      AlarmDescription: Many AI answers came from a fallback route in an hour, so Priority 1 is failing. Answers still go out; a fallback may cost more.
+      Namespace: ClassPlatform/AI
+      MetricName: FallbackAnswers
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
   ChatwootFailedAnswersAlarm:
     Type: AWS::CloudWatch::Alarm
     Condition: UseChatwootAlerts
@@ -2970,6 +3051,9 @@ Outputs:
     Value: !GetAtt PortalDistribution.DomainName
   PortalDistributionId:
     Value: !Ref PortalDistribution
+  DeployFunctionName:
+    Description: The deploy function's name (used by node setup.mjs ai-routes, which calls it directly)
+    Value: !Ref DeployFunction
   TokensTableName:
     Value: !Ref TokensTable
   AlertsTopicArn:
@@ -3030,5 +3114,8 @@ Outputs:
     Value: !Ref KeysParameterName
   TeacherParameterName:
     Value: !Ref TeacherParameterName
+  TeacherSecureParameterName:
+    Description: The encrypted teacher login (SSM SecureString) that admin.mjs teacher-setup writes.
+    Value: !Sub '${TeacherParameterName}-secure'
   GitHubParameterName:
     Value: !Ref GitHubParameterName

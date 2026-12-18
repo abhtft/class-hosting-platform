@@ -5,6 +5,8 @@
 //
 // How it works: when your teacher switches the class AI on, the platform gives your function three environment variables:
 // OPENAI_API_KEY, OPENAI_BASE_URL and AI_MODEL. This module reads them and makes one request in the OpenAI-compatible format.
+// A fourth, AI_FALLBACK_MODELS (comma separated), may come with an OpenRouter key: the platform's other models, sent with yours so
+// OpenRouter answers with the next one when yours is down. When you pass your own { model }, only that model is asked.
 // Node 22 built-ins only: nothing to install.
 //
 //   ask(prompt, { system, maxTokens = 300, model, default, temperature, mock })   -> the answer text
@@ -14,8 +16,8 @@
 //   available()                                                            -> true when an answer can be produced (real or mock)
 //
 // On any problem it throws AiError with a friendly `.message` you can show, and a `.kind`: not_enabled (the class AI is not on for
-// you), cap_reached (your allowance is used up), disabled (your key is off), busy (overloaded, tried twice), timeout,
-// provider_error. Pass { default: 'Sorry, the AI is resting' } to get that text back instead of an exception.
+// you), cap_reached (your allowance is used up), disabled (your key is off), busy (overloaded; through the platform's own AI
+// address it comes at once, as the platform already retries; with an OpenRouter key it is tried twice), timeout, provider_error. Pass { default: 'Sorry, the AI is resting' } to get that text back instead of an exception.
 // On your own computer, with no variables set, it answers from a tiny OFFLINE MOCK (starts with "[mock AI]"), so you can build and
 // test without spending anything. AI_MOCK=1 forces the mock anywhere, AI_MOCK=0 forbids it.
 // { mock: '...' } is the text the offline mock returns instead of "[mock AI] ...". Use it when your code expects a certain shape,
@@ -65,9 +67,9 @@ export function available() {
   return mockMode() || Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_BASE_URL);
 }
 
-function classify(status) {
+function classify(status, body = '') {
   if (status === 401) return 'disabled';
-  if (status === 402 || status === 403) return 'cap_reached';
+  if (status === 402 || status === 403 || (status === 429 && body.includes('insufficient_quota'))) return 'cap_reached';
   if (status === 429 || status >= 500) return 'busy';
   return 'provider_error';
 }
@@ -107,6 +109,9 @@ export async function traceFlush() {
   return id;
 }
 
+// True when the key goes straight to the provider (an OpenRouter key). The platform's own AI address gives keys that start with ga_.
+const isDirect = (key) => !String(key).startsWith('ga_');
+
 async function post(url, key, payload, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -117,7 +122,7 @@ async function post(url, key, payload, timeoutMs) {
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-    if (!response.ok) throw new AiError(classify(response.status), response.status);
+    if (!response.ok) throw new AiError(classify(response.status, (await response.text().catch(() => '')).slice(0, 2000)), response.status);
     return JSON.parse((await response.text()).trim());
   } catch (error) {
     if (error instanceof AiError) throw error;
@@ -139,17 +144,23 @@ export async function chat(messages, { maxTokens = 300, model, default: fallback
     const base = process.env.OPENAI_BASE_URL;
     if (!key || !base) throw new AiError('not_enabled');
     const payload = { model: model || process.env.AI_MODEL || '', messages, max_tokens: maxTokens };
+    const direct = isDirect(key);
+    const fallbacks = (process.env.AI_FALLBACK_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
+    if (direct && !model && fallbacks.length && payload.model) {
+      payload.models = [payload.model, ...fallbacks.filter((m) => m !== payload.model).slice(0, 3)]; // OpenRouter's own fallback list
+    }
     if (temperature !== undefined) payload.temperature = temperature;
     const url = `${base.replace(/\/+$/, '')}/chat/completions`;
     const timeoutMs = Number(process.env.AI_TIMEOUT || DEFAULT_TIMEOUT_SECONDS) * 1000;
     const started = Date.now();
     let data;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    const tries = direct ? 2 : 1; // the platform's AI address retries and falls back itself: a second try only doubles the wait
+    for (let attempt = 1; attempt <= tries; attempt++) {
       try {
         data = await post(url, key, payload, Math.max(timeoutMs - (Date.now() - started), 1000));
         break;
       } catch (error) {
-        if (error.kind !== 'busy' || attempt === 2 || Date.now() - started > timeoutMs - 3000) throw error;
+        if (error.kind !== 'busy' || attempt === tries || Date.now() - started > timeoutMs - 3000) throw error;
         await sleep(600);
       }
     }

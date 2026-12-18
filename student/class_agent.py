@@ -47,7 +47,6 @@ MAX_ARG_CHARS = 1000
 MAX_FINAL_CHARS = 4000
 MAX_INVALID_IN_A_ROW = 2
 DEFAULT_MAX_CALLS_PER_TOOL = 3
-RETRY_KINDS = ("busy", "provider_error")
 FRIENDLY = {
     "steps": "I could not finish in the number of steps I am allowed.",
     "seconds": "I ran out of time before I could finish.",
@@ -205,14 +204,7 @@ def _loop(state, tools, model, max_steps, max_seconds, max_tokens, step_tokens, 
                 return _finish("budget", FRIENDLY[reason], state, trace, started, tokens)
         t0 = time.time()
         try:
-            try:
-                reply = model(messages, step_tokens)
-            except Exception as error:  # a hiccup at the AI provider (busy, or an empty answer) gets exactly one more try, never a budget bypass
-                if getattr(error, "kind", None) not in RETRY_KINDS or time.time() - started >= max_seconds - 3:
-                    raise
-                _step(trace, "retry", t0, kind_of_error=error.kind)
-                time.sleep(0.4)
-                reply = model(messages, step_tokens)
+            reply = model(messages, step_tokens)  # no second try here: class_ai and the platform's AI address already retry and fall back
         except Exception as error:  # an AI problem (the friendly text comes from class_ai's AiError) or anything else: stop cleanly
             message = getattr(error, "message", None) or "The AI could not be reached. Try again in a moment."
             _step(trace, "error", t0, kind_of_error=getattr(error, "kind", type(error).__name__))

@@ -1,6 +1,6 @@
 # Testing the Playground, step by step
 
-Plain steps for the owner, after the Playground release is applied. What the Playground is and how it works: [../PLAYGROUND.md](../../PLAYGROUND.md). The laptop steps are also in `HANDOFF.md` section 7.
+Plain steps for the owner, after the Playground release is applied. What the Playground is and how it works: [../PLAYGROUND.md](../../PLAYGROUND.md). The laptop steps are also in the archived HANDOFF section 7 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`).
 
 **Not tried on real GitHub or AWS yet.** The automated tests use a fake GitHub. This page is the first real run, so note anything that differs and tell the thread.
 

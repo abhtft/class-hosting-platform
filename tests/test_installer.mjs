@@ -33,6 +33,12 @@ function fakeAws(world = {}) {
       if (w.quota === undefined) throw new Error('AccessDenied');
       return `${w.quota}.0\n`;
     }
+    if (svc === 'ssm' && op === 'put-parameter' && args.includes('--cli-input-json')) { // the way secrets are written: from a private file, never the command line
+      const b = JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8'));
+      if ((w.secure ??= {})[b.Name] !== undefined && !b.Overwrite) throw new Error('ParameterAlreadyExists');
+      w.secure[b.Name] = b.Value; (w.secureTypes ??= {})[b.Name] = b.Type; return '';
+    }
+    if (svc === 'ssm' && op === 'get-parameter' && w.secure?.[opt('--name')] !== undefined) return JSON.stringify({ Parameter: { Value: w.secure[opt('--name')] } });
     if (svc === 'ssm' && op === 'put-parameter') { (w.params ??= new Set()).add(opt('--name')); (w.paramValues ??= {})[opt('--name')] = opt('--value'); return ''; }
     if (svc === 'budgets') {
       w.budgets ??= {};
@@ -888,6 +894,48 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   assert.match(results[0].hint, /node setup\.mjs teacher bob/);
   process.exitCode = 0;
   console.log('  ok  teacher password, AI keys and stack deletion refuse to run through the JSON mode');
+}
+
+// ---------- the origin secret (F-teacher-signin) ----------
+{
+  reset();
+  const fake = fakeAws();
+  const { ctx } = context(fake);
+  await engine.install(ctx, {});
+  const made = fake.w.secure?.['/student-deploy/origin-secret'];
+  assert.match(made ?? '', /^[A-Za-z0-9_-]{43}$/, 'the install makes a random origin secret beside the teacher login');
+  assert.equal(fake.w.secureTypes['/student-deploy/origin-secret'], 'SecureString', 'kept encrypted');
+  const deploy = fake.calls.find((a) => a[1] === 'deploy');
+  assert.ok(deploy.includes(`OriginSecret=${made}`), 'the stack gets it');
+  assert.ok(!fake.calls.some((a) => a[0] === 'ssm' && a.some((x) => String(x).includes(made))), 'the value is never on an ssm command line');
+  assert.ok(!readFileSync(join(repo, '.class-platform', 'install.json'), 'utf8').includes(made), 'and never in the saved state');
+
+  // a plan passes the same value (a fresh clone finds it in the account), and the saved plan record holds no copy
+  fake.w.nextChanges = [{ ResourceChange: { Action: 'Modify', LogicalResourceId: 'X', ResourceType: 'AWS::Lambda::Function', Replacement: 'False' } }];
+  fake.w.parameters = { ...fake.w.parameters, TeacherParameterName: '/student-deploy/teacher', OriginSecret: '****' };
+  await engine.plan(ctx);
+  assert.ok(fake.w.changeSets.at(-1).params.includes(`OriginSecret=${made}`), 'the plan keeps the same secret');
+  assert.ok(!readFileSync(join(repo, '.class-platform', 'install.json'), 'utf8').includes(made), 'the plan record holds no copy');
+  assert.equal(Object.keys(fake.w.secure).length, 1, 'no second secret is made');
+
+  // a platform from before this version gets one on its first plan
+  delete fake.w.secure['/student-deploy/origin-secret'];
+  fake.w.parameters = { ...fake.w.parameters, OriginSecret: '' };
+  await engine.plan(ctx);
+  const fresh = fake.w.secure['/student-deploy/origin-secret'];
+  assert.ok(fresh && fresh !== made && fake.w.changeSets.at(-1).params.includes(`OriginSecret=${fresh}`));
+
+  // the live value: the random one once the stack has it, else the old stack-id part
+  assert.equal(engine.liveOriginSecret(ctx, { stackId: 'arn:aws:cloudformation:us-east-1:1:stack/student-hosting/abc-123', parameters: { OriginSecret: '' } }), 'abc-123');
+  assert.equal(engine.liveOriginSecret(ctx, { stackId: 'arn:aws:cloudformation:us-east-1:1:stack/student-hosting/abc-123', parameters: { OriginSecret: '****', TeacherParameterName: '/student-deploy/teacher' } }), fresh);
+  assert.equal(engine.originSecretParameter('/student-deploy-dev/teacher'), '/student-deploy-dev/origin-secret', 'the dev stack has its own');
+  assert.equal(engine.originSecretParameterFor({ stack: 'student-hosting-dev' }, {}), '/student-deploy-dev/origin-secret');
+
+  // a dry run lists the deploy without the value
+  const dry = context(fakeAws(), { dryRun: true }).ctx;
+  engine.awsCall(dry, ['cloudformation', 'deploy', '--parameter-overrides', 'RootDomain=', `OriginSecret=${made}`]);
+  assert.ok(dry.would.at(-1).includes('OriginSecret=(hidden)') && !dry.would.at(-1).includes(made), dry.would.at(-1));
+  console.log('  ok  origin secret: made once at install, encrypted, passed on install and every plan, never on a command line, in the state or in a dry run');
 }
 
 rmSync(repo, { recursive: true, force: true });
