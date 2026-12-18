@@ -1,23 +1,24 @@
-"""Claude connector, phase P2 (docs/CLAUDE_CONNECTOR.md): the tools that read, save, publish and undo a plain-pages site from a chat.
+"""Claude connector phases P2 & P3 (docs/CLAUDE_CONNECTOR.md): read, save, publish, undo and inspect backend logs for a site from a chat.
 
   - The saved draft is the student's PERSONAL project in project sync (projects.py): the same manifest, blobs and history the kit uses, so nothing
     new is stored and the teacher sees every save in the project's history. A save from a chat is a commit by "connector".
-  - Plain pages only: HTML, CSS, JavaScript and other text files, up to connector.maxFiles files of connector.maxFileKB each. A personal project
-    that holds anything else (the kit's package.json, pictures) is built on a computer, and these tools leave it alone.
-  - Publish goes to the project's PREVIEW address only (preview.py), through the same preview publish as a token, and is refused while previews
-    are switched off. Only a person makes it live, with Make live in the portal (releases.py).
-  - Undo puts back the version the previous chat publish showed: on the preview and in the draft. One step back.
-
-What each chat publish showed is kept as one small item, conn#<slug> {current, previous}: path -> SHA-256 of a blob that already exists in the
-project, so no file is copied. Compacting the project keeps those blobs (projects.compact).
-No tool takes a site name: the connector's sign-in decides the site (connector.py).
+  - Plain pages (HTML, CSS, JS and other text files) plus optional backend/app.py (and backend/schemas/*.json) when Backend is switched on,
+    up to connector.maxFiles files of connector.maxFileKB each. A personal project with computer-kit files (package.json, images, etc.)
+    can be read here but not changed or published from a chat.
+  - When preview sites are on (preview.py), publish/undo go to the project's PREVIEW address (and Make live stays in the portal). When preview
+    sites are switched off, publish/undo update the live site (and live backend) directly after student_said_yes: true.
+  - backend_logs reads recent masked CloudWatch log lines for the student's backend function (backends.logs).
 """
+import datetime
+import glob
 import hashlib
 import io
 import json
+import os
 import time
 import zipfile
 
+import backends
 import platform_settings
 import portal
 import preview as preview_mod
@@ -27,9 +28,13 @@ from portal import PortalError, db
 MAX_FILES = platform_settings.value("connector.maxFiles")
 MAX_FILE_BYTES = platform_settings.kb("connector.maxFileKB")
 TEXT_TYPES = (".html", ".htm", ".css", ".js", ".mjs", ".json", ".txt", ".md", ".svg", ".xml", ".csv", ".webmanifest")
+BACKEND_ENTRY = "backend/app.py"
+SCHEMA_PREFIX = "backend/schemas/"
+KIT_MARKERS = ("package.json", "vite.config.ts", "vite.config.js", "backend/index.mjs")
 AUTHOR = "connector"
 
-publish_preview = None  # set by app.handler: slug -> the preview publish's reply (app.publish(slug, preview=True)); a PortalError on a bad upload
+publish_preview = None  # set by app.handler: slug -> preview publish reply
+publish_live = None  # set by app.handler: item -> live publish reply
 
 
 def snapshot_key(slug):
@@ -40,9 +45,26 @@ def _draft(item, now, create=False):
     return projects.for_student(item, "personal", now, create=create)
 
 
+def _is_backend_path(path):
+    if path == BACKEND_ENTRY:
+        return True
+    if path.startswith(SCHEMA_PREFIX) and path.endswith(".json"):
+        rest = path[len(SCHEMA_PREFIX):]
+        return bool(rest) and "/" not in rest
+    return False
+
+
+def _is_plain_path(path):
+    if path in KIT_MARKERS:
+        return False
+    if path.startswith("backend/"):
+        return _is_backend_path(path)
+    return path.lower().endswith(TEXT_TYPES)
+
+
 def _not_plain(files):
-    """The paths that make a project something these tools do not build (a kit project, pictures, a backend)."""
-    return sorted(p for p in files if not p.lower().endswith(TEXT_TYPES))
+    """The paths that make a project something these tools do not build (a kit project, Node backend, pictures)."""
+    return sorted(p for p in files if not _is_plain_path(p))
 
 
 def _check_plain(files):
@@ -53,10 +75,17 @@ def _check_plain(files):
                                "Keep working on it with the kit, or ask the teacher to start a fresh project.")
 
 
-def _text_path(value):
+def _text_path(item, value):
     path = projects.clean_path(value)
-    if not path.lower().endswith(TEXT_TYPES):
-        raise PortalError(400, f"{path}: only text files can be saved from a chat ({', '.join(TEXT_TYPES)}). Pictures go through the portal's upload.")
+    if path.startswith("backend/"):
+        if not _is_backend_path(path):
+            raise PortalError(400, f"{path}: put Python backend code in backend/app.py (or schemas in backend/schemas/<name>.json). "
+                                   "Platform helpers (class_*.py) are bundled automatically when publishing.")
+        if not backends.settings(item).get("enabled"):
+            raise PortalError(403, "Backend is not switched on for this project. Ask your teacher to enable Backend first.")
+        return path
+    if path in KIT_MARKERS or not path.lower().endswith(TEXT_TYPES):
+        raise PortalError(400, f"{path}: only text files can be saved from a chat ({', '.join(TEXT_TYPES)}, plus backend/app.py when Backend is on). Pictures go through the portal's upload.")
     return path
 
 
@@ -70,6 +99,26 @@ def _blob(project, sha):
     if hashlib.sha256(body).hexdigest() != sha:
         raise PortalError(500, "A saved file does not match its record. Ask the teacher.")
     return body
+
+
+def _helper_files():
+    """Platform Python helpers (class_*.py) bundled alongside backend/app.py on publish, read from portal/starter-kit.zip (or student/ in tests)."""
+    helpers = {}
+    try:
+        raw = projects._s3().get_object(Bucket=projects._bucket(), Key="portal/starter-kit.zip")["Body"].read()
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for name in archive.namelist():
+                if name.startswith("backend/class_") and name.endswith(".py") and "/" not in name[len("backend/"):]:
+                    helpers[name[len("backend/"):]] = archive.read(name)
+        if helpers:
+            return helpers
+    except Exception:
+        pass
+    student_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "student")
+    for path in sorted(glob.glob(os.path.join(student_dir, "class_*.py"))):
+        with open(path, "rb") as f:
+            helpers[os.path.basename(path)] = f.read()
+    return helpers
 
 
 # ---------- tools ----------
@@ -92,7 +141,8 @@ def read_file(item, now, args):
     entry = (project.get("files") or {}).get(path)
     if not entry:
         raise PortalError(404, f"{path} is not saved. Call list_files to see what is.")
-    if not path.lower().endswith(TEXT_TYPES) or entry["size"] > MAX_FILE_BYTES:
+    is_readable_text = path.lower().endswith(TEXT_TYPES) or _is_backend_path(path)
+    if not is_readable_text or entry["size"] > MAX_FILE_BYTES:
         raise PortalError(400, f"{path} is not a text file a chat can read.")
     try:
         return _blob(project, entry["sha"]).decode("utf-8")
@@ -100,7 +150,7 @@ def read_file(item, now, args):
         raise PortalError(400, f"{path} is not UTF-8 text.")
 
 
-def _changes(project, args):
+def _changes(item, project, args):
     """Turn save_files arguments into project sync changes. Writes nothing."""
     puts, deletes = args.get("files") or [], args.get("delete") or []
     if not isinstance(puts, list) or not isinstance(deletes, list) or not (puts or deletes):
@@ -111,7 +161,7 @@ def _changes(project, args):
     for entry in puts:
         if not isinstance(entry, dict) or not isinstance(entry.get("content"), str):
             raise PortalError(400, "Each file is {path, content} with the content as text.")
-        path = _text_path(entry.get("path"))
+        path = _text_path(item, entry.get("path"))
         data = entry["content"].encode("utf-8")
         if len(data) > MAX_FILE_BYTES:
             raise PortalError(413, f"{path} is {len(data) // 1024} KB; a file can be up to {MAX_FILE_BYTES // 1024} KB. Split it into smaller files.")
@@ -146,7 +196,7 @@ def _commit(project, changes, blobs, now, label):
 def save_files(item, now, args):
     project = _draft(item, now, create=True)
     _check_plain(project.get("files") or {})
-    changes, blobs = _changes(project, args)
+    changes, blobs = _changes(item, project, args)
     body = _commit(project, changes, blobs, now, label="Saved from Claude")
     portal.log("connector_saved", slug=item["slug"], files=len(changes), rev=body["rev"])
     saved = [c["path"] for c in changes if c["op"] == "put"]
@@ -160,64 +210,112 @@ def save_files(item, now, args):
     return " ".join(words)
 
 
-def _zip(project, files):
+def _zip(project, files, prefix="", extra=None):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path, entry in sorted(files.items()):
-            archive.writestr(path, _blob(project, entry["sha"]))
+            arcname = path[len(prefix):] if prefix and path.startswith(prefix) else path
+            archive.writestr(arcname, _blob(project, entry["sha"]))
+        for name, data in sorted((extra or {}).items()):
+            archive.writestr(name, data)
     return buffer.getvalue()
 
 
 def _publish(item, project, files, now):
-    """Put `files` (path -> {sha, size}) on the preview through the preview publish. Returns the preview address."""
-    projects._s3().put_object(Bucket=projects._bucket(), Key=preview_mod.upload_key(item["slug"]), Body=_zip(project, files))
-    reply = publish_preview(item["slug"])
+    """Put `files` (path -> {sha, size}) on preview (when PreviewEnabled) or live (when previews are off), including backend/app.py if present."""
+    frontend = {p: e for p, e in files.items() if not p.startswith("backend/")}
+    backend_files = {p: e for p, e in files.items() if p.startswith("backend/")}
+    if "index.html" not in frontend:
+        raise PortalError(400, "Save an index.html first: it is the site's front page.")
+    if backend_files and BACKEND_ENTRY not in backend_files:
+        raise PortalError(400, "Save backend/app.py first (handler or class_app.App) before publishing a backend.")
+
+    preview_on = preview_mod.enabled()
+    s3, bucket, slug = projects._s3(), projects._bucket(), item["slug"]
+    upload_key = preview_mod.upload_key(slug) if preview_on else f"uploads/{slug}.zip"
+    s3.put_object(Bucket=bucket, Key=upload_key, Body=_zip(project, frontend))
+    reply = publish_preview(slug) if preview_on else publish_live(item)
     if reply["statusCode"] != 200:
         raise PortalError(reply["statusCode"], json.loads(reply["body"]).get("error", "The publish failed."))
-    import releases
-    fresh = db().update(item["pk"], {"last_preview_at": now})
-    if reply.get("kept"):
-        releases.note_candidate(fresh, "site", now)
-    return json.loads(reply["body"])
+
+    if preview_on:
+        import releases
+        fresh = db().update(item["pk"], {"last_preview_at": now})
+        if reply.get("kept"):
+            releases.note_candidate(fresh, "site", now)
+    else:
+        fresh = db().update(item["pk"], {"last_deploy_at": now})
+
+    backend_note = ""
+    if backend_files:
+        if backends.settings(fresh).get("enabled"):
+            bzip = _zip(project, backend_files, prefix="backend/", extra=_helper_files())
+            if preview_on:
+                import preview_backend
+                s3.put_object(Bucket=bucket, Key=preview_backend.upload_key(slug), Body=bzip)
+                preview_backend.publish(fresh, now)
+            else:
+                s3.put_object(Bucket=bucket, Key=f"uploads/{slug}-backend.zip", Body=bzip)
+                backends.publish(fresh, now)
+            backend_note = "Backend code uploaded (Lambda is updating; check site_status in a few seconds, then test /api/... and backend_logs)."
+        else:
+            backend_note = "Backend is switched off by the teacher, so backend/app.py was not deployed."
+    result = json.loads(reply["body"])
+    if backend_note:
+        result["backend_note"] = backend_note
+    return result
 
 
-def _ready_to_publish(item, args):
+def _ready_to_publish(args):
     if args.get("student_said_yes") is not True:
         raise PortalError(400, "Ask the student first, then call this again with student_said_yes: true.")
-    if not preview_mod.enabled():
-        raise PortalError(404, "Preview sites are not switched on for this platform, so a chat can't publish. Ask the teacher.")
-    if publish_preview is None:
+    handler = publish_preview if preview_mod.enabled() else publish_live
+    if handler is None:
         raise PortalError(503, "Publishing is not available right now. Try again in a minute.")
 
 
 def publish(item, now, args):
-    _ready_to_publish(item, args)
+    _ready_to_publish(args)
     project = _draft(item, now)
     files = {path: {"sha": e["sha"], "size": e["size"]} for path, e in (project.get("files") or {}).items()}
     if "index.html" not in files:
         raise PortalError(400, "Save an index.html first: it is the site's front page.")
     _check_plain(files)
+    preview_on = preview_mod.enabled()
     snapshot = db().get(snapshot_key(item["slug"])) or {}
-    other = item.get("last_preview_at") and item["last_preview_at"] != snapshot.get("at")
+    stamp = item.get("last_preview_at") if preview_on else item.get("last_deploy_at")
+    other = bool(stamp and stamp != snapshot.get("at"))
+    where = "preview" if preview_on else "live site"
     if other and args.get("replace_other") is not True:
-        day = time.strftime("%Y-%m-%d", time.gmtime(item["last_preview_at"]))
-        raise PortalError(409, f"The preview was last published from somewhere else (a computer or the portal) on {day} (UTC). Publishing "
+        day = time.strftime("%Y-%m-%d", time.gmtime(stamp))
+        raise PortalError(409, f"The {where} was last published from somewhere else (a computer or the portal) on {day} (UTC). Publishing "
                                "replaces all of it. Tell the student, and call publish again with replace_other: true only if they agree.")
     result = _publish(item, project, files, now)
-    db().put({"pk": snapshot_key(item["slug"]), "current": files, "previous": snapshot.get("current") if not other else None, "at": now})
-    portal.log("connector_published", slug=item["slug"], files=len(files), side="preview")
-    lines = [f"Published {result.get('files', len(files))} files to the preview: {result.get('url', preview_mod.site_url(item['slug']))}",
-             "Only the student can see it there. To put it on the live site, the student opens the portal and presses Make live."]
+    side = "preview" if preview_on else "live"
+    db().put({"pk": snapshot_key(item["slug"]), "current": files, "previous": snapshot.get("current") if not other else None, "at": now, "side": side})
+    portal.log("connector_published", slug=item["slug"], files=len(files), side=side)
+    default_url = preview_mod.site_url(item["slug"]) if preview_on else ""
+    url = result.get("url") or default_url
+    lines = [f"Published {result.get('files', len(files))} files to the {where}: {url}"]
+    if preview_on:
+        lines.append("Only the student can see it there. To put it on the live site, the student opens the portal and presses Make live.")
+    else:
+        lines.append("It is live now (preview sites are switched off on this platform).")
+    if result.get("backend_note"):
+        lines.append(result["backend_note"])
     if result.get("warning"):
         lines.append(result["warning"])
     return "\n".join(lines)
 
 
 def undo(item, now, args):
-    _ready_to_publish(item, args)
+    _ready_to_publish(args)
+    preview_on = preview_mod.enabled()
     snapshot = db().get(snapshot_key(item["slug"])) or {}
-    if item.get("last_preview_at") and item["last_preview_at"] != snapshot.get("at"):
-        raise PortalError(409, "The preview was published from somewhere else after the last chat publish, so undo would replace that. "
+    stamp = item.get("last_preview_at") if preview_on else item.get("last_deploy_at")
+    where = "preview" if preview_on else "live site"
+    if stamp and stamp != snapshot.get("at"):
+        raise PortalError(409, f"The {where} was published from somewhere else after the last chat publish, so undo would replace that. "
                                "Tell the student; they can publish again from where they work.")
     previous = snapshot.get("previous")
     if not previous:
@@ -231,10 +329,38 @@ def undo(item, now, args):
                 for p, e in sorted(previous.items()) if (current.get(p) or {}).get("sha") != e["sha"]]
     if changes:
         _commit(project, changes, {}, now, label="Undo from Claude")
-    db().put({"pk": snapshot_key(item["slug"]), "current": previous, "previous": None, "at": now})
+    db().put({"pk": snapshot_key(item["slug"]), "current": previous, "previous": None, "at": now, "side": "preview" if preview_on else "live"})
     portal.log("connector_undone", slug=item["slug"], files=len(previous))
-    return (f"Brought back the previous version on the preview ({result.get('url', preview_mod.site_url(item['slug']))}) and in the saved draft. "
-            "One step back is all undo keeps.")
+    url = result.get("url") or (preview_mod.site_url(item["slug"]) if preview_on else "")
+    lines = [f"Brought back the previous version on the {where} ({url}) and in the saved draft. One step back is all undo keeps."]
+    if result.get("backend_note"):
+        lines.append(result["backend_note"])
+    return "\n".join(lines)
+
+
+def backend_logs(item, now, args):
+    b = backends.settings(item)
+    preview_fn = (b.get("preview") or {}).get("function_name")
+    if not b.get("enabled") and not b.get("function_name") and not preview_fn:
+        raise PortalError(409, "Backend is not switched on or deployed yet for this project.")
+    out = backends.logs(
+        item, now,
+        minutes=args.get("minutes", backends.LOG_MINUTES_DEFAULT),
+        limit=args.get("limit", backends.LOG_LIMIT_DEFAULT),
+        errors=bool(args.get("errors_only")),
+        include_preview=preview_mod.enabled(),
+    )
+    lines = out.get("lines") or []
+    if not lines:
+        return f"No backend log lines in the last {out['minutes']} minutes."
+    formatted = []
+    for row in lines:
+        ts = datetime.datetime.fromtimestamp(row["t"], tz=datetime.timezone.utc).strftime("%H:%M:%S UTC")
+        formatted.append(f"[{ts}] {row['message']}")
+    header = f"Last {len(formatted)} backend log line(s) from the past {out['minutes']} minutes"
+    if out.get("truncated"):
+        header += " (older lines truncated)"
+    return header + ":\n" + "\n".join(formatted)
 
 
 def status_lines(item, now):
@@ -243,16 +369,40 @@ def status_lines(item, now):
     files = project.get("files") or {}
     snapshot = db().get(snapshot_key(item["slug"])) or {}
     lines = [f"Saved draft: {len(files)} files" + (" (built on a computer: a chat can read it but not change it)" if _not_plain(files) else "")]
-    if not preview_mod.enabled():
-        lines.append("Publishing from a chat: not available, because preview sites are switched off. Ask the teacher.")
-        return lines
-    lines.append(f"Preview address: {preview_mod.site_url(item['slug'])}")
+    b = backends.settings(item)
+    if b.get("enabled"):
+        try:
+            item = backends.advance(item, now)
+            b = backends.settings(item)
+            if preview_mod.enabled():
+                import preview_backend
+                item = preview_backend.advance(item, now)
+                b = backends.settings(item)
+        except PortalError:
+            pass
+        view = (b.get("preview") or {}) if (preview_mod.enabled() and (b.get("preview") or {}).get("state", "none") != "none") else b
+        state = view.get("state") or "none"
+        msg = f"Backend status: {state}"
+        if view.get("error"):
+            msg += f" ({view['error']})"
+        lines.append(msg)
+    preview_on = preview_mod.enabled()
+    if preview_on:
+        lines.append(f"Preview address: {preview_mod.site_url(item['slug'])}")
+        lines.append("Publishing from a chat goes to the preview. Make live is in the portal, by the student.")
+    else:
+        lines.append("Publishing from a chat: updates the live site directly (preview sites are switched off). Always ask the student first.")
     last = snapshot.get("at")
     lines.append("Last chat publish: " + (time.strftime("%Y-%m-%d", time.gmtime(last)) + " (UTC)" if last else "never"))
-    lines.append(f"Limits: plain pages, text files only, {MAX_FILES} files, {MAX_FILE_BYTES // 1024} KB each.")
-    lines.append("Publishing from a chat goes to the preview. Make live is in the portal, by the student.")
+    lines.append(f"Limits: plain pages (plus backend/app.py when Backend is on), {MAX_FILES} files, {MAX_FILE_BYTES // 1024} KB each.")
     return lines
 
 
-TOOLS = {"list_files": lambda item, now, args: list_files(item, now), "read_file": read_file, "save_files": save_files,
-         "publish": publish, "undo": undo}
+TOOLS = {
+    "list_files": lambda item, now, args: list_files(item, now),
+    "read_file": read_file,
+    "save_files": save_files,
+    "publish": publish,
+    "undo": undo,
+    "backend_logs": backend_logs,
+}

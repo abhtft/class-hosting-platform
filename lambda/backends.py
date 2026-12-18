@@ -476,18 +476,26 @@ def _mask(message, secrets):
     return message
 
 
-def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors=False):
+def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors=False, include_preview=False):
     """The NEWEST log lines of the student's function (oldest first), without the START/END noise, with the end of long messages kept and the
     values of the student's own environment variables masked, so a pasted log never carries a secret that was printed by mistake."""
     minutes = _clamp(minutes, LOG_MINUTES_DEFAULT, 1, LOG_MINUTES_MAX)
     limit = _clamp(limit, LOG_LIMIT_DEFAULT, 1, LOG_LIMIT_MAX)
     name = settings(item).get("function_name")
+    preview_name = settings(item).get("preview", {}).get("function_name") if include_preview else None
     result = {"lines": [], "minutes": minutes, "truncated": False}
-    if not name:  # the groups come from the student's own record, never from the request
+    if not name and not preview_name:  # the groups come from the student's own record, never from the request
         return result
     job = settings(item).get("job_function_name")  # background jobs write to their own group: shown together, each line marked [job]
+    groups = []
+    if name:
+        groups.append((f"/aws/lambda/{name}", False))
+    if preview_name:
+        groups.append((f"/aws/lambda/{preview_name}", False))
+    if job:
+        groups.append((f"/aws/lambda/{job}", True))
     kept = []
-    for group, is_job in ((f"/aws/lambda/{name}", False), *(((f"/aws/lambda/{job}", True),) if job else ())):
+    for group, is_job in groups:
         arguments = {"logGroupName": group, "limit": LOG_PAGE, "startTime": (now - minutes * 60) * 1000}
         if errors:
             arguments["filterPattern"] = LOG_ERRORS_PATTERN
@@ -503,10 +511,15 @@ def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors
         except ClientError as e:
             if e.response["Error"]["Code"] != "ResourceNotFoundException":  # a group that does not exist (yet) simply has no lines
                 raise
-    try:
-        secrets = sorted({v for v in _current_env(name).values() if len(v) >= LOG_MIN_SECRET}, key=len, reverse=True)
-    except ClientError:
-        secrets = []
+    secrets = set()
+    for fn in (name, preview_name):
+        if not fn:
+            continue
+        try:
+            secrets.update(v for v in _current_env(fn).values() if len(v) >= LOG_MIN_SECRET)
+        except ClientError:
+            pass
+    secrets = sorted(secrets, key=len, reverse=True)
     for e in kept:
         message = _mask(e["message"].rstrip(), secrets)
         if len(message) > LOG_CUT:
