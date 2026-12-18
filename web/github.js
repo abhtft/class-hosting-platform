@@ -42,6 +42,11 @@ export function parseRepo(text) {
   return { owner: match[1], repo: match[2], base: `https://github.com/${match[1]}/${match[2]}` };
 }
 
+/** The student's saved GitHub repository ({owner, repo, base}) in this browser, or null. */
+export function savedRepo() {
+  return parseRepo(store.get());
+}
+
 /** True when this browser has a GitHub repository saved for the student: their site then deploys on push, so the page puts GitHub first. */
 export function hasRepo() {
   return Boolean(parseRepo(store.get()));

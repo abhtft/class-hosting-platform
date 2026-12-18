@@ -80,7 +80,7 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, portalPageFiles, sourceInfo, withPortalDefault } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo, withPortalDefault } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
@@ -99,7 +99,15 @@ if (command === 'add') {
   // Kit versioning V2: the released kits already on the portal (kits/index.json), so this publish adds to the list instead of replacing it
   const previousIndex = await fetch(`${String(outputs.PortalUrl).replace(/\/$/, '')}/kits/index.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
   const notes = changeNotes(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), version);
-  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source, notes, previousIndex: previousIndex ?? { released: [] } });
+  // Update cards in the portals (update plan, step 2): which platform version this is, where its releases are, the teacher's notice choice
+  // (PORTAL_UPDATE_NOTICES from the installer) and the version published before, read from the version.json already on the portal.
+  const previousFile = await fetch(`${String(outputs.PortalUrl).replace(/\/$/, '')}/version.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
+  let releaseRepo = '';
+  try { releaseRepo = JSON.parse(readFileSync(join(root, 'release.json'), 'utf8')).repo || ''; } catch { /* a git checkout has no release stamp */ }
+  let remote = '';
+  try { remote = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a git checkout */ }
+  const platform = platformInfo({ version, releaseRepo, remote, previousFile, notices: process.env.PORTAL_UPDATE_NOTICES || '' });
+  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source, notes, previousIndex: previousIndex ?? { released: [] }, platform });
   if (built.release) console.log(`Kit ${version} is a release: kept in kits/${version}/ and listed in kits/index.json. Students are offered it with npm run kit update.`);
   else console.log(`Students are not offered this development kit: they keep the newest release until they choose to update (testers: npm run kit update -- --dev).`);
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
