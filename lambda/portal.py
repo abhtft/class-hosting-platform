@@ -79,6 +79,7 @@ import secrets
 import threading
 import time
 import platform_settings
+import trusted_ip
 
 RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
@@ -93,6 +94,13 @@ STUDENT_PREVIEW_SECONDS = 3600
 STUDENT_PREVIEW_MARK = "teacher"
 MAX_FAILED_LOGINS = platform_settings.value("sessions.maxFailedLogins")
 LOCKOUT_SECONDS = platform_settings.minutes("sessions.lockoutMinutes")
+# The teacher ACCOUNT slows down too, whatever address the guesses come from: after ACCOUNT_FREE_FAILURES wrong passwords in a row the next try
+# waits ACCOUNT_FIRST_WAIT seconds, doubling with each further wrong password up to ACCOUNT_MAX_WAIT. A right password (or teacher-setup) clears it.
+ACCOUNT_FREE_FAILURES = platform_settings.value("sessions.accountFreeFailures")
+ACCOUNT_FIRST_WAIT = platform_settings.value("sessions.accountFirstWaitSeconds")
+ACCOUNT_MAX_WAIT = platform_settings.minutes("sessions.accountMaxWaitMinutes")
+LOGIN_ALERT_SECONDS = platform_settings.minutes("sessions.loginAlertMinutes")
+ACCOUNT_FAIL_KEY = "failacct#teacher"
 DAY = 86400
 
 
@@ -317,15 +325,33 @@ def db():
 
 
 # ---------- teacher account ----------
-# SSM parameter JSON: {"username", "salt", "hash", "secret"} (all base64). Written by `node admin.mjs teacher-setup`.
+# JSON {"username", "salt", "hash", "secret", "reset_at"} (base64 values). It lives in the SSM SecureString TEACHER_SECURE_PARAM, written by
+# `node admin.mjs teacher-setup` (or `teacher-migrate`, which moves an older plain record there and empties it). The plain TEACHER_PARAM is read
+# only while the encrypted one does not exist yet (a platform from before the move): once it exists it is the only place, and a failure to read
+# it refuses the login instead of falling back.
 _teacher = {"loaded_at": 0.0, "value": {}}
+MIGRATE_HINT = "Run: node admin.mjs teacher-migrate"
+
+
+def _read_teacher_record(ssm):
+    secure = os.environ.get("TEACHER_SECURE_PARAM", "")
+    if secure:
+        try:
+            return ssm.get_parameter(Name=secure, WithDecryption=True)["Parameter"]["Value"]
+        except Exception as error:
+            if type(error).__name__ != "ParameterNotFound" and getattr(error, "response", {}).get("Error", {}).get("Code") != "ParameterNotFound":
+                log("teacher_record_unreadable", error=type(error).__name__)
+                raise PortalError(503, f"The teacher login could not be read. {MIGRATE_HINT} (or teacher-setup), then try again.")
+    value = ssm.get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
+    if secure and json.loads(value or "{}").get("hash"):
+        log("teacher_record_plain")  # works, but the login is still in plain text: teacher-migrate moves it
+    return value
 
 
 def teacher_config():
     if time.time() - _teacher["loaded_at"] > 60:
         import boto3
-        value = boto3.client("ssm").get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
-        _teacher["value"] = json.loads(value or "{}")
+        _teacher["value"] = json.loads(_read_teacher_record(boto3.client("ssm")) or "{}")
         _teacher["loaded_at"] = time.time()
     return _teacher["value"]
 
@@ -630,6 +656,10 @@ def handle(event, site_url, now=None):
     now = int(now if now is not None else time.time())
     method = event["requestContext"]["http"]["method"]
     path = event["rawPath"].rstrip("/")
+    if path.startswith("/api/teacher/") and os.environ.get("TEACHER_NEEDS_ORIGIN") == "true" and not trusted_ip.origin_ok(trusted_ip.lower_headers(event)):
+        # the teacher pages are reached only through the portal's CloudFront address, never the API's own execute-api address
+        log("teacher_direct_call_refused", ip=trusted_ip.ip_hash(client_ip(event)))
+        return reply(403, error="Open the teacher page through the portal's own address.")
     try:
         body = parse_body(event) if method in ("POST", "PUT") else {}
         return dispatch(method, path, body, event, now, site_url)
@@ -1128,21 +1158,65 @@ def parse_body(event):
 
 
 def client_ip(event):
-    """Behind CloudFront the socket IP is the edge's, so use the viewer IP the CloudFront function adds,
-    but only when the request also carries our secret origin header (direct API calls could forge it)."""
-    headers = event.get("headers") or {}
-    secret = os.environ.get("ORIGIN_SECRET", "")
-    if secret and hmac.compare_digest(headers.get("x-origin-secret", "").encode(), secret.encode()) and headers.get("x-viewer-ip"):
-        return headers["x-viewer-ip"].strip()
-    return event.get("requestContext", {}).get("http", {}).get("sourceIp", "unknown")
+    """The visitor's address (trusted_ip.py: x-viewer-ip only together with our origin secret)."""
+    return trusted_ip.client_ip(event)
+
+
+def account_wait(failures):
+    """Seconds the teacher account waits after this many wrong passwords in a row: none for the first few, then doubling up to the cap."""
+    if failures < ACCOUNT_FREE_FAILURES:
+        return 0
+    return min(ACCOUNT_FIRST_WAIT * 2 ** min(failures - ACCOUNT_FREE_FAILURES, 20), ACCOUNT_MAX_WAIT)
+
+
+def _wait_words(seconds):
+    minutes = max(1, -(-int(seconds) // 60))
+    return f"{minutes} minute" + ("" if minutes == 1 else "s")
+
+
+def alert_login_slowdown(failures, now):
+    """One e-mail through the alerts topic when the account starts to slow down, at most one per LOGIN_ALERT_SECONDS. Never fails the login."""
+    topic = os.environ.get("ALERTS_TOPIC_ARN", "")
+    if not topic:
+        return False
+    bucket = int(now) // LOGIN_ALERT_SECONDS
+    if db().counter_add(f"loginalert#{bucket}", 1, limit=1, ttl=int(now) + 2 * LOGIN_ALERT_SECONDS, now=now) is None:
+        return False
+    try:
+        import boto3
+        boto3.client("sns").publish(
+            TopicArn=topic, Subject="Wrong passwords on your teacher login"[:99],
+            Message=(f"Your teacher login has had {failures} wrong passwords in a row, so each new try now has to wait (up to "
+                     f"{ACCOUNT_MAX_WAIT // 60} minutes). If it was not you, someone is guessing your password: nothing is needed while it stays "
+                     f"long, but a fresh one is a good idea (node admin.mjs teacher-setup <username>, which also clears the wait).\n"
+                     f"A right password clears the wait. No more e-mails about this for {LOGIN_ALERT_SECONDS // 60} minutes.\n"
+                     f"Sent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}."))
+        return True
+    except Exception as error:  # an e-mail must never fail the login
+        log("teacher_login_alert_failed", error=type(error).__name__)
+        return False
 
 
 def teacher_login(body, event, now):
     cfg = require_teacher_config()
-    fail_key = f"fail#{client_ip(event)}"
+    ip = client_ip(event)
+    seen = trusted_ip.ip_hash(ip)
+    reset_at = int(cfg.get("reset_at") or 0)  # teacher-setup clears every wait: counts from before it are ignored
+    fail_key = f"fail#{ip}"
     record = db().get(fail_key) or {}
+    if int(record.get("first_at", 0)) < reset_at:
+        record = {}
     if record.get("locked_until", 0) > now:
-        raise PortalError(429, "Too many failed attempts. Try again in a few minutes.")
+        log("teacher_login_refused", reason="address_locked", ip=seen)
+        raise PortalError(429, "Too many failed attempts from this network. Try again in a few minutes.")
+    account = db().get(ACCOUNT_FAIL_KEY) or {}
+    if account and int(account.get("updated_at", 0)) < reset_at:
+        db().delete(ACCOUNT_FAIL_KEY)
+        account = {}
+    waits_until = int(account.get("updated_at", 0)) + account_wait(int(account.get("count", 0)))
+    if account and waits_until > now:
+        log("teacher_login_refused", reason="account_slowed", ip=seen, failures=int(account.get("count", 0)))
+        raise PortalError(429, f"Too many wrong passwords for this login. Try again in {_wait_words(waits_until - now)}.")
 
     username, password = str(body.get("username", "")), str(body.get("password", ""))
     digest = scrypt_hash(password, unb64(cfg["salt"]))  # always computed, so timing doesn't reveal a valid username
@@ -1153,8 +1227,15 @@ def teacher_login(body, event, now):
             "pk": fail_key, "count": count, "first_at": record.get("first_at", now) if count > 1 else now,
             "locked_until": now + LOCKOUT_SECONDS if count >= MAX_FAILED_LOGINS else 0, "ttl": now + 2 * LOCKOUT_SECONDS,
         })
+        failures = db().counter_add(ACCOUNT_FAIL_KEY, 1, ttl=now + 86400, now=now) or 1  # atomic: parallel guesses all count
+        wait = account_wait(failures)
+        log("teacher_login_failed", ip=seen, address_failures=count, failures=failures, wait_seconds=wait)
+        if wait:
+            alert_login_slowdown(failures, now)
         raise PortalError(401, "Wrong username or password.")
     db().delete(fail_key)
+    db().delete(ACCOUNT_FAIL_KEY)
+    log("teacher_login", ip=seen)
     return reply(200, session=sign_session("teacher", cfg["username"], TEACHER_SESSION_SECONDS, now),
                  expires_at=now + TEACHER_SESSION_SECONDS)
 

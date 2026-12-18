@@ -24,7 +24,7 @@ const tokenItems = [
 ];
 const stored = [{ s: S('alice#notes'), id: S('n1'), n: { N: '10' } }];
 
-function fakeAws({ outputs = {}, status = 'CREATE_COMPLETE', parameters = {}, unprocessedOnce = false, tokens = tokenItems } = {}) {
+function fakeAws({ outputs = {}, status = 'CREATE_COMPLETE', parameters = {}, unprocessedOnce = false, tokens = tokenItems, secure = null } = {}) {
   const calls = [];
   const writes = [];
   const putValues = [];
@@ -47,6 +47,7 @@ function fakeAws({ outputs = {}, status = 'CREATE_COMPLETE', parameters = {}, un
       writes.push({ table, items: requests.map((r) => r.PutRequest.Item) });
       return JSON.stringify({ UnprocessedItems: {} });
     }
+    if (svc === 'ssm' && op === 'get-parameter' && opt('--name') === '/t-secure') { if (secure === null) throw new Error('An error occurred (ParameterNotFound)'); return `${secure}\n`; }
     if (svc === 'ssm' && op === 'get-parameter') return `${opt('--name') === '/t' ? TEACHER_SECRET : '{"alice":"key"}'}\n`;
     if (svc === 'ssm' && op === 'put-parameter') { putValues.push(JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8'))); return ''; }
     if (svc === 's3' && op === 'sync') { if (args[2].startsWith('s3://')) { mkdirSync(args[3], { recursive: true }); writeFileSync(join(args[3], 'index.html'), '<h1>site</h1>'); } return ''; }
@@ -259,6 +260,37 @@ const backup = join(work, 'backup');
   assert.equal(target.writes.length, 0, 'a dry import writes no items');
   assert.equal(target.putValues.length, 0);
   console.log('  ok  dry run: no folder, no writes');
+}
+
+// ---------- the encrypted teacher login (F-teacher-signin) ----------
+{
+  const login = JSON.stringify({ username: 'ani', salt: 's', hash: 'h', secret: 'x' });
+  const encrypted = join(work, 'encrypted');
+  const src = fakeAws({ outputs: { TeacherSecureParameterName: '/t-secure' }, secure: login });
+  exportData(context(src), encrypted);
+  assert.equal(JSON.parse(readFileSync(join(encrypted, 'ssm.json'), 'utf8')).teacherSecure, login, 'the encrypted login is in the backup');
+  assert.ok(src.calls.some((a) => a.includes('/t-secure') && a.includes('--with-decryption')));
+  const dst = fakeAws({ tokens: [], outputs: { TeacherSecureParameterName: '/t-secure' } });
+  importData(context(dst), encrypted);
+  const written = dst.putValues.find((v) => v.Name === '/t-secure');
+  assert.deepEqual([written?.Value, written?.Type], [login, 'SecureString'], 'it goes back encrypted');
+  assert.ok(!dst.putValues.some((v) => v.Name === '/t'), 'the plain parameter is not written');
+  assert.ok(!dst.calls.flat().join(' ').includes(login), 'never on a command line');
+
+  // a backup from before (plain login only) is encrypted on its way into a platform that has the encrypted parameter
+  const plainLogin = JSON.stringify({ username: 'ani', salt: 's', hash: 'h2', secret: 'y' });
+  const older = join(work, 'older');
+  mkdirSync(older, { recursive: true });
+  for (const f of ['manifest.json', 'tokens.json', 'studentdata.json']) writeFileSync(join(older, f), readFileSync(join(encrypted, f)));
+  writeFileSync(join(older, 'ssm.json'), JSON.stringify({ keys: '{}', teacher: plainLogin }));
+  const dst2 = fakeAws({ tokens: [], outputs: { TeacherSecureParameterName: '/t-secure' } });
+  importData(context(dst2), older);
+  assert.deepEqual(dst2.putValues.filter((v) => v.Name === '/t-secure').map((v) => [v.Value, v.Type]), [[plainLogin, 'SecureString']]);
+  // and a platform without the encrypted parameter still gets the plain one, as before
+  const dst3 = fakeAws({ tokens: [] });
+  importData(context(dst3), older);
+  assert.deepEqual(dst3.putValues.filter((v) => v.Name === '/t').map((v) => [v.Value, v.Type]), [[plainLogin, 'String']]);
+  console.log('  ok  the encrypted teacher login is exported and imported encrypted; an older plain backup is encrypted on the way in');
 }
 
 try { rmSync(work, { recursive: true, force: true }); } catch { /* Windows may hold the folder a moment */ }
