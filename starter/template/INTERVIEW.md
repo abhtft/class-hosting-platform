@@ -65,11 +65,18 @@ Pick the closest kind. If none fits, use only the questions above. Write the wor
 Good sites in the same kind still look very different. Before building, offer **2 or 3 directions** in one message, numbered, each in 3 or 4 short lines, and a default ("If unsure I'll take 1"). Make them really different from each other, and fit each to the kind of app and the student's three words. Each direction says:
 
 - **Look:** three words and a main colour plus one accent (for example "warm, trusted, local: deep green and saffron"). Check both colours on white and on near-black: text must stay readable in light and dark.
-- **Type:** a heading font and a body font. The device's own fonts are always fine; a font from npm (`@fontsource-variable/<name>`, imported in `main.tsx`) is the other choice. Never a `<link>` to a font site.
+- **Type:** a lettering preset that fits the kind (headings, an optional script line, a Hindi partner), or the device's own fonts. Offer the presets for the kind and give each direction a different one:
+  - `coaching`: Classic and trusted (`type-classic`), Friendly and bright (`type-friendly`), Bold Hindi-first (`type-hindi-first`)
+  - `portfolio` and `tool`: Clean and modern (`type-modern`)
+  - `shop`: Warm and handmade (`type-warm`), Bold Hindi-first (`type-hindi-first`)
+  - `event`: Celebration (`type-celebration`)
+  - `community`: Friendly and bright (`type-friendly`); `other`: any, or Bold Hindi-first for a Hindi site
+
+  Add the picked one with `npm run addons -- add <name>` (one preset per site) and read its guide in `skills/`. A Hindi or two-language site needs a preset with a Hindi partner (all but Clean and modern). Fonts come only from the approved add-ons: never another `@fontsource` package and never a `<link>` to a font site.
 - **First screen:** what a visitor sees before scrolling and where the main action sits (a photo with a short line and one button; a short video banner with a still poster; a plain heading with the action beside it; a grid of items).
 - **Motion:** `still` (nothing moves by itself), `gentle` (soft fades and small hover changes) or `lively` (a looping video banner, entrances as you scroll). Every level stops all movement for a visitor whose device asks for reduced motion, and a looping video gets a pause button.
 
-Use the student's own photos and words where they have them; never a photo of a real person without their permission. Record the chosen direction in the **Design direction** block of `SPEC.md`, then give the app its look by overriding tokens in `src/styles.css` (`--app-accent`, `--ui-font`, `--app-radius`), never by editing platform files.
+Use the student's own photos and words where they have them; never a photo of a real person without their permission. Record the chosen direction in the **Design direction** block of `SPEC.md`, then give the app its look by adding its lettering preset and overriding tokens in `src/styles.css` (`--app-accent`, `--ui-font`, `--app-radius`), never by editing platform files.
 
 ## Writing `SPEC.md`
 
@@ -95,7 +102,7 @@ Level: <Low|Medium|High|Critical>   (written by `npm run level -- set`)
 <what it does and what it refuses, or "none">
 
 ## Design direction
-<the direction the student picked: look (three words, main colour, accent), type (heading and body font), first screen (what shows and where the main action sits), motion (still, gentle or lively); text and pictures the student will provide>
+<the direction the student picked: look (three words, main colour, accent), type (the lettering preset, or device fonts), first screen (what shows and where the main action sits), motion (still, gentle or lively); text and pictures the student will provide>
 
 ## Media
 <own files in resources/, or "placeholders for now">
