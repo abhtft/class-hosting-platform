@@ -176,8 +176,10 @@ describe('the app renders', () => {
     expect(el.querySelector('[role="toolbar"]')?.textContent).toContain('1 selected');
     root.unmount();
     ({ el, root } = await render('#/teacher/projects/t1'));
-    expect(el.querySelector('h1')?.textContent).toBe('Alice');
-    expect(el.querySelector('iframe')?.getAttribute('src')).toMatch(/embed=drawer.*id=t1/);
+    expect(el.querySelectorAll('ul[aria-label="Projects"] > li')).toHaveLength(2);
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Alice');
+    expect(dialog?.querySelector('iframe')?.getAttribute('src')).toMatch(/embed=drawer.*id=t1/);
     root.unmount();
   });
 

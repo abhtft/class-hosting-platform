@@ -34,5 +34,9 @@ test('the table extends selected projects and opens one', async ({ page }) => {
   await expect(page.getByText('Extended 1 project')).toBeVisible();
   await page.locator('tr[data-selected] a').first().click();
   await expect(page).toHaveURL(/#\/teacher\/projects\/.+/);
-  await expect(page.getByRole('heading', { name: 'Details and settings' })).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Details and settings' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/teacher\/projects\?view=table/);
 });

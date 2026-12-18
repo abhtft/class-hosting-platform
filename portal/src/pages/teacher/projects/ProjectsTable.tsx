@@ -13,7 +13,7 @@ import { Features, StateBadge } from './parts';
 const C = S.projects.columns;
 const ORDER = ['ending', 'active', 'expired', 'offline', 'revoked'];
 
-export function ProjectsTable({ rows, selection, onSelection }: { rows: Token[]; selection: RowSelectionState; onSelection: (s: RowSelectionState) => void }) {
+export function ProjectsTable({ rows, selection, onSelection, query }: { rows: Token[]; selection: RowSelectionState; onSelection: (s: RowSelectionState) => void; query?: Record<string, string> }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const columns = useMemo<ColumnDef<Token>[]>(() => [
     {
@@ -23,7 +23,7 @@ export function ProjectsTable({ rows, selection, onSelection }: { rows: Token[];
     },
     {
       id: 'name', header: C.name, accessorFn: (t) => (t.student_name || t.slug).toLowerCase(),
-      cell: ({ row }) => <a className="font-medium text-fg underline-offset-4 hover:underline" href={href(`/teacher/projects/${row.original.id}`)}>{row.original.student_name || row.original.slug}</a>,
+      cell: ({ row }) => <a className="font-medium text-fg underline-offset-4 hover:underline" href={href(`/teacher/projects/${row.original.id}`, query)}>{row.original.student_name || row.original.slug}</a>,
     },
     { accessorKey: 'slug', header: C.site, cell: ({ row }) => <span className="text-muted">{row.original.slug}</span> },
     { id: 'status', header: C.status, accessorFn: (t) => ORDER.indexOf(projectState(t)), cell: ({ row }) => <StateBadge t={row.original} /> },
@@ -33,7 +33,7 @@ export function ProjectsTable({ rows, selection, onSelection }: { rows: Token[];
       cell: ({ row }) => <span className="whitespace-nowrap text-muted" title={dateTime(row.original.last_deploy_at)}>{row.original.last_deploy_at ? ago(row.original.last_deploy_at) : S.projects.neverDeployed}</span>,
     },
     { id: 'features', header: C.features, accessorFn: (t) => featuresOf(t).length, cell: ({ row }) => <Features t={row.original} /> },
-  ], []);
+  ], [query]);
   const table = useReactTable({
     data: rows, columns, getRowId: (t) => t.id,
     state: { sorting, rowSelection: selection },

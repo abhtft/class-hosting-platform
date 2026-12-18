@@ -1,14 +1,12 @@
-// One project's page (#/teacher/projects/<id>): who and where, its state and dates, the common actions, then every switch and limit
-// from the classic project panel (embed=drawer) until those move here too.
-import { ArrowLeft, CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
+// One project's popup dialog (#/teacher/projects/<id>): who and where, its state and dates, the common actions, then every switch
+// and limit from the classic project panel (embed=drawer) until those move here too.
+import { CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
 import { useState } from 'react';
-import { PageHeader } from '@/components/shell/AppShell';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Empty, ErrorState, Loading } from '@/components/ui/states';
 import { ago, day, num } from '@/lib/format';
-import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { usePortalUpdates } from '@/lib/updates';
@@ -18,51 +16,64 @@ import { Features, StateBadge, lifeLine } from './parts';
 
 const P = S.projects;
 
-export function ProjectPage({ id }: { id: string }) {
+export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }) {
   const teacher = useTeacher();
   const { newest } = usePortalUpdates();
   const [extending, setExtending] = useState(false);
   const [revoking, setRevoking] = useState(false);
-  if (teacher.error && !teacher.data) return <ErrorState error={teacher.error} onRetry={teacher.reload} />;
-  if (!teacher.data) return <Loading />;
-  const t = teacher.data.tokens.find((x) => x.id === id);
-  const back = <Button variant="ghost" size="sm" onClick={() => navigate('/teacher/projects')}><ArrowLeft />{P.page.back}</Button>;
-  if (!t) return <><div className="mb-4">{back}</div><Empty title={P.page.notFound} /></>;
-  const name = t.student_name || t.slug;
-  const revoked = t.status === 'revoked';
-  const facts: [string, string][] = [
-    [P.page.facts.created, day(t.created_at)],
-    [P.page.facts.ends, `${day(t.expires_at)} (${lifeLine(t)})`],
-    [P.page.facts.deploy, t.last_deploy_at ? ago(t.last_deploy_at) : P.neverDeployed],
-    [P.page.facts.deploys, num(t.deploys ?? 0)],
-  ];
+  const t = teacher.data?.tokens.find((x) => x.id === id);
+  const name = t ? (t.student_name || t.slug) : P.title;
+
+  let body;
+  if (teacher.error && !teacher.data) body = <ErrorState error={teacher.error} onRetry={teacher.reload} />;
+  else if (!teacher.data) body = <Loading />;
+  else if (!t) body = <Empty title={P.page.notFound} />;
+  else {
+    const revoked = t.status === 'revoked';
+    const facts: [string, string][] = [
+      [P.page.facts.created, day(t.created_at)],
+      [P.page.facts.ends, `${day(t.expires_at)} (${lifeLine(t)})`],
+      [P.page.facts.deploy, t.last_deploy_at ? ago(t.last_deploy_at) : P.neverDeployed],
+      [P.page.facts.deploys, num(t.deploys ?? 0)],
+    ];
+    body = (
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            {t.url ? <Button asChild size="sm" variant="ghost"><a href={String(t.url)} target="_blank" rel="noopener noreferrer"><ExternalLink />{P.page.visit}</a></Button> : null}
+            {!revoked ? <Button size="sm" onClick={() => setExtending(true)}><CalendarPlus />{VERBS.extend}…</Button> : null}
+            {!revoked ? (t.archived
+              ? <Button size="sm" onClick={() => setOffline(teacher, [t], false)}><Power />{VERBS.bringOnline}</Button>
+              : <Button size="sm" onClick={() => setOffline(teacher, [t], true)}><PowerOff />{VERBS.takeOffline}</Button>) : null}
+            {!revoked ? <Button size="sm" variant="ghost" onClick={() => setRevoking(true)}><Ban />{VERBS.revoke}…</Button> : null}
+          </div>
+        </div>
+        <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {facts.map(([k, v]) => (
+            <div key={k} className="rounded-lg border border-border bg-surface-2/40 p-3">
+              <dt className="text-xs text-muted">{k}</dt><dd className="m-0 mt-0.5 text-sm font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <section className="rounded-lg border border-border bg-surface p-4">
+          <h3 className="m-0 text-sm font-semibold">{P.page.details}</h3>
+          <p className="m-0 mt-1 mb-3 text-xs text-muted">{P.page.detailsText}</p>
+          <LegacyFrame target={{ page: 'teacher', embed: 'drawer', id: t.id }} title={`${P.page.details}: ${name}`} onClose={onClose} minHeight={480} />
+        </section>
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="mb-2">{back}</div>
-      <PageHeader title={name} description={t.slug} actions={
-        <>
-          {t.url ? <Button asChild variant="ghost"><a href={String(t.url)} target="_blank" rel="noopener noreferrer"><ExternalLink />{P.page.visit}</a></Button> : null}
-          {!revoked ? <Button onClick={() => setExtending(true)}><CalendarPlus />{VERBS.extend}…</Button> : null}
-          {!revoked ? (t.archived
-            ? <Button onClick={() => setOffline(teacher, [t], false)}><Power />{VERBS.bringOnline}</Button>
-            : <Button onClick={() => setOffline(teacher, [t], true)}><PowerOff />{VERBS.takeOffline}</Button>) : null}
-          {!revoked ? <Button variant="ghost" onClick={() => setRevoking(true)}><Ban />{VERBS.revoke}…</Button> : null}
-        </>
-      } />
-      <div className="mb-6 flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
-      <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {facts.map(([k, v]) => (
-          <div key={k} className="rounded-lg border border-border bg-surface p-3">
-            <dt className="text-xs text-muted">{k}</dt><dd className="m-0 mt-0.5 text-sm font-medium">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <Card>
-        <CardHeader><CardTitle>{P.page.details}</CardTitle><CardDescription>{P.page.detailsText}</CardDescription></CardHeader>
-        <CardContent><LegacyFrame target={{ page: 'teacher', embed: 'drawer', id: t.id }} title={`${P.page.details}: ${name}`} minHeight={600} /></CardContent>
-      </Card>
-      <ExtendDialog projects={extending ? [t] : []} onOpenChange={setExtending} onDone={() => teacher.reload()} />
-      <RevokeDialog project={revoking ? t : null} onOpenChange={setRevoking} onDone={() => teacher.reload()} />
+      <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+        <DialogContent className="max-w-3xl max-h-[88vh]" title={name} description={t?.slug}>
+          {body}
+        </DialogContent>
+      </Dialog>
+      {t ? <ExtendDialog projects={extending ? [t] : []} onOpenChange={setExtending} onDone={() => teacher.reload()} /> : null}
+      {t ? <RevokeDialog project={revoking ? t : null} onOpenChange={setRevoking} onDone={() => teacher.reload()} /> : null}
     </>
   );
 }
