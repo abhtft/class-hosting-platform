@@ -1,6 +1,6 @@
 # Configuration plan: every setting in one place, for the student and for the teacher
 
-**Status:** Planned · not started. *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Planned · not started. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: future design, not built.** Tracked in [../FUTURE.md](../FUTURE.md) section 4. It builds on the settings registry ([../SETTINGS_PLAN.md](../SETTINGS_PLAN.md), steps S0 and S1 done). It answers one request from the owner (2026-11-07): *all the settings of all features should live in a configuration file the student can see and edit, which also helps the teacher.* It generalises the "per-shelf settings file" of [RAG_ROADMAP.md](RAG_ROADMAP.md) phase 1 into one idea for the whole kit.
 

@@ -6,7 +6,7 @@
 >
 > **How it was written (2026-12-12).** Every fact comes from the repository: `git log` of `main`, the pull requests #1 to #46, [../DECISIONS.md](../DECISIONS.md), [../FUTURE.md](../FUTURE.md), the plans in [../future/](../future/) and [../notes/](../notes/), `CHANGELOG.md` and `HANDOFF.md`. Where a sentence is my reading of the history rather than something written down, it is marked **(inferred)**. Dates are calendar days; pull request times are UTC.
 >
-> **Honest status line.** Everything built from 2026-12-09 onwards (AWS extras, master token, Playground, leads, app baseline, update bar, kit phase 2) is **merged on `main` but not yet applied or tested on the live platform**. The laptop steps are in `HANDOFF.md` section 14. Nothing in this document says a feature is tested unless the repository says so.
+> **Honest status line.** Everything built from 2026-12-09 onwards (AWS extras, master token, Playground, leads, app baseline, update bar, kit phase 2) is **merged on `main` but not yet applied or tested on the live platform**. The laptop steps are in the archived HANDOFF section 14 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`). Nothing in this document says a feature is tested unless the repository says so.
 
 ## Contents
 
@@ -485,7 +485,7 @@ A backend route table helper (Python and Node, standard library): `@app.post("/n
 Not during the beta: they warn (the CI step is `continue-on-error`); they block after (K-D5). (K6, PR #45.)
 
 **Q43. What is K7 and is it built?**
-Splitting `AGENTS.md` into smaller skills the AI loads when needed, plus an eval re-run. Not built. (`HANDOFF.md` section 13.)
+Splitting `AGENTS.md` into smaller skills the AI loads when needed, plus an eval re-run. Not built. (the archived HANDOFF section 13 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`).)
 
 **Q44. Why was Dependabot PR #1 (and later #42) closed instead of merged?**
 It jumped four majors at once and TypeScript to 7, which K-D4 holds back; a hand-made K1 replaced it (K-D9). (2026-12-12.)
@@ -560,7 +560,7 @@ GitHub Apps cannot transfer repositories; hand-over only unbinds, and the teache
 The only row was on the Google "Your projects" page, a grey line until the App was stored; the token page had nothing. Fixed in #33 with a project-page card and hints. (2026-12-12.)
 
 **Q66. What does the Playground need from AWS before it works?**
-A parameter, an env var, one `ssm:GetParameter` resource and an output (laptop apply), then the owner makes the GitHub App and runs `node admin.mjs github-setup`. (`HANDOFF.md` section 7.)
+A parameter, an env var, one `ssm:GetParameter` resource and an output (laptop apply), then the owner makes the GitHub App and runs `node admin.mjs github-setup`. (the archived HANDOFF section 7 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`).)
 
 **Q67. Why is Playground AWS mode phase A "desktop editors" and not a browser editor?**
 AWS's browser IDEs (Cloud9, CodeCatalyst) are closed to new customers and WebContainers needs a paid commercial licence. Storage is already solved by project sync. (`PLAYGROUND_AWS_MODE_PLAN.md`, 2026-12-12.)

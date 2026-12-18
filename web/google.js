@@ -26,11 +26,13 @@ function remember(value) {
   }
 }
 
-export async function start(config) {
+/** Start a sign-in with Google. `purpose` 'admin' marks a teacher-portal sign-in (docs/ADMINS.md): it comes back to student.html like a
+ * student's (the platform has one return address) and is finished there against the teacher route, then goes back to teacher.html. */
+export async function start(config, purpose = 'student') {
   const verifier = b64url(bytes(48)); // 64 characters
   const state = b64url(bytes(16));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  remember({ verifier, state });
+  remember({ verifier, state, purpose });
   const query = new URLSearchParams({
     response_type: 'code', client_id: config.client_id, redirect_uri: config.redirect_uri, scope: config.scopes.join(' '),
     identity_provider: 'Google', code_challenge: challenge, code_challenge_method: 'S256', state,
@@ -50,6 +52,12 @@ async function finish(message) {
     return true;
   }
   try {
+    if (saved.purpose === 'admin') { // the owner or an admin signing in to the teacher portal
+      const data = await api('/api/teacher/google/login', { method: 'POST', body: { code: query.get('code'), verifier: saved.verifier } });
+      session('teacher', data.session);
+      location.replace('teacher.html');
+      return true;
+    }
     const data = await api('/api/student/google/login', { method: 'POST', body: { code: query.get('code'), verifier: saved.verifier } });
     session('user', data.session);
   } catch (e) {
