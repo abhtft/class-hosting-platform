@@ -1,6 +1,6 @@
 # Roadmap: a generic, trustworthy RAG and agent platform
 
-**Status:** Planned · not started (trace storage, an early part, is built). *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Planned · not started (trace storage, an early part, is built). *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: future design, not started** (except trace storage, which is built: see [../TRACE_SCHEMA.md](../TRACE_SCHEMA.md)). Tracked in [../FUTURE.md](../FUTURE.md) section 2. The text below is the agreed design (2026-11-05). It merges four threads that were discussed separately: the **benchmark pack**, the **per-shelf settings file and profiler**, **guardrails and groundedness**, and **stability and drift**. Nothing in this document is built yet unless it says so. The facts about the current system are in [RAG_GUIDE.md](../RAG_GUIDE.md) and [AGENT_GUIDE.md](../AGENT_GUIDE.md); the limits and permissions are in [KNOWLEDGE_CONNECTOR.md](../KNOWLEDGE_CONNECTOR.md).
 
