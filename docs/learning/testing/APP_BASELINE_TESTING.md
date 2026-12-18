@@ -69,7 +69,7 @@ Keyboard and reading checks (5 minutes, worth doing once): use only the keyboard
 
 ## 3. Your live platform, after the laptop update
 
-Do this after the steps in `HANDOFF.md` section 9 (`git pull`, `plan`, review, `apply`). The only AWS change is three extra headers on the student sites headers policy.
+Do this after the steps in the archived HANDOFF section 9 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`) (`git pull`, `plan`, review, `apply`). The only AWS change is three extra headers on the student sites headers policy.
 
 | Check | How | Expected |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Studio chat on client sites
 
-> **Zone: Reference.** A chat bubble on a client's website, answered by the business's own Studio agent. Built 2026-12-14 (HANDOFF 29), not yet applied: it goes live only after the 31 Dec AWS move. Plan: the uploaded `STUDIO_CHAT_BUILD_GUIDE.md` (decisions D1 to D8) and the Claude Doc "Studio chat on client sites: spec" (rows S1 to S11).
+> **Zone: Reference.** A chat bubble on a client's website, answered by the business's own Studio agent. Built 2026-12-14 (HANDOFF section 7 (was section 29)), not yet applied: it goes live only after the 31 Dec AWS move. Plan: the uploaded `STUDIO_CHAT_BUILD_GUIDE.md` (decisions D1 to D8) and the Claude Doc "Studio chat on client sites: spec" (rows S1 to S11).
 
 ## What it does
 

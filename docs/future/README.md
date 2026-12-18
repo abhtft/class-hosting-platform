@@ -19,7 +19,7 @@ The second line of each plan is one status line:
 
 The older, longer status sentences inside the plans are kept as history; the one-line header is the one to trust. The weekly run ([../DOC_MAINTENANCE.md](../DOC_MAINTENANCE.md)) checks each header against what merged.
 
-## The plans (checked 2026-12-13)
+## The plans (checked 2026-12-18)
 
 | Plan | Status | Open |
 |---|---|---|
