@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Claude connector: build a site from a chat, published to the preview (off by default; no kit change).** Guide: `docs/CLAUDE_CONNECTOR.md`. With the connector on, Claude gets five more tools: list, read and save the files of a plain-pages site (HTML, CSS, JavaScript; up to 50 files of 200 KB, new settings `connector.maxFiles` and `connector.maxFileKB`), publish to the project's preview address, and undo the last chat publish. Saves are commits to the student's personal project in project sync, so you see them in the project's history. A chat never makes a site live: the student presses Make live in the portal. Publishing from a chat needs preview sites on. A kit project made on a computer is read-only from a chat.
+- **What you must do:** nothing. To use it, switch on preview sites and the connector (`node setup.mjs plan --enable connector`).
+- **Tests:** `tests/test_connector_site.py` and updated `tests/test_connector.py`, in `tests/run.mjs`.
+
 **Beta onboarding: a start-here panel on every approved project (portal pages only; no AWS or kit change).** Guide: `docs/BETA_ONBOARDING.md`. After the teacher's Accept, the person's project card says "You're approved. Start building." and asks phone or computer. Phone: add the portal's Claude connector address, Connect with the token from the card, and build in a chat (shown only while the connector answers; otherwise it points to a computer). Computer: the starter kit, `npm run login`, `npm run deploy`. With the preview on, the last step is Make live on the card. The panel folds to one line after the first publish. The request form offers the Playground only once the class GitHub App is stored, and Start here (after Open) shows the starter kit first with the editor command and GitHub auto-deploy under "Other ways".
 - **What you must do:** nothing. The next `portal-publish` brings the pages.
 - **Tests:** new checks in `tests/test_google_pages.mjs`.

@@ -197,6 +197,11 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Choices.** Client registration is stateless (the client id carries the signed return addresses), only Claude's return addresses are accepted, the sign-in is the class token typed on a portal page, and the switch is opt-in (`--enable connector`).
 - **Limit.** The connector shares the portal function's request throttle. Revisit if a class uses it heavily.
 
+## 2026-12-18: A chat publishes to the preview only (connector P2)
+- **Decision.** The connector's `publish` writes the project's preview, never the live site, and is refused while previews are off. Make live stays a person's press in the portal. The saved draft is the student's personal project in project sync; undo is one step, kept as a list of file hashes (`conn#<slug>`).
+- **Why.** Option A of the preview plan: a token or a chat publishes previews; only a person makes a site live. Reusing project sync means no new storage, the teacher's history and compact work as before, and a student on a computer sees the same files.
+- **Limit.** Plain pages only. A personal project with anything else (a kit project, pictures) is read-only from a chat, so a chat never breaks a kit build.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.

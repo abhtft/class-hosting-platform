@@ -87,6 +87,8 @@ def handler(event, context):
         return portal.handle(event, site_url)
     import connector
     if connector.is_connector_path(path):  # the Claude connector: sign-in and MCP (connector.py)
+        import connector_site
+        connector_site.publish_preview = connector_preview  # a chat publishes to the preview only (connector_site.py)
         return connector.handle(event, site_url)
 
     name = authenticate(event)
@@ -137,6 +139,15 @@ def portal_deploy(portal, event, publish_now, side="live"):
         return reply(e.status, error=str(e))
     except DeployError as e:
         return reply(400, error=str(e))
+
+
+def connector_preview(slug):
+    """The preview publish of a chat-built site (connector_site.py): the zip is already at the preview upload key."""
+    import portal
+    try:
+        return publish(slug, preview=True)
+    except DeployError as e:
+        raise portal.PortalError(400, str(e))
 
 
 def live_publish(item):

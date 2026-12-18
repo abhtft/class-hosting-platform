@@ -660,6 +660,32 @@
       "code": ["connector.MAX_WRONG_TOKENS"]
     },
     {
+      "key": "connector.maxFiles",
+      "group": "connector",
+      "title": "Files a chat-built site may hold",
+      "help": "How many files a site built through the Claude connector may hold. Plain pages only: HTML, CSS, JavaScript and other text files.",
+      "unit": "files",
+      "default": 50,
+      "min": 1,
+      "max": 500,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["connector_site.MAX_FILES"]
+    },
+    {
+      "key": "connector.maxFileKB",
+      "group": "connector",
+      "title": "Size of one chat-built file",
+      "help": "The largest single file Claude may save through the connector.",
+      "unit": "KB",
+      "default": 200,
+      "min": 10,
+      "max": 2048,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["connector_site.MAX_FILE_BYTES"]
+    },
+    {
       "key": "sessions.teacherHours",
       "group": "sessions",
       "title": "Teacher session length",
