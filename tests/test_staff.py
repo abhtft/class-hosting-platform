@@ -123,6 +123,7 @@ assert make_pass("add", addr("cal"), password="wrong", ip="7.7.7.7")[0] == 401
 assert make_pass("add", addr("cal"), ip="7.7.7.7")[0] == 429, "locked after too many wrong passwords, like the sign-in page"
 assert call("POST", "/api/teacher/login", {"username": "teacher", "password": "correct horse"}, ip="7.7.7.7")[0] == 429, "the same lock"
 print("  ok  a wrong password at the confirm step counts toward the sign-in lockout (same counter)")
+assert owner_login(now=T0 + 61), "a right password after the slowdown wait clears the per-account lock"
 
 # the most admins
 for name in ("cal", "dee", "eve", "fay"):

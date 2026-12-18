@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as engine from '../installer/engine.mjs';
-import { distributionConfig, enableCustomDomains, teardownCustomDomains, tenantNames } from '../installer/tenant.mjs';
+import { distributionConfig, enableCustomDomains, refreshCustomDomains, teardownCustomDomains, tenantNames } from '../installer/tenant.mjs';
 
 // the fake account number is built from pieces, so no 12-digit account id sits in an ARN in the repository (a guard test forbids that)
 const ACCOUNT = ['1111', '2222', '3333'].join('');
@@ -39,7 +39,7 @@ writeFileSync(join(repo, 'custom-domain', 'tenant-api-route.js'), 'function hand
 // ---------- a fake AWS with CloudFront ----------
 function aws({ stack = 'CREATE_COMPLETE', parameters = {}, outputs = {}, existing = {}, failOn = null } = {}) {
   const calls = [];
-  const w = { stack, parameters, functions: new Set(existing.functions ?? []), groups: existing.groups ?? [], distributions: existing.distributions ?? [], tenants: existing.tenants ?? [], published: [], deployed: [], gone: [] };
+  const w = { stack, parameters, functions: new Set(existing.functions ?? []), groups: existing.groups ?? [], distributions: existing.distributions ?? [], tenants: existing.tenants ?? [], published: [], deployed: [], gone: [], ssm: { ...(existing.ssm ?? {}) } };
   const out = { BucketName: 'bkt', BackendApiUrl: 'https://api123.execute-api.us-east-1.amazonaws.com', PortalUrl: 'https://p.example/', ...outputs };
   const fn = (args) => {
     calls.push(args);
@@ -58,6 +58,8 @@ function aws({ stack = 'CREATE_COMPLETE', parameters = {}, outputs = {}, existin
     if (svc === 'cloudformation' && op === 'wait') return '';
     if (svc === 'cloudformation' && op === 'deploy') { const p = Object.fromEntries(args.slice(args.indexOf('--parameter-overrides') + 1).filter((a) => a.includes('=') && !a.startsWith('--')).map((a) => a.split(/=(.*)/s).slice(0, 2))); w.parameters = { ...w.parameters, ...p }; w.deployed.push(p); return ''; }
     if (svc === 's3api') return '';
+    if (svc === 'ssm' && op === 'get-parameter') { if (!(opt('--name') in w.ssm)) throw new Error('An error occurred (ParameterNotFound)'); return JSON.stringify({ Parameter: { Value: w.ssm[opt('--name')] } }); }
+    if (svc === 'ssm' && op === 'put-parameter') { const b = JSON.parse(readFileSync(opt('--cli-input-json').replace('file://', ''), 'utf8')); if (b.Name in w.ssm && !b.Overwrite) throw new Error('ParameterAlreadyExists'); w.ssm[b.Name] = b.Value; return ''; }
     if (svc === 'cloudfront' && op === 'create-function') { if (w.functions.has(opt('--name'))) throw new Error('An error occurred (FunctionAlreadyExists)'); w.functions.add(opt('--name')); return JSON.stringify({ ETag: 'E1' }); }
     if (svc === 'cloudfront' && op === 'describe-function') { if (!w.functions.has(opt('--name'))) throw new Error('NoSuchFunctionExists'); return JSON.stringify({ ETag: 'E2' }); }
     if (svc === 'cloudfront' && op === 'update-function') return JSON.stringify({ ETag: 'E3' });
@@ -71,11 +73,11 @@ function aws({ stack = 'CREATE_COMPLETE', parameters = {}, outputs = {}, existin
     if (svc === 'cloudfront' && op === 'list-distributions-by-connection-mode') return JSON.stringify({ DistributionList: { Items: w.distributions } });
     if (svc === 'cloudfront' && op === 'create-distribution') { const c = JSON.parse(readFileSync(opt('--distribution-config').replace('file://', ''), 'utf8')); w.created = c; const d = { Id: 'EMT123', Comment: c.Comment, Enabled: true, TenantConfig: c.TenantConfig }; w.distributions.push(d); return JSON.stringify({ Distribution: d }); }
     if (svc === 'cloudfront' && op === 'wait') return '';
-    if (svc === 'cloudfront' && op === 'get-distribution-config') { const d = w.distributions.find((x) => x.Id === opt('--id')); return JSON.stringify({ ETag: 'ED', DistributionConfig: { Enabled: d.Enabled, Comment: d.Comment, ...(d.TenantConfig ? { TenantConfig: d.TenantConfig } : {}) } }); }
+    if (svc === 'cloudfront' && op === 'get-distribution-config') { const d = w.distributions.find((x) => x.Id === opt('--id')); return JSON.stringify({ ETag: 'ED', DistributionConfig: { Enabled: d.Enabled, Comment: d.Comment, ...(d.TenantConfig ? { TenantConfig: d.TenantConfig } : {}), ...(d.Origins ? { Origins: d.Origins } : {}) } }); }
     if (svc === 'cloudfront' && op === 'update-distribution') {
       const d = w.distributions.find((x) => x.Id === opt('--id'));
       const c = JSON.parse(readFileSync(opt('--distribution-config').replace('file://', ''), 'utf8'));
-      if (c.Enabled === false) { d.Enabled = false; w.gone.push('distribution disabled'); } else { d.TenantConfig = c.TenantConfig; w.updatedConfig = c; }
+      if (c.Enabled === false) { d.Enabled = false; w.gone.push('distribution disabled'); } else { d.TenantConfig = c.TenantConfig; if (c.Origins) d.Origins = c.Origins; w.updatedConfig = c; }
       return JSON.stringify({});
     }
     if (svc === 'cloudfront' && op === 'delete-distribution') { if (w.distributions.find((x) => x.Id === opt('--id')).Enabled) throw new Error('DistributionNotDisabled'); w.distributions = w.distributions.filter((x) => x.Id !== opt('--id')); w.gone.push('distribution'); return ''; }
@@ -243,6 +245,32 @@ const config = { stack: 'student-hosting', profile: 'p', domain: '', certificate
   await engine.destroy(ctxFor(f2, { stateDir: join(work, 'd') }), { everything: true });
   assert.deepEqual(order, ['delete-distribution', 'delete-stack'], 'the distribution goes before the stack (the stack\'s origin access control cannot be deleted while it is in use)');
   console.log('  ok  teardown: tenants, distribution, group, functions in order, repeatable; destroy runs it before the stack');
+}
+
+// ---------- the origin secret follows the stack (F-teacher-signin) ----------
+{
+  const random = 'R'.repeat(43);
+  const backend = (value) => ({ Quantity: 2, Items: [{ Id: 'sites' }, { Id: 'backend', CustomHeaders: { Quantity: 1, Items: [{ HeaderName: 'x-origin-secret', HeaderValue: value }] } }] });
+  const canonical = { TenantConfig: { ParameterDefinitions: [{ Name: 'student' }, { Name: 'canonical' }] } };
+  // a platform still on the old value: nothing to change in the distribution
+  const old = aws({ parameters: { OriginSecret: '', TeacherParameterName: '/student-deploy/teacher' }, existing: { functions: ['student-hosting-spa-fallback', 'student-hosting-tenant-api'],
+    distributions: [{ Id: 'EMT1', Comment: 'x', Enabled: true, ...canonical, Origins: backend('abcdef12-0000') }] } });
+  assert.equal(await refreshCustomDomains(ctxFor(old), 'EMT1'), 'The functions were published again.');
+  assert.ok(!old.calls.some((a) => a[1] === 'update-distribution'), 'same secret: the distribution is left alone');
+  // after the first apply of this version the stack sends a random secret: the custom-domain /api origin is changed to send it too
+  const moved = aws({ parameters: { OriginSecret: '****', TeacherParameterName: '/student-deploy/teacher' }, existing: { ssm: { '/student-deploy/origin-secret': random },
+    functions: ['student-hosting-spa-fallback', 'student-hosting-tenant-api'], distributions: [{ Id: 'EMT1', Comment: 'x', Enabled: true, ...canonical, Origins: backend('abcdef12-0000') }] } });
+  const note = await refreshCustomDomains(ctxFor(moved), 'EMT1');
+  assert.match(note, /new origin secret/);
+  const header = moved.w.updatedConfig.Origins.Items.find((o) => o.Id === 'backend').CustomHeaders.Items[0];
+  assert.equal(header.HeaderValue, random);
+  assert.deepEqual(moved.w.updatedConfig.Origins.Items[0], { Id: 'sites' }, 'the other origin is untouched');
+  assert.ok(!note.includes(random), 'the secret is never in what is said');
+  // setting custom domains up on such a platform uses the random secret from the start
+  const fresh = aws({ parameters: { OriginSecret: '****', TeacherParameterName: '/student-deploy/teacher' }, existing: { ssm: { '/student-deploy/origin-secret': random } } });
+  await enableCustomDomains(ctxFor(fresh), config);
+  assert.equal(fresh.w.created.Origins.Items[1].CustomHeaders.Items[0].HeaderValue, random);
+  console.log('  ok  the custom-domain /api origin sends the stack\'s current origin secret: the random one once it exists, changed in place on refresh');
 }
 
 try { rmSync(work, { recursive: true, force: true }); } catch { /* Windows may hold the folder a moment */ }
