@@ -41,11 +41,11 @@ export const Features = ({ t, newest = '' }: { t: Token; newest?: string }) => {
 
 export const initials = (t: Token) => (t.student_name || t.slug || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
-export function ProjectCard({ t, waiting, newest = '' }: { t: Token; waiting: boolean; newest?: string }) {
+export function ProjectCard({ t, waiting, newest = '', query }: { t: Token; waiting: boolean; newest?: string; query?: Record<string, string> }) {
   const name = t.student_name || t.slug;
   return (
     <li>
-      <a href={href(`/teacher/projects/${t.id}`)}
+      <a href={href(`/teacher/projects/${t.id}`, query)}
         className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-fg no-underline shadow-sm transition-colors hover:border-fg/30 hover:bg-surface-2/40">
         <span className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" aria-hidden>{initials(t)}</span>

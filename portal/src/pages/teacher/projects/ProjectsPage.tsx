@@ -11,7 +11,7 @@ import { Empty, ErrorState, Loading } from '@/components/ui/states';
 import { useCommands } from '@/lib/commands';
 import { saveCsv } from '@/lib/exports';
 import { FILTERS, SORTS, projectsCsv, shownProjects, waitingSet } from '@/lib/projects';
-import { setQuery, useRoute } from '@/lib/router';
+import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
@@ -28,10 +28,16 @@ const P = S.projects;
 export function ProjectsPage() {
   const route = useRoute();
   const id = route.parts[2];
-  return id ? <ProjectPage id={id} /> : <ProjectList />;
+  const query = Object.fromEntries(route.query.entries());
+  return (
+    <>
+      <ProjectList query={query} />
+      {id ? <ProjectPage id={id} onClose={() => navigate('/teacher/projects', query)} /> : null}
+    </>
+  );
 }
 
-function ProjectList() {
+function ProjectList({ query }: { query: Record<string, string> }) {
   const route = useRoute();
   const teacher = useTeacher();
   const { newest } = usePortalUpdates();
@@ -123,11 +129,11 @@ function ProjectList() {
                     <Button size="sm" variant="ghost" onClick={() => setSelection({})}>{P.bulk.clear}</Button>
                   </div>
                 ) : null}
-                <ProjectsTable rows={rows} selection={selection} onSelection={setSelection} />
+                <ProjectsTable rows={rows} selection={selection} onSelection={setSelection} query={query} />
               </>
             ) : (
               <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3" aria-label={P.title}>
-                {rows.map((t) => <ProjectCard key={t.id} t={t} waiting={waiting.has(t.id) || t.regen?.state === 'pending'} newest={newest} />)}
+                {rows.map((t) => <ProjectCard key={t.id} t={t} waiting={waiting.has(t.id) || t.regen?.state === 'pending'} newest={newest} query={query} />)}
               </ul>
             )}
           </>

@@ -15,6 +15,7 @@ export function embedMode(search = location.search) {
 export function startEmbed(mode) {
   if (!mode) return;
   document.body.classList.add('embed');
+  if (mode.what === 'drawer') document.body.classList.add('embed-drawer');
   if (mode.theme) document.documentElement.dataset.theme = mode.theme;
   if (window.parent === window) return;
   const send = () => window.parent.postMessage({ type: 'portal-embed-height', height: Math.ceil(document.documentElement.scrollHeight) }, location.origin);
