@@ -130,6 +130,7 @@
     {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
     {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."},
     {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."},
+    {"id": "engine", "title": "Workflow engine", "help": "Jobs that can wait, run by n8n on the teacher's laptop from a queue: signatures, deadlines, sizes and how long job records are kept (docs/WORKFLOW_ENGINE.md)."},
     {"id": "staff", "title": "Owner and admins", "help": "Admin e-mail addresses that sign in to the teacher portal with Google, next to the owner's password login (docs/ADMINS.md). Off until StaffEnabled is true."}
   ],
   "settings": [
@@ -4845,6 +4846,7 @@
       ],
       "template": "Parameter:ChatwootEnabled"
     },
+    {"key": "features.workflowEngine", "group": "features", "title": "Workflow engine", "help": "Jobs that can wait run on n8n on the teacher's laptop, which pulls them from a queue and sends back signed results; a job past its deadline runs its fallback on AWS. Needs the Chatwoot adapter. Live customer replies never wait on it.", "unit": "true or false", "default": "false", "scope": "deploy", "risk": "careful", "choices": ["false", "true"], "template": "Parameter:WorkflowEngineEnabled"},
     {
       "key": "install.rootDomain",
       "group": "install",
@@ -5349,6 +5351,22 @@
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"},
+    {"key": "engine.name", "group": "engine", "title": "The engine's name", "help": "The engine's short name, shown in Studio. Its signing secret is workflow-engine/<stack name>/<name> in Secrets Manager.", "unit": "name", "default": "laptop", "scope": "deploy", "risk": "careful", "env": "WORKFLOW_ENGINE_NAME", "template": "Parameter:WorkflowEngineName"},
+    {"key": "engine.timestampToleranceSeconds", "group": "engine", "title": "How old a signed engine call may be", "help": "A call from the engine whose signed time differs from the platform's clock by more than this is refused, so a captured call cannot be replayed later.", "unit": "seconds", "default": 300, "min": 30, "max": 3600, "scope": "runtime", "risk": "security", "code": ["workflow_engine.SKEW_SECONDS"]},
+    {"key": "engine.onlineSeconds", "group": "engine", "title": "When the engine shows offline", "help": "Studio shows the engine offline when its last heartbeat (one a minute) is older than this.", "unit": "seconds", "default": 180, "min": 90, "max": 3600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.ONLINE_SECONDS"]},
+    {"key": "engine.maxInputKB", "group": "engine", "title": "Largest job input", "help": "The biggest input a job may carry. It travels only in the queue message, never in the job record.", "unit": "KB", "default": 32, "min": 1, "max": 200, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_INPUT"]},
+    {"key": "engine.maxResultKB", "group": "engine", "title": "Largest job result", "help": "The biggest result the engine may report for a job; it is kept on the job record.", "unit": "KB", "default": 16, "min": 1, "max": 64, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_RESULT"]},
+    {"key": "engine.maxActions", "group": "engine", "title": "Actions in one engine event", "help": "How many actions (such as an owner note) one event from the engine may ask for.", "unit": "actions", "default": 20, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_ACTIONS"]},
+    {"key": "engine.maxNoteChars", "group": "engine", "title": "Length of an owner note", "help": "The longest owner note a job may carry.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_NOTE"]},
+    {"key": "engine.maxNotes", "group": "engine", "title": "Owner notes on one job", "help": "How many owner notes one job keeps; later ones replace the oldest.", "unit": "notes", "default": 20, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_NOTES"]},
+    {"key": "engine.jobListSize", "group": "engine", "title": "Jobs Studio can list", "help": "How many of a business's newest jobs Studio can list.", "unit": "jobs", "default": 200, "min": 10, "max": 1000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.INDEX_SIZE"]},
+    {"key": "engine.jobsPerHour", "group": "engine", "title": "Jobs due in one hour", "help": "How many jobs may have their deadline in the same hour (all businesses together). More are refused, so the sweeper's hour list stays small.", "unit": "jobs", "default": 5000, "min": 100, "max": 10000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.BUCKET_LIMIT"]},
+    {"key": "engine.eventKeepDays", "group": "engine", "title": "How long an engine event is remembered", "help": "How long the record that an event or action was seen is kept, so a repeat is recognised. Only ids and times.", "unit": "days", "default": 15, "min": 1, "max": 30, "scope": "runtime", "risk": "low", "code": ["workflow_engine.EVENT_TTL"]},
+    {"key": "engine.jobKeepDays", "group": "engine", "title": "How long a finished job is kept", "help": "Days a job record stays after its deadline before DynamoDB removes it.", "unit": "days", "default": 90, "min": 7, "max": 365, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TTL"]},
+    {"key": "engine.deadlineHelloSeconds", "group": "engine", "title": "Deadline of a hello job", "help": "How long a hello test job may wait for the engine before its fallback runs.", "unit": "seconds", "default": 3600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {
       "key": "staff.enabled",
       "group": "staff",
@@ -5950,6 +5968,10 @@
       "code": "retrying.CAP_SECONDS",
       "reason": "The longest wait between two tries in the shared retry helper (4 seconds); a provider asking for a longer wait is not retried."
     },
+    {"code": "workflow_engine.RANK", "reason": "The order of a job's statuses (queued, running, waiting for approval, final): the rule that status only moves forward, not a limit."},
+    {"code": "workflow_engine.SWEEP_HOURS", "reason": "How far back a sweeper with no cursor looks (15 days): one day more than SQS keeps a message, so no job is missed; not a limit a teacher tunes."},
+    {"code": "workflow_engine.LIST_WRITE_TRIES", "reason": "Retries when two jobs are made at the same moment and both write the same list item (6): a guard, not a limit."},
+    {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."},
     {
       "code": "staff.PASS_SECONDS",
       "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit a teacher tunes."
