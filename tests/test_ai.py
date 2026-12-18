@@ -162,6 +162,29 @@ assert ai_set(tid, model="")[1]["token"]["ai"]["model"] == "anthropic/claude-hai
 assert [c for c in router.calls if c[0] == "POST"].__len__() == 1, "the same key is reused"
 print("  ok  cap, period and model edits reach OpenRouter and the function")
 
+# ---------- 4b. the AI router on: an OpenRouter student's function gets the central list's other OpenRouter models ----------
+import ai_routes  # noqa: E402
+import gemini  # noqa: E402
+ai_routes.forget()
+os.environ["AI_ROUTER_ENABLED"] = "true"
+assert ai_set(tid, model="")[0] == 200
+assert env(slug)["AI_FALLBACK_MODELS"] == "google/" + gemini.DEFAULT_MODEL, "the built-in list, without the student's own model and without Gemini direct"
+assert me(session)["ai"]["env_names"] == ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_FALLBACK_MODELS"]
+lists = {"default": [{"provider": "openrouter", "model": "openai/gpt-5-mini"}, {"provider": "gemini", "model": gemini.DEFAULT_MODEL},
+                     {"provider": "openrouter", "model": "anthropic/claude-haiku-5.5"}, {"provider": "openrouter", "model": "meta-llama/llama-4"},
+                     {"provider": "openrouter", "model": "a/one"}, {"provider": "openrouter", "model": "a/two"}]}
+saved = ai_routes.save(lists, 0, "teacher", int(time.time()))
+assert saved["students_updated"]["updated"] == [slug] and env(slug)["AI_FALLBACK_MODELS"] == "openai/gpt-5-mini,meta-llama/llama-4,a/one", \
+    "a save re-applies every OpenRouter student's function: 3 at most, in the list's order, not the student's own model"
+assert ai_set(tid, no_fallback=True)[0] == 200 and "AI_FALLBACK_MODELS" not in env(slug), "a pinned student gets none"
+assert ai_set(tid, no_fallback=False)[0] == 200 and "AI_FALLBACK_MODELS" in env(slug)
+os.environ.pop("AI_ROUTER_ENABLED")
+assert ai_set(tid, model="")[0] == 200 and "AI_FALLBACK_MODELS" not in env(slug) and env(slug)["GREETING"] == "hi", "router off: the variable goes"
+assert me(session)["ai"]["env_names"] == ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL"]
+portal.db().delete(ai_routes.PK)
+ai_routes.forget()
+print("  ok  router on: AI_FALLBACK_MODELS from the central list (3 at most, own model left out), re-applied on save, none when pinned or off")
+
 # ---------- 5. invalid input changes nothing ----------
 calls_before = len(router.calls)
 for bad in ({"limit_usd": 0}, {"limit_usd": 0.001}, {"limit_usd": 25}, {"limit_usd": True}, {"limit_usd": "1"}, {"period": "week"},

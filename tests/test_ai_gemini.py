@@ -380,6 +380,47 @@ assert "bedrock" not in call("GET", "/api/student/me", session=sessionb)[1]["tok
 bedrock.client_factory = None
 print("  ok  Bedrock switched off after use: the student keeps their key and Gemini answers; Bedrock is not offered")
 
+# ---------- 8e. the shared router (AiRouterEnabled): Gemini busy, OpenRouter answers at its own price; the "no fallback" pin; the switch off is the old path ----------
+saved_secret = dict(gemini._secret)
+gemini._secret.update(value={"GOOGLE_API_KEY": GOOGLE_KEY, "OPENROUTER_API_KEY": "or-router-key-1"}, at=10**12)
+os.environ.update(AI_ROUTER_ENABLED="true")
+import ai_router  # noqa: E402
+ai_router.rand = lambda: 0.0
+asked_urls = []
+
+
+def google_down(url, headers, body):
+    asked_urls.append((url, body["model"]))
+    if "openrouter" in url:
+        return 200, {"choices": [{"message": {"role": "assistant", "content": "from openrouter"}}], "model": body["model"],
+                     "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.000777}}
+    return 503, {"error": {"message": "busy " + GOOGLE_KEY}}
+
+
+gemini.transport = google_down
+item_b = portal.db().get(f"tok#{tidb}")
+spent_before = ai.gemini_used_micro(item_b, now)
+status, body = proxy(*CHAT, bkey, {"messages": [{"role": "user", "content": "hi"}]})
+assert status == 200 and body["choices"][0]["message"]["content"] == "from openrouter", (status, body)
+assert [m for _, m in asked_urls] == [gemini.DEFAULT_MODEL, gemini.DEFAULT_MODEL, "google/" + gemini.DEFAULT_MODEL], asked_urls
+assert ai.gemini_used_micro(item_b, now) - spent_before == 777, "counted at the price of the route that answered (OpenRouter's own figure)"
+assert GOOGLE_KEY not in json.dumps(body)
+pinned = portal.db().get(f"tok#{tidb}")
+pinned["ai"] = {**pinned["ai"], "no_fallback": True}
+portal.db().put(pinned)
+asked_urls.clear()
+status, body = proxy(*CHAT, bkey, {"messages": [{"role": "user", "content": "hi"}]})
+assert status == 502 and all("openrouter" not in u for u, _ in asked_urls) and GOOGLE_KEY not in json.dumps(body), (status, body, asked_urls)
+pinned["ai"] = {k: v for k, v in pinned["ai"].items() if k != "no_fallback"}
+portal.db().put(pinned)
+gemini.transport = lambda url, headers, body: (400, {"error": {"message": "bad"}})
+asked_urls.clear()
+assert proxy(*CHAT, bkey, {"messages": [{"role": "user", "content": "hi"}]})[0] == 400, "a refused request is not sent to a fallback"
+os.environ.update(AI_ROUTER_ENABLED="false")
+gemini.transport = fake_google
+gemini._secret.update(saved_secret)
+print("  ok  router on: Gemini busy, OpenRouter answers at its own price; the pin keeps the student's own choice; a 400 stops; no key in any answer")
+
 # ---------- 9. nothing secret in any response ----------
 blob = "\n".join(EXPOSED)
 assert GOOGLE_KEY not in blob and "ga_" + slug + "." not in blob, "no key material in any teacher response"

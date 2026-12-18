@@ -4,8 +4,8 @@
 // What it needs on the teacher's computer: Node, the AWS CLI with working credentials, and an AWS account. No SAM CLI (the Lambda code is plain
 // Python in one folder, so `aws cloudformation package` + `deploy` is enough).
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatwootChecks, runVerify } from './verify.mjs';
@@ -69,7 +69,7 @@ export const isMutating = (args) => MUTATING.test(args[1] ?? '') || (args[0] ===
 /** Run an AWS call. In a dry run anything that would change something is only reported. */
 export function awsCall(ctx, args, { json = false } = {}) {
   if (ctx.dryRun && isMutating(args)) {
-    ctx.would.push(`aws ${args.join(' ')}`);
+    ctx.would.push(`aws ${args.map(hideSecrets).join(' ')}`);
     return json ? {} : '';
   }
   const out = ctx.aws(json ? [...args, '--output', 'json'] : args);
@@ -77,6 +77,56 @@ export function awsCall(ctx, args, { json = false } = {}) {
 }
 
 const call = awsCall;
+
+/** A dry run lists the commands it would run: never with the origin secret in them. */
+const hideSecrets = (arg) => (String(arg).startsWith('OriginSecret=') && arg !== 'OriginSecret=' ? 'OriginSecret=(hidden)' : arg);
+
+// ---------- the origin secret ----------
+// CloudFront sends a secret header (x-origin-secret) to the platform's APIs, so they can trust the visitor address it passes and refuse a teacher
+// login that skips CloudFront (F-teacher-signin, docs/SECURITY.md). Older platforms used part of the stack id, which anyone who sees an ARN can
+// read. The installer now makes a random one, keeps it in an encrypted SSM parameter beside the teacher login (so a fresh clone finds it again),
+// and passes it as the NoEcho parameter OriginSecret on install and on every plan. Other deploys leave it out, so CloudFormation keeps its value.
+export const originSecretParameter = (teacherParam) => String(teacherParam).replace(/\/teacher$/, '/origin-secret');
+
+/** The parameter that holds this stack's origin secret: beside the live stack's teacher login, else where a new install would put it. */
+export function originSecretParameterFor(ctx, liveParameters = {}) {
+  return originSecretParameter(liveParameters.TeacherParameterName || stackNames(ctx.stack).TeacherParameterName);
+}
+
+/** Read the secret (null when there is none yet). */
+export function readOriginSecret(ctx, name) {
+  try {
+    const value = call(ctx, ['ssm', 'get-parameter', '--name', name, '--with-decryption'], { json: true }).Parameter?.Value;
+    return value && /^[A-Za-z0-9_-]{32,128}$/.test(value) ? value : null;
+  } catch (e) {
+    if (/ParameterNotFound/.test(e.message)) return null;
+    throw e;
+  }
+}
+
+/** The origin secret, made once (32 random bytes) and then kept. The value goes through a private file, never the command line. */
+export function ensureOriginSecret(ctx, name) {
+  const found = readOriginSecret(ctx, name);
+  if (found) return found;
+  const value = randomBytes(32).toString('base64url');
+  if (ctx.dryRun) { ctx.would.push(`aws ssm put-parameter --name ${name} --type SecureString (a new random origin secret, value hidden)`); return value; }
+  const dir = mkdtempSync(join(tmpdir(), 'cp-origin-'));
+  const file = join(dir, 'parameter.json');
+  try {
+    writeFileSync(file, JSON.stringify({ Name: name, Type: 'SecureString', Overwrite: false, Value: value }), { mode: 0o600 }); // never replaces one made meanwhile
+    call(ctx, ['ssm', 'put-parameter', '--cli-input-json', `file://${file.replace(/\\/g, '/')}`]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  return readOriginSecret(ctx, name) ?? value;
+}
+
+/** The secret the live stack sends now: the random one once OriginSecret is set (CloudFormation shows a NoEcho value as ****), else the stack-id part. */
+export function liveOriginSecret(ctx, live) {
+  if (live.parameters?.OriginSecret) {
+    const value = readOriginSecret(ctx, originSecretParameterFor(ctx, live.parameters));
+    if (value) return value;
+  }
+  return String(live.stackId ?? '').split('/')[2] ?? '';
+}
 
 // ---------- configuration ----------
 /** Where the install state lives: next to the clone, or (when run from the npm package, whose folder is a read-only cache) in the teacher's home folder. */
@@ -498,7 +548,8 @@ export async function install(ctx, input) {
   const packaged = packageTemplate(ctx, bucket);
   say('Creating your platform in AWS. This takes 10 to 15 minutes (CloudFront is slow): leave this window open. If it closes, run the same command again and it carries on.');
   writeState(ctx, { ...config, account: found.account, phase: 'deploying', installedVersion: repoVersion(ctx) });
-  deployStack(ctx, deployArgs(ctx, packaged, parametersFor(config, { carry: input.carry ?? {} }))); // the carried settings are not kept in the state: a later update must never put them back
+  const secret = `OriginSecret=${ensureOriginSecret(ctx, originSecretParameterFor(ctx, config.names ?? {}))}`; // never in the saved state
+  deployStack(ctx, deployArgs(ctx, packaged, [...parametersFor(config, { carry: input.carry ?? {} }), secret])); // the carried settings are not kept in the state: a later update must never put them back
   return afterDeploy(ctx, config, found, result);
 }
 
@@ -617,7 +668,9 @@ export async function plan(ctx, change = {}) {
   if (config.tenant && !config.features.includes('customdomains')) config.features = [...config.features, 'customdomains'].sort();
   const bucket = ensureArtifactBucket({ ...ctx, stack: config.stack }, found.account);
   const packaged = packageTemplate({ ...ctx, stack: config.stack }, bucket);
-  call(ctx, deployArgs({ ...ctx, stack: config.stack }, packaged, parametersFor(config, { aliasOn: Boolean(config.domain) }), ['--no-execute-changeset']));
+  // the origin secret is passed on every plan (made on the first one after this version), and kept out of the saved plan record
+  const secret = `OriginSecret=${ensureOriginSecret({ ...ctx, stack: config.stack }, originSecretParameterFor({ ...ctx, stack: config.stack }, live.parameters))}`;
+  call(ctx, deployArgs({ ...ctx, stack: config.stack }, packaged, [...parametersFor(config, { aliasOn: Boolean(config.domain) }), secret], ['--no-execute-changeset']));
   if (ctx.dryRun) return { ok: true, dryRun: true, would: ctx.would };
   const listed = call(ctx, ['cloudformation', 'list-change-sets', '--stack-name', config.stack], { json: true }).Summaries ?? [];
   const latest = listed.filter((s) => s.Status === 'CREATE_COMPLETE').sort((a, b) => String(b.CreationTime).localeCompare(String(a.CreationTime)))[0];
@@ -649,6 +702,15 @@ export async function apply(ctx, id) {
   const { outputs } = stackOutputs({ ...ctx, stack: saved.config.stack });
   writeState(ctx, { ...rest, ...saved.config, installedVersion: saved.toVersion, installedAt: ctx.now() });
   adminScript({ ...ctx, stack: saved.config.stack }, ['portal-publish']);
+  let tenantNote = '';
+  if (saved.config.tenant?.distributionId) { // custom domains live outside the template: their /api origin must send the same origin secret as the stack
+    try {
+      const { refreshCustomDomains } = await import('./tenant.mjs');
+      tenantNote = await refreshCustomDomains({ ...ctx, stack: saved.config.stack }, saved.config.tenant.distributionId, { say: ctx.progress ?? (() => {}) });
+    } catch (e) {
+      tenantNote = `Custom domains were not brought up to date (${e.message.split('\n')[0]}): their sites' /api calls may be refused until you run: ${cli(ctx)} custom-domains`;
+    }
+  }
   const release = releaseInfo(ctx);
   const editorCommand = release?.url ? `npx -y ${release.url} editor` : null; // the editor's teacher tools stay on the version they were set up with until this is run
   // going back: publishing the PREVIOUS release puts its portal pages, student kit and editor package back, and every student's next command syncs to it
@@ -656,7 +718,8 @@ export async function apply(ctx, id) {
   const rollbackCommand = release?.repo && /^\d+\.\d+\.\d+$/.test(String(saved.fromVersion ?? '')) && saved.fromVersion !== saved.toVersion && !newerThan('2.0.0', saved.fromVersion)
     ? `npx -y https://github.com/${release.repo}/releases/download/v${saved.fromVersion}/class-platform-teacher-${saved.fromVersion}.tgz publish` : null;
   return { ok: true, version: saved.toVersion, portalUrl: outputs.PortalUrl, editorCommand, rollbackCommand,
-    message: `Updated to ${saved.toVersion} and published the portal pages, the student kit and the MCP package.${editorCommand ? ` To make your editor's teacher tools use this version too, run: ${editorCommand}` : ''}${rollbackCommand ? ` If students report a problem with the new student kit, put the previous kit back (it takes effect on their next command): ${rollbackCommand}` : ''}` };
+    ...(tenantNote ? { customDomains: tenantNote } : {}),
+    message: `Updated to ${saved.toVersion} and published the portal pages, the student kit and the MCP package.${tenantNote ? ` ${tenantNote}` : ''}${editorCommand ? ` To make your editor's teacher tools use this version too, run: ${editorCommand}` : ''}${rollbackCommand ? ` If students report a problem with the new student kit, put the previous kit back (it takes effect on their next command): ${rollbackCommand}` : ''}` };
 }
 
 /** Feature switch = a plan with that feature turned on or off. */
