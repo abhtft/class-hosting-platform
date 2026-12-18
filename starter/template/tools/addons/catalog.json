@@ -15,8 +15,8 @@
         "accessibility",
         "font-inter"
       ],
-      "sha256": "c10dfa23263712976af9c683b592f7db91bdda50a1e24b3298bbc65777f4a288",
-      "sizeKb": 2
+      "sha256": "801b5b333da283ba178816cbc41edf1ece9b334f0e144ecc5017d54db8154d16",
+      "sizeKb": 3
     },
     {
       "id": "accessibility",
@@ -822,7 +822,7 @@
       "source": "written for this platform",
       "file": "skills/two-languages.md",
       "with": [],
-      "sha256": "a5855a4f172e0371af33ca53e46591d24a5c71300af23be231ed6d96723f4ffc",
+      "sha256": "bdd61daadd1c61090f58b35803bcff04320be05324aaf79daaf9e65b331b6f41",
       "sizeKb": 2
     },
     {
@@ -872,6 +872,331 @@
       "with": [],
       "sha256": "9521c4dde92daca484043c0bf808db053daa4301e7dc00a21a26d7a118fb2fd9",
       "sizeKb": 2
+    },
+    {
+      "id": "type-classic",
+      "kind": "preset",
+      "title": "Lettering: Classic and trusted",
+      "description": "Serif headings that read as established and trustworthy, with a matching Hindi serif. For coaching institutes and tuition classes.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "coaching"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource/playfair-display",
+          "version": "5.3.1",
+          "role": "display",
+          "family": "Playfair Display",
+          "weight": 700,
+          "latinKb": 23,
+          "devanagariKb": 0
+        },
+        {
+          "package": "@fontsource/tiro-devanagari-hindi",
+          "version": "5.3.1",
+          "role": "hindi",
+          "family": "Tiro Devanagari Hindi",
+          "weight": 400,
+          "latinKb": 0,
+          "devanagariKb": 97
+        }
+      ],
+      "file": {
+        "from": "files/type/classic.css",
+        "sha256": "506aa871d920b779034fe68d560ef1ba54747ec8f548cabdba8427e860a0fe97",
+        "bytes": 2498
+      },
+      "howto": "Headings (h1 to h3) now use Playfair Display through the --ui-font-display token; body text keeps the device font. Hindi headings use Tiro Devanagari Hindi; its file downloads only on a page that shows Hindi letters. This preset has no script font: class=\"ui-script\" just shows the heading font. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-classic. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource/playfair-display",
+          "version": "5.3.1",
+          "integrity": "sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==",
+          "license": "OFL-1.1"
+        },
+        {
+          "name": "@fontsource/tiro-devanagari-hindi",
+          "version": "5.3.1",
+          "integrity": "sha512-KaJr0OzuQIrm4bXDuFM+s/dz68vPAHs5tD59gYHUOHReXRykQVQxT3rT9pZttOm6y76Eouca8AtRJt/x0UkiKA==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 2034
+    },
+    {
+      "id": "type-modern",
+      "kind": "preset",
+      "title": "Lettering: Clean and modern",
+      "description": "One clean sans-serif (Inter) for headings and text. For tools, dashboards and portfolios. Hindi stays in the device font.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "tool",
+        "portfolio"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource-variable/inter",
+          "version": "5.3.0",
+          "role": "display",
+          "family": "Inter Variable",
+          "weight": 700,
+          "latinKb": 47,
+          "devanagariKb": 0
+        }
+      ],
+      "file": {
+        "from": "files/type/modern.css",
+        "sha256": "988938c6300803997a69ae71b7d2e05bc0bbeb08924ac4b9fe73263d798586e9",
+        "bytes": 2392
+      },
+      "howto": "Headings (h1 to h3) now use Inter Variable through the --ui-font-display token and body text uses Inter too (--ui-font). Hindi text uses the device font, so for a Hindi site pick a preset with a Hindi partner instead. This preset has no script font: class=\"ui-script\" just shows the heading font. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-modern. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource-variable/inter",
+          "version": "5.3.0",
+          "integrity": "sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 1864
+    },
+    {
+      "id": "type-warm",
+      "kind": "preset",
+      "title": "Lettering: Warm and handmade",
+      "description": "Soft serif headings with an optional handwritten script line and a handwritten Hindi partner. For shops, bakeries and small businesses.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "shop"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource/dm-serif-display",
+          "version": "5.3.1",
+          "role": "display",
+          "family": "DM Serif Display",
+          "weight": 400,
+          "latinKb": 24,
+          "devanagariKb": 0
+        },
+        {
+          "package": "@fontsource/dancing-script",
+          "version": "5.3.1",
+          "role": "accent",
+          "family": "Dancing Script",
+          "weight": 700,
+          "latinKb": 25,
+          "devanagariKb": 0
+        },
+        {
+          "package": "@fontsource/kalam",
+          "version": "5.3.1",
+          "role": "hindi",
+          "family": "Kalam",
+          "weight": 700,
+          "latinKb": 0,
+          "devanagariKb": 106
+        }
+      ],
+      "file": {
+        "from": "files/type/warm.css",
+        "sha256": "008c2f94ebf061bb2a26067cfae3510e19fce26a6b054c9af5cd21302681339b",
+        "bytes": 3785
+      },
+      "howto": "Headings (h1 to h3) now use DM Serif Display through the --ui-font-display token; body text keeps the device font. Hindi headings use Kalam; its file downloads only on a page that shows Hindi letters. Script accent: put class=\"ui-script\" on ONE short line per page (a hero title or tagline, at most about 6 words); it shows in Dancing Script at 32 px or larger. Never on body text, menus, buttons, links, form labels, prices or phone numbers, and keep it on a solid or darkened band, not straight on a photo. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-warm. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource/dancing-script",
+          "version": "5.3.1",
+          "integrity": "sha512-BwWzi5Q+zNZkjrGdO0Ttwjnp5VgM6O3tSyeiyZzZFhTmXI2l2CLC3cpqYwBnstcCYezylbgK6dJPbwur6NkW2Q==",
+          "license": "OFL-1.1"
+        },
+        {
+          "name": "@fontsource/dm-serif-display",
+          "version": "5.3.1",
+          "integrity": "sha512-+Vq8Hb+npY4D/b2kgYMCBFuaMYHM0zfZy/rAdZ032qbt/RHCuvXfEYVbyF7OgK3oq2WaO5ZPf6lnxZUahZnG0w==",
+          "license": "OFL-1.1"
+        },
+        {
+          "name": "@fontsource/kalam",
+          "version": "5.3.1",
+          "integrity": "sha512-QpaS1JPtB6h3nSMars+m4XQzTmPFzIjLbpufaRO1V3CuLLbYFkCnw2T75BoHvGsvAveIM/0FMV9K9NnayEDtZw==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 1297
+    },
+    {
+      "id": "type-celebration",
+      "kind": "preset",
+      "title": "Lettering: Celebration",
+      "description": "Elegant serif headings with an optional calligraphic script line and a calligraphic Hindi partner. For events, weddings and invitations.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "event"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource/playfair-display",
+          "version": "5.3.1",
+          "role": "display",
+          "family": "Playfair Display",
+          "weight": 700,
+          "latinKb": 23,
+          "devanagariKb": 0
+        },
+        {
+          "package": "@fontsource/great-vibes",
+          "version": "5.3.1",
+          "role": "accent",
+          "family": "Great Vibes",
+          "weight": 400,
+          "latinKb": 42,
+          "devanagariKb": 0
+        },
+        {
+          "package": "@fontsource/amita",
+          "version": "5.3.1",
+          "role": "hindi",
+          "family": "Amita",
+          "weight": 700,
+          "latinKb": 0,
+          "devanagariKb": 50
+        }
+      ],
+      "file": {
+        "from": "files/type/celebration.css",
+        "sha256": "47444fdbcdc72a59193e6986f8622564a087f4900a3229d2004c5bedddb0b057",
+        "bytes": 3817
+      },
+      "howto": "Headings (h1 to h3) now use Playfair Display through the --ui-font-display token; body text keeps the device font. Hindi headings use Amita; its file downloads only on a page that shows Hindi letters. Script accent: put class=\"ui-script\" on ONE short line per page (a hero title or tagline, at most about 6 words); it shows in Great Vibes at 32 px or larger. Never on body text, menus, buttons, links, form labels, prices or phone numbers, and keep it on a solid or darkened band, not straight on a photo. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-celebration. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource/amita",
+          "version": "5.3.1",
+          "integrity": "sha512-evuj20GWOo9jvyjfiX/DSj0icVnE5mO6xsbvDlDwq8vghoFGZ4BrsBgENECGeY4kSK9NdGPkmCNe+W35kjRUrw==",
+          "license": "OFL-1.1"
+        },
+        {
+          "name": "@fontsource/great-vibes",
+          "version": "5.3.1",
+          "integrity": "sha512-5EebbH7ArbGPjQUjbrJso1LmLyVC/ONpDKc3+C3GT3mfgfWfMu94KbuoyEcnbRCx2ti/LkksmSCHnri3ZhE27A==",
+          "license": "OFL-1.1"
+        },
+        {
+          "name": "@fontsource/playfair-display",
+          "version": "5.3.1",
+          "integrity": "sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 2147
+    },
+    {
+      "id": "type-friendly",
+      "kind": "preset",
+      "title": "Lettering: Friendly and bright",
+      "description": "Round, bold headings in one design for English and Hindi. For quizzes, kids’ learning and community pages.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "community",
+        "coaching"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource/baloo-2",
+          "version": "5.3.1",
+          "role": "display",
+          "family": "Baloo 2",
+          "weight": 700,
+          "latinKb": 19,
+          "devanagariKb": 64
+        }
+      ],
+      "file": {
+        "from": "files/type/friendly.css",
+        "sha256": "016ce05515c08c63ab29dd522592e9496f82238d329d069b7d1f587f608a4190",
+        "bytes": 2362
+      },
+      "howto": "Headings (h1 to h3) now use Baloo 2 through the --ui-font-display token; body text keeps the device font. The same font has Hindi letters; that file downloads only on a page that shows Hindi. This preset has no script font: class=\"ui-script\" just shows the heading font. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-friendly. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource/baloo-2",
+          "version": "5.3.1",
+          "integrity": "sha512-2rhPp7Ael9UFdXDTN5jTXfc4EiLUSzR6XsTBlE4o5n500mzcgb+BOVN9O7w7cx4I9mPg3+K3eVYbCEJJoQZRLA==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 1248
+    },
+    {
+      "id": "type-hindi-first",
+      "kind": "preset",
+      "title": "Lettering: Bold Hindi-first",
+      "description": "A bold display face drawn for Hindi first, with matching English letters. For Hindi coaching and local businesses.",
+      "license": "OFL-1.1",
+      "source": "https://github.com/fontsource/font-files",
+      "fits": [
+        "coaching",
+        "shop",
+        "other"
+      ],
+      "fonts": [
+        {
+          "package": "@fontsource/rozha-one",
+          "version": "5.3.1",
+          "role": "display",
+          "family": "Rozha One",
+          "weight": 400,
+          "latinKb": 18,
+          "devanagariKb": 71
+        }
+      ],
+      "file": {
+        "from": "files/type/hindi-first.css",
+        "sha256": "2a7d479c9f87cfef3983312f2ba697219d0f6e0f7d4a0903bf67aa7ca95ecdbc",
+        "bytes": 2357
+      },
+      "howto": "Headings (h1 to h3) now use Rozha One through the --ui-font-display token; body text keeps the device font. The same font has Hindi letters; that file downloads only on a page that shows Hindi. This preset has no script font: class=\"ui-script\" just shows the heading font. Do not add more heading fonts: two families at most on a page. To change the font in one place, set font-family in src/styles.css (your rules win over the preset). To take it out, run npm run addons -- remove type-hindi-first. npm run check warns about script in the wrong place, missing Hindi letters and fonts over 200 KB.",
+      "with": [
+        "frontend-design",
+        "two-languages"
+      ],
+      "packages": [
+        {
+          "name": "@fontsource/rozha-one",
+          "version": "5.3.1",
+          "integrity": "sha512-r/0oh9jWiMxhejII9XroyCoS+PohcLR21nXoRtxmvOKHIZhJa2LgAtcfVsxLHVPSSr1t/M94MV3Y7ZovjFDkZA==",
+          "license": "OFL-1.1"
+        }
+      ],
+      "installedKb": 196
     }
   ]
 }

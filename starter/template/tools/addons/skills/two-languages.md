@@ -12,6 +12,6 @@ Use this when the app should work in two languages. No package is needed: a smal
 ## Rules
 - Translate the whole screen or none of it: a missing key falls back to English, and `npm run build` should not hide a missing key (log it in development).
 - Allow more room: a sentence is often 30 percent longer. Do not fix widths on buttons.
-- Fonts: check that the font has the script (Devanagari for Hindi). The Inter font add-on does not; use a system font stack that includes it, or add a font that has it.
+- Fonts: the headings need Devanagari letters for Hindi. Pick a lettering preset with a Hindi partner (every one except Clean and modern); its Devanagari file downloads only on pages that show Hindi. The Inter font add-on has no Devanagari, so body Hindi then uses the device font, which is fine.
 - Content written by visitors is never translated by the app. The class AI can translate a visitor's text when asked, and its answer must say it is a translation.
 - The Privacy, Terms and About pages (`LegalPages.tsx`) are the student's own text: write both versions yourself, or tell visitors the page is in English only. Do not machine-translate promises about data without a person reading them.

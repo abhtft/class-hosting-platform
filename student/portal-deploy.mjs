@@ -436,8 +436,9 @@ function zipFiles(root, files, overrides = new Map()) {
 // scripts, so an injected script cannot steal a visitor's sign-in or data. Only an app with the baseline (frontend/src/site.json) gets it,
 // "strictSecurity": false in site.json turns it off, and a page the policy would break (an inline script, a script or stylesheet from another
 // site, an onclick="..." attribute, a frame from another site) is published without it and named in a warning. The platform adds the lead
-// card's address to script-src when the teacher switches the card on (lambda/leads.py). tools/check.mjs imports policyBlockers from here, so the deploy and the check agree.
-export const SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'";
+// card's address to script-src when the teacher switches the card on (lambda/leads.py). Since kit 2.23.0 no stylesheet from another site is allowed,
+// Google Fonts included: fonts ship with the app (the lettering presets in npm run addons). tools/check.mjs imports policyBlockers from here, so the deploy and the check agree.
+export const SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'";
 const CSP_META_RE = /<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/i;
 
 /** What in this page the policy would block, in plain words (empty: safe to add it). */
@@ -455,7 +456,7 @@ export function policyBlockers(html) {
   for (const m of body.matchAll(/<link\b[^>]*>/gi)) {
     if (!/\brel\s*=\s*["']?stylesheet/i.test(m[0])) continue;
     const href = m[0].match(/\bhref\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '';
-    if (/^(https?:)?\/\//i.test(href) && !/^(https:)?\/\/fonts\.googleapis\.com\//i.test(href)) found.push(`a stylesheet from ${href}`);
+    if (/^(https?:)?\/\//i.test(href)) found.push(`a stylesheet from ${href}`); // Google Fonts too since kit 2.23.0: fonts come from the lettering presets (npm run addons)
   }
   for (const m of body.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)) if (/^(https?:)?\/\//i.test(m[1])) found.push(`a frame from ${m[1]}`);
   if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(body)) found.push('an on...="" attribute (inline JavaScript)');
