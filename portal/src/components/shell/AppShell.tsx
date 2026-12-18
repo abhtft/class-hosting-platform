@@ -16,6 +16,7 @@ import { Freshness } from './Freshness';
 import { Shortcuts } from './Shortcuts';
 import { ThemeMenu } from './ThemeMenu';
 import { WhatsNew } from './WhatsNew';
+import { LOGO } from '@/lib/brand';
 
 export type NavItem = { key: string; label: string; icon: ReactNode; path: string; badge?: number | string; shortcut?: string };
 
@@ -66,7 +67,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, class
 
   const brand = (
     <a href={`#/${side}`} className="flex items-center gap-2 px-3 py-1 text-sm font-semibold text-fg no-underline">
-      <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-fg" aria-hidden="true">CP</span>
+      <img src={LOGO} alt="" aria-hidden="true" className="size-7" />
       <span>{S.app.name}</span>
     </a>
   );
