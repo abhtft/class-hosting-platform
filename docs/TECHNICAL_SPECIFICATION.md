@@ -1079,6 +1079,7 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
+| `engine-job-dead-letter` (only with the workflow engine) | a workflow job failed five times on the engine and went to its dead-letter queue (`EngineJobsDeadLetterQueue`); its fallback still runs at its deadline (docs/WORKFLOW_ENGINE.md) |
 | `ai-final-failures` (with `AiRouterEnabled=true`) | 3 or more AI calls in 15 minutes that no route of the central list could answer (metric `ClassPlatform/AI/FinalFailures`) |
 | `ai-fallback-answers` (with `AiRouterEnabled=true`) | 20 or more AI answers in an hour that came from a fallback route, so Priority 1 is failing (metric `ClassPlatform/AI/FallbackAnswers`) |
 | `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
@@ -1203,9 +1204,9 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
   "kitVersion": "2.23.0-dev",
   "mcpPackage": { "version": "2.23.0-dev" },
-  "testSteps": 128,
+  "testSteps": 129,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter"]
 }
 ```
 
