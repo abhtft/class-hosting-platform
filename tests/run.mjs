@@ -385,8 +385,10 @@ await step('project sync: the portal side (personal and team projects, content-a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('add-ons: the shipped catalogue obeys its own rules (accepted licences, exact versions, integrity, a checksum for each skill, nothing banned in a skill), the rules catch what they must, add and remove for a skill and a module, a module that brings anything unapproved changes nothing, the command from a built kit, the rules for the AI', () => {
-  const r = spawnSync('node', [join(here, 'test_addons.mjs')], { encoding: 'utf8' });
+await step('add-ons: the shipped catalogue obeys its own rules (accepted licences, exact versions, integrity, a checksum for each skill, nothing banned in a skill), the rules catch what they must, add and remove for a skill and a module, a module that brings anything unapproved changes nothing, the command from a built kit, the rules for the AI, and the lettering presets (their files and budgets, add and remove with their font packages, the heading tokens, the check warnings)', () => {
+  let r = spawnSync('node', [join(here, 'test_addons.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_type_presets.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

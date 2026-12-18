@@ -9,7 +9,7 @@ Use this when you build or restyle a page in this project's React site (`fronten
 - Align things to one edge. Mixed left and centre alignment on one page looks accidental.
 
 ## Type
-- One font family for the whole site (two at most). Use a scale of sizes, for example 14, 16, 20, 24, 32, 40, and keep body text at 16px or larger.
+- Type comes from one lettering preset (npm run addons lists them by kind of site): it sets the heading font, and some add a script font for ONE short hero line, marked class="ui-script" (about 6 words, never menus, buttons, links, form labels, prices or phone numbers). Two font families at most, not counting the device font. Use a scale of sizes, for example 14, 16, 20, 24, 32, 40, and keep body text at 16px or larger.
 - Line height about 1.5 for paragraphs, 1.2 for headings. Keep lines under about 70 characters.
 - Use weight (regular, medium, bold) to show importance, not many different sizes.
 

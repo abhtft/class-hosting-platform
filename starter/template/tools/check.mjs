@@ -376,7 +376,13 @@ if (hasFrontend && existsSync(join(frontendDir, 'src', 'site.json'))) {
       const code = stripComments(readText(f) ?? '');
       if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(code)) add('warn', 'security-blocked', `${f.rel} uses eval or new Function: the security policy stops them on the published site.`, 'Write the code out instead of building it from text.');
       if (/import\s*\(\s*['"`]https?:\/\/|\.src\s*=\s*['"`]https?:\/\/[^'"`]*\.m?js\b/.test(code)) add('warn', 'security-blocked', `${f.rel} loads a script from another site: the security policy stops it on the published site.`, 'Install the package from the approved add-ons (npm run addons) so it is part of the app, or set "strictSecurity": false in site.json.');
+      if (/<link\b[^>]*\bhref\s*=\s*\{?\s*['"`]https?:\/\/fonts\.(googleapis|gstatic)\.com/i.test(code)) add('warn', 'security-blocked', `${f.rel} links Google Fonts: the security policy stops fonts from another site on the published site.`, 'Add a lettering preset (npm run addons) so the fonts ship with the app.');
       if (/<iframe\b[^>]*\bsrc\s*=\s*\{?\s*['"`]https?:\/\//i.test(code)) add('warn', 'security-blocked', `${f.rel} shows a frame from another site (for example a video): the security policy stops it on the published site.`, 'Link to the page instead of framing it, or set "strictSecurity": false in site.json.');
+    }
+    for (const f of walk(srcDir).filter((f) => /\.css$/.test(f.rel))) {
+      const css = (readText(f) ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+      const remote = css.match(/@import\s+(?:url\(\s*)?['"]?((?:https?:)?\/\/[^'")\s;]+)/i);
+      if (remote) add('warn', 'security-blocked', `${f.rel} imports a stylesheet from ${remote[1]}: the security policy stops it on the published site.`, /fonts\.googleapis\.com/i.test(remote[1]) ? 'Add a lettering preset (npm run addons) so the fonts ship with the app.' : 'Copy what you need into the app, or install the add-on that has it.');
     }
     if (!results.some((r) => r.id === 'security-blocked')) add('ok', 'security-ok', 'A deploy adds the security policy to every page: only the app\'s own scripts run.');
   }
@@ -403,6 +409,88 @@ if (hasFrontend) {
       if (pattern.test(code)) add('warn', 'react-removed-api', `${f.rel} uses ${what}, which React 19 removed: the page will break.`, `In ${f.rel}, ${fix}.`);
     }
   }
+}
+
+// ---------- lettering (kit 2.23.0+, docs/ADDONS.md "Lettering presets"): heading fonts, the one script line, Hindi letters and the font budget ----------
+// Warnings only. A site with no preset and no Fontsource font gets no line here, so today's sites see nothing new.
+if (hasFrontend) {
+  const FONT_BUDGET_KB = 200;
+  const srcDir = join(frontendDir, 'src');
+  const srcFiles = walk(srcDir).filter((f) => /\.(tsx?|jsx?|css)$/.test(f.rel) && !/(^|\/)type-preset\.css$/.test(f.rel));
+  let added = {};
+  try { added = JSON.parse(readFileSync(join(root, 'addons.json'), 'utf8')).added ?? {}; } catch { /* no add-ons yet */ }
+  let catalog = { addons: [] };
+  try { catalog = JSON.parse(readFileSync(join(root, 'tools', 'addons', 'catalog.json'), 'utf8')); } catch { /* reported by npm run addons -- verify */ }
+  const presetId = Object.keys(added).find((id) => added[id]?.kind === 'preset');
+  const preset = presetId ? catalog.addons.find((e) => e.id === presetId && e.kind === 'preset') : null;
+  const presetPackages = new Set((preset?.fonts ?? []).map((f) => f.package));
+
+  // Fontsource fonts the app imports itself (each import names a package, and maybe a weight file)
+  const imports = new Map(); // package -> Set of weights ('400', '700', 'wght')
+  for (const f of srcFiles) {
+    const code = stripComments(readText(f) ?? '');
+    for (const m of code.matchAll(/['"](@fontsource(?:-variable)?\/[a-z0-9-]+)(?:\/([a-z0-9-]+)\.css)?['"]/g)) {
+      if (presetPackages.has(m[1])) continue;
+      const weight = (m[2] ?? '').match(/(\d{3}|wght)/)?.[1] ?? (m[1].startsWith('@fontsource-variable/') ? 'wght' : '400');
+      if (!imports.has(m[1])) imports.set(m[1], new Set());
+      imports.get(m[1]).add(weight);
+    }
+  }
+  const fontFiles = (pkg) => { try { return readdirSync(join(frontendDir, 'node_modules', ...pkg.split('/'), 'files')); } catch { return null; } };
+
+  // two families at most (the device font and the script accent do not count)
+  const families = [...(preset ? preset.fonts.filter((f) => f.role === 'display').map((f) => f.family) : []), ...imports.keys()];
+  if (families.length > 2) add('warn', 'type-families', `The app uses ${families.length} font families (${families.join(', ')}): more than two makes pages slower and look unplanned.`, 'Keep the preset\'s heading font and at most one more; remove the extra font imports from src/.');
+
+  // the font budget: Latin files of every font, plus Devanagari on a Hindi page
+  let kb = preset ? preset.fonts.reduce((sum, f) => sum + (Number(f.latinKb) || 0) + (Number(f.devanagariKb) || 0), 0) : 0;
+  for (const [pkg, weights] of imports) {
+    const files = fontFiles(pkg);
+    if (!files) continue; // not installed here: npm ci first
+    for (const weight of weights) {
+      const pick = files.filter((name) => new RegExp(`-(latin|devanagari)-${weight}-normal\\.woff2$`).test(name));
+      for (const name of pick) kb += statSync(join(frontendDir, 'node_modules', ...pkg.split('/'), 'files', name)).size / 1024;
+    }
+  }
+  kb = Math.round(kb);
+  if (kb > FONT_BUDGET_KB) add('warn', 'type-budget', `The app's fonts come to about ${kb} KB on a page (the budget is ${FONT_BUDGET_KB} KB): text shows later on a slow phone.`, 'Drop a weight or a family; a lettering preset alone always stays inside the budget.');
+
+  // Hindi letters need a heading font that has them
+  let site = {};
+  try { site = JSON.parse(readFileSync(join(srcDir, 'site.json'), 'utf8')); } catch { /* the baseline check reports it */ }
+  const indexHtml = existsSync(join(frontendDir, 'index.html')) ? readFileSync(join(frontendDir, 'index.html'), 'utf8') : '';
+  const hindi = /<html[^>]*\blang\s*=\s*["']hi/i.test(indexHtml) || site.language === 'hi'
+    || walk(srcDir).some((f) => /\.(tsx?|jsx?|json)$/.test(f.rel) && /[\u0900-\u097F]/.test(readText(f) ?? ''));
+  if (hindi && preset && !preset.fonts.some((f) => f.devanagariKb > 0)) {
+    add('warn', 'type-hindi', `The app has Hindi, but the lettering preset ${presetId} has no Devanagari letters: Hindi headings fall back to the phone's own font next to ${preset.fonts[0].family}.`, 'Pick a preset with a Hindi partner (npm run addons lists them): remove this one, then add the other.');
+  } else if (hindi && !preset && imports.size) {
+    const missing = [...imports.keys()].filter((pkg) => { const files = fontFiles(pkg); return files && !files.some((name) => name.includes('devanagari')); });
+    if (missing.length === imports.size) add('warn', 'type-hindi', `The app has Hindi, but its fonts (${missing.join(', ')}) have no Devanagari letters: Hindi headings fall back to the phone's own font.`, 'Add a lettering preset with a Hindi partner (npm run addons lists them).');
+  }
+
+  // the script line: one short hero line per page, never menus, buttons, links, labels, prices or phone numbers
+  const BANNED_TAGS = new Set(['button', 'a', 'Link', 'NavLink', 'input', 'label', 'select', 'option', 'textarea', 'nav', 'li', 'td', 'th', 'small']);
+  for (const f of srcFiles.filter((x) => /\.(tsx|jsx)$/.test(x.rel))) {
+    const code = stripComments(readText(f) ?? '');
+    const uses = [...code.matchAll(/<([A-Za-z][\w.]*)\b[^<>]*?\bclassName\s*=\s*(?:"[^"]*\bui-script\b[^"]*"|'[^']*\bui-script\b[^']*'|\{[^}]*\bui-script\b[^}]*\})[^<>]*>([^<]*)/g)];
+    if (uses.length > 1) add('warn', 'type-script-place', `${f.rel} marks ${uses.length} lines with ui-script: script lettering is for ONE short line per page.`, 'Keep it on the hero title or tagline only; give the rest the heading font.');
+    for (const [, tag, text] of uses) {
+      const words = text.replace(/\{[^}]*\}/g, ' x ').trim().split(/\s+/).filter(Boolean);
+      if (BANNED_TAGS.has(tag)) add('warn', 'type-script-place', `${f.rel} puts the script font on a <${tag}>: menus, buttons, links and form labels must stay easy to read.`, 'Move class="ui-script" to the hero title or tagline.');
+      else if (words.length > 6) add('warn', 'type-script-place', `${f.rel} has a ui-script line of ${words.length} words: script reads well for about 6 words at most.`, 'Shorten the line, or use the heading font for it.');
+      else if (/₹|\bRs\.?\s*\d|\d[\d\s-]{7,}\d/.test(text)) add('warn', 'type-script-place', `${f.rel} shows a price or phone number in the script font: numbers must be easy to read.`, 'Keep prices and phone numbers in the body or heading font.');
+    }
+  }
+  for (const f of srcFiles.filter((x) => /\.css$/.test(x.rel))) {
+    const css = (readText(f) ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/([^{}]+)\{[^}]*var\(--ui-font-accent\b[^}]*\}/g)) {
+      const selector = m[1].trim();
+      if (/(^|[\s,>+~(])(html|body|:root|p|button|a|nav|li|input|label|select|textarea|td|th|\*)(?=$|[\s,.:#[>+~)])/.test(selector)) {
+        add('warn', 'type-script-place', `${f.rel} gives "${selector.slice(0, 60)}" the script font: it is for one short hero line, not body text, menus, buttons or forms.`, 'Use class="ui-script" on the one line instead.');
+      }
+    }
+  }
+  if (preset && !results.some((r) => r.id.startsWith('type-'))) add('ok', 'type-ok', `Lettering preset ${preset.title.replace(/^Lettering: /, '')}: headings in ${preset.fonts[0].family}, about ${kb} KB of fonts at most on a page.`);
 }
 
 // ---------- data shapes and API addresses (kit 2.20.0+, docs/KIT_PHASE2.md) ----------

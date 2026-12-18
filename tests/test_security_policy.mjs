@@ -10,23 +10,25 @@ const here = dirname(fileURLToPath(import.meta.url));
 process.env.PORTAL_DEPLOY_NO_MAIN = '1';
 const { SECURITY_POLICY, policyBlockers, withPolicy, securityOverrides } = await import(pathToFileURL(join(here, '..', 'student', 'portal-deploy.mjs')).href);
 
-// ---- the policy text: today's report-only header, plus Google Fonts styles and blob:/media for files the app shows ----
-for (const part of ["default-src 'self'", "script-src 'self';", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "object-src 'none'", "base-uri 'self'"]) {
+// ---- the policy text: today's report-only header, plus blob:/media for files the app shows (Google Fonts styles left out since kit 2.23.0) ----
+for (const part of ["default-src 'self'", "script-src 'self';", "style-src 'self' 'unsafe-inline';", "object-src 'none'", "base-uri 'self'"]) {
   assert.ok(SECURITY_POLICY.includes(part), part);
 }
+assert.ok(!SECURITY_POLICY.includes('googleapis'), 'no font site: fonts ship with the app');
 assert.ok(!SECURITY_POLICY.includes('unsafe-eval') && !/script-src[^;]*unsafe-inline/.test(SECURITY_POLICY), 'scripts stay strict');
 console.log('  ok  the policy lets only the app\'s own scripts run');
 
 // ---- what it would block ----
 const built = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>App</title>
 <script type="module" crossorigin src="/assets/index-abc.js"></script><link rel="stylesheet" href="/assets/index.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter"><script src="/app-update.js" defer></script>
+<script src="/app-update.js" defer></script>
 <script type="application/ld+json">{"@type":"WebSite"}</script><!-- <script>old()</script> --></head><body><div id="root"></div></body></html>`;
 assert.deepEqual(policyBlockers(built), [], 'a normal Vite build is safe');
 assert.deepEqual(policyBlockers('<script>alert(1)</script>'), ['an inline <script>']);
 assert.deepEqual(policyBlockers('<script src="https://cdn.example.com/x.js"></script>'), ['a script from https://cdn.example.com/x.js']);
 assert.deepEqual(policyBlockers('<script src="//cdn.example.com/x.js"></script>'), ['a script from //cdn.example.com/x.js']);
 assert.deepEqual(policyBlockers('<link rel="stylesheet" href="https://cdn.example.com/x.css">'), ['a stylesheet from https://cdn.example.com/x.css']);
+assert.deepEqual(policyBlockers('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">'), ['a stylesheet from https://fonts.googleapis.com/css2?family=Inter'], 'a Google Fonts link is named too (kit 2.23.0)');
 assert.deepEqual(policyBlockers('<iframe src="https://www.youtube.com/embed/x"></iframe>'), ['a frame from https://www.youtube.com/embed/x']);
 assert.deepEqual(policyBlockers('<button onclick="go()">Go</button>'), ['an on...="" attribute (inline JavaScript)']);
 assert.deepEqual(policyBlockers('<a href="javascript:void(0)">x</a>'), ['a javascript: link']);

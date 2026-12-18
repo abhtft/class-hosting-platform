@@ -1,0 +1,46 @@
+/*
+ * Lettering preset: Friendly and bright. Added with  npm run addons -- add type-friendly  (take it out with  npm run addons -- remove type-friendly ).
+ * PLATFORM file: do not edit it; set your own fonts in src/styles.css instead (your rules there win).
+ * Headings: Baloo 2, bold, the same design for English and Hindi. Body text keeps the device font.
+ * Font files come from this project's own node_modules (Fontsource, OFL-1.1), so nothing loads from another site.
+ * Each Devanagari file downloads only on a page that shows Hindi letters. The Fallback faces are the device's
+ * Times New Roman or Arial resized to the font's measurements (from @capsizecss/metrics 4.5.0), so text does not jump when the font arrives.
+ */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../node_modules/@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../node_modules/@fontsource/baloo-2/files/baloo-2-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../node_modules/@fontsource/baloo-2/files/baloo-2-devanagari-700-normal.woff2') format('woff2');
+  unicode-range: U+0900-097F,U+1CD0-1CF9,U+A830-A839,U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'Baloo 2 Fallback';
+  font-weight: 700;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold');
+  size-adjust: 93.75%;
+  ascent-override: 114.98%;
+  descent-override: 55.89%;
+  line-gap-override: 0.00%;
+}
+:root {
+  --ui-font-display: 'Baloo 2', 'Baloo 2 Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+:where(h1, h2, h3) { font-family: var(--ui-font-display); font-synthesis-weight: none; }
+:where(.ui-script) { font-family: var(--ui-font-display); }
