@@ -390,7 +390,11 @@ body:has(dialog[open]) { overflow: hidden; }
 
 /* Embed mode (web/embed.js): a classic screen shown inside the new portal. Its own header, tabs and tiles are hidden; the portal has them. */
 body.embed main { max-width: none; padding: 0 0 24px; }
-body.embed .topbar, body.embed #stats, body.embed .tabs, body.embed #created, body.embed .site-header { display: none !important; }
+body.embed .topbar, body.embed #stats, body.embed .tabs, body.embed #created, body.embed #updates, body.embed .site-header { display: none !important; }
 body.embed .embed-hidden { display: none !important; }
 body.embed #panel { border: 0; box-shadow: none; padding: 0; background: transparent; }
+body.embed-drawer main { padding: 0 !important; }
+body.embed-drawer #toolbar, body.embed-drawer #panel, body.embed-drawer #error:empty { display: none !important; }
+body.embed-drawer .drawer-head, body.embed-drawer .drawer-status { display: none !important; }
+body.embed-drawer .drawer-body { padding: 4px 0 8px; }
 body.embed-drawer dialog.drawer[open] { position: static; inset: auto; margin: 0; width: 100%; max-width: none; height: auto; max-height: none; border: 0; box-shadow: none; transform: none; }

@@ -8,7 +8,7 @@ export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
 export const DialogClose = D.Close;
 
-export function DialogContent({ className, children, title, description, side, ...p }: ComponentProps<typeof D.Content> & { title: ReactNode; description?: ReactNode; side?: 'right' }) {
+export function DialogContent({ className, children, title, description, headerExtra, side, ...p }: ComponentProps<typeof D.Content> & { title: ReactNode; description?: ReactNode; headerExtra?: ReactNode; side?: 'right' }) {
   return (
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
@@ -29,7 +29,8 @@ export function DialogContent({ className, children, title, description, side, .
           </div>
           <D.Close className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg cursor-pointer" aria-label={VERBS.close}><X className="size-4" /></D.Close>
         </div>
-        <div className="overflow-y-auto px-5 pb-5 flex-1">{children}</div>
+        {headerExtra ? <div className="border-b border-border px-5 pb-3">{headerExtra}</div> : null}
+        <div className="overflow-y-auto px-5 pb-5 pt-3 flex-1">{children}</div>
       </D.Content>
     </D.Portal>
   );

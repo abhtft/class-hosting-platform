@@ -25,6 +25,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
   const name = t ? (t.student_name || t.slug) : P.title;
 
   let body;
+  let toolbar;
   if (teacher.error && !teacher.data) body = <ErrorState error={teacher.error} onRetry={teacher.reload} />;
   else if (!teacher.data) body = <Loading />;
   else if (!t) body = <Empty title={P.page.notFound} />;
@@ -36,19 +37,21 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
       [P.page.facts.deploy, t.last_deploy_at ? ago(t.last_deploy_at) : P.neverDeployed],
       [P.page.facts.deploys, num(t.deploys ?? 0)],
     ];
+    toolbar = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
+        <div className="flex flex-wrap items-center gap-2">
+          {t.url ? <Button asChild size="sm" variant="ghost"><a href={String(t.url)} target="_blank" rel="noopener noreferrer"><ExternalLink />{P.page.visit}</a></Button> : null}
+          {!revoked ? <Button size="sm" onClick={() => setExtending(true)}><CalendarPlus />{VERBS.extend}…</Button> : null}
+          {!revoked ? (t.archived
+            ? <Button size="sm" onClick={() => setOffline(teacher, [t], false)}><Power />{VERBS.bringOnline}</Button>
+            : <Button size="sm" onClick={() => setOffline(teacher, [t], true)}><PowerOff />{VERBS.takeOffline}</Button>) : null}
+          {!revoked ? <Button size="sm" variant="ghost" onClick={() => setRevoking(true)}><Ban />{VERBS.revoke}…</Button> : null}
+        </div>
+      </div>
+    );
     body = (
       <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
-          <div className="flex flex-wrap items-center gap-2">
-            {t.url ? <Button asChild size="sm" variant="ghost"><a href={String(t.url)} target="_blank" rel="noopener noreferrer"><ExternalLink />{P.page.visit}</a></Button> : null}
-            {!revoked ? <Button size="sm" onClick={() => setExtending(true)}><CalendarPlus />{VERBS.extend}…</Button> : null}
-            {!revoked ? (t.archived
-              ? <Button size="sm" onClick={() => setOffline(teacher, [t], false)}><Power />{VERBS.bringOnline}</Button>
-              : <Button size="sm" onClick={() => setOffline(teacher, [t], true)}><PowerOff />{VERBS.takeOffline}</Button>) : null}
-            {!revoked ? <Button size="sm" variant="ghost" onClick={() => setRevoking(true)}><Ban />{VERBS.revoke}…</Button> : null}
-          </div>
-        </div>
         <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {facts.map(([k, v]) => (
             <div key={k} className="rounded-lg border border-border bg-surface-2/40 p-3">
@@ -68,7 +71,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
   return (
     <>
       <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-        <DialogContent className="max-w-3xl max-h-[88vh]" title={name} description={t?.slug}>
+        <DialogContent className="max-w-3xl max-h-[88vh]" title={name} description={t?.slug} headerExtra={toolbar}>
           {body}
         </DialogContent>
       </Dialog>

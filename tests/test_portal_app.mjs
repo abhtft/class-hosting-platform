@@ -87,5 +87,6 @@ const studentJs = readFileSync(join(root, 'web', 'student.js'), 'utf8');
 assert.ok(teacherJs.includes('startEmbed(EMBED)') && studentJs.includes('startEmbed(EMBED)'), 'both classic pages switch into embed mode when asked');
 assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed \.topbar/, 'embed mode hides the classic header');
 assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed-drawer dialog\.drawer\[open\]/, 'only embed=drawer flattens the classic drawer inside the frame');
+assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed-drawer #toolbar,\s*body\.embed-drawer #panel/, 'embed=drawer hides the project list behind the drawer');
 
 console.log('portal app: build current, files present and published, budget kept, house rules kept, embed mode');
