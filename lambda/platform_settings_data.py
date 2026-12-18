@@ -55,6 +55,8 @@ SETTINGS = {
     "ai.bedrockEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "AI_BEDROCK_ENABLED"},
     "ai.routerEnabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "AI_ROUTER_ENABLED"},
     "ai.routeWaitSeconds": {"type": "int", "default": 12, "min": 3, "max": 28, "env": None},
+    "ai.routesCacheSeconds": {"type": "int", "default": 60, "min": 10, "max": 600, "env": None},
+    "ai.maxRoutes": {"type": "int", "default": 6, "min": 2, "max": 10, "env": None},
     "storage.maxValueKB": {"type": "int", "default": 64, "min": 1, "max": 380, "env": None},
     "storage.maxItems": {"type": "int", "default": 5000, "min": 10, "max": 100000, "env": None},
     "storage.maxFileMB": {"type": "int", "default": 5, "min": 1, "max": 100, "env": None},

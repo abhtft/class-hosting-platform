@@ -23,6 +23,9 @@ assert "AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled" in template[template.index("\
 assert "AiBedrockEnabled" not in template[template.index("\nConditions:"):template.index("\nGlobals:")], "the switch creates and removes nothing: the code and the permission stay"
 assert re.search(r"  AiRouterEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]", params), "the shared AI router is off unless asked for"
 assert "AI_ROUTER_ENABLED: !Ref AiRouterEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
+worker = template[template.index("\n  ChatwootWorkerFunction:"):template.index("\n  ChatwootSweeperFunction:")]
+assert re.search(r"Action: dynamodb:GetItem\n              Resource: !GetAtt TokensTable.Arn\n              Condition:\n                ForAllValues:StringLike:\n                  dynamodb:LeadingKeys: \['aicfg#\*'\]", worker), "site chat reads the central AI route list, and nothing else of the tokens table"
+assert "DeployFunctionName:" in template[template.index("\nOutputs:"):] and "Value: !Ref DeployFunction" in template[template.index("\nOutputs:"):], "the terminal's ai-routes command finds the function"
 
 for name, kind in (("AiProxyApi", "AWS::Serverless::HttpApi"), ("AiProxyFunction", "AWS::Serverless::Function")):
     part = block(name)

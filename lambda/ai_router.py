@@ -75,8 +75,10 @@ def default_routes(model=None):
 
 
 def routes_for(use="default", model=None):
-    """The list for one use ("default", or "images" for photo captions). Today's settings: the default list above."""
-    return default_routes(model)
+    """The list for one use ("default", or "images" for photo captions): the teacher's saved list (ai_routes.py), else the built-in list above."""
+    import ai_routes
+    saved = ai_routes.routes(use)
+    return [dict(r) for r in saved] if saved else default_routes(model)
 
 
 def on_attempt(route, status, kind):

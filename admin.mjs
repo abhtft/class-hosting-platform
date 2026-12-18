@@ -9,6 +9,7 @@
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
 //                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
 //   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
+//   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
 // STACK_NAME (default "student-hosting") selects the deployed stack.
 import { execFileSync } from 'node:child_process';
@@ -198,8 +199,44 @@ if (command === 'add') {
   } catch {
     console.log(`Nothing stored in ${outputs.GitHubParameterName} yet. Run: node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem>`);
   }
+} else if (command === 'ai-routes') {
+  // The central AI route list, through the deploy function's direct call (ai_routes.admin_command). Names only: no key is sent or printed.
+  if (!outputs.DeployFunctionName) {
+    console.log('This stack has no DeployFunctionName output yet: update the platform first (plan, then apply).');
+    process.exit(1);
+  }
+  const call = (ask) => {
+    const dir = mkdtempSync(join(tmpdir(), 'ai-routes-'));
+    try {
+      const out = join(dir, 'out.json');
+      aws('lambda', 'invoke', '--function-name', outputs.DeployFunctionName, '--cli-binary-format', 'raw-in-base64-out', '--payload', JSON.stringify({ ai_routes: ask }), out);
+      return JSON.parse(readFileSync(out, 'utf8'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const show = (r) => {
+    if (!r.ok) { console.error(`Refused (${r.status}): ${r.error}`); process.exit(1); }
+    if (r.lists) {
+      console.log(`Version ${r.version}${r.saved ? '' : ' (built-in list, nothing saved yet)'}`);
+      for (const [use, rows] of Object.entries(r.lists)) {
+        console.log(`  ${use}:`);
+        rows.forEach((x, i) => console.log(`    ${i === 0 ? 'Priority 1' : `Fallback ${i}`}: ${x.provider}:${x.model}${x.keys ? ` (keys ${x.keys.join(', ')})` : ''}`));
+      }
+    } else {
+      console.log(`${r.route}: ${r.answered ? `answered in ${r.ms} ms (key ${r.via}, ${r.cost_micro} micro-dollars)` : `failed ${r.status_code} in ${r.ms} ms: ${r.error}`}`);
+    }
+  };
+  const [action, arg] = names;
+  if (action === 'list') show(call({ action: 'list' }));
+  else if (action === 'reset') show(call({ action: 'reset', version: call({ action: 'list' }).version }));
+  else if (action === 'test') show(call({ action: 'test', priority: Number(arg) }));
+  else if (action === 'set' && arg) {
+    const lists = JSON.parse(readFileSync(arg, 'utf8'));
+    show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
+  } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
 }
 
 function askHidden(prompt) {
