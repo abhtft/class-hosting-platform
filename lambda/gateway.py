@@ -15,9 +15,7 @@ preview function sd-<slug>_preview instead (preview_backend.py), under the same 
 """
 import base64
 import hashlib
-import hmac
 import json
-import os
 import random
 import re
 import time
@@ -31,6 +29,7 @@ import preview as preview_mod
 import site_feedback
 from portal import db
 import platform_settings
+import trusted_ip
 
 SLUG_PATH = re.compile(r"^/b/([a-z0-9][a-z0-9-]{0,29})(/.*)?$")
 MAX_BODY_CHARS = platform_settings.kb("gateway.maxBodyKB")
@@ -51,8 +50,7 @@ def handler(event, context=None, now=None):
     now = int(now if now is not None else time.time())
     started = time.time()
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-    secret = os.environ.get("ORIGIN_SECRET", "")
-    if not secret or not hmac.compare_digest(headers.get("x-origin-secret", "").encode(), secret.encode()):
+    if not trusted_ip.origin_ok(headers):  # only our CloudFront (the student distribution or a custom domain's) reaches a backend
         return reply(403, error="forbidden")
 
     match = SLUG_PATH.match(event.get("rawPath", ""))
@@ -75,7 +73,7 @@ def handler(event, context=None, now=None):
     if item and (rest == "/_feedback" or rest.startswith("/_feedback/")):  # the site's Feedback form (site_feedback.py): needs no backend
         if portal.status_of(item, now) in ("revoked", "offline", "expired"):
             return reply(404, error="not_found")
-        ip = headers.get("x-viewer-ip") or (event.get("requestContext", {}).get("http", {}).get("sourceIp")) or "unknown"
+        ip = trusted_ip.client_ip(event)
         return site_feedback.handle(item, event, rest, ip, now)
     b = backends.settings(item) if item else {}
     target = (b.get("preview") or {}) if side == "preview" else b
@@ -93,7 +91,7 @@ def handler(event, context=None, now=None):
     if not b.get("enabled"):
         return reply(503, error="backend_off", message="This backend is turned off by the site owner.")
 
-    ip = headers.get("x-viewer-ip") or (event.get("requestContext", {}).get("http", {}).get("sourceIp")) or "unknown"
+    ip = trusted_ip.client_ip(event)
     ip_key = f"ip#{slug}#{hashlib.sha1(ip.encode()).hexdigest()[:12]}#{now // 60}"
     if db().counter_add(ip_key, 1, limit=platform_settings.value("gateway.perIpPerMinute"), ttl=now + 120, now=now) is None:
         return reply(429, {"retry-after": "30"}, error="too_many_requests", message="Too many requests. Please slow down.")

@@ -7,6 +7,8 @@ How it works
 ------------
 When your teacher switches the class AI on, the platform gives your function three environment variables:
 OPENAI_API_KEY, OPENAI_BASE_URL and AI_MODEL. This module reads them and makes one request in the OpenAI-compatible format.
+A fourth, AI_FALLBACK_MODELS (comma separated), may come with an OpenRouter key: the platform's other models, sent with yours so OpenRouter
+answers with the next one when yours is down. When you pass your own ``model=...``, only that model is asked.
 Standard library only: nothing to install.
 
 * ``ask(prompt, system=None, max_tokens=300, model=None, default=None, mock=None)`` -> the answer text.
@@ -15,7 +17,8 @@ Standard library only: nothing to install.
 * ``available()``                                                      -> True when an answer can be produced (real or mock).
 * On any problem it raises ``AiError`` with a friendly ``.message`` you can show, and a ``.kind``:
   ``not_enabled`` (the class AI is not on for you), ``cap_reached`` (your allowance is used up), ``disabled`` (your key is off),
-  ``busy`` (the AI is overloaded, tried twice), ``timeout``, ``provider_error``.
+  ``busy`` (the AI is overloaded), ``timeout``, ``provider_error``. Through the platform's own AI address the platform already
+  retries and falls back, so a ``busy`` comes at once; with an OpenRouter key it is tried twice.
   Pass ``default="Sorry, the AI is resting"`` to get that text back instead of an exception.
 * On your own computer, with no variables set, it answers from a tiny OFFLINE MOCK (starts with "[mock AI]"), so you can build
   and test without spending anything. Set AI_MOCK=1 to force the mock anywhere, AI_MOCK=0 to forbid it.
@@ -78,10 +81,10 @@ def _mock_answer(messages):
     return f"[mock AI] You asked: {str(last)[:120]}"
 
 
-def _classify(status):
+def _classify(status, body=""):
     if status == 401:
         return "disabled"
-    if status in (402, 403):
+    if status in (402, 403) or (status == 429 and "insufficient_quota" in (body or "")):
         return "cap_reached"
     if status == 429 or status >= 500:
         return "busy"
@@ -125,6 +128,18 @@ def trace_flush():
     return tid
 
 
+def _direct(key):
+    """True when the key goes straight to the provider (an OpenRouter key). The platform's own AI address gives keys that start with ga_."""
+    return not str(key).startswith("ga_")
+
+
+def _body(error):
+    try:
+        return error.read().decode("utf-8", "replace")[:2000]
+    except Exception:
+        return ""
+
+
 def _request(url, key, payload, timeout):
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
     if _trace["id"]:
@@ -143,18 +158,22 @@ def chat(messages, max_tokens=300, model=None, default=None, temperature=None, m
         if not key or not base:
             raise AiError("not_enabled")
         payload = {"model": model or os.environ.get("AI_MODEL") or "", "messages": messages, "max_tokens": max_tokens}
+        direct = _direct(key)
+        fallbacks = [m.strip() for m in os.environ.get("AI_FALLBACK_MODELS", "").split(",") if m.strip()]
+        if direct and not model and fallbacks and payload["model"]:
+            payload["models"] = [payload["model"]] + [m for m in fallbacks if m != payload["model"]][:3]  # OpenRouter's own fallback list
         if temperature is not None:
             payload["temperature"] = temperature
         url = base.rstrip("/") + "/chat/completions"
         timeout = float(os.environ.get("AI_TIMEOUT", DEFAULT_TIMEOUT_SECONDS))
         started, last = time.time(), None
-        for attempt in (1, 2):
+        for attempt in ((1, 2) if direct else (1,)):  # the platform's AI address retries and falls back itself: a second try only doubles the wait
             try:
                 data = _request(url, key, payload, max(timeout - (time.time() - started), 1))
                 break
             except urllib.error.HTTPError as e:
-                last = AiError(_classify(e.code), e.code)
-                if last.kind != "busy" or attempt == 2 or time.time() - started > timeout - 3:
+                last = AiError(_classify(e.code, _body(e)), e.code)
+                if last.kind != "busy" or attempt == 2 or not direct or time.time() - started > timeout - 3:
                     raise last
                 time.sleep(0.6)
             except (TimeoutError, OSError) as e:  # URLError, socket timeouts, connection resets

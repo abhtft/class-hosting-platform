@@ -112,9 +112,11 @@ await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads +
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
+await step('portal: tokens, teacher/student login, sessions, lifecycle, sign-in hardening (origin secret, account slowdown, encrypted login)', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const signin = spawnSync(python, [join(here, 'test_teacher_signin.py')], { encoding: 'utf8' });
+  assert.equal(signin.status, 0, signin.stderr || signin.stdout);
 });
 
 await step('master token: derived, hash is the id, shown only to the teacher, never in the list, not stored for old projects, revoked and changed secret refused, hourly cap', () => {
@@ -237,8 +239,8 @@ await step('class AI connector: capped keys, function environment, lifecycle, fa
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; template guards', () => {
-  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_template_gemini.py']) {
+await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; the shared AI router (outcomes, one deadline, jitter, fallback price) and its central list (checks, version lock, cache, API, terminal, pins) and route health (red routes last, daily counts, alarm metrics); template guards', () => {
+  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_ai_router.py', 'test_ai_routes.py', 'test_ai_health.py', 'test_template_gemini.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
   }

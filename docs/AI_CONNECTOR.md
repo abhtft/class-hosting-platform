@@ -401,3 +401,62 @@ Full plan: [notes/BEDROCK-HAIKU-PLAN.md](notes/BEDROCK-HAIKU-PLAN.md). The code 
 | Decided by | The order in the secret | A setting in the portal (planned) |
 
 The order the bot would try, once both exist: the chosen provider first, then the others that are available. The suite is the judge: after any provider or model change, run it before and after, and read the failed cases.
+
+## 14. The AI router (built, switched off: `AiRouterEnabled`)
+
+One shared way to ask a model, `lambda/ai_router.py`, used by the student Gemini proxy (`ai_proxy.py`) and the site chat worker (`chatwoot_runtime.llm_gemini`) when the stack parameter `AiRouterEnabled` (setting `ai.routerEnabled`) is `true`. While it is `false` both keep their own code, unchanged.
+
+**The list.** A call tries routes in order. A route is a provider and a model: `gemini:gemini-3.5-flash-lite`, `openrouter:google/gemini-3.5-flash-lite`, `openrouter:anthropic/claude-haiku-5.5`. The site's own choice (a student's provider and model, or an agent version's) is Priority 1, then the platform's list without a repeat. Until a teacher saves a list, the built-in one is used: Gemini direct with every Google key in turns, OpenRouter with the same Gemini model, then OpenRouter with `ai.defaultModel`. Bedrock is left out while `AiBedrockEnabled` is off.
+
+**The central list (`lambda/ai_routes.py`).** One item in the tokens table, `aicfg#platform`, holds a `default` list and an optional `images` list (photo captions; it falls back to `default`). Each list has 1 to `ai.maxRoutes` (6) routes. A route is `{"provider": "gemini" | "openrouter", "model", "wait"?, "keys"?, "price"?}`: `wait` is seconds (3 to 28), `keys` names the Google keys a Gemini route may use (`GOOGLE_API_KEY`, `GOOGLE_API_KEY_B`, ...; names only, never a key), `price` is `[input, output]` USD per million tokens when the route should not use Gemini's table or OpenRouter's own figure.
+- Every function keeps what it read for `ai.routesCacheSeconds` (60), so a save reaches every answer within a minute.
+- A save carries the version it was made from; a save from an older version is refused with 409. The last 20 saves stay on the item.
+- An item that cannot be read (a function without the permission) or does not pass the checks is ignored: the built-in list answers.
+- Teacher API: `GET /api/admin/ai-routes`, `PUT /api/admin/ai-routes` with `{version, lists}` or `{version, reset: true}`, `POST /api/admin/ai-routes/test` with `{route}` (one tiny question to that route only, no fallback; costs a fraction of a cent).
+- Terminal: `node setup.mjs ai-routes list | set <file.json> | test <priority> | reset`. It calls the deploy function directly with your AWS credentials (the new stack output `DeployFunctionName`); a request through the public API cannot reach this call.
+
+Example file for `set`:
+
+```json
+{"default": [
+  {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
+  {"provider": "openrouter", "model": "google/gemini-3.5-flash-lite"},
+  {"provider": "openrouter", "model": "anthropic/claude-haiku-5.5"}
+]}
+```
+
+**One deadline.** The caller gives one time limit for the whole call (a student request: the proxy's limit minus 3 seconds; site chat: `chatwoot.llmTimeoutSeconds`). Each try waits at most `ai.routeWaitSeconds` (default 12) and never past the time left, keeping 1 second free for the caller. With less than 2 seconds left the call stops with 504.
+
+**Four outcomes.**
+
+| Answer | Outcome | What happens |
+|---|---|---|
+| 2xx with an answer | done | Returned. A safety block by the model is an answer too. |
+| 408, 429, 500, 502, 503, 504, network error, empty answer | retry | The route's next key; after the last key, one pause (random, 0.5 s base, 4 s cap, or the provider's `Retry-After` when it is 4 s or less) and one more try with the first key; then the next route. |
+| 401, 403 | next | The route's next key, then the next route. |
+| 402, 404, a 429 that says the quota or credit is used up, a timeout | next | The next route at once. |
+| 400 and anything else | stop | Raised at once. A request one model refuses is not sent to another. |
+
+**The price.** A fallback answer is counted at the price of the route that answered: OpenRouter's own `usage.cost` when it sends one, else the route's price, else Gemini's table (also for `google/` models through OpenRouter). The student's cap is checked before the call, as before.
+
+**No fallback (pin).** A student's AI setting `no_fallback` (`POST /api/admin/tokens/{id}/ai` with `{"no_fallback": true}`), or a site chat version's `no_fallback: true`, keeps only the site's own route, for answer-quality tests. The Studio's version editor lives in its own repository and does not show this field yet; a version saved through the admin API can carry it.
+
+**What is recorded.** The answer's trace gets `attempts` (route, key name, status, outcome, milliseconds) and `fallback`. Only key names appear, never a key: a provider's message is cleaned of every secret value before it is shown or logged.
+
+**Health (`lambda/ai_health.py`).** Every try is counted under the route's name, never a key:
+- `aihealth#<route>#<minute>`: the route's failures in that minute (a temporary error, a refusal of the route, a timeout or a network error; a 400 is the request's fault and is not counted). Kept three minutes.
+- A route with 5 failures or more in this minute and the last one, the newest under a minute old, is **red**: every call asks it last instead of first (a pinned call keeps its one route). After a minute with no new failure the next call tries it in its place again (the probe), and its answer decides. 1 to 4 failures: **amber**, which keeps its place. Functions re-read a route's health at most every 10 seconds.
+- `aistat#<day>#<route>`: the day's (UTC) answers, failures and fallbacks (answers given after Priority 1 failed); `aistat#<day>#all` counts calls that no route could answer. Kept five weeks.
+- A teacher's route test counts nothing.
+- `GET /api/admin/ai-routes` and `node setup.mjs ai-routes list` show each route's state and today's counts.
+- Each finished call prints one CloudWatch metric line (namespace `ClassPlatform/AI`): `FinalFailures` and `FallbackAnswers`. With an alert address and `AiRouterEnabled=true`, two alarms e-mail you: 3 or more final failures in 15 minutes, and 20 or more fallback answers in an hour.
+- The site chat worker may read and add to `aihealth#*` and `aistat#*` (and read `aicfg#*`), nothing else in the tokens table. When the table cannot be reached, answers are unchanged and the view says "unknown".
+
+**Student kits (kit 2.23.0).**
+- **OpenRouter students.** With the router on, an OpenRouter student's function also gets `AI_FALLBACK_MODELS`: up to 3 other OpenRouter models of the central `default` list, in its order, without the student's own model. A pinned student (`no_fallback`) gets none. `class_ai` sends them with `AI_MODEL` as OpenRouter's own `models` list, so OpenRouter answers with the next model when the student's is down. A student who passes their own `model=` asks only that model.
+- **Saving the list** re-applies every OpenRouter student's function. This is best effort: a busy function keeps the old list until its next AI change. The save's answer lists `students_updated`.
+- **Through the platform's AI address** (keys `ga_...`), `class_ai` makes one try and no second one, because the proxy already retries and falls back. With an OpenRouter key it still tries twice.
+- A 429 that says `insufficient_quota` is `cap_reached`, not `busy`.
+- `class_agent` no longer retries a step itself.
+
+**What changes for site chat.** The 3 second second round (`chatwoot.llmRetryPauseSeconds`) is not used: the router's own pause and the next route replace it.

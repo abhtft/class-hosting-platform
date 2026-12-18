@@ -597,4 +597,49 @@ chat, _ = rt.build_messages(base_cfg, "Hi", facts, two)
 assert "[said" not in json.dumps(chat), "a test chat passes no time: no note"
 print("  ok  earlier turns say how long ago they were said (hours and days too), only when the time is known, and the model is told what the note means")
 
+# ---- the shared router (AiRouterEnabled): one time limit, no 3 second second round, the route that answered and the tries before it; the pin ----
+import ai_router  # noqa: E402
+os.environ.update(AI_ROUTER_ENABLED="true", AI_BEDROCK_ENABLED="false")
+ai_router.rand = lambda: 0.0
+gemini._secret.update(value={"GOOGLE_API_KEY": "google-test-key", "OPENROUTER_API_KEY": "or-test-key"}, at=time.time() + 10 ** 6)
+hits = []
+
+
+def google_busy(url, headers, body):
+    hits.append((url, body["model"]))
+    if url.startswith(gemini.OPENROUTER_URL):
+        return 200, {"choices": [{"message": {"content": "from openrouter"}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.000042}}
+    return 503, {"error": {"message": "busy google-test-key"}}
+
+
+gemini.transport = google_busy
+naps = []
+real_sleep = rt.time.sleep
+rt.time.sleep = naps.append
+try:
+    got = rt.llm_gemini([{"role": "user", "content": "hi"}], 100)
+    assert got["text"] == "from openrouter" and got["via"] == "OPENROUTER_API_KEY" and got["fallback"] and got["cost_micro"] == 42 and got["tokens"] == 15, got
+    assert got["route"] == "openrouter:google/" + gemini.DEFAULT_MODEL and [a["outcome"] for a in got["attempts"]] == ["retry", "retry", "done"], got["attempts"]
+    assert rt.LLM_RETRY_PAUSE_SECONDS not in naps, "no 3 second second round with the router on"
+    hits.clear()
+    try:
+        rt.llm_gemini([{"role": "user", "content": "hi"}], 100, no_fallback=True)
+        raise AssertionError("a pinned version is not answered by a fallback")
+    except gemini.GeminiError as error:
+        assert error.status == 503 and "google-test-key" not in str(error) and all(not u.startswith(gemini.OPENROUTER_URL) for u, _ in hits)
+    hits.clear()
+    assert rt.llm_gemini([{"role": "user", "content": "photo"}], 100, use="images")["text"] == "from openrouter", "the images use has a list (today the same)"
+    gemini.transport = lambda url, headers, body: (400, {"error": {"message": "bad"}})
+    try:
+        rt.llm_gemini([], 10)
+        raise AssertionError("a bad request must raise at once")
+    except gemini.GeminiError as error:
+        assert error.status == 400
+finally:
+    rt.time.sleep = real_sleep
+    gemini.transport = None
+    os.environ.pop("AI_ROUTER_ENABLED")
+    gemini._secret.update(value="google-test-key", at=time.time() + 10 ** 6)
+print("  ok  router on: site chat answers through the list (Gemini busy -> OpenRouter, priced by OpenRouter), names the route and the tries; the pin and a 400 stop")
+
 print("test_chatwoot_runtime.py: configuration, fenced passages, prompt, reply, tenant shelves and routes")

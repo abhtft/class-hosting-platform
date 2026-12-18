@@ -34,6 +34,7 @@ import time
 import urllib.error
 import urllib.request
 
+import ai_router
 import chatwoot_assist as assist_forms
 import chatwoot_consistency as consistency
 import chatwoot_core as core
@@ -1033,6 +1034,8 @@ def media_describe(event, deps, now):
     if data is None:
         return {"error": "file_not_found"}
     try:
+        if ai_router.enabled():
+            extra = {**extra, "use": "images"}  # the central list's photo list, when the teacher saved one
         answer = deps.runtime.llm(mcaption.messages(data, media.extension(key), engine.LANGUAGES[language]), mcaption.MAX_TOKENS, **extra)
     except Exception as error:
         log("media_describe_failed", error=type(error).__name__)

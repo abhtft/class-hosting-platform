@@ -110,7 +110,7 @@ The system prompt says, in plain words:
 Each tool result is handed back as `<tool_result name="search_books"> ... </tool_result>` with `<` and `>` inside it replaced, so a result cannot close the fence and pose as a new instruction. The reply of the model is kept (cut to 2,000 characters) so the conversation stays coherent.
 
 ### 4.3 What a run returns
-`{"status", "answer", "trace", "steps", "approx_tokens", "seconds", "pending", "state"}`. `status` is one of **done**, **needs_approval**, **budget**, **error**. `trace` lists every step: `tool`, `refused`, `invalid`, `final`, `approval`, `declined`, `budget`, `error`, `retry`, each with its time in milliseconds, the tool and arguments, and the (cut) result.
+`{"status", "answer", "trace", "steps", "approx_tokens", "seconds", "pending", "state"}`. `status` is one of **done**, **needs_approval**, **budget**, **error**. `trace` lists every step: `tool`, `refused`, `invalid`, `final`, `approval`, `declined`, `budget`, `error` (older runs may also show `retry`), each with its time in milliseconds, the tool and arguments, and the (cut) result.
 
 ---
 
@@ -129,7 +129,7 @@ Each tool result is handed back as `<tool_result name="search_books"> ... </tool
 | **Failing tools** | A stack trace (and its secrets) reaching the model | `_run_tool` | The model hears only "The tool failed: ErrorName" |
 | **Fenced results** | Instructions hidden in what a tool returns | `_fence` | Fixed |
 | **Invalid replies** | A model that cannot produce JSON | `_loop` | One nudge, then stop (2 in a row) |
-| **Provider hiccup** | A single "busy" ending the whole run | `_loop` | One retry (kinds `busy`, `provider_error`), only when time remains |
+| **Provider hiccup** | A single "busy" ending the whole run | `class_ai` and the platform | No second try in the agent (kit 2.23.0): `class_ai` retries an OpenRouter key once and sends the platform's fallback models (`AI_FALLBACK_MODELS`); the platform's own AI address retries and falls back itself. (The diagram above still says "retry once" until it is drawn again with `node docs/diagrams/render.mjs`.) |
 | **Human approval** | Saving, sending, deleting or spending without a yes | `needs_approval` on the tool | Set per tool |
 | **Final answer size** | A giant reply | `_finish` | Cut to 4,000 characters |
 
@@ -209,7 +209,6 @@ How it works and why:
 | `MAX_ARG_CHARS` | 1,000 | Longest text argument |
 | `MAX_FINAL_CHARS` | 4,000 | Longest final answer |
 | `MAX_INVALID_IN_A_ROW` | 2 | Unusable replies before the run stops |
-| `RETRY_KINDS` | busy, provider_error | AI errors that get one retry |
 | Reply kept in the conversation | 2,000 characters | Per model reply |
 | Goal | 2,000 characters | Longest goal text used |
 
@@ -319,7 +318,7 @@ An error from the class AI is carried through with its kind: `not_enabled`, `cap
 | It searched the same tool four times with slightly different words | **Per-tool use limit** (3) |
 | A run resumed after approval had no budget left | **Fresh budget on every resume** |
 | It once saved a **wrong fact** (a second name) | The approval card shows the **exact text and the evidence**; and the example tool now returns each passage's **section label** (the missing label was the cause); 3 of 3 later runs were right |
-| A provider "busy" ended a run | **One retry** |
+| A provider "busy" ended a run | **One retry** (since kit 2.23.0 done by `class_ai` and the platform, not the agent) |
 | The first leg of a run reached 22.9 s | The example uses **16 s** and **5 steps** |
 | Kit sync put an older `class_ai` back | `class_agent` tolerates an older `class_ai` |
 
