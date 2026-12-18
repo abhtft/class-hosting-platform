@@ -11,6 +11,7 @@ import { ago, day, num } from '@/lib/format';
 import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
+import { usePortalUpdates } from '@/lib/updates';
 import { setOffline } from './actions';
 import { ExtendDialog, RevokeDialog } from './dialogs';
 import { Features, StateBadge, lifeLine } from './parts';
@@ -19,6 +20,7 @@ const P = S.projects;
 
 export function ProjectPage({ id }: { id: string }) {
   const teacher = useTeacher();
+  const { newest } = usePortalUpdates();
   const [extending, setExtending] = useState(false);
   const [revoking, setRevoking] = useState(false);
   if (teacher.error && !teacher.data) return <ErrorState error={teacher.error} onRetry={teacher.reload} />;
@@ -47,7 +49,7 @@ export function ProjectPage({ id }: { id: string }) {
           {!revoked ? <Button variant="ghost" onClick={() => setRevoking(true)}><Ban />{VERBS.revoke}…</Button> : null}
         </>
       } />
-      <div className="mb-6 flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} /></div>
+      <div className="mb-6 flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
       <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {facts.map(([k, v]) => (
           <div key={k} className="rounded-lg border border-border bg-surface p-3">

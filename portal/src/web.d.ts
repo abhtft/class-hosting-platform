@@ -25,3 +25,23 @@ declare module '@web/usage.js' {
   export function classUsage(tokens: unknown[]): { rows: UsageRow[]; totals: UsageTotals };
   export function capsText(caps: Record<string, number>, usd: (n: number) => string): string;
 }
+declare module '@web/updates.js' {
+  export const LATEST_KEY: string;
+  export const DISMISS_KEY: string;
+  export type PortalVersionInfo = { platform: string; repo: string; notices: boolean; previous: string };
+  export type LatestRelease = { version: string; name: string; notes: string; url: string };
+  export type KitInfo = { version?: string; released?: boolean } | null | undefined;
+  export function validVersion(v: unknown): v is string;
+  export function validRepo(r: unknown): r is string;
+  export function portalVersion(file: unknown): PortalVersionInfo | null;
+  export function parseRelease(json: unknown): LatestRelease | null;
+  export function cachedRelease(raw: unknown, repo: string, nowMs: number): LatestRelease | { none: true } | null;
+  export function notesText(notes: unknown, max?: number): string;
+  export function homeCard(opts: { info: PortalVersionInfo | null; release: LatestRelease | null; hidden?: string; today?: string }): {
+    security: boolean; version: string; current: string; hideKey: string; commands: { upgrade: string; goBack: string };
+  } | null;
+  export function newestKit(index: unknown): string;
+  export function kitStatus(kit: KitInfo, newest: string): { state: 'unknown' | 'development' | 'behind' | 'current'; text: string };
+  export function kitPullRequests(repoBase: string): string;
+  export function dayOf(date?: Date): string;
+}

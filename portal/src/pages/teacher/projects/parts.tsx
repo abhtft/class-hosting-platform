@@ -4,6 +4,7 @@ import { ago, day, inTime } from '@/lib/format';
 import { featuresOf, projectState, type ProjectState } from '@/lib/projects';
 import { href } from '@/lib/router';
 import { S } from '@/lib/strings';
+import { kitStatus } from '@/lib/updates';
 import type { Token } from '@/lib/teacher-data';
 
 const P = S.projects;
@@ -24,14 +25,23 @@ export function lifeLine(t: Token): string {
   return P.life.ends(inTime(t.expires_at));
 }
 
-export const Features = ({ t }: { t: Token }) => {
+export const Features = ({ t, newest = '' }: { t: Token; newest?: string }) => {
   const f = featuresOf(t);
-  return f.length ? <span className="flex flex-wrap gap-1">{f.map((k) => <Badge key={k} tone="outline">{P.features[k]}</Badge>)}</span> : null;
+  const kit = kitStatus(t.kit, newest);
+  const showKit = kit.state === 'behind' || kit.state === 'development';
+  if (!f.length && !showKit) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {f.map((k) => <Badge key={k} tone="outline">{P.features[k]}</Badge>)}
+      {kit.state === 'behind' ? <Badge tone="warning" title={kit.text}>{S.updates.kitBehind}</Badge> : null}
+      {kit.state === 'development' ? <Badge tone="outline" title={kit.text}>{S.updates.kitDev}</Badge> : null}
+    </span>
+  );
 };
 
 export const initials = (t: Token) => (t.student_name || t.slug || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
-export function ProjectCard({ t, waiting }: { t: Token; waiting: boolean }) {
+export function ProjectCard({ t, waiting, newest = '' }: { t: Token; waiting: boolean; newest?: string }) {
   const name = t.student_name || t.slug;
   return (
     <li>
@@ -45,7 +55,7 @@ export function ProjectCard({ t, waiting }: { t: Token; waiting: boolean }) {
           </span>
           <StateBadge t={t} />
         </span>
-        <Features t={t} />
+        <Features t={t} newest={newest} />
         <span className="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <span>{lifeLine(t)}</span>
           <span>{waiting ? <Badge tone="warning">{P.waiting}</Badge> : t.last_deploy_at ? P.lastDeploy(ago(t.last_deploy_at)) : P.neverDeployed}</span>

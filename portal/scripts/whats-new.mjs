@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const text = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
 const sections = [];
 let current = null;
-for (const line of text.split('\n')) {
+for (const line of text.replace(/\r/g, '').split('\n')) {
   const heading = line.match(/^## (.+)$/);
   if (heading) {
     if (sections.length === 2) break;

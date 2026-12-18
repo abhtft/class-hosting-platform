@@ -22,12 +22,12 @@ Which portal a plain address (`index.html`, `teacher.html`, `student.html`) open
 
 | Who | How | What they get |
 |---|---|---|
-| Everyone, by default | nothing | The classic pages, as before (`web/portal-default.js` says `classic`) |
-| One browser | **Try the new portal** on a classic page, or `?portal=new` | The new portal from then on, in that browser |
-| The same browser, going back | **Classic page** in the new portal's account menu, or `?portal=classic` | The classic pages again |
-| The whole class | Publish with `PORTAL_NEW_DEFAULT=1 node admin.mjs portal-publish` | The new portal for every browser that has not picked |
+| Everyone, by default | nothing | The new portal (`/app/`) (`web/portal-default.js` says `new`) |
+| One browser, going back | **Classic page** in the new portal's account menu, or `?portal=classic` | The classic pages from then on, in that browser |
+| The same browser, returning | **Try the new portal** on a classic page, or `?portal=new` | The new portal again |
+| Override | Publish with `PORTAL_NEW_DEFAULT=0 node admin.mjs portal-publish` | Reverts the default to classic for every browser that has not picked |
 
-Never moved, whatever the choice: Google and GitHub sign-in returns (any query), screens shown inside the new portal (`?embed`), the teacher's student view (`?preview`), `?classic` (one visit), deep links with a hash, and a student signed in with Google (their Google home is on the classic page). The classic pages are not removed: the new portal still shows some of their screens in frames.
+Never moved, whatever the choice: Google and GitHub sign-in returns (any query), screens shown inside the new portal (`?embed`), the teacher's student view (`?preview`), `?classic` (one visit), deep links with a hash, and a student signed in with Google while on Google Home (`student.html` without an opened project session). The classic pages are kept underneath because the new portal still opens several settings/embed screens inside frames and Google Student Home runs on `student.html`.
 
 ## Working on it
 
@@ -47,14 +47,14 @@ npm run build                         # builds web/app/ and stamps web/app/build
 
 | Section | Native since | What it shows |
 |---|---|---|
-| Home | step 3 | four numbers, the five oldest requests, projects ending soon, recent deploys, new leads over 14 days, first-run checklist |
+| Home | step 3 | four numbers, release update card when newer version is out, the five oldest requests, projects ending soon, recent deploys, new leads over 14 days, first-run checklist |
 | Inbox | step 3 | every request and open feedback, oldest first, chips per kind (`?kind=`); answers on the row; extras, project changes and report takedowns open the classic screen in a side panel |
-| Projects | step 4 | cards or table, search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's page at `#/teacher/projects/<id>` with the classic project panel below |
+| Projects | step 4 | cards or table, kit status badges (`Kit behind`, `Development kit`), search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's page at `#/teacher/projects/<id>` with the classic project panel below |
 | Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/teacher/leads/<id>`; exports, card notice, delete a person everywhere |
 | Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/teacher/insights/<tab>`) |
-| Settings | step 5 | one page of setting areas in three groups; each area at `#/teacher/settings/<area>` with the classic screen below |
+| Settings | step 5 | one page of setting areas in three groups (filtered by owner/admin role when `StaffEnabled` is on, including `Admins` and `Version and updates`); each area at `#/teacher/settings/<area>` with the classic screen below |
 | Library | step 5 | heading and description over the classic library screen |
-| Student: Overview | step 6 | token sign-in (Google sign-in on the classic page); address, state, time used, notices, Ask for more time, next steps |
+| Student: Overview | step 6 | token sign-in (Google sign-in on the classic page); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
 | Student: Publish | step 6 | the publish steps from the project's state, then the classic GitHub, upload and guide cards (`embed=github,deploy,guide`) |
 | Student: Leads and feedback | step 6 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback card when on |
 | Student: Settings | step 6 | the classic settings, domain, backend and playground cards (`embed=settings,domain,backend,playground`) |

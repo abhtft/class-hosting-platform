@@ -115,6 +115,7 @@ describe('the app renders', () => {
     vi.stubGlobal('fetch', fetchMock);
     sessionStorage.setItem('session-teacher', 'x');
     let { el, root } = await render('#/teacher/leads');
+    await until(() => el.textContent?.includes('Funnel'));
     expect(el.textContent).toContain('Funnel');
     expect(el.querySelectorAll('section[aria-label="New"] li')).toHaveLength(1);
     expect(el.querySelector('section[aria-label="Spam"]')).toBeNull();
@@ -195,11 +196,68 @@ describe('the app renders', () => {
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=traces');
     root.unmount();
     ({ el, root } = await render('#/teacher/settings'));
-    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(7);
+    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(8);
     root.unmount();
     ({ el, root } = await render('#/teacher/settings/team'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=projects');
     expect(el.textContent).toContain('All settings');
+    root.unmount();
+    ({ el, root } = await render('#/teacher/settings/version'));
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=version');
+    root.unmount();
+  });
+
+  it('staff roles, kit badges, and student kit card', async () => {
+    const withStaff = (role: 'owner' | 'admin') =>
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/api/admin/staff/me')) {
+          return new Response(JSON.stringify({ enabled: true, role }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (url.includes('kits/index.json')) {
+          return new Response(JSON.stringify({ released: [{ version: '2.22.0' }] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('version.json')) {
+          return new Response(JSON.stringify({ platform: '2.22.0', notices: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        if (url.includes('/api/admin/tokens') && !url.includes('/api/admin/tokens/')) {
+          return new Response(JSON.stringify({ tokens: [{ ...TOKENS[0], kit: { version: '2.21.0', released: true } }] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/student/me')) {
+          return new Response(JSON.stringify({ token: { ...ME, kit: { version: '2.21.0', released: true } } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return url.includes('/api/student/') ? studentFetch(url) : busyFetch(url, init);
+      });
+
+    sessionStorage.setItem('session-teacher', 'x');
+    vi.stubGlobal('fetch', withStaff('owner'));
+    let { el, root } = await render('#/teacher/settings');
+    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(9);
+    root.unmount();
+
+    vi.stubGlobal('fetch', withStaff('admin'));
+    ({ el, root } = await render('#/teacher/settings'));
+    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(5);
+    root.unmount();
+
+    ({ el, root } = await render('#/teacher/projects'));
+    await until(() => el.textContent?.includes('Kit behind'));
+    expect(el.textContent).toContain('Kit behind');
+    root.unmount();
+
+    sessionStorage.clear();
+    sessionStorage.setItem('session-student', 'x');
+    ({ el, root } = await render('#/student'));
+    await until(() => el.textContent?.includes('Your kit'));
+    expect(el.textContent).toContain('Your kit');
     root.unmount();
   });
 
