@@ -360,6 +360,7 @@ Conditions:
   UseChatwootAdminReserved: !Not [!Equals [!Ref ChatwootAdminReservedConcurrency, '0']]
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
@@ -1718,6 +1719,12 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['aicfg#*']
+            - Effect: Allow # the AI routes' health memory and daily counters (ai_health.py): a counter per route per minute and per day; no other item
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aihealth#*', 'aistat#*']
             - !If # traces: it writes the trace of each message it answered, under a business's own prefix (t#cw:<business>#...) and nowhere else in that table; it never reads or deletes
               - UseTraces
               - Effect: Allow
@@ -2765,6 +2772,38 @@ Resources:
       Period: 300
       EvaluationPeriods: 1
       Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFinalFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-final-failures'
+      AlarmDescription: Several AI calls failed on every route of the central list in 15 minutes. Open Settings, AI routes, to see which route is red, or run node setup.mjs ai-routes list.
+      Namespace: ClassPlatform/AI
+      MetricName: FinalFailures
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFallbackAnswersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-fallback-answers'
+      AlarmDescription: Many AI answers came from a fallback route in an hour, so Priority 1 is failing. Answers still go out; a fallback may cost more.
+      Namespace: ClassPlatform/AI
+      MetricName: FallbackAnswers
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 20
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]

@@ -25,6 +25,11 @@ assert re.search(r"  AiRouterEnabled:\n    Type: String\n    Default: 'false'\n 
 assert "AI_ROUTER_ENABLED: !Ref AiRouterEnabled" in template[template.index("\nGlobals:"):template.index("\nResources:")]
 worker = template[template.index("\n  ChatwootWorkerFunction:"):template.index("\n  ChatwootSweeperFunction:")]
 assert re.search(r"Action: dynamodb:GetItem\n              Resource: !GetAtt TokensTable.Arn\n              Condition:\n                ForAllValues:StringLike:\n                  dynamodb:LeadingKeys: \['aicfg#\*'\]", worker), "site chat reads the central AI route list, and nothing else of the tokens table"
+assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:UpdateItem\]\n              Resource: !GetAtt TokensTable.Arn\n              Condition:\n                ForAllValues:StringLike:\n                  dynamodb:LeadingKeys: \['aihealth#\*', 'aistat#\*'\]", worker), "site chat keeps the routes' health and daily counters only"
+assert "UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]" in template
+for alarm, metric in (("AiFinalFailuresAlarm", "FinalFailures"), ("AiFallbackAnswersAlarm", "FallbackAnswers")):
+    alarm_text = template[template.index(f"\n  {alarm}:"):][:900]
+    assert "Condition: UseAiRouterAlerts" in alarm_text and "Namespace: ClassPlatform/AI" in alarm_text and f"MetricName: {metric}" in alarm_text and "AlarmActions: [!Ref AlertsTopic]" in alarm_text, alarm
 assert "DeployFunctionName:" in template[template.index("\nOutputs:"):] and "Value: !Ref DeployFunction" in template[template.index("\nOutputs:"):], "the terminal's ai-routes command finds the function"
 
 for name, kind in (("AiProxyApi", "AWS::Serverless::HttpApi"), ("AiProxyFunction", "AWS::Serverless::Function")):

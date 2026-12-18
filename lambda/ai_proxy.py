@@ -116,8 +116,8 @@ def routed_chat(item, sent, model):
     """The router's answer for this student (AiRouterEnabled on): the student's own provider and model first, then the central list."""
     first = {"provider": ai.provider(item), "model": model}
     routes = ai_router.build(first, ai_router.routes_for("default", model if first["provider"] == "gemini" else None),
-                             pinned=bool(ai.settings(item).get("no_fallback")))
-    return ai_router.chat(sent, routes, time.monotonic() + ai.student_timeout() - 3, on_attempt=ai_router.on_attempt)
+                             pinned=bool(ai.settings(item).get("no_fallback")), health=True)
+    return ai_router.chat(sent, routes, time.monotonic() + ai.student_timeout() - 3, on_attempt=ai_router.on_attempt, on_finish=ai_router.on_finish)
 
 
 def complete(item, body, now, trace_id=None):

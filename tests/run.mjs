@@ -237,8 +237,8 @@ await step('class AI connector: capped keys, function environment, lifecycle, fa
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; the shared AI router (outcomes, one deadline, jitter, fallback price) and its central list (checks, version lock, cache, API, terminal, pins); template guards', () => {
-  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_ai_router.py', 'test_ai_routes.py', 'test_template_gemini.py']) {
+await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; the shared AI router (outcomes, one deadline, jitter, fallback price) and its central list (checks, version lock, cache, API, terminal, pins) and route health (red routes last, daily counts, alarm metrics); template guards', () => {
+  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_ai_router.py', 'test_ai_routes.py', 'test_ai_health.py', 'test_template_gemini.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
   }
