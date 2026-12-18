@@ -16,6 +16,7 @@ import io
 import json
 import os
 import time
+import urllib.request
 import zipfile
 
 import backends
@@ -35,6 +36,8 @@ AUTHOR = "connector"
 
 publish_preview = None  # set by app.handler: slug -> preview publish reply
 publish_live = None  # set by app.handler: item -> live publish reply
+portal_base = ""  # set by connector.call_tool: https://<portal host> for fetching /starter-kit.zip
+_HELPER_CACHE = {}
 
 
 def snapshot_key(slug):
@@ -102,22 +105,32 @@ def _blob(project, sha):
 
 
 def _helper_files():
-    """Platform Python helpers (class_*.py) bundled alongside backend/app.py on publish, read from portal/starter-kit.zip (or student/ in tests)."""
+    """Platform Python helpers (class_*.py) bundled alongside backend/app.py on publish.
+    Reads student/class_*.py in local tests, or fetches <portal_base>/starter-kit.zip in AWS Lambda (cached per warm container)."""
+    if _HELPER_CACHE:
+        return dict(_HELPER_CACHE)
     helpers = {}
-    try:
-        raw = projects._s3().get_object(Bucket=projects._bucket(), Key="portal/starter-kit.zip")["Body"].read()
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            for name in archive.namelist():
-                if name.startswith("backend/class_") and name.endswith(".py") and "/" not in name[len("backend/"):]:
-                    helpers[name[len("backend/"):]] = archive.read(name)
-        if helpers:
-            return helpers
-    except Exception:
-        pass
     student_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "student")
     for path in sorted(glob.glob(os.path.join(student_dir, "class_*.py"))):
         with open(path, "rb") as f:
             helpers[os.path.basename(path)] = f.read()
+    if helpers:
+        _HELPER_CACHE.update(helpers)
+        return helpers
+    if portal_base:
+        try:
+            with urllib.request.urlopen(f"{portal_base.rstrip('/')}/starter-kit.zip", timeout=10) as resp:
+                raw = resp.read()
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                for name in archive.namelist():
+                    if name.startswith("backend/class_") and name.endswith(".py") and "/" not in name[len("backend/"):]:
+                        helpers[name[len("backend/"):]] = archive.read(name)
+        except Exception as e:
+            portal.log("connector_helper_error", error=type(e).__name__)
+            raise PortalError(503, "Platform Python helpers could not be loaded right now. Try publishing again in a moment.")
+    if not helpers:
+        raise PortalError(503, "Platform Python helpers are not available yet. Ask your teacher to run portal publish first.")
+    _HELPER_CACHE.update(helpers)
     return helpers
 
 

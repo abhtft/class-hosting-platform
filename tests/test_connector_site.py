@@ -310,6 +310,30 @@ assert pfn_name in lam.functions
 assert "Backend status: ready" in ok("site_status")
 fake_logs.add(f"/aws/lambda/{pfn_name}", "ERROR preview boom", NOW)
 assert "preview boom" in ok("backend_logs", {"errors_only": True})
+
+# also verify HTTP starter-kit.zip fallback (as used inside AWS Lambda where ../student does not exist)
+connector_site._HELPER_CACHE.clear()
+kit_buf = io.BytesIO()
+with zipfile.ZipFile(kit_buf, "w") as kz:
+    kz.writestr("backend/class_app.py", b"class App:\n    pass\n")
+    kz.writestr("backend/class_log.py", b"def info(*a, **k): pass\n")
+orig_glob = connector_site.glob.glob
+orig_urlopen = connector_site.urllib.request.urlopen
+try:
+    connector_site.glob.glob = lambda *_: []
+    class _Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return kit_buf.getvalue()
+    connector_site.urllib.request.urlopen = lambda url, timeout=10: _Resp()
+    ok("save_files", {"files": [{"path": "backend/app.py", "content": "def handler(e, c): return {'statusCode': 200, 'body': '{}'}"}]})
+    ok("publish", YES)
+    with zipfile.ZipFile(io.BytesIO(lam.functions[pfn_name]["zip"])) as bz:
+        assert {"app.py", "class_app.py", "class_log.py"}.issubset(set(bz.namelist()))
+finally:
+    connector_site.glob.glob = orig_glob
+    connector_site.urllib.request.urlopen = orig_urlopen
+    connector_site._HELPER_CACHE.clear()
 print("  ok  P3: Python backend/app.py bundled with class_*.py helpers, deployed on live & preview, backend_logs masks secrets")
 
 # ---- nothing of the files or tokens in the logs ----
