@@ -187,7 +187,8 @@ def _sender_id(event, now):
     header = (event.get("headers") or {}).get("authorization", "")
     if header.lower().startswith("bearer "):
         try:
-            portal.verify_session("teacher", event, now)
+            import staff
+            staff.current(event, now)  # the teacher, or an admin when admins are switched on (staff.py)
             return "teacher"
         except portal.PortalError:
             pass
@@ -231,7 +232,8 @@ def _portal_sender(event, now):
     header = (event.get("headers") or {}).get("authorization", "")
     if header.lower().startswith("bearer "):
         try:
-            portal.verify_session("teacher", event, now)
+            import staff
+            staff.current(event, now)  # the teacher, or an admin when admins are switched on (staff.py)
             return "teacher"
         except portal.PortalError:
             pass

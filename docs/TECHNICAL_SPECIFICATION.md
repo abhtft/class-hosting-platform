@@ -199,7 +199,7 @@ flowchart TB
 | `web/` | portal pages (`index`, `teacher`, `student`, `help`) and modules (`teacher.js`, `student.js`, `help.js`, `backend.js`, `github.js`, `common.js`, `check.js`, `backend-check.js`, `zip.js`), `shared.css` |
 | `student/` | files students and the kit use: `portal-deploy.mjs`, `class_ai.py/.mjs`, workflow templates, guides, starter backend templates, legacy `deploy.mjs`; `class_storage.py/.mjs` (the storage helpers) |
 | `starter/` | the student kit: `template/`, `rules/AGENTS.md`, `build-kit.mjs`, `zip.mjs`, `eval/` (AI evaluation); the MCP package: `mcp/` (server, setup, jsonc reader, package.json), `build-mcp-package.mjs` (deterministic tarball), `publish-files.mjs` (everything `portal-publish` uploads and the dev portal serves) |
-| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `portal-publish`, `verify-cleanup` |
+| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `teacher-migrate`, `portal-publish`, `verify-cleanup` |
 | `setup.mjs`, `installer/` | the teacher's installer and updater (section 4.16): `engine.mjs` (install, plan/apply, destroy), `verify.mjs`, `data.mjs`, `transfer.mjs`, `credentials.mjs`, `prompts.mjs` |
 | `teacher-mcp/`, `teacher-package/`, `build-teacher-package.mjs` | the teacher's editor tools (MCP), the npm/GitHub package entry point and its builder |
 | `VERSION`, `CHANGELOG.md` | the single version number and what each version means for a teacher |
@@ -376,6 +376,7 @@ Each feature lists its purpose, the main flow, the rules, the failure behaviour 
 ### 4.1 Authentication and sessions (F1)
 
 - **Teacher login** `POST /api/teacher/login {username, password}`: the password is checked with scrypt (N=16384, r=8, p=1, 32 bytes) against the account in the SSM parameter (`TEACHER_PARAM`, JSON with `username`, `salt`, `hash`, `secret`). The hash is computed even for a wrong username (no timing leak). **Five** failures from one address lock it for **15 minutes** (`fail#<ip>` items with a TTL).
+- **Owner and admins** (`lambda/staff.py`, off by default, `StaffEnabled`): the password login is the owner; the owner may add up to 5 admin e-mails (`staff#<email>` items in the tokens table) and an owner e-mail (`staffcfg#owner`). Admins sign in with Google (`POST /api/teacher/google/login`, the portal's Cognito client) and get an `admin` session (own signing key, `sessions.adminHours`); every admin request re-reads the list, and owner-only routes answer 403. Each list change needs a one-use, 5-minute password pass (`staffpass#`) that counts toward the login lockout. Successful changes on admin routes are kept as `act#` items for `staff.activityDays`. See `docs/ADMINS.md`.
 - **Student login** `POST /api/student/login {token}`: hashes the token and looks up `tok#<sha256>`; a revoked or unknown token is refused (`401`). A token in its read-only or offline period still signs in so the student can request regeneration.
 - **Sessions** are HMAC-signed payloads `{r: role, s: subject, e: expiry}`: **8 hours** for teachers, **12 hours** for students, signed with **different keys** derived from the account secret (`teacher-session` and `student-session`), so a student session can never pass a teacher check and vice versa. The browser keeps the session in `sessionStorage`.
 - **Real client address** behind CloudFront: the CloudFront function sets `x-viewer-ip`, and the API trusts it only together with the secret `x-origin-secret` header (derived from the stack id); direct calls to the API URL cannot forge it.
@@ -518,7 +519,7 @@ sequenceDiagram
 - **Preconditions:** the teacher turned **Backend on**, the token is active (`403 Owner not enabled for you. Please contact site owner.` otherwise).
 - **Package rules:** zip at most 5 MB, 50 MB unzipped, 500 files; exactly one entry file at the top: `index.mjs` or `index.js` (Node 22, handler `index.handler`) or `app.py` (Python 3.12, handler `app.handler`); no `.env*` file, no symlink, no unsafe path; a runtime switch requires removing the backend first.
 - **Function:** name `sd-<slug>`, role `StudentSandboxRole` (may only write its own logs, bounded by `StudentSandboxBoundary`), 3,008 MB, **27 s** (the same while AI is on), log group with **7-day** retention, tags `managed-by` and `slug`. Never deleted automatically.
-- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 50 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `AI_MODEL` are reserved.
+- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 50 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `AI_MODEL` and `AI_FALLBACK_MODELS` (set only for an OpenRouter student while the AI router is on) are reserved.
 - **Logs:** `GET /api/student/backend/logs` returns up to 50 lines of the last hour from the function's log group.
 - **Removal:** `DELETE /api/student/backend` deletes the function and its log group and keeps the teacher's settings.
 - **Teacher switch** `POST /api/admin/tokens/{id}/backend {enabled?, runs_limit?, runs_period?}`: OFF makes the gateway answer `503 backend_off` within about 10 seconds and, as a second safeguard, sets the function's reserved concurrency to 0 (best effort); the first time ON sets the allowance to 5,000 per month.
@@ -892,6 +893,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | `BackendEnabled` | `false` | `true` | student backends (Backend API, gateway, `/api/*` route) |
 | `OfflineGraceDays` | `3` | `3` | read-only period after expiry |
 | `KeysParameterName`, `TeacherParameterName` | `/student-deploy/keys`, `/student-deploy/teacher` | same | legacy keys map; teacher account |
+| `OriginSecret` | empty | (made by the installer, never typed) | header CloudFront sends to the APIs; the installer keeps it in the encrypted SSM parameter `<root>/origin-secret` and passes it on install and plan; empty falls back to the stack id part ([TEACHER_SIGNIN.md](TEACHER_SIGNIN.md)) |
 | `AlertEmailParameter` | empty | `/student-deploy/alert-email` | SSM parameter holding the alert address (the address itself is never committed) |
 | `ConcurrencyAlarmThreshold` | `8` | `8` | alarm level for account-wide Lambda concurrency |
 | `AiEnabled` | `false` | `true` | class AI connector |
@@ -1002,7 +1004,7 @@ Least privilege per role; the code students run is signed (the kit's version fil
 |---|---|
 | Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap); expiry; revoke; regeneration requires teacher approval |
 | Sessions | HMAC-signed, role-specific keys, short life, 401 on any mismatch |
-| Teacher login | scrypt, constant-time compare, per-address lockout |
+| Teacher login | scrypt, constant-time compare, per-address lockout; owner plus up to 5 admin e-mails (Google sign-in, re-checked on every request, owner-only actions refused) |
 | Student isolation | the session decides the site folder and function name; a student can only reach their own `sites/<slug>/`, `sd-<slug>` and AI key |
 | Bucket | private; only CloudFront reads `sites/*` and `portal/*` through origin access control; presigned PUT URLs expire in 10 minutes |
 | Student functions | sandbox role (logs only) under a permission boundary; 3,008 MB; 27 s; no AWS credentials worth having; internet egress is open (accepted for a class) |
@@ -1077,6 +1079,8 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
+| `ai-final-failures` (with `AiRouterEnabled=true`) | 3 or more AI calls in 15 minutes that no route of the central list could answer (metric `ClassPlatform/AI/FinalFailures`) |
+| `ai-fallback-answers` (with `AiRouterEnabled=true`) | 20 or more AI answers in an hour that came from a fallback route, so Priority 1 is failing (metric `ClassPlatform/AI/FallbackAnswers`) |
 | `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
 
 All notify `AlertsTopic`; the subscription is confirmed (a test alarm email was received). The cost budget on the account is the owner's own AWS Budget (not managed here).
@@ -1183,7 +1187,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "gateway": { "maxBodyBytes": 1048576, "maxResponseBytes": 1048576, "perIpPerMinute": 1000, "inflightGlobal": 3, "inflightPerStudent": 2, "leakSeconds": 60 },
   "sessions": { "teacherHours": 8, "studentHours": 12, "maxFailedLogins": 5, "lockoutMinutes": 15 },
   "tokens": { "maxDays": 365, "graceDays": 3, "warnDays": 3 },
-  "ai": { "minUsd": 0.01, "maxUsd": 20, "defaultUsd": 0.25, "refreshSeconds": 20, "studentTimeoutSeconds": 27, "defaultModel": "anthropic/claude-haiku-5.5", "envNames": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL"] },
+  "ai": { "minUsd": 0.01, "maxUsd": 20, "defaultUsd": 0.25, "refreshSeconds": 20, "studentTimeoutSeconds": 27, "defaultModel": "anthropic/claude-haiku-5.5", "envNames": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_FALLBACK_MODELS"] },
   "storage": { "maxValueKB": 64, "maxItems": 5000, "maxFileMB": 5, "maxFiles": 100, "maxCollections": 50, "defaultDataMB": 5, "maxDataMB": 100, "defaultFilesMB": 50, "maxFilesMB": 500, "defaultOps": 10000, "defaultPeriod": "day", "listPageItems": 100, "envNames": ["CLASS_STORAGE_URL", "CLASS_STORAGE_KEY"] },
   "lambdas": {
     "DeployFunction": { "memory": 1024, "timeout": 29 },
@@ -1201,7 +1205,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "mcpPackage": { "version": "2.23.0-dev" },
   "testSteps": 128,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers"]
 }
 ```
 

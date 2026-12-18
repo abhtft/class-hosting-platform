@@ -14,8 +14,8 @@
 ## 1. Gather what happened this week
 
 1. `git fetch origin develop` and read `git log --oneline <last run's commit>..origin/develop` (work merges to `develop`; `main` only gets the Sunday release, see [ENVIRONMENTS.md](ENVIRONMENTS.md)) (the last run's commit is in the previous report and in the top line of [WORK_TRACKER.md](WORK_TRACKER.md)).
-2. List the pull requests merged since the last run: `gh api "search/issues?q=repo:abhtft/class-hosting-platform+is:pr+is:merged+merged:>=<date>&per_page=100"`. Do the same for `margdarshak-sites/Studio`.
-3. List the open pull requests (same query with `is:open`), and the `HANDOFF.md` sections added since the last fold.
+2. List the pull requests merged since the last run (feature work merges to `develop` since 14 Dec; releases go `develop` to `main`): `gh api "search/issues?q=repo:abhtft/class-hosting-platform+is:pr+is:merged+merged:>=<date>&per_page=100"`. Do the same for `margdarshak-sites/Studio`.
+3. List the open pull requests (same query with `is:open`) and which of them touch `HANDOFF.md`, `FEATURES.md`, `CHANGELOG.md` or `docs/README.md` (`gh api repos/<repo>/pulls/<n>/files`). Do not edit a file that many open pull requests also edit unless the run needs it (it would hand them merge conflicts); list it instead.
 4. Read the project memory notes changed this week (plans and decisions the owner made in threads).
 5. Ask: did ani apply on Sunday? Evidence: a thread message, the tracker, or a `DEPLOY-LOG.md` line. If unsure, treat nothing as applied and say so.
 
@@ -36,7 +36,7 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
 ## 3. Reference: make it say what is true today
 
 1. [STATUS.md](STATUS.md): one row per built area; a feature merged and applied this week gets its row or its row updated (release, guide link).
-2. [WORK_TRACKER.md](WORK_TRACKER.md): every row's state (Planned, Built, Merged, Applied, Tested), PRs and "ani's next step"; the "Last checked" line; the "Waiting on Ani" list; and the count of features in progress (flag more than 3).
+2. The feature list [../FEATURES.md](../FEATURES.md) (since 13 Dec, maintained by each feature pull request) and [WORK_TRACKER.md](WORK_TRACKER.md) (work before 13 Dec and the "Waiting on Ani" list): every row's state (Planned, Built, Merged, Applied, Tested), PRs and "ani's next step"; the "Last checked" line; the "Waiting on Ani" list; and the count of features in progress (flag more than 3).
 3. [FUTURE.md](FUTURE.md): items finished this week leave (they are now in STATUS); new unbuilt items from merged plans are added.
 4. [DEPLOY-LOG.md](DEPLOY-LOG.md): one line per Sunday apply that ani reported (date, commit, plan id if known, result). Never invent a plan id; write "not reported".
 5. Feature guides: each feature merged this week has its guide in the top level of `docs/`, linked from [README.md](README.md) section 2.3.
@@ -51,6 +51,7 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
    - **New AWS resources or permissions** (or "none: code only").
    - **Laptop steps**, exact, in two parts: first **Dev apply** (`git checkout develop`, the same commands with `--stack student-hosting-dev --profile <new account>`, then `verify`), then **Prod apply** after the release pull request is merged: `git checkout main`; `git pull`; `node setup.mjs plan --profile default > plan.txt` (plus any `--enable <feature>` the batch needs); read `plan.txt` and stop if it removes or replaces anything that holds data; `node setup.mjs apply <plan id> --profile default`; then any publish step the batch needs.
    - **Post-apply checklist**: one combined list (batch testing rule), with the token, login, IAM or money items marked "test on its own".
+   - Then `### Details by pull request`: each folded section verbatim under `### Was section N: <title>`, so "HANDOFF 24" in older text can still be found. Update references with `git grep -nE "HANDOFF(\.md)?\`? (section )?[0-9]"`.
 2. **Archive** the sections of batches that ani already applied: move them verbatim to `docs/archive/handoff/<apply date>.md` (keep their section numbers inside that file, add the banner) and update references such as "HANDOFF 17" in the tracker and the testing guides to point at that file.
 3. Keep section 1 ("Where things are") pointing at the zones, the tracker and this runbook.
 

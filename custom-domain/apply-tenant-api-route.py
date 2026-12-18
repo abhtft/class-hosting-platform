@@ -32,7 +32,14 @@ outputs = {o["OutputKey"]: o["OutputValue"] for o in stack.get("Outputs", [])}
 if "BackendApiUrl" not in outputs:
     sys.exit("The backend feature is not deployed (no BackendApiUrl output): nothing to route to.")
 api_host = outputs["BackendApiUrl"].split("//")[1]
-secret = stack["StackId"].split("/")[2]  # the same value template.yaml puts in the student distribution
+# The same value template.yaml puts in the student distribution: the random origin secret once the stack has one (the installer keeps it in an
+# encrypted parameter beside the teacher login, F-teacher-signin), else the older part of the stack id.
+parameters = {p["ParameterKey"]: p.get("ParameterValue", "") for p in stack.get("Parameters", [])}
+if parameters.get("OriginSecret"):  # a NoEcho value reads as **** here: the value itself is in SSM
+    name = parameters.get("TeacherParameterName", "/student-deploy/teacher").rsplit("/teacher", 1)[0] + "/origin-secret"
+    secret = boto3.client("ssm", region_name="us-east-1").get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+else:
+    secret = stack["StackId"].split("/")[2]
 function_arn = cloudfront.get_function(Name=FUNCTION_NAME, Stage="LIVE")  # raises if the function is not published
 function_arn = f"arn:aws:cloudfront::{stack['StackId'].split(':')[4]}:function/{FUNCTION_NAME}"
 

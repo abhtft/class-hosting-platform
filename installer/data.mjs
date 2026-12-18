@@ -139,6 +139,11 @@ export function exportData(ctx, folder, { say = () => {} } = {}) {
     if (!param) continue;
     ssm[name] = ctx.dryRun ? '' : awsCall(ctx, ['ssm', 'get-parameter', '--name', param, '--query', 'Parameter.Value', '--output', 'text']).trim();
   }
+  if (o.TeacherSecureParameterName && !ctx.dryRun) { // the encrypted teacher login (F-teacher-signin): read decrypted, like the plain one it replaces
+    try {
+      ssm.teacherSecure = awsCall(ctx, ['ssm', 'get-parameter', '--name', o.TeacherSecureParameterName, '--with-decryption', '--query', 'Parameter.Value', '--output', 'text']).trim();
+    } catch (e) { if (!/ParameterNotFound/.test(e.message)) throw e; } // not migrated yet: the plain one holds the login
+  }
   const manifest = { format: FORMAT, createdAt: ctx.now(), platformVersion: repoVersion(ctx), stack: ctx.stack, account: awsCall(ctx, ['sts', 'get-caller-identity'], { json: true }).Account ?? '',
     domain: found.parameters.RootDomain || '', features: Object.entries(found.parameters).filter(([k, v]) => /Enabled$/.test(k) && v === 'true').map(([k]) => k),
     counts: { tokens: tokens.length, storedItems: stored.length, ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [`${k}Items`, v.length])) },
@@ -210,9 +215,15 @@ export function importData(ctx, folder, { forTransfer = false, merge = false, sa
   }
   const ssm = readJson(join(folder, 'ssm.json'));
   if (keepTeacherLogin) say('Keeping the teacher login and the key map of this platform (a merge never replaces them).');
-  for (const [name, param] of keepTeacherLogin ? [] : [['keys', o.KeysParameterName], ['teacher', o.TeacherParameterName]]) {
-    if (!ssm[name] || !param) continue;
-    const file = secretFile(JSON.stringify({ Name: param, Type: 'String', Overwrite: true, Value: ssm[name] }));
+  // The teacher login goes into the encrypted parameter when the target has one (an older backup's plain login is encrypted on the way in), else
+  // into the plain one as before. A login carries its own signing secret, so sessions from the old platform never work on the new one anyway.
+  const hasLogin = (value) => { try { return Boolean(JSON.parse(value || '{}').hash); } catch { return false; } };
+  const login = hasLogin(ssm.teacherSecure) ? ssm.teacherSecure : ssm.teacher;
+  const writes = keepTeacherLogin ? [] : [[o.KeysParameterName, ssm.keys, 'String'],
+    ...(o.TeacherSecureParameterName && hasLogin(login) ? [[o.TeacherSecureParameterName, login, 'SecureString']] : [[o.TeacherParameterName, ssm.teacher, 'String']])];
+  for (const [param, value, type] of writes) {
+    if (!value || !param) continue;
+    const file = secretFile(JSON.stringify({ Name: param, Type: type, Overwrite: true, Value: value }));
     try { awsCall(ctx, ['ssm', 'put-parameter', '--cli-input-json', `file://${file.file}`]); } finally { file.done(); }
   }
   if (o.DistributionId) awsCall(ctx, ['cloudfront', 'create-invalidation', '--distribution-id', o.DistributionId, '--paths', '/*']);

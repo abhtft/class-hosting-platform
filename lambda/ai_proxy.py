@@ -15,6 +15,7 @@ import re
 import time
 
 import ai
+import ai_router
 import bedrock
 import gemini
 import portal
@@ -87,19 +88,36 @@ def backend_of(item):
     return bedrock if ai.provider(item) == "bedrock" else gemini
 
 
-def trace_llm(item, trace_id, model, sent, answer, started, now, error=None):
-    """One "llm" step in the answer's trace. Never raises (traces.record swallows its own errors)."""
+def trace_llm(item, trace_id, model, sent, answer, started, now, error=None, routed=None, attempts=None):
+    """One "llm" step in the answer's trace. Never raises (traces.record swallows its own errors). `routed` is the router's result when the
+    router answered: the route that answered, its price and the tries before it (names and statuses only)."""
     usage = (answer or {}).get("usage") or {}
     choice = ((answer or {}).get("choices") or [{}])[0]
     text = (choice.get("message") or {}).get("content") if answer else None
-    cost = backend_of(item).cost_micro(model, usage) if answer else 0
-    traces.record(item, trace_id, "llm", "llm", {
-        "model": model, "provider": ai.provider(item), "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+    if routed is not None:
+        cost = routed["cost_micro"]
+    else:
+        cost = backend_of(item).cost_micro(model, usage) if answer else 0
+    attrs = {
+        "model": routed["model"] if routed else model, "provider": routed["route"]["provider"] if routed else ai.provider(item),
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
         "completion_tokens": int(usage.get("completion_tokens") or 0), "cost_micro": cost,
         "finish_reason": choice.get("finish_reason"), "temperature": sent.get("temperature"), "max_tokens": sent.get("max_tokens"),
         "messages": [m.get("content") for m in sent.get("messages", []) if isinstance(m, dict)],
-        "answer": text, "error": error}, ts_ms=int(started * 1000), dur_ms=int((time.time() - started) * 1000),
+        "answer": text, "error": error}
+    if routed is not None or attempts is not None:
+        attrs["attempts"] = (routed or {}).get("attempts", attempts or [])
+        attrs["fallback"] = bool(routed and routed["fallback"])
+    traces.record(item, trace_id, "llm", "llm", attrs, ts_ms=int(started * 1000), dur_ms=int((time.time() - started) * 1000),
         status="error" if error else "ok", tokens=int(usage.get("total_tokens") or 0), cost_micro=cost, now=now)
+
+
+def routed_chat(item, sent, model):
+    """The router's answer for this student (AiRouterEnabled on): the student's own provider and model first, then the central list."""
+    first = {"provider": ai.provider(item), "model": model}
+    routes = ai_router.build(first, ai_router.routes_for("default", model if first["provider"] == "gemini" else None),
+                             pinned=bool(ai.settings(item).get("no_fallback")), health=True)
+    return ai_router.chat(sent, routes, time.monotonic() + ai.student_timeout() - 3, on_attempt=ai_router.on_attempt, on_finish=ai_router.on_finish)
 
 
 def complete(item, body, now, trace_id=None):
@@ -118,6 +136,16 @@ def complete(item, body, now, trace_id=None):
     sent["max_tokens"] = min(int(wanted), MAX_MAX_TOKENS) if isinstance(wanted, int) and not isinstance(wanted, bool) and wanted > 0 else DEFAULT_MAX_TOKENS
     sent["model"] = model
     started = time.time()
+    if ai_router.enabled():
+        try:
+            routed = routed_chat(item, sent, model)
+        except gemini.GeminiError as e:
+            trace_llm(item, trace_id, model, sent, None, started, now, error=str(e), attempts=getattr(e, "attempts", []))
+            raise ProxyError(429 if e.status == 429 else 502 if e.status >= 500 else e.status, "provider_error", str(e))
+        answer = routed["data"]
+        ai.add_gemini_usage(item, routed["cost_micro"], now)  # counted at the price of the route that answered
+        trace_llm(item, trace_id, model, sent, answer, started, now, routed=routed)
+        return answer
     try:
         answer = backend_of(item).chat(sent, timeout=ai.student_timeout() - 3)
     except gemini.GeminiError as e:

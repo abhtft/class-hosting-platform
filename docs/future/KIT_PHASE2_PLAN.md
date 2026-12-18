@@ -1,6 +1,6 @@
 # Student kit, phase 2: a stronger backbone for every student website, and one merged priority list
 
-**Status:** Building · K1 to K6 built (live in 2.20.0, record [../KIT_PHASE2.md](../KIT_PHASE2.md)); K7 to K13 not started. (The older status line below predates the build.) *(Checked 2026-12-13; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Building · K1 to K6 built (live in 2.20.0, record [../KIT_PHASE2.md](../KIT_PHASE2.md)); K7 to K13 not started. (The older status line below predates the build.) *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked to revisit the student website technology before the beta and Google Play work: research which open-source tools could strengthen the backbone of student sites (UI, data, backend, testing, performance, languages, AI-editor friendliness), suggest what to adopt, and merge every earlier plan into one list from Critical to Low. The owner's idea is "kit phase 2 first, Play and infra about a week later", with Critical meaning *student facing*. Sections 3 and 9 give an honest opinion on both.
 >
@@ -11,7 +11,7 @@
 1. **The kit's backbone is in better shape than most starter kits**, because phase 1 (the app baseline, PRs #24 to #30, and the new-version bar, PR #37) already gave every app a shell, router, 404, error screen, toasts, theme, legal pages, SEO, account pages, a forms helper and a safe API client, all with **zero runtime packages beyond React**. That is a real strength: a small, hash-checked kit that AI editors cannot break by "upgrading" a dependency. Phase 2 should keep that property.
 2. **What is weakest today** is not a missing library. It is (a) the visual layer (44 lines of `platform.css` and ad-hoc student CSS, so AI editors invent a new look and new components every time), (b) no single place where the shape of data is described, so the page and the backend disagree silently, (c) no tests a student can run, (d) the backend has no route table, validation or structured logs, and (e) the toolchain is one major version behind (React 18, Vite 7) with Dependabot PR #1 waiting to jump four majors at once.
 3. **Recommendation:** adopt very few packages in the core, and put the popular, heavier choices behind the existing add-on system. Concretely: **upgrade to React 19 and Vite 8** under a supply-chain guard, build a **token-based design system with a dozen accessible components inside `platform/`**, add **one schema per data shape shared by page and backend**, a **tiny data hook**, a **Python route and validation helper (standard library only)**, **Vitest plus a Python `unittest` example**, and turn AGENTS.md into **smaller skills** that AI editors load when needed. Offer **Tailwind with shadcn/ui, TanStack Query, Zod and Playwright as add-ons**, not as the default.
-4. **On the sequencing:** mostly yes. Kit changes are cheapest before many students depend on the kit, and they are student facing. But five owner-side items do not conflict with kit work and should **run in parallel this week, not wait a week**: the laptop `plan`/`apply` of what is already merged (HANDOFF sections 7 to 11), the Lambda limit request, leaving the AWS Free plan, branch protection, and starting the restore drill. And a handful of "infra" items are Critical even under the owner's definition, because when they fail it is the students who feel it (section 9).
+4. **On the sequencing:** mostly yes. Kit changes are cheapest before many students depend on the kit, and they are student facing. But five owner-side items do not conflict with kit work and should **run in parallel this week, not wait a week**: the laptop `plan`/`apply` of what is already merged (the archived HANDOFF sections 7 to 11 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`)), the Lambda limit request, leaving the AWS Free plan, branch protection, and starting the restore drill. And a handful of "infra" items are Critical even under the owner's definition, because when they fail it is the students who feel it (section 9).
 
 ## 2. Where the kit stands today (checked in the repository, 2026-12-12)
 
@@ -28,7 +28,7 @@
 | Add-ons | 6 skill guides, 6 modules (Pico CSS, lucide icons, recharts, motion, Inter font, day picker), 4 app add-ons, 5 phase-G guides; installs pinned with integrity hashes and scripts off | `tools/addons/catalog.json` |
 | AI editor rules | One `AGENTS.md` of 326 lines, copied to `CLAUDE.md`, `GEMINI.md`, Copilot, Cursor, Windsurf files | `starter/rules/AGENTS.md` |
 | Updates | Kit syncs itself to the teacher's version, replaced files to `.kit-backup/`; hash per version in `tests/kit-versions.json`; new-version bar | `tools/`, PR #37 |
-| Version | Kit 2.20.0, **unreleased and not applied live** (HANDOFF sections 9 to 11) | `platform.json` |
+| Version | Kit 2.20.0, **unreleased and not applied live** (the archived HANDOFF sections 9 to 11 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`)) | `platform.json` |
 | Waiting | Dependabot PR #1 (React 19.3, Vite 8.4, plugin-react 6.3, TypeScript 7.0) and #6 (Actions); #8 branding | GitHub |
 
 ## 3. The research: what the ecosystem looks like in December 2026
@@ -227,7 +227,7 @@ Honest size: 2A is about **8 to 10 working days** of Claude PRs plus about 1 day
 
 | # | Item | From | Status | Effort |
 |---|---|---|---|---|
-| 1 | **Apply and live-test everything already merged** (kit 2.20.0, Playground, leads, AWS extras, app baseline, update bar): laptop `plan`/`apply`, then the test guides | Beta C1; HANDOFF 7 to 11 | Done in code, **not Live**; Owner | M |
+| 1 | **Apply and live-test everything already merged** (kit 2.20.0, Playground, leads, AWS extras, app baseline, update bar): laptop `plan`/`apply`, then the test guides | Beta C1; the archived HANDOFF sections 7 to 11 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`) | Done in code, **not Live**; Owner | M |
 | 2 | **Capacity for a class:** raise the Lambda concurrency limit (10 today, about 3 backend requests at once), load test 30 students | Beta C3; FUTURE 1.4 | Open; Owner request + S code | S |
 | 3 | **Kit phase 2A:** K1 toolchain + supply chain, K2 tokens and components, K3 shared schemas, K4 data hook and API check, K5 backend helpers, K6 tests, K7 AI rules as skills | This plan | Open | L |
 | 4 | **Privacy for minors:** `PRIVACY.md`, parent notice template, **Erase this student**, leads retention, decide leads consent D1 | Beta C6; FUTURE 1.6; Leads D1 | Open | M to L |
