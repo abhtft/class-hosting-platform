@@ -1,5 +1,6 @@
 // The first page (decision S21): two clear doors, teacher or student, and the classic pages for anyone who prefers them.
 import { ArrowRight, GraduationCap, UserRound } from 'lucide-react';
+import { LOGO } from '@/lib/brand';
 import { S } from '@/lib/strings';
 import { ThemeMenu } from '@/components/shell/ThemeMenu';
 
@@ -21,7 +22,7 @@ export function Landing() {
       <div className="flex justify-end p-3"><ThemeMenu /></div>
       <main id="main" className="mx-auto flex max-w-xl flex-col gap-8 px-4 pt-10 pb-16">
         <div className="flex flex-col gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-fg" aria-hidden="true">CP</span>
+          <img src={LOGO} alt="" aria-hidden="true" className="size-10" />
           <h1 className="m-0 text-3xl font-semibold tracking-tight">{S.landing.title}</h1>
           <p className="m-0 text-muted">{S.landing.lede}</p>
         </div>
