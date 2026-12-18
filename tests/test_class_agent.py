@@ -138,9 +138,8 @@ class Busy(Exception):
 
 model = scripted(Busy(), {"final": "second try worked"})
 result = agent.run("goal", tools, model=model)
-assert result["status"] == "done" and result["answer"] == "second try worked" and [t["kind"] for t in result["trace"]] == ["retry", "final"] and len(model.seen) == 2
-result = agent.run("goal", tools, model=scripted(Busy(), Busy()))
-assert result["status"] == "error" and result["answer"] == Busy.message, "only one retry"
+assert result["status"] == "error" and result["answer"] == Busy.message and [t["kind"] for t in result["trace"]] == ["error"] and len(model.seen) == 1, \
+    "no second try in the agent: class_ai and the platform already retry"
 result = agent.run("goal", tools, model=scripted(FakeAiError()))
 assert [t["kind"] for t in result["trace"]] == ["error"], "an allowance problem is not retried"
 result = agent.run("goal", tools, model=scripted(RuntimeError("secret detail")))

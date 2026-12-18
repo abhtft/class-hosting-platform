@@ -68,6 +68,9 @@ class DeployError(Exception):
 
 
 def handler(event, context):
+    if isinstance(event.get("ai_routes"), dict) and "rawPath" not in event and "requestContext" not in event:
+        import ai_routes  # the terminal's direct call (node setup.mjs ai-routes): only an invoke with AWS credentials has this shape
+        return ai_routes.admin_command(event)
     path = event.get("rawPath", "")
     if path.startswith("/api/"):
         import portal

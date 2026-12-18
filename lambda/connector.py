@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import platform_settings
 import portal
+import trusted_ip
 
 ACCESS_SECONDS = platform_settings.minutes("connector.accessMinutes")
 REFRESH_SECONDS = platform_settings.value("connector.refreshDays") * portal.DAY
@@ -122,10 +123,9 @@ def enabled():
 # ---------- requests and replies ----------
 def base_url(event):
     """The public address of the portal. CloudFront passes the host the student used; it is trusted only with the origin secret."""
-    headers = event.get("headers") or {}
-    secret = os.environ.get("ORIGIN_SECRET", "")
-    host = headers.get("x-viewer-host", "").strip().lower()
-    if secret and hmac.compare_digest(headers.get("x-origin-secret", "").encode(), secret.encode()) and HOST_RE.match(host):
+    headers = trusted_ip.lower_headers(event)
+    host = str(headers.get("x-viewer-host", "")).strip().lower()
+    if trusted_ip.origin_ok(headers) and HOST_RE.match(host):
         return f"https://{host}"
     return None
 
