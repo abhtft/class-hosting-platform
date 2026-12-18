@@ -25,7 +25,7 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const BASE = `http://127.0.0.1:${server.address().port}/v1`;
 
-const NAMES = ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'AI_MODEL', 'AI_MOCK', 'AI_TIMEOUT', 'AWS_LAMBDA_FUNCTION_NAME'];
+const NAMES = ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'AI_MODEL', 'AI_MOCK', 'AI_TIMEOUT', 'AWS_LAMBDA_FUNCTION_NAME', 'AI_FALLBACK_MODELS'];
 const env = (values = {}) => { for (const n of NAMES) delete process.env[n]; Object.assign(process.env, values); };
 const platform = (extra = {}) => { env({ OPENAI_API_KEY: KEY, OPENAI_BASE_URL: BASE, AI_MODEL: 'the-model', ...extra }); script.length = 0; seen.length = 0; };
 const logged = [];
@@ -81,6 +81,36 @@ script.push([500, 'oops', 0], [503, 'oops', 0]);
   everything.push(String(error), error.stack ?? '');
 }
 say('429/5xx are retried once, then busy');
+
+// 4b. the platform's own AI address (keys ga_...): one try; a used-up allowance is cap_reached
+platform({ OPENAI_API_KEY: 'ga_site.platformkey0123456789' });
+script.push([503, 'oops', 0], [200, OK, 0]);
+{
+  const [, error] = await attempt(() => ask('hi'));
+  assert.equal(error.kind, 'busy');
+  assert.equal(seen.length, 1, 'no second try through the platform');
+}
+platform({ OPENAI_API_KEY: 'ga_site.platformkey0123456789' });
+script.push([429, JSON.stringify({ error: { code: 'insufficient_quota', message: 'Your AI allowance is used up for now.' } }), 0]);
+{
+  const [, error] = await attempt(() => ask('hi'));
+  assert.equal(error.kind, 'cap_reached');
+  assert.equal(seen.length, 1);
+}
+say('through the platform: one try (it already retries and falls back); 429 insufficient_quota is cap_reached');
+
+// 4c. AI_FALLBACK_MODELS
+platform({ AI_FALLBACK_MODELS: 'google/gemini-3.5-flash-lite, anthropic/claude-haiku-5.5,the-model,a/b,c/d' });
+await ask('hi');
+assert.equal(seen[0].body.model, 'the-model');
+assert.deepEqual(seen[0].body.models, ['the-model', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'a/b']);
+platform({ AI_FALLBACK_MODELS: 'a/b' });
+await ask('hi', { model: 'my/own' });
+assert.ok(!('models' in seen[0].body) && seen[0].body.model === 'my/own');
+platform({ OPENAI_API_KEY: 'ga_site.platformkey0123456789', AI_FALLBACK_MODELS: 'a/b' });
+await ask('hi');
+assert.ok(!('models' in seen[0].body));
+say('AI_FALLBACK_MODELS: sent as models (own model first, 3 more at most), not with a chosen model or a platform key');
 
 // 5. timeout
 platform({ AI_TIMEOUT: '1' });

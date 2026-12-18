@@ -84,7 +84,23 @@ assert "!If\n          - UseBackend" in distribution and "x-origin-secret" in di
 assert "PathPattern: /api/*" in distribution and "CachingDisabled" in distribution and "AllViewerExceptHostHeader" in distribution
 
 # ---- the origin secret reaches the gateway through the shared environment ----
-assert "ORIGIN_SECRET: !Select [2, !Split ['/', !Ref 'AWS::StackId']]" in template
+# A random secret made by the installer (OriginSecret, NoEcho) when given; the old stack-id value otherwise, and accepted as the previous one
+# for a release after the random one arrives, so no request is refused during the switch (F-teacher-signin).
+stack_secret = "!Select [2, !Split ['/', !Ref 'AWS::StackId']]"
+assert f"ORIGIN_SECRET: !If [HasOriginSecret, !Ref OriginSecret, {stack_secret}]" in template
+assert f"ORIGIN_SECRET_PREVIOUS: !If [HasOriginSecret, {stack_secret}, '']" in template
+assert template.count(f"HeaderValue: !If [HasOriginSecret, !Ref OriginSecret, {stack_secret}]") == 2, "both distributions send the same secret"
+assert "HeaderValue: " + stack_secret not in template, "no distribution keeps sending only the old value"
+origin_param = block("OriginSecret")
+assert "NoEcho: true" in origin_param and "Default: ''" in origin_param and "AllowedPattern: '^$|^[A-Za-z0-9_-]{32,128}$'" in origin_param
+assert "HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]" in template
+assert "TEACHER_NEEDS_ORIGIN: 'true'" in template, "the teacher login answers only through CloudFront"
+
+# ---- the teacher login is read from an encrypted parameter, and the old plain one is kept on update ----
+assert "TEACHER_SECURE_PARAM: !Sub '${TeacherParameterName}-secure'" in template
+teacher = block("TeacherAccount")
+assert "DeletionPolicy: Retain" in teacher and "UpdateReplacePolicy: Retain" in teacher
+assert "parameter${TeacherParameterName}-secure" in template, "the portal may read the encrypted login"
 
 # ---- no wildcard action anywhere in the backend blocks ----
 for name in ("StudentSandboxRole", "StudentSandboxBoundary", "GatewayFunction", "BackendApi"):
