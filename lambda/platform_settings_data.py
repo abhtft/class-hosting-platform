@@ -39,6 +39,7 @@ SETTINGS = {
     "connector.maxFiles": {"type": "int", "default": 50, "min": 1, "max": 500, "env": None},
     "connector.maxFileKB": {"type": "int", "default": 200, "min": 10, "max": 2048, "env": None},
     "sessions.teacherHours": {"type": "int", "default": 8, "min": 1, "max": 24, "env": None},
+    "sessions.adminHours": {"type": "int", "default": 8, "min": 1, "max": 24, "env": None},
     "sessions.studentHours": {"type": "int", "default": 12, "min": 1, "max": 72, "env": None},
     "sessions.maxFailedLogins": {"type": "int", "default": 5, "min": 3, "max": 20, "env": None},
     "sessions.lockoutMinutes": {"type": "int", "default": 15, "min": 1, "max": 240, "env": None},
@@ -373,4 +374,7 @@ SETTINGS = {
     "siteChat.perSiteDay": {"type": "int", "default": 300, "min": 10, "max": 10000, "env": "SITE_CHAT_PER_SITE_DAY"},
     "siteChat.maxChars": {"type": "int", "default": 1000, "min": 100, "max": 4000, "env": "SITE_CHAT_MAX_CHARS"},
     "siteChat.historyTurns": {"type": "int", "default": 6, "min": 1, "max": 20, "env": "SITE_CHAT_HISTORY_TURNS"},
+    "staff.enabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "STAFF_ENABLED"},
+    "staff.maxAdmins": {"type": "int", "default": 5, "min": 1, "max": 20, "env": None},
+    "staff.activityDays": {"type": "int", "default": 365, "min": 30, "max": 730, "env": None},
 }
