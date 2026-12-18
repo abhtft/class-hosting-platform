@@ -415,9 +415,10 @@ def site_status(item, now, site_url):
     return "\n".join(lines + connector_site.status_lines(item, now))
 
 
-def call_tool(item, now, site_url, name, args):
+def call_tool(item, now, site_url, name, args, base=""):
     """One tool call. A refusal is a tool result with isError (Claude reads it and tells the student), never a protocol error."""
     import connector_site
+    connector_site.portal_base = base
     try:
         if name == "site_status":
             text = site_status(item, now, site_url)
@@ -474,7 +475,7 @@ def mcp(event, method, base, now, site_url):
             return rpc_error(request_id, -32602, "Unknown tool.")
         args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
         log("connector_tool", event, tool=tool, slug=item["slug"])
-        return rpc_result(request_id, call_tool(item, now, site_url, tool, args))
+        return rpc_result(request_id, call_tool(item, now, site_url, tool, args, base=base))
     return rpc_error(request_id, -32601, "Method not found.")
 
 
