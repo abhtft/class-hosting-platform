@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 export type AskField = {
-  name: string; label: string; value?: string | number; type?: 'text' | 'number' | 'textarea' | 'email'; options?: [string | number, string][];
+  name: string; label: string; value?: string | number; type?: 'text' | 'number' | 'textarea' | 'email' | 'password' | 'date'; options?: [string | number, string][];
   required?: boolean; min?: number; max?: number; step?: string | number; placeholder?: string; maxLength?: number;
   /** Suggestions that follow another field (a select): when it changes, the value moves to the new default unless the person typed their own. */
   follows?: { field: string; by: Record<string, { value: string; suggestions: string[] }> };

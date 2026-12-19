@@ -44,6 +44,9 @@ declare module '@web/updates.js' {
   export function kitStatus(kit: KitInfo, newest: string): { state: 'unknown' | 'development' | 'behind' | 'current'; text: string };
   export function kitPullRequests(repoBase: string): string;
   export function dayOf(date?: Date): string;
+  export function isNewer(a: string, b: string): boolean;
+  export function isSecurity(release: LatestRelease | null): boolean;
+  export function teacherCommands(repo: string, o?: { latest?: string; previous?: string }): { upgrade: string; goBack: string };
 }
 declare module '@web/check.js' {
   export type CheckItem = { path: string; file?: File; skipped?: boolean };

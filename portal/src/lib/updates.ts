@@ -26,9 +26,9 @@ export async function readKitNotes(version: string): Promise<string> {
   return typeof file?.notes === 'string' ? file.notes : '';
 }
 
-async function readLatest(repo: string, nowMs = Date.now()): Promise<LatestRelease | null> {
+async function readLatest(repo: string, nowMs = Date.now(), force = false): Promise<LatestRelease | null> {
   if (!validRepo(repo)) return null;
-  const cached = cachedRelease(readStorage(LATEST_KEY), repo, nowMs);
+  const cached = force ? null : cachedRelease(readStorage(LATEST_KEY), repo, nowMs);
   if (cached) return 'none' in cached ? null : cached;
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, credentials: 'omit', cache: 'no-store' });
@@ -41,11 +41,15 @@ async function readLatest(repo: string, nowMs = Date.now()): Promise<LatestRelea
   } catch { return null; }
 }
 
-export function usePortalUpdates({ askGitHub = false }: { askGitHub?: boolean } = {}) {
+/** The version files and, when asked, the newest release on GitHub (at most once a day; `always` asks even with update notices off, as the
+ *  Version screen does, and `check` asks GitHub again now). */
+export function usePortalUpdates({ askGitHub = false, always = false }: { askGitHub?: boolean; always?: boolean } = {}) {
   const [info, setInfo] = useState<PortalVersionInfo | null>(null);
   const [newest, setNewest] = useState('');
   const [release, setRelease] = useState<LatestRelease | null>(null);
   const [hidden, setHidden] = useState(() => readStorage(DISMISS_KEY));
+  const [loaded, setLoaded] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -55,13 +59,21 @@ export function usePortalUpdates({ askGitHub = false }: { askGitHub?: boolean } 
       const parsed = portalVersion(verRaw);
       setInfo(parsed);
       setNewest(newestKit(idxRaw));
-      if (askGitHub && parsed?.repo && parsed.notices) {
+      setLoaded(true);
+      if (askGitHub && parsed?.repo && (parsed.notices || always)) {
+        setChecking(true);
         const latest = await readLatest(parsed.repo);
-        if (alive) setRelease(latest);
+        if (alive) { setRelease(latest); setChecking(false); }
       }
     })();
     return () => { alive = false; };
-  }, [askGitHub]);
+  }, [askGitHub, always]);
+  const check = async () => {
+    if (!info?.repo) return;
+    setChecking(true);
+    setRelease(await readLatest(info.repo, Date.now(), true));
+    setChecking(false);
+  };
 
   const card = homeCard({ info, release, hidden, today: dayOf() });
   const dismiss = () => {
@@ -69,5 +81,5 @@ export function usePortalUpdates({ askGitHub = false }: { askGitHub?: boolean } 
     writeStorage(DISMISS_KEY, card.hideKey);
     setHidden(card.hideKey);
   };
-  return { info, newest, release, card, dismiss };
+  return { info, newest, release, card, dismiss, loaded, checking, check };
 }

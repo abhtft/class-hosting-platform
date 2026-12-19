@@ -45,6 +45,9 @@ const TOKENS = [
 ];
 const BUSY: Record<string, unknown> = {
   '/api/admin/tokens': { tokens: TOKENS },
+  '/api/admin/traces': { available: true, traces: [{ trace_id: 'tr_abc123xyz', slug: 'alice', started: 1765000000000, spans: 3, tokens: 120, cost_micro: 500, level: 'metadata' }] },
+  '/api/admin/projects': { projects: [{ ref: 'p1', kind: 'team', name: 'robot-club', title: 'Robot club', members: ['alice'], rev: 3, files: 2, bytes: 2048 }] },
+  '/api/admin/knowledge': { available: false },
   '/api/admin/traces/summary': { days: [{ day: '2026-12-02', answers: 4, refused: 1, errors: 0, cost_micro: 20000 }, { day: '2026-12-01', answers: 6, refused: 0, errors: 1, cost_micro: 30000 }] },
   '/api/admin/requests': { requests: [TOKENS[0]], limit_requests: [{ token_id: 't2', slug: 'bob', student_name: 'Bob', label: 'Storage', kind: 'number', unit: 'GB', current: 1, minimum: 1, maximum: 10, integer: true,
     request: { id: 'r1', value: 5, created_at: NOW - 3000, note: 'Photos' } }] },
@@ -225,17 +228,28 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('Backend on');
     root.unmount();
     ({ el, root } = await render('#/admin/insights/traces'));
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=traces');
+    await until(() => el.textContent?.includes('alice · abc123'));
+    expect(el.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 5)
+    expect(el.textContent).toContain('alice · abc123');
+    root.unmount();
+    ({ el, root } = await render('#/admin/library'));
+    await until(() => el.textContent?.includes('not set up'));
+    expect(el.querySelector('iframe')).toBeNull();
+    expect(el.textContent).toContain('Platform knowledge is not set up on this server');
     root.unmount();
     ({ el, root } = await render('#/admin/settings'));
     expect(el.querySelectorAll('a[href*="#/admin/settings/"]')).toHaveLength(8);
     root.unmount();
     ({ el, root } = await render('#/admin/settings/team'));
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=projects');
+    await until(() => el.textContent?.includes('Robot club'));
+    expect(el.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 5)
+    expect(el.textContent).toContain('Robot club');
     expect(el.textContent).toContain('All settings');
     root.unmount();
     ({ el, root } = await render('#/admin/settings/version'));
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=version');
+    await until(() => el.textContent?.includes('recorded its version'));
+    expect(el.querySelector('iframe')).toBeNull();
+    expect(el.textContent).toContain('recorded its version');
     root.unmount();
   });
 

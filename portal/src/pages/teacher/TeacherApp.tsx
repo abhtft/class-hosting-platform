@@ -1,5 +1,5 @@
-// The admin console (the owner's and admins' side; code names keep "teacher"): sidebar sections Home, Inbox, Projects, Leads, Insights, Library, Settings (decision 4). Screens without their
-// native version yet show the classic screen in a frame, so every part of the classic page is reachable from day one.
+// The admin console (the owner's and admins' side; code names keep "teacher"): sidebar sections Home, Inbox, Projects, Leads, Insights, Library, Settings (decision 4).
+// Every screen is native since retiring the classic portal.
 import { BarChart3, BookOpen, FolderKanban, Home, Inbox, Settings, Users } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { AppShell, type NavItem } from '@/components/shell/AppShell';
@@ -9,13 +9,13 @@ import { setSession, useSession } from '@/lib/session';
 import { S } from '@/lib/strings';
 import { TeacherContext, countsFrom, useTeacherResource, type StaffInfo } from '@/lib/teacher-data';
 import { TeacherLogin } from '../TeacherLogin';
-import { LegacyTabs } from './sections';
 import { Loading } from '@/components/ui/states';
 
 // Screens with charts load on first visit, so the first page stays small (decision 13)
 const HomePage = lazy(() => import('./home/HomePage').then((m) => ({ default: m.HomePage })));
 const InboxPage = lazy(() => import('./inbox/InboxPage').then((m) => ({ default: m.InboxPage })));
 const ProjectsPage = lazy(() => import('./projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const LibraryPage = lazy(() => import('./library/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const InsightsPage = lazy(() => import('./insights/InsightsPage').then((m) => ({ default: m.InsightsPage })));
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const LeadsPage = lazy(() => import('./leads/LeadsPage').then((m) => ({ default: m.LeadsPage })));
@@ -63,7 +63,7 @@ function TeacherSignedIn() {
       case 'insights':
         return <InsightsPage />;
       case 'library':
-        return <LegacyTabs page="library" title={S.library.title} description={S.library.description} tabs={[{ key: 'all', label: S.teacherNav.library, embed: 'library' }]} />;
+        return <LibraryPage />;
       case 'settings':
         return <SettingsPage />;
       default:
