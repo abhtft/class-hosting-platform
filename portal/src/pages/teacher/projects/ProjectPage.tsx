@@ -1,18 +1,21 @@
-// One project's popup dialog (#/admin/projects/<id>): who and where, its state and dates, the common actions, then every switch
-// and limit from the classic project panel (embed=drawer) until those move here too.
+// One project's popup dialog (#/admin/projects/<id>): who and where, its state and dates, the common actions, then its token, public
+// address, Make live, build levels, people and every feature switch and limit (native since retiring the classic portal, phase 4).
 import { CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
 import { useState } from 'react';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
+import { ReleaseSection } from '@/components/project/ReleaseSection';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Empty, ErrorState, Loading } from '@/components/ui/states';
 import { ago, day, num } from '@/lib/format';
 import { S, VERBS } from '@/lib/strings';
-import { useTeacher } from '@/lib/teacher-data';
+import { useTeacher, type Token } from '@/lib/teacher-data';
 import { usePortalUpdates } from '@/lib/updates';
 import { setOffline } from './actions';
 import { ExtendDialog, RevokeDialog } from './dialogs';
 import { Features, StateBadge, lifeLine } from './parts';
+import { FeatureList } from './details/features';
+import { useCtx } from './details/parts';
+import { BuildLevelsSection, PeopleSection, PublicNameSection, TokenSection } from './details/sections';
 
 const P = S.projects;
 
@@ -59,11 +62,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
             </div>
           ))}
         </dl>
-        <section className="rounded-lg border border-border bg-surface p-4">
-          <h3 className="m-0 text-sm font-semibold">{P.page.details}</h3>
-          <p className="m-0 mt-1 mb-3 text-xs text-muted">{P.page.detailsText}</p>
-          <LegacyFrame target={{ page: 'teacher', embed: 'drawer', id: t.id }} title={`${P.page.details}: ${name}`} onClose={onClose} minHeight={480} />
-        </section>
+        <Details t={t} newest={newest} />
       </div>
     );
   }
@@ -80,3 +79,19 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
     </>
   );
 }
+
+/** Everything under the facts; a component of its own so its hooks run only for a project that exists. */
+function Details({ t, newest }: { t: Token; newest: string }) {
+  const ctx = useCtx(t);
+  return (
+    <section className="flex flex-col gap-4" aria-label={P.page.details}>
+      <TokenSection ctx={ctx} newest={newest} />
+      <PublicNameSection ctx={ctx} />
+      <ReleaseSection release={t.release as never} base={`/api/admin/tokens/${t.id}`} role="teacher" who="admin" onChanged={() => ctx.reload()} />
+      <BuildLevelsSection ctx={ctx} />
+      <PeopleSection ctx={ctx} />
+      <FeatureList ctx={ctx} />
+    </section>
+  );
+}
+

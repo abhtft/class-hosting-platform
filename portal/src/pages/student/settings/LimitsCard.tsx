@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { api } from '@/lib/api';
-import { day, num, usd } from '@/lib/format';
+import { day } from '@/lib/format';
+import { shown } from '@/lib/limits';
 import type { StudentToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -16,16 +17,6 @@ export type LimitRow = { key: string; label: string; group: string; kind: 'switc
   minimum?: number; maximum?: number; integer?: boolean; requestable?: boolean; pending?: { value: unknown } | null };
 type LimitRequest = { setting: string; value?: number; state: 'pending' | 'approved' | 'declined' | string; resolved_at?: number; reason?: string };
 type Settings = { rows: LimitRow[]; requests: LimitRequest[] };
-
-/** The text a value is shown as; the unit and the whole-number rule come from the server's row. */
-export function shown(row: Pick<LimitRow, 'kind' | 'value' | 'unit'>) {
-  if (row.kind === 'switch') return row.value ? L.on : L.off;
-  if (row.kind === 'date') return day(row.value as number);
-  if (row.value === null || row.value === undefined) return '—';
-  if (row.unit === 'usd') return usd(row.value);
-  if (row.kind === 'number') return num(row.value);
-  return String(row.value);
-}
 
 export function groupRows(rows: LimitRow[]) {
   const groups: { name: string; rows: LimitRow[] }[] = [];

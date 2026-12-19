@@ -37,7 +37,9 @@ const fetchMock = vi.fn(async (url: string) => {
 // A class with one of every Inbox kind waiting, an expiring project and a recent deploy.
 const TOKENS = [
   { id: 't1', slug: 'alice', student_name: 'Alice', status: 'active', created_at: NOW - 30 * 86400, expires_at: NOW + 2 * 86400, warn_at: NOW - 86400, last_deploy_at: NOW - 600,
-    regen: { state: 'pending', requested_at: NOW - 5000, note: 'Exams next week' } },
+    regen: { state: 'pending', requested_at: NOW - 5000, note: 'Exams next week' }, token_stored: true, token_viewable: true, hint: 'abcd', url: 'https://alice.example.com/',
+    backend: { available: true, enabled: true, state: 'ready', usage: { used: 10, limit: 100, period: 'day' } }, ai: { available: true, enabled: false, limit_usd: 2, used_usd: 0, period: 'month' },
+    site_feedback: { available: true, enabled: true } },
   { id: 't2', slug: 'bob', student_name: 'Bob', status: 'active', created_at: NOW - 86400, expires_at: NOW + 60 * 86400, warn_at: NOW + 50 * 86400,
     release: { preview_url: 'https://preview.example.com', request: { at: NOW - 4000, parts: ['site'] } } },
 ];
@@ -46,7 +48,8 @@ const BUSY: Record<string, unknown> = {
   '/api/admin/traces/summary': { days: [{ day: '2026-12-02', answers: 4, refused: 1, errors: 0, cost_micro: 20000 }, { day: '2026-12-01', answers: 6, refused: 0, errors: 1, cost_micro: 30000 }] },
   '/api/admin/requests': { requests: [TOKENS[0]], limit_requests: [{ token_id: 't2', slug: 'bob', student_name: 'Bob', label: 'Storage', kind: 'number', unit: 'GB', current: 1, minimum: 1, maximum: 10, integer: true,
     request: { id: 'r1', value: 5, created_at: NOW - 3000, note: 'Photos' } }] },
-  '/api/admin/resource-requests': { waiting: [{ id: 'x1', slug: 'bob', student_name: 'Bob', created_at: NOW - 2000 }] },
+  '/api/admin/resource-requests': { waiting: [{ id: 'x1', token_id: 't2', slug: 'bob', student_name: 'Bob', created_at: NOW - 2000, justification: { goal: 'Send order e-mails' },
+    items: [{ capability: 'email', title: 'Send e-mail', on: false, params: [], est_monthly_usd: 1 }] }] },
   '/api/admin/access-requests': { requests: [{ id: 'a1', state: 'pending', kind: 'new_site', requester: { name: 'Chitra' }, requested: { slug: 'chitra', days: 30 }, created_at: NOW - 1000 }] },
   '/api/admin/feedback': { portal: [
     { id: 'f1', kind: 'student', slug: 'alice', student_name: 'Alice', summary: 'The deploy button is hidden', details: 'On a phone', created_at: NOW - 900 },
@@ -156,6 +159,16 @@ describe('the app renders', () => {
     await act(async () => { approve.click(); });
     expect(document.body.querySelector('select')?.value).toBe('32');
     root.unmount();
+    document.body.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+    ({ el, root } = await render('#/admin/inbox?kind=extras'));
+    const review = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Review…')!;
+    await act(async () => { review.click(); });
+    const panel = document.body.querySelector('[role="dialog"]');
+    expect(panel?.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 4)
+    expect(panel?.textContent).toContain('Send order e-mails');
+    expect(panel?.textContent).toContain('Send e-mail: switch on (at most');
+    expect(panel?.textContent).toContain('Adjust…');
+    root.unmount();
     ({ el, root } = await render('#/admin/inbox?kind=feedback'));
     expect(el.querySelectorAll('ul[aria-label="Inbox"] > li')).toHaveLength(2);
     expect(el.textContent).toContain('Report about bob.example.com');
@@ -193,7 +206,10 @@ describe('the app renders', () => {
     expect(el.querySelectorAll('ul[aria-label="Projects"] > li')).toHaveLength(2);
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Alice');
-    expect(dialog?.querySelector('iframe')?.getAttribute('src')).toMatch(/embed=drawer.*id=t1/);
+    expect(dialog?.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 4)
+    for (const part of ['Project token', 'Public address', 'People', 'Features', 'All features', 'Backend', 'Platform AI', 'Feedback button', 'User view']) expect(dialog?.textContent).toContain(part);
+    expect(dialog?.textContent).toContain('mds_');
+    expect(dialog?.querySelector('[role="meter"][aria-label="Runs"]')?.getAttribute('aria-valuenow')).toBe('10');
     root.unmount();
   });
 

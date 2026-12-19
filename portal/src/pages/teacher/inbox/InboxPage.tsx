@@ -1,9 +1,8 @@
 // The Inbox (decision 5): every request and open feedback in one list, oldest first, with chips to show one kind. Most answers happen
-// here; the few that need the classic screen (extras, changing a project request, taking a reported site offline) open it in a side panel.
+// on the row; the few that need more (Make live, AWS extras, changing a project request, taking a reported site offline) open a side panel.
 import { Inbox as InboxIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Empty, ErrorState, Loading } from '@/components/ui/states';
@@ -16,6 +15,7 @@ import { withUndo } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { AnswerDialog, type DialogMode } from './dialogs';
 import { InboxRowView, detailOf, type RowHandlers } from './InboxRows';
+import { ReviewPanel } from './ReviewPanel';
 
 const I = S.inbox;
 
@@ -96,8 +96,7 @@ export function InboxPage() {
       <Dialog open={!!review} onOpenChange={(v) => { if (!v) { setReview(null); teacher.reload(); } }}>
         {review && target ? (
           <DialogContent side="right" title={I.reviewTitle(detailOf(review), review.who)} description={review.slug || undefined}>
-            <LegacyFrame target={{ page: 'teacher', embed: target.embed, id: target.id }} title={I.reviewTitle(detailOf(review), review.who)}
-              onClose={() => { setReview(null); teacher.reload(); }} minHeight={360} />
+            <ReviewPanel row={review} onDone={() => setReview(null)} />
           </DialogContent>
         ) : null}
       </Dialog>

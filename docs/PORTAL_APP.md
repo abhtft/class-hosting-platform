@@ -44,8 +44,8 @@ npm run build                         # builds web/app/ and stamps web/app/build
 | Section | Native since | What it shows |
 |---|---|---|
 | Home | step 3 | four numbers, release update card when newer version is out, the five oldest requests, projects ending soon, recent deploys, new leads over 14 days, first-run checklist |
-| Inbox | step 3 | every request and open feedback, oldest first, chips per kind (`?kind=`); answers on the row; extras, project changes and report takedowns open the classic screen in a side panel |
-| Projects | step 4 | cards or table, kit status badges (`Kit behind`, `Development kit`), search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's details popup over the list at `#/admin/projects/<id>` with the classic project panel below |
+| Inbox | step 3; review panels classic retire, phase 4 | every request and open feedback, oldest first, chips per kind (`?kind=`); answers on the row; **Review…** opens a native side panel for Make live, AWS extras, Approve with changes and report takedowns |
+| Projects | step 4 | cards or table, kit status badges (`Kit behind`, `Development kit`), search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's details popup over the list at `#/admin/projects/<id>`: token, public address, Make live, build levels, people and every feature switch, meter and edit form (native since classic retire, phase 4) |
 | Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/admin/leads/<id>`; exports, card notice, delete a person everywhere |
 | Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/admin/insights/<tab>`) |
 | Settings | step 5 | one page of setting areas in three groups (filtered by owner/admin role when `StaffEnabled` is on, including `Admins` and `Version and updates`); each area at `#/admin/settings/<area>` with the classic screen below |
@@ -57,7 +57,7 @@ npm run build                         # builds web/app/ and stamps web/app/build
 | User: Leads and feedback | classic retire, phase 3 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback (Mark done, Reopen, CSV) while the project has it |
 | User: Settings | classic retire, phase 3 | My settings and requests (table, Request change), Custom domain (steps, DNS records, name without www), Backend (upload, meters, variables, AI, storage, logs) and Playground |
 
-The user side shows no classic screen. The owner side's remaining framed screens move in phases 4 and 5. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
+The user side, a project's details and the Inbox show no classic screen. The owner side's remaining framed screens (Settings areas, Library, Insights Storage and Traces) move in phase 5. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
 
 The local preview (`tests/dev_server.py`) seeds 48 made-up leads on the demo sites alice and bob, so the Leads screens have data.
 
