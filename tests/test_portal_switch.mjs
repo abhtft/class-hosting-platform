@@ -85,8 +85,8 @@ for (const page of ['web/index.html', 'web/teacher.html', 'web/student.html']) {
 }
 assert.ok(read('web/teacher.html').includes('href="teacher.html?portal=new"') && read('web/student.html').includes('href="student.html?portal=new"'), 'classic pages offer the new portal');
 assert.ok(read('web/index.html').includes('href="index.html?portal=new"'));
-for (const f of ['portal/src/pages/teacher/TeacherApp.tsx', 'portal/src/pages/student/StudentApp.tsx', 'portal/src/pages/Landing.tsx']) {
-  assert.ok(read(f).includes('?portal=classic'), `${f}: the way back is kept`);
+for (const f of ['portal/src/components/shell/AppShell.tsx', 'portal/src/components/shell/LegacyFrame.tsx', 'portal/src/pages/Landing.tsx']) {
+  assert.ok(!read(f).includes('?portal=classic') && !read(f).includes('?classic'), `${f}: classic links are hidden from the new UI`);
 }
 
 // ---- the publish writes 'new' only with PORTAL_NEW_DEFAULT ----

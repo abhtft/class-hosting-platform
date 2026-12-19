@@ -53,7 +53,7 @@ function StudentSignedIn() {
   return (
     <StudentContext.Provider value={res}>
       <AppShell side="student" items={items} active={(SECTIONS as readonly string[]).includes(section) ? section : ''} title={S.app.student}
-        account={t ? t.student_name || t.slug : undefined} onSignOut={signOut} classicHref="../student.html?portal=classic">
+        account={t ? t.student_name || t.slug : undefined} onSignOut={signOut}>
         {res.error && !t ? <ErrorState error={res.error} onRetry={res.reload} />
           : !t ? <Loading />
           : <Suspense fallback={<Loading />}><Page section={section} t={t} /></Suspense>}

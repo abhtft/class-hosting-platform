@@ -74,7 +74,7 @@ function TeacherSignedIn() {
   const title = items.find((i) => i.key === section)?.label ?? S.app.name;
   return (
     <TeacherContext.Provider value={data}>
-      <AppShell side="teacher" items={items} active={section} title={title} account={accountLabel(data.data?.staff)} onSignOut={signOut} classicHref="../teacher.html?portal=classic">
+      <AppShell side="teacher" items={items} active={section} title={title} account={accountLabel(data.data?.staff)} onSignOut={signOut}>
         <Suspense fallback={<Loading />}>{page}</Suspense>
       </AppShell>
     </TeacherContext.Provider>
