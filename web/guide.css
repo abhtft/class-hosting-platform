@@ -32,7 +32,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
 .g-prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
 .g-meta{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px max(16px,4vw);color:var(--mut);font-size:14px}
 .g-meta .g-tools{display:flex;gap:8px;flex-wrap:wrap}
-.g-small{padding:4px 12px;min-height:36px;border:1px solid var(--line);background:var(--sf2);border-radius:10px}
+.g-small{display:inline-flex;align-items:center;text-decoration:none;color:inherit;padding:4px 12px;min-height:36px;border:1px solid var(--line);background:var(--sf2);border-radius:10px}
 
 /* stage */
 main{padding:16px max(16px,4vw) 40px;max-width:1280px;margin:0 auto}

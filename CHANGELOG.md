@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**User guide in Hindi, optional (no AWS change; no kit change).** The guide at `/guide.html` now has a **हिंदी** button that opens the same slide in `/guide-hi.html`, and **English** switches back. English stays the default. Button names and the drawn screens stay in English, as in the portal.
+- **What you must do:** `portal-publish`.
+- **Tests:** `tests/test_portal_guide.mjs` checks that both languages keep the same slides, links and checklists.
+
 **Fix: `verify` no longer reports `index.html` as changed (no AWS change; no kit change).** Since phase 6 the portal sends `/index.html` to `/app/`, and `verify` followed the redirect and compared the new portal's page with the signed `index.html`. It now leaves that one file out when it is redirected to `/app/`; every other file is compared as before.
 - **What you must do:** nothing. Run `verify` from the updated copy.
 - **Tests:** `tests/test_verify.mjs`.

@@ -3,6 +3,37 @@
 // glossary search. It builds elements only with createElement and textContent, never from HTML strings, and stores nothing but the reader's
 // place, ticks and theme in this browser.
 {
+  // guide.html is English, guide-hi.html is Hindi: same slides in the same order, so only the words this script writes differ.
+  const hindi = document.documentElement.lang === 'hi';
+  const T = hindi ? {
+    light: 'Light', dark: 'Dark',
+    asOnePage: 'इस हिस्से को एक page पर देखें', asSlides: 'Slides पर वापस',
+    slide: (n, title) => `Slide ${n}: ${title}`,
+    next: 'आगे →', nextPart: (name) => `आगे: ${name} →`,
+    allSlides: (name, n) => `${name}: सभी ${n} slides`,
+    where: (name, i, n, left) => `${name} · slide ${i} / ${n} · ${i === n ? 'इस हिस्से की आखिरी slide' : `इस हिस्से में लगभग ${left} मिनट बाकी`}`,
+    version: (v) => `Version ${v}`, nothing: 'अभी कुछ नहीं',
+    published: (v) => `Version ${v} preview पर है। Live site नहीं बदली।`,
+    already: 'Live site पर पहले से यही version है।',
+    madeLive: (v) => `Version ${v} live है। अब visitors को यही दिखता है।`,
+    noUndo: 'अभी Undo करने को कुछ नहीं: पहले Make live दबाएँ।',
+    undone: (v) => (v ? `Live site पर version ${v} वापस आ गया।` : 'Live site पहले Make live से पहले जैसी हो गई।'),
+    found: (n, total) => `${total} में से ${n} शब्द`,
+  } : {
+    light: 'Light', dark: 'Dark',
+    asOnePage: 'Show this part as one page', asSlides: 'Back to slides',
+    slide: (n, title) => `Slide ${n}: ${title}`,
+    next: 'Next →', nextPart: (name) => `Next: ${name} →`,
+    allSlides: (name, n) => `${name}: all ${n} slides`,
+    where: (name, i, n, left) => `${name} · slide ${i} of ${n} · ${i === n ? 'last slide of this part' : `about ${left} min left in this part`}`,
+    version: (v) => `Version ${v}`, nothing: 'Nothing yet',
+    published: (v) => `Version ${v} is on the preview. The live site has not changed.`,
+    already: 'The live site already shows this version.',
+    madeLive: (v) => `Version ${v} is live. Visitors see it now.`,
+    noUndo: 'Nothing to undo yet: press Make live first.',
+    undone: (v) => (v ? `Back to version ${v} on the live site.` : 'The live site is back to how it was before your first Make live.'),
+    found: (n, total) => `${n} of ${total} words`,
+  };
   const PARTS = [
     { key: 'start', name: 'Start', minutes: 3 },
     { key: 'admin', name: 'Admin', minutes: 10 },
@@ -29,7 +60,7 @@
     if (hostTheme) return;
     if (savedTheme() === 'light') root.dataset.theme = 'light';
     else delete root.dataset.theme;
-    $('g-theme').textContent = root.dataset.theme === 'light' ? 'Dark' : 'Light';
+    $('g-theme').textContent = root.dataset.theme === 'light' ? T.dark : T.light;
   };
   if (!hostTheme) {
     $('g-theme').hidden = false;
@@ -56,12 +87,12 @@
     $('g-stage').className = all ? 'all' : '';
     for (const b of $('g-tabs').children) b.setAttribute('aria-current', String(b.dataset.tab === part));
     $('g-nav').hidden = all;
-    $('g-all').textContent = all ? 'Back to slides' : 'Show this part as one page';
+    $('g-all').textContent = all ? T.asSlides : T.asOnePage;
 
     const dots = list.map((s, i) => {
       const d = document.createElement('button');
       d.type = 'button';
-      d.setAttribute('aria-label', `Slide ${i + 1}: ${s.dataset.title}`);
+      d.setAttribute('aria-label', T.slide(i + 1, s.dataset.title));
       d.setAttribute('aria-current', String(i === index));
       d.onclick = () => go(part, i);
       return d;
@@ -73,17 +104,16 @@
     const last = p === PARTS.length - 1 && index === list.length - 1;
     $('g-prev').disabled = first;
     $('g-next').disabled = last;
-    $('g-next').textContent = index === list.length - 1 && !last ? `Next: ${PARTS[p + 1].name} →` : 'Next →';
+    $('g-next').textContent = index === list.length - 1 && !last ? T.nextPart(PARTS[p + 1].name) : T.next;
 
     const before = PARTS.slice(0, p).reduce((n, x) => n + byPart[x.key].length, 0);
     $('g-bar').style.width = `${all ? (100 * (p + 1)) / PARTS.length : (100 * (before + index + 1)) / total}%`;
     const left = Math.max(1, Math.round((PARTS[p].minutes * (list.length - index - 1)) / list.length));
-    $('g-where').textContent = all
-      ? `${PARTS[p].name}: all ${list.length} slides`
-      : `${PARTS[p].name} · slide ${index + 1} of ${list.length} · ${index === list.length - 1 ? 'last slide of this part' : `about ${left} min left in this part`}`;
+    $('g-where').textContent = all ? T.allSlides(PARTS[p].name, list.length) : T.where(PARTS[p].name, index + 1, list.length, left);
 
     const hash = all ? `#${part}-all` : `#${part}-${index + 1}`;
     if (location.hash !== hash) history.replaceState(null, '', hash);
+    $('g-lang').href = `${hindi ? 'guide.html' : 'guide-hi.html'}${hash}`; // the other language opens on the same slide
     store.set('guide-place', { part, index });
   }
 
@@ -122,21 +152,21 @@
   const earlier = [];
   const sim = (sel) => document.querySelector(sel);
   const show = (message) => {
-    sim('[data-sim-preview]').textContent = `Version ${version}`;
-    sim('[data-sim-live]').textContent = live ? `Version ${live}` : 'Nothing yet';
+    sim('[data-sim-preview]').textContent = T.version(version);
+    sim('[data-sim-live]').textContent = live ? T.version(live) : T.nothing;
     if (message) sim('[data-sim-log]').textContent = message;
   };
   for (const b of document.querySelectorAll('[data-sim]')) {
     b.onclick = () => {
       const act = b.dataset.sim;
-      if (act === 'publish') { version += 1; show(`Version ${version} is on the preview. The live site has not changed.`); }
+      if (act === 'publish') { version += 1; show(T.published(version)); }
       if (act === 'live') {
-        if (live === version) show('The live site already shows this version.');
-        else { earlier.push(live); live = version; show(`Version ${version} is live. Visitors see it now.`); }
+        if (live === version) show(T.already);
+        else { earlier.push(live); live = version; show(T.madeLive(version)); }
       }
       if (act === 'undo') {
-        if (!earlier.length) show('Nothing to undo yet: press Make live first.');
-        else { live = earlier.pop(); show(live ? `Back to version ${live} on the live site.` : 'The live site is back to how it was before your first Make live.'); }
+        if (!earlier.length) show(T.noUndo);
+        else { live = earlier.pop(); show(T.undone(live)); }
       }
     };
   }
@@ -167,7 +197,7 @@
       const t = q.value.trim().toLowerCase();
       let n = 0;
       for (const r of rows) { const hit = !t || r.textContent.toLowerCase().includes(t); r.hidden = !hit; n += hit ? 1 : 0; }
-      $('g-count').textContent = t ? `${n} of ${rows.length} words` : '';
+      $('g-count').textContent = t ? T.found(n, rows.length) : '';
     };
   }
 
