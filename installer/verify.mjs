@@ -98,12 +98,16 @@ export async function runVerify({ portal, login = null, features = [], repo, fet
     let listed = null;
     try { listed = ok ? JSON.parse(manifest.toString('utf8')).portalFiles : null; } catch { listed = null; }
     if (listed && typeof listed === 'object') {
+      let movedOn = 0;
       const differs = (await Promise.all(Object.entries(listed).map(async ([name, expected]) => {
-        const response = await get(`${base}/${name}`);
+        // redirects are not followed: the answer for the new address is another file, not the one that was signed
+        const response = await get(`${base}/${name}`, { redirect: 'manual' });
+        // the CloudFront function sends /index.html to /app/, so no visitor is ever served that file: there is nothing to compare
+        if (name === 'index.html' && response.status === 302 && response.headers?.get('location') === '/app/') { movedOn += 1; return null; }
         if (response.status !== 200) return `${name} (HTTP ${response.status})`;
         return createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex') === expected ? null : `${name} (changed)`;
       }))).filter(Boolean);
-      add(`The portal's ${Object.keys(listed).length} published files are exactly the ones that were signed`, differs.length === 0,
+      add(`The portal's ${Object.keys(listed).length - movedOn} published files are exactly the ones that were signed`, differs.length === 0,
         `${differs.length} differ from the signed list: ${differs.slice(0, 6).join(', ')}${differs.length > 6 ? ', ...' : ''}. If you did not change them, someone with write access to the portal's files did: run the publish command again from a trusted computer, then check who can write to the bucket`);
     }
   }
