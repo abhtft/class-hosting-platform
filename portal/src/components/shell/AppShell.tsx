@@ -43,14 +43,13 @@ function Nav({ items, active, onPick }: { items: NavItem[]; active: string; onPi
   );
 }
 
-export function AppShell({ side, items, active, title, account, onSignOut, classicHref, children }: {
+export function AppShell({ side, items, active, title, account, onSignOut, children }: {
   side: 'teacher' | 'student';
   items: NavItem[];
   active: string;
   title: ReactNode;
   account?: string;
   onSignOut: () => void;
-  classicHref: string;
   children: ReactNode;
 }) {
   const [help, setHelp] = useState(false);
@@ -117,7 +116,6 @@ export function AppShell({ side, items, active, title, account, onSignOut, class
             <MenuContent>
               {account ? <MenuLabel>{account}</MenuLabel> : null}
               <MenuItem onSelect={openHelp}><Keyboard />{S.shell.shortcuts}</MenuItem>
-              <MenuItem asChild><a href={classicHref}>{S.shell.classic}</a></MenuItem>
               <MenuSeparator />
               <MenuItem onSelect={onSignOut}><LogOut />{VERBS.signOut}</MenuItem>
             </MenuContent>
