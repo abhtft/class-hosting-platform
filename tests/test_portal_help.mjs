@@ -1,4 +1,5 @@
-// Static checks for the portal Help page (web/help.html + help.js), the Feedback button (web/common.js), and the Teacher Feedback tab.
+// Static checks for the portal Help page (web/help.html + help.js), the Feedback button (web/feedback.js on the Help page; the new portal's
+// Send feedback in the account menu), and where the owner reads feedback.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +10,7 @@ const read = (p) => readFileSync(join(here, '..', p), 'utf8');
 const say = (m) => console.log(`  ok  ${m}`);
 
 // 1. Text-only DOM construction: no innerHTML, outerHTML, insertAdjacentHTML, document.write, or eval
-for (const file of ['web/common.js', 'web/feedback.js', 'web/help.js', 'web/student.js', 'web/teacher.js', 'web/google.js']) {
+for (const file of ['web/common.js', 'web/feedback.js', 'web/help.js']) {
   const text = read(file);
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(text), `${file} must never build HTML from text`);
 }
@@ -26,26 +27,19 @@ assert.ok(helpHtml.includes('href="shared.css"') && helpHtml.includes('src="help
 assert.ok(helpJs.includes("feedbackButton({ page: 'help' })"), 'help.js mounts feedbackButton for help');
 say('help.html has all sections, portal links, and mounts the Feedback button');
 
-// 3. Student portal: Help link and Feedback button (token view + Google home)
-const studentHtml = read('web/student.html');
-const studentJs = read('web/student.js');
-const googleJs = read('web/google.js');
-assert.ok(studentHtml.includes('href="help.html"') && studentHtml.includes('id="student-feedback"'), 'student.html needs Help link and #student-feedback');
-assert.ok(studentJs.includes("feedbackButton({ page: 'student'"), 'student.js mounts feedbackButton');
-assert.ok(googleJs.includes("href: 'help.html'") && googleJs.includes("feedbackButton({ page: 'student' })"), 'google.js home header includes Help and Feedback');
-say('student portal (both token view and Google home) shows Help and Feedback');
+// 3. The new portal (both sides): Help and Send feedback in the account menu, with the same routes and body as the classic form
+const shell = read('portal/src/components/shell/AppShell.tsx');
+const dialog = read('portal/src/components/shell/FeedbackDialog.tsx');
+const sendLib = read('portal/src/lib/send-feedback.ts');
+assert.ok(shell.includes("const HELP = '../help.html'") && shell.includes('<FeedbackDialog'), 'the account menu has Help and Send feedback');
+for (const text of ["'/api/student/feedback/upload'", "'/api/feedback/upload'", "'/api/student/feedback'", "'/api/feedback'"]) assert.ok(sendLib.includes(text), `send-feedback.ts uses ${text}`);
+assert.ok(dialog.includes('onPaste') && dialog.includes('type="file"'), 'a screenshot can be chosen or pasted');
+say('the new portal shows Help and Send feedback on every screen, for users and the owner');
 
-// 4. Teacher portal: Help link, Feedback button, and Feedback tab
-const teacherHtml = read('web/teacher.html');
-const teacherJs = read('web/teacher.js');
-for (const id of ['teacher-feedback', 'tab-feedback', 'feedback-badge']) {
-  assert.ok(teacherHtml.includes(`id="${id}"`), `teacher.html needs #${id}`);
-}
-assert.ok(teacherHtml.includes('href="help.html"'), 'teacher.html needs Help link');
-assert.ok(/feedbackButton\(\{\s*page: 'teacher'/.test(teacherJs) && teacherJs.includes("onInbox: () => $('tab-feedback').click()"), 'teacher.js mounts feedbackButton with an Inbox that opens the Feedback tab');
-assert.ok(teacherJs.includes("$('tab-feedback').onclick"), 'teacher.js wires the Feedback tab');
-assert.ok(teacherJs.includes('/api/admin/feedback'), 'teacher.js loads and marks portal/app feedback');
-say('teacher portal has Help, Feedback button, and Feedback tab');
+// 4. The owner reads portal feedback in the Inbox and in Settings > Feedback
+const area = read('portal/src/pages/teacher/settings/areas/FeedbackArea.tsx');
+assert.ok(area.includes("'/api/admin/feedback'") && read('portal/src/lib/teacher-data.ts').includes("'/api/admin/feedback'"), 'the owner loads and marks portal/app feedback');
+say('the owner reads feedback in the Inbox and the Feedback area');
 
 // 5. Responsive layout rules (375 px phone width without horizontal overflow)
 const css = read('web/shared.css');

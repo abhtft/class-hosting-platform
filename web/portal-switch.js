@@ -1,9 +1,8 @@
-// Every plain address of the classic pages opens the new portal (docs/PORTAL_APP.md, "Classic pages"). Loaded first in the head of
-// index.html, teacher.html and student.html, before anything draws; the page is hidden while it moves, so no classic page ever shows.
+// index.html, teacher.html and student.html only pass on to the new portal (docs/PORTAL_APP.md, "Classic pages"): the classic pages are
+// retired. Loaded first in the head, before anything draws; the page is hidden while it moves.
 // - A Google sign-in return (?code or ?error on student.html, for the owner, an admin or a user) goes on to the new portal, which finishes it
 //   (#/signin), or says why it could not (a return with no sign-in started in this tab). Google's return address stays /student.html, so no sign-in setting changes.
 // - An old link to the owner's user view (student.html?preview=1) opens the new portal's user view (#/workspace?preview=1).
-// - Still on the classic page: only the screens the new portal shows inside frames (?embed).
 // - An old saved choice of the classic pages (localStorage portal-choice) is removed, and ?portal=... no longer picks a portal.
 // No data is sent anywhere.
 (function () {
@@ -22,7 +21,6 @@
       RETURN_KEYS.forEach(function (k) { if (q.has(k)) keep.set(k, q.get(k)); });
       return app + '?' + keep.toString() + '#/signin';
     }
-    if (q.has('embed')) return null;
     if (m[1] === 'student' && q.get('preview') === '1') return app + '#/workspace?preview=1';
     if (m[1] === 'student' && q.get('github') === 'connected') return app + '#/workspace/projects?github=connected';
     return app + '#/' + NEW_SIDE[m[1]];

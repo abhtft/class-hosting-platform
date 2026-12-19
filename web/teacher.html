@@ -1,79 +1,22 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- This address only passes on to the new portal (app/); the classic pages are retired (docs/PORTAL_APP.md, "Classic pages"). -->
 <script src="portal-switch.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin · Margdarshak Apps</title>
-<meta name="theme-color" content="#2d5bd8">
-<link rel="manifest" href="/manifest.webmanifest">
+<meta name="color-scheme" content="light dark">
+<title>Admin console · Margdarshak Apps</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#27272a">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="shared.css">
 </head>
 <body>
 <main>
-  <section id="login" class="hidden" style="max-width:380px;margin:60px auto 0">
-    <div class="card">
-      <h1>Admin sign in</h1>
-      <form id="login-form" class="stack" style="margin-top:16px">
-        <label>Username <input name="username" autocomplete="username" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-        <div id="login-error" class="error" role="alert"></div>
-        <button class="primary" type="submit">Sign in</button>
-      </form>
-      <div id="staff-google" class="stack hidden" style="margin-top:12px">
-        <button id="staff-google-button" type="button">Sign in with Google (admins)</button>
-        <div id="staff-google-error" class="error" role="alert"></div>
-      </div>
-      <p class="small muted" style="margin-bottom:0"><a href="index.html">← Back</a></p>
-    </div>
-  </section>
-
-  <section id="app" class="hidden">
-    <div class="topbar">
-      <div class="brand"><span class="logo" aria-hidden="true">MA</span><div><h1>Admin console</h1><div class="small muted">Margdarshak Apps</div></div></div>
-      <div class="actions">
-        <a class="btn" href="teacher.html?portal=new" title="Open the new admin console; you can come back from its account menu">Try the new portal</a>
-        <a class="btn" href="guide.html">User guide</a>
-        <a class="btn" href="help.html">Help</a>
-        <span id="teacher-feedback"></span>
-        <button id="new-token" class="primary">New project</button>
-        <button id="refresh" title="Reload the list">Refresh</button>
-        <button id="logout">Sign out</button>
-      </div>
-    </div>
-    <div id="created" class="card hidden" style="margin-bottom:16px"></div>
-    <div id="updates" class="hidden" style="margin-bottom:16px"></div>
-    <div id="stats" class="tiles" aria-label="Summary"></div>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-inbox" aria-selected="false">Inbox <span id="inbox-badge" class="badge hidden" title="Requests waiting for you"></span><span id="inbox-feedback" class="badge soft hidden" title="Open feedback"></span></button>
-      <button role="tab" id="tab-students" aria-selected="true">Projects</button>
-      <button role="tab" id="tab-requests" aria-selected="false">Requests <span id="badge" class="badge hidden"></span></button>
-      <button role="tab" id="tab-feedback" aria-selected="false">Feedback <span id="feedback-badge" class="badge hidden"></span></button>
-      <button role="tab" id="tab-leads" aria-selected="false">Leads</button>
-      <button role="tab" id="tab-storage" aria-selected="false">Storage</button>
-      <button role="tab" id="tab-library" aria-selected="false">Library</button>
-      <button role="tab" id="tab-traces" aria-selected="false">Traces</button>
-      <button role="tab" id="tab-projects" aria-selected="false">Team projects</button>
-      <button role="tab" id="tab-google" aria-selected="false">Google <span id="google-badge" class="badge hidden"></span></button>
-      <button role="tab" id="tab-worker" aria-selected="false">Worker</button>
-      <button role="tab" id="tab-usage" aria-selected="false">Usage</button>
-      <button role="tab" id="tab-exports" aria-selected="false">Exports</button>
-      <button role="tab" id="tab-version" aria-selected="false">Version</button>
-      <button role="tab" id="tab-admins" aria-selected="false" class="hidden">Admins</button>
-    </div>
-    <div id="toolbar" class="toolbar">
-      <input id="search" type="search" placeholder="Search projects by name" aria-label="Search projects" autocomplete="off">
-      <select id="filter" aria-label="Show"></select>
-      <select id="sort" aria-label="Order"></select>
-    </div>
-    <div id="error" class="error" role="alert"></div>
-    <div id="panel" class="card list"></div>
-  </section>
+  <p>Opening Margdarshak Apps… <a href="app/index.html#/admin">Open it here</a> if nothing happens.</p>
+  <noscript><p>Margdarshak Apps needs JavaScript. Turn it on in your browser and reload this page.</p></noscript>
 </main>
-<script type="module" src="teacher.js"></script>
-<script src="install.js" defer></script>
-<script src="app-update.js" defer></script>
 </body>
 </html>

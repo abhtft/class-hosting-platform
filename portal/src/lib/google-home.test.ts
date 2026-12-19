@@ -29,5 +29,7 @@ describe('My projects (a user signed in with Google)', () => {
     expect(playgroundPlan({ available: true, enabled: true, state: 'ready', url: 'u', people: { ann: 'invited' } }, { available: true, login: 'ann' })).toEqual({ kind: 'accept', url: 'u' });
     expect(playgroundPlan({ available: true, enabled: true, state: 'ready', repo: 'o/r', url: 'u', people: { ann: 'member' } }, { available: true, login: 'ann' }))
       .toMatchObject({ kind: 'open', repo: 'o/r', login: 'ann' });
+    expect(playgroundPlan({ available: true, enabled: true, state: 'creating' }, { available: true, login: 'ann' }).kind).toBe('creating');
+    for (const state of ['archived', 'released']) expect(playgroundPlan({ available: true, enabled: true, state, people: {} }, { available: true, login: 'ann' }).kind).toBe('note');
   });
 });

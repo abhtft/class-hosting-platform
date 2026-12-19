@@ -1,4 +1,5 @@
-// Static checks for phone layout and "install as app" on the portal pages (web/): viewport, mobile CSS, manifest, icons, install.js, no service worker.
+// Static checks for phone layout and "install as app" on the portal pages (web/): viewport, mobile CSS, manifest, icons, no service worker.
+// The classic pages only forward to the new portal now (web/app/, which links the same manifest), so install.js is gone with them.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -47,24 +48,19 @@ for (const page of ['web/teacher.html', 'web/student.html', 'web/help.html']) {
 }
 say('the logo SVG exists and every portal page uses it as the tab icon');
 
-// install.js in the portal must match the kit copy (guards drift between the two)
-assert.equal(read('web/install.js'), read('starter/template/frontend/public/install.js'), 'web/install.js must equal the kit copy');
-say('web/install.js is identical to the kit install script');
-
-// 4. Both portal pages link the manifest and the install script
-for (const page of ['web/teacher.html', 'web/student.html']) {
-  const html = read(page);
-  assert.ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), `${page} needs the manifest link`);
-  assert.ok(html.includes('<script src="install.js" defer></script>'), `${page} needs install.js`);
+// 4. The forwarding pages and the new portal link the manifest, so the browser's own Install works on every address
+for (const page of ['web/teacher.html', 'web/student.html', 'web/index.html']) {
+  assert.ok(read(page).includes('<link rel="manifest" href="/manifest.webmanifest">'), `${page} needs the manifest link`);
 }
-say('teacher and student pages link the manifest and install.js');
+assert.ok(read('portal/index.html').includes('rel="manifest"'), 'the new portal links the manifest');
+assert.ok(!existsSync(join(root, 'web', 'install.js')), 'the classic install script is gone with the classic pages');
+say('every portal address links the manifest');
 
 // 5. No service worker, and nothing stored by the install script or the portal pages (no-cache rule)
-for (const file of ['web/install.js', 'web/teacher.html', 'web/student.html', 'web/index.html', 'web/help.html', 'web/shared.css']) {
+for (const file of ['web/teacher.html', 'web/student.html', 'web/index.html', 'web/help.html', 'web/shared.css']) {
   assert.ok(!/serviceWorker/.test(read(file)), `${file} must not register a service worker`);
 }
-assert.ok(!/localStorage|sessionStorage|document\.cookie|indexedDB|caches\./.test(read('web/install.js')), 'install.js must not store anything');
-say('no service worker, and install.js stores nothing');
+say('no service worker');
 
 // 6. The publish step labels the manifest as a manifest. Without this the portal served application/octet-stream (found on the live portal 2026-12-09).
 assert.ok(read('admin.mjs').includes("'.webmanifest': 'application/manifest+json"), 'admin.mjs portal-publish must label .webmanifest as application/manifest+json');

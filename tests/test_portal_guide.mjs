@@ -45,10 +45,9 @@ assert.ok(/\[data-theme=light\]/.test(css) && js.includes("'portal-theme'"), 'gu
 say('guide uses the new names, shows no token and keeps the neutral palette');
 
 // 4. People can find it.
-for (const file of ['web/help.html', 'web/index.html', 'web/teacher.html', 'web/student.html']) {
+for (const file of ['web/help.html']) { // index, teacher and student.html only forward to the new portal now (classic retire, phase 6)
   assert.ok(read(file).includes('href="guide.html"'), `${file} links the user guide`);
 }
-assert.ok(read('web/google.js').includes("href: 'guide.html'"), 'the Google projects page links the user guide');
 for (const file of ['portal/src/pages/Landing.tsx', 'portal/src/components/shell/AppShell.tsx', 'portal/src/pages/TeacherLogin.tsx', 'portal/src/pages/student/StudentLogin.tsx']) {
   assert.ok(read(file).includes('GUIDE'), `${file} links the user guide`);
 }

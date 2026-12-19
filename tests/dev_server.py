@@ -131,7 +131,7 @@ def seed(name, expires_in_days, created_days_ago=30, **fields):
     return tid
 
 
-print("Demo students (paste a token at /student.html):")
+print("Demo students (paste a token at /app/#/workspace):")
 seed("Alice", 20, last_deploy_at=t0 - 3600, domain_enabled=True, backend={"enabled": True, "runs_limit": 25, "runs_period": "month", "state": "none"})
 seed("Bob", 2, regen={"state": "pending", "requested_at": t0 - 7200, "note": "Need more time for my final project"})
 seed("Carol", -1)
@@ -139,7 +139,7 @@ dave = seed("Dave", -5, archived=True, archived_at=t0 - 2 * DAY)
 seed("Erin", 10, revoked=True)
 frank = seed("Frank", 15)
 portal.db().update(f"tok#{frank}", {}, remove=("token_nonce", "token_v"))  # made before master tokens were kept: the card says "not stored"
-print("Teacher: teacher / teacher-pass-123")
+print("Owner (at /app/#/admin): teacher / teacher-pass-123")
 _alice = portal.db().get(f"tok#{[k for k in portal.db().items if k.startswith('tok#') and portal.db().items[k].get('student_name') == 'Alice'][0][4:]}")
 portal.db().update(_alice["pk"], {"traces": {"level": "masked"}})
 _alice = portal.db().get(_alice["pk"])

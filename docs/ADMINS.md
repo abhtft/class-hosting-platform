@@ -28,10 +28,10 @@ An admin who tries any of these gets 403 "Only the owner can do this.". The clas
 ## Turning it on
 
 1. Plan and apply with `StaffEnabled=true`.
-2. Sign in to `teacher.html` with the teacher password. A new **Admins** tab appears.
+2. Open the portal and sign in to the admin console with the teacher password. A new **Admins** area appears in Settings.
 3. Optional: set the owner e-mail. The portal asks for the teacher password again for this, and for every add or remove.
 4. Add up to 5 admin addresses (`staff.maxAdmins`, 1 to 20).
-5. Each admin opens `teacher.html` and presses **Sign in with Google (admins)**. The button needs the portal's Google client, which the student sign-in already uses (Google tab). Setting the owner e-mail from the Admins tab also makes sure that client exists in the shared Cognito pool. The button shows only once someone is listed.
+5. Each admin opens the portal's admin console and presses **Sign in with Google (admins)**. The button needs the portal's Google client, which the student sign-in already uses (Google area). Setting the owner e-mail from the Admins area also makes sure that client exists in the shared Cognito pool. The button shows only once someone is listed.
 
 The first time an admin signs in, the owner gets an alert e-mail (the stack's alert topic).
 
@@ -89,7 +89,7 @@ All under the teacher portal API. Every route except `GET /api/admin/staff/me` a
 
 - `lambda/staff.py`: the list, the pass, sessions, the owner-only rules, activity and the Google sign-in.
 - `lambda/portal.py`: every admin route goes through `staff.current` and `staff.check_route`; successful changes are recorded.
-- `web/staff_admin.js`: the Admins tab. `web/teacher.js` shows it to the owner and hides owner-only tabs for admins; `web/google.js` finishes the admin sign-in.
+- `portal/src/pages/teacher/settings/areas/AdminsArea.tsx`: the Admins area. The admin console shows it to the owner and hides owner-only areas for admins; `portal/src/pages/GoogleReturn.tsx` finishes the admin sign-in.
 - `tests/test_staff.py`, in the identity step of `tests/run.mjs`.
 
 The new portal app (`web/app/`) does not have a native Admins screen yet; its Settings section shows the classic page, which has the tab.

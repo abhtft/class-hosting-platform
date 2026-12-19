@@ -1,4 +1,4 @@
-// The teacher's Inbox (web/inbox.js and the Inbox tab on web/teacher.html): what can be checked without a browser.
+// The owner's Inbox (web/inbox.js, shared with the new portal's Inbox screen): what can be checked without a browser.
 // The merge, the order, the filter and the counts are pure functions; the page wiring is checked by reading the files.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -62,34 +62,26 @@ say('the chips filter by kind; the badge counts requests only and feedback is a 
 const live = inboxItems({ live: [{ id: 'p1', slug: 'zz-shop', student_name: 'Shop', release: { request: { at: 7, parts: ['site'] } } }, { id: 'p2', slug: 'zz-calm', release: { request: null } }, { id: 'p3', slug: 'zz-old' }] });
 assert.deepEqual(live.map((r) => [r.key, r.kind, r.who, r.what, r.at]), [['live:p1', 'live', 'Shop', 'Make live', 7]]);
 assert.equal(inboxCounts(live).requests, 1, 'a waiting Make live counts on the badge');
-assert.ok(read('web/teacher.js').includes('live: tokens,'), 'the page feeds its projects list to the Inbox');
-assert.ok(read('web/teacher.js').includes('`/api/admin/tokens/${t.id}/live/approve`') && read('web/teacher.js').includes('`/api/admin/tokens/${t.id}/live/decline`'), 'the row approves or declines through the teacher routes');
+const inboxLib = read('portal/src/lib/inbox.ts');
+assert.ok(read('portal/src/lib/teacher-data.ts').includes('live: d.tokens'), 'the owner portal feeds its projects list to the Inbox');
+assert.ok(inboxLib.includes('`/api/admin/tokens/${id}/live/approve`') && inboxLib.includes('`/api/admin/tokens/${id}/live/decline`'), 'the row approves or declines through the owner routes');
 say('a student\u2019s Make live that waits for approval shows in the Inbox as a request');
 
-// 4. The page: the Inbox is the first tab, the old Requests and Feedback tabs stay (S4 B, S8 A)
-const html = read('web/teacher.html');
-const tabs = [...html.matchAll(/role="tab" id="tab-([a-z]+)"/g)].map((m) => m[1]);
-assert.equal(tabs[0], 'inbox', 'the Inbox is the first tab');
-assert.equal(tabs[1], 'students', 'Projects follows the Inbox');
-assert.ok(tabs.includes('requests') && tabs.includes('feedback'), 'the Requests and Feedback tabs stay');
-assert.ok(html.includes('id="inbox-badge"') && html.includes('id="inbox-feedback"'), 'the Inbox tab has the request badge and the feedback number');
-const teacher = read('web/teacher.js');
-assert.ok(teacher.includes("if (inboxCounts(inboxRows()).all) tab = 'inbox';"), 'the page opens on the Inbox at the first load only when something waits');
-for (const reuse of ["return requestRow(s)", "return limitRow(s)", "return resourceRow(s, act)", "return googleTab.row(s)", "return liveRow(s)", "reportRow(s) : feedbackRow(s)"]) {
-  assert.ok(teacher.includes(reuse), `the Inbox reuses the existing row: ${reuse}`);
-}
-assert.ok(read('web/google_admin.js').includes('return { load, view, openRequests, count, waiting, row: requestRow };'), 'the Google tab shares its waiting list and row');
-say('the Inbox tab comes first, keeps the old tabs, and reuses each tab’s own row and buttons');
+// 4. The new portal's Inbox (the classic teacher page is gone): each row answers with the same routes the classic rows used
+const rowsTsx = read('portal/src/pages/teacher/inbox/InboxRows.tsx');
+for (const route of ['/access-requests/${id}/decide', '/feedback/${id}/done', '/feedback/${id}/status']) assert.ok(inboxLib.includes(route), `the Inbox answers through ${route}`);
+assert.ok(rowsTsx.includes("actions.includes('reply')"), 'a row shows Reply when it can be answered');
+say('the Inbox answers each kind with the same routes as before');
 
 // 5. Replying to a student's feedback (S3 B): a button for student items only, and the student sees the reply
-assert.ok(teacher.includes("item.kind === 'student' ? h('button'"), 'only student feedback gets a Reply button');
-assert.ok(teacher.includes('`/api/admin/feedback/${item.id}/reply`'), 'the teacher page sends the reply to the reply route');
-assert.ok(read('web/feedback.js').includes("x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Admin’s reply: '), x.reply.text) : null"), 'the student sees the reply in their own feedback list');
+assert.ok(inboxLib.includes("s.kind === 'student' ? ['reply', 'done'] : ['done']"), 'only student feedback gets a Reply button');
+assert.ok(inboxLib.includes('`/api/admin/feedback/${id}/reply`'), 'the owner portal sends the reply to the reply route');
+assert.ok(read('portal/src/components/shell/FeedbackDialog.tsx').includes('x.reply.text'), 'the user sees the reply in their own feedback list');
 assert.ok(read('lambda/portal.py').includes('r"/api/admin/feedback/([^/]+)/reply"'), 'portal.py routes the reply');
-say('the teacher can reply to a student’s feedback and the student sees it in their list');
+say('the owner can reply to a user’s feedback and the user sees it in their list');
 
 // 6. Text only: no HTML is built from text in the new code
-for (const file of ['web/inbox.js', 'web/teacher.js', 'web/feedback.js']) {
+for (const file of ['web/inbox.js', 'web/feedback.js']) {
   const src = read(file);
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|eval\(/.test(src), `${file} must not build HTML from text`);
 }

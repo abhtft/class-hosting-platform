@@ -1,6 +1,6 @@
 // Retiring the classic portal (web/portal-switch.js): every address of the classic pages opens the new portal (phase 1), Google returns of the
 // owner, admins and users go on to the new portal's #/signin, the user view and the GitHub return open there too (phase 2), an old saved classic
-// choice is removed, and the page is hidden while it moves. Only the screens shown inside the portal (?embed) stay classic.
+// choice is removed, and the page is hidden while it moves. Since phase 6 the classic pages are only forwarders: no classic screen is left.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,10 +64,9 @@ assert.equal(open('/student.html', { google: true }).replaced, '/app/index.html#
 assert.equal(open('/student.html?classic').replaced, '/app/index.html#/workspace');
 assert.equal(open('/teacher.html?classic').replaced, '/app/index.html#/admin');
 
-// ---- only the screens shown inside the new portal stay on the classic page ----
-for (const url of ['/teacher.html?embed=library&theme=dark', '/student.html?embed=github,deploy,guide', '/teacher.html?embed=drawer&id=1']) {
-  assert.equal(open(url).replaced, null, `${url} stays on the classic page`);
-}
+// ---- an old ?embed address (the frames of phases 1-5) opens the new portal too ----
+assert.equal(open('/teacher.html?embed=library&theme=dark').replaced, '/app/index.html#/admin');
+assert.equal(open('/student.html?embed=github,deploy,guide').replaced, '/app/index.html#/workspace');
 assert.equal(open('/help.html').replaced, null, 'other pages are not touched');
 assert.equal(open('/github.html?code=1').replaced, null);
 
@@ -75,9 +74,11 @@ assert.equal(open('/github.html?code=1').replaced, null);
 assert.equal(open('/teacher.html', { storage: false }).replaced, '/app/index.html#/admin');
 assert.equal(open('/student.html?code=abc&state=xyz', { storage: false }).replaced, '/app/index.html?code=abc&state=xyz#/signin');
 
-// ---- the pages run it first, before anything draws; the portal default switch is gone ----
-for (const page of ['web/index.html', 'web/teacher.html', 'web/student.html']) {
+// ---- the pages are forwarders: the switch first, no classic script, a plain link for a browser that will not move ----
+for (const [page, side] of [['web/index.html', ''], ['web/teacher.html', 'admin'], ['web/student.html', 'workspace']]) {
   const html = read(page);
+  assert.deepEqual([...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['portal-switch.js'], `${page} loads only the switch`);
+  assert.ok(html.includes(`href="app/index.html#/${side}"`), `${page} links to the new portal`);
   const head = html.slice(0, html.indexOf('</head>'));
   assert.ok(head.indexOf('<script src="portal-switch.js"></script>') > 0, `${page} loads the switch`);
   assert.ok(head.indexOf('src="portal-switch.js"') < head.indexOf('<link rel="stylesheet"') && head.indexOf('src="portal-switch.js"') < head.indexOf('<meta charset'), `${page} decides first`);
@@ -85,19 +86,18 @@ for (const page of ['web/index.html', 'web/teacher.html', 'web/student.html']) {
 }
 assert.ok(!existsSync(join(root, 'web', 'portal-default.js')), 'web/portal-default.js is gone');
 assert.ok(!read('admin.mjs').includes('PORTAL_NEW_DEFAULT') && !read('starter/publish-files.mjs').includes('withPortalDefault'), 'the publish has no portal default switch');
-for (const f of ['portal/src/components/shell/AppShell.tsx', 'portal/src/components/shell/LegacyFrame.tsx', 'portal/src/pages/Landing.tsx', 'portal/index.html']) {
+for (const f of ['portal/src/components/shell/AppShell.tsx', 'portal/src/pages/Landing.tsx', 'portal/index.html']) {
   assert.ok(!read(f).includes('?portal=classic') && !read(f).includes('teacher.html?classic'), `${f}: no classic links`);
 }
 
-// ---- the new portal finishes the Google return, and a classic screen in a frame hands a signed-out session to the portal ----
+// ---- the new portal finishes the Google return and opens the user view; the classic scripts and frames are gone ----
 assert.match(read('portal/src/App.tsx'), /top === 'signin'\) page = <GoogleReturn \/>/);
 assert.match(read('portal/src/lib/google.ts'), /'\/api\/teacher\/google\/login' : '\/api\/student\/google\/login'/);
 assert.match(read('portal/src/pages/student/StudentLogin.tsx'), /startGoogle\(google, 'student'\)/, 'the Google button is in the new portal');
 assert.ok(!/href="[^"]*student\.html/.test(read('portal/src/pages/student/StudentLogin.tsx')), 'no link to the classic page');
-assert.match(read('web/teacher.js'), /win\.location\.href = 'app\/index\.html#\/workspace\?preview=1'/, 'the user view opens in the new portal');
+assert.match(read('portal/src/lib/user-view.ts'), /index\.html#\/workspace\?preview=1/, 'the user view opens in the new portal');
 assert.match(read('web/github_return.js'), /go\('app\/index\.html#\/workspace\/projects\?github=connected'\)/, 'the GitHub return goes back to My projects');
-assert.match(read('web/embed.js'), /export function embedSignedOut\(\)/);
-assert.match(read('portal/src/components/shell/LegacyFrame.tsx'), /portal-embed-signed-out'\) setSession\(target\.page, null\)/);
-for (const f of ['web/teacher.js', 'web/student.js']) assert.match(read(f), /if \(EMBED\) embedSignedOut\(\)/, `${f} hands a 401 to the portal`);
+for (const f of ['web/teacher.js', 'web/student.js', 'web/embed.js', 'portal/src/components/shell/LegacyFrame.tsx']) assert.ok(!existsSync(join(root, f)), `${f} is gone`);
+assert.ok(!/body\.embed/.test(read('web/shared.css')), 'shared.css has no frame styles left');
 
 console.log('test_portal_switch.mjs: all passed');

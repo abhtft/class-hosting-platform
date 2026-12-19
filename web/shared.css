@@ -388,34 +388,3 @@ body:has(dialog[open]) { overflow: hidden; }
 .badge.soft { background: var(--line); color: var(--text); }
 .fb-reply { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); }
 
-/* Embed mode (web/embed.js): a classic screen shown inside the new portal. Its own header, tabs and tiles are hidden; the portal has them. */
-body.embed main { max-width: none; padding: 0 0 24px; }
-body.embed .topbar, body.embed #stats, body.embed .tabs, body.embed #created, body.embed #updates, body.embed .site-header { display: none !important; }
-body.embed .embed-hidden { display: none !important; }
-body.embed #panel { border: 0; box-shadow: none; padding: 0; background: transparent; }
-body.embed-drawer main { padding: 0 !important; }
-body.embed-drawer #toolbar, body.embed-drawer #panel, body.embed-drawer #error:empty { display: none !important; }
-body.embed-drawer .drawer-head, body.embed-drawer .drawer-status { display: none !important; }
-body.embed-drawer .drawer-body { padding: 4px 0 8px; }
-body.embed-drawer dialog.drawer[open] { position: static; inset: auto; margin: 0; width: 100%; max-width: none; height: auto; max-height: none; border: 0; box-shadow: none; transform: none; }
-/* Embed mode takes the new portal's look (portal/src/styles.css): zinc greys and a graphite primary, never blue. The portal passes its theme
-   (?theme=light|dark), so the screen follows the portal's choice, not only the device's. Inset boxes use the portal's second surface. */
-body.embed {
-  --bg: #f4f4f5; --card: #ffffff; --text: #18181b; --muted: #52525b; --line: #d4d4d8;
-  --accent: #27272a; --accent-text: #fafafa;
-  --ok: #166534; --ok-bg: #dcfce7; --warn: #854d0e; --warn-bg: #fef9c3; --bad: #991b1b; --bad-bg: #fee2e2; --off: #52525b; --off-bg: #f4f4f5;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-}
-:root[data-theme="dark"] body.embed {
-  --bg: #232329; --card: #18181b; --text: #f4f4f5; --muted: #a1a1aa; --line: #3f3f46;
-  --accent: #e4e4e7; --accent-text: #18181b;
-  --ok: #4ade80; --ok-bg: #14321f; --warn: #facc15; --warn-bg: #3a2f0b; --bad: #f87171; --bad-bg: #3d1d1b; --off: #a1a1aa; --off-bg: #27272a;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body.embed {
-    --bg: #232329; --card: #18181b; --text: #f4f4f5; --muted: #a1a1aa; --line: #3f3f46;
-    --accent: #e4e4e7; --accent-text: #18181b;
-    --ok: #4ade80; --ok-bg: #14321f; --warn: #facc15; --warn-bg: #3a2f0b; --bad: #f87171; --bad-bg: #3d1d1b; --off: #a1a1aa; --off-bg: #27272a;
-  }
-}
-body.embed { background: transparent; } /* the portal's own page shows behind the screen */

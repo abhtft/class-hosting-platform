@@ -14,8 +14,8 @@ const say = (m) => console.log(`✔ ${m}`);
 const script = read('starter/template/frontend/public/app-update.js');
 
 assert.equal(read('web/app-update.js'), script, 'web/app-update.js must equal the kit copy');
-for (const page of ['web/teacher.html', 'web/student.html']) assert.ok(read(page).includes('<script src="app-update.js" defer></script>'), `${page} loads app-update.js`);
-say('the portal copy equals the kit script and both portal pages load it');
+assert.ok(read('portal/index.html').includes('<script src="../app-update.js" defer></script>'), 'the new portal loads app-update.js');
+say('the portal copy equals the kit script and the new portal loads it');
 assert.ok(!/localStorage|sessionStorage|document\.cookie|indexedDB|caches\.|serviceWorker|innerHTML|eval\(/.test(script), 'stores nothing, no service worker, no HTML from text');
 assert.ok(script.includes("cache: 'no-store'"), 'the check is never answered from a cache');
 say('the script stores nothing, registers no service worker, writes no HTML from text and never reads a cached answer');
