@@ -55,3 +55,7 @@ declare module '@web/check.js' {
 declare module '@web/zip.js' {
   export function buildZip(entries: { path: string; file: File }[], onProgress?: (done: number, total: number) => void): Promise<Blob>;
 }
+declare module '@web/backend-check.js' {
+  export const BACKEND_LIMITS: { files: number; unzippedBytes: number; zipBytes: number };
+  export function analyzeBackend(items: { path: string; file: File }[]): { ok: boolean; files: { path: string; file: File }[]; checks: { level: 'ok' | 'warn' | 'error'; text: string }[] };
+}

@@ -1,11 +1,10 @@
 // Leads and feedback: the student's own lead numbers (masked contacts unless the teacher chose otherwise) with a 14-day chart, then
-// the classic visitor feedback card.
+// the visitor feedback card.
 import { Inbox } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { ChartCard, Kpi } from '@/components/charts/ChartCard';
 import { BarList } from '@/components/charts/Bars';
 import { PageHeader } from '@/components/shell/AppShell';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, ErrorState, Loading, Skeleton } from '@/components/ui/states';
@@ -13,6 +12,7 @@ import { ago, dayShort, num } from '@/lib/format';
 import { useResource } from '@/lib/resource';
 import { leadPoints, loadStudentLeads, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
+import { SiteFeedbackCard } from './SiteFeedbackCard';
 
 const TrendChart = lazy(() => import('@/components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 const L = S.student.leads;
@@ -66,15 +66,14 @@ function Leads() {
 
 export function StudentLeadsPage({ t }: { t: StudentToken }) {
   const leadsOn = Boolean(t.leads?.available && t.leads.enabled);
-  const feedbackOn = Boolean(t.site_feedback?.available && t.site_feedback.enabled);
+  const feedbackOn = Boolean(t.site_feedback?.available); // switched off still shows the messages sent before
   return (
     <>
       <PageHeader title={S.studentNav.leads} description={L.description} />
       {leadsOn ? <Leads /> : <Empty icon={<Inbox />} title={L.off}>{L.offText}</Empty>}
       {feedbackOn ? (
         <section className="mt-6" aria-label={L.feedback}>
-          <h2 className="m-0 mb-2 text-sm font-semibold">{L.feedback}</h2>
-          <LegacyFrame target={{ page: 'student', embed: 'site-feedback' }} title={L.feedback} minHeight={160} />
+          <SiteFeedbackCard />
         </section>
       ) : null}
     </>

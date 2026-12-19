@@ -225,6 +225,128 @@ export const S = {
         nobodyGoogle: 'An admin switched the Playground on, but nobody on this project has signed in with Google yet, and the Playground needs that. Ask an admin to add your Google address to this project, then sign in with Google.',
         make: 'An admin switched the Playground on: connect GitHub and press Make my playground on the project in My projects.' },
     },
+    siteFeedback: {
+      title: 'Feedback from your site’s visitors', open: (n: number) => `${n} open`,
+      on: 'What visitors sent with the Feedback button on your site. An admin sees it too. Kept 180 days.',
+      off: 'An admin has switched the Feedback button off for your site. Messages sent before stay here.',
+      none: 'No feedback from visitors yet.', download: 'Download CSV', refresh: 'Refresh', done: 'Done', openState: 'Open', markDone: 'Mark done', reopen: 'Reopen',
+      types: { bug: 'Problem', idea: 'Idea', ux: 'Design', other: 'Other' } as Record<string, string>,
+      page: (p: string) => `Page ${p}`,
+    },
+    limits: {
+      title: 'My settings and requests', description: 'Set by an admin. To change a limit, send a request, and an admin decides.',
+      waiting: (n: number) => `${n} ${n === 1 ? 'request' : 'requests'} waiting`,
+      head: ['Setting', 'Your value', 'Most you can ask for', ''], on: 'On', off: 'Off',
+      askOn: 'Ask to switch on', change: 'Request change', asked: (v: string) => `Asked ${v}, waiting`,
+      askOnTitle: (label: string) => `Ask to switch on: ${label}`, changeTitle: (label: string) => `Request change: ${label}`,
+      switchText: 'An admin decides whether to switch this on.', numberText: (now: string) => `Now: ${now}. An admin will approve or decline.`,
+      value: (from: string, to: string) => `New value (from ${from} to ${to})`, note: 'Note (optional)', notePlaceholder: 'For example, I need this for a client launch',
+      send: 'Send request', sent: 'Request sent to an admin', history: 'Your requests', switchOn: 'switch on',
+      pending: 'waiting for an admin', approved: (d: string) => `approved on ${d}`, declined: (reason: string) => (reason ? `declined: “${reason}”` : 'declined'),
+    },
+    backend: {
+      title: 'Backend', placeholder: 'index.mjs or app.py', notEnabled: 'An admin has not switched on a backend for you. Ask an admin if your project needs one.',
+      off: 'An admin turned your backend off, so it is not answering requests. Deploys are paused until it is turned on again.',
+      intro: (site: string, l: { timeout_seconds: number; memory_mb: number; zip_mb: number }) => `Add a function that visitors reach at ${site}/api/… Upload a folder or zip with index.mjs (Node 22) or app.py (Python 3.12) exporting a handler. Limits: ${l.timeout_seconds} s per request, ${l.memory_mb} MB, ${l.zip_mb} MB zip.`,
+      creating: 'Deploying your function. This usually takes a few seconds.', failed: (e: string) => `Deployment failed: ${e}`,
+      ready: 'Ready', runtime: (node: boolean) => (node ? 'Node 22' : 'Python 3.12'), deployed: (d: string) => `deployed ${d}`,
+      tryIt: 'Try it:', oneRun: '(counts as one run)',
+      runs: { label: 'Runs used', text: (used: string, limit: string, period: string) => `${used} / ${limit} runs ${period}`, resets: (d: string) => ` · resets ${d}`,
+        period: { day: 'today', month: 'this month', total: 'in total' } as Record<string, string>,
+        full: 'The allowance is used up, so visitors get a “used its allowed runs” message. Ask an admin for more.',
+        most: 'You have used most of your run allowance. Ask an admin if you need more.' },
+      upload: { folder: 'Choose backend folder', zip: 'Choose .zip', first: 'Upload and deploy', again: 'Upload new version',
+        zipItem: (name: string, size: string) => `${name} (${size} MB). The server checks the contents when you deploy.`,
+        preparing: 'Preparing…', uploading: 'Uploading…', deploying: 'Deploying…',
+        tooBig: (size: string, limit: number) => `The zipped backend is ${size} MB; the limit is ${limit} MB. Bundle your dependencies or remove unused files.`,
+        rejected: (status: number) => `The upload was rejected (${status}).` },
+      env: { title: 'Environment variables', text: 'Use these for secrets such as database URLs or API keys. Values are write-only: the portal can never show them again.',
+        none: 'None yet.', name: 'NAME', nameLabel: 'Variable name', value: 'value (hidden, never shown again)', valueLabel: 'Variable value', save: 'Save variable', saved: 'Saved', remove: 'Delete' },
+      per: { day: 'per day', month: 'per month', total: 'in total' } as Record<string, string>,
+      ai: { off: 'Platform AI is not switched on for you. If your project needs an AI model, ask an admin: it comes with a spending cap and needs no key of your own.',
+        title: 'Platform AI', label: 'AI allowance used',
+        text: 'An admin switched on AI for your backend, with a spending cap and no key of your own. These variables are set for your function automatically:',
+        model: (model: string, provider: string) => `The model is ${model}${provider === 'gemini' ? ' (Google Gemini)' : provider === 'bedrock' ? ' (Amazon Bedrock)' : ''}. They work with any OpenAI-compatible library.`,
+        meter: (used: string, cap: string, period: string) => `${used} of ${cap} ${period}`, calls: (n: string) => ` (about ${n} ordinary answers)`,
+        full: 'Your AI allowance is used up, so AI calls fail until it resets. Catch the error in your code and show a friendly message. Ask an admin for more.',
+        paused: 'Your AI key is paused while your project is not active.', example: (node: boolean) => `Example (${node ? 'Node' : 'Python'})`,
+        tips: { key: 'Never send the key to the browser or print it in logs. Your page calls your own /api/… route, and that route calls the AI.',
+          slow: (s: number) => `Answers take a few seconds. While AI is on your function may run up to ${s} s. Keep max_tokens small.`,
+          quota429: 'When the allowance is used up, the call returns an error (HTTP 429, “insufficient_quota”). Answers are not streamed: leave stream out.',
+          quota403: 'When the allowance is used up, the call returns an error (HTTP 403, “Key limit exceeded”). Handle it with a friendly message.',
+          privacy: 'Your prompts are sent to the AI provider. Do not send personal or private data.' } },
+      storage: { off: 'Platform storage is not switched on for you. If your project needs to save data or files (scores, notes, uploads), ask an admin: it comes with size limits and needs no database of your own.',
+        title: 'Platform storage', checking: 'Checking your files…',
+        text: 'An admin switched on storage for your backend: a small database and a file area, with no setup. These variables are set for your function automatically:',
+        helper: 'Use the helper in your backend folder; do not call them yourself.',
+        data: { label: 'Database size used', text: (used: string, limit: number, items: string, max: string) => `Data: ${used} of ${limit} MB (${items} of ${max} items)` },
+        files: { label: 'File space used', text: (count: number, max: number, used: string, limit: number) => `Files: ${count} of ${max}, ${used} of ${limit} MB` },
+        ops: { label: 'Operations used', text: (used: string, limit: string, period: string) => `${used} of ${limit} operations ${period} (every read, write or file call counts)` },
+        full: 'Your storage allowance is used up for now, so storage calls fail until it resets. Handle the error in your code. Ask an admin for more.',
+        tips: { size: (kb: number, mb: number) => `A value is up to ${kb} KB; a file is up to ${mb} MB. Everything is private to you.`,
+          secrets: 'Do not store secrets or other people’s personal data in records or files.',
+          input: 'Anyone who can reach your page can call your routes, so check the input before you save it.',
+          errors: 'When something is full or the allowance is used up, the helper raises an error with a clear message. Show a friendly one.' } },
+      logs: { show: 'Show recent logs', window: 'How far back', windows: [[15, '15 minutes'], [60, '1 hour'], [180, '3 hours']] as [number, string][], errors: 'Errors only',
+        more: '(More lines than could be read: showing the newest. Choose a shorter time.)', none: (errors: boolean, minutes: number) => `No ${errors ? 'error ' : ''}log lines in the last ${minutes} minutes.` },
+      remove: 'Remove backend', removeTitle: 'Remove your backend?', removeText: 'Your function and its logs are deleted. The run allowance and an admin’s settings stay.', removeOk: 'Remove',
+      examples: {
+        aiPython: `import json, os, urllib.request
+
+def ask_ai(prompt):
+    request = urllib.request.Request(
+        os.environ["OPENAI_BASE_URL"] + "/chat/completions",
+        data=json.dumps({"model": os.environ["AI_MODEL"], "max_tokens": 300,
+                         "messages": [{"role": "user", "content": prompt}]}).encode(),
+        headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)["choices"][0]["message"]["content"]`,
+        aiNode: `export async function askAi(prompt) {
+  const response = await fetch(\`\${process.env.OPENAI_BASE_URL}/chat/completions\`, {
+    method: 'POST',
+    headers: { Authorization: \`Bearer \${process.env.OPENAI_API_KEY}\`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: process.env.AI_MODEL, max_tokens: 300, messages: [{ role: 'user', content: prompt }] }),
+  });
+  if (!response.ok) throw new Error(\`AI error \${response.status}\`);
+  return (await response.json()).choices[0].message.content;
+}`,
+        storagePython: `import class_storage as storage     # class_storage.py is in your backend folder (kit)
+
+storage.put("scores", "alice", {"points": 3})            # save a record (any JSON up to 64 KB)
+record = storage.get("scores", "alice", default=None)    # read it back
+rows = storage.items("scores")                           # [{"id": ..., "value": ...}, ...]
+storage.delete("scores", "alice")
+
+link = storage.files.upload_url("photo.png", 20000, "image/png")   # the browser posts the file straight to it
+storage.files.list(); storage.files.url("photo.png"); storage.files.delete("photo.png")`,
+        storageNode: `import * as storage from './class_storage.mjs';   // class_storage.mjs is in your backend folder (kit)
+
+await storage.put('scores', 'alice', { points: 3 });
+const record = await storage.get('scores', 'alice', null);
+const rows = await storage.items('scores');
+await storage.del('scores', 'alice');
+
+const link = await storage.files.uploadUrl('photo.png', 20000, 'image/png');
+await storage.files.list(); await storage.files.url('photo.png'); await storage.files.delete('photo.png');`,
+      },
+    },
+    domain: {
+      title: 'Custom domain', label: 'Your domain', placeholder: 'www.example.com', save: 'Save',
+      off: 'Your own domain is not switched on for this project. Ask an admin if you would like it.',
+      intro: 'Use your own address, for example yourname.com. Your site opens at www.yourname.com first; after that you can add yourname.com (without www), which sends visitors to the www address. You add DNS records at your domain provider, and HTTPS is set up automatically.',
+      steps: ['Add the DNS record', 'HTTPS certificate', 'Finishing setup', 'Live'], domainLabel: 'Domain',
+      addRecord: 'At your domain’s DNS provider, add this record:', type: 'Type', name: 'Name', target: 'Target', value: 'Value', provider: 'Provider',
+      fullName: (domain: string, host: string) => `Some providers want the full name (${domain}) instead of just “${host}”. On Cloudflare, set the record to DNS only (grey cloud). This screen updates by itself.`,
+      open: (url: string) => `Open ${url}`, remove: 'Remove domain', removeTitle: 'Remove your custom domain?',
+      removeText: (domain: string, url: string) => `${domain} will stop showing your site. Your ${url} address keeps working.`, removeOk: 'Remove',
+      bare: { title: 'Without www', titleWith: (d: string) => `Without www: ${d}`, add: (d: string) => `Also open ${d}`,
+        text: (bare: string, www: string) => `Let visitors who type ${bare} reach your site too. They are sent to ${www}.`,
+        noCname: 'A name without www cannot have a normal CNAME, so add the record your DNS provider offers for it:',
+        rows: [['Cloudflare', 'CNAME (flattened)', '@'], ['Route 53', 'A, Alias: yes', ''], ['Others', 'ALIAS or ANAME', '@']] as [string, string, string][],
+        txt: 'Then add these two TXT records too. They prove to AWS that the name is yours (a flattened or ALIAS record alone does not):',
+        help: (bare: string, www: string) => `Some providers want full names (${bare}, _cf-challenge.${bare}, _.${bare}). On Cloudflare, a CNAME on the root name is flattened automatically; set it to DNS only (grey cloud). If your provider has no ALIAS or ANAME record, use its forwarding or redirect to https://${www} instead (some providers forward only http). This part updates by itself.`,
+        last: (e: string) => `Last check: ${e}` },
+    },
     preview: { banner: (name: string) => `Admin preview of ${name}. Changes here change the real project.`, waiting: 'Opening the user view…',
       noOpener: 'Open the user view from the project in the admin console.', end: 'End preview', ended: 'The preview has ended. You can close this tab.' },
     overview: {

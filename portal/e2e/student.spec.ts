@@ -45,6 +45,9 @@ test('leads and settings open', async ({ page }) => {
   await signInStudent(page, 'Priya Test');
   await page.goto('#/workspace/leads');
   await expect(page.getByRole('heading', { level: 1, name: 'Leads and feedback' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
   await page.goto('#/workspace/settings');
-  await expect(page.locator('iframe')).toHaveAttribute('src', /embed=settings/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 3)
+  await expectAccessible(page);
 });
