@@ -503,6 +503,11 @@ await step('portal help and feedback UI: Help page, Feedback button on all porta
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('portal user guide: slides for every part, no inline script or HTML strings, new names, linked from Help and both sides', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_guide.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('portal phone layout and install-as-app: viewport, 44px targets, manifest, icons, install.js matches the kit, no service worker', () => {
   const r = spawnSync('node', [join(here, 'test_portal_mobile.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

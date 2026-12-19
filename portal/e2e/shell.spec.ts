@@ -6,6 +6,7 @@ test('the start page offers the teacher and the student door', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Margdarshak Apps' })).toBeVisible();
   await expect(page.getByRole('link', { name: /I run the platform/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /I build an app or site/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open the user guide/ })).toHaveAttribute('href', '../guide.html');
   await expectAccessible(page);
   await expect(page).toHaveScreenshot('landing.png');
 });

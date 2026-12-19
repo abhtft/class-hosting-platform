@@ -1,7 +1,7 @@
 // The frame of every signed-in screen: a sidebar of sections (a sheet on phones), a header with search, the freshness stamp, theme,
 // what's new and the account menu, and the page itself. One shell for the teacher and the student, so both feel like one product.
 import * as D from '@radix-ui/react-dialog';
-import { CircleHelp, Keyboard, LogOut, Menu as MenuIcon, MessageSquarePlus, Search, X } from 'lucide-react';
+import { BookOpen, CircleHelp, Keyboard, LogOut, Menu as MenuIcon, MessageSquarePlus, Search, X } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -17,7 +17,7 @@ import { Freshness } from './Freshness';
 import { Shortcuts } from './Shortcuts';
 import { ThemeMenu } from './ThemeMenu';
 import { WhatsNew } from './WhatsNew';
-import { LOGO } from '@/lib/brand';
+import { GUIDE, LOGO } from '@/lib/brand';
 
 /** The portal's Help page (web/help.html), next to the new portal's folder. */
 const HELP = '../help.html';
@@ -62,12 +62,14 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
   const go = useMemo(() => Object.fromEntries(items.filter((i) => i.shortcut).map((i) => [i.shortcut!, () => navigate(i.path)])), [items]);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openHelp = useCallback(() => setHelp(true), []);
+  const openGuide = useCallback(() => { window.open(GUIDE, '_blank', 'noopener'); }, []);
   useShortcuts({ palette: openPalette, help: openHelp, go });
   useCommands(`${side}-pages`, [
     ...items.map((i) => ({ id: `page:${i.key}`, group: 'pages' as const, label: i.label, run: () => navigate(i.path) })),
     { id: 'action:shortcuts', group: 'actions', label: S.shell.shortcuts, run: openHelp },
     { id: 'action:feedback', group: 'actions', label: S.shell.feedback, run: () => setFeedback(true) },
     { id: 'action:help', group: 'actions', label: S.shell.help, run: () => window.open(HELP, '_blank', 'noopener') },
+    { id: 'action:guide', group: 'actions', label: S.shell.guide, run: openGuide },
     { id: 'action:signout', group: 'actions', label: VERBS.signOut, run: onSignOut },
   ], [items, onSignOut]);
 
@@ -123,6 +125,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
             <MenuContent>
               {account ? <MenuLabel>{account}</MenuLabel> : null}
               <MenuItem onSelect={() => setFeedback(true)}><MessageSquarePlus />{S.shell.feedback}</MenuItem>
+              <MenuItem onSelect={openGuide}><BookOpen />{S.shell.guide}</MenuItem>
               <MenuItem asChild><a href={HELP} target="_blank" rel="noopener"><CircleHelp />{S.shell.help}</a></MenuItem>
               <MenuItem onSelect={openHelp}><Keyboard />{S.shell.shortcuts}</MenuItem>
               <MenuSeparator />

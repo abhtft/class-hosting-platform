@@ -1,6 +1,6 @@
 // The first page (decision S21): two clear doors, teacher or student, and the classic pages for anyone who prefers them.
-import { ArrowRight, GraduationCap, UserRound } from 'lucide-react';
-import { LOGO } from '@/lib/brand';
+import { ArrowRight, BookOpen, GraduationCap, UserRound } from 'lucide-react';
+import { GUIDE, LOGO } from '@/lib/brand';
 import { S } from '@/lib/strings';
 import { ThemeMenu } from '@/components/shell/ThemeMenu';
 
@@ -30,6 +30,10 @@ export function Landing() {
           <Door href="#/admin" icon={<GraduationCap />} title={S.landing.teacher} hint={S.landing.teacherHint} />
           <Door href="#/workspace" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
         </div>
+        <a href={GUIDE} className="flex items-start gap-3 text-sm text-muted no-underline hover:text-fg">
+          <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span><span className="font-medium text-fg">{S.landing.guide}</span><span className="block">{S.landing.guideHint}</span></span>
+        </a>
       </main>
     </div>
   );
