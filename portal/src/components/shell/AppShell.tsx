@@ -1,7 +1,7 @@
 // The frame of every signed-in screen: a sidebar of sections (a sheet on phones), a header with search, the freshness stamp, theme,
 // what's new and the account menu, and the page itself. One shell for the teacher and the student, so both feel like one product.
 import * as D from '@radix-ui/react-dialog';
-import { Keyboard, LogOut, Menu as MenuIcon, Search, X } from 'lucide-react';
+import { BookOpen, Keyboard, LogOut, Menu as MenuIcon, Search, X } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -16,7 +16,7 @@ import { Freshness } from './Freshness';
 import { Shortcuts } from './Shortcuts';
 import { ThemeMenu } from './ThemeMenu';
 import { WhatsNew } from './WhatsNew';
-import { LOGO } from '@/lib/brand';
+import { GUIDE, LOGO } from '@/lib/brand';
 
 export type NavItem = { key: string; label: string; icon: ReactNode; path: string; badge?: number | string; shortcut?: string };
 
@@ -57,10 +57,12 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
   const go = useMemo(() => Object.fromEntries(items.filter((i) => i.shortcut).map((i) => [i.shortcut!, () => navigate(i.path)])), [items]);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openHelp = useCallback(() => setHelp(true), []);
+  const openGuide = useCallback(() => { window.open(GUIDE, '_blank', 'noopener'); }, []);
   useShortcuts({ palette: openPalette, help: openHelp, go });
   useCommands(`${side}-pages`, [
     ...items.map((i) => ({ id: `page:${i.key}`, group: 'pages' as const, label: i.label, run: () => navigate(i.path) })),
     { id: 'action:shortcuts', group: 'actions', label: S.shell.shortcuts, run: openHelp },
+    { id: 'action:guide', group: 'actions', label: S.shell.guide, run: openGuide },
     { id: 'action:signout', group: 'actions', label: VERBS.signOut, run: onSignOut },
   ], [items, onSignOut]);
 
@@ -115,6 +117,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
             </MenuTrigger>
             <MenuContent>
               {account ? <MenuLabel>{account}</MenuLabel> : null}
+              <MenuItem onSelect={openGuide}><BookOpen />{S.shell.guide}</MenuItem>
               <MenuItem onSelect={openHelp}><Keyboard />{S.shell.shortcuts}</MenuItem>
               <MenuSeparator />
               <MenuItem onSelect={onSignOut}><LogOut />{VERBS.signOut}</MenuItem>
