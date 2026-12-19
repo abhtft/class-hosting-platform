@@ -1,5 +1,7 @@
 # Architecture (Chatwoot agent platform part)
 
+> **Portal pages (Dec 2026):** the classic pages are retired. Where a line below names a classic script (`web/teacher.js`, `web/student.js`, `web/google.js`, `web/limits.js` and the like), the same screen now lives in the new portal under `portal/src/` (see docs/PORTAL_APP.md); the server side is unchanged.
+
 This file explains what lives where and how the pieces fit, for a person taking over. The whole class platform is described in `docs/TEACHER_ARCHITECTURE.md`; the adapter in detail in `docs/CHATWOOT_ADAPTER.md`; every limit in `docs/SETTINGS.md`.
 
 ## The flow of a customer message

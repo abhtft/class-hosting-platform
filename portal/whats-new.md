@@ -6,6 +6,8 @@ Write them for the people who use the portal: what they can now do, in plain wor
 ## December 2026
 
 - Signing in, with a password or with Google, now opens this portal straight away.
+- The portal's own address opens it too, and every old link still works.
+- Send feedback and Help are in the account menu on every screen. Users can also see their earlier feedback and the replies.
 - The portal is called Margdarshak Apps, with Owner, Admin and User roles.
 - A new look: Home, Inbox, Projects, Leads, Insights and Settings for the owner and admins, and a workspace for users.
 - Leads have a board, a table, a funnel and a 30-day trend.

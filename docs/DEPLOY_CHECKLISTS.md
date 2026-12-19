@@ -53,7 +53,7 @@ From the laptop clone, on `develop`:
 - [ ] Only if testing sign-in: put the dev Google client in Parameter Store as `/student-deploy-dev/auth-google` (SecureString).
 - [ ] `node setup.mjs verify --stack student-hosting-dev --profile <new>`: every line `ok`.
 - [ ] `node setup.mjs status --stack student-hosting-dev --profile <new>` shows the `-dev` version.
-- [ ] On `https://deploy.dev.<root>/teacher.html`, create test students named `zz-e2e` and any other `zz-` names.
+- [ ] On `https://deploy.dev.<root>/` (admin console), create test students named `zz-e2e` and any other `zz-` names.
 - [ ] One line in DEPLOY-LOG.md (stack `student-hosting-dev`, commit, result).
 
 Done when: dev answers on `deploy.dev.<root>`, `verify` passes, and the laptop has `.class-platform/install-student-hosting-dev.json`.

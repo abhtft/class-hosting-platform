@@ -140,24 +140,4 @@ for (const [n, want] of [[0, '$0.00'], [0.25, '$0.25'], [0.5, '$0.50'], [0.1, '$
   assert.equal(usd(n), want, `usd(${n})`);
 }
 
-// the "Start here" card: only well-formed GitHub repository addresses produce links, and links never carry anything but owner/repo
-const { parseRepo, repoLinks, KIT_FILES, setupCommand, mcpEntry, vscodeInstallLink, antigravityConfig } = await import('../web/github.js');
-// connecting an editor without a download: the command, the editor entry and the VS Code install link
-assert.equal(setupCommand('https://deploy.example.com/'), 'npx -y https://deploy.example.com/class-platform-mcp.tgz setup');
-assert.deepEqual(mcpEntry('1.2.3', 'https://deploy.example.com/'), { command: 'npx', args: ['-y', 'https://deploy.example.com/class-platform-mcp-1.2.3.tgz'] });
-assert.deepEqual(mcpEntry('1.2.3', 'https://deploy.example.com', true), { command: 'cmd', args: ['/c', 'npx', '-y', 'https://deploy.example.com/class-platform-mcp-1.2.3.tgz'] });
-const link = vscodeInstallLink(mcpEntry('1.2.3', 'https://deploy.example.com'));
-assert.ok(link.startsWith('vscode:mcp/install?'));
-assert.deepEqual(JSON.parse(decodeURIComponent(link.slice('vscode:mcp/install?'.length))), { name: 'class-platform', command: 'npx', args: ['-y', 'https://deploy.example.com/class-platform-mcp-1.2.3.tgz'] });
-assert.deepEqual(JSON.parse(antigravityConfig(mcpEntry('1.2.3', 'https://x.example'))).mcpServers['class-platform'].command, 'npx');
-assert.ok(!/mds_/.test(link + antigravityConfig(mcpEntry('1', 'https://x.example'))), 'no token in any link or config text');
-assert.deepEqual(parseRepo('https://github.com/alice/my-site'), { owner: 'alice', repo: 'my-site', base: 'https://github.com/alice/my-site' });
-assert.equal(parseRepo('github.com/alice/my-site.git/').base, 'https://github.com/alice/my-site');
-assert.equal(parseRepo('  https://www.github.com/Alice-1/repo_name.v2  ').repo, 'repo_name.v2');
-for (const bad of ['', 'https://github.com/alice', 'https://evil.com/alice/repo', 'https://github.com/alice/repo/extra', 'http://github.com/alice/repo', 'https://github.com/-bad-/repo',
-  'https://github.com/alice/..', 'https://github.com/alice/repo?x=1', 'https://github.com/alice/repo#frag', 'javascript:alert(1)', 'https://github.com/alice/re po', 'https://github.com/a"b/repo']) {
-  assert.equal(parseRepo(bad), null, `must reject: ${bad}`);
-}
-assert.deepEqual(repoLinks(parseRepo('https://github.com/alice/site')), {
-  secret: 'https://github.com/alice/site/settings/secrets/actions/new', actions: 'https://github.com/alice/site/actions', settings: 'https://github.com/alice/site/settings' });
-assert.deepEqual(KIT_FILES, { zip: 'starter-kit.zip', version: 'kit-version.json' });
+// the Start here card's rules (repository addresses, editor setup) are tested with the new portal: portal/src/lib/start-here.test.ts

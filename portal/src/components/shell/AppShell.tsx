@@ -1,7 +1,7 @@
 // The frame of every signed-in screen: a sidebar of sections (a sheet on phones), a header with search, the freshness stamp, theme,
 // what's new and the account menu, and the page itself. One shell for the teacher and the student, so both feel like one product.
 import * as D from '@radix-ui/react-dialog';
-import { Keyboard, LogOut, Menu as MenuIcon, Search, X } from 'lucide-react';
+import { CircleHelp, Keyboard, LogOut, Menu as MenuIcon, MessageSquarePlus, Search, X } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -12,11 +12,15 @@ import { SIDE_PATH, navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
 import { cn } from '@/lib/utils';
 import { CommandPalette } from './CommandPalette';
+import { FeedbackDialog } from './FeedbackDialog';
 import { Freshness } from './Freshness';
 import { Shortcuts } from './Shortcuts';
 import { ThemeMenu } from './ThemeMenu';
 import { WhatsNew } from './WhatsNew';
 import { LOGO } from '@/lib/brand';
+
+/** The portal's Help page (web/help.html), next to the new portal's folder. */
+const HELP = '../help.html';
 
 export type NavItem = { key: string; label: string; icon: ReactNode; path: string; badge?: number | string; shortcut?: string };
 
@@ -54,6 +58,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
 }) {
   const [help, setHelp] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const go = useMemo(() => Object.fromEntries(items.filter((i) => i.shortcut).map((i) => [i.shortcut!, () => navigate(i.path)])), [items]);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openHelp = useCallback(() => setHelp(true), []);
@@ -61,6 +66,8 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
   useCommands(`${side}-pages`, [
     ...items.map((i) => ({ id: `page:${i.key}`, group: 'pages' as const, label: i.label, run: () => navigate(i.path) })),
     { id: 'action:shortcuts', group: 'actions', label: S.shell.shortcuts, run: openHelp },
+    { id: 'action:feedback', group: 'actions', label: S.shell.feedback, run: () => setFeedback(true) },
+    { id: 'action:help', group: 'actions', label: S.shell.help, run: () => window.open(HELP, '_blank', 'noopener') },
     { id: 'action:signout', group: 'actions', label: VERBS.signOut, run: onSignOut },
   ], [items, onSignOut]);
 
@@ -115,6 +122,8 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
             </MenuTrigger>
             <MenuContent>
               {account ? <MenuLabel>{account}</MenuLabel> : null}
+              <MenuItem onSelect={() => setFeedback(true)}><MessageSquarePlus />{S.shell.feedback}</MenuItem>
+              <MenuItem asChild><a href={HELP} target="_blank" rel="noopener"><CircleHelp />{S.shell.help}</a></MenuItem>
               <MenuItem onSelect={openHelp}><Keyboard />{S.shell.shortcuts}</MenuItem>
               <MenuSeparator />
               <MenuItem onSelect={onSignOut}><LogOut />{VERBS.signOut}</MenuItem>
@@ -125,6 +134,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, child
       </div>
       <CommandPalette />
       <Shortcuts open={help} onOpenChange={setHelp} />
+      <FeedbackDialog side={side} open={feedback} onOpenChange={setFeedback} areas={items.map((i) => i.label)} area={items.find((i) => i.key === active)?.label ?? S.feedback.other} />
     </div>
   );
 }

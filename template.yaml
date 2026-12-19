@@ -2361,9 +2361,12 @@ Resources:
       Name: !Sub '${AWS::StackName}-portal'
       AutoPublish: true
       FunctionConfig:
-        Comment: Clean URLs for the portal pages; pass the real viewer IP to the API
+        Comment: The new portal at / and clean URLs; pass the real viewer IP to the API
         Runtime: cloudfront-js-2.0
       FunctionCode: |
+        function go(location) {
+          return { statusCode: 302, statusDescription: 'Found', headers: { location: { value: location }, 'cache-control': { value: 'no-store' } } };
+        }
         function handler(event) {
           var request = event.request;
           var uri = request.uri;
@@ -2378,9 +2381,13 @@ Resources:
             request.headers['x-viewer-host'] = { value: request.headers.host.value };
             return request;
           }
-          if (uri === '/') return request; // DefaultRootObject serves index.html
+          // The new portal lives in /app/ (its files link each other relatively), so the plain addresses send the browser there.
+          if (uri === '/' || uri === '/index.html' || uri === '/app') return go('/app/');
+          if (uri === '/admin' || uri === '/admin/' || uri === '/teacher' || uri === '/teacher/') return go('/app/#/admin');
+          if (uri === '/workspace' || uri === '/workspace/') return go('/app/#/workspace');
+          if (uri.indexOf('/app/') === 0 && uri.charAt(uri.length - 1) === '/') { request.uri = uri + 'index.html'; return request; }
           if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
-          if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /teacher -> /teacher.html
+          if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /student -> /student.html (Google's return address)
           return request;
         }
 

@@ -3,7 +3,7 @@
 //   - the built page loads only files that exist, and the publish step ships them
 //   - the bundle stays inside its budget
 //   - house rules for the sources: no inline styles without a reason, no blue, every user-facing word in strings.ts
-//   - embed mode of the classic pages (web/embed.js)
+//   - the classic pages are forwarders: no classic screen and no frame is left (retiring the classic portal, phase 6)
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -39,7 +39,7 @@ assert.ok(!built.some((f) => f.endsWith('.map')), 'no source maps are published'
 const { portalPageFiles } = await import(pathToFileURL(join(root, 'starter', 'publish-files.mjs')).href);
 const pages = new Map(portalPageFiles(root));
 for (const f of built) assert.ok(pages.has(`app/${f}`), `app/${f} is published`);
-assert.ok(pages.has('teacher.html') && pages.has('student.html'), 'the classic pages are still published');
+assert.ok(pages.has('teacher.html') && pages.has('student.html') && pages.has('portal-switch.js'), 'the forwarding pages are still published (old links, Google return address)');
 const admin = readFileSync(join(root, 'admin.mjs'), 'utf8');
 for (const ext of new Set(built.map((f) => f.slice(f.lastIndexOf('.'))))) assert.ok(admin.includes(`'${ext}':`), `portal-publish knows the content type of ${ext} files`);
 
@@ -73,20 +73,8 @@ for (const file of sources.filter((p) => p.endsWith('.tsx') && !p.endsWith('Styl
   assert.deepEqual(stray, [], `${relative(root, file)} has words that belong in portal/src/lib/strings.ts: ${stray.join(' | ')}`);
 }
 
-// ---- embed mode of the classic pages ----
-const { embedMode } = await import(pathToFileURL(join(root, 'web', 'embed.js')).href);
-assert.equal(embedMode(''), null, 'no ?embed: the classic page as it was');
-assert.equal(embedMode('?classic'), null);
-assert.deepEqual(embedMode('?embed=library&theme=dark'), { what: 'library', id: '', section: '', theme: 'dark' });
-assert.deepEqual(embedMode('?embed=drawer&id=abc123'), { what: 'drawer', id: 'abc123', section: '', theme: '' });
-assert.equal(embedMode('?embed=domain,backend').what, 'domain,backend');
-assert.equal(embedMode('?embed=<script>'), null, 'only plain names are accepted');
-assert.equal(embedMode('?embed=x&theme=evil').theme, '', 'an unknown theme is ignored');
-const teacherJs = readFileSync(join(root, 'web', 'teacher.js'), 'utf8');
-const studentJs = readFileSync(join(root, 'web', 'student.js'), 'utf8');
-assert.ok(teacherJs.includes('startEmbed(EMBED)') && studentJs.includes('startEmbed(EMBED)'), 'both classic pages switch into embed mode when asked');
-assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed \.topbar/, 'embed mode hides the classic header');
-assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed-drawer dialog\.drawer\[open\]/, 'only embed=drawer flattens the classic drawer inside the frame');
-assert.match(readFileSync(join(root, 'web', 'shared.css'), 'utf8'), /body\.embed-drawer #toolbar,\s*body\.embed-drawer #panel/, 'embed=drawer hides the project list behind the drawer');
+// ---- no classic screen is left: the classic pages only forward, and the portal frames no page ----
+for (const f of ['web/teacher.js', 'web/student.js', 'web/embed.js']) assert.ok(!existsSync(join(root, f)), `${f} is gone`);
+for (const file of sources.filter((p) => /\.tsx?$/.test(p))) assert.ok(!/<iframe|LegacyFrame/.test(readFileSync(file, 'utf8')), `${relative(root, file)} frames no classic page`);
 
-console.log('portal app: build current, files present and published, budget kept, house rules kept, embed mode');
+console.log('portal app: build current, files present and published, budget kept, house rules kept, no classic screen left');

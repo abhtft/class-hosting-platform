@@ -1,4 +1,4 @@
-// The student downloads (portal-downloads.json) and the card that offers them (web/github.js) must stay in step.
+// The user downloads (portal-downloads.json) and the Start here card that offers them (portal/src/lib/start-here.ts) must stay in step.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const downloads = JSON.parse(read('portal-downloads.json'));
-const card = read('web/github.js');
+const card = read('portal/src/lib/start-here.ts');
 
 // every published file has a real source, and the card links only to published files
 for (const [name, source] of Object.entries(downloads)) assert.ok(existsSync(join(root, source)), `${name}: source ${source} is missing`);

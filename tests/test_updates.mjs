@@ -1,7 +1,7 @@
 // Update cards (update plan "Update button for teacher and student installs", read-only part): the pure rules in web/updates.js, the platform
 // fields the publish writes into version.json (starter/publish-files.mjs), the installer passing the notice choice, and the page wiring.
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -129,21 +129,17 @@ for (const needle of ['platformInfo(', 'PORTAL_UPDATE_NOTICES', '/version.json',
 say('the installer passes the install-time notice choice to every publish, and portal-publish fills the platform fields');
 
 // ---- the pages: read-only, no HTML from text, and wired in
-const view = read('web/updates_view.js');
 const pure = read('web/updates.js');
-for (const [name, text] of [['web/updates.js', pure], ['web/updates_view.js', view]]) {
-  assert.ok(!/innerHTML|insertAdjacentHTML|eval\(|new Function/.test(text), `${name} writes no HTML from text`);
+const lib = read('portal/src/lib/updates.ts');
+for (const [name, text] of [['web/updates.js', pure], ['portal/src/lib/updates.ts', lib]]) {
+  assert.ok(!/innerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|eval\(|new Function/.test(text), `${name} writes no HTML from text`);
   assert.ok(!/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(text), `${name} changes nothing on any server`);
   assert.ok(!/\bapi\(|\/api\//.test(text), `${name} never calls the platform API (a portal token can never start an update)`);
 }
-assert.ok(view.includes("credentials: 'omit'"), 'GitHub and the version files are fetched without cookies');
-assert.ok(!/#[0-9a-f]{3,6}\b|rgb\(|blue/i.test(view), 'no colour of its own (shared classes only, no blue)');
-const teacherHtml = read('web/teacher.html');
-const teacherJs = read('web/teacher.js');
-assert.ok(teacherHtml.includes('<div id="updates" class="hidden"') && teacherHtml.includes('id="tab-version"'), 'the teacher page has the Home card box and the Version tab');
-for (const needle of ["tab === 'version'", 'versionSection(', 'homeUpdateCard(', 'kitBadge(t.kit)', "$('tab-version').onclick", 'EMBED ? null : homeUpdateCard']) assert.ok(teacherJs.includes(needle), `teacher.js has ${needle}`);
-const studentHtml = read('web/student.html');
-const studentJs = read('web/student.js');
-assert.ok(studentHtml.includes('<div id="kit" class="card stack hidden"></div>'), 'the student page has the kit card box');
-for (const needle of ['studentKitCard(', 'renderKit();', 'previewMode ? null : savedRepo()']) assert.ok(studentJs.includes(needle), `student.js has ${needle}`);
-say('the cards write no HTML, call no platform API, carry no colour of their own, and are wired into the teacher Home, Version tab, project badges and the student page');
+assert.ok(lib.includes("credentials: 'omit'"), 'GitHub and the version files are fetched without cookies');
+assert.ok(!existsSync(join(repo, 'web', 'updates_view.js')), 'the classic update cards are gone with the classic pages');
+assert.ok(read('portal/src/pages/teacher/home/HomePage.tsx').includes('usePortalUpdates({ askGitHub: true })'), 'the owner Home shows the update card');
+assert.ok(read('portal/src/pages/teacher/settings/areas/VersionArea.tsx').includes('usePortalUpdates('), 'Settings has the Version area');
+assert.ok(read('portal/src/pages/teacher/projects/ProjectsPage.tsx').includes('usePortalUpdates()'), 'the project list knows the newest kit for its badges');
+assert.ok(read('portal/src/pages/student/OverviewPage.tsx').includes('kitStatus(t.kit, newest)'), 'the user Overview shows the kit card');
+say('the update cards write no HTML, call no platform API, and are wired into the owner Home, Version area, project badges and the user Overview');
