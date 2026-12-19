@@ -287,7 +287,9 @@ describe('the app renders', () => {
     ({ el, root } = await render('#/workspace/publish'));
     await until(() => el.querySelector('li[data-step]'));
     expect([...el.querySelectorAll('li[data-step]')].map((x) => x.getAttribute('data-state'))).toEqual(['done', 'current', 'todo']);
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=github%2Cdeploy%2Cguide');
+    expect(el.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 3)
+    expect(el.textContent).toContain('Upload your site');
+    expect(el.textContent).toContain('Start here');
     root.unmount();
     ({ el, root } = await render('#/workspace/leads'));
     await until(() => el.textContent?.includes('Riya S.'));
@@ -296,7 +298,7 @@ describe('the app renders', () => {
     root.unmount();
     ({ el, root } = await render('#/workspace/settings'));
     await until(() => el.querySelector('iframe'));
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=settings%2Cdomain%2Cbackend%2Cplayground');
+    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=settings%2Cdomain%2Cbackend');
     root.unmount();
     sessionStorage.removeItem('session-student');
     ({ el, root } = await render('#/nowhere'));

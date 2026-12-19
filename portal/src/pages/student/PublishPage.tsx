@@ -1,11 +1,12 @@
-// Publish: where the site stands in its steps (upload, check the preview, make it live), then the classic upload and GitHub cards
-// below, which do the work exactly as before.
+// Publish: where the site stands in its steps (upload, check the preview, make it live), then Start here (kit, editor, GitHub) and the
+// upload card, native since retiring the classic portal (phase 3). With a GitHub repository saved, Start here comes first and the upload folds.
 import { Check, ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/shell/AppShell';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { publishSteps, type StudentToken } from '@/lib/student';
+import { isPreviewTab, publishSteps, useStudent, type StudentToken } from '@/lib/student';
+import { hasSavedRepo, StartHere } from './publish/StartHere';
+import { UploadCard } from './publish/UploadCard';
 import { S } from '@/lib/strings';
 import { cn } from '@/lib/utils';
 
@@ -15,6 +16,9 @@ const TONE = { done: 'success', current: 'strong', todo: 'outline', waiting: 'wa
 export function PublishPage({ t }: { t: StudentToken }) {
   const steps = publishSteps(t);
   const r = t.release;
+  const { reload } = useStudent();
+  const preview = isPreviewTab();
+  const githubFirst = !preview && hasSavedRepo(); // in the owner's user view the saved repository is the owner's browser, not the user's
   return (
     <>
       <PageHeader title={S.studentNav.publish} description={P.description}
@@ -37,8 +41,11 @@ export function PublishPage({ t }: { t: StudentToken }) {
         })}
       </ol>
       {r?.declined ? <p className="mb-4 rounded-md border border-border bg-surface-2/60 px-3 py-2 text-sm" role="status">{P.declined(r.declined.note ?? '')}</p> : null}
-      <h2 className="m-0 mb-2 text-sm font-semibold">{P.tools}</h2>
-      <LegacyFrame target={{ page: 'student', embed: 'github,deploy,guide' }} title={P.tools} />
+      <div className="flex flex-col gap-4">
+        {githubFirst ? <StartHere t={t} /> : null}
+        <UploadCard t={t} preview={preview} folded={githubFirst} onPublished={reload} />
+        {githubFirst ? null : <StartHere t={t} />}
+      </div>
     </>
   );
 }

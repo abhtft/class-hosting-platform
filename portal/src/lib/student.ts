@@ -91,3 +91,7 @@ export function leadPoints(last14: number[], now = nowSeconds()) {
 }
 
 export const studentState = (t: StudentToken, now = nowSeconds()) => projectState(t, now);
+
+/** This tab is the owner's user view (sessionStorage, this tab only; set when the admin console hands the session over). */
+export const PREVIEW_KEY = 'portal-preview';
+export const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };

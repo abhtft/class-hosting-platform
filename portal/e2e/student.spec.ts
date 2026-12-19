@@ -35,7 +35,9 @@ test('publish shows the steps and the upload card', async ({ page, isMobile }) =
   await openSection(page, 'Publish', isMobile);
   await expect(page).toHaveURL(/#\/workspace\/publish/);
   await expect(page.locator('li[data-step="upload"]')).toHaveAttribute('data-state', 'current');
-  await expect(page.locator('iframe')).toHaveAttribute('src', /embed=github%2Cdeploy%2Cguide/);
+  await expect(page.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 3)
+  await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible();
+  await expect(page.getByText('Start here')).toBeVisible();
   await expectAccessible(page);
 });
 

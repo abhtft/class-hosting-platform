@@ -45,3 +45,13 @@ declare module '@web/updates.js' {
   export function kitPullRequests(repoBase: string): string;
   export function dayOf(date?: Date): string;
 }
+declare module '@web/check.js' {
+  export type CheckItem = { path: string; file?: File; skipped?: boolean };
+  export type Check = { level: 'ok' | 'warn' | 'error'; text: string };
+  export const LIMITS: { files: number; unzippedBytes: number; zipBytes: number };
+  export const skippedFolders: string[];
+  export function analyze(items: CheckItem[]): Promise<{ ok: boolean; root: string | null; files: { path: string; file: File }[]; count: number; totalBytes: number; checks: Check[] }>;
+}
+declare module '@web/zip.js' {
+  export function buildZip(entries: { path: string; file: File }[], onProgress?: (done: number, total: number) => void): Promise<Blob>;
+}

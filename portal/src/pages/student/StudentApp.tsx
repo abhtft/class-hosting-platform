@@ -9,10 +9,11 @@ import { ErrorState, Loading } from '@/components/ui/states';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { toast } from '@/lib/toast';
 import { getSession, setSession, useSession } from '@/lib/session';
-import { StudentContext, useStudentResource, type StudentToken } from '@/lib/student';
+import { isPreviewTab, PREVIEW_KEY, StudentContext, useStudentResource, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
 import { NotFound } from '../NotFound';
 import { MyProjects } from './MyProjects';
+import { PlaygroundCard } from './publish/PlaygroundCard';
 import { StudentLogin } from './StudentLogin';
 
 const OverviewPage = lazy(() => import('./OverviewPage').then((m) => ({ default: m.OverviewPage })));
@@ -21,11 +22,14 @@ const StudentLeadsPage = lazy(() => import('./LeadsPage').then((m) => ({ default
 
 const SECTIONS = ['overview', 'publish', 'leads', 'settings'] as const;
 
-function SettingsPage() {
+function SettingsPage({ t }: { t: StudentToken }) {
   return (
     <>
       <PageHeader title={S.studentNav.settings} description={S.student.settings.description} />
-      <LegacyFrame target={{ page: 'student', embed: 'settings,domain,backend,playground' }} title={S.studentNav.settings} />
+      <div className="flex flex-col gap-4">
+        <LegacyFrame target={{ page: 'student', embed: 'settings,domain,backend' }} title={S.studentNav.settings} />
+        <PlaygroundCard t={t} />
+      </div>
     </>
   );
 }
@@ -35,13 +39,11 @@ function Page({ section, t }: { section: string; t: StudentToken }) {
     case 'overview': return <OverviewPage t={t} />;
     case 'publish': return <PublishPage t={t} />;
     case 'leads': return <StudentLeadsPage t={t} />;
-    case 'settings': return <SettingsPage />;
+    case 'settings': return <SettingsPage t={t} />;
     default: return <NotFound />;
   }
 }
 
-const PREVIEW_KEY = 'portal-preview'; // this tab is the owner's user view (sessionStorage: this tab only)
-const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };
 const PROJECTS: NavItem = { key: 'projects', label: S.student.myProjects, icon: <FolderOpen />, path: '/workspace/projects' };
 
 /** The owner's user view: the admin console's tab sends this project's session by message (same origin, from the tab that opened this one). */
