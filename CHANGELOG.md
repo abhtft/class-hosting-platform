@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**Fix: `verify` no longer reports `index.html` as changed (no AWS change; no kit change).** Since phase 6 the portal sends `/index.html` to `/app/`, and `verify` followed the redirect and compared the new portal's page with the signed `index.html`. It now leaves that one file out when it is redirected to `/app/`; every other file is compared as before.
+- **What you must do:** nothing. Run `verify` from the updated copy.
+- **Tests:** `tests/test_verify.mjs`.
+
 **Retiring the classic portal, phase 6: the classic pages are gone and the portal opens at its own address (CloudFront change in `template.yaml`; no kit change).** The portal address itself (`/`) now opens the new portal, and so do `/admin`, `/teacher` (the admin console) and `/workspace` (a user's workspace): the CloudFront function in front of the portal answers them with a redirect before any page loads. `index.html`, `teacher.html` and `student.html` stay only as tiny forwarders for old bookmarks, the install-as-app start address and Google's sign-in return. The classic scripts (`teacher.js`, `student.js`, `embed.js` and the 24 screen scripts they loaded, plus `install.js`) and the portal's frame for classic screens are removed. **Send feedback** (with a screenshot) and **Help** now sit in the account menu of every screen, and a user can read what they sent and the admins' replies there. The update bar (`app-update.js`) loads in the new portal.
 - **What you must do:** your usual `plan` and `apply` (the CloudFront function) and `portal-publish` (the forwarders and the new portal). Until the apply, the old pages still forward, one step later.
 - **Tests:** `tests/test_portal_function.mjs` checks the CloudFront function's redirects; the tests that read the classic scripts now check the new portal's screens instead, and `tests/test_portal_switch.mjs` and `tests/test_portal_app.mjs` check that no classic script or frame is left.

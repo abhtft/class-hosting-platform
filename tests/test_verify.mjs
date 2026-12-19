@@ -96,16 +96,23 @@ const failedNames = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name);
   const sha = (text) => createHash('sha256').update(text).digest('hex');
   const pages = { 'student.html': '<html>student</html>', 'class-platform-mcp-1.0.0.tgz': 'TARBALL-BYTES' };
   const manifest = Buffer.from(JSON.stringify({ kitVersion: '1.6.0', serial: 1, portalFiles: Object.fromEntries(Object.entries(pages).map(([name, text]) => [name, sha(text)])) }));
-  const signature = key.sign(manifest);
   const reply = (status, text) => ({ status, text: async () => text, json: async () => JSON.parse(text), arrayBuffer: async () => Buffer.from(text) });
-  const audit = async (served, { forged = false } = {}) => {
+  const audit = async (served, { forged = false, list = null } = {}) => {
     const rest = fakePortal();
+    const body = list ? Buffer.from(JSON.stringify(list)) : manifest;
     const fetchImpl = async (url, init) => {
       const path = url.replace(PORTAL, '');
-      if (path === '/kit-version.json') return reply(200, manifest.toString());
-      if (path === '/kit-version.json.sig') return reply(200, forged ? localSigner().sign(manifest) : signature);
+      if (path === '/kit-version.json') return reply(200, body.toString());
+      if (path === '/kit-version.json.sig') return reply(200, forged ? localSigner().sign(body) : key.sign(body));
       if (path === '/signing-key.pub') return reply(200, key.publicKeyPem);
-      if (path.slice(1) in served) return served[path.slice(1)] === null ? reply(404, '') : reply(200, served[path.slice(1)]);
+      if (path.slice(1) in served) {
+        const file = served[path.slice(1)];
+        if (file?.redirect) {
+          assert.equal(init?.redirect, 'manual', 'a signed file is fetched without following redirects');
+          return { ...reply(302, ''), headers: new Headers({ location: file.redirect }) };
+        }
+        return file === null ? reply(404, '') : reply(200, file);
+      }
       return rest.fetchImpl(url, init);
     };
     const r = await runVerify({ portal: PORTAL, login: null, repo: '.', fetchImpl });
@@ -121,6 +128,17 @@ const failedNames = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name);
   assert.match(missing.check.detail, /class-platform-mcp-1\.0\.0\.tgz \(HTTP 404\)/);
   const swapped = await audit({ ...pages, 'class-platform-mcp-1.0.0.tgz': 'TARBALL-BYTES-WITH-A-BACKDOOR' });
   assert.match(swapped.check.detail, /class-platform-mcp-1\.0\.0\.tgz \(changed\)/);
+  // the portal redirects /index.html to the new portal: that file is served to nobody, so it is left out of the comparison
+  const withIndex = { ...pages, 'index.html': '<html>old address</html>' };
+  const signed = JSON.parse(manifest.toString());
+  signed.portalFiles['index.html'] = sha(withIndex['index.html']);
+  const redirected = await audit({ ...withIndex, 'index.html': { redirect: '/app/' } }, { list: signed });
+  assert.ok(redirected.check.ok, redirected.check.detail);
+  assert.match(redirected.check.name, /^The portal's 2 published files/);
+  const elsewhere = await audit({ ...withIndex, 'index.html': { redirect: 'https://elsewhere.example/' } }, { list: signed });
+  assert.match(elsewhere.check.detail, /index\.html \(HTTP 302\)/);
+  const otherName = await audit({ ...pages, 'student.html': { redirect: '/app/' } });
+  assert.match(otherName.check.detail, /student\.html \(HTTP 302\)/);
   const forged = await audit(pages, { forged: true });
   assert.equal(forged.check, undefined, 'a forged signature is reported by the signature check and the list is not trusted at all');
   assert.ok(!(await runVerify({ portal: PORTAL, login: null, repo: '.', fetchImpl: fakePortal().fetchImpl })).checks.some((c) => /^The portal's \d+ published files/.test(c.name)), 'a portal published before the list existed has no such check');
