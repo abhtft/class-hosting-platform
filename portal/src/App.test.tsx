@@ -331,6 +331,9 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('Ask to join');
     expect(el.textContent).toContain('An admin gave you 14 days.');
     expect(el.textContent).toContain('Ask for a new project');
+    expect(el.textContent).toContain('Preview and live');
+    expect(el.textContent).toContain('The preview has changes that are not live yet.');
+    expect(el.textContent).toContain('How to build and publish');
     root.unmount();
   });
 });

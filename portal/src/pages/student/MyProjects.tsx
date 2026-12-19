@@ -22,7 +22,9 @@ import { useResource } from '@/lib/resource';
 import { setSession } from '@/lib/session';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
+import { ReleaseSection } from '@/components/project/ReleaseSection';
 import { StateBadge, lifeLine } from '../teacher/projects/parts';
+import { StartPanel } from './StartPanel';
 
 const H = S.student.home;
 const MASK = 'mdp_' + '•'.repeat(24);
@@ -159,7 +161,9 @@ function SiteCard({ site, github, reload }: { site: HomeSite; github: GitHub; re
         <p className="m-0 text-sm text-muted">{lifeLine(site)}{site.people && site.people > 1 ? ` · ${H.people(site.people)}` : ''}</p>
         {revoked ? <p className="m-0 text-sm text-danger">{H.revoked}</p> : (
           <>
+            <StartPanel site={site} />
             <div><Button variant="primary" onClick={open} disabled={busy}><FolderOpen />{H.open}</Button></div>
+            <ReleaseSection release={site.release} base={`/api/student/google/sites/${site.id}`} role="user" who="user" onChanged={reload} />
             <TokenRow site={site} />
             <PlaygroundRow site={site} github={github} reload={reload} />
           </>
