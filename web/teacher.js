@@ -19,7 +19,7 @@ import { siteChatFeature } from './site_chat.js';
 import { createExportsTab } from './exports.js';
 import { OWNER_ONLY_TABS, createAdminsTab } from './staff_admin.js';
 import { start as startGoogle } from './google.js';
-import { closeEmbed, embedChanged, embedMode, startEmbed } from './embed.js';
+import { closeEmbed, embedChanged, embedMode, embedSignedOut, startEmbed } from './embed.js';
 import { kitStatus } from './updates.js';
 import { homeUpdateCard, readLatestRelease, readNewestKit, readPortalVersion, versionSection } from './updates_view.js';
 
@@ -103,7 +103,8 @@ async function call(path, options) {
     if (e instanceof ApiError && e.status === 401 && session('teacher')) {
       session('teacher', null);
       closeDrawer();
-      show(false);
+      if (EMBED) embedSignedOut(); // inside the new portal: the portal shows its own sign-in
+      else show(false);
     }
     throw e;
   }
@@ -1503,7 +1504,7 @@ async function newToken() {
 
 /** The address students open, next to this page. */
 function studentPortal() {
-  return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}student.html`;
+  return `${location.origin}${location.pathname.replace(/[^/]*$/, '')}app/index.html#/workspace`; // the new portal's workspace
 }
 
 /** The text a student needs: the token, where to sign in, the site address and the end date. */
@@ -1598,4 +1599,4 @@ async function openEmbedded() {
     else $('error').textContent = 'That project is not on the list.';
   } else $(`tab-${EMBED.what}`)?.click();
 }
-if (session('teacher')) { show(true); applyRole(); load().then(() => { if (EMBED) openEmbedded(); }); } else { show(false); staffGoogle(); }
+if (session('teacher')) { show(true); applyRole(); load().then(() => { if (EMBED) openEmbedded(); }); } else if (EMBED) { show(false); embedSignedOut(); } else { show(false); staffGoogle(); }

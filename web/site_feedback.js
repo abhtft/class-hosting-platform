@@ -15,7 +15,7 @@ const iso = (epoch) => (epoch ? new Date(epoch * 1000).toISOString().replace('.0
 
 /** The CSV text for a list of site feedback items (what the Download button saves). */
 export function feedbackCsv(items) {
-  const head = ['created_at', 'site', 'student', 'type', 'area', 'summary', 'details', 'page', 'window', 'language', 'kit', 'status'];
+  const head = ['created_at', 'site', 'user', 'type', 'area', 'summary', 'details', 'page', 'window', 'language', 'kit', 'status'];
   const rows = items.map((i) => [iso(i.created_at), i.slug, i.student_name, TYPE_LABEL[i.type] || 'Other', i.area, i.summary, i.details,
     i.context?.path, i.context?.viewport, i.context?.lang, i.context?.kit, i.done ? 'done' : 'open']);
   return `${[head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;

@@ -1,22 +1,18 @@
-// Switching over (step 8): plain addresses open the new portal by default; a browser can pick classic with ?portal=classic and go back
-// with ?portal=new; screens shown inside the new portal (?embed) and sign-in returns never move.
+// Retiring the classic portal, phase 1: every plain address of the classic pages opens the new portal, also in a browser that once picked the
+// classic pages; screens shown inside the new portal (?embed) and a user's GitHub return stay where they are.
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './helpers';
 
-test('plain addresses open the new portal by default, and a browser can pick classic and back', async ({ page }) => {
+test('plain addresses always open the new portal, and an old classic pick is forgotten', async ({ page }) => {
   await page.goto('/teacher.html');
   await expect(page).toHaveURL(/\/app\/index\.html#\/admin$/);
   await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible();
   await expectAccessible(page);
 
+  await page.evaluate(() => localStorage.setItem('portal-choice', 'classic'));
   await page.goto('/teacher.html?portal=classic');
-  await expect(page).toHaveURL(/\/teacher\.html$/);
-  await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible();
-  await page.goto('/student.html');
-  await expect(page).toHaveURL(/\/student\.html$/);
-
-  await page.goto('/teacher.html?portal=new');
   await expect(page).toHaveURL(/\/app\/index\.html#\/admin$/);
+  expect(await page.evaluate(() => localStorage.getItem('portal-choice'))).toBeNull();
   await page.goto('/student.html');
   await expect(page).toHaveURL(/\/app\/index\.html#\/workspace$/);
   await page.goto('/index.html');
@@ -26,4 +22,13 @@ test('plain addresses open the new portal by default, and a browser can pick cla
   await expect(page).toHaveURL(/embed=library/);
   await page.goto('/student.html?github=connected');
   await expect(page).toHaveURL(/\/student\.html\?github=connected$/);
+});
+
+test("an admin's Google return finishes in the new portal, never on the classic page", async ({ page }) => {
+  await page.goto('/app/index.html#/');
+  await page.evaluate(() => sessionStorage.setItem('google-pkce', JSON.stringify({ verifier: 'v', state: 'other', purpose: 'admin' })));
+  await page.goto('/student.html?code=abc&state=xyz');
+  await expect(page).toHaveURL(/\/app\/index\.html#\/signin$/);
+  await expect(page.getByRole('heading', { name: 'Sign-in not finished' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('The sign-in could not be finished. Start it again.');
 });

@@ -377,9 +377,9 @@ def reserve(store, tenant_id, agent_id, key, kind, size, limits, now):
     """Count a file that is about to be uploaded: refused, with the number, when the business is over its total files or its total space."""
     def change(files):
         if len(files) + 1 > limits["total_files"]:
-            raise Invalid(f"This business may keep at most {limits['total_files']} media files. Retire an old version or ask the teacher for more.")
+            raise Invalid(f"This business may keep at most {limits['total_files']} media files. Retire an old version or ask an admin for more.")
         if sum(entry["size"] for entry in files.values()) + size > limits["total_mb"] * 1024 * 1024:
-            raise Invalid(f"This business may keep at most {limits['total_mb']} MB of media. Retire an old version or ask the teacher for more.")
+            raise Invalid(f"This business may keep at most {limits['total_mb']} MB of media. Retire an old version or ask an admin for more.")
         files[key] = {"agent": agent_id, "kind": kind, "size": size, "state": "pending", "at": now}
     change_ledger(store, tenant_id, change, now)
 

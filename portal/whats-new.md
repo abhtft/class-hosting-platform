@@ -1,0 +1,14 @@
+# What's new in the portal
+
+Short notes for the owner, admins and users, shown in the portal's What's new panel (the newest two sections).
+Write them for the people who use the portal: what they can now do, in plain words. Developer notes stay in CHANGELOG.md.
+
+## December 2026
+
+- Signing in, with a password or with Google, now opens this portal straight away.
+- The portal is called Margdarshak Apps, with Owner, Admin and User roles.
+- A new look: Home, Inbox, Projects, Leads, Insights and Settings for the owner and admins, and a workspace for users.
+- Leads have a board, a table, a funnel and a 30-day trend.
+- Projects open in a details window over the list, and each project card shows when its kit needs an update.
+- The owner and up to five admins can sign in with Google, when the owner turns admins on.
+- A start-here panel on each approved project shows the first steps.

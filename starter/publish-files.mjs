@@ -42,17 +42,6 @@ export function portalPageFiles(root) {
   ];
 }
 
-/**
- * The portal a plain address opens (web/portal-switch.js): with `newDefault` the published portal-default.js says 'new' (a copy written to `dir`
- * replaces the committed one, which says 'classic'); without it the pages are returned unchanged.
- */
-export function withPortalDefault(pages, dir, newDefault) {
-  if (!newDefault) return pages;
-  const file = join(dir, 'portal-default.js');
-  writeFileSync(file, "// Written by the publish (PORTAL_NEW_DEFAULT=1): plain addresses open the new portal. See web/portal-switch.js.\nwindow.PORTAL_DEFAULT = 'new';\n");
-  return pages.map(([name, path]) => (name === 'portal-default.js' ? [name, file] : [name, path]));
-}
-
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /**

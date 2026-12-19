@@ -1,46 +1,51 @@
-// Which portal opens at a plain address (docs/PORTAL_APP.md, "Switching over"). Loaded first in the head of index.html, teacher.html and
-// student.html, before anything draws, so a move to the new portal shows no flash of the classic page.
-// - ?portal=new or ?portal=classic picks a portal for this browser (kept in localStorage) and leaves the address.
-// - Without a pick of its own, a browser follows window.PORTAL_DEFAULT ('new' or 'classic'), which the publish writes to portal-default.js
-//   (PORTAL_NEW_DEFAULT=1 in admin.mjs). Without that file it is 'classic', so nothing changes until a teacher or a person asks for it.
-// - Any other query or hash keeps the classic page: Google and GitHub sign-in returns, ?embed (screens shown inside the new portal),
-//   ?preview, ?classic and deep links. A student signed in with Google stays too, because the Google home lives on the classic page.
-// No data is sent anywhere and nothing but the one choice is stored.
+// Every plain address of the classic pages opens the new portal (docs/PORTAL_APP.md, "Classic pages"). Loaded first in the head of
+// index.html, teacher.html and student.html, before anything draws; the page is hidden while it moves, so no classic page ever shows.
+// - A Google sign-in return for the owner or an admin (?code or ?error on student.html, with the sign-in started for 'admin') goes on to the
+//   new portal, which finishes it (#/signin). Google's return address stays /student.html, so no sign-in setting changes.
+// - Still on the classic page for now: the screens the new portal shows inside frames (?embed), the owner's user view (?preview), a user's
+//   GitHub and Google returns, the Google button (student.html?classic) and the Google home on student.html.
+// - An old saved choice of the classic pages (localStorage portal-choice) is removed, and ?portal=... no longer picks a portal.
+// No data is sent anywhere.
 (function () {
   'use strict';
-  var KEY = 'portal-choice';
-
-  // the new portal's addresses for the two sides (business rename: #/admin for the owner and admins, #/workspace for users)
   var NEW_SIDE = { index: '', teacher: 'admin', student: 'workspace' };
+  var RETURN_KEYS = ['code', 'state', 'error', 'error_description'];
 
-  function target(path, search, hash, choice, fallback, googleUser, studentSession) {
+  function adminSignIn(saved) {
+    try { return Boolean(saved) && JSON.parse(saved).purpose === 'admin'; } catch (e) { return false; }
+  }
+
+  /** Where this page should go instead, or null to stay. pkce is sessionStorage google-pkce (the started Google sign-in). */
+  function target(path, search, pkce, googleUser, studentSession) {
     var m = /(?:^|\/)(index|teacher|student)(?:\.html)?$/.exec(path) || (/\/$/.test(path) ? [null, 'index'] : null);
     if (!m) return null;
+    var app = path.replace(/[^/]*$/, '') + 'app/index.html';
     var q = new URLSearchParams(search);
-    var pick = q.get('portal');
-    q.delete('portal');
-    var rest = q.toString();
-    var keep = path + (rest ? '?' + rest : '') + hash;
-    var want = pick === 'new' || pick === 'classic' ? pick : choice === 'new' || choice === 'classic' ? choice : fallback === 'new' ? 'new' : 'classic';
-    var save = pick === 'new' || pick === 'classic' ? pick : null;
-    var clean = pick !== null ? keep : null; // the pick leaves the address bar
-    if (want !== 'new' || rest || hash.length > 1 || (m[1] === 'student' && googleUser && !studentSession)) return { save: save, go: null, clean: clean };
-    var base = path.replace(/[^/]*$/, '');
-    return { save: save, go: base + 'app/index.html#/' + (NEW_SIDE[m[1]] || ''), clean: null };
+    if (m[1] === 'student' && (q.has('code') || q.has('error'))) {
+      if (!adminSignIn(pkce)) return null; // a user's Google sign-in still finishes on the classic page
+      var keep = new URLSearchParams();
+      RETURN_KEYS.forEach(function (k) { if (q.has(k)) keep.set(k, q.get(k)); });
+      return app + '?' + keep.toString() + '#/signin';
+    }
+    if (q.has('embed') || q.has('preview')) return null;
+    if (m[1] === 'student' && (q.has('github') || q.has('classic') || (googleUser && !studentSession))) return null;
+    return app + '#/' + NEW_SIDE[m[1]];
   }
 
   window.portalSwitchTarget = target; // for tests/test_portal_switch.mjs
   try {
-    var stored = null;
-    try { stored = localStorage.getItem(KEY); } catch (e) { /* private window: no stored choice */ }
+    try { localStorage.removeItem('portal-choice'); } catch (e) { /* private window: nothing was saved */ }
+    var pkce = null;
     var googleUser = false;
     var studentSession = false;
-    try { googleUser = Boolean(sessionStorage.getItem('session-user')); } catch (e) { /* no storage: no Google session either */ }
-    try { studentSession = Boolean(sessionStorage.getItem('session-student')); } catch (e) { /* no storage: no project session */ }
-    var t = target(location.pathname, location.search, location.hash, stored, window.PORTAL_DEFAULT, googleUser, studentSession);
-    if (!t) return;
-    if (t.save) { try { localStorage.setItem(KEY, t.save); } catch (e) { /* the pick lasts for this visit only */ } }
-    if (t.go) location.replace(t.go);
-    else if (t.clean !== null && history.replaceState) history.replaceState(null, '', t.clean);
+    try {
+      pkce = sessionStorage.getItem('google-pkce');
+      googleUser = Boolean(sessionStorage.getItem('session-user'));
+      studentSession = Boolean(sessionStorage.getItem('session-student'));
+    } catch (e) { /* no storage: no sign-in in progress and no session */ }
+    var go = target(location.pathname, location.search, pkce, googleUser, studentSession);
+    if (!go) return;
+    try { document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nothing to hide */ }
+    location.replace(go);
   } catch (e) { /* never stop the page from opening */ }
 })();

@@ -32,3 +32,8 @@ export function closeEmbed() {
 export function embedChanged() {
   if (window.parent !== window) window.parent.postMessage({ type: 'portal-embed-changed' }, location.origin);
 }
+
+/** Tell the portal the session ended (a 401), so it shows its own sign-in; the classic sign-in form never shows inside the portal. */
+export function embedSignedOut() {
+  if (window.parent !== window) window.parent.postMessage({ type: 'portal-embed-signed-out' }, location.origin);
+}

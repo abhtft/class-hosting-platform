@@ -15,7 +15,7 @@ const items = [
 ];
 const csv = feedbackCsv(items);
 const lines = csv.trim().split('\r\n');
-assert.equal(lines[0], '"created_at","site","student","type","area","summary","details","page","window","language","kit","status"');
+assert.equal(lines[0], '"created_at","site","user","type","area","summary","details","page","window","language","kit","status"');
 assert.ok(csv.includes('"खोज बटन काम नहीं करता"'), 'Hindi text is kept as it is');
 assert.ok(csv.includes('"line 1\nline 2"'), 'a line break stays inside its quoted cell');
 assert.ok(csv.includes(`"'=cmd|calc"`), 'a formula-looking summary is defused');

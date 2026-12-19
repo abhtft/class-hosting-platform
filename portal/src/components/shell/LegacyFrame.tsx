@@ -2,6 +2,7 @@
 // no header or tabs, the portal's theme, and it reports its height so the frame grows with it and the page scrolls as one.
 import { useEffect, useRef, useState } from 'react';
 import { refreshAll } from '@/lib/resource';
+import { setSession } from '@/lib/session';
 import { resolvedTheme, useTheme } from '@/lib/theme';
 import { S } from '@/lib/strings';
 import { Loading } from '@/components/ui/states';
@@ -27,10 +28,11 @@ export function LegacyFrame({ target, title, onClose, minHeight = 480 }: { targe
       if (e.data?.type === 'portal-embed-height') setHeight(Math.max(minHeight, Number(e.data.height) || 0));
       if (e.data?.type === 'portal-embed-changed') refreshAll();
       if (e.data?.type === 'portal-embed-close') onClose?.();
+      if (e.data?.type === 'portal-embed-signed-out') setSession(target.page, null); // the portal's own sign-in shows, never the classic one
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [minHeight, onClose]);
+  }, [minHeight, onClose, target.page]);
 
   // the theme switch reaches the classic page without a reload
   useEffect(() => {

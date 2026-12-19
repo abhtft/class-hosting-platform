@@ -3,6 +3,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Loading } from '@/components/ui/states';
 import { Toaster } from '@/components/shell/Toaster';
 import { legacyHash, useRoute } from '@/lib/router';
+import { GoogleReturn } from './pages/GoogleReturn';
 import { Landing } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { TeacherApp } from './pages/teacher/TeacherApp';
@@ -25,6 +26,7 @@ export function App() {
   if (top === '') page = <Landing />;
   else if (top === 'admin') page = <TeacherApp />;
   else if (top === 'workspace') page = <StudentApp />;
+  else if (top === 'signin') page = <GoogleReturn />;
   else if (top === 'ui' && StyleGuide) page = <Suspense fallback={<Loading />}><StyleGuide /></Suspense>;
   else page = <main id="main" className="p-8"><NotFound /></main>;
   return (

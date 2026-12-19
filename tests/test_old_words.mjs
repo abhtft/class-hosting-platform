@@ -30,4 +30,15 @@ for (const name of readdirSync(web).filter((f) => /\.(html|js)$/.test(f))) {
   }
 }
 
+// Retiring the classic portal, phase 1: the app install file, the What's new notes and the portal's no-JavaScript line
+const manifest = JSON.parse(readFileSync(join(web, 'manifest.webmanifest'), 'utf8'));
+for (const text of [manifest.name, manifest.short_name, manifest.description, ...manifest.shortcuts.flatMap((s) => [s.name, s.short_name])]) {
+  assert.ok(!OLD.test(text), `web/manifest.webmanifest: ${text}`);
+}
+assert.equal(manifest.theme_color, '#27272a', 'graphite, never blue');
+const notes = JSON.parse(readFileSync(join(root, 'portal', 'src', 'generated', 'whats-new.json'), 'utf8'));
+for (const item of notes.flatMap((s) => [s.title, ...s.items])) assert.ok(!OLD.test(item) && !/\b(AWS|kit change|classic)\b/i.test(item), `What's new: ${item}`);
+const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(readFileSync(join(root, 'portal', 'index.html'), 'utf8'))?.[1] ?? '';
+assert.ok(noscript && !OLD.test(noscript) && !noscript.includes('.html'), `portal/index.html noscript: ${noscript}`);
+
 console.log(`test_old_words.mjs: all passed (${literals.length} strings checked)`);
