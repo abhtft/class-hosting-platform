@@ -5,7 +5,7 @@ import { expectAccessible, signInTeacher } from './helpers';
 
 test('home shows the numbers and what needs the teacher', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher');
+  await page.goto('#/admin');
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Needs you' }).getByRole('listitem').first()).toContainText('Bob');
   await expectAccessible(page);
@@ -13,7 +13,7 @@ test('home shows the numbers and what needs the teacher', async ({ page }) => {
 
 test('the inbox filters by kind and approves more time', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/inbox');
+  await page.goto('#/admin/inbox');
   const list = page.getByRole('list', { name: 'Inbox' });
   await expect(list).toContainText('Need more time for my final project');
   await page.getByRole('button', { name: /^More time/ }).click();

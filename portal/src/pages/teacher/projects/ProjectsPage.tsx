@@ -1,6 +1,6 @@
-// Projects (decision 7, S18): every student site as cards or a table, with search, filter and sort in the address (#/teacher/projects?q=
+// Projects (decision 7, S18): every student site as cards or a table, with search, filter and sort in the address (#/admin/projects?q=
 // &filter=&sort=&view=). The table selects several projects to extend, take offline, bring online or export at once. A project opens its
-// own page at #/teacher/projects/<id>.
+// own page at #/admin/projects/<id>.
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, FolderKanban, LayoutGrid, Plus, Rows3, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -32,7 +32,7 @@ export function ProjectsPage() {
   return (
     <>
       <ProjectList query={query} />
-      {id ? <ProjectPage id={id} onClose={() => navigate('/teacher/projects', query)} /> : null}
+      {id ? <ProjectPage id={id} onClose={() => navigate('/admin/projects', query)} /> : null}
     </>
   );
 }

@@ -1,5 +1,5 @@
 // Insights (decision 8): an overview with charts, the class usage as meters, and the classic Storage and Traces screens as tabs.
-// Address: #/teacher/insights/<overview|usage|storage|traces>.
+// Address: #/admin/insights/<overview|usage|storage|traces>.
 import { useMemo } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
@@ -26,7 +26,7 @@ export function InsightsPage() {
   return (
     <>
       <PageHeader title={I.title} description={I.description} />
-      <Segmented className="mb-4" label={I.title} value={tab} onChange={(v) => navigate(`/teacher/insights/${v === 'overview' ? '' : v}`.replace(/\/$/, ''))}
+      <Segmented className="mb-4" label={I.title} value={tab} onChange={(v) => navigate(`/admin/insights/${v === 'overview' ? '' : v}`.replace(/\/$/, ''))}
         options={TABS.map((t) => ({ value: t, label: I.tabs[t] }))} />
       {tab === 'overview' ? <Overview /> : tab === 'usage' ? <Usage />
         : <LegacyFrame key={tab} target={{ page: 'teacher', embed: tab }} title={`${I.title}: ${I.tabs[tab]}`} />}
@@ -59,7 +59,7 @@ function Overview() {
         <ChartCard interactive title={I.states.title} description={I.states.description} rows={states.map((s) => ({ label: S.projects.states[s.state], value: String(s.count) }))}>
           <BarList bars={states.map((s) => ({ key: s.state, label: S.projects.states[s.state], value: s.count, tone: s.state === 'ending' ? 'warn' : s.state === 'active' ? 'good' : 'muted' }))}
             max={Math.max(1, ...states.map((s) => s.count))}
-            onPick={(k) => navigate('/teacher/projects', { filter: k === 'ending' ? 'soon' : k === 'active' ? 'active' : 'ended' })} />
+            onPick={(k) => navigate('/admin/projects', { filter: k === 'ending' ? 'soon' : k === 'active' ? 'active' : 'ended' })} />
         </ChartCard>
         <ChartCard title={I.recency.title} description={I.recency.description} rows={recency.map((r) => ({ label: I.recency.labels[r.key], value: String(r.count) }))}>
           <BarList bars={recency.map((r) => ({ key: r.key, label: I.recency.labels[r.key], value: r.count, tone: r.key === 'never' ? 'muted' : r.key === 'week' ? 'good' : undefined }))} />
@@ -110,7 +110,7 @@ function Usage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-border" data-flag={r.worst >= 80 || undefined}>
-                  <td className="px-3 py-2"><a className="font-medium text-fg underline-offset-4 hover:underline" href={`#/teacher/projects/${r.id}`}>{r.name}</a></td>
+                  <td className="px-3 py-2"><a className="font-medium text-fg underline-offset-4 hover:underline" href={`#/admin/projects/${r.id}`}>{r.name}</a></td>
                   <td className="px-3 py-2">{r.runs ? <Meter percent={r.runs.percent} text={`${num(r.runs.used)} / ${num(r.runs.limit)} ${U.per[r.runs.period] ?? ''}`} /> : <span className="text-muted">{U.off}</span>}</td>
                   <td className="px-3 py-2">{r.ai ? <Meter percent={r.ai.percent} text={`${usd(r.ai.spent)} / ${usd(r.ai.cap)} ${U.per[r.ai.period] ?? ''}`} /> : <span className="text-muted">{U.off}</span>}</td>
                 </tr>

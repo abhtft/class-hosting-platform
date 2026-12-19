@@ -5,8 +5,8 @@ import { expectAccessible } from './helpers';
 
 test('plain addresses open the new portal by default, and a browser can pick classic and back', async ({ page }) => {
   await page.goto('/teacher.html');
-  await expect(page).toHaveURL(/\/app\/index\.html#\/teacher$/);
-  await expect(page.getByRole('heading', { name: 'Teacher sign in' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/index\.html#\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible();
   await expectAccessible(page);
 
   await page.goto('/teacher.html?portal=classic');
@@ -16,9 +16,9 @@ test('plain addresses open the new portal by default, and a browser can pick cla
   await expect(page).toHaveURL(/\/student\.html$/);
 
   await page.goto('/teacher.html?portal=new');
-  await expect(page).toHaveURL(/\/app\/index\.html#\/teacher$/);
+  await expect(page).toHaveURL(/\/app\/index\.html#\/admin$/);
   await page.goto('/student.html');
-  await expect(page).toHaveURL(/\/app\/index\.html#\/student$/);
+  await expect(page).toHaveURL(/\/app\/index\.html#\/workspace$/);
   await page.goto('/index.html');
   await expect(page).toHaveURL(/\/app\/index\.html#\/$/);
 

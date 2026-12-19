@@ -1,4 +1,4 @@
-// One project's popup dialog (#/teacher/projects/<id>): who and where, its state and dates, the common actions, then every switch
+// One project's popup dialog (#/admin/projects/<id>): who and where, its state and dates, the common actions, then every switch
 // and limit from the classic project panel (embed=drawer) until those move here too.
 import { CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
 import { useState } from 'react';

@@ -32,7 +32,7 @@ describe('projects', () => {
 
   it('exports a CSV with no token and guards cells that a spreadsheet would run', () => {
     const csv = projectsCsv([tk({ slug: 'asha', student_name: '=SUM(1)', url: 'https://asha.example.com', token: 'secret' })], now);
-    expect(csv.split('\n')[0]).toBe('student,site,address,state,ends,last_deploy,switched_on');
+    expect(csv.split('\n')[0]).toBe('user,site,address,state,ends,last_deploy,switched_on');
     expect(csv).toContain(`"'=SUM(1)"`);
     expect(csv).not.toContain('secret');
   });

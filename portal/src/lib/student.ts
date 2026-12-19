@@ -78,9 +78,9 @@ export function publishSteps(t: StudentToken): Step[] {
 export type NextStep = { key: 'upload' | 'live' | 'domain'; done: boolean; path: string };
 /** The first-run list on Overview: only what applies to this project. */
 export function nextSteps(t: StudentToken): NextStep[] {
-  const out: NextStep[] = [{ key: 'upload', done: Boolean(t.last_deploy_at) || Object.keys(t.release?.candidate ?? {}).length > 0, path: '/student/publish' }];
-  if (t.release?.available) out.push({ key: 'live', done: Boolean(t.last_deploy_at) && !t.release.preview_is_newer, path: '/student/publish' });
-  if (t.custom_domain?.available && t.custom_domain.enabled) out.push({ key: 'domain', done: t.custom_domain.state === 'active', path: '/student/settings' });
+  const out: NextStep[] = [{ key: 'upload', done: Boolean(t.last_deploy_at) || Object.keys(t.release?.candidate ?? {}).length > 0, path: '/workspace/publish' }];
+  if (t.release?.available) out.push({ key: 'live', done: Boolean(t.last_deploy_at) && !t.release.preview_is_newer, path: '/workspace/publish' });
+  if (t.custom_domain?.available && t.custom_domain.enabled) out.push({ key: 'domain', done: t.custom_domain.state === 'active', path: '/workspace/settings' });
   return out;
 }
 

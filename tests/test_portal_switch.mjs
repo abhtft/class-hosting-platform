@@ -33,20 +33,20 @@ function open(url, { stored = null, fallback, google = false, student = false, s
 // ---- on by default: the committed default is 'new' unless ?portal=classic is picked ----
 assert.match(read('web/portal-default.js'), /window\.PORTAL_DEFAULT = 'new';/);
 for (const page of ['/teacher.html', '/student.html', '/index.html', '/', '/teacher']) {
-  assert.equal(open(page, { fallback: 'new' }).replaced, page === '/' || page === '/index.html' ? '/app/index.html#/' : `/app/index.html#${page.replace('.html', '')}`, `${page} opens the new portal`);
+  assert.equal(open(page, { fallback: 'new' }).replaced, page === '/' || page === '/index.html' ? '/app/index.html#/' : `/app/index.html#/${{ '/teacher.html': 'admin', '/student.html': 'workspace', '/teacher': 'admin' }[page]}`, `${page} opens the new portal`);
 }
 assert.equal(open('/teacher.html', { fallback: 'classic' }).replaced, null);
 
 // ---- a browser's own pick, kept and taken out of the address ----
 let r = open('/teacher.html?portal=new');
 assert.equal(r.saved, 'new');
-assert.equal(r.replaced, '/app/index.html#/teacher');
+assert.equal(r.replaced, '/app/index.html#/admin');
 r = open('/student.html', { stored: 'new' });
-assert.equal(r.replaced, '/app/index.html#/student');
+assert.equal(r.replaced, '/app/index.html#/workspace');
 assert.equal(open('/index.html', { stored: 'new' }).replaced, '/app/index.html#/');
 assert.equal(open('/', { stored: 'new' }).replaced, '/app/index.html#/');
-assert.equal(open('/teacher', { stored: 'new' }).replaced, '/app/index.html#/teacher', 'clean URLs too');
-assert.equal(open('/sub/teacher.html', { stored: 'new' }).replaced, '/sub/app/index.html#/teacher', 'a portal under a path');
+assert.equal(open('/teacher', { stored: 'new' }).replaced, '/app/index.html#/admin', 'clean URLs too');
+assert.equal(open('/sub/teacher.html', { stored: 'new' }).replaced, '/sub/app/index.html#/admin', 'a portal under a path');
 r = open('/teacher.html?portal=classic', { stored: 'new' });
 assert.equal(r.saved, 'classic');
 assert.equal(r.replaced, null);
@@ -56,7 +56,7 @@ assert.equal(r.cleaned, '/teacher.html?x=1#a', 'only the pick leaves');
 assert.equal(open('/teacher.html?portal=odd').saved, null, 'an unknown pick is ignored');
 
 // ---- the publish default, and a pick of their own wins over it ----
-assert.equal(open('/teacher.html', { fallback: 'new' }).replaced, '/app/index.html#/teacher');
+assert.equal(open('/teacher.html', { fallback: 'new' }).replaced, '/app/index.html#/admin');
 assert.equal(open('/teacher.html', { fallback: 'new', stored: 'classic' }).replaced, null);
 
 // ---- never moved: sign-in returns, embeds, previews, ?classic, deep links, a Google session on the student page ----
@@ -66,14 +66,14 @@ for (const url of ['/student.html?code=abc&state=xyz', '/student.html?error=acce
   assert.equal(open(url, { fallback: 'new' }).replaced, null, `${url} stays on the classic page`);
 }
 assert.equal(open('/student.html', { stored: 'new', google: true }).replaced, null, 'the Google home lives on the classic page');
-assert.equal(open('/student.html', { stored: 'new', google: true, student: true }).replaced, '/app/index.html#/student', 'an opened project can switch to the new portal');
-assert.equal(open('/teacher.html', { stored: 'new', google: true }).replaced, '/app/index.html#/teacher');
+assert.equal(open('/student.html', { stored: 'new', google: true, student: true }).replaced, '/app/index.html#/workspace', 'an opened project can switch to the new portal');
+assert.equal(open('/teacher.html', { stored: 'new', google: true }).replaced, '/app/index.html#/admin');
 assert.equal(open('/help.html', { stored: 'new' }).replaced, null, 'other pages are not touched');
 
 // ---- no storage (a private window): no crash, the default decides ----
 assert.equal(open('/teacher.html', { storage: false }).replaced, null);
-assert.equal(open('/teacher.html', { storage: false, fallback: 'new' }).replaced, '/app/index.html#/teacher');
-assert.equal(open('/teacher.html?portal=new', { storage: false }).replaced, '/app/index.html#/teacher');
+assert.equal(open('/teacher.html', { storage: false, fallback: 'new' }).replaced, '/app/index.html#/admin');
+assert.equal(open('/teacher.html?portal=new', { storage: false }).replaced, '/app/index.html#/admin');
 
 // ---- the pages load it first, before anything draws ----
 for (const page of ['web/index.html', 'web/teacher.html', 'web/student.html']) {

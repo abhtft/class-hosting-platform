@@ -17,7 +17,7 @@ async function newStudentToken(page: Page, name: string) {
 
 async function signInStudent(page: Page, name: string) {
   const token = await newStudentToken(page, name);
-  await page.goto('#/student');
+  await page.goto('#/workspace');
   await page.getByLabel('Your token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -33,7 +33,7 @@ test('a student signs in with a token and sees the overview', async ({ page }) =
 test('publish shows the steps and the upload card', async ({ page, isMobile }) => {
   await signInStudent(page, 'Omar Test');
   await openSection(page, 'Publish', isMobile);
-  await expect(page).toHaveURL(/#\/student\/publish/);
+  await expect(page).toHaveURL(/#\/workspace\/publish/);
   await expect(page.locator('li[data-step="upload"]')).toHaveAttribute('data-state', 'current');
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed=github%2Cdeploy%2Cguide/);
   await expectAccessible(page);
@@ -41,8 +41,8 @@ test('publish shows the steps and the upload card', async ({ page, isMobile }) =
 
 test('leads and settings open', async ({ page }) => {
   await signInStudent(page, 'Priya Test');
-  await page.goto('#/student/leads');
+  await page.goto('#/workspace/leads');
   await expect(page.getByRole('heading', { level: 1, name: 'Leads and feedback' })).toBeVisible();
-  await page.goto('#/student/settings');
+  await page.goto('#/workspace/settings');
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed=settings/);
 });

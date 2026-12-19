@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 export const TEACHER = { username: 'teacher', password: 'teacher-pass-123' };
 
 export async function signInTeacher(page: Page) {
-  await page.goto('#/teacher');
+  await page.goto('#/admin');
   await page.getByLabel('Username').fill(TEACHER.username);
   await page.getByLabel('Password').fill(TEACHER.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

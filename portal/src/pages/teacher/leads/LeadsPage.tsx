@@ -1,6 +1,6 @@
 // The Leads screen (decision 6): numbers on top, then the funnel, the daily trend and the sources, then every lead as a board or a table.
-// Filters live in the address (#/teacher/leads?view=table&site=alice&status=new&q=…) so a view can be bookmarked; a lead opens at
-// #/teacher/leads/<id>.
+// Filters live in the address (#/admin/leads?view=table&site=alice&status=new&q=…) so a view can be bookmarked; a lead opens at
+// #/admin/leads/<id>.
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -135,13 +135,13 @@ export function LeadsPage() {
   const shown = useMemo(() => (data?.leads ?? []).filter((l) => matches(l, q) && (view === 'board' || !status || l.status === status)), [data, q, status, view]);
   const selected = Object.keys(selection).filter((id) => selection[id] && shown.some((l) => l.id === id));
   const query = Object.fromEntries(route.query.entries());
-  const open = useCallback((id: string) => navigate(`/teacher/leads/${id}`, query), [query]);
-  const close = () => navigate('/teacher/leads', query);
+  const open = useCallback((id: string) => navigate(`/admin/leads/${id}`, query), [query]);
+  const close = () => navigate('/admin/leads', query);
   const lead = openId ? data?.leads.find((l) => l.id === openId) : undefined;
 
   useCommands('leads', [
-    { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/teacher/leads', { ...query, view: undefined }) },
-    { id: 'leads:table', group: 'actions', label: `${L.title}: ${L.views.table}`, run: () => navigate('/teacher/leads', { ...query, view: 'table' }) },
+    { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/admin/leads', { ...query, view: undefined }) },
+    { id: 'leads:table', group: 'actions', label: `${L.title}: ${L.views.table}`, run: () => navigate('/admin/leads', { ...query, view: 'table' }) },
     { id: 'leads:export', group: 'actions', label: `${L.title}: ${L.actions.export}`, run: () => exportAll(slug, status, q) },
   ], [slug, status, q, route.query.toString()]);
 

@@ -34,7 +34,7 @@ describe('student workspace helpers', () => {
   it('next steps list only what applies', () => {
     expect(nextSteps(base).map((s) => s.key)).toEqual(['upload']);
     expect(nextSteps({ ...base, last_deploy_at: NOW, release: { available: true }, custom_domain: { available: true, enabled: true, state: 'waiting_dns' } }))
-      .toEqual([{ key: 'upload', done: true, path: '/student/publish' }, { key: 'live', done: true, path: '/student/publish' }, { key: 'domain', done: false, path: '/student/settings' }]);
+      .toEqual([{ key: 'upload', done: true, path: '/workspace/publish' }, { key: 'live', done: true, path: '/workspace/publish' }, { key: 'domain', done: false, path: '/workspace/settings' }]);
   });
   it('lead counts become one point a day, today last', () => {
     const p = leadPoints([1, 0, 2], NOW);
