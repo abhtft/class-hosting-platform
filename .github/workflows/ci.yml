@@ -102,7 +102,7 @@ jobs:
         run: npx playwright test --update-snapshots=missing
       - name: Keep the report and new screenshots
         if: always()
-        uses: actions/upload-artifact@v4 # by tag for now: pin it to the release commit like the other actions
+        uses: actions/upload-artifact@v7 # by tag for now: pin it to the release commit like the other actions
         with:
           name: portal-report
           path: |
