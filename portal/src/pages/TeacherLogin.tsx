@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { startGoogle, type GoogleConfig } from '@/lib/google';
+import { GUIDE } from '@/lib/brand';
 import { setSession } from '@/lib/session';
 import { S, VERBS } from '@/lib/strings';
 
@@ -47,7 +48,7 @@ export function TeacherLogin() {
                 {S.login.adminGoogle}
               </Button>
             ) : null}
-            <a href="#/" className="text-sm text-muted">← {S.app.name}</a>
+            <div className="flex flex-wrap justify-between gap-2 text-sm"><a href="#/" className="text-muted">← {S.app.name}</a><a href={GUIDE} className="text-muted">{S.shell.guide}</a></div>
           </form>
         </CardContent>
       </Card>

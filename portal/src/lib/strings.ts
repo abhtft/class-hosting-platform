@@ -50,6 +50,8 @@ export const S = {
     teacherHint: 'For the owner and admins: create projects, give people access, answer requests and see leads.',
     student: 'I build an app or site',
     studentHint: 'For users: sign in with Google or your token, publish your site and see who got in touch.',
+    guide: 'New here? Open the user guide',
+    guideHint: 'A 10-minute illustrated walk-through for admins and users.',
   },
   login: {
     teacherTitle: 'Admin sign in',
@@ -76,6 +78,7 @@ export const S = {
     stale: 'Could not refresh. Showing the last data.',
     shortcuts: 'Keyboard shortcuts',
     whatsNew: "What's new",
+    guide: 'User guide',
     menu: 'Menu',
     account: 'Account',
   },

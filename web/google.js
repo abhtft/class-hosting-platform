@@ -261,7 +261,7 @@ export async function initGoogle(tokenSignedIn) {
       $('login').style.display = 'none';
       account.classList.remove('hidden');
       const signOut = () => { session('user', null); location.reload(); };
-      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show, github, connector)));
+      fill(account, h('div', { class: 'topbar' }, h('h1', {}, 'Your projects'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: 'guide.html' }, 'User guide'), h('a', { class: 'btn', href: 'help.html' }, 'Help'), feedbackButton({ page: 'student' }), h('button', { onclick: signOut }, 'Sign out'))), h('div', { class: 'stack' }, sections(home, show, github, connector)));
     };
     try {
       await show();
