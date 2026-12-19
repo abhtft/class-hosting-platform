@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input, Label } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { startGoogle, type GoogleConfig } from '@/lib/google';
+import { GUIDE } from '@/lib/brand';
 import { setSession } from '@/lib/session';
 import { signInWithToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
@@ -51,7 +52,7 @@ export function StudentLogin() {
             <Label>{L.token}<Input name="token" autoComplete="off" spellCheck={false} required /></Label>
             {error ? <p className="m-0 text-sm text-danger" role="alert">{error}</p> : null}
             <Button variant={google ? 'outline' : 'primary'} type="submit" disabled={busy}>{busy ? S.login.signingIn : VERBS.signIn}</Button>
-            <a href="#/" className="text-sm text-muted">← {S.app.name}</a>
+            <div className="flex flex-wrap justify-between gap-2 text-sm"><a href="#/" className="text-muted">← {S.app.name}</a><a href={GUIDE} className="text-muted">{S.shell.guide}</a></div>
           </form>
         </CardContent>
       </Card>
