@@ -4,7 +4,7 @@ The teacher and student portal, rebuilt as one React app beside the classic page
 
 - **Where it lives:** sources in `portal/`, built into `web/app/`. The build is **committed**, so a teacher who installs or upgrades never runs a build: `portal-publish` uploads `web/app/**` as `app/...` next to the classic pages. Open it at `<portal>/app/index.html`.
 - **Stack:** Vite, React 19, TypeScript, Tailwind CSS 4 on the kit's design tokens (`starter/template/frontend/src/platform/tokens.css`, the same tokens student apps use), Radix primitives in the shadcn/ui style, Recharts for charts, TanStack Table, dnd-kit, cmdk (Ctrl+K), lucide icons, date-fns. Neutral greys with a graphite primary; never blue.
-- **Classic pages stay.** `teacher.html` and `student.html` keep working (open them with `?classic`, or see "Switching over"). Screens that have no native version yet show the classic screen inside the new shell, in a same-origin frame (`LegacyFrame`), so every part of the classic page is reachable from the new one from day one.
+- **Classic pages are being retired** (Claude Doc "Retire the classic portal: bugs and plan"): every plain address opens the new portal (see "Classic pages"). Screens that have no native version yet show the classic screen inside the new shell, in a same-origin frame (`LegacyFrame`), so every part of the classic page is reachable from the new one from day one.
 
 ## Embed mode of the classic pages (`web/embed.js`)
 
@@ -12,22 +12,17 @@ The teacher and student portal, rebuilt as one React app beside the classic page
 
 - the page hides its own header, tabs and summary tiles (the new shell has them), takes the portal's theme (`&theme=light|dark`),
 - opens on the tab (or the project's panel) that was asked for,
-- tells the portal its height (`portal-embed-height`), that something changed (`portal-embed-changed`, the portal then refreshes its own numbers) and that its panel closed (`portal-embed-close`). Messages are same-origin only.
+- tells the portal its height (`portal-embed-height`), that something changed (`portal-embed-changed`, the portal then refreshes its own numbers), that its panel closed (`portal-embed-close`) and that the session ended (`portal-embed-signed-out`: the portal shows its own sign-in, never the classic form). Messages are same-origin only.
+- takes the portal's look: zinc greys and a graphite primary (the classic blue is never shown inside the portal), light or dark as the portal says.
 
 Without `?embed` nothing changes.
 
-## Switching over (`web/portal-switch.js`)
+## Classic pages (`web/portal-switch.js`)
 
-Which portal a plain address (`index.html`, `teacher.html`, `student.html`) opens is decided before the page draws:
+`index.html`, `teacher.html` and `student.html` run `portal-switch.js` first in their head, before anything draws. It hides the page and opens the new portal (`app/index.html#/`, `#/admin` or `#/workspace`), whatever the query or hash, and removes an old saved classic choice (`localStorage` `portal-choice`). `?portal=` no longer picks a portal.
 
-| Who | How | What they get |
-|---|---|---|
-| Everyone, by default | nothing | The new portal (`/app/`) (`web/portal-default.js` says `new`) |
-| One browser, going back | `?portal=classic` in the address (visible classic UI links are hidden) | The classic pages from then on, in that browser |
-| The same browser, returning | **Try the new portal** on a classic page, or `?portal=new` | The new portal again |
-| Override | Publish with `PORTAL_NEW_DEFAULT=0 node admin.mjs portal-publish` | Reverts the default to classic for every browser that has not picked |
-
-Never moved, whatever the choice: Google and GitHub sign-in returns (any query), screens shown inside the new portal (`?embed`), the teacher's student view (`?preview`), `?classic` (one visit), deep links with a hash, and a student signed in with Google while on Google Home (`student.html` without an opened project session). The classic pages are kept underneath because the new portal still opens several settings/embed screens inside frames and Google Student Home runs on `student.html`.
+- **Google sign-in of the owner or an admin:** Google returns to `student.html?code=&state=` (the one return address the sign-in service knows). When the sign-in was started for `admin`, the switch passes only `code`, `state` and `error` on to `app/index.html?…#/signin`, and the new portal finishes it (`portal/src/lib/google.ts`, `pages/GoogleReturn.tsx`) and takes the code out of the address.
+- **Still on the classic page (until phase 2):** `?embed` (screens inside the portal), `?preview` (the owner's user view), `student.html?github=` (a user's GitHub return), `student.html?classic` (the user's Google button), a user's Google return and their Google home on `student.html`.
 
 ## Working on it
 

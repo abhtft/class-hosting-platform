@@ -36,6 +36,13 @@ export const S = {
     notFound: 'There is nothing at this address.',
     unavailable: 'Not switched on for this platform.',
   },
+  googleReturn: {
+    working: 'Signing you in…',
+    title: 'Sign-in not finished',
+    cancelled: 'Google sign-in was cancelled or refused.',
+    expired: 'The sign-in could not be finished. Start it again.',
+    again: 'Back to sign in',
+  },
   landing: {
     title: PRODUCT_NAME,
     lede: 'Publish apps and sites, answer requests and follow every lead, all in one place.',

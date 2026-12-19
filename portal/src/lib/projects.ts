@@ -56,4 +56,5 @@ export const bringOnline = (id: string, keepalive = false) => post(`/api/admin/t
 export const revokeProject = (id: string) => post(`/api/admin/tokens/${id}/revoke`);
 
 /** The student page next to the portal app, for the message a teacher sends a new student. */
-export const studentPortalUrl = () => new URL('../student.html', location.href).href;
+/** Where a user signs in: the new portal's workspace (the classic student.html would only forward there). */
+export const studentPortalUrl = () => new URL('index.html#/workspace', location.href).href;

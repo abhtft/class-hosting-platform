@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { S } from '@/lib/strings';
 import notes from '@/generated/whats-new.json';
 
-/** The newest changes, taken from CHANGELOG.md when the portal is built. */
+/** The newest notes for the people who use the portal, taken from portal/whats-new.md when the portal is built. */
 export function WhatsNew() {
   return (
     <Popover>

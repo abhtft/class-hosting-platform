@@ -341,7 +341,7 @@ def _read_teacher_record(ssm):
         except Exception as error:
             if type(error).__name__ != "ParameterNotFound" and getattr(error, "response", {}).get("Error", {}).get("Code") != "ParameterNotFound":
                 log("teacher_record_unreadable", error=type(error).__name__)
-                raise PortalError(503, f"The owner login could not be read. {MIGRATE_HINT} (or teacher-setup), then try again.")
+                raise PortalError(503, f"The owner login could not be read. {MIGRATE_HINT} (or owner-setup), then try again.")
     value = ssm.get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
     if secure and json.loads(value or "{}").get("hash"):
         log("teacher_record_plain")  # works, but the login is still in plain text: teacher-migrate moves it
@@ -363,7 +363,7 @@ def scrypt_hash(password, salt):
 def require_teacher_config():
     cfg = teacher_config()
     if not cfg.get("hash") or not cfg.get("secret"):
-        raise PortalError(503, "Owner account is not set up yet. Run: node admin.mjs teacher-setup <username>")
+        raise PortalError(503, "Owner account is not set up yet. Run: node admin.mjs owner-setup <username>")
     return cfg
 
 
@@ -1222,7 +1222,7 @@ def alert_login_slowdown(failures, now):
             TopicArn=topic, Subject="Wrong passwords on your owner login"[:99],
             Message=(f"Your owner login has had {failures} wrong passwords in a row, so each new try now has to wait (up to "
                      f"{ACCOUNT_MAX_WAIT // 60} minutes). If it was not you, someone is guessing your password: nothing is needed while it stays "
-                     f"long, but a fresh one is a good idea (node admin.mjs teacher-setup <username>, which also clears the wait).\n"
+                     f"long, but a fresh one is a good idea (node admin.mjs owner-setup <username>, which also clears the wait).\n"
                      f"A right password clears the wait. No more e-mails about this for {LOGIN_ALERT_SECONDS // 60} minutes.\n"
                      f"Sent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}."))
         return True

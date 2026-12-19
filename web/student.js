@@ -9,7 +9,7 @@ import { renderLimits } from './limits.js';
 import { renderLeads } from './leads_student.js';
 import { renderStudentSiteFeedback } from './site_feedback.js';
 import { renderPlaygroundCard } from './playground.js';
-import { embedMode, startEmbed } from './embed.js';
+import { embedMode, embedSignedOut, startEmbed } from './embed.js';
 
 const $ = (id) => document.getElementById(id);
 let token = null; // the latest token view from the server
@@ -45,6 +45,7 @@ function signOut(message = '') {
   stopGithub();
   show(false);
   $('login-error').textContent = message;
+  if (EMBED) embedSignedOut(); // inside the new portal: the portal shows its own sign-in
 }
 
 /** Student API call. A 401 means the session or token is gone, so return to the sign-in form. */
@@ -52,7 +53,8 @@ async function call(path, options) {
   try {
     return await api(path, { role: 'student', ...options });
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401 && session('user')) leaveProject(); // opened from the Google home: go back there
+    if (e instanceof ApiError && e.status === 401 && EMBED) signOut(e.message); // inside the new portal: never the classic Google home
+    else if (e instanceof ApiError && e.status === 401 && session('user')) leaveProject(); // opened from the Google home: go back there
     else if (e instanceof ApiError && e.status === 401 && previewMode) signOut('The preview has ended. Open the user view again from the admin console.');
     else if (e instanceof ApiError && e.status === 401) signOut(e.message);
     throw e;
@@ -524,5 +526,6 @@ if (previewMode) {
   if (session('student')) { show(true); refresh(); } else waitForTeacherSession();
 } else {
   if (session('student')) { show(true); refresh(); } else show(false);
+  if (EMBED && !session('student')) embedSignedOut(); // inside the new portal: the portal shows its own sign-in
   initGoogle(Boolean(session('student'))); // the optional sign-in with Google (google.js); the token sign-in above is unchanged
 }

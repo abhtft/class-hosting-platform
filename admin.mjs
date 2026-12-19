@@ -4,7 +4,7 @@
 //   node admin.mjs add alice bob     create keys and print what to send each student
 //   node admin.mjs remove bob        revoke a key (site stays online)
 //   node admin.mjs list              show students and their site URLs
-//   node admin.mjs teacher-setup <username>   set (or reset) the web-portal teacher login (encrypted; also clears any wrong-password wait)
+//   node admin.mjs owner-setup <username>     set (or reset) the web-portal owner login (teacher-setup is the old name, still accepted) (encrypted; also clears any wrong-password wait)
 //   node admin.mjs teacher-migrate   move a login kept in plain text into the encrypted parameter (you sign in again once)
 //   node admin.mjs portal-publish    upload web/ (the portal pages) and clear the CDN cache
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
@@ -80,13 +80,12 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo, withPortalDefault } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
-  // PORTAL_NEW_DEFAULT=1: plain addresses open the new portal (docs/PORTAL_APP.md, "Switching over"); without it they open the classic pages
-  const pages = withPortalDefault(portalPageFiles(root), kitTemp, Boolean(process.env.PORTAL_NEW_DEFAULT));
-  if (process.env.PORTAL_NEW_DEFAULT) console.log('Plain addresses will open the new portal (PORTAL_NEW_DEFAULT). Anyone can still pick with ?portal=classic.');
+  // Plain addresses of the classic pages always open the new portal (web/portal-switch.js, docs/PORTAL_APP.md "Classic pages")
+  const pages = portalPageFiles(root);
   const uploads = [...pages];
   // The kit is signed with the platform's KMS key (created by the stack; the platform's functions cannot use it). A stack without the key (installed
   // before 2.1) publishes unsigned until `upgrade` adds it.
@@ -139,13 +138,13 @@ if (command === 'add') {
   if (row.Item) aws('dynamodb', 'delete-item', '--table-name', outputs.TokensTableName, '--key', key(`slug#${slug}`));
   for (const prefix of ['sites', 'archive', 'previews', 'archive/_previews', 'releases']) aws('s3', 'rm', `s3://${outputs.BucketName}/${prefix}/${slug}/`, '--recursive');
   console.log(`Removed the throwaway student ${slug}.`);
-} else if (command === 'teacher-setup') {
+} else if (command === 'owner-setup' || command === 'teacher-setup') { // owner-setup is the name shown since the rename; teacher-setup keeps working
   const username = names[0];
   if (!username || !/^[a-zA-Z0-9._-]{3,40}$/.test(username)) {
-    console.error('Usage: node admin.mjs teacher-setup <username>   (3-40 letters, digits, . _ -)');
+    console.error('Usage: node admin.mjs owner-setup <username>   (3-40 letters, digits, . _ -)');
     process.exit(1);
   }
-  const password = process.env.TEACHER_PASSWORD || (await askHidden('New teacher password (min 10 chars): '));
+  const password = process.env.TEACHER_PASSWORD || (await askHidden('New owner password (min 10 chars): '));
   if (password.length < 10) {
     console.error('Password must be at least 10 characters.');
     process.exit(1);
@@ -177,7 +176,7 @@ if (command === 'add') {
     if (plain.hash) emptyPlainTeacher();
     console.log(`The teacher login is already encrypted in ${outputs.TeacherSecureParameterName}.${plain.hash ? ' The old plain copy is now empty.' : ''}`);
   } else if (!plain.hash) {
-    console.error('There is no teacher login to move. Set one: node admin.mjs teacher-setup <username>');
+    console.error('There is no teacher login to move. Set one: node admin.mjs owner-setup <username>');
     process.exit(1);
   } else {
     writeSecureTeacher({ username: plain.username, salt: plain.salt, hash: plain.hash, secret: randomBytes(32).toString('base64url'), reset_at: Math.floor(Date.now() / 1000) });
@@ -278,7 +277,7 @@ if (command === 'add') {
     show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
   } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
 }
 
 function readPlainTeacher() {
