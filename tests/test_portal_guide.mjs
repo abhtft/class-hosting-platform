@@ -49,6 +49,10 @@ for (const file of ['web/help.html', 'web/index.html', 'web/teacher.html', 'web/
   assert.ok(read(file).includes('href="guide.html"'), `${file} links the user guide`);
 }
 assert.ok(read('web/google.js').includes("href: 'guide.html'"), 'the Google projects page links the user guide');
-say('Help, start, admin and user pages link the guide');
+for (const file of ['portal/src/pages/Landing.tsx', 'portal/src/components/shell/AppShell.tsx', 'portal/src/pages/TeacherLogin.tsx', 'portal/src/pages/student/StudentLogin.tsx']) {
+  assert.ok(read(file).includes('GUIDE'), `${file} links the user guide`);
+}
+assert.match(read('portal/src/lib/brand.ts'), /export const GUIDE = '\.\.\/guide\.html';/, 'brand.ts points GUIDE at web/guide.html');
+say('Help, start, admin and user pages, and the new portal (start page, sign-in pages, account menu), link the guide');
 
 console.log('test_portal_guide.mjs: all passed');
