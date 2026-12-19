@@ -2,6 +2,10 @@
    No cookies and no other scripts. A random visitor id and a few dates are kept in localStorage; where the visitor came from (utm_*, fbclid,
    gclid) is kept for the tab in sessionStorage. A page opts out with <meta name="lead-widget" content="off">; any form with the attribute
    data-lead opens this card, filled in, so the visitor still sees the notice before sending.
+   Placing it: any element with the attribute data-class-enquire (a button or link anywhere on the page) opens the same card; its value, such as a
+   course name, fills the form. The floating Enquire pill then stays away on that page, and so it does with
+   <meta name="lead-widget" content="button-off">. The teacher's settings choose the pill's side (button: right, left or off) and how far it
+   is raised (lift, in pixels) so it clears a site's own bottom bars. The form, its checks and where it is sent are the same however it opens.
    In an app built on the kit's AppShell it hands over to the app's attention manager (window.classAttention): the pill and the card wait their
    turn with the app's other floating things, the pill stays away while the app shows its own <InquiryCta> button (which opens this card through
    window.classLead), and the colours follow the app's theme. Without the manager the floating pill works as before. Grey, never a fixed
@@ -79,6 +83,11 @@
     root.appendChild(el('style', { text: CSS }));
     var pill = el('button', { class: 'pill', type: 'button', text: 'Enquire', onclick: function () { open(null, true); } });
     root.appendChild(pill);
+    var side = cfg.button === 'left' ? 'left' : 'right', raise = Math.max(0, Math.min(200, +cfg.lift || 0));
+    var pageOff = !!document.querySelector('meta[name="lead-widget"][content="button-off"]');
+    function placeAt(node) { node.style[side] = '16px'; node.style[side === 'left' ? 'right' : 'left'] = 'auto'; }
+    placeAt(pill);
+    function ownButton() { return !!document.querySelector('[data-class-enquire]'); } // the page placed its own Enquire button
     var card = null, openedAt = 0, focusOnShow = false, cardByVisitor = false;
 
     // The app's attention manager, when the app has one (kit AppShell): one floating thing at a time. visible is whether it is our turn.
@@ -92,16 +101,28 @@
       }
       return manager;
     }
-    function pillWanted() { return !(manager && manager.inline('inquiry')); } // the app shows its own <InquiryCta>
+    function pillWanted() { // not when the teacher hid it, the page said button-off, the page has its own button, or the app shows <InquiryCta>
+      return cfg.button !== 'off' && !pageOff && !ownButton() && !(manager && manager.inline('inquiry'));
+    }
     // Without the manager (a site on an older kit), an older install.js may draw its Install bar in this same corner: sit above it.
+    // The teacher's lift raises both above the site's own bottom bars.
     function lift() {
-      if (manager) return;
-      var bar = document.querySelector && document.querySelector('.install-bar');
-      var up = bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight + 24 : 16;
+      var bar = !manager && document.querySelector && document.querySelector('.install-bar');
+      var up = (bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight + 24 : 16) + raise;
       pill.style.bottom = up + 'px';
       if (card) card.style.bottom = up + 'px';
     }
-    if (window.MutationObserver) new window.MutationObserver(lift).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    var queued = false, hadOwn = ownButton();
+    function changed() { // the page changed: the install bar may have moved, or the page's own script added or removed an Enquire button
+      if (queued) return;
+      queued = true;
+      (window.requestAnimationFrame ? function (f) { window.requestAnimationFrame(f); } : function (f) { setTimeout(f, 50); })(function () {
+        queued = false;
+        lift();
+        if (ownButton() !== hadOwn) { hadOwn = !hadOwn; want(); }
+      });
+    }
+    if (window.MutationObserver) new window.MutationObserver(changed).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class', 'data-class-enquire'] });
     function render() {
       lift();
       pill.style.display = visible && !card && pillWanted() ? '' : 'none';
@@ -168,6 +189,7 @@
       if (cfg.privacy_url) notice.appendChild(el('a', { href: cfg.privacy_url, target: '_blank', rel: 'noopener', text: 'Privacy' }));
       kids.push(notice);
       card = el('form', { class: 'card', role: 'dialog', 'aria-labelledby': 'cpl-title', novalidate: 'novalidate' }, kids);
+      placeAt(card);
       card.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
       card.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -201,6 +223,17 @@
     // <InquiryCta> in the app opens the card from the app's own button
     window.classLead = { open: function (prefill) { open(prefill && typeof prefill === 'object' ? { interest: String(prefill.interest || '').slice(0, 120) } : null, true); } };
     try { window.dispatchEvent(new Event('class-lead-ready')); } catch (e) { /* very old browser */ }
+
+    // Any element marked data-class-enquire opens the card, also one the page's own script adds later. Its value fills "interested in" when it
+    // is one of the choices, else the message. A link keeps working as a link while the card is off, because then nothing listens.
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-class-enquire]') : null;
+      if (!t || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var v = String(t.getAttribute('data-class-enquire') || '').trim().slice(0, 120), pre = {};
+      if (v) { if (cfg.interests && cfg.interests.indexOf(v) >= 0) pre.interest = v; else pre.note = v; }
+      open(pre, true);
+    });
 
     // Forms the student marked with data-lead open the card, filled in from the form.
     Array.prototype.forEach.call(document.querySelectorAll('form[data-lead]'), function (form) {

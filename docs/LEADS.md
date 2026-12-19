@@ -16,6 +16,17 @@ An add-on, **off by default twice over**: the platform part is installed only wi
 
 A page keeps the card off with `<meta name="lead-widget" content="off">` in its `<head>`.
 
+## Placing the Enquire button
+
+The floating **Enquire** button sits in a bottom corner, and some sites have their own bars or buttons there. The card, its checks and where it is sent (`POST /v1/lead`) are the same however it opens; only the way in changes:
+
+- **Any button or link on the page:** give it the attribute `data-class-enquire`, for example `<a href="contact.html" data-class-enquire="Spiti trip">Enquire</a>`. A tap opens the card. The value fills **Interested in** when it is one of the choices, and the message otherwise. It also works for buttons a page's own script adds later. While the card is off for the project, nothing listens, so a link still goes where its `href` says.
+- **The floating button steps aside** on any page that has such an element, and on a page with `<meta name="lead-widget" content="button-off">`.
+- **The teacher's settings** (`button` and `lift` in **Edit card…**, or the API): the floating button at the bottom **right** (default) or **left**, or **off** (only the page's own buttons open the card), and raised by 0 to 200 pixels (`leads.buttonLiftPx`) to clear a sticky bar. The card opens on the same side and at the same height.
+- **From code:** `window.classLead.open({ interest })` opens it too (the kit's `<InquiryCta>` uses this).
+
+The Claude connector's instructions tell the AI to use `data-class-enquire` for a site's own enquiry buttons.
+
 ## The notice, consent and minors
 
 The card always says, in plain words: *By sending this form you agree that <business> [and <institute>] may contact you about your enquiry. Your details are kept for up to 180 days and you can ask for them to be deleted.* The visitor must tick *I am 18 or older, or a parent or guardian filling this in for a child.* The marketing box is separate and never ticked for them. Each lead keeps the version of the notice it was sent with, and the exact texts of each version are kept, so you can show what a visitor agreed to. A form shown with an older notice is refused with "reload the page".
@@ -48,12 +59,12 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 |---|---|
 | Rules: settings, the notice, checks, storage, the teacher's and student's views, the script line | `lambda/leads.py` |
 | The public API: `GET /v1/lead.js`, `GET /v1/config?site=`, `POST /v1/lead` | `lambda/leads_api.py` (template `LeadsApi`, `LeadsFunction`) |
-| The card (no cookies, Shadow DOM, about 9 KB) | `lambda/lead_widget.js` |
+| The card (no cookies, Shadow DOM, about 10 KB), its `data-class-enquire` buttons and the pill's place | `lambda/lead_widget.js` |
 | The script line at publish, and at once when the switch changes | `lambda/app.py` `page_bytes`, `apply_leads` |
 | Teacher tab and drawer switch | `web/leads_admin.js` |
 | Student card | `web/leads_student.js` |
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

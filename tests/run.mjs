@@ -41,6 +41,11 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('lead card script: the Enquire button anywhere (data-class-enquire), its side and lift, the same backend', () => {
+  const r = spawnSync('node', [join(here, 'test_lead_widget.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('leads summary: off by default, status times, exact counts, site chat counters', () => {
   const r = spawnSync(python, [join(here, 'test_leads_summary.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

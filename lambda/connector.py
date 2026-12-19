@@ -52,7 +52,12 @@ INSTRUCTIONS = (
     "publishing goes to the preview address and the student presses Make live in the portal; when previews are off, publishing updates "
     "the live site directly. undo brings back the previous chat publish, also only after the student says yes. "
     "If a tool says the site or preview came from somewhere else, tell the student and ask before using replace_other. "
-    "Never ask the student for their portal token."
+    "Never ask the student for their portal token. "
+    "When the teacher has the lead card on, the platform adds an Enquire button and form to every page by itself. To place it in the "
+    "layout, give any button or link the attribute data-class-enquire (its value, such as a course or trip name, fills the form), for "
+    "example <a href=\"contact.html\" data-class-enquire=\"Spiti trip\">Enquire</a>: it opens the platform's form, the floating button "
+    "then stays away on that page, and the link still works while the card is off. Prefer it to a new enquiry form of your own, whose "
+    "enquiries never reach the teacher's Leads tab."
 )
 
 _YES = {"type": "boolean", "description": "true only after the student said yes to this in the chat."}
