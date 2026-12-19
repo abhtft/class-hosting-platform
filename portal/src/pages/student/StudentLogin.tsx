@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { GUIDE } from '@/lib/brand';
 import { setSession } from '@/lib/session';
 import { signInWithToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
@@ -40,7 +41,7 @@ export function StudentLogin() {
           <div className="mt-5 flex flex-col gap-2 border-t border-border pt-4">
             <Button asChild variant="outline"><a href="../student.html?classic">{L.google}</a></Button>
             <p className="m-0 text-xs text-muted">{L.googleHint}</p>
-            <a href="#/" className="text-sm text-muted">← {S.app.name}</a>
+            <div className="flex flex-wrap justify-between gap-2 text-sm"><a href="#/" className="text-muted">← {S.app.name}</a><a href={GUIDE} className="text-muted">{S.shell.guide}</a></div>
           </div>
         </CardContent>
       </Card>
