@@ -303,4 +303,34 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('There is nothing at this address.');
     root.unmount();
   });
+
+  it("a user's Google home (My projects) in the new portal, and the Google button on the user sign-in", async () => {
+    const HOME = { user: { name: 'Asha', email: 'asha@example.com' }, level: 'member', limits: { sites: 3 },
+      sites: [{ ...ME, people: 2, playground: { available: true, enabled: true } }],
+      requests: [{ id: 'r1', kind: 'new_site', state: 'pending', created_at: NOW - 60, requested: { slug: 'shop', days: 30 } },
+        { id: 'r2', kind: 'new_site', state: 'approved', created_at: NOW - 9000, requested: { days: 30 }, granted: { days: 14 }, teacher_note: 'Two weeks first' }],
+      projects: [{ id: 'p1', title: 'Team files', state: 'none' }] };
+    const homeFetch = vi.fn(async (url: string) => {
+      const body = url.includes('/api/student/google/home') ? HOME : url.includes('/api/student/google/github') ? { available: true }
+        : url.includes('/api/student/google/config') ? { enabled: true, host: 'https://login.example.com', client_id: 'c', redirect_uri: 'https://p.example.com/student.html', scopes: ['openid'] } : {};
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', homeFetch);
+    let { el, root } = await render('#/workspace');
+    await until(() => el.textContent?.includes('Sign in with Google'));
+    expect(el.querySelector('a[href*="student.html"]')).toBeNull();
+    expect(el.textContent).toContain('Sign in with Google');
+    root.unmount();
+    sessionStorage.setItem('session-user', 'g');
+    ({ el, root } = await render('#/workspace'));
+    await until(() => el.textContent?.includes('Asha'));
+    expect(el.textContent).toContain('My projects');
+    expect(el.textContent).toContain('2 people work on this project');
+    expect(el.textContent).toContain('Connect GitHub');
+    expect(el.textContent).toContain('waiting for an admin');
+    expect(el.textContent).toContain('Ask to join');
+    expect(el.textContent).toContain('An admin gave you 14 days.');
+    expect(el.textContent).toContain('Ask for a new project');
+    root.unmount();
+  });
 });

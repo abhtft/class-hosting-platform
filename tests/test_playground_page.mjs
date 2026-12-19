@@ -65,7 +65,7 @@ let sent = null, went = null, forgot = 0;
 const deps = { call: async (path, options) => { sent = { path, ...options }; return { login: 'ann-gh' }; }, go: (url) => { went = url; }, forget: () => { forgot += 1; } };
 let r = await finishGitHub('?code=abc&state=xyz', deps);
 assert.ok(r.ok && sent.path === '/api/student/google/github/finish' && sent.role === 'user' && sent.body.code === 'abc' && sent.body.state === 'xyz');
-assert.equal(went, 'student.html?github=connected');
+assert.equal(went, 'app/index.html#/workspace/projects?github=connected');
 assert.equal(forgot, 1, 'the one-time code leaves the address bar');
 r = await finishGitHub('?error=access_denied', deps);
 assert.ok(!r.ok && /cancelled/.test(r.text));

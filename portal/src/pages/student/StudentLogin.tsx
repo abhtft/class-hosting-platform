@@ -1,9 +1,11 @@
-// The student sign-in: the token the teacher gave. Google sign-in stays on the classic page, which signs the student in for this tab too
-// (the same session keys), so coming back here afterwards opens the workspace.
-import { useState, type FormEvent } from 'react';
+// The user sign-in: Google (when the owner turned it on: My projects) or the token an admin gave (one project's workspace).
+// Google returns to /student.html, and web/portal-switch.js passes the return on to #/signin, which finishes it here (phase 2).
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { api } from '@/lib/api';
+import { startGoogle, type GoogleConfig } from '@/lib/google';
 import { setSession } from '@/lib/session';
 import { signInWithToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
@@ -13,6 +15,12 @@ const L = S.student.login;
 export function StudentLogin() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [google, setGoogle] = useState<GoogleConfig | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<GoogleConfig>('/api/student/google/config').then((c) => { if (alive && c?.enabled) setGoogle(c); }).catch(() => { /* Google is optional */ });
+    return () => { alive = false; };
+  }, []);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const token = String(new FormData(e.currentTarget).get('token') || '').trim();
@@ -32,16 +40,19 @@ export function StudentLogin() {
       <Card>
         <CardHeader><CardTitle>{L.title}</CardTitle><CardDescription>{L.tokenHint}</CardDescription></CardHeader>
         <CardContent>
+          {google ? (
+            <div className="mb-5 flex flex-col gap-2 border-b border-border pb-4">
+              <Button variant="primary" onClick={() => startGoogle(google, 'student').catch(() => setError(L.googleError))}>{L.google}</Button>
+              <p className="m-0 text-xs text-muted">{L.googleHint}</p>
+              <p className="m-0 text-xs text-muted">{L.or}</p>
+            </div>
+          ) : null}
           <form className="flex flex-col gap-4" onSubmit={submit}>
             <Label>{L.token}<Input name="token" autoComplete="off" spellCheck={false} required /></Label>
             {error ? <p className="m-0 text-sm text-danger" role="alert">{error}</p> : null}
-            <Button variant="primary" type="submit" disabled={busy}>{busy ? S.login.signingIn : VERBS.signIn}</Button>
-          </form>
-          <div className="mt-5 flex flex-col gap-2 border-t border-border pt-4">
-            <Button asChild variant="outline"><a href="../student.html?classic">{L.google}</a></Button>
-            <p className="m-0 text-xs text-muted">{L.googleHint}</p>
+            <Button variant={google ? 'outline' : 'primary'} type="submit" disabled={busy}>{busy ? S.login.signingIn : VERBS.signIn}</Button>
             <a href="#/" className="text-sm text-muted">← {S.app.name}</a>
-          </div>
+          </form>
         </CardContent>
       </Card>
     </main>

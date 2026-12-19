@@ -1,5 +1,5 @@
-// Retiring the classic portal, phase 1: every plain address of the classic pages opens the new portal, also in a browser that once picked the
-// classic pages; screens shown inside the new portal (?embed) and a user's GitHub return stay where they are.
+// Retiring the classic portal: every address of the classic pages opens the new portal, also in a browser that once picked the classic pages;
+// only screens shown inside the new portal (?embed) stay where they are.
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './helpers';
 
@@ -21,7 +21,7 @@ test('plain addresses always open the new portal, and an old classic pick is for
   await page.goto('/teacher.html?embed=library');
   await expect(page).toHaveURL(/embed=library/);
   await page.goto('/student.html?github=connected');
-  await expect(page).toHaveURL(/\/student\.html\?github=connected$/);
+  await expect(page).toHaveURL(/\/app\/index\.html#\/workspace\/projects\?github=connected$/);
 });
 
 test("an admin's Google return finishes in the new portal, never on the classic page", async ({ page }) => {
