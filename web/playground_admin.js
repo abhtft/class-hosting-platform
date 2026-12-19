@@ -41,10 +41,10 @@ export function playgroundFeature(t, { live, call, reload, redraw, feature }) {
   const btn = (label, fn, cls = '') => h('button', { class: `small ${cls}`, onclick: fn }, label);
   const people = Object.entries(p.people || {});
   const hint = !setup?.available ? setupText(setup)
-    : p.enabled ? `Repo: ${p.repo || STATES[p.state] || p.state}` : 'The student gets a private GitHub repo that publishes this site, with nothing to set up';
+    : p.enabled ? `Repo: ${p.repo || STATES[p.state] || p.state}` : 'The user gets a private GitHub repo that publishes this site, with nothing to set up';
   const body = [
     h('div', { class: 'small muted' }, setupText(setup)),
-    p.google_people === 0 ? h('div', { class: 'small notice warn' }, 'Nobody on this project has signed in with Google yet. The Playground is used from the student’s Google projects page, so add their Google address under People first; a token-only project cannot use it.') : null,
+    p.google_people === 0 ? h('div', { class: 'small notice warn' }, 'Nobody on this project has signed in with Google yet. The Playground is used from the user’s Google projects page, so add their Google address under People first; a token-only project cannot use it.') : null,
     h('dl', { class: 'facts' },
       h('dt', {}, 'State'), h('dd', {}, STATES[p.state] || p.state),
       p.repo ? [h('dt', {}, 'Repo'), h('dd', {}, h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.repo))] : null,
@@ -60,7 +60,7 @@ export function playgroundFeature(t, { live, call, reload, redraw, feature }) {
 }
 
 async function handOver(t, post) {
-  const yes = await ask({ title: `Hand over ${t.playground.repo}?`, text: 'The repo stops publishing to this project and the platform stops looking after it. GitHub does not let the platform move it, so you then transfer it to the student on GitHub: Settings, Danger zone, Transfer. The student keeps all their code.', confirm: 'Hand over' });
+  const yes = await ask({ title: `Hand over ${t.playground.repo}?`, text: 'The repo stops publishing to this project and the platform stops looking after it. GitHub does not let the platform move it, so you then transfer it to the user on GitHub: Settings, Danger zone, Transfer. The user keeps all their code.', confirm: 'Hand over' });
   if (!yes) return;
   const data = await post('/release', {}, 'Handed over. Now transfer it on GitHub.');
   if (data?.transfer_url) {

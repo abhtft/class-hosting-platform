@@ -155,7 +155,7 @@ def _whole(body, name, low, high):
 def set_storage(item, body, now):
     """Teacher: switch on/off and set the caps. Off stops serving at once (the API checks it on every call). Safe to repeat."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     changes = {}
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
@@ -194,8 +194,8 @@ def apply_to_function(item):
         backends.client("lambda").update_function_configuration(FunctionName=name, Environment={"Variables": variables})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Press the switch again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {e.response['Error'].get('Message', 'AWS error')}")
+            raise PortalError(409, "The user's function is updating. Press the switch again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {e.response['Error'].get('Message', 'AWS error')}")
     import jobs
     jobs.mirror_env(item, variables)  # the job function carries the same class storage settings
     return backends._save(item, env_names=sorted(variables))
@@ -501,7 +501,7 @@ def _folder_totals():
 def overview(now):
     """The teacher's picture of storage across the class: per student, plus totals. Students who never used it are left out."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     folders, students = _folder_totals(), []
     for item in sorted(db().list_prefix("tok#"), key=lambda i: i["slug"]):
         s = settings(item)
@@ -532,7 +532,7 @@ def clear(item, scope, now):
     """Delete a student's stored data, files, or both. Counters go back to zero. The key, the switch and the caps stay as they are.
     Files live in a versioned bucket, so a deleted file can still be restored by the owner for 30 days (docs/TEACHER_SETUP.md, recovering a file)."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     if scope not in ("data", "files", "all"):
         raise PortalError(400, "scope must be data, files or all.")
     slug, done = item["slug"], {"items": 0, "files": 0}

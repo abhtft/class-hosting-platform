@@ -276,7 +276,7 @@ def set_ai(item, body, now):
     """Teacher: switch AI on/off and set the cap. Safe to repeat: key creation, limit changes and the function update are idempotent.
     Order matters for safety: the key is disabled BEFORE anything else when AI goes off."""
     if not available():
-        raise PortalError(503, "The class AI connector is not set up on this server.")
+        raise PortalError(503, "The platform AI connector is not set up on this server.")
     current = settings(item)
     changes = _parse(body, item)
     if not changes:  # an empty request refreshes the usage numbers
@@ -337,8 +337,8 @@ def apply_to_function(item):
         lam.update_function_configuration(FunctionName=name, Environment={"Variables": variables}, Timeout=timeout_for(item))
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Press the switch again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {e.response['Error'].get('Message', 'AWS error')}")
+            raise PortalError(409, "The user's function is updating. Press the switch again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {e.response['Error'].get('Message', 'AWS error')}")
     import jobs
     jobs.mirror_env(item, variables)  # the job function carries the same class AI settings
     return backends._save(item, env_names=sorted(variables))

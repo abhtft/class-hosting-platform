@@ -21,7 +21,7 @@ assert.ok(!teacherHtml.includes('id="tab-preview"') && !teacher.includes("'tab-p
 assert.ok((teacher.match(/studentViewButton\(t\)/g) || []).length >= 2, 'the Student view button is on the project card and in the project panel');
 assert.ok(teacher.includes('`/api/admin/tokens/${t.id}/student-session`'), 'the teacher asks the server for a student session for one project');
 assert.ok(teacher.includes("window.open('about:blank', '_blank')"), 'the tab is opened inside the click, so the popup is not blocked');
-assert.ok(teacher.includes('Allow pop-ups for this site to open the student view.'), 'a blocked popup gets a clear message');
+assert.ok(teacher.includes('Allow pop-ups for this site to open the user view.'), 'a blocked popup gets a clear message');
 assert.ok(teacher.includes("event.origin !== location.origin || event.data?.type !== 'student-preview-ready'"), 'the teacher answers only its own origin');
 assert.ok(teacher.includes("found.win.postMessage({ type: 'student-preview-session', session: found.session, token: found.token }, location.origin)"), 'the session goes only to this origin');
 assert.ok(teacher.includes("disabled: revoked"), 'a revoked project shows the button disabled');
@@ -37,7 +37,7 @@ say('the session is never in a URL: the new tab receives it by message');
 assert.ok(student.includes("event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'student-preview-session'"), 'the student page trusts only its opener on this origin');
 assert.ok(student.includes("window.opener.postMessage({ type: 'student-preview-ready' }, location.origin)"), 'the student page says it is ready to its opener only');
 assert.ok(studentHtml.includes('id="preview-banner"'), 'student.html needs the preview banner');
-assert.ok(student.includes("`Teacher preview of ${token.student_name || token.slug}. Changes here change the real project.`"), 'the banner says the changes are real');
+assert.ok(student.includes("`Admin preview of ${token.student_name || token.slug}. Changes here change the real project.`"), 'the banner says the changes are real');
 assert.ok(student.includes("t.can_request_regen && !previewMode ?"), 'the teacher preview does not show Ask for more time');
 assert.ok(student.includes("if (previewMode && !(await ask({ title: 'Publish to the live site?'"), 'a preview upload asks first');
 const [previewBoot, normalBoot] = student.slice(student.indexOf('if (previewMode) {')).split('} else {');

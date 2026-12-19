@@ -284,7 +284,7 @@ status, bobs = call("GET", f"/api/student/traces/{bob_trace}", session=bob_sessi
 assert status == 200 and bobs["view"] == "stored" and bobs["spans"][0]["attrs"]["answer"] == "bob private answer", "'as stored' shows the stored text to its own student"
 call("POST", f"/api/admin/tokens/{tid}/traces", {"student_view": "off"}, admin)
 status, body = call("GET", "/api/student/traces", session=student)
-assert status == 403 and "teacher" in body["error"], body
+assert status == 403 and "admin" in body["error"], body
 assert call("GET", f"/api/student/traces/{mine_id}", session=student)[0] == 403
 os.environ["TRACES_ENABLED"] = "false"
 assert call("GET", "/api/student/traces", session=student)[0] == 409

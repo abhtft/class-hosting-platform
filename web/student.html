@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Publish your site to your own web address. Sign in with your token or with Google.">
 <meta name="color-scheme" content="light dark">
-<title>Student · Student Deploy</title>
+<title>My workspace · Margdarshak Apps</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="theme-color" content="#2d5bd8">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -18,9 +18,9 @@
 <main>
   <section id="login" class="hidden auth">
     <div class="card stack auth-card">
-      <div class="brand-mark" aria-hidden="true">SD</div>
+      <div class="brand-mark" aria-hidden="true">MA</div>
       <div class="stack" style="gap:4px">
-        <h1>Student sign in</h1>
+        <h1>User sign in</h1>
         <p class="muted" style="margin:0">Sign in with Google to find your projects, or paste a project token (<code>mds_</code> or <code>mdp_</code>).</p>
       </div>
       <div id="google-signin" class="hidden stack">
@@ -42,13 +42,13 @@
   <section id="app" class="hidden">
     <header class="site-header">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">SD</div>
+        <div class="brand-mark" aria-hidden="true">MA</div>
         <div class="stack" style="gap:0;min-width:0">
-          <span class="small muted">Student Deploy</span>
+          <span class="small muted">Margdarshak Apps</span>
           <h1 id="title">Your site</h1>
         </div>
       </div>
-      <div class="actions"><a class="btn" href="student.html?portal=new" title="Open the new student portal; you can come back from its account menu">Try the new portal</a><a class="btn" href="help.html">Help</a><span id="student-feedback"></span><button id="my-projects" type="button" class="hidden">← My projects</button><button id="logout" type="button">Sign out</button></div>
+      <div class="actions"><a class="btn" href="student.html?portal=new" title="Open the new workspace page; you can come back from its account menu">Try the new portal</a><a class="btn" href="help.html">Help</a><span id="student-feedback"></span><button id="my-projects" type="button" class="hidden">← My projects</button><button id="logout" type="button">Sign out</button></div>
     </header>
 
     <div class="stack page-stack">
@@ -72,7 +72,7 @@
           <li>File names: use letters, digits, <code>-</code>, <code>_</code> and <code>.</code> only. No spaces. Prefer lowercase: <code>Logo.png</code> and <code>logo.png</code> are different files online.</li>
           <li>Do not include <code>node_modules</code>, <code>.git</code> or <code>.env</code> files.</li>
           <li>Limits: 2,000 files, 200 MB in total, 50 MB zipped.</li>
-          <li>If your app calls a backend of its own elsewhere, it must use <code>https://</code> and allow your site's address in CORS. If your teacher enabled <strong>Backend</strong> for you, you can host a small function here instead and call it at <code>/api/…</code> on your own site (no CORS needed).</li>
+          <li>If your app calls a backend of its own elsewhere, it must use <code>https://</code> and allow your site's address in CORS. If an admin enabled <strong>Backend</strong> for you, you can host a small function here instead and call it at <code>/api/…</code> on your own site (no CORS needed).</li>
           <li>You can upload again at any time while your token is active. Each upload replaces the previous version.</li>
         </ul>
       </details>

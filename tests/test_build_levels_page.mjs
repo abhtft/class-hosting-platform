@@ -12,7 +12,7 @@ const teacher = read('web/teacher.js');
 assert.ok(teacher.includes("import { buildLevelsSection } from './build_levels.js';"), 'teacher.js imports the section');
 assert.ok(teacher.includes('buildLevelsSection(t, { live, call, reload: load })'), 'the drawer shows it');
 assert.ok(page.includes('`/api/admin/tokens/${t.id}/build-levels`') && page.includes("'/api/admin/build-levels'"), 'it posts to both routes');
-assert.ok(page.includes('Same as the class'), 'a project can inherit the class setting');
+assert.ok(page.includes('Same as the platform'), 'a project can inherit the class setting');
 assert.ok(page.includes('live ?') && page.includes(': null)'), 'a revoked project has no buttons');
 assert.ok(page.includes('if (!b) return null'), 'an older portal reply without build_levels shows nothing');
 assert.ok(!/localStorage|sessionStorage|console\.(log|info|debug)/.test(page), 'nothing is kept in the browser or logged');

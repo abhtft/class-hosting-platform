@@ -174,11 +174,11 @@ def submit(user, level, body, now):
         raise PortalError(400, "kind must be new_site or join_project.")
     mine = [r for r in all_requests() if r["requester"] == sub]
     if sum(1 for r in mine if r["state"] in OPEN_STATES) >= PENDING_PER_STUDENT:
-        raise PortalError(429, f"You already have {PENDING_PER_STUDENT} requests waiting. Wait for your teacher, or withdraw one.")
+        raise PortalError(429, f"You already have {PENDING_PER_STUDENT} requests waiting. Wait for an admin, or withdraw one.")
     if sum(1 for r in mine if r["created_at"] > now - DAY) >= REQUESTS_PER_DAY:
         raise PortalError(429, "You have sent many requests today. Try again tomorrow.")
     if sum(1 for r in all_requests() if r["state"] in OPEN_STATES) >= PENDING_TOTAL:
-        raise PortalError(503, "Your teacher's inbox is full right now. Ask your teacher.")
+        raise PortalError(503, "The admin inbox is full right now. Try again later.")
     note = clean_text(body.get("note"), "note")
     record = {"pk": "", "id": secrets.token_hex(6), "kind": kind, "requester": sub, "state": "pending", "note": note, "created_at": now,
               "ttl": now + REQUEST_TTL_DAYS * DAY}
@@ -188,7 +188,7 @@ def submit(user, level, body, now):
         requested = {"days": clean_days(body.get("days")), "slug": clean_slug(body.get("slug")), "features": clean_features(body.get("features"))}
     else:
         if level != "member":
-            raise PortalError(403, "Ask for a site first. You can join a class project once you have one.")
+            raise PortalError(403, "Ask for a site first. You can join a team project once you have one.")
         project = _catalogue_project(body.get("project"))
         sites = member_sites(sub)
         wanted = body.get("site")
@@ -210,7 +210,7 @@ def _catalogue_project(ref):
     import projects
     found = projects.load("t", projects.team_name(ref)) if isinstance(ref, str) and projects.TEAM_RE.match(ref) else None
     if not found or not found.get("catalogue"):
-        raise PortalError(404, "No such class project.")
+        raise PortalError(404, "No such team project.")
     return found
 
 
@@ -302,7 +302,7 @@ def decide(rid, body, now, site_url, appliers=None):
     granted = _grant_from(body, r["requested"], now)  # every check before anything is created
     user = db().get(identity.USER_PREFIX + r["requester"])
     if not user or user.get("status") == "disabled":
-        raise PortalError(409, "The student's account is not active.")
+        raise PortalError(409, "The user's account is not active.")
     if not db().replace_if({**r, "state": "approving", "approving_at": now}, "state", "pending"):  # only one decision can win
         raise PortalError(409, "This request was just decided by someone else.")
     r = db().get(REQ + rid)
@@ -418,7 +418,7 @@ def pair_info(code, now):
 
 def approve_pair(user, level, body, now):
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     item = _pair(body.get("code"), now)
     if item["state"] != "pending":
         raise PortalError(409, "That code was already answered.")
@@ -492,7 +492,7 @@ def credential_login(digest, now):
     if expired(cred, now):
         raise PortalError(401, "This computer's sign-in has expired. Run  npm run login  to pair it again.")
     if not site or site.get("revoked") or not identity.owner_allowed(cred["owner"]) or not is_member(site, cred["owner"]):
-        raise PortalError(401, "This token no longer works. Sign in with Google to get your current one, or ask your teacher.")
+        raise PortalError(401, "This token no longer works. Sign in with Google to get your current one, or ask an admin.")
     if now - cred.get("last_used", 0) > 3600:
         db().update(cred["pk"], {"last_used": now})
     return cred, site
@@ -569,7 +569,7 @@ def card_secret(card, cred):
 
 def _card_site(user, level, site_id, request_id):
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     site = db().get("tok#" + site_id)
     if not site or not is_member(site, user["sub"]):
         log("card_refused", level="warning", request_id=request_id, user_id=user["sub"], site_id=site_id, reason="not_a_member")

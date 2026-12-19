@@ -68,8 +68,8 @@ function checklist(token) {
   const backendReady = token.backend?.available && token.backend.state === 'ready';
   return h('ul', { class: 'small', 'aria-label': 'Setup progress', style: 'list-style:none;margin:0;padding:0;display:grid;gap:4px' },
     item(Boolean(token.last_deploy_at), 'Your site is published', 'run npm run deploy, push to GitHub, or upload a build folder above'),
-    token.backend?.available ? item(backendReady, 'Your backend is running', token.backend.enabled ? 'it appears after your first push' : 'ask your teacher to switch Backend on') : null,
-    token.ai?.available ? item(Boolean(token.ai.enabled), 'Class AI is switched on for you', 'ask your teacher if your project needs it') : null);
+    token.backend?.available ? item(backendReady, 'Your backend is running', token.backend.enabled ? 'it appears after your first push' : 'ask an admin to switch Backend on') : null,
+    token.ai?.available ? item(Boolean(token.ai.enabled), 'Platform AI is switched on for you', 'ask an admin if your project needs it') : null);
 }
 
 export function renderGithub(box, token) {
@@ -124,14 +124,14 @@ export function renderGithub(box, token) {
   const pathEditor = h('details', { class: 'path' },
     h('summary', {}, 'Connect your AI editor with one command'),
     h('div', { class: 'path-body' },
-      h('p', { class: 'small muted', style: 'margin:0' }, 'Run this once on your computer (it needs Node). It asks for your token, saves it for every project, and adds the class tools to VS Code and Antigravity.'),
+      h('p', { class: 'small muted', style: 'margin:0' }, 'Run this once on your computer (it needs Node). It asks for your token, saves it for every project, and adds the platform tools to VS Code and Antigravity.'),
       h('div', { class: 'secret' }, command),
       h('div', { class: 'actions' },
         h('button', { class: 'primary small', onclick: () => copyText(command) }, 'Copy the command'), vscodeLink, copyAg),
       h('ol', {},
         h('li', {}, 'Run the command in a terminal and paste your token when asked (you will see its first 4 characters and stars).'),
         h('li', {}, 'Restart your editor, or press Refresh in its MCP list. (Antigravity without the command: ', h('em', {}, 'Manage MCP servers, View raw config'), ', paste the copied config, save.)'),
-        h('li', {}, 'Open an ', h('strong', {}, 'empty folder'), ' and tell the AI: ', h('code', {}, 'set up my class project'), '. Then describe your app, and say ', h('code', {}, 'publish my site'), ' when you are happy.'))));
+        h('li', {}, 'Open an ', h('strong', {}, 'empty folder'), ' and tell the AI: ', h('code', {}, 'set up my team project'), '. Then describe your app, and say ', h('code', {}, 'publish my site'), ' when you are happy.'))));
 
   const pathKit = h('details', { class: 'path', open: true },
     h('summary', {}, 'Download the starter kit and build with your AI editor'),

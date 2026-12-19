@@ -90,7 +90,7 @@ export function createSiteFeedbackSection({ call, render, openDrawer }) {
 
   function view() {
     const out = [h('h3', { class: 'section-title', style: 'padding:12px 16px 4px;margin:0' }, `Site feedback${data ? ` · ${data.open} open` : ''}`),
-      h('p', { class: 'privacy small muted' }, 'What visitors sent with the Feedback button on the students’ sites (kit 2.21 and later). Each project’s Feedback switch in its details turns the button off. Kept 180 days.')];
+      h('p', { class: 'privacy small muted' }, 'What visitors sent with the Feedback button on the users’ sites (kit 2.21 and later). Each project’s Feedback switch in its details turns the button off. Kept 180 days.')];
     if (error) return [...out, h('div', { class: 'empty' }, `Could not load site feedback: ${error}`)];
     if (!data) return [...out, h('div', { class: 'empty' }, 'Loading site feedback…')];
     const sites = [...new Map(data.items.map((i) => [i.slug, i.student_name || i.slug])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -128,7 +128,7 @@ export function siteFeedbackFeature(t, { live, call, reload, feature, openTab })
   };
   return feature({ title: 'Feedback button', hint: f.enabled ? 'Visitors can send feedback; it shows in your Feedback tab' : 'Off: the site shows no Feedback button',
     on: !!f.enabled, disabled: !live, onToggle: toggle,
-    body: [h('p', { class: 'privacy small muted' }, 'A styled form on the site (type, part of the site, summary, details). It works without a backend or class storage. Turning it off hides the button within a minute; messages already sent stay.'),
+    body: [h('p', { class: 'privacy small muted' }, 'A styled form on the site (type, part of the site, summary, details). It works without a backend or platform storage. Turning it off hides the button within a minute; messages already sent stay.'),
       openTab ? h('div', { class: 'btns' }, h('button', { class: 'small', onclick: openTab }, 'Open Feedback tab')) : null] });
 }
 
@@ -136,8 +136,8 @@ export function siteFeedbackFeature(t, { live, call, reload, feature, openTab })
 export function studentSiteFeedback({ data, onDone }) {
   if (!data) return h('p', { class: 'small muted' }, 'Loading…');
   const head = h('p', { class: 'small muted', style: 'margin:0 0 8px' }, data.enabled
-    ? 'What visitors sent with the Feedback button on your site. Your teacher sees it too. Kept 180 days.'
-    : 'Your teacher has switched the Feedback button off for your site. Messages sent before stay here.');
+    ? 'What visitors sent with the Feedback button on your site. An admin sees it too. Kept 180 days.'
+    : 'An admin has switched the Feedback button off for your site. Messages sent before stay here.');
   if (!data.items.length) return h('div', {}, head, h('div', { class: 'empty' }, 'No feedback from visitors yet.'));
   return h('div', {}, head, h('div', { class: 'btns', style: 'margin-bottom:8px' }, h('button', { class: 'small', onclick: () => download('my-site-feedback.csv', feedbackCsv(data.items)) }, 'Download CSV')),
     ...data.items.map((item) => siteFeedbackRow(item, { withSite: false, onDone })));

@@ -69,7 +69,7 @@ def limits(item):
 def set_project_limits(item, body, now):
     """Teacher: set (or clear, with an empty value) one project's floor and ceiling. Returns the saved item."""
     if not isinstance(body, dict) or not ({"floor", "ceiling"} & set(body)):
-        raise PortalError(400, "Send {floor, ceiling}. An empty value inherits the class setting.")
+        raise PortalError(400, "Send {floor, ceiling}. An empty value inherits the platform setting.")
     floor = _level(body["floor"], "floor") if "floor" in body else item.get("build_floor") or ""
     ceiling = _level(body["ceiling"], "ceiling") if "ceiling" in body else item.get("build_ceiling") or ""
     _order(floor or class_limits()["floor"], ceiling or class_limits()["ceiling"])

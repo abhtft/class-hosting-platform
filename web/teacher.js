@@ -1,5 +1,5 @@
 import { capsText, classUsage } from './usage.js';
-import { api, ApiError, ask, copyText, date, duration, expiryBar, feedbackButton, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
+import { api, ApiError, ask, byLabel, copyText, date, duration, expiryBar, feedbackButton, h, lifeText, now, session, statusPill, toast, usd } from './common.js';
 import { voiceRouteText } from './voice_route.js';
 import { createGoogleTab } from './google_admin.js';
 import { FILTERS, SORTS, filterProjects, sortProjects, waitingIds } from './cards.js';
@@ -283,7 +283,7 @@ function stats() {
     tile('Projects', tokens.length, `${active.length} active`),
     tile('Expiring soon', soon.length, soon.length ? 'within the warning window' : 'none right now'),
     tile('Requests', allWaiting(), allWaiting() ? waitingText() : 'all clear'),
-    tile('Class storage', users ? mb(stored) : '—', users ? `${users} student${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
+    tile('Platform storage', users ? mb(stored) : '—', users ? `${users} user${users === 1 ? '' : 's'} using it` : 'switched on for no one'),
   ];
 }
 
@@ -300,9 +300,9 @@ const newProjectCard = () => h('button', { class: 'pcard new', onclick: newToken
 function projectCard(t) {
   const enabled = [
     t.backend.available && t.backend.enabled ? chip('Backend', 'Backend is on') : null,
-    t.ai.available && t.ai.enabled ? chip('AI', 'Class AI is on') : null,
-    t.storage?.available && t.storage.enabled ? chip('Storage', 'Class storage is on') : null,
-    t.knowledge?.available && t.knowledge.enabled ? chip('Books', 'Class knowledge is on') : null,
+    t.ai.available && t.ai.enabled ? chip('AI', 'Platform AI is on') : null,
+    t.storage?.available && t.storage.enabled ? chip('Storage', 'Platform storage is on') : null,
+    t.knowledge?.available && t.knowledge.enabled ? chip('Books', 'Platform knowledge is on') : null,
     t.custom_domain.available && t.custom_domain.enabled ? chip('Domain', 'Custom domain allowed') : null,
   ];
   // The card holds two buttons side by side (a button cannot hold a button), so the card is a container and the details area is the button.
@@ -320,8 +320,8 @@ function projectCard(t) {
 function studentViewButton(t, cls = 'small') {
   const revoked = t.status === 'revoked';
   return h('button', { class: `${cls} student-view`, onclick: () => openStudentView(t), disabled: revoked,
-    title: revoked ? 'This project is revoked. A student cannot sign in to it, so there is no student view.' : 'Open the student page as the student sees it (one hour)',
-    'aria-label': `Student view of ${t.student_name || t.slug}` }, 'Student view');
+    title: revoked ? 'This project is revoked. A user cannot sign in to it, so there is no user view.' : 'Open the workspace page as the user sees it (one hour)',
+    'aria-label': `User view of ${t.student_name || t.slug}` }, 'User view');
 }
 
 function requestRow(t) {
@@ -352,12 +352,12 @@ function liveRow(t) {
 }
 
 async function approveLive(t) {
-  const yes = await ask({ title: `Make ${t.slug} live?`, text: 'Visitors will see what the student asked for, as it was when they asked. You can undo it from the project.', confirm: 'Approve' });
+  const yes = await ask({ title: `Make ${t.slug} live?`, text: 'Visitors will see what the user asked for, as it was when they asked. You can undo it from the project.', confirm: 'Approve' });
   if (yes) act(`/api/admin/tokens/${t.id}/live/approve`, { confirm: true }, 'Approved: it is live now');
 }
 
 async function declineLive(t) {
-  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The live site stays as it is.', fields: [{ name: 'note', label: 'A note for the student (optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The live site stays as it is.', fields: [{ name: 'note', label: 'A note for the user (optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
   if (r) act(`/api/admin/tokens/${t.id}/live/decline`, { note: r.note || '' }, 'Request declined');
 }
 
@@ -478,10 +478,10 @@ function feedbackTab() {
   } else {
     for (const item of portalItems) out.push(item.page === 'report' && item.status ? reportRow(item) : feedbackRow(item));
   }
-  out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'Student app feedback'));
-  out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Class storage switched on. Other student data stays private.'));
+  out.push(h('h3', { class: 'section-title', style: 'padding:16px 16px 4px;margin:0' }, 'User app feedback'));
+  out.push(h('p', { class: 'privacy small muted' }, 'Read-only view of the feedback collection from apps with Platform storage switched on. Other user data stays private.'));
   if (!apps.length) {
-    out.push(h('div', { class: 'empty' }, 'No app feedback recorded yet (requires Class storage on for that app).'));
+    out.push(h('div', { class: 'empty' }, 'No app feedback recorded yet (requires Platform storage on for that app).'));
   } else {
     for (const app of apps) {
       out.push(h('section', { class: 'feature on', style: 'margin:0 16px 12px' },
@@ -503,12 +503,12 @@ function feedbackTab() {
 function usageTab() {
   const { rows, totals } = classUsage(tokens);
   const head = h('div', { class: 'tiles inner' },
-    tile('Backend on', totals.backendOn, `of ${totals.students} students`),
+    tile('Backend on', totals.backendOn, `of ${totals.students} users`),
     tile('Runs used', totals.runsUsed.toLocaleString(), `of ${totals.runsAllowed.toLocaleString()} allowed`),
     tile('AI spent', usd(totals.aiSpent), `${totals.aiOn} with the AI on · caps add up to ${capsText(totals.aiCaps, usd)}`),
     tile('Need attention', totals.attention, totals.attention ? '80% or more of an allowance used' : 'nobody is near a limit'));
-  const note = h('p', { class: 'privacy small muted' }, 'The most the class AI can cost is the sum of the caps above (each student stops at their own cap). Backend runs cost AWS pennies; the run allowance keeps them bounded. Lower a cap or switch a feature off from the details of each student.');
-  if (!rows.length) return [head, note, h('div', { class: 'empty' }, 'No student has the backend or the class AI switched on yet.')];
+  const note = h('p', { class: 'privacy small muted' }, 'The most the platform AI can cost is the sum of the caps above (each user stops at their own cap). Backend runs cost AWS pennies; the run allowance keeps them bounded. Lower a cap or switch a feature off from the details of each user.');
+  if (!rows.length) return [head, note, h('div', { class: 'empty' }, 'No user has the backend or the platform AI switched on yet.')];
   return [head, note, h('div', { class: 'stable' }, ...rows.map((r) => {
     const t = tokens.find((x) => x.id === r.id);
     return h('div', { class: `urow ${r.worst >= 80 ? 'flag' : ''}` },
@@ -521,15 +521,15 @@ function usageTab() {
 // ---------- the storage tab: sizes and counts for the whole class, never the content ----------
 function storageTab() {
   if (!overview) return [h('div', { class: 'empty' }, 'Loading storage…')];
-  if (overview.unavailable) return [h('div', { class: 'empty' }, 'Class storage is not set up on this server.')];
+  if (overview.unavailable) return [h('div', { class: 'empty' }, 'Platform storage is not set up on this server.')];
   const { students, totals } = overview;
   const head = h('div', { class: 'tiles inner' },
     tile('Using storage', totals.enabled, `${totals.students} with any data`),
     tile('Records', totals.items.toLocaleString(), mb(totals.data_bytes)),
     tile('Files', totals.files.toLocaleString(), mb(totals.files_bytes)),
     tile('Needs cleanup', totals.inactive_with_data, totals.inactive_with_data ? 'no longer using it, still holding data' : 'nothing left behind'));
-  const note = h('p', { class: 'privacy small muted' }, 'You see sizes and counts only. What students store is private to them; clearing empties it without showing it to you.');
-  if (!students.length) return [head, note, h('div', { class: 'empty' }, 'No student has used storage yet. Switch it on for a student from their details.')];
+  const note = h('p', { class: 'privacy small muted' }, 'You see sizes and counts only. What users store is private to them; clearing empties it without showing it to you.');
+  if (!students.length) return [head, note, h('div', { class: 'empty' }, 'No user has used storage yet. Switch it on for a user from their details.')];
   const rows = students.map((r) => {
     const t = tokens.find((x) => x.id === r.id);
     const l = r.limits;
@@ -576,15 +576,15 @@ const shelves = (n) => `${n} ${n === 1 ? 'shelf' : 'shelves'}`;
 
 function libraryTab() {
   if (!library) return [h('div', { class: 'empty' }, 'Loading the library…')];
-  if (library.unavailable) return [h('div', { class: 'empty' }, 'Class knowledge is not set up on this server. Install it from your terminal with:  plan --enable knowledge  and then  apply <id>.')];
+  if (library.unavailable) return [h('div', { class: 'empty' }, 'Platform knowledge is not set up on this server. Install it from your terminal with:  plan --enable knowledge  and then  apply <id>.')];
   const { collections, limits, usage } = library.library;
   const head = h('div', { class: 'tiles inner' },
     tile('Books', usage.documents.toLocaleString(), `of ${limits.documents} · ${shelves(collections.length)}`),
     tile('Passages', usage.passages.toLocaleString(), `of ${limits.passages.toLocaleString()}`),
     tile('Space', mb(usage.stored_bytes), `of ${limits.stored_mb} MB`),
-    tile('Adding books this month', spent(library.spent_micro), `ceiling ${spent(library.ceiling_micro)} for the whole class`));
+    tile('Adding books this month', spent(library.spent_micro), `ceiling ${spent(library.ceiling_micro)} for the whole platform`));
   const note = h('p', { class: 'privacy small muted' },
-    'Students with class knowledge switched on can search these books (as “library/<shelf>”) but cannot change them. Only add books you may share with the class. PDFs with text work; scanned pages are skipped. When the class reaches the monthly ceiling no new book is read until next month; searching keeps working.');
+    'Users with platform knowledge switched on can search these books (as “library/<shelf>”) but cannot change them. Only add books you may share with your users. PDFs with text work; scanned pages are skipped. When the platform reaches the monthly ceiling no new book is read until next month; searching keeps working.');
   const bar = h('div', { class: 'btns', style: 'padding:0 16px 12px' }, h('button', { class: 'primary small', onclick: addShelf }, 'New shelf…'),
     libraryBusy ? h('span', { class: 'small muted' }, libraryBusy) : null);
   if (!collections.length) return [head, note, bar, h('div', { class: 'empty' }, 'The library is empty. Create a shelf (for example “science-9”) and add the school’s books to it.')];
@@ -615,9 +615,9 @@ function bookRow(shelf, d) {
 }
 
 async function addShelf() {
-  const r = await ask({ title: 'New library shelf', text: 'A shelf groups books students search together, for example one subject or class. Students refer to it as library/<name>.',
+  const r = await ask({ title: 'New library shelf', text: 'A shelf groups books users search together, for example one subject or topic. Users refer to it as library/<name>.',
     fields: [{ name: 'name', label: 'Name (lowercase letters, digits, - and _)', required: true, placeholder: 'science-9', maxlength: 40 },
-      { name: 'title', label: 'Title shown to you (optional)', placeholder: 'Science, class 9', maxlength: 100 }], confirm: 'Create' });
+      { name: 'title', label: 'Title shown to you (optional)', placeholder: 'Product guides', maxlength: 100 }], confirm: 'Create' });
   if (!r) return;
   try {
     await call(LIB, { method: 'POST', body: { name: r.name.trim(), title: r.title.trim() } });
@@ -630,7 +630,7 @@ async function addShelf() {
 }
 
 async function removeShelf(c) {
-  const r = await ask({ title: `Remove the shelf “${c.name}”`, text: `This deletes ${c.documents} book${c.documents === 1 ? '' : 's'} and their search data for every student. Students whose apps search library/${c.name} will get “no such collection”.`,
+  const r = await ask({ title: `Remove the shelf “${c.name}”`, text: `This deletes ${c.documents} book${c.documents === 1 ? '' : 's'} and their search data for every user. Users whose apps search library/${c.name} will get “no such collection”.`,
     fields: [{ name: 'confirm', label: `Type “${c.name}” to confirm`, required: true, placeholder: c.name, maxlength: 40 }], confirm: 'Remove', danger: true });
   if (!r) return;
   if (r.confirm.trim() !== c.name) { toast('The name did not match, so nothing was removed'); return; }
@@ -717,16 +717,16 @@ const memberList = (text) => text.split(/[\s,]+/).map((m) => m.trim()).filter(Bo
 
 async function newProject() {
   const names = tokens.map((t) => t.slug).join(', ');
-  const r = await ask({ title: 'New team project', text: 'A team project is one set of source files that several students share (they use npm run pull and npm run push). Every student also has a personal project of their own.',
+  const r = await ask({ title: 'New team project', text: 'A team project is one set of source files that several users share (they use npm run pull and npm run push). Every user also has a personal project of their own.',
     fields: [{ name: 'id', label: 'Project id (lowercase letters, digits and -)', required: true, placeholder: 'robot-club', maxlength: 40 },
       { name: 'title', label: 'Title (optional)', placeholder: 'Robot club', maxlength: 80 },
-      { name: 'members', label: `Members: site names separated by commas (${names || 'no students yet'})`, placeholder: 'asha, ravi', maxlength: 600 }], confirm: 'Create' });
+      { name: 'members', label: `Members: site names separated by commas (${names || 'no users yet'})`, placeholder: 'asha, ravi', maxlength: 600 }], confirm: 'Create' });
   if (!r) return;
   await projectAct(PROJ, 'POST', { id: r.id.trim(), title: r.title.trim(), members: memberList(r.members) }, 'Project created');
 }
 
 async function editMembers(p) {
-  const r = await ask({ title: `Members of ${p.title}`, text: 'Site names separated by commas. A student who is removed can no longer pull or push; their earlier changes stay in the project.',
+  const r = await ask({ title: `Members of ${p.title}`, text: 'Site names separated by commas. A user who is removed can no longer pull or push; their earlier changes stay in the project.',
     fields: [{ name: 'members', label: 'Members', required: true, value: p.members.join(', '), maxlength: 600 }], confirm: 'Save' });
   if (!r) return;
   await projectAct(`${PROJ}/${p.ref}`, 'POST', { members: memberList(r.members) }, 'Members saved');
@@ -751,7 +751,7 @@ async function openFile(ref, path) {
 }
 
 async function putBack(ref, path, rev) {
-  const r = await ask({ title: 'Put this version back', text: `${path} will be set to how it was in revision ${rev}. This makes a new revision; nothing is lost. If students changed the file since, their next push will ask them to pull first.`, fields: [], confirm: 'Put back' });
+  const r = await ask({ title: 'Put this version back', text: `${path} will be set to how it was in revision ${rev}. This makes a new revision; nothing is lost. If users changed the file since, their next push will ask them to pull first.`, fields: [], confirm: 'Put back' });
   if (!r) return;
   await projectAct(`${PROJ}/${ref}/restore`, 'POST', { path, rev }, 'File put back');
 }
@@ -759,15 +759,15 @@ async function putBack(ref, path, rev) {
 function projectsTab() {
   if (!projects) return [h('div', { class: 'empty' }, 'Loading the projects…')];
   const note = h('p', { class: 'privacy small muted' },
-    'Every student can keep their source files on the platform (npm run push / npm run pull), so the same code is on every computer they use. For a team, make a team project and add its members: they share one set of files, and a file two people changed is never overwritten silently. You can read any file, put an earlier version back, freeze a project and clean up old versions. Limits: 500 files, 5 MB a file, 50 MB a project.');
+    'Every user can keep their source files on the platform (npm run push / npm run pull), so the same code is on every computer they use. For a team, make a team project and add its members: they share one set of files, and a file two people changed is never overwritten silently. You can read any file, put an earlier version back, freeze a project and clean up old versions. Limits: 500 files, 5 MB a file, 50 MB a project.');
   const bar = h('div', { class: 'btns', style: 'padding:0 16px 12px' }, h('button', { class: 'primary small', onclick: newProject }, 'New team project…'), projectBusy ? h('span', { class: 'small muted' }, projectBusy) : null);
   if (projectOpen?.project) return [note, bar, projectDetail(projectOpen)];
   const rows = projects.projects.length ? projects.projects.map((p) => h('button', { class: 'student', onclick: async () => { projectOpen = { ref: p.ref }; await loadProjects(); render(); }, 'aria-label': `Open ${p.title}` },
     h('span', { class: 'student-main' },
       h('span', { class: 'title' }, p.kind === 'team' ? p.title : `${p.name} (personal)`),
-      h('span', { class: 'small muted' }, `${p.kind === 'team' ? `team · ${p.members.join(', ') || 'no members'}` : 'one student'} · revision ${p.rev} · ${p.files} file${p.files === 1 ? '' : 's'} · ${mb(p.bytes)}${p.updated_at ? ` · ${date(p.updated_at)}` : ''}`)),
+      h('span', { class: 'small muted' }, `${p.kind === 'team' ? `team · ${p.members.join(', ') || 'no members'}` : 'one user'} · revision ${p.rev} · ${p.files} file${p.files === 1 ? '' : 's'} · ${mb(p.bytes)}${p.updated_at ? ` · ${date(p.updated_at)}` : ''}`)),
     p.frozen ? chip('Frozen', 'Nothing can be pushed') : null))
-    : [h('div', { class: 'empty' }, 'No projects yet. A student’s personal project appears when they first run npm run push; make a team project for a group.')];
+    : [h('div', { class: 'empty' }, 'No projects yet. A user’s personal project appears when they first run npm run push; make a team project for a group.')];
   return [note, bar, ...rows];
 }
 
@@ -777,21 +777,21 @@ function projectDetail(d) {
   const actions = h('div', { class: 'btns' },
     p.kind === 'team' ? h('button', { class: 'small', onclick: () => editMembers(p) }, 'Members…') : null,
     h('button', { class: 'small', onclick: () => projectAct(`${PROJ}/${p.ref}`, 'POST', { frozen: !p.frozen }, p.frozen ? 'Project unfrozen' : 'Project frozen') }, p.frozen ? 'Unfreeze' : 'Freeze'),
-    p.kind === 'team' ? h('button', { class: 'small', onclick: () => projectAct(`${PROJ}/${p.ref}`, 'POST', { catalogue: !p.catalogue }, p.catalogue ? 'No longer listed for students' : 'Listed for students who sign in with Google') }, p.catalogue ? 'Unlist from the class catalogue' : 'List in the class catalogue') : null,
+    p.kind === 'team' ? h('button', { class: 'small', onclick: () => projectAct(`${PROJ}/${p.ref}`, 'POST', { catalogue: !p.catalogue }, p.catalogue ? 'No longer listed for users' : 'Listed for users who sign in with Google') }, p.catalogue ? 'Unlist from the platform catalogue' : 'List in the platform catalogue') : null,
     h('button', { class: 'small', onclick: async () => { const out = await projectAct(`${PROJ}/${p.ref}/compact`, 'POST', {}, 'Old versions removed'); if (out) toast(`Freed ${mb(out.freed_bytes)}`); } }, 'Clean up old versions'),
     h('button', { class: 'small danger', onclick: () => deleteProject(p) }, 'Delete…'));
   const head = h('div', { class: 'tiles inner' }, tile('Revision', p.rev, p.frozen ? 'frozen' : 'open'), tile('Files', p.files, `of ${p.limits.files}`), tile('Size', mb(p.bytes), `of ${p.limits.project_mb} MB`), tile('Stored versions', mb(p.stored), 'all uploads'));
   const files = d.files.length ? d.files.map((f) => h('div', { class: 'student' }, h('span', { class: 'student-main' }, h('span', { class: 'title' }, f.path),
-      h('span', { class: 'small muted' }, `${mb(f.size)} · ${f.by || '—'} · revision ${f.rev}${f.ts ? ` · ${date(f.ts)}` : ''}`)),
+      h('span', { class: 'small muted' }, `${mb(f.size)} · ${byLabel(f.by) || '—'} · revision ${f.rev}${f.ts ? ` · ${date(f.ts)}` : ''}`)),
     h('button', { class: 'small', onclick: () => openFile(p.ref, f.path) }, 'Open')))
     : [h('div', { class: 'small muted', style: 'padding:8px 16px' }, 'No files yet.')];
   const history = d.history.length ? d.history.map((r) => h('div', { class: 'student' }, h('span', { class: 'student-main' },
-      h('span', { class: 'title' }, `Revision ${r.rev} · ${r.by}${r.label ? ` · ${r.label}` : ''}`),
+      h('span', { class: 'title' }, `Revision ${r.rev} · ${byLabel(r.by)}${r.label ? ` · ${r.label}` : ''}`),
       h('span', { class: 'small muted' }, `${date(r.ts)} · ${r.changes.map((c) => `${c.op === 'delete' ? 'deleted ' : ''}${c.path}`).join(', ').slice(0, 240)}`)),
     r.changes.length === 1 ? h('button', { class: 'small', onclick: () => putBack(p.ref, r.changes[0].path, r.rev) }, 'Put back') : null))
     : [h('div', { class: 'small muted', style: 'padding:8px 16px' }, 'No history yet.')];
   return h('section', { class: 'feature on', style: 'margin:0 16px 12px' },
-    h('div', { class: 'feature-head' }, h('div', {}, h('h3', {}, p.kind === 'team' ? p.title : `${p.name} (personal)`), h('div', { class: 'small muted' }, p.kind === 'team' ? `Members: ${p.members.join(', ') || 'none'}` : 'Only this student')), back),
+    h('div', { class: 'feature-head' }, h('div', {}, h('h3', {}, p.kind === 'team' ? p.title : `${p.name} (personal)`), h('div', { class: 'small muted' }, p.kind === 'team' ? `Members: ${p.members.join(', ') || 'none'}` : 'Only this user')), back),
     h('div', { class: 'feature-body' }, head, actions, h('h4', { style: 'margin:12px 0 4px' }, 'Files'), ...files, h('h4', { style: 'margin:12px 0 4px' }, 'History (newest first)'), ...history));
 }
 
@@ -839,7 +839,7 @@ function workerTab() {
     tile('Machine', label, `${worker.instance_type} · ${worker.disk_gb} GB disk`),
     tile('Hours this month', `${(m.minutes / 60).toFixed(1)} of ${(m.cap_minutes / 60).toFixed(0)}`, m.compute_usd === null ? 'price unknown' : `about $${m.compute_usd.toFixed(2)} compute + $${m.disk_usd.toFixed(2)} disk`),
     tile('Time limit', `${s.max_minutes} min`, 'a watchdog stops it after this'));
-  const note = h('p', { class: 'privacy small muted' }, 'A small machine for heavy checks that do not fit in a web request. It is off until you start it, nothing can connect to it from the internet, it can only use its own folder in the bucket, and today it runs no student code. The cost shown is an estimate from list prices; the AWS bill is the truth.');
+  const note = h('p', { class: 'privacy small muted' }, 'A small machine for heavy checks that do not fit in a web request. It is off until you start it, nothing can connect to it from the internet, it can only use its own folder in the bucket, and today it runs no user code. The cost shown is an estimate from list prices; the AWS bill is the truth.');
   const buttons = h('div', { class: 'btns', style: 'padding:0 16px 12px' },
     h('button', { class: 'primary small', disabled: on || Boolean(workerBusy), onclick: () => workerAct('/api/admin/worker/start', { mode: 'run' }, 'Starting the machine: it runs the checks, writes a report and shuts itself down') }, 'Start now'),
     h('button', { class: 'small', disabled: on || Boolean(workerBusy), onclick: () => workerAct('/api/admin/worker/start', { mode: 'keep' }, 'Starting the machine and keeping it on until the time limit') }, 'Start and keep on'),
@@ -915,15 +915,15 @@ const micro = (n) => (n ? `$${(n / 1e6).toFixed(n < 1e4 ? 4 : 3)}` : '$0');
 function tracesTab() {
   if (!traceList) return [h('div', { class: 'empty' }, 'Loading traces…')];
   if (traceList.unavailable) return [h('div', { class: 'empty' }, 'Traces are not set up on this server. Install them from your terminal with:  plan --enable traces  and then  apply <id>.')];
-  const slugs = h('select', { 'aria-label': 'Student', onchange: (e) => { traceFilter.slug = e.target.value; reloadTraces(); } },
-    h('option', { value: '' }, 'All students'), ...tokens.filter((t) => t.traces?.available).map((t) => h('option', { value: t.slug, selected: t.slug === traceFilter.slug }, `${t.student_name} (${t.slug})`)));
+  const slugs = h('select', { 'aria-label': 'User', onchange: (e) => { traceFilter.slug = e.target.value; reloadTraces(); } },
+    h('option', { value: '' }, 'All users'), ...tokens.filter((t) => t.traces?.available).map((t) => h('option', { value: t.slug, selected: t.slug === traceFilter.slug }, `${t.student_name} (${t.slug})`)));
   const day = h('input', { type: 'date', value: traceFilter.day, 'aria-label': 'Day', onchange: (e) => { traceFilter.day = e.target.value; reloadTraces(); } });
   const bar = h('div', { class: 'btns', style: 'padding:12px 16px' }, slugs, day, h('button', { class: 'small', onclick: reloadTraces }, 'Refresh'), h('button', { class: 'small', onclick: downloadArchive }, 'Download archive…'), traceBusy ? h('span', { class: 'small muted' }, 'Loading…') : null);
   const banner = traceStatus?.remind ? h('div', { class: 'privacy small', role: 'status', style: 'margin:12px 16px;padding:10px 12px;border:1px solid var(--warn, #c90);border-radius:8px' },
     `Traces from ${traceStatus.oldest.day} will be deleted automatically in ${traceStatus.days_left} day${traceStatus.days_left === 1 ? '' : 's'}. To keep them, use “Download archive…”. The file may contain personal text: keep it safe.`) : null;
-  const note = h('p', { class: 'privacy small muted' }, 'One row is one answer. Open it to see each step: the search, the AI call and the app’s own steps. By default no text is stored, only sizes, scores and costs; set how much text is kept for each student on their card. Every trace is deleted automatically after the student’s retention (30, 60 or 90 days).');
+  const note = h('p', { class: 'privacy small muted' }, 'One row is one answer. Open it to see each step: the search, the AI call and the app’s own steps. By default no text is stored, only sizes, scores and costs; set how much text is kept for each user on their card. Every trace is deleted automatically after the user’s retention (30, 60 or 90 days).');
   const daily = dailyTable();
-  if (!traceList.traces.length) return [banner, daily, bar, note, h('div', { class: 'empty' }, 'No traces for this filter yet. They appear when a student’s app uses the class AI or the books.')];
+  if (!traceList.traces.length) return [banner, daily, bar, note, h('div', { class: 'empty' }, 'No traces for this filter yet. They appear when a user’s app uses the platform AI or the books.')];
   const rows = traceList.traces.flatMap((t) => {
     const opened = traceOpen?.trace_id === t.trace_id;
     const row = h('div', { class: 'srow', style: 'grid-template-columns: 150px minmax(110px,1fr) 70px 80px 90px 60px; cursor:pointer', role: 'button', tabindex: 0,
@@ -942,8 +942,8 @@ const isoDay = (d) => d.toISOString().slice(0, 10);
 /** One file for everything: pages are fetched until the range is done, joined as JSON lines and compressed in the browser. */
 async function downloadArchive() {
   const today = new Date();
-  const r = await ask({ title: 'Download an archive of traces', text: 'One file (JSON lines, compressed) with whole traces for the dates you choose. It holds what was stored: text appears only for students whose setting stores text. Once the file leaves the platform it is yours to protect.',
-    fields: [{ name: 'slug', label: 'Student', options: [['', 'All students'], ...tokens.filter((t) => t.traces?.available).map((t) => [t.slug, `${t.student_name} (${t.slug})`])], value: traceFilter.slug },
+  const r = await ask({ title: 'Download an archive of traces', text: 'One file (JSON lines, compressed) with whole traces for the dates you choose. It holds what was stored: text appears only for users whose setting stores text. Once the file leaves the platform it is yours to protect.',
+    fields: [{ name: 'slug', label: 'User', options: [['', 'All users'], ...tokens.filter((t) => t.traces?.available).map((t) => [t.slug, `${t.student_name} (${t.slug})`])], value: traceFilter.slug },
       { name: 'shelf', label: 'Only answers that searched this shelf (optional, for example science or library/science)', value: '' },
       { name: 'from', label: 'From', type: 'date', value: isoDay(new Date(today - 90 * 86400000)), required: true },
       { name: 'to', label: 'To', type: 'date', value: isoDay(today), required: true }], confirm: 'Download' });
@@ -1011,10 +1011,10 @@ function traceDetail() {
 /** Per-student trace settings (card on the student's panel). */
 function tracesFeature(t, live, btn) {
   const x = t.traces;
-  return feature({ title: 'Traces', hint: x.enabled ? `${LEVEL_NAMES[x.level]} · kept ${x.retention_days} days` : 'Not recording this student’s answers', on: x.enabled, disabled: !live,
+  return feature({ title: 'Traces', hint: x.enabled ? `${LEVEL_NAMES[x.level]} · kept ${x.retention_days} days` : 'Not recording this user’s answers', on: x.enabled, disabled: !live,
     onToggle: () => act(`/api/admin/tokens/${t.id}/traces`, { enabled: !x.enabled }, x.enabled ? `Traces switched off for ${t.slug}` : `Traces switched on for ${t.slug}`),
     body: [h('div', { class: 'small' }, `Stored: ${LEVEL_NAMES[x.level]}`), h('div', { class: 'small' }, `Kept: ${x.retention_days} days`),
-      h('div', { class: 'small' }, `The student sees: ${VIEW_NAMES[x.student_view]} (in their project: npm run traces)`),
+      h('div', { class: 'small' }, `The user sees: ${VIEW_NAMES[x.student_view]} (in their project: npm run traces)`),
       h('div', { class: 'small' }, `At most ${x.daily_limit.toLocaleString()} new traces a day`),
       h('div', { class: 'btns' }, btn('Change…', () => editTraces(t)), btn('See their traces', () => { closeDrawer(); traceFilter = { slug: t.slug, day: '' }; tab = 'traces'; reloadTraces(); }),
         btn('Delete all their traces…', () => clearTraces(t), 'danger')),
@@ -1022,7 +1022,7 @@ function tracesFeature(t, live, btn) {
 }
 
 async function clearTraces(t) {
-  const r = await ask({ title: `Delete all traces of ${t.slug}`, text: 'Every recorded answer of this student is removed now (they would expire by themselves anyway). Download an archive first if you want to keep them. This cannot be undone.', confirm: 'Delete all', danger: true });
+  const r = await ask({ title: `Delete all traces of ${t.slug}`, text: 'Every recorded answer of this user is removed now (they would expire by themselves anyway). Download an archive first if you want to keep them. This cannot be undone.', confirm: 'Delete all', danger: true });
   if (!r) return;
   let total = 0;
   try {
@@ -1042,13 +1042,13 @@ async function editTraces(t) {
   const r = await ask({ title: `Traces for ${t.slug}`, text: 'How much of each answer is stored. It applies to answers from now on; older traces stay as they were until they expire or you delete them.',
     fields: [{ name: 'level', label: 'Stored', options: Object.entries(LEVEL_NAMES), value: x.level },
       { name: 'retention_days', label: 'Kept for', options: [[30, '30 days'], [60, '60 days'], [90, '90 days']], value: x.retention_days },
-      { name: 'student_view', label: 'The student can see', options: Object.entries(VIEW_NAMES), value: x.student_view },
+      { name: 'student_view', label: 'The user can see', options: Object.entries(VIEW_NAMES), value: x.student_view },
       { name: 'daily_limit', label: 'New traces a day (0 stops recording)', type: 'number', value: x.daily_limit, min: 0, max: 100000, required: true }], confirm: 'Save' });
   if (r) act(`/api/admin/tokens/${t.id}/traces`, { level: r.level, retention_days: Number(r.retention_days), student_view: r.student_view, daily_limit: Number(r.daily_limit) }, 'Trace settings saved');
 }
 
 // ---------- the detail panel (opens when you click a student) ----------
-const drawer = h('dialog', { class: 'drawer', 'aria-label': 'Student details' });
+const drawer = h('dialog', { class: 'drawer', 'aria-label': 'User details' });
 document.body.append(drawer);
 drawer.addEventListener('click', (e) => { if (e.target === drawer) closeDrawer(); });
 drawer.addEventListener('close', () => { openId = null; if (EMBED?.what === 'drawer') closeEmbed(); });
@@ -1094,10 +1094,10 @@ async function removePerson(t, who, label) {
 let previewHandoffs = []; // { win, session, token } waiting for their new tab to say it is ready
 
 async function openStudentView(t) {
-  if (t.status === 'revoked') { toast('A revoked project has no student view.'); return; }
+  if (t.status === 'revoked') { toast('A revoked project has no user view.'); return; }
   // Opened inside the click itself, so the browser does not treat it as an unasked popup. The session is fetched afterwards.
   const win = window.open('about:blank', '_blank');
-  if (!win) { toast('Allow pop-ups for this site to open the student view.'); return; }
+  if (!win) { toast('Allow pop-ups for this site to open the user view.'); return; }
   try {
     const { session, token } = await call(`/api/admin/tokens/${t.id}/student-session`, { method: 'POST', body: {} });
     previewHandoffs = [...previewHandoffs.filter((p) => !p.win.closed), { win, session, token }];
@@ -1152,8 +1152,8 @@ function feature({ title, hint, on, disabled, onToggle, body }) {
 function jobsFeature(t, live, btn) {
   const j = t.backend.jobs;
   const hint = !t.backend.enabled ? 'Switch the backend on first'
-    : j.enabled ? `Up to ${j.minutes} minute${j.minutes === 1 ? '' : 's'} each · ${j.ready ? 'ready' : 'the student publishes the backend again to set it up'}`
-      : 'Lets the student run work that takes longer than a request (a chain of AI calls, a report)';
+    : j.enabled ? `Up to ${j.minutes} minute${j.minutes === 1 ? '' : 's'} each · ${j.ready ? 'ready' : 'the user publishes the backend again to set it up'}`
+      : 'Lets the user run work that takes longer than a request (a chain of AI calls, a report)';
   return feature({ title: 'Background jobs', hint, on: j.enabled, disabled: !live || !t.backend.enabled, onToggle: () => toggleJobs(t),
     body: [meter('Jobs today', j.used_today, j.per_day, `${j.used_today.toLocaleString()} / ${j.per_day.toLocaleString()} today · ${j.concurrent} at a time`),
       h('div', { class: 'btns' }, btn('Edit limits…', () => editJobs(t)))] });
@@ -1166,20 +1166,20 @@ function drawerContent(t) {
 
   if (t.custom_domain.available) {
     const d = t.custom_domain;
-    features.push(feature({ title: 'Custom domain', hint: d.domain ? `${d.domain} · ${d.state.replace('_', ' ')}` : 'Lets the student point their own domain at the site', on: d.enabled, disabled: !live, onToggle: () => toggleDomain(t) }));
+    features.push(feature({ title: 'Custom domain', hint: d.domain ? `${d.domain} · ${d.state.replace('_', ' ')}` : 'Lets the user point their own domain at the site', on: d.enabled, disabled: !live, onToggle: () => toggleDomain(t) }));
   }
   if (t.backend.available) {
     const b = t.backend, u = b.usage;
-    features.push(feature({ title: 'Backend', hint: b.enabled ? `One function per student · ${b.state === 'none' ? 'no function yet' : b.state}` : 'A small server-side function for the student’s site', on: b.enabled, disabled: !live, onToggle: () => toggleBackend(t),
+    features.push(feature({ title: 'Backend', hint: b.enabled ? `One function per user · ${b.state === 'none' ? 'no function yet' : b.state}` : 'A small server-side function for the user’s site', on: b.enabled, disabled: !live, onToggle: () => toggleBackend(t),
       body: [u ? meter('Runs', u.used, u.limit, `${u.used.toLocaleString()} / ${u.limit.toLocaleString()} ${PER[u.period]}`) : null,
         h('div', { class: 'btns' }, btn('Edit allowance…', () => editRuns(t)), btn('+1,000 runs', () => addRuns(t)))] }));
     if (b.jobs) features.push(jobsFeature(t, live, btn));
     if (t.ai.available) {
       const a = t.ai;
-      features.push(feature({ title: 'Class AI', hint: a.enabled ? `${a.model}${a.key_active ? '' : ' · paused while the token is not active'}` : 'A capped AI key, no key of their own needed', on: a.enabled, disabled: !live, onToggle: () => toggleAi(t),
+      features.push(feature({ title: 'Platform AI', hint: a.enabled ? `${a.model}${a.key_active ? '' : ' · paused while the token is not active'}` : 'A capped AI key, no key of their own needed', on: a.enabled, disabled: !live, onToggle: () => toggleAi(t),
         body: [meter('Spend', a.used_usd, a.limit_usd, `${usd(a.used_usd)} / ${usd(a.limit_usd)} ${PER[a.period]}${a.approx_calls ? ` · about ${a.approx_calls.toLocaleString()} answers` : ''}`),
           h('div', { class: 'small muted' }, voiceRouteText(a, t.backend)),
-          a.enabled && a.logo_ideas_offered ? h('div', { class: 'small muted' }, a.logo_ideas ? 'Logo ideas: on (a vector image model draws logo ideas, about $0.08 each from this cap, at most 10 a day)' : 'Logo ideas: off (the student\'s editor draws the logo itself)') : null,
+          a.enabled && a.logo_ideas_offered ? h('div', { class: 'small muted' }, a.logo_ideas ? 'Logo ideas: on (a vector image model draws logo ideas, about $0.08 each from this cap, at most 10 a day)' : 'Logo ideas: off (the user\'s editor draws the logo itself)') : null,
           h('div', { class: 'btns' }, btn('Edit cap…', () => editAi(t)), a.enabled && a.logo_ideas_offered ? btn(a.logo_ideas ? 'Logo ideas off' : 'Logo ideas on', () => toggleLogoIdeas(t)) : null)] }));
     }
     if (t.storage?.available) features.push(storageFeature(t, live, btn));
@@ -1216,7 +1216,7 @@ function drawerContent(t) {
       onSettings: () => { closeDrawer(); $('tab-google').click(); }, onInvite: () => copyText(inviteText(t.student_name || t.slug, studentPortal())) }),
     h('h3', { class: 'section-title' }, 'Features'),
     masterSwitch(t, { live, call, reload: load }),
-    ...(features.length ? features : [h('p', { class: 'small muted', style: 'margin:0' }, 'No optional features are switched on for this platform yet. Switch them on in your terminal with:  plan --enable backend,ai,gemini,storage  and then  apply <id>  (see the teacher guide). Each one stays off for every student until you switch it on here.')]));
+    ...(features.length ? features : [h('p', { class: 'small muted', style: 'margin:0' }, 'No optional features are switched on for this platform yet. Switch them on in your terminal with:  plan --enable backend,ai,gemini,storage  and then  apply <id>  (see the admin guide). Each one stays off for every user until you switch it on here.')]));
 }
 
 function storageFeature(t, live, btn) {
@@ -1225,12 +1225,12 @@ function storageFeature(t, live, btn) {
   const l = s.limits;
   const row = overview && !overview.unavailable ? overview.students.find((r) => r.id === t.id) : null;
   const files = row ? row.files : null;
-  return feature({ title: 'Class storage', hint: s.enabled ? 'A private database and file area' : 'A small private database and file area, with hard caps', on: s.enabled, disabled: !live, onToggle: () => toggleStorage(t),
+  return feature({ title: 'Platform storage', hint: s.enabled ? 'A private database and file area' : 'A small private database and file area, with hard caps', on: s.enabled, disabled: !live, onToggle: () => toggleStorage(t),
     body: [meter('Records', u.data_bytes, l.data_mb * MB, `${mb(u.data_bytes)} / ${l.data_mb} MB · ${u.items.toLocaleString()} items`),
       files ? meter('Files', files.bytes, l.files_mb * MB, `${mb(files.bytes)} / ${l.files_mb} MB · ${files.count} files`) : h('div', { class: 'small muted' }, `Files: up to ${l.files_mb} MB (loading usage…)`),
       meter('Operations', u.ops_used, l.ops_limit, `${u.ops_used.toLocaleString()} / ${l.ops_limit.toLocaleString()} ${PER[l.ops_period]}`),
       h('div', { class: 'btns' }, btn('Edit caps…', () => editStorage(t)), btn('Clear storage…', () => clearStorage(t), 'danger')),
-      h('p', { class: 'privacy small muted' }, 'You see sizes and counts only. What a student stores is private to them.')] });
+      h('p', { class: 'privacy small muted' }, 'You see sizes and counts only. What a user stores is private to them.')] });
 }
 
 const tokenText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -1240,27 +1240,27 @@ function knowledgeFeature(t, live, btn) {
   const k = t.knowledge;
   const u = k.usage || { documents: 0, passages: 0, stored_bytes: 0, searches_used: 0, embed_tokens_month: 0 };
   const l = k.limits;
-  return feature({ title: 'Class knowledge', hint: k.enabled ? 'A book shelf the student’s app answers from, plus the class library' : 'Lets the student’s app answer from books (PDF and text), with sources', on: k.enabled, disabled: !live, onToggle: () => toggleKnowledge(t),
+  return feature({ title: 'Platform knowledge', hint: k.enabled ? 'A book shelf the user’s app answers from, plus the platform library' : 'Lets the user’s app answer from books (PDF and text), with sources', on: k.enabled, disabled: !live, onToggle: () => toggleKnowledge(t),
     body: [meter('Books', u.documents, l.documents, `${u.documents.toLocaleString()} / ${l.documents.toLocaleString()} books · up to ${l.collections} shelves`),
       meter('Passages', u.passages, l.passages, `${u.passages.toLocaleString()} / ${l.passages.toLocaleString()}`),
       meter('Space', u.stored_bytes, l.stored_mb * MB, `${mb(u.stored_bytes)} / ${l.stored_mb} MB`),
       meter('Searches', u.searches_used, l.searches_limit, `${u.searches_used.toLocaleString()} / ${l.searches_limit.toLocaleString()} ${PER[l.searches_period]}`),
       meter('Adding books this month', u.embed_tokens_month, l.embed_tokens, `${tokenText(u.embed_tokens_month)} / ${tokenText(l.embed_tokens)} tokens`),
       h('div', { class: 'btns' }, btn('Edit limits…', () => editKnowledge(t)), btn('Remove all books…', () => clearKnowledge(t), 'danger')),
-      h('p', { class: 'privacy small muted' }, 'You see counts and sizes only. What a student adds to their shelf is private to them. The class library is under the Library tab.')] });
+      h('p', { class: 'privacy small muted' }, 'You see counts and sizes only. What a user adds to their shelf is private to them. The platform library is under the Library tab.')] });
 }
 
 // ---------- actions ----------
 async function toggleKnowledge(t) {
   const enabled = !t.knowledge.enabled;
   act(`/api/admin/tokens/${t.id}/knowledge`, { enabled },
-    enabled ? `Class knowledge switched on for ${t.slug}: up to ${t.knowledge.limits.documents} books. They publish their backend again to receive the key` : `Class knowledge switched off for ${t.slug}: their books are kept but not served`);
+    enabled ? `Platform knowledge switched on for ${t.slug}: up to ${t.knowledge.limits.documents} books. They publish their backend again to receive the key` : `Platform knowledge switched off for ${t.slug}: their books are kept but not served`);
 }
 
 async function editKnowledge(t) {
   const l = t.knowledge.limits, b = l.bounds;
   const num = (name, label, extra = {}) => ({ name, label, type: 'number', value: l[name], min: b[name][0], max: b[name][1], required: true, ...extra });
-  const r = await ask({ title: `Class knowledge limits for ${t.slug}`,
+  const r = await ask({ title: `Platform knowledge limits for ${t.slug}`,
     text: 'Hard limits, checked by the platform before any money is spent. Reading a book costs a few US cents once; searching costs almost nothing.',
     fields: [num('collections', 'Shelves (collections)'), num('documents', 'Books in all'), num('passages', 'Passages in all (a 300-page book is about 500 to 900)'),
       num('stored_mb', 'Space for books and their search data (MB)'), num('upload_mb', 'Largest file (MB)'), num('searches_limit', 'Searches allowed'),
@@ -1269,13 +1269,13 @@ async function editKnowledge(t) {
   if (!r) return;
   const body = { searches_period: r.searches_period };
   for (const name of ['collections', 'documents', 'passages', 'stored_mb', 'upload_mb', 'searches_limit', 'embed_tokens']) body[name] = Number(r[name]);
-  act(`/api/admin/tokens/${t.id}/knowledge`, body, 'Class knowledge limits saved');
+  act(`/api/admin/tokens/${t.id}/knowledge`, body, 'Platform knowledge limits saved');
 }
 
 /** Removes every book the student added. The teacher never sees them; the key, switch and limits stay. Typing the name guards against a slip. */
 async function clearKnowledge(t) {
   const r = await ask({ title: `Remove all books of ${t.slug}`,
-    text: 'This deletes every shelf and book the student added, with its search data. You will not see them, and it cannot be undone. Their access and limits stay as they are. The class library is not touched.',
+    text: 'This deletes every shelf and book the user added, with its search data. You will not see them, and it cannot be undone. Their access and limits stay as they are. The platform library is not touched.',
     fields: [{ name: 'confirm', label: `Type “${t.slug}” to confirm`, required: true, placeholder: t.slug, maxlength: 40 }], confirm: 'Remove', danger: true });
   if (!r) return;
   if (r.confirm.trim() !== t.slug) { toast('The name did not match, so nothing was removed'); return; }
@@ -1326,7 +1326,7 @@ async function editStorage(t) {
 /** Empties what a student stored. The teacher never sees it; the student's key, switch and caps stay. Typing the name guards against a slip. */
 async function clearStorage(t) {
   const r = await ask({ title: `Clear storage for ${t.slug}`,
-    text: 'This deletes what the student saved. You will not see it, and it cannot be undone from here (deleted files can still be restored by the owner for 30 days). Their access and caps stay as they are.',
+    text: 'This deletes what the user saved. You will not see it, and it cannot be undone from here (deleted files can still be restored by the owner for 30 days). Their access and caps stay as they are.',
     fields: [{ name: 'scope', label: 'What to clear', options: [['all', 'Records and files'], ['data', 'Records only'], ['files', 'Files only']], value: 'all' },
       { name: 'confirm', label: `Type “${t.slug}” to confirm`, required: true, placeholder: t.slug, maxlength: 40 }], confirm: 'Clear', danger: true });
   if (!r) return;
@@ -1370,8 +1370,8 @@ async function editAi(t) {
   if (!gemini) delete fields[fields.length - 1].follows;
   const r = await ask({ title: `AI allowance for ${t.slug}`,
     text: gemini
-      ? `Used so far: ${usd(a.used_usd)}. ${(a.providers || []).includes('bedrock') ? "Gemini and Bedrock (Amazon, no key to paste: the platform's own AWS access)" : 'Gemini'}: the platform counts the cost of every answer itself (an answer already under way can overshoot the cap by one answer). OpenRouter enforces its own cap. Compare the quality of two services by switching here and asking the same questions. Changing the service gives the student a new key setup and stops the old one.`
-      : `Used so far: ${usd(a.used_usd)}. OpenRouter enforces the cap itself, so it holds even if the student's code misbehaves. Usage is counted a few seconds late.`,
+      ? `Used so far: ${usd(a.used_usd)}. ${(a.providers || []).includes('bedrock') ? "Gemini and Bedrock (Amazon, no key to paste: the platform's own AWS access)" : 'Gemini'}: the platform counts the cost of every answer itself (an answer already under way can overshoot the cap by one answer). OpenRouter enforces its own cap. Compare the quality of two services by switching here and asking the same questions. Changing the service gives the user a new key setup and stops the old one.`
+      : `Used so far: ${usd(a.used_usd)}. OpenRouter enforces the cap itself, so it holds even if the user's code misbehaves. Usage is counted a few seconds late.`,
     fields, confirm: 'Save' });
   if (!r) return;
   const body = { limit_usd: Number(r.limit_usd), period: r.period, model: r.model.trim() };
@@ -1386,12 +1386,12 @@ async function toggleBackend(t) {
 
 async function toggleJobs(t) {
   const jobs_enabled = !t.backend.jobs.enabled;
-  act(`/api/admin/tokens/${t.id}/backend`, { jobs_enabled }, jobs_enabled ? `Background jobs turned on for ${t.slug}: they start working after the student publishes the backend` : `Background jobs turned off for ${t.slug}`);
+  act(`/api/admin/tokens/${t.id}/backend`, { jobs_enabled }, jobs_enabled ? `Background jobs turned on for ${t.slug}: they start working after the user publishes the backend` : `Background jobs turned off for ${t.slug}`);
 }
 
 async function editJobs(t) {
   const j = t.backend.jobs;
-  const r = await ask({ title: `Background jobs for ${t.slug}`, text: `Used today: ${j.used_today}. Each job runs the student's own code, so the limits are what keep the cost small: a 5-minute job costs a fraction of a cent.`,
+  const r = await ask({ title: `Background jobs for ${t.slug}`, text: `Used today: ${j.used_today}. Each job runs the user's own code, so the limits are what keep the cost small: a 5-minute job costs a fraction of a cent.`,
     fields: [{ name: 'jobs_per_day', label: 'Jobs a day', type: 'number', value: j.per_day, min: 0, max: j.max.per_day, required: true },
       { name: 'jobs_concurrent', label: 'At the same time', type: 'number', value: j.concurrent, min: 1, max: j.max.concurrent, required: true },
       { name: 'jobs_minutes', label: `Minutes per job (up to ${j.max.minutes})`, type: 'number', value: j.minutes, min: 1, max: j.max.minutes, required: true }], confirm: 'Save' });
@@ -1400,7 +1400,7 @@ async function editJobs(t) {
 
 async function editRuns(t) {
   const u = t.backend.usage || { limit: 5000, period: 'month', used: 0 };
-  const r = await ask({ title: `Run allowance for ${t.slug}`, text: `Used so far: ${u.used.toLocaleString()}. A “run” is one call to the student's function.`,
+  const r = await ask({ title: `Run allowance for ${t.slug}`, text: `Used so far: ${u.used.toLocaleString()}. A “run” is one call to the user's function.`,
     fields: [{ name: 'runs_limit', label: 'Runs allowed', type: 'number', value: u.limit, min: 0, max: 1000000, required: true },
       { name: 'runs_period', label: 'Per', options: [['day', 'day'], ['month', 'month'], ['total', 'total (whole token life)']], value: u.period },
       { name: 'inflight_per_student', label: 'Requests at once (0 = platform default)', type: 'number', value: t.backend.inflight_per_student || 0, min: 0, max: 500, required: true }], confirm: 'Save' });
@@ -1428,7 +1428,7 @@ async function online(t) {
 }
 
 async function revoke(t) {
-  const r = await ask({ title: `Revoke ${t.slug}?`, text: 'The student can no longer sign in or deploy. The live site is not changed.', confirm: 'Revoke', danger: true });
+  const r = await ask({ title: `Revoke ${t.slug}?`, text: 'The user can no longer sign in or deploy. The live site is not changed.', confirm: 'Revoke', danger: true });
   if (r) act(`/api/admin/tokens/${t.id}/revoke`, {}, 'Revoked');
 }
 
@@ -1440,7 +1440,7 @@ async function approve(t, original) {
 }
 
 async function deny(t) {
-  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The project keeps its current end date.', fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  const r = await ask({ title: `Decline for ${t.slug}`, text: 'The project keeps its current end date.', fields: [{ name: 'reason', label: 'Reason (shown to the user, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
   if (r) act(`/api/admin/tokens/${t.id}/deny`, { reason: r.reason }, 'Request declined');
 }
 
@@ -1473,7 +1473,7 @@ async function approveLimit(w) {
 }
 
 async function denyLimit(w) {
-  const r = await ask({ title: `Decline for ${w.slug}`, text: `${w.label}: nothing changes.`, fields: [{ name: 'reason', label: 'Reason (shown to the student, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
+  const r = await ask({ title: `Decline for ${w.slug}`, text: `${w.label}: nothing changes.`, fields: [{ name: 'reason', label: 'Reason (shown to the user, optional)', maxlength: 300 }], confirm: 'Decline', danger: true });
   if (r) act(`/api/admin/tokens/${w.token_id}/limit-requests/${w.request.id}/deny`, { reason: r.reason }, 'Request declined');
 }
 
@@ -1481,8 +1481,8 @@ async function newToken() {
   const options = [...DURATIONS, ['custom', 'Custom…']];
   const r = await ask({ title: 'New project', fields: [
     { name: 'days', label: 'Valid for', options, value: 30 },
-    { name: 'student_name', label: 'Student name (optional)', maxlength: 60 },
-    { name: 'slug', label: 'Site name (optional)', placeholder: 'defaults to the student name', maxlength: 30 },
+    { name: 'student_name', label: 'User name (optional)', maxlength: 60 },
+    { name: 'slug', label: 'Site name (optional)', placeholder: 'defaults to the user name', maxlength: 30 },
   ], confirm: 'Create' });
   if (!r) return;
   let days = r.days;
@@ -1520,7 +1520,7 @@ function showCreated(token, item) {
     h('div', { class: 'secret' }, token),
     h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' },
       h('button', { class: 'primary small', onclick: () => copyText(token) }, 'Copy token'),
-      h('button', { class: 'small', onclick: () => copyText(message) }, 'Copy message for the student'),
+      h('button', { class: 'small', onclick: () => copyText(message) }, 'Copy message for the user'),
       h('button', { class: 'small', onclick: () => $('created').classList.add('hidden') }, 'Done')));
   $('created').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

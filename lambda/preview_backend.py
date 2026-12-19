@@ -50,7 +50,7 @@ def _save(item, **fields):
 
 def _require(item, now):
     if not preview_mod.enabled():
-        raise PortalError(404, "Preview sites are not switched on for this platform. Ask your teacher.")
+        raise PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
     backends._require_can_deploy(item, now)
 
 

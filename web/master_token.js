@@ -55,7 +55,7 @@ export function tokenRow(t, { call, message = null, compact = false }) {
       await copyText(message(await fetchToken(call, t)));
       toast('Message copied');
     } catch (e) { failed(e); }
-  } }, 'Copy message for the student') : null;
+  } }, 'Copy message for the user') : null;
   const last = !compact && t.token_shown_at ? h('div', { class: 'small muted' }, `Last shown ${date(t.token_shown_at)}`) : null;
   return h('div', { class: 'token-row' }, h('div', { class: 'token-line' }, text, showBtn, copyBtn, messageBtn), last);
 }

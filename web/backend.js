@@ -45,8 +45,8 @@ function meter(b) {
     h('div', { class: `bar ${cls}`, role: 'progressbar', 'aria-label': 'Runs used', 'aria-valuenow': Math.round(percent), 'aria-valuemin': 0, 'aria-valuemax': 100 },
       h('span', { style: `width:${Math.max(percent, u.used ? 2 : 0)}%` })),
     h('div', { class: 'small muted', style: 'margin-top:4px' }, `${u.used.toLocaleString()} / ${u.limit.toLocaleString()} runs ${period}${reset}`),
-    percent >= 100 ? h('div', { class: 'notice bad', style: 'margin-top:8px' }, 'The allowance is used up, so visitors get a “used its allowed runs” message. Ask your teacher for more.')
-      : percent >= 80 ? h('div', { class: 'notice warn', style: 'margin-top:8px' }, 'You have used most of your run allowance. Ask your teacher if you need more.') : null);
+    percent >= 100 ? h('div', { class: 'notice bad', style: 'margin-top:8px' }, 'The allowance is used up, so visitors get a “used its allowed runs” message. Ask an admin for more.')
+      : percent >= 80 ? h('div', { class: 'notice warn', style: 'margin-top:8px' }, 'You have used most of your run allowance. Ask an admin if you need more.') : null);
 }
 
 // ---------- the card ----------
@@ -63,7 +63,7 @@ function build(box, token, ctx) {
     return;
   }
   const off = !b.enabled
-    ? h('div', { class: 'notice bad', role: 'status' }, 'Your teacher turned your backend off, so it is not answering requests. Deploys are paused until it is turned on again.') : null;
+    ? h('div', { class: 'notice bad', role: 'status' }, 'An admin turned your backend off, so it is not answering requests. Deploys are paused until it is turned on again.') : null;
   const error = h('div', { class: 'error', role: 'alert' });
   const body = [h('h2', {}, 'Backend'), off, meterBox];
   aiMeterBox = null;
@@ -196,7 +196,7 @@ function aiMeterContent(a) {
       h('span', { style: `width:${Math.max(percent, a.used_usd ? 2 : 0)}%` })),
     h('div', { class: 'small muted', style: 'margin-top:4px' }, `${usd(a.used_usd)} of ${usd(a.limit_usd)} ${PER[a.period]}`,
       a.approx_calls ? ` (about ${a.approx_calls.toLocaleString()} ordinary answers)` : ''),
-    percent >= 100 ? h('div', { class: 'notice bad', style: 'margin-top:8px' }, 'Your AI allowance is used up, so AI calls fail until it resets. Catch the error in your code and show a friendly message. Ask your teacher for more.') : null,
+    percent >= 100 ? h('div', { class: 'notice bad', style: 'margin-top:8px' }, 'Your AI allowance is used up, so AI calls fail until it resets. Catch the error in your code and show a friendly message. Ask an admin for more.') : null,
     !a.key_active ? h('div', { class: 'notice warn', style: 'margin-top:8px' }, 'Your AI key is paused while your token is not active.') : null);
 }
 
@@ -225,7 +225,7 @@ function aiSection(token, ctx) {
   const a = token.ai;
   if (!a || !a.available) return null;
   if (!a.enabled) {
-    return h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Class AI is not switched on for you. If your project needs an AI model, ask your teacher: it comes with a spending cap and needs no key of your own.');
+    return h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Platform AI is not switched on for you. If your project needs an AI model, ask an admin: it comes with a spending cap and needs no key of your own.');
   }
   aiMeterBox = h('div', {});
   fill(aiMeterBox, aiMeterContent(a));
@@ -233,9 +233,9 @@ function aiSection(token, ctx) {
   const runtime = token.backend.runtime === 'nodejs22.x' ? 'node' : 'python';
   const example = runtime === 'node' ? AI_NODE : AI_PYTHON;
   return h('div', { class: 'stack' },
-    h('h2', { style: 'margin:8px 0 0' }, 'Class AI'),
+    h('h2', { style: 'margin:8px 0 0' }, 'Platform AI'),
     h('p', { class: 'muted small', style: 'margin:0' },
-      'Your teacher switched on AI for your backend, with a spending cap and no key of your own. These variables are set for your function automatically: ',
+      'An admin switched on AI for your backend, with a spending cap and no key of your own. These variables are set for your function automatically: ',
       ...a.env_names.flatMap((n, i) => [i ? ', ' : '', h('code', {}, n)]),
       `. The model is ${a.model}${a.provider === 'gemini' ? ' (Google Gemini)' : a.provider === 'bedrock' ? ' (Amazon Bedrock)' : ''}. They work with any OpenAI-compatible library.`),
     aiMeterBox,
@@ -298,7 +298,7 @@ function storageSection(token, ctx) {
   const s = token.storage;
   if (!s || !s.available) return null;
   if (!s.enabled) {
-    return h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Class storage is not switched on for you. If your project needs to save data or files (scores, notes, uploads), ask your teacher: it comes with size limits and needs no database of your own.');
+    return h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Platform storage is not switched on for you. If your project needs to save data or files (scores, notes, uploads), ask an admin: it comes with size limits and needs no database of your own.');
   }
   const l = s.limits;
   const u = s.usage || { data_bytes: 0, items: 0, ops_used: 0 };
@@ -309,15 +309,15 @@ function storageSection(token, ctx) {
   }).catch(() => fill(filesBox, ''));
   const runtime = token.backend.runtime === 'nodejs22.x' ? 'node' : 'python';
   return h('div', { class: 'stack' },
-    h('h2', { style: 'margin:8px 0 0' }, 'Class storage'),
+    h('h2', { style: 'margin:8px 0 0' }, 'Platform storage'),
     h('p', { class: 'muted small', style: 'margin:0' },
-      'Your teacher switched on storage for your backend: a small database and a file area, with no setup. These variables are set for your function automatically: ',
+      'An admin switched on storage for your backend: a small database and a file area, with no setup. These variables are set for your function automatically: ',
       ...s.env_names.flatMap((n, i) => [i ? ', ' : '', h('code', {}, n)]),
       '. Use the helper in your backend folder; do not call them yourself.'),
     barRow('Database size used', u.data_bytes, l.data_mb * MB, `Data: ${(u.data_bytes / MB).toFixed(2)} of ${l.data_mb} MB (${u.items.toLocaleString()} of ${l.max_items.toLocaleString()} items)`),
     filesBox,
     barRow('Operations used', u.ops_used, l.ops_limit, `${u.ops_used.toLocaleString()} of ${l.ops_limit.toLocaleString()} operations ${PER[l.ops_period]} (every read, write or file call counts)`),
-    u.ops_used >= l.ops_limit ? h('div', { class: 'notice bad' }, 'Your storage allowance is used up for now, so storage calls fail until it resets. Handle the error in your code. Ask your teacher for more.') : null,
+    u.ops_used >= l.ops_limit ? h('div', { class: 'notice bad' }, 'Your storage allowance is used up for now, so storage calls fail until it resets. Handle the error in your code. Ask an admin for more.') : null,
     h('details', {}, h('summary', {}, `Example (${runtime === 'node' ? 'Node' : 'Python'})`), h('pre', { class: 'logs' }, runtime === 'node' ? STORAGE_NODE : STORAGE_PYTHON)),
     h('ul', { class: 'small muted', style: 'margin:0;padding-left:20px;display:grid;gap:2px' },
       h('li', {}, `A value is up to ${l.max_value_kb} KB; a file is up to ${l.max_file_mb} MB. Everything is private to you.`),
@@ -347,7 +347,7 @@ function logsSection(ctx) {
 
 function removeButton(ctx, errorBox) {
   return h('div', {}, h('button', { class: 'small danger', onclick: async () => {
-    const r = await ask({ title: 'Remove your backend?', text: 'Your function and its logs are deleted. The run allowance and your teacher’s settings stay.', confirm: 'Remove', danger: true });
+    const r = await ask({ title: 'Remove your backend?', text: 'Your function and its logs are deleted. The run allowance and an admin’s settings stay.', confirm: 'Remove', danger: true });
     if (!r) return;
     try { ctx.setToken((await ctx.call('/api/student/backend', { method: 'DELETE' })).token); } catch (e) { errorBox.textContent = e.message; }
   } }, 'Remove backend'));

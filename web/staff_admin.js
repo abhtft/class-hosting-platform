@@ -4,7 +4,7 @@
 import { ask, date, h, toast } from './common.js';
 
 const CAN = 'An admin signs in with Google and can see and work every project, request, lead and Inbox item: extend, take offline or online, Make live and Undo, accept or decline requests, reply to feedback.';
-const CANNOT = 'Only you (the owner) can revoke a project, show a student’s token, open a project as the student, clear storage, knowledge or traces, export data, forget leads, change Google sign-in rules, AWS extras caps, the worker, or the admins list.';
+const CANNOT = 'Only you (the owner) can revoke a project, show a user’s token, open a project as the user, clear storage, knowledge or traces, export data, forget leads, change Google sign-in rules, AWS extras caps, the worker, or the admins list.';
 export const OWNER_ONLY_TABS = ['google', 'worker', 'exports'];
 
 export function createAdminsTab({ call, render }) {
@@ -58,7 +58,7 @@ export function createAdminsTab({ call, render }) {
   }
 
   async function add() {
-    const a = await ask({ title: 'Add an admin', text: 'Type the Google e-mail address of the person. They sign in on the teacher sign-in page with Sign in with Google (admins).', confirm: 'Next',
+    const a = await ask({ title: 'Add an admin', text: 'Type the Google e-mail address of the person. They sign in on the admin sign-in page with Sign in with Google (admins).', confirm: 'Next',
       fields: [{ name: 'email', label: 'Google e-mail address', type: 'email', required: true }] });
     const email = a?.email.trim().toLowerCase();
     if (!email) return;
@@ -80,7 +80,7 @@ export function createAdminsTab({ call, render }) {
     const email = a?.email.trim().toLowerCase();
     if (!email) return;
     await change('owner', email, '/api/admin/staff/owner', { email, portal_url: location.origin }, {
-      title: `Use ${email} as the owner e-mail?`, text: 'Anyone who can sign in to this Google account gets full control of the teacher portal.', confirm: 'Use this address',
+      title: `Use ${email} as the owner e-mail?`, text: 'Anyone who can sign in to this Google account gets full control of the admin console.', confirm: 'Use this address',
       done: 'Owner e-mail saved.',
     });
   }

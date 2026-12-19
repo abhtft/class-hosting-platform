@@ -571,8 +571,8 @@ def notify_teacher(item, items, now):
         import boto3
         names = ", ".join(CATALOGUE[i["capability"]]["title"] for i in items)
         boto3.client("sns").publish(
-            TopicArn=topic, Subject="A student asks for more of the platform"[:99],
-            Message=(f"Project {item['slug']} asks for: {names}.\n\nOpen the teacher page, Requests tab, to read why and to approve, "
+            TopicArn=topic, Subject="A user asks for more of the platform"[:99],
+            Message=(f"Project {item['slug']} asks for: {names}.\n\nOpen the admin console, Requests tab, to read why and to approve, "
                      f"adjust, ask for changes or decline. Requests in the next {NOTIFY_EVERY_SECONDS // 60} minutes are not e-mailed "
                      f"separately.\nSent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}."))
         return True

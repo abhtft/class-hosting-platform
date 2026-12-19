@@ -10,10 +10,10 @@ export function playgroundPlan(p, github) {
   if (!p || !p.available) return { kind: 'none' };
   // Off for this project: a short hint, but only once the teacher really stored the GitHub App (otherwise every card would say "ask your teacher").
   if (!p.enabled) return github && github.available ? { kind: 'off' } : { kind: 'none' };
-  if (p.state === 'archived') return { kind: 'note', text: 'This project’s playground repo is archived (read-only). Ask your teacher if you need it again.' };
+  if (p.state === 'archived') return { kind: 'note', text: 'This project’s playground repo is archived (read-only). Ask an admin if you need it again.' };
   if (p.state === 'released') return { kind: 'note', text: 'This project’s playground repo was handed over and no longer publishes here.' };
   if (!github || !github.available) {
-    return { kind: 'note', text: 'Your teacher switched the Playground on for this project, but the class GitHub App is not connected to the platform yet. Nothing to do on your side: ask your teacher to finish the Playground setup, then reload this page.' };
+    return { kind: 'note', text: 'An admin switched the Playground on for this project, but the platform’s GitHub App is not connected yet. Nothing to do on your side: ask an admin to finish the Playground setup, then reload this page.' };
   }
   if (!github.login) return { kind: 'connect' };
   if (p.state === 'creating') return { kind: 'creating' };
@@ -30,7 +30,7 @@ export function openHelp(plan) {
   const org = String(plan.repo || '').split('/')[0];
   const lines = [`The repo ${plan.repo} is private: it opens only when you are signed in to GitHub as ${plan.login}.`];
   if (plan.editors && plan.editors.claude) {
-    lines.push(`Use Claude Code (claude.ai/code), not a normal Claude chat, and pick ${plan.repo} there. If it is not in Claude Code's list, ask your teacher to add the Claude GitHub App to ${org} (All repositories).`);
+    lines.push(`Use Claude Code (claude.ai/code), not a normal Claude chat, and pick ${plan.repo} there. If it is not in Claude Code's list, ask an admin to add the Claude GitHub App to ${org} (All repositories).`);
   }
   lines.push('Merge your change into main and the site updates by itself. If GitHub says Not Found, press Check my access.');
   return lines;
@@ -64,7 +64,7 @@ export function playgroundRow(site, github, reload) {
   let body;
   if (plan.kind === 'off') {
     return h('div', { class: 'small muted', style: 'border-top:1px solid var(--line,#ddd);padding-top:8px' },
-      'Playground (a ready GitHub repo for this project) is off. Ask your teacher if you would like it.');
+      'Playground (a ready GitHub repo for this project) is off. Ask an admin if you would like it.');
   }
   if (plan.kind === 'note') body = h('div', { class: 'small muted' }, plan.text);
   else if (plan.kind === 'connect') {
@@ -120,13 +120,13 @@ export function githubReturnNotice(search = typeof location !== 'undefined' ? lo
 export function projectPagePlan(p, { fromProjects = false } = {}) {
   if (!p || !p.available || !p.enabled) return { kind: 'none' };
   const where = fromProjects ? 'Go back to My projects (button at the top) to do it.' : 'Sign in with Google on the start page, then use the project’s card to do it.';
-  if (p.state === 'archived') return { kind: 'note', text: 'This project’s playground repo is archived (read-only). Ask your teacher if you need it again.' };
+  if (p.state === 'archived') return { kind: 'note', text: 'This project’s playground repo is archived (read-only). Ask an admin if you need it again.' };
   if (p.state === 'released') return { kind: 'note', text: 'This project’s playground repo was handed over and no longer publishes here.' };
   if (p.state === 'ready' && p.repo) return { kind: 'open', repo: p.repo, url: p.url, editors: p.editors || {}, where };
   if (p.state === 'failed') return { kind: 'note', text: `Making the playground stopped: ${p.error || 'GitHub did not answer'}. Press Try again on the project’s card. ${where}` };
   if (p.state === 'creating') return { kind: 'note', text: 'Your playground is being made. Reload in a few seconds.' };
-  if (p.google_people === 0) return { kind: 'note', text: 'Your teacher switched the Playground on, but nobody on this project has signed in with Google yet, and the Playground needs that. Ask your teacher to add your Google address to this project (People), then sign in with Google on the start page.' };
-  return { kind: 'note', text: `Your teacher switched the Playground on: connect GitHub and press Make my playground. ${where}` };
+  if (p.google_people === 0) return { kind: 'note', text: 'An admin switched the Playground on, but nobody on this project has signed in with Google yet, and the Playground needs that. Ask an admin to add your Google address to this project (People), then sign in with Google on the start page.' };
+  return { kind: 'note', text: `An admin switched the Playground on: connect GitHub and press Make my playground. ${where}` };
 }
 
 /** The Playground card on the project page. `box` is #playground. */

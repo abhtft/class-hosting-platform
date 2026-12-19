@@ -13,7 +13,7 @@ export function renderLimits(box, token, { call, onChanged }) {
   fill(box, h('div', { class: 'row' },
     h('div', { style: 'min-width:0' },
       h('strong', {}, 'My settings and requests'),
-      h('div', { class: 'small muted' }, `What your teacher set for this project${waiting ? ` · ${waiting} request${waiting === 1 ? '' : 's'} waiting` : ''}`)),
+      h('div', { class: 'small muted' }, `What an admin set for this project${waiting ? ` · ${waiting} request${waiting === 1 ? '' : 's'} waiting` : ''}`)),
     h('button', { type: 'button', class: 'small', onclick: () => openTable(token, { call, onChanged }) }, 'Settings and requests')));
 }
 
@@ -37,7 +37,7 @@ function openTable(start, { call, onChanged }) {
       fields.unshift({ name: 'value', label: `New value (from ${shown({ ...row, value: row.minimum })} to ${shown({ ...row, value: row.maximum })})`,
         type: 'number', min: row.minimum, max: row.maximum, step: row.integer ? '1' : '0.01', value: row.value, required: true });
     }
-    const text = row.kind === 'switch' ? 'Your teacher decides whether to switch this on.' : `Now: ${shown(row)}. Your teacher will approve or decline.`;
+    const text = row.kind === 'switch' ? 'An admin decides whether to switch this on.' : `Now: ${shown(row)}. An admin will approve or decline.`;
     const answer = await ask({ title: row.kind === 'switch' ? `Ask to switch on: ${row.label}` : `Request change: ${row.label}`, text, fields, confirm: 'Send request' });
     if (!answer) return;
     const body = { setting: row.key, note: answer.note || '' };
@@ -47,7 +47,7 @@ function openTable(start, { call, onChanged }) {
       latest = next;
       onChanged(next);
       paint();
-      toast('Request sent to your teacher');
+      toast('Request sent to an admin');
     } catch (e) {
       toast(e.message);
     }
@@ -80,7 +80,7 @@ function openTable(start, { call, onChanged }) {
     if (!requests.length) return null;
     const label = (key) => rows.find((r) => r.key === key)?.label || key;
     const outcome = (r) => {
-      if (r.state === 'pending') return 'waiting for your teacher';
+      if (r.state === 'pending') return 'waiting for an admin';
       if (r.state === 'approved') return `approved on ${date(r.resolved_at)}`;
       return `declined${r.reason ? `: “${r.reason}”` : ''}`;
     };
@@ -94,7 +94,7 @@ function openTable(start, { call, onChanged }) {
     const rows = latest.settings.rows;
     fill(dialog, h('form', { method: 'dialog', class: 'stack' },
       h('h2', { id: 'settings-title' }, 'My settings'),
-      h('p', { class: 'muted', style: 'margin:0' }, 'Set by your teacher. This table is read-only. To change a limit, press Request change, and your teacher decides.'),
+      h('p', { class: 'muted', style: 'margin:0' }, 'Set by an admin. This table is read-only. To change a limit, press Request change, and an admin decides.'),
       h('table', { class: 'settings-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Setting'), h('th', {}, 'Your value'), h('th', {}, 'Most you can ask for'), h('th', {}, ''))),
         h('tbody', {}, groupRows(rows))),

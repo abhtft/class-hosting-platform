@@ -15,9 +15,9 @@ export function projectSwitches(t) {
   if (t.backend?.available) {
     add('backend', 'Backend', t.backend.enabled, 'backend');
     if (t.backend.jobs) add('jobs', 'Background jobs', t.backend.jobs.enabled, 'backend', 'jobs_enabled', 'backend');
-    if (t.ai?.available) add('ai', 'Class AI', t.ai.enabled, 'ai');
-    if (t.storage?.available) add('storage', 'Class storage', t.storage.enabled, 'storage');
-    if (t.knowledge?.available) add('knowledge', 'Class knowledge', t.knowledge.enabled, 'knowledge');
+    if (t.ai?.available) add('ai', 'Platform AI', t.ai.enabled, 'ai');
+    if (t.storage?.available) add('storage', 'Platform storage', t.storage.enabled, 'storage');
+    if (t.knowledge?.available) add('knowledge', 'Platform knowledge', t.knowledge.enabled, 'knowledge');
     if (t.traces?.available) add('traces', 'Traces', t.traces.enabled, 'traces');
   }
   if (t.playground?.available) add('playground', 'Playground', t.playground.enabled, 'playground');
@@ -77,7 +77,7 @@ export function masterSwitch(t, { live, call, reload }) {
     const plan = planFor(list);
     const names = plan.steps.map((s) => s.title).join(', ');
     const yes = await ask(plan.turnOn
-      ? { title: `Switch on all features for ${t.slug}?`, text: `This switches on: ${names}. Each one starts with its usual default caps (Class AI spends real money up to its cap), and you can still switch any of them off one by one.`, confirm: 'Switch all on' }
+      ? { title: `Switch on all features for ${t.slug}?`, text: `This switches on: ${names}. Each one starts with its usual default caps (Platform AI spends real money up to its cap), and you can still switch any of them off one by one.`, confirm: 'Switch all on' }
       : { title: `Switch off all features for ${t.slug}?`, text: `This switches off: ${names}. Nothing is deleted: data, books, repos and settings are kept and come back when you switch a feature on again. The backend stops answering and the AI key stops working at once.`, confirm: 'Switch all off', danger: true });
     if (!yes) return;
     busy = true;

@@ -86,7 +86,7 @@ assert.ok(home.includes("'＋ Request a new project'"), 'a student can still ask
 for (const part of ['/token`', '/token/new`', '/open`', "'Open'", "'Show'", "'Copy'", "'New token'"]) assert.ok(home.includes(part), `the project card needs ${part}`);
 for (const gone of ['Pair a computer', 'Your computers', 'Link a token', '/google/pair', '/google/devices']) assert.ok(!home.includes(gone), `the student home no longer has: ${gone}`);
 assert.ok(student.includes('id="my-projects"') && read('web/student.js').includes("$('my-projects')"), 'an opened project has a way back');
-assert.ok(read('web/index.html').includes('Log in as a student') && read('web/index.html').includes('Log in as a teacher'), 'the first page offers both roles');
+assert.ok(read('web/index.html').includes('Log in as a user') && read('web/index.html').includes('Log in as an admin'), 'the first page offers both roles');
 say('a project card gives Open and the token, the pairing parts are gone, and the first page offers the two roles');
 // the People section (web/people.js): what the teacher reads after adding addresses, and text only
 const { addedText, inviteText } = await import('../web/people.js');

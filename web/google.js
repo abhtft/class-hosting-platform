@@ -13,9 +13,9 @@ const PKCE_KEY = 'google-pkce';
 const bytes = (n) => crypto.getRandomValues(new Uint8Array(n));
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const DAYS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days']];
-const FEATURES = [['backend', 'A backend (server code)'], ['ai', 'The class AI'], ['storage', 'Storage for my app’s data'], ['knowledge', 'Knowledge (search my own books)'], ['traces', 'Traces'], ['domain', 'My own web address'], ['playground', 'Playground (a ready GitHub repo, no setup)']];
+const FEATURES = [['backend', 'A backend (server code)'], ['ai', 'The platform AI'], ['storage', 'Storage for my app’s data'], ['knowledge', 'Knowledge (search my own books)'], ['traces', 'Traces'], ['domain', 'My own web address'], ['playground', 'Playground (a ready GitHub repo, no setup)']];
 const MASK = 'mdp_' + '•'.repeat(24);
-const STATE = { pending: 'waiting for your teacher', approving: 'being set up', approved: 'approved', rejected: 'not approved', withdrawn: 'withdrawn' };
+const STATE = { pending: 'waiting for an admin', approving: 'being set up', approved: 'approved', rejected: 'not approved', withdrawn: 'withdrawn' };
 
 function remember(value) {
   try {
@@ -151,7 +151,7 @@ function projectCard(s, github, reload, connector = false) {
     h('div', { class: 'small' }, h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.url.replace('https://', '').replace(/\/$/, ''))),
     expiryBar(s),
     s.people > 1 ? h('div', { class: 'small muted' }, `${s.people} people work on this project`) : null,
-    revoked ? h('div', { class: 'notice bad' }, 'This project is revoked. Ask your teacher.') : [
+    revoked ? h('div', { class: 'notice bad' }, 'This project is revoked. Ask an admin.') : [
       startPanel(s, { connector }),
       h('div', {}, worker('Open', () => openProject(s), 'primary')),
       releaseSection(s, { base: `/api/student/google/sites/${s.id}`, call: go, reload: () => reload() }),
@@ -179,18 +179,18 @@ function sections(home, reload, github = null, connector = false) {
 
   out.push(card(
     h('div', {}, h('strong', {}, home.user.name || home.user.email), ' ', h('span', { class: 'muted' }, home.user.email)),
-    member ? null : h('div', { class: 'notice warn' }, 'You are signed in, but your teacher has not let this account in yet. Ask for a project below; your teacher will answer.')));
+    member ? null : h('div', { class: 'notice warn' }, 'You are signed in, but an admin has not let this account in yet. Ask for a project below; an admin will answer.')));
 
   const { waiting, projects } = studentCards(member ? home.sites : [], home.requests);
   if (!projects.length && !waiting.length) {
-    out.push(card(h('div', {}, `Nothing is shared with ${home.user.email} yet. Ask your teacher to add this address.`)));
+    out.push(card(h('div', {}, `Nothing is shared with ${home.user.email} yet. Ask an admin to add this address.`)));
   }
   out.push(h('div', { class: 'cards', id: 'project-cards' },
     projects.map((s) => projectCard(s, github, reload, connector)),
     waiting.map((r) => h('div', { class: 'card pcard stack waiting' },
       h('div', {}, h('strong', {}, r.kind === 'new_site' ? (r.requested.slug || 'New project') : `Join ${r.requested.project}`), ' ', h('span', { class: 'pill warn' }, STATE[r.state] || r.state)),
       h('div', { class: 'small muted' }, r.kind === 'new_site' ? `${r.requested.days} days · asked ${date(r.created_at)}` : `asked ${date(r.created_at)}`),
-      r.state === 'pending' && r.error ? h('div', { class: 'small muted' }, 'Your teacher is still setting this up.') : null,
+      r.state === 'pending' && r.error ? h('div', { class: 'small muted' }, 'An admin is still setting this up.') : null,
       r.state === 'pending' ? h('div', { class: 'btns' }, h('button', { class: 'small', onclick: run(() => go(`/api/student/google/requests/${r.id}/withdraw`, { method: 'POST', body: {} }), 'Withdrawn') }, 'Withdraw')) : null))));
 
   if (member && home.projects.length) {
@@ -198,7 +198,7 @@ function sections(home, reload, github = null, connector = false) {
       h('div', { class: 'small muted' }, 'Green: your project is in it. Red: it is not; ask to join.'),
       home.projects.map((p) => h('div', { class: 'btns', style: 'align-items:center' },
         h('span', { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.state === 'member' ? '#2a9d4b' : p.state === 'pending' ? '#d9a21b' : '#d64545'}`, 'aria-hidden': 'true' }),
-        h('strong', {}, p.title), h('span', { class: 'small muted' }, p.state === 'member' ? 'you are in' : p.state === 'pending' ? 'waiting for your teacher' : 'not a member'),
+        h('strong', {}, p.title), h('span', { class: 'small muted' }, p.state === 'member' ? 'you are in' : p.state === 'pending' ? 'waiting for an admin' : 'not a member'),
         p.state === 'none' && !p.frozen && home.sites.length ? h('button', { class: 'small', onclick: run(async () => {
           const site = home.sites.length === 1 ? home.sites[0].id : (await pickSite(home.sites));
           if (site) await go('/api/student/google/requests', { method: 'POST', body: { kind: 'join_project', project: p.id, site } });
@@ -212,12 +212,12 @@ function sections(home, reload, github = null, connector = false) {
   } },
   h('label', {}, 'How long do you need it? ', h('select', { name: 'days' }, DAYS.map(([v, l]) => h('option', { value: v, selected: v === 30 }, l)))),
   h('label', {}, 'A name for your project (optional) ', h('input', { name: 'slug', maxlength: 30, placeholder: 'lowercase letters, digits and -', autocomplete: 'off' })),
-  h('fieldset', {}, h('legend', { class: 'small muted' }, 'What would you like to use? (your teacher decides)'),
+  h('fieldset', {}, h('legend', { class: 'small muted' }, 'What would you like to use? (an admin decides)'),
     requestFeatures(github).map(([name, label]) => h('label', { class: 'small' }, h('input', { type: 'checkbox', name: `f-${name}` }), ` ${label}`)),
     h('label', { class: 'small' }, 'Backend runs per day ', h('input', { name: 'runs', type: 'number', min: 1, placeholder: 'optional' })),
     h('label', { class: 'small' }, 'AI budget in dollars per month ', h('input', { name: 'usd', type: 'number', min: 0.01, step: 0.01, placeholder: 'optional' })),
     h('label', { class: 'small' }, 'Storage in MB ', h('input', { name: 'mb', type: 'number', min: 1, placeholder: 'optional' }))),
-  h('label', {}, 'Tell your teacher what it is for (optional) ', h('input', { name: 'note', maxlength: 500, autocomplete: 'off' })),
+  h('label', {}, 'Tell an admin what it is for (optional) ', h('input', { name: 'note', maxlength: 500, autocomplete: 'off' })),
   h('button', { class: 'primary', type: 'submit', disabled: full }, 'Send request'));
   out.push(h('div', { class: 'card pcard new' }, h('details', {},
     h('summary', {}, '＋ Request a new project'),
@@ -227,8 +227,8 @@ function sections(home, reload, github = null, connector = false) {
   if (earlier.length) {
     out.push(card(h('h2', {}, 'Earlier requests'), earlier.map((r) => h('div', { class: 'stack', style: 'border-top:1px solid var(--line,#ddd);padding-top:8px' },
       h('div', {}, h('strong', {}, r.kind === 'new_site' ? `New project (${r.requested.days} days)` : `Join ${r.requested.project}`), ' ', h('span', { class: 'small muted' }, `${STATE[r.state] || r.state} · ${date(r.created_at)}`)),
-      r.state === 'approved' && r.granted && r.kind === 'new_site' && r.granted.days !== r.requested.days ? h('div', { class: 'small' }, `Your teacher gave you ${r.granted.days} days.`) : null,
-      r.teacher_note ? h('div', { class: 'small' }, `Your teacher says: ${r.teacher_note}`) : null))));
+      r.state === 'approved' && r.granted && r.kind === 'new_site' && r.granted.days !== r.requested.days ? h('div', { class: 'small' }, `An admin gave you ${r.granted.days} days.`) : null,
+      r.teacher_note ? h('div', { class: 'small' }, `An admin says: ${r.teacher_note}`) : null))));
   }
   return out;
 }
