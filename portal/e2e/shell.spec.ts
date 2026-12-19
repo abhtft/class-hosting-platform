@@ -42,10 +42,9 @@ test('the signed-in shell is accessible', async ({ page }) => {
   await expectAccessible(page);
 });
 
-test('a classic screen opens inside the portal without its own header', async ({ page }) => {
+test('the library is a native screen, with no classic page inside', async ({ page }) => {
   await signInTeacher(page);
   await page.goto('#/admin/library');
-  const frame = page.frameLocator('iframe[title^="Library"]');
-  await expect(frame.locator('body.embed')).toBeAttached();
-  await expect(frame.locator('.topbar')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
 });

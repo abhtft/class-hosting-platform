@@ -1,8 +1,9 @@
-// Insights (decision 8): an overview with charts, the class usage as meters, and the classic Storage and Traces screens as tabs.
+// Insights (decision 8): an overview with charts, the usage as meters, Storage and Traces (all native since retiring the classic portal).
 // Address: #/admin/insights/<overview|usage|storage|traces>.
 import { useMemo } from 'react';
 import { PageHeader } from '@/components/shell/AppShell';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
+import { StorageArea } from '../settings/areas/StorageArea';
+import { TracesTab } from './TracesTab';
 import { BarList } from '@/components/charts/Bars';
 import { ChartCard, Kpi } from '@/components/charts/ChartCard';
 import { TrendChart } from '@/components/charts/TrendChart';
@@ -28,8 +29,7 @@ export function InsightsPage() {
       <PageHeader title={I.title} description={I.description} />
       <Segmented className="mb-4" label={I.title} value={tab} onChange={(v) => navigate(`/admin/insights/${v === 'overview' ? '' : v}`.replace(/\/$/, ''))}
         options={TABS.map((t) => ({ value: t, label: I.tabs[t] }))} />
-      {tab === 'overview' ? <Overview /> : tab === 'usage' ? <Usage />
-        : <LegacyFrame key={tab} target={{ page: 'teacher', embed: tab }} title={`${I.title}: ${I.tabs[tab]}`} />}
+      {tab === 'overview' ? <Overview /> : tab === 'usage' ? <Usage /> : tab === 'storage' ? <StorageArea /> : <TracesTab />}
     </>
   );
 }

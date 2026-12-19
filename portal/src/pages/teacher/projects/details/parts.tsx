@@ -87,14 +87,15 @@ export function Feature({ title, hint, on, disabled, onToggle, children }: { tit
 }
 
 /** Reads something once for this project (people, the Playground setup, the chat status); `key` changes read it again. */
-export function useOnce<T>(load: () => Promise<T>, key: unknown[]): { data: T | undefined; failed: boolean; reload: () => void } {
+export function useOnce<T>(load: () => Promise<T>, key: unknown[]): { data: T | undefined; failed: boolean; error: string; reload: () => void } {
   const [data, setData] = useState<T | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
+  const failed = Boolean(error);
   const [round, setRound] = useState(0);
   useEffect(() => {
     let alive = true;
-    load().then((d) => { if (alive) { setData(d); setFailed(false); } }).catch(() => { if (alive) setFailed(true); });
+    load().then((d) => { if (alive) { setData(d); setError(''); } }).catch((e) => { if (alive) setError((e as Error)?.message || 'failed'); });
     return () => { alive = false; };
   }, [...key, round]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { data, failed, reload: () => setRound((r) => r + 1) };
+  return { data, failed, error, reload: () => setRound((r) => r + 1) };
 }
