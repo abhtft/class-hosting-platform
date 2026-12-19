@@ -1102,7 +1102,7 @@ async function openStudentView(t) {
   try {
     const { session, token } = await call(`/api/admin/tokens/${t.id}/student-session`, { method: 'POST', body: {} });
     previewHandoffs = [...previewHandoffs.filter((p) => !p.win.closed), { win, session, token }];
-    win.location.href = 'student.html?preview=1';
+    win.location.href = 'app/index.html#/workspace?preview=1'; // the new portal's workspace, as the user sees it
   } catch (e) {
     win.close();
     toast(e.message);

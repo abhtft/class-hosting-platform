@@ -1,16 +1,18 @@
-// The student workspace (decision 6): Overview, Publish, Leads and feedback, Settings. The sign-in is the token; Google sign-in and
-// the teacher's student view stay on the classic page. Cards without a native version (upload, GitHub, domain, backend, playground,
-// settings) show the classic card in a frame, so nothing a student can do today is lost.
-import { LayoutDashboard, Settings, UploadCloud, Users } from 'lucide-react';
-import { lazy, Suspense, useCallback, useMemo } from 'react';
+// The user side (decision 6): a project's workspace (Overview, Publish, Leads and feedback, Settings), signed in with its token or opened
+// from My projects, the user's Google home. The owner's user view opens here too (#/workspace?preview=1, the session comes by message from
+// the admin console's tab). Cards without a native version show the classic card in a frame, so nothing a user can do today is lost.
+import { FolderOpen, LayoutDashboard, Settings, UploadCloud, Users } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell, PageHeader, type NavItem } from '@/components/shell/AppShell';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { ErrorState, Loading } from '@/components/ui/states';
-import { navigate, useRoute } from '@/lib/router';
-import { setSession, useSession } from '@/lib/session';
+import { navigate, setQuery, useRoute } from '@/lib/router';
+import { toast } from '@/lib/toast';
+import { getSession, setSession, useSession } from '@/lib/session';
 import { StudentContext, useStudentResource, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
 import { NotFound } from '../NotFound';
+import { MyProjects } from './MyProjects';
 import { StudentLogin } from './StudentLogin';
 
 const OverviewPage = lazy(() => import('./OverviewPage').then((m) => ({ default: m.OverviewPage })));
@@ -38,22 +40,68 @@ function Page({ section, t }: { section: string; t: StudentToken }) {
   }
 }
 
-function StudentSignedIn() {
+const PREVIEW_KEY = 'portal-preview'; // this tab is the owner's user view (sessionStorage: this tab only)
+const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };
+const PROJECTS: NavItem = { key: 'projects', label: S.student.myProjects, icon: <FolderOpen />, path: '/workspace/projects' };
+
+/** The owner's user view: the admin console's tab sends this project's session by message (same origin, from the tab that opened this one). */
+function PreviewGate() {
+  const [note, setNote] = useState(S.student.preview.waiting);
+  useEffect(() => {
+    const opener = window.opener as Window | null;
+    if (!opener) { setNote(S.student.preview.noOpener); return; }
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.source !== opener || e.data?.type !== 'student-preview-session') return;
+      try { sessionStorage.setItem(PREVIEW_KEY, '1'); } catch { /* the banner shows while the address says preview */ }
+      setSession('student', String(e.data.session));
+    };
+    window.addEventListener('message', onMessage);
+    opener.postMessage({ type: 'student-preview-ready' }, location.origin);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+  return <main id="main" className="grid min-h-full place-items-center p-8"><Loading label={note} /></main>;
+}
+
+/** A user signed in with Google and no project open: My projects. */
+function GoogleHome() {
+  const route = useRoute();
+  const githubBack = route.query.get('github') === 'connected';
+  useEffect(() => { // back from GitHub (web/github_return.js): one notice, and the flag leaves the address bar
+    if (!githubBack) return;
+    toast(S.student.home.githubConnected, { tone: 'success' });
+    setQuery({ github: undefined });
+  }, [githubBack]);
+  const signOut = useCallback(() => { setSession('student', null); setSession('user', null); navigate('/'); }, []);
+  return (
+    <AppShell side="student" items={[PROJECTS]} active="projects" title={S.app.student} onSignOut={signOut}>
+      <MyProjects />
+    </AppShell>
+  );
+}
+
+function StudentSignedIn({ google, preview }: { google: boolean; preview: boolean }) {
   const route = useRoute();
   const res = useStudentResource();
   const section = route.parts[1] ?? 'overview';
-  const signOut = useCallback(() => { setSession('student', null); navigate('/'); }, []);
+  const signOut = useCallback(() => {
+    setSession('student', null);
+    if (preview) { window.close(); return; } // the owner's own session lives in another tab and is untouched
+    setSession('user', null);
+    navigate('/');
+  }, [preview]);
   const items: NavItem[] = useMemo(() => [
+    ...(google && !preview ? [PROJECTS] : []),
     { key: 'overview', label: S.studentNav.overview, icon: <LayoutDashboard />, path: '/workspace', shortcut: 'o' },
     { key: 'publish', label: S.studentNav.publish, icon: <UploadCloud />, path: '/workspace/publish', shortcut: 'u' },
     { key: 'leads', label: S.studentNav.leads, icon: <Users />, path: '/workspace/leads', shortcut: 'l' },
     { key: 'settings', label: S.studentNav.settings, icon: <Settings />, path: '/workspace/settings', shortcut: 's' },
-  ], []);
+  ], [google, preview]);
   const t = res.data;
   return (
     <StudentContext.Provider value={res}>
       <AppShell side="student" items={items} active={(SECTIONS as readonly string[]).includes(section) ? section : ''} title={S.app.student}
         account={t ? t.student_name || t.slug : undefined} onSignOut={signOut}>
+        {preview && t ? <p className="m-0 mb-4 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">{S.student.preview.banner(t.student_name || t.slug || '')}</p> : null}
         {res.error && !t ? <ErrorState error={res.error} onRetry={res.reload} />
           : !t ? <Loading />
           : <Suspense fallback={<Loading />}><Page section={section} t={t} /></Suspense>}
@@ -63,6 +111,12 @@ function StudentSignedIn() {
 }
 
 export function StudentApp() {
-  const session = useSession('student');
-  return session ? <StudentSignedIn /> : <StudentLogin />;
+  const student = useSession('student');
+  const user = useSession('user');
+  const route = useRoute();
+  const preview = route.query.get('preview') === '1' || isPreviewTab();
+  if (preview && !student) return getSession('teacher') || window.opener ? <PreviewGate /> : <StudentLogin />;
+  if (user && (!student || route.parts[1] === 'projects')) return <GoogleHome />;
+  if (student) return <StudentSignedIn google={Boolean(user)} preview={preview} />;
+  return <StudentLogin />;
 }

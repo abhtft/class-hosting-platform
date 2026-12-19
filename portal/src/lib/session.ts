@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-// Sign-in sessions. The same sessionStorage keys as the classic pages (session-teacher, session-student), so a teacher signed in on one
-// is signed in on the other, and the classic screens shown inside frames share the session.
-export type Role = 'teacher' | 'student';
+// Sign-in sessions. The same sessionStorage keys as the classic pages (session-teacher, session-student, session-user), so a person signed in
+// on one is signed in on the other, and the classic screens shown inside frames share the session. 'user' is a user's Google sign-in
+// (My projects); 'student' is the session for one opened project (the workspace).
+export type Role = 'teacher' | 'student' | 'user';
 
 const memory: Record<string, string> = {};
 const key = (role: Role) => `session-${role}`;

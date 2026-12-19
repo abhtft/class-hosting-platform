@@ -21,8 +21,9 @@ Without `?embed` nothing changes.
 
 `index.html`, `teacher.html` and `student.html` run `portal-switch.js` first in their head, before anything draws. It hides the page and opens the new portal (`app/index.html#/`, `#/admin` or `#/workspace`), whatever the query or hash, and removes an old saved classic choice (`localStorage` `portal-choice`). `?portal=` no longer picks a portal.
 
-- **Google sign-in of the owner or an admin:** Google returns to `student.html?code=&state=` (the one return address the sign-in service knows). When the sign-in was started for `admin`, the switch passes only `code`, `state` and `error` on to `app/index.html?…#/signin`, and the new portal finishes it (`portal/src/lib/google.ts`, `pages/GoogleReturn.tsx`) and takes the code out of the address.
-- **Still on the classic page (until phase 2):** `?embed` (screens inside the portal), `?preview` (the owner's user view), `student.html?github=` (a user's GitHub return), `student.html?classic` (the user's Google button), a user's Google return and their Google home on `student.html`.
+- **Google sign-in (owner, admins and users):** Google returns to `student.html?code=&state=` (the one return address the sign-in service knows). The switch passes only `code`, `state` and `error` on to `app/index.html?…#/signin`, and the new portal finishes it (`portal/src/lib/google.ts`, `pages/GoogleReturn.tsx`), takes the code out of the address and opens the admin console (owner, admins) or My projects (users, `session-user`).
+- **Old links:** `student.html?preview=1` opens the user view (`#/workspace?preview=1`), `student.html?github=connected` opens My projects.
+- **Still on the classic page:** only `?embed` (the screens shown inside the portal, until phases 3 to 5 replace them).
 
 ## Working on it
 
@@ -49,7 +50,9 @@ npm run build                         # builds web/app/ and stamps web/app/build
 | Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/admin/insights/<tab>`) |
 | Settings | step 5 | one page of setting areas in three groups (filtered by owner/admin role when `StaffEnabled` is on, including `Admins` and `Version and updates`); each area at `#/admin/settings/<area>` with the classic screen below |
 | Library | step 5 | heading and description over the classic library screen |
-| Student: Overview | step 6 | token sign-in (Google sign-in on the classic page); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
+| User: My projects | classic retire, phase 2 | Google sign-in; the projects shared with the account (start-here panel, Open, Make live and Undo, token show, copy and renew, Playground), requests waiting (Withdraw), shared team files (Ask to join), ask for a new project, earlier answers (`#/workspace/projects`) |
+| User: user view | classic retire, phase 2 | the owner's **User view** opens `#/workspace?preview=1` in a new tab; the session comes by message from the admin console's tab; a banner says it is a preview and **Sign out** ends it |
+| Student: Overview | step 6 | token sign-in or Google (My projects); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
 | Student: Publish | step 6 | the publish steps from the project's state, then the classic GitHub, upload and guide cards (`embed=github,deploy,guide`) |
 | Student: Leads and feedback | step 6 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback card when on |
 | Student: Settings | step 6 | the classic settings, domain, backend and playground cards (`embed=settings,domain,backend,playground`) |

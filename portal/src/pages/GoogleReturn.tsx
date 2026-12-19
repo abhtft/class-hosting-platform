@@ -20,9 +20,9 @@ export function GoogleReturn() {
     forgetReturn();
     finishGoogle(search)
       .then(({ purpose, session }) => {
-        const role = purpose === 'admin' ? 'teacher' : 'student';
-        setSession(role, session);
-        navigate(SIDE_PATH[role], undefined, { replace: true });
+        // the owner and admins: the admin console; a user: their Google home (My projects), as on the classic page (session-user)
+        setSession(purpose === 'admin' ? 'teacher' : 'user', session);
+        navigate(purpose === 'admin' ? SIDE_PATH.teacher : SIDE_PATH.student, undefined, { replace: true });
       })
       .catch((e: GoogleReturnError) => setError(e.kind === 'server' ? e.message || S.errors.generic : G[e.kind]));
   }, []);
