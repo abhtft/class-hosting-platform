@@ -112,7 +112,7 @@ def note_candidate(item, part, now):
 def set_preview_first(item, body, now, by):
     """by: "token" (the portal token: may only switch it on), "user" (Google sign-in) or "teacher"."""
     if not preview_mod.enabled():
-        raise PortalError(404, "Preview sites are not switched on for this platform. Ask your teacher.")
+        raise PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
     wanted = (body or {}).get("preview_first")
     if not isinstance(wanted, bool):
         raise PortalError(400, "Send preview_first: true or false.")
@@ -150,7 +150,7 @@ def _drop_release(slug, rid):
 
 def _require(item, now, body):
     if not preview_mod.enabled():
-        raise PortalError(404, "Preview sites are not switched on for this platform. Ask your teacher.")
+        raise PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
     if portal.status_of(item, now) != "active":
         raise PortalError(403, "You can make a project live while its token is active.")
     if (body or {}).get("confirm") is not True:
@@ -234,7 +234,7 @@ def approve(item, body, now, by):
     parts = [p for p in request.get("parts", []) if _exists(request_key(slug, p))]
     if not parts:
         item = _save(item, request=None)
-        raise PortalError(409, "The request's files are gone. Ask the student to press Make live again.")
+        raise PortalError(409, "The request's files are gone. Ask the user to press Make live again.")
     fresh = set(r.get("fresh") or [])
     same = set(request.get("same") or [])
     still_fresh = {p for p in fresh if p not in parts or p not in same}  # a preview published after the request stays new

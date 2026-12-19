@@ -307,7 +307,7 @@ def _student_mode(item):
         raise PortalError(409, "Traces are not switched on for this platform.")
     mode = settings(item)["student_view"]
     if mode == "off":
-        raise PortalError(403, "Your teacher has not switched on trace viewing for you. Ask your teacher if you would like to see how your app answers.")
+        raise PortalError(403, "An admin has not switched on trace viewing for you. Ask an admin if you would like to see how your app answers.")
     return mode
 
 

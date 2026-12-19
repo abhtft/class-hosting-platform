@@ -54,7 +54,7 @@ def _stack_status(stack):
 def start_plan(slug, wanted, request_id, attempt=1, paused=()):
     """Create the change set for the app stack holding exactly `wanted` ({id: params}). Returns the plan record to store."""
     if not capabilities.available():
-        raise PortalError(503, "This platform has no provisioning yet. The teacher must update it (plan and apply) first.")
+        raise PortalError(503, "This platform has no provisioning yet. The admin must update it (plan and apply) first.")
     stack = capabilities.stack_name(slug)
     name = f"rr-{request_id}-{attempt}"
     try:
@@ -80,7 +80,7 @@ def _email_from(wanted):
     import extras
     sender = extras.email_sender()
     if not sender:
-        raise PortalError(409, "E-mail is off: the teacher has not set a verified sender address yet.")
+        raise PortalError(409, "E-mail is off: the admin has not set a verified sender address yet.")
     return sender
 
 
@@ -231,6 +231,6 @@ def apply(item):
                                                                     Environment={"Variables": dict(variables)})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Look again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {_aws_message(e)}")
+            raise PortalError(409, "The user's function is updating. Look again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {_aws_message(e)}")
     return backends._save(item, env_names=sorted(variables))

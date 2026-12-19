@@ -4,7 +4,7 @@ import { ApiError, ask, date, h, toast } from './common.js';
 
 const FEATURE_LABELS = { backend: 'Backend', ai: 'AI', storage: 'Storage', knowledge: 'Knowledge', traces: 'Traces', domain: 'Custom domain', playground: 'Playground' };
 const MODES = [
-  ['token-only', 'Off: students use their token only'],
+  ['token-only', 'Off: users use their token only'],
   ['invite', 'Invite: only the listed e-mail addresses'],
   ['domain', 'Domain: the listed addresses and everyone at a listed domain'],
   ['request', 'Request: listed people are in; anyone else with Google may ask'],
@@ -20,7 +20,7 @@ export function featuresText(features) {
 }
 
 // "Approve with changes" without JSON: one choice per feature (as the class default, on, off) and a box for each value the student asked for.
-const CHOICES = [['default', 'Class default (not set here)'], ['on', 'On'], ['off', 'Off']];
+const CHOICES = [['default', 'Platform default (not set here)'], ['on', 'On'], ['off', 'Off']];
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 /** The dialog fields for the features: every known feature, then the values the student asked for inside each one. Pure, so it is tested. */
@@ -104,7 +104,7 @@ export function createGoogleTab({ call, render }) {
   async function editRules() {
     const r = rules.rules;
     const answer = await ask({
-      title: 'Who may sign in with Google', text: 'Students keep using their token whatever you choose here. Turning this on sets up the portal’s sign-in with Google; the Google client must be stored first (see docs/SIGN_IN.md).',
+      title: 'Who may sign in with Google', text: 'Users keep using their token whatever you choose here. Turning this on sets up the portal’s sign-in with Google; the Google client must be stored first (see docs/SIGN_IN.md).',
       fields: [
         { name: 'mode', label: 'Mode', options: MODES, value: r.mode },
         { name: 'portal_url', label: 'Your portal address (https)', value: r.portal_url || location.origin, placeholder: 'https://deploy.your-domain', maxlength: 200 },
@@ -119,18 +119,18 @@ export function createGoogleTab({ call, render }) {
   async function decide(request, action) {
     const asked = request.requested;
     if (action === 'reject') {
-      const a = await ask({ title: 'Decline this request', text: 'Nothing is made. The student sees your note.', fields: [{ name: 'note', label: 'Note (optional)', maxlength: 500 }], confirm: 'Decline', danger: true });
+      const a = await ask({ title: 'Decline this request', text: 'Nothing is made. The user sees your note.', fields: [{ name: 'note', label: 'Note (optional)', maxlength: 500 }], confirm: 'Decline', danger: true });
       if (a) await act(`/api/admin/access-requests/${request.id}/decide`, { action: 'reject', note: a.note }, 'Request declined');
       return;
     }
     if (action === 'modify' && request.kind === 'new_site') {
       const a = await ask({
-        title: 'Approve with changes', text: `Asked for: ${asked.days} days. ${featuresText(asked.features)}. Change what you need; “Class default” leaves a feature as your class settings have it.`,
+        title: 'Approve with changes', text: `Asked for: ${asked.days} days. ${featuresText(asked.features)}. Change what you need; “Platform default” leaves a feature as your platform settings have it.`,
         fields: [
           { name: 'days', label: 'Days', type: 'number', min: 1, value: asked.days, required: true },
-          { name: 'slug', label: 'Site name (empty = from the student’s name)', value: asked.slug || '', maxlength: 30 },
+          { name: 'slug', label: 'Site name (empty = from the user’s name)', value: asked.slug || '', maxlength: 30 },
           ...featureFields(asked.features || {}),
-          { name: 'note', label: 'Note for the student (optional)', maxlength: 500 },
+          { name: 'note', label: 'Note for the user (optional)', maxlength: 500 },
         ], confirm: 'Approve with these',
       });
       if (!a) return;
@@ -185,14 +185,14 @@ export function createGoogleTab({ call, render }) {
     const waiting = inbox.requests.filter((x) => x.state === 'pending');
     const done = inbox.requests.filter((x) => x.state !== 'pending');
     return [
-      h('p', { class: 'privacy small muted' }, 'Students can sign in with their Google account, see their sites, ask for a new site with the settings they expect, and ask to join a class project. You answer each request: accept, change it, or reject. Their e-mail address and name are stored on your platform only. A person on a project copies their own token from their home page, or presses Open to upload there.'),
+      h('p', { class: 'privacy small muted' }, 'Users can sign in with their Google account, see their sites, ask for a new site with the settings they expect, and ask to join a team project. You answer each request: accept, change it, or reject. Their e-mail address and name are stored on your platform only. A person on a project copies their own token from their home page, or presses Open to upload there.'),
       h('div', { class: 'btns', style: 'padding:0 16px 12px' }, h('button', { class: 'primary small', onclick: editRules }, 'Who may sign in…'), busy ? h('span', { class: 'small muted' }, busy) : null),
       h('div', { class: 'student', style: 'display:block' }, h('div', { class: 'title' }, 'Right now'),
         h('div', { class: 'small' }, modeText), r.domains.length ? h('div', { class: 'small muted' }, `Domains: ${r.domains.join(', ')}`) : null,
         r.emails.length ? h('div', { class: 'small muted' }, `${r.emails.length} listed address${r.emails.length === 1 ? '' : 'es'}`) : null),
       h('h2', { style: 'padding:12px 16px 0' }, `Requests waiting (${waiting.length})`),
       ...(waiting.length ? waiting.map(requestRow) : [h('div', { class: 'empty' }, 'Nothing is waiting for you.')]),
-      h('h2', { style: 'padding:12px 16px 0' }, `Students who signed in (${users.length})`),
+      h('h2', { style: 'padding:12px 16px 0' }, `Users who signed in (${users.length})`),
       ...(users.length ? users.map(userRow) : [h('div', { class: 'empty' }, 'Nobody has signed in with Google yet.')]),
       done.length ? h('h2', { style: 'padding:12px 16px 0' }, 'Answered requests') : null,
       ...done.slice(0, 30).map(requestRow),

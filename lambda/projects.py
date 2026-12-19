@@ -175,14 +175,14 @@ def _effect(project, changes):
     if live > MAX_LIVE_BYTES:
         raise PortalError(413, f"A project can hold {MAX_LIVE_BYTES // MB} MB of files; this would make it {live // MB} MB. Leave out videos, datasets and build output.")
     if project.get("stored", 0) + added > MAX_STORED_BYTES:
-        raise PortalError(413, f"This project has stored {project.get('stored', 0) // MB} MB of file versions in total (limit {MAX_STORED_BYTES // MB} MB). Ask your teacher to clean it up.")
+        raise PortalError(413, f"This project has stored {project.get('stored', 0) // MB} MB of file versions in total (limit {MAX_STORED_BYTES // MB} MB). Ask an admin to clean it up.")
     return files, added
 
 
 def _usable(item, now, write):
     status = portal.status_of(item, now)
     if status != "active" and (write or status not in ("expired",)):
-        raise PortalError(403, f"Your token is {status}, so project sync is paused. Ask your teacher or request regeneration on the portal.")
+        raise PortalError(403, f"Your token is {status}, so project sync is paused. Ask an admin or request regeneration on the portal.")
 
 
 # ---------- the student's routes ----------
@@ -247,7 +247,7 @@ def _exists(project, sha, size):
 def prepare(project, body):
     """Check the push against the project as it is now and hand out upload forms for the files S3 does not have yet."""
     if project.get("frozen"):
-        raise PortalError(403, "This project is frozen by your teacher; nothing can be pushed.")
+        raise PortalError(403, "This project is frozen by an admin; nothing can be pushed.")
     changes = _changes(body)
     conflicts = _conflicts(project, changes)
     if conflicts:
@@ -270,7 +270,7 @@ def commit(project, body, author, now, label=None):
     changes = _changes(body)
     for attempt in range(COMMIT_TRIES):
         if project.get("frozen") and author != "teacher":
-            raise PortalError(403, "This project is frozen by your teacher; nothing can be pushed.")
+            raise PortalError(403, "This project is frozen by an admin; nothing can be pushed.")
         conflicts = _conflicts(project, changes)
         if conflicts:
             return 409, {"error": "conflict", "message": "Someone changed these files since you last synced. Pull first.", "conflicts": conflicts, "rev": project["rev"]}
@@ -311,12 +311,12 @@ ADMIN = "/api/admin/projects"
 
 def _members(value):
     if not isinstance(value, list) or len(value) > MAX_MEMBERS:
-        raise PortalError(400, f"members is a list of up to {MAX_MEMBERS} student sites (their slug).")
+        raise PortalError(400, f"members is a list of up to {MAX_MEMBERS} user sites (their slug).")
     slugs = []
     for slug in value:
         lock = db().get(f"slug#{slug}") if isinstance(slug, str) and portal.SLUG_RE.match(slug) else None
         if not lock:
-            raise PortalError(400, f"No student site called {str(slug)[:40]!r}.")
+            raise PortalError(400, f"No user site called {str(slug)[:40]!r}.")
         slug = lock.get("alias_of") or slug  # a public name (alias.py) means the project's real name, which is what membership uses
         if slug not in slugs:
             slugs.append(slug)

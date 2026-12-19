@@ -94,7 +94,7 @@ export function versionSection({ info, release, checking, onCheck }) {
     rows.push(h('div', { class: 'notice ok' }, 'You are up to date.'));
   }
   const { goBack } = teacherCommands(info.repo, { previous: info.previous });
-  if (goBack) rows.push(command(`Go back to ${info.previous}`, goBack, 'Publishes the earlier portal pages, student kit and editor package again. A student who already updated goes back with npm run kit update -- --to <version>.'));
+  if (goBack) rows.push(command(`Go back to ${info.previous}`, goBack, 'Publishes the earlier portal pages, starter kit and editor package again. A user who already updated goes back with npm run kit update -- --to <version>.'));
   if (info.repo) rows.push(h('div', { class: 'btns' }, h('button', { type: 'button', class: 'small', disabled: checking ? true : null, onclick: onCheck }, 'Check for a newer version now')));
   return rows;
 }

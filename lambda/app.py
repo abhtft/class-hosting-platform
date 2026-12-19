@@ -94,7 +94,7 @@ def handler(event, context):
 
     name = authenticate(event)
     if not name:
-        return reply(401, error="Invalid or missing x-deploy-key. Ask your teacher for your deploy key.")
+        return reply(401, error="Invalid or missing x-deploy-key. Ask an admin for your deploy key.")
 
     route = event.get("routeKey", "")
     try:
@@ -113,7 +113,7 @@ def portal_deploy(portal, event, publish_now, side="live"):
     now = int(time.time())
     try:
         if side == "preview" and not preview_mod.enabled():
-            raise portal.PortalError(404, "Preview sites are not switched on for this platform. Ask your teacher.")
+            raise portal.PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
         item = portal.student_token(event, now)
         if portal.status_of(item, now) != "active":
             raise portal.PortalError(403, "Your token has expired, so you can't deploy. Request regeneration from your dashboard.")

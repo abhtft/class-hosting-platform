@@ -11,7 +11,7 @@ test('plain addresses open the new portal by default, and a browser can pick cla
 
   await page.goto('/teacher.html?portal=classic');
   await expect(page).toHaveURL(/\/teacher\.html$/);
-  await expect(page.getByRole('heading', { name: 'Teacher sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible();
   await page.goto('/student.html');
   await expect(page).toHaveURL(/\/student\.html$/);
 

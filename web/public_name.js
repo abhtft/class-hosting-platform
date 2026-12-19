@@ -17,7 +17,7 @@ export function publicNameSection(t, { live, call, reload }) {
   const choose = async () => {
     const r = await ask({
       title: t.alias ? `Change the public name of ${t.slug}` : `Give ${t.slug} a public name`,
-      text: 'The site is copied to the new address. Both the new address and the old one keep working, and nothing the student has (files, storage, backend, token, repo) changes. 1 to 30 lowercase letters, digits or hyphens.',
+      text: 'The site is copied to the new address. Both the new address and the old one keep working, and nothing the user has (files, storage, backend, token, repo) changes. 1 to 30 lowercase letters, digits or hyphens.',
       fields: [{ name: 'name', label: 'Public name', value: t.alias || '', required: true, maxlength: 30, placeholder: 'for example basera' }],
       confirm: t.alias ? 'Change' : 'Set public name',
     });
@@ -31,7 +31,7 @@ export function publicNameSection(t, { live, call, reload }) {
   const btn = (label, fn, cls = '') => h('button', { class: `small ${cls}`, onclick: fn }, label);
   return h('section', { class: 'feature on' },
     h('h3', {}, 'Public address'),
-    h('div', { class: 'small muted' }, t.alias ? 'Students see the public name. The real address still works.' : 'Give the project a nicer name than the one it started with. Nothing else changes.'),
+    h('div', { class: 'small muted' }, t.alias ? 'Users see the public name. The real address still works.' : 'Give the project a nicer name than the one it started with. Nothing else changes.'),
     h('dl', { class: 'facts' },
       h('dt', {}, t.alias ? 'Public' : 'Address'), h('dd', {}, link(t.url)),
       t.alias ? [h('dt', {}, 'Real name'), h('dd', {}, link(t.original_url))] : null),

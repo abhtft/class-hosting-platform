@@ -10,7 +10,7 @@ export function voiceRouteText(ai, backend) {
   }
   const names = Array.isArray(backend?.env_names) ? backend.env_names : [];
   if (names.includes('VOICE_MODEL')) {
-    return 'Voice uses: OpenRouter with the student’s own VOICE_MODEL (the name is hidden: the portal never shows values).';
+    return 'Voice uses: OpenRouter with the user’s own VOICE_MODEL (the name is hidden: the portal never shows values).';
   }
   return `Voice uses: OpenRouter, default model${ai.model ? ` (${ai.model})` : ''}.`;
 }

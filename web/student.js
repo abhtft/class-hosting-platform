@@ -53,7 +53,7 @@ async function call(path, options) {
     return await api(path, { role: 'student', ...options });
   } catch (e) {
     if (e instanceof ApiError && e.status === 401 && session('user')) leaveProject(); // opened from the Google home: go back there
-    else if (e instanceof ApiError && e.status === 401 && previewMode) signOut('The preview has ended. Open the student view again from the teacher dashboard.');
+    else if (e instanceof ApiError && e.status === 401 && previewMode) signOut('The preview has ended. Open the user view again from the admin console.');
     else if (e instanceof ApiError && e.status === 401) signOut(e.message);
     throw e;
   }
@@ -96,12 +96,12 @@ function placeGithub() {
 function banner() {
   const t = token;
   const regen = t.regen;
-  if (regen.state === 'pending') return h('div', { class: 'notice' }, `Regeneration requested on ${date(regen.requested_at)}. Waiting for your teacher to answer.`);
+  if (regen.state === 'pending') return h('div', { class: 'notice' }, `Regeneration requested on ${date(regen.requested_at)}. Waiting for an admin to answer.`);
   const notices = [];
   if (t.status === 'offline') notices.push(h('div', { class: 'notice bad' }, 'Your site is offline. Ask for more time to bring it back.'));
   else if (t.status === 'expired') notices.push(h('div', { class: 'notice bad' }, `Your token has expired, so you can't upload. Your site goes offline in ${duration(t.offline_at - now())}. Ask for more time to keep it.`));
   else if (t.status === 'active' && t.can_request_regen) notices.push(h('div', { class: 'notice warn' }, `⚠ Your token expires in ${duration(t.expires_at - now())}. Ask for more time now if you need it.`));
-  if (regen.state === 'denied') notices.push(h('div', { class: 'notice' }, `Your teacher declined your last request${regen.reason ? `: “${regen.reason}”` : '.'}`));
+  if (regen.state === 'denied') notices.push(h('div', { class: 'notice' }, `An admin declined your last request${regen.reason ? `: “${regen.reason}”` : '.'}`));
   if (regen.state === 'approved' && now() - regen.resolved_at < 7 * 86400) notices.push(h('div', { class: 'notice ok' }, `Your last request was approved on ${date(regen.resolved_at)}.`));
   return notices;
 }
@@ -141,17 +141,17 @@ function renderStatus() {
 function renderPreviewBanner() {
   const banner = $('preview-banner');
   banner.classList.toggle('hidden', !previewMode);
-  banner.textContent = previewMode ? `Teacher preview of ${token.student_name || token.slug}. Changes here change the real project.` : '';
+  banner.textContent = previewMode ? `Admin preview of ${token.student_name || token.slug}. Changes here change the real project.` : '';
 }
 
 /** In the preview the teacher's page sends the session by postMessage. Nothing is read from the URL, and only this origin's teacher page is trusted. */
 function waitForTeacherSession() {
   show(false);
   if (!window.opener) {
-    $('login-error').textContent = 'Open this page with “Student view” from the teacher dashboard.';
+    $('login-error').textContent = 'Open this page with “User view” from the admin console.';
     return;
   }
-  $('login-error').textContent = 'Opening the student view…';
+  $('login-error').textContent = 'Opening the user view…';
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== 'student-preview-session') return;
     session('student', event.data.session);
@@ -164,7 +164,7 @@ function waitForTeacherSession() {
 }
 
 async function requestRegen() {
-  const r = await ask({ title: 'Ask for more time', text: 'Your teacher will approve or decline. You can add a short note.',
+  const r = await ask({ title: 'Ask for more time', text: 'An admin will approve or decline. You can add a short note.',
     fields: [{ name: 'note', label: 'Note (optional)', maxlength: 300, placeholder: 'e.g. I need two more weeks for my project' }], confirm: 'Send request' });
   if (!r) return;
   try {
@@ -448,7 +448,7 @@ function put(url, blob, onProgress) {
 async function upload() {
   if (!picked || busy) return;
   // A teacher's preview publishes to the real project at once, so it asks first, the way the student's own page would not need to
-  if (previewMode && !(await ask({ title: 'Publish to the live site?', text: `This replaces what ${token.student_name || token.slug} students see right away.`, confirm: 'Publish' }))) return;
+  if (previewMode && !(await ask({ title: 'Publish to the live site?', text: `This replaces what visitors to ${token.student_name || token.slug} see right away.`, confirm: 'Publish' }))) return;
   busy = true;
   const button = $('upload');
   button.disabled = true;

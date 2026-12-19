@@ -183,7 +183,7 @@ def request(item, body, now):
         raise portal.PortalError(400, "The note is too long (max 300 characters).")
     row = _requestable(item, now).get(key)
     if row is None:
-        raise portal.PortalError(400, "That setting cannot be requested. Ask your teacher.")
+        raise portal.PortalError(400, "That setting cannot be requested. Ask an admin.")
     if row["kind"] == "switch":
         value = True
     else:
@@ -191,7 +191,7 @@ def request(item, body, now):
         if _to_store(key, value) == _to_store(key, row["value"]):
             raise portal.PortalError(400, "That is already the value. Choose a different one.")
     if key in _pending_by_key(item):
-        raise portal.PortalError(409, "You already asked for this setting. Your teacher will answer first.")
+        raise portal.PortalError(409, "You already asked for this setting. An admin will answer first.")
     entry = {"id": secrets.token_hex(8), "setting": key, "value": _to_store(key, value), "note": note,
              "state": "pending", "created_at": now}
     entries = _kept(item, now) + [entry]

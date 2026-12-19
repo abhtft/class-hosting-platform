@@ -341,7 +341,7 @@ def _read_teacher_record(ssm):
         except Exception as error:
             if type(error).__name__ != "ParameterNotFound" and getattr(error, "response", {}).get("Error", {}).get("Code") != "ParameterNotFound":
                 log("teacher_record_unreadable", error=type(error).__name__)
-                raise PortalError(503, f"The teacher login could not be read. {MIGRATE_HINT} (or teacher-setup), then try again.")
+                raise PortalError(503, f"The owner login could not be read. {MIGRATE_HINT} (or teacher-setup), then try again.")
     value = ssm.get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
     if secure and json.loads(value or "{}").get("hash"):
         log("teacher_record_plain")  # works, but the login is still in plain text: teacher-migrate moves it
@@ -363,7 +363,7 @@ def scrypt_hash(password, salt):
 def require_teacher_config():
     cfg = teacher_config()
     if not cfg.get("hash") or not cfg.get("secret"):
-        raise PortalError(503, "Teacher account is not set up yet. Run: node admin.mjs teacher-setup <username>")
+        raise PortalError(503, "Owner account is not set up yet. Run: node admin.mjs teacher-setup <username>")
     return cfg
 
 
@@ -626,7 +626,7 @@ def create_token(body, now, site_url):
     days = parse_days(body)
     name = str(body.get("student_name") or "").strip()
     if len(name) > 60:
-        raise PortalError(400, "Student name is too long (max 60 characters).")
+        raise PortalError(400, "User name is too long (max 60 characters).")
     import master_token
     token, nonce = master_token.new_token()  # derived, so the teacher can show it again; still only its hash is the id
     tid = token_hash(token)
@@ -670,7 +670,7 @@ def handle(event, site_url, now=None):
     if path.startswith("/api/teacher/") and os.environ.get("TEACHER_NEEDS_ORIGIN") == "true" and not trusted_ip.origin_ok(trusted_ip.lower_headers(event)):
         # the teacher pages are reached only through the portal's CloudFront address, never the API's own execute-api address
         log("teacher_direct_call_refused", ip=trusted_ip.ip_hash(client_ip(event)))
-        return reply(403, error="Open the teacher page through the portal's own address.")
+        return reply(403, error="Open the admin console through the portal's own address.")
     try:
         body = parse_body(event) if method in ("POST", "PUT") else {}
         result = dispatch(method, path, body, event, now, site_url)
@@ -1219,8 +1219,8 @@ def alert_login_slowdown(failures, now):
     try:
         import boto3
         boto3.client("sns").publish(
-            TopicArn=topic, Subject="Wrong passwords on your teacher login"[:99],
-            Message=(f"Your teacher login has had {failures} wrong passwords in a row, so each new try now has to wait (up to "
+            TopicArn=topic, Subject="Wrong passwords on your owner login"[:99],
+            Message=(f"Your owner login has had {failures} wrong passwords in a row, so each new try now has to wait (up to "
                      f"{ACCOUNT_MAX_WAIT // 60} minutes). If it was not you, someone is guessing your password: nothing is needed while it stays "
                      f"long, but a fresh one is a good idea (node admin.mjs teacher-setup <username>, which also clears the wait).\n"
                      f"A right password clears the wait. No more e-mails about this for {LOGIN_ALERT_SECONDS // 60} minutes.\n"
@@ -1298,7 +1298,7 @@ def token_owner(token, now):
         if found:
             cred, item = found
     if not item or item.get("revoked"):
-        raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
+        raise PortalError(401, "This token is not valid. Check it or ask an admin.")
     check_owner(item)
     subject = item["id"]
     if cred:  # the session names the personal token, so ending that token stops the session at once
@@ -1313,7 +1313,7 @@ def check_owner(item):
     if item.get("kind") == "personal":
         import access
         if not access.any_member_allowed(item):
-            raise PortalError(401, "Nobody on this project can sign in right now. Ask your teacher.")
+            raise PortalError(401, "Nobody on this project can sign in right now. Ask an admin.")
 
 
 def site_for_subject(subject, now):
@@ -1397,7 +1397,7 @@ def sweep(now=None):
 def student_preview(item, teacher, now, site_url):
     """A session that lets the teacher see and use the student page of one project. It never includes the token itself, and a revoked project has no student view."""
     if item.get("revoked"):
-        raise PortalError(409, "This project is revoked. A student cannot sign in to it, so there is no student view.")
+        raise PortalError(409, "This project is revoked. A user cannot sign in to it, so there is no user view.")
     session = sign_session("student", item["id"], STUDENT_PREVIEW_SECONDS, now, extra={"p": STUDENT_PREVIEW_MARK})
     log("student_preview_opened", teacher=teacher, slug=item["slug"], expires_in=STUDENT_PREVIEW_SECONDS)
     return {"session": session, "expires_at": now + STUDENT_PREVIEW_SECONDS, "token": view(item, now, site_url)}
@@ -1443,7 +1443,7 @@ def token_action(item, action, body, now, site_url):
 def regen_request(item, body, now, site_url):
     v = view(item, now, site_url)
     if v["regen"]["state"] == "pending":
-        raise PortalError(409, "You already have a request waiting for your teacher.")
+        raise PortalError(409, "You already have a request waiting for an admin.")
     if not v["can_request_regen"]:
         raise PortalError(403, f"You can request regeneration in the last {WARN_DAYS} days before your token expires.")
     note = str(body.get("note") or "").strip()

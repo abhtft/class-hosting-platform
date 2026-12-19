@@ -144,7 +144,7 @@ def _preview_view(item):
 def set_backend(item, body, now):
     """Teacher: switch on/off and set the run allowance. OFF stops serving immediately (the gateway checks it)."""
     if not available():
-        raise PortalError(503, "Student backends are not set up on this server.")
+        raise PortalError(503, "User backends are not set up on this server.")
     b = settings(item)
     changes = {}
     if "runs_limit" in body:
@@ -199,7 +199,7 @@ def _apply_concurrency(name, enabled):
 # ---------- student: upload and publish ----------
 def _require_can_deploy(item, now):
     if not available():
-        raise PortalError(503, "Student backends are not set up on this server.")
+        raise PortalError(503, "User backends are not set up on this server.")
     if not settings(item).get("enabled"):
         raise PortalError(403, NOT_ENABLED)
     if portal.status_of(item, now) != "active":
@@ -408,13 +408,13 @@ def set_env(item, var, value, now):
     import knowledge
     import storage
     if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
-        raise PortalError(400, f"{var} is set by a class connector (AI, storage or knowledge) while it is on for you. Ask your teacher to switch it off to use your own.")
+        raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) while it is on for you. Ask an admin to switch it off to use your own.")
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in on or off instead (npm run signin).")
     import capabilities
     if capabilities.reserved_name(item, var):
-        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
+        raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
     if not ENV_NAME_RE.match(var) or var.startswith(ENV_RESERVED) or var in ENV_RESERVED_NAMES:
         raise PortalError(400, "Use a name with letters, digits and underscores, starting with a letter (not AWS_*, LAMBDA_* or TZ).")
     if len(value) > 1024:
@@ -433,13 +433,13 @@ def delete_env(item, var, now):
     import knowledge
     import storage
     if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
-        raise PortalError(400, f"{var} is set by a class connector (AI, storage or knowledge) and cannot be removed while it is on for you.")
+        raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) and cannot be removed while it is on for you.")
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in off instead (npm run signin -- off).")
     import capabilities
     if capabilities.reserved_name(item, var):
-        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
+        raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
     variables = _current_env(name)
     variables.pop(var, None)
     return _write_env(item, name, variables)

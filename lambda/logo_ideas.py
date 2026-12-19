@@ -122,7 +122,7 @@ def generate(item, body, now):
     }
     status, data = _post(ai.settings(item)["key"], request)
     if status in (402, 403):
-        raise PortalError(402, "Your AI allowance is used up for now, so no logo idea was made. It resets by itself, or ask your teacher.")
+        raise PortalError(402, "Your AI allowance is used up for now, so no logo idea was made. It resets by itself, or ask an admin.")
     if status == 429:
         raise PortalError(429, "The image model is busy. Try again in a minute.")
     if status >= 400:
@@ -130,7 +130,7 @@ def generate(item, body, now):
         raise PortalError(502, f"The image model refused the request: {message or f'HTTP {status}'}.")
     picture = ((data or {}).get("data") or [{}])[0] if isinstance(data, dict) else {}
     if picture.get("media_type") not in (None, "image/svg+xml") or not picture.get("b64_json"):
-        raise PortalError(502, f"The model {model()} did not answer with an SVG drawing. Ask your teacher to check the logo model.")
+        raise PortalError(502, f"The model {model()} did not answer with an SVG drawing. Ask an admin to check the logo model.")
     try:
         svg = base64.b64decode(picture["b64_json"]).decode("utf-8")
     except (ValueError, UnicodeDecodeError):

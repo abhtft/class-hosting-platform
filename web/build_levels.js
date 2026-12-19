@@ -18,10 +18,10 @@ export function buildLevelsSection(t, { live, call, reload }) {
   const editProject = async () => {
     const r = await ask({
       title: `Build levels for ${t.slug}`,
-      text: `The lowest and highest level this student can choose. "Same as the class" follows the class setting (now ${name(b.class.floor)} to ${name(b.class.ceiling)}).`,
+      text: `The lowest and highest level this user can choose. "Same as the platform" follows the platform setting (now ${name(b.class.floor)} to ${name(b.class.ceiling)}).`,
       fields: [
-        { name: 'floor', label: 'Lowest level', type: 'select', options: options('Same as the class'), value: b.own.floor },
-        { name: 'ceiling', label: 'Highest level', type: 'select', options: options('Same as the class'), value: b.own.ceiling },
+        { name: 'floor', label: 'Lowest level', type: 'select', options: options('Same as the platform'), value: b.own.floor },
+        { name: 'ceiling', label: 'Highest level', type: 'select', options: options('Same as the platform'), value: b.own.ceiling },
       ],
       confirm: 'Save',
     });
@@ -29,26 +29,26 @@ export function buildLevelsSection(t, { live, call, reload }) {
   };
   const editClass = async () => {
     const r = await ask({
-      title: 'Build levels for the whole class',
-      text: 'The lowest and highest level any student may choose, unless a project has its own setting. Critical builds take up to about three hours and use the strongest model, so you may want to cap the class at High.',
+      title: 'Build levels for the whole platform',
+      text: 'The lowest and highest level any user may choose, unless a project has its own setting. Critical builds take up to about three hours and use the strongest model, so you may want to cap the platform at High.',
       fields: [
         { name: 'floor', label: 'Lowest level', type: 'select', options: options(), value: b.class.floor },
         { name: 'ceiling', label: 'Highest level', type: 'select', options: options(), value: b.class.ceiling },
       ],
-      confirm: 'Save for the class',
+      confirm: 'Save for the platform',
     });
-    if (r) post('/api/admin/build-levels', { floor: r.floor, ceiling: r.ceiling }, 'Class build levels saved');
+    if (r) post('/api/admin/build-levels', { floor: r.floor, ceiling: r.ceiling }, 'Platform build levels saved');
   };
   const rep = b.report;
   const btn = (label, fn) => h('button', { class: 'small', onclick: fn }, label);
   return h('section', { class: 'feature on' },
     h('h3', {}, 'Build level'),
-    h('div', { class: 'small muted' }, 'How much care the AI gives this student\'s app. The student chooses a level; you set how low and how high they may go.'),
+    h('div', { class: 'small muted' }, 'How much care the AI gives this user\'s app. The user chooses a level; you set how low and how high they may go.'),
     h('dl', { class: 'facts' },
-      h('dt', {}, 'May choose'), h('dd', {}, `${name(b.floor)} to ${name(b.ceiling)}${b.own.floor || b.own.ceiling ? ' (set for this project)' : ' (class setting)'}`),
+      h('dt', {}, 'May choose'), h('dd', {}, `${name(b.floor)} to ${name(b.ceiling)}${b.own.floor || b.own.ceiling ? ' (set for this project)' : ' (platform setting)'}`),
       h('dt', {}, 'Last deploy'),
       h('dd', {}, rep
         ? `${name(rep.level)}${rep.editor ? ` in ${rep.editor}` : ''}, ${rep.minutes} min, ${rep.questions} question${rep.questions === 1 ? '' : 's'}${rep.verified ? ', checks passed' : ', not verified'}${rep.gate_errors ? `, ${rep.gate_errors} gap(s)` : ''} (${ago(rep.at)})`
         : 'No level recorded yet')),
-    live ? h('div', { class: 'btns' }, btn('Set this student\'s levels…', editProject), btn('Class levels…', editClass)) : null);
+    live ? h('div', { class: 'btns' }, btn('Set this user\'s levels…', editProject), btn('Platform levels…', editClass)) : null);
 }

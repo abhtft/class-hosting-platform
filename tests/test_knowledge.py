@@ -196,7 +196,7 @@ assert "CLASS_KNOWLEDGE_KEY" not in env(a_slug)
 kn_set(a_tid, enabled=True)
 assert env(a_slug)["CLASS_KNOWLEDGE_URL"] == "https://knowledge.example.com" and env(a_slug)["CLASS_KNOWLEDGE_KEY"] == a_key
 status, body = call("PUT", "/api/student/backend/env", {"name": "CLASS_KNOWLEDGE_KEY", "value": "mine"}, session=a_session)
-assert status == 400 and "class connector" in body["error"], body
+assert status == 400 and "platform connector" in body["error"], body
 assert call("DELETE", "/api/student/backend/env/CLASS_KNOWLEDGE_URL", session=a_session)[0] == 400
 assert env(a_slug)["CLASS_KNOWLEDGE_KEY"] == a_key
 print("  ok  the function receives CLASS_KNOWLEDGE_URL and KEY while on, loses them when off, and a student cannot overwrite or delete them")

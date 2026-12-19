@@ -171,7 +171,7 @@ def set_user_status(sub, status, now):
     if status not in ("active", "disabled"):
         raise PortalError(400, "status must be active or disabled.")
     if not get_user(sub):
-        raise PortalError(404, "No such student identity.")
+        raise PortalError(404, "No such user identity.")
     return db().update(user_key(sub), {"status": status, "status_at": now})
 
 
@@ -201,7 +201,7 @@ def admin_route(method, path, body, now):
         if body.get("confirm") != found.group(1):
             raise PortalError(400, "Send confirm with the account id to erase it. This cannot be undone.")
         if not get_user(found.group(1)):
-            raise PortalError(404, "No such student identity.")
+            raise PortalError(404, "No such user identity.")
         import access
         return 200, {"erased": access.erase_identity(found.group(1))}
     found = re.fullmatch(r"/api/admin/identity/users/([A-Za-z0-9_.:-]{1,128})/(disable|enable)", path)
@@ -264,7 +264,7 @@ def google_login(body, event, now, post=None, fetch=None):
     if decision["level"] == "denied":
         raise PortalError(403, decision["reason"])
     if existing and existing.get("status") == "disabled":
-        raise PortalError(403, "This account has been turned off by your teacher.")
+        raise PortalError(403, "This account has been turned off by an admin.")
     user = upsert_user(sub, claims.get("email"), claims.get("name"), now)
     import access
     if access.apply_invites(user, now):
@@ -311,11 +311,11 @@ def link_token(user, level, body, now):
     after that the token belongs to that account and cannot be linked to another one."""
     import portal
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     token = str(body.get("token") or "").strip()
     item = db().get("tok#" + portal.token_hash(token)) if token else None
     if not item or item.get("revoked"):
-        raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
+        raise PortalError(401, "This token is not valid. Check it or ask an admin.")
     if item.get("owner_sub") and item["owner_sub"] != user["sub"]:
         raise PortalError(409, "This token already belongs to another account.")
     return db().update(item["pk"], {"owner_sub": user["sub"], "linked_at": item.get("linked_at") or now})

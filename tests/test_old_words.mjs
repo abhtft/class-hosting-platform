@@ -3,7 +3,7 @@
 // (decisions D1 and D6), so only the text inside string literals of the strings file and the page title are checked.
 // "classic" (the classic pages) is a different word and stays.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,5 +19,15 @@ assert.deepEqual(bad, [], `old words in portal/src/lib/strings.ts: ${bad.join(' 
 const title = /<title>([^<]*)<\/title>/.exec(readFileSync(join(root, 'portal', 'index.html'), 'utf8'))?.[1] ?? '';
 assert.ok(title && !OLD.test(title), `portal/index.html title: ${title}`);
 assert.match(readFileSync(join(root, 'portal', 'src', 'lib', 'brand.ts'), 'utf8'), /export const PRODUCT_NAME = '[^']+';/);
+
+// Phase 2: the classic pages. Their titles and headings use the new words, and the old product name is gone from every page and script.
+const web = join(root, 'web');
+for (const name of readdirSync(web).filter((f) => /\.(html|js)$/.test(f))) {
+  const text = readFileSync(join(web, name), 'utf8');
+  assert.ok(!/Student Deploy|Class portal/.test(text), `web/${name} still names the old product`);
+  if (name.endsWith('.html')) {
+    for (const m of text.matchAll(/<(title|h1|h2)[^>]*>([^<]*)<\/\1>/g)) assert.ok(!OLD.test(m[2]), `web/${name}: <${m[1]}>${m[2]}`);
+  }
+}
 
 console.log(`test_old_words.mjs: all passed (${literals.length} strings checked)`);

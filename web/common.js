@@ -70,6 +70,17 @@ export function duration(seconds) {
   return `${Math.max(m, 1)}m`;
 }
 
+/** Who did something, as a history record stores it ("teacher", "teacher:<name>", "admin:<address>", "student", a site name), in today's words:
+ * the stored values keep their old names (business rename, D9), only what people read changes. */
+export function byLabel(by) {
+  if (!by) return '';
+  if (by === 'teacher' || by.startsWith('teacher:')) return 'Owner';
+  if (by.startsWith('admin:')) return `Admin ${by.slice(6)}`;
+  if (by === 'student') return 'User';
+  if (by.startsWith('student:')) return `User ${by.slice(8)}`;
+  return by;
+}
+
 export const date = (epoch) => new Date(epoch * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 export const now = () => Math.floor(Date.now() / 1000);
 

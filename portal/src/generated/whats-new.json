@@ -2,6 +2,7 @@
   {
     "title": "Unreleased (2.23.0-dev)",
     "items": [
+      "Business rename, phase 2: the classic pages, the help page, the settings screen and the server's messages say Owner, Admin and User (no AWS resource change; no kit change).",
       "Business rename, phase 1: the new portal says Margdarshak Apps, Owner, Admin and User instead of class, teacher and student (no AWS change; no kit change).",
       "Claude connector phase P3 (backend/app.py + backend_logs) & live fallback when previews are off (no kit change).",
       "New React portal (/app/) is now the default on develop (web/portal-default.js = new), with project details as a popup, update cards, and admin login wired in (no AWS change; no kit change).",
@@ -12,8 +13,7 @@
       "Lettering presets: heading fonts by kind of site (kit change, kit 2.23.0).",
       "New platform logo (no AWS change; no kit change).",
       "The owner and up to 5 admin e-mails for the teacher portal (off by default; no kit change).",
-      "Teacher sign-in hardening (no kit change).",
-      "Shared AI router, step 4: fallbacks in the student kit (kit change, 2.23.0)."
+      "Teacher sign-in hardening (no kit change)."
     ]
   },
   {

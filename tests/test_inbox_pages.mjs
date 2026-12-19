@@ -84,7 +84,7 @@ say('the Inbox tab comes first, keeps the old tabs, and reuses each tab’s own 
 // 5. Replying to a student's feedback (S3 B): a button for student items only, and the student sees the reply
 assert.ok(teacher.includes("item.kind === 'student' ? h('button'"), 'only student feedback gets a Reply button');
 assert.ok(teacher.includes('`/api/admin/feedback/${item.id}/reply`'), 'the teacher page sends the reply to the reply route');
-assert.ok(read('web/feedback.js').includes("x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Teacher’s reply: '), x.reply.text) : null"), 'the student sees the reply in their own feedback list');
+assert.ok(read('web/feedback.js').includes("x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Admin’s reply: '), x.reply.text) : null"), 'the student sees the reply in their own feedback list');
 assert.ok(read('lambda/portal.py').includes('r"/api/admin/feedback/([^/]+)/reply"'), 'portal.py routes the reply');
 say('the teacher can reply to a student’s feedback and the student sees it in their list');
 

@@ -128,7 +128,7 @@ export function createLeadsTab({ call, render, openDrawer, tokens }) {
       tile('New', all.new.toLocaleString(), 'not contacted yet'), tile('This week', all.week.toLocaleString()), tile('Won', all.won.toLocaleString()));
     const c = data.class || {};
     const notice = h('p', { class: 'privacy small muted' },
-      `Cards say: “${c.institute ? `the site and ${c.institute}` : 'the site'} may contact you”${c.marketing ? ', with an unticked box for your news and offers' : ''}. Leads are kept ${data.retention_days} days. Students see their own numbers with masked contacts unless you unmask a project. `,
+      `Cards say: “${c.institute ? `the site and ${c.institute}` : 'the site'} may contact you”${c.marketing ? ', with an unticked box for your news and offers' : ''}. Leads are kept ${data.retention_days} days. Users see their own numbers with masked contacts unless you unmask a project. `,
       h('button', { class: 'link-button small', onclick: editNotice }, 'Edit the notice…'));
     const siteSelect = h('select', { 'aria-label': 'Site', onchange: (e) => { filter.slug = e.target.value; load(); } },
       h('option', { value: '' }, 'All sites'), ...data.sites.map((s) => h('option', { value: s.slug, selected: s.slug === filter.slug }, `${s.slug} (${s.total})`)));
@@ -201,11 +201,11 @@ export function leadsFeature(t, { live, call, reload, feature, openTab }) {
         { name: 'delay', label: 'Wait (seconds)', type: 'number', value: l.delay, min: 5, max: 120, required: true }], confirm: 'Save' });
     if (r) post({ ...r, delay: Number(r.delay) }, 'Lead card saved');
   };
-  const hint = l.enabled ? `Collecting · ${l.unmask ? 'students see full contacts' : 'students see masked contacts'}` : 'A small enquiry card on the site; leads go to your Leads tab';
+  const hint = l.enabled ? `Collecting · ${l.unmask ? 'users see full contacts' : 'users see masked contacts'}` : 'A small enquiry card on the site; leads go to your Leads tab';
   const body = [
     h('dl', { class: 'facts' }, h('dt', {}, 'Heading'), h('dd', {}, l.heading), h('dt', {}, 'Interested in'), h('dd', {}, (l.interests || []).join(', ') || 'no choice'),
       h('dt', {}, 'Opens'), h('dd', {}, (TRIGGERS.find(([v]) => v === l.trigger) || [, l.trigger])[1])),
-    h('div', { class: 'btns' }, btn('Edit card…', edit), btn(l.unmask ? 'Mask contacts for students' : 'Show students full contacts', () => post({ unmask: !l.unmask }, l.unmask ? 'Students now see masked contacts' : 'Students now see full contacts')),
+    h('div', { class: 'btns' }, btn('Edit card…', edit), btn(l.unmask ? 'Mask contacts for users' : 'Show users full contacts', () => post({ unmask: !l.unmask }, l.unmask ? 'Users now see masked contacts' : 'Users now see full contacts')),
       openTab ? btn('Open Leads tab', openTab) : null),
     h('p', { class: 'privacy small muted' }, 'Switching on adds one script line to the site’s pages at once (a page can opt out with <meta name="lead-widget" content="off">); switching off removes it. Forms marked data-lead open the card too.')];
   return feature({ title: 'Lead card', hint, on: !!l.enabled, disabled: !live, onToggle: () => post({ enabled: !l.enabled }, l.enabled ? `Lead card off for ${t.slug}` : `Lead card on for ${t.slug}`), body });

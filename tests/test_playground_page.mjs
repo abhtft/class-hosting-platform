@@ -18,7 +18,7 @@ assert.deepEqual(playgroundPlan({ ...on, enabled: false }, gh), { kind: 'off' },
 assert.deepEqual(playgroundPlan({ ...on, enabled: false }, { available: false }), { kind: 'none' }, 'off and the App not stored: nothing on the card');
 assert.deepEqual(playgroundPlan({ ...on, enabled: false }, null), { kind: 'none' });
 assert.deepEqual(playgroundPlan({ ...on, available: false }, gh), { kind: 'none' }, 'no template parameter: nothing at all');
-assert.match(playgroundPlan(on, { available: false }).text, /teacher/, 'switched on but the App is not stored: says who has to act');
+assert.match(playgroundPlan(on, { available: false }).text, /admin/, 'switched on but the App is not stored: says who has to act');
 assert.equal(playgroundPlan(on, { available: false }).kind, 'note', 'not set up: a plain note');
 assert.equal(playgroundPlan(on, { available: true, login: null }).kind, 'connect');
 assert.deepEqual(playgroundPlan(on, gh), { kind: 'make', retry: false, error: '' });

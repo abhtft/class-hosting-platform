@@ -213,7 +213,7 @@ def start(item, name, event, now):
         return reply(400, error="bad_job_name", message="A job name uses lowercase letters, digits, - and _ (up to 40 characters).")
     raw = event.get("body") or ""
     if len(raw.encode()) > PAYLOAD_MAX_BYTES:
-        return reply(413, error="payload_too_large", message=f"The job's input is limited to {PAYLOAD_MAX_BYTES // 1024} KB. Save big inputs with class storage and send a reference.")
+        return reply(413, error="payload_too_large", message=f"The job's input is limited to {PAYLOAD_MAX_BYTES // 1024} KB. Save big inputs with platform storage and send a reference.")
     try:
         payload = json.loads(raw) if raw.strip() else None
     except ValueError:

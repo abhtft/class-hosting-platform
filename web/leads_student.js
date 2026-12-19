@@ -34,10 +34,10 @@ async function draw(box, call) {
   const rows = d.leads.map((l) => h('li', {}, h('strong', {}, l.name || '—'), ` · ${[l.phone, l.email].filter(Boolean).join(' · ')} · ${(l.interests || []).join(', ') || 'no choice'} · ${l.status} · `, h('span', { class: 'muted' }, date(l.created_at))));
   fill(box,
     h('h2', {}, 'Leads from your site'),
-    h('p', { class: 'muted' }, `${d.total} lead${d.total === 1 ? '' : 's'} so far · ${d.statuses.new} new · ${d.statuses.contacted} contacted · ${d.statuses.won} won. Your teacher follows them up.`),
+    h('p', { class: 'muted' }, `${d.total} lead${d.total === 1 ? '' : 's'} so far · ${d.statuses.new} new · ${d.statuses.contacted} contacted · ${d.statuses.won} won. An admin follows them up.`),
     bars,
     sources ? h('p', { class: 'small muted' }, `Where they came from: ${sources}. Add ?utm_source=…&utm_campaign=… to the links you share to see which one works.`) : null,
     rows.length ? h('ul', { class: 'small' }, rows) : h('p', { class: 'small muted' }, 'No leads yet. The card appears in the corner of your site; a form with data-lead opens it too.'),
-    h('p', { class: 'small muted' }, d.unmasked ? 'Contacts are shown in full: keep them private.' : 'Contacts are partly hidden. Only your teacher sees them in full.'),
+    h('p', { class: 'small muted' }, d.unmasked ? 'Contacts are shown in full: keep them private.' : 'Contacts are partly hidden. Only an admin sees them in full.'),
     h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => draw(box, call) }, 'Refresh')));
 }

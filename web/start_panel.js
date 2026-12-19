@@ -32,7 +32,7 @@ export function doorSteps(plan, origin) {
     : 'Open your site address to see it.';
   if (plan.door === 'phone') {
     if (!plan.connector) {
-      return { ready: false, steps: ['Building from a phone is not switched on for this platform yet. Use a computer for now, or ask your teacher when it will be ready.'] };
+      return { ready: false, steps: ['Building from a phone is not switched on for this platform yet. Use a computer for now, or ask an admin when it will be ready.'] };
     }
     return { ready: true, address: `${portal}/mcp`, steps: [
       'In the Claude app or on claude.ai: Settings, Connectors, Add custom connector. Paste the address below.',
@@ -73,7 +73,7 @@ function otherWays(origin) {
   const command = setupCommand(origin);
   return h('details', { class: 'path' }, h('summary', {}, 'Other ways'),
     h('div', { class: 'path-body' },
-      h('p', { class: 'small muted', style: 'margin:0' }, 'Connect your AI editor with one command (needs Node). It asks for your token and adds the class tools.'),
+      h('p', { class: 'small muted', style: 'margin:0' }, 'Connect your AI editor with one command (needs Node). It asks for your token and adds the platform tools.'),
       h('div', { class: 'secret' }, command),
       h('div', { class: 'btns' }, h('button', { class: 'small', type: 'button', onclick: () => copyText(command) }, 'Copy the command')),
       h('p', { class: 'small muted', style: 'margin:0' }, 'Auto-deploy from your own GitHub repository: press Open, then see Start here.')));
