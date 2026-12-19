@@ -1,5 +1,5 @@
 // Settings (decision 4): one page that lists every setting area in three groups with a line on what each holds; an area opens below
-// its own header at #/teacher/settings/<area>, with the classic screen inside until it gets a native one.
+// its own header at #/admin/settings/<area>, with the classic screen inside until it gets a native one.
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { PageHeader } from '@/components/shell/AppShell';
 import { LegacyFrame } from '@/components/shell/LegacyFrame';
@@ -27,7 +27,7 @@ export function SettingsPage() {
     const [title, text] = T.items[picked.key];
     return (
       <>
-        <div className="mb-2"><Button variant="ghost" size="sm" onClick={() => navigate('/teacher/settings')}><ArrowLeft />{T.back}</Button></div>
+        <div className="mb-2"><Button variant="ghost" size="sm" onClick={() => navigate('/admin/settings')}><ArrowLeft />{T.back}</Button></div>
         <PageHeader title={title} description={text} />
         <LegacyFrame key={picked.embed} target={{ page: 'teacher', embed: picked.embed }} title={`${T.title}: ${title}`} />
       </>
@@ -48,7 +48,7 @@ export function SettingsPage() {
                   const [title, text] = T.items[i.key];
                   return (
                     <li key={i.key}>
-                      <a href={href(`/teacher/settings/${i.key}`)} className="flex items-center gap-4 px-4 py-3 text-fg no-underline hover:bg-surface-2">
+                      <a href={href(`/admin/settings/${i.key}`)} className="flex items-center gap-4 px-4 py-3 text-fg no-underline hover:bg-surface-2">
                         <span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="block text-sm text-muted">{text}</span></span>
                         <ChevronRight className="size-4 text-muted" aria-hidden />
                       </a>

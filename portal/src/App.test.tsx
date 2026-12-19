@@ -90,12 +90,20 @@ describe('the app renders', () => {
 
   it('the start page', async () => {
     const { el, root } = await render('#/');
-    expect(el.textContent).toContain('I am a teacher');
+    expect(el.textContent).toContain('I run the platform');
     root.unmount();
   });
 
-  it('the teacher sign-in when there is no session', async () => {
-    const { el, root } = await render('#/teacher');
+  it('the admin sign-in when there is no session', async () => {
+    const { el, root } = await render('#/admin');
+    expect(el.querySelector('input[name="password"]')).not.toBeNull();
+    expect(el.textContent).toContain('Admin sign in');
+    root.unmount();
+  });
+
+  it('a link from before the rename opens the same screen at its new address', async () => {
+    const { el, root } = await render('#/teacher/settings');
+    expect(location.hash).toBe('#/admin/settings');
     expect(el.querySelector('input[name="password"]')).not.toBeNull();
     root.unmount();
   });
@@ -104,7 +112,7 @@ describe('the app renders', () => {
     vi.stubGlobal('fetch', fetchMock);
     sessionStorage.setItem('session-teacher', 'x');
     for (const section of ['', 'inbox', 'projects', 'leads', 'insights', 'library', 'settings', 'settings/storage', 'nowhere']) {
-      const { el, root } = await render(`#/teacher/${section}`);
+      const { el, root } = await render(`#/admin/${section}`);
       expect(el.querySelector('nav[aria-label="Main"]')).not.toBeNull();
       root.unmount();
     }
@@ -114,17 +122,17 @@ describe('the app renders', () => {
   it('the leads screen: numbers, board, table and one lead', async () => {
     vi.stubGlobal('fetch', fetchMock);
     sessionStorage.setItem('session-teacher', 'x');
-    let { el, root } = await render('#/teacher/leads');
+    let { el, root } = await render('#/admin/leads');
     await until(() => el.textContent?.includes('Funnel'));
     expect(el.textContent).toContain('Funnel');
     expect(el.querySelectorAll('section[aria-label="New"] li')).toHaveLength(1);
     expect(el.querySelector('section[aria-label="Spam"]')).toBeNull();
     root.unmount();
-    ({ el, root } = await render('#/teacher/leads?view=table&q=kabir'));
+    ({ el, root } = await render('#/admin/leads?view=table&q=kabir'));
     expect(el.querySelectorAll('tr[data-selected]')).toHaveLength(1);
     expect(el.querySelector('tr[data-selected]')?.textContent).toContain('#hot');
     root.unmount();
-    ({ el, root } = await render('#/teacher/leads/alice~3~c'));
+    ({ el, root } = await render('#/admin/leads/alice~3~c'));
     expect(document.body.textContent).toContain('tara@example.com');
     root.unmount();
   });
@@ -132,7 +140,7 @@ describe('the app renders', () => {
   it('the inbox: every kind, the chips and an answer', async () => {
     vi.stubGlobal('fetch', busyFetch);
     sessionStorage.setItem('session-teacher', 'x');
-    let { el, root } = await render('#/teacher/inbox');
+    let { el, root } = await render('#/admin/inbox');
     const rows = el.querySelectorAll('ul[aria-label="Inbox"] > li');
     expect([...rows].map((r) => r.getAttribute('data-kind'))).toEqual(['time', 'live', 'setting', 'extras', 'project', 'feedback', 'feedback']);
     expect(el.textContent).toContain('Exams next week');
@@ -142,7 +150,7 @@ describe('the app renders', () => {
     await act(async () => { approve.click(); });
     expect(document.body.querySelector('select')?.value).toBe('32');
     root.unmount();
-    ({ el, root } = await render('#/teacher/inbox?kind=feedback'));
+    ({ el, root } = await render('#/admin/inbox?kind=feedback'));
     expect(el.querySelectorAll('ul[aria-label="Inbox"] > li')).toHaveLength(2);
     expect(el.textContent).toContain('Report about bob.example.com');
     expect(el.textContent).toContain('Reply…');
@@ -153,7 +161,7 @@ describe('the app renders', () => {
     vi.stubGlobal('fetch', busyFetch);
     sessionStorage.setItem('session-teacher', 'x');
     localStorage.removeItem('portal.home.start.hidden');
-    const { el, root } = await render('#/teacher');
+    const { el, root } = await render('#/admin');
     expect(el.textContent).toMatch(/Good (morning|afternoon|evening)/);
     expect(el.querySelectorAll('ul[aria-label="Needs you"] > li')).toHaveLength(5);
     expect(el.querySelector('ul[aria-label="Ending soon"]')?.textContent).toContain('Alice');
@@ -165,17 +173,17 @@ describe('the app renders', () => {
   it('projects: cards, the table with bulk actions, and one project', async () => {
     vi.stubGlobal('fetch', busyFetch);
     sessionStorage.setItem('session-teacher', 'x');
-    let { el, root } = await render('#/teacher/projects');
+    let { el, root } = await render('#/admin/projects');
     expect(el.querySelectorAll('ul[aria-label="Projects"] > li')).toHaveLength(2);
     expect(el.textContent).toContain('2 projects');
     root.unmount();
-    ({ el, root } = await render('#/teacher/projects?view=table&filter=soon'));
+    ({ el, root } = await render('#/admin/projects?view=table&filter=soon'));
     expect(el.querySelectorAll('tr[data-selected]')).toHaveLength(1);
     const box = el.querySelector('tr[data-selected] button[role="checkbox"]') as HTMLButtonElement;
     await act(async () => { box.click(); });
     expect(el.querySelector('[role="toolbar"]')?.textContent).toContain('1 selected');
     root.unmount();
-    ({ el, root } = await render('#/teacher/projects/t1'));
+    ({ el, root } = await render('#/admin/projects/t1'));
     expect(el.querySelectorAll('ul[aria-label="Projects"] > li')).toHaveLength(2);
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Alice');
@@ -186,25 +194,25 @@ describe('the app renders', () => {
   it('insights: the overview charts, usage, and settings areas', async () => {
     vi.stubGlobal('fetch', busyFetch);
     sessionStorage.setItem('session-teacher', 'x');
-    let { el, root } = await render('#/teacher/insights');
+    let { el, root } = await render('#/admin/insights');
     expect(el.textContent).toContain('Projects by state');
     expect(el.textContent).toContain('Last deploy');
     expect(el.textContent).toContain('$0.05');
     root.unmount();
-    ({ el, root } = await render('#/teacher/insights/usage'));
+    ({ el, root } = await render('#/admin/insights/usage'));
     expect(el.textContent).toContain('Backend on');
     root.unmount();
-    ({ el, root } = await render('#/teacher/insights/traces'));
+    ({ el, root } = await render('#/admin/insights/traces'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=traces');
     root.unmount();
-    ({ el, root } = await render('#/teacher/settings'));
-    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(8);
+    ({ el, root } = await render('#/admin/settings'));
+    expect(el.querySelectorAll('a[href*="#/admin/settings/"]')).toHaveLength(8);
     root.unmount();
-    ({ el, root } = await render('#/teacher/settings/team'));
+    ({ el, root } = await render('#/admin/settings/team'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=projects');
     expect(el.textContent).toContain('All settings');
     root.unmount();
-    ({ el, root } = await render('#/teacher/settings/version'));
+    ({ el, root } = await render('#/admin/settings/version'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=version');
     root.unmount();
   });
@@ -241,52 +249,52 @@ describe('the app renders', () => {
 
     sessionStorage.setItem('session-teacher', 'x');
     vi.stubGlobal('fetch', withStaff('owner'));
-    let { el, root } = await render('#/teacher/settings');
-    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(9);
+    let { el, root } = await render('#/admin/settings');
+    expect(el.querySelectorAll('a[href*="#/admin/settings/"]')).toHaveLength(9);
     root.unmount();
 
     vi.stubGlobal('fetch', withStaff('admin'));
-    ({ el, root } = await render('#/teacher/settings'));
-    expect(el.querySelectorAll('a[href*="#/teacher/settings/"]')).toHaveLength(5);
+    ({ el, root } = await render('#/admin/settings'));
+    expect(el.querySelectorAll('a[href*="#/admin/settings/"]')).toHaveLength(5);
     root.unmount();
 
-    ({ el, root } = await render('#/teacher/projects'));
+    ({ el, root } = await render('#/admin/projects'));
     await until(() => el.textContent?.includes('Kit behind'));
     expect(el.textContent).toContain('Kit behind');
     root.unmount();
 
     sessionStorage.clear();
     sessionStorage.setItem('session-student', 'x');
-    ({ el, root } = await render('#/student'));
+    ({ el, root } = await render('#/workspace'));
     await until(() => el.textContent?.includes('Your kit'));
     expect(el.textContent).toContain('Your kit');
     root.unmount();
   });
 
   it('the student sign-in, workspace sections and an unknown address', async () => {
-    let { el, root } = await render('#/student');
+    let { el, root } = await render('#/workspace');
     expect(el.querySelector('input[name="token"]')).not.toBeNull();
     root.unmount();
     vi.stubGlobal('fetch', studentFetch);
     sessionStorage.setItem('session-student', 'x');
-    ({ el, root } = await render('#/student'));
+    ({ el, root } = await render('#/workspace'));
     await until(() => el.querySelector('h1'));
     expect(el.querySelector('h1')?.textContent).toBe('Asha');
     expect(el.textContent).toContain('asha.example.com');
     expect(el.querySelector('[data-notice="ending"]')).not.toBeNull();
     expect(el.textContent).toContain('Ask for more time');
     root.unmount();
-    ({ el, root } = await render('#/student/publish'));
+    ({ el, root } = await render('#/workspace/publish'));
     await until(() => el.querySelector('li[data-step]'));
     expect([...el.querySelectorAll('li[data-step]')].map((x) => x.getAttribute('data-state'))).toEqual(['done', 'current', 'todo']);
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=github%2Cdeploy%2Cguide');
     root.unmount();
-    ({ el, root } = await render('#/student/leads'));
+    ({ el, root } = await render('#/workspace/leads'));
     await until(() => el.textContent?.includes('Riya S.'));
     expect(el.textContent).toContain('Leads so far');
     expect(el.textContent).toContain('Riya S.');
     root.unmount();
-    ({ el, root } = await render('#/student/settings'));
+    ({ el, root } = await render('#/workspace/settings'));
     await until(() => el.querySelector('iframe'));
     expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=settings%2Cdomain%2Cbackend%2Cplayground');
     root.unmount();

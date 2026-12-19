@@ -5,30 +5,30 @@ import { expectAccessible, signInTeacher } from './helpers';
 
 test('insights shows the overview charts and a state opens Projects filtered', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/insights');
+  await page.goto('#/admin/insights');
   await expect(page.getByRole('heading', { name: 'Projects by state' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Last deploy' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: /^Active/ }).first().click();
-  await expect(page).toHaveURL(/#\/teacher\/projects\?filter=active/);
+  await expect(page).toHaveURL(/#\/admin\/projects\?filter=active/);
 });
 
 test('insights tabs keep their address', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/insights');
+  await page.goto('#/admin/insights');
   await page.getByRole('button', { name: 'Usage', exact: true }).click();
-  await expect(page).toHaveURL(/#\/teacher\/insights\/usage/);
+  await expect(page).toHaveURL(/#\/admin\/insights\/usage/);
   await page.getByRole('button', { name: 'Traces', exact: true }).click();
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed=traces/);
 });
 
 test('settings lists the areas and opens one', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/settings');
+  await page.goto('#/admin/settings');
   await expectAccessible(page);
   await page.getByRole('link', { name: /Storage/ }).click();
-  await expect(page).toHaveURL(/#\/teacher\/settings\/storage/);
+  await expect(page).toHaveURL(/#\/admin\/settings\/storage/);
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed=storage/);
   await page.getByRole('button', { name: 'All settings' }).click();
-  await expect(page).toHaveURL(/#\/teacher\/settings$/);
+  await expect(page).toHaveURL(/#\/admin\/settings$/);
 });

@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 18 Dec 2026, through PR #121 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 19 Dec 2026, through PR #128 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 19 Dec | **F-business-rename** Business rename: Margdarshak Apps with Owner, Admin and User in place of class, teacher and student, in the words people read only (API paths, data, AWS names and kit helpers unchanged); phase 1 = the new portal, `#/admin` and `#/workspace` addresses with old links redirecting | PR open | phase 1 (Claude) | Merge, `portal-publish` to dev, run checkpoint 1 (sign in as owner, admin and user; open an old `#/teacher` link) |
 | 18 Dec | **F-claude-connector-p3** Claude connector phase P3 (`backend/app.py` + auto-bundled `class_*.py` helpers + masked `backend_logs`) and direct live publish/undo when `PreviewEnabled=false` (still requiring `student_said_yes: true`) | PR open | pending (Antigravity) | Apply `student-hosting-dev` (`plan`, `apply`, `publish`) and test end-to-end in another Claude account |
 | 18 Dec | **F-beta-onboarding** Beta onboarding for colleagues: start-here panel on approved cards (phone or computer) and Claude connector phase P2 (list/read/save/preview publish/undo) | Merged | #120, #121 (Claude) | Publish portal, test phone + zz-beta1 |
 | 18 Dec | **F-install-update** Update cards in the portal: the platform version in version.json, a Home card when a release is out, a Version tab with update and go-back commands, kit badges and a student kit card (read-only) | Merged | #116 (Claude) | Publish dev, run the CP1 and CP2 tests in the PR; the React parts need a yes to install the portal packages |

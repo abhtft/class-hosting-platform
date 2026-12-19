@@ -10,6 +10,9 @@
   'use strict';
   var KEY = 'portal-choice';
 
+  // the new portal's addresses for the two sides (business rename: #/admin for the owner and admins, #/workspace for users)
+  var NEW_SIDE = { index: '', teacher: 'admin', student: 'workspace' };
+
   function target(path, search, hash, choice, fallback, googleUser, studentSession) {
     var m = /(?:^|\/)(index|teacher|student)(?:\.html)?$/.exec(path) || (/\/$/.test(path) ? [null, 'index'] : null);
     if (!m) return null;
@@ -23,7 +26,7 @@
     var clean = pick !== null ? keep : null; // the pick leaves the address bar
     if (want !== 'new' || rest || hash.length > 1 || (m[1] === 'student' && googleUser && !studentSession)) return { save: save, go: null, clean: clean };
     var base = path.replace(/[^/]*$/, '');
-    return { save: save, go: base + 'app/index.html#/' + (m[1] === 'index' ? '' : m[1]), clean: null };
+    return { save: save, go: base + 'app/index.html#/' + (NEW_SIDE[m[1]] || ''), clean: null };
   }
 
   window.portalSwitchTarget = target; // for tests/test_portal_switch.mjs

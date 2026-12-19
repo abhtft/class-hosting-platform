@@ -27,8 +27,8 @@ export function Landing() {
           <p className="m-0 text-muted">{S.landing.lede}</p>
         </div>
         <div className="flex flex-col gap-3">
-          <Door href="#/teacher" icon={<GraduationCap />} title={S.landing.teacher} hint={S.landing.teacherHint} />
-          <Door href="#/student" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
+          <Door href="#/admin" icon={<GraduationCap />} title={S.landing.teacher} hint={S.landing.teacherHint} />
+          <Door href="#/workspace" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
         </div>
         <p className="m-0 text-sm text-muted">
           {S.landing.classic} <a className="text-fg" href="../teacher.html?portal=classic">{S.landing.classicTeacher}</a> · <a className="text-fg" href="../student.html?portal=classic">{S.landing.classicStudent}</a>

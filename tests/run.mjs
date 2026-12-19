@@ -325,6 +325,11 @@ await step('portal switch: plain addresses open the new portal only when picked 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('business rename: the new portal shows no teacher, student or class words, and its title is the product name', () => {
+  const r = spawnSync('node', [join(here, 'test_old_words.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {
   const r = spawnSync(python, [join(here, 'test_class_ai.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

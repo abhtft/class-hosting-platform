@@ -8,7 +8,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/components/ui/dropdown';
 import { setPaletteOpen, useCommands } from '@/lib/commands';
 import { useShortcuts } from '@/lib/keys';
-import { navigate } from '@/lib/router';
+import { SIDE_PATH, navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
 import { cn } from '@/lib/utils';
 import { CommandPalette } from './CommandPalette';
@@ -66,7 +66,7 @@ export function AppShell({ side, items, active, title, account, onSignOut, class
   ], [items, onSignOut]);
 
   const brand = (
-    <a href={`#/${side}`} className="flex items-center gap-2 px-3 py-1 text-sm font-semibold text-fg no-underline">
+    <a href={`#${SIDE_PATH[side]}`} className="flex items-center gap-2 px-3 py-1 text-sm font-semibold text-fg no-underline">
       <img src={LOGO} alt="" aria-hidden="true" className="size-7" />
       <span>{S.app.name}</span>
     </a>

@@ -44,10 +44,10 @@ function StudentSignedIn() {
   const section = route.parts[1] ?? 'overview';
   const signOut = useCallback(() => { setSession('student', null); navigate('/'); }, []);
   const items: NavItem[] = useMemo(() => [
-    { key: 'overview', label: S.studentNav.overview, icon: <LayoutDashboard />, path: '/student', shortcut: 'o' },
-    { key: 'publish', label: S.studentNav.publish, icon: <UploadCloud />, path: '/student/publish', shortcut: 'u' },
-    { key: 'leads', label: S.studentNav.leads, icon: <Users />, path: '/student/leads', shortcut: 'l' },
-    { key: 'settings', label: S.studentNav.settings, icon: <Settings />, path: '/student/settings', shortcut: 's' },
+    { key: 'overview', label: S.studentNav.overview, icon: <LayoutDashboard />, path: '/workspace', shortcut: 'o' },
+    { key: 'publish', label: S.studentNav.publish, icon: <UploadCloud />, path: '/workspace/publish', shortcut: 'u' },
+    { key: 'leads', label: S.studentNav.leads, icon: <Users />, path: '/workspace/leads', shortcut: 'l' },
+    { key: 'settings', label: S.studentNav.settings, icon: <Settings />, path: '/workspace/settings', shortcut: 's' },
   ], []);
   const t = res.data;
   return (

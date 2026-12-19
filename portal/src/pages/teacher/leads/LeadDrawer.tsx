@@ -1,4 +1,4 @@
-// One lead in a side panel (address #/teacher/leads/<id>): how to reach them, their status, where they came from, and your tags and notes.
+// One lead in a side panel (address #/admin/leads/<id>): how to reach them, their status, where they came from, and your tags and notes.
 import { Mail, MessageCircle, Phone, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';

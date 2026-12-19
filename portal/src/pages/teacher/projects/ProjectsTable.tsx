@@ -23,7 +23,7 @@ export function ProjectsTable({ rows, selection, onSelection, query }: { rows: T
     },
     {
       id: 'name', header: C.name, accessorFn: (t) => (t.student_name || t.slug).toLowerCase(),
-      cell: ({ row }) => <a className="font-medium text-fg underline-offset-4 hover:underline" href={href(`/teacher/projects/${row.original.id}`, query)}>{row.original.student_name || row.original.slug}</a>,
+      cell: ({ row }) => <a className="font-medium text-fg underline-offset-4 hover:underline" href={href(`/admin/projects/${row.original.id}`, query)}>{row.original.student_name || row.original.slug}</a>,
     },
     { accessorKey: 'slug', header: C.site, cell: ({ row }) => <span className="text-muted">{row.original.slug}</span> },
     { id: 'status', header: C.status, accessorFn: (t) => ORDER.indexOf(projectState(t)), cell: ({ row }) => <StateBadge t={row.original} /> },

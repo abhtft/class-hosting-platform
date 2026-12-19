@@ -5,7 +5,7 @@ import { expectAccessible, signInTeacher } from './helpers';
 
 test('projects show as cards and filter from the address', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/projects');
+  await page.goto('#/admin/projects');
   await expect(page.getByRole('list', { name: 'Projects' }).getByRole('listitem').first()).toBeVisible();
   await page.getByRole('searchbox').fill('alice');
   await expect(page).toHaveURL(/q=alice/);
@@ -15,9 +15,9 @@ test('projects show as cards and filter from the address', async ({ page }) => {
 
 test('a new project shows its token once created', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/projects');
+  await page.goto('#/admin/projects');
   await page.getByRole('button', { name: 'New project' }).first().click();
-  await page.getByLabel('Student name (optional)').fill('Esha Test');
+  await page.getByLabel('User name (optional)').fill('Esha Test');
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('new-token')).not.toBeEmpty();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
@@ -26,17 +26,17 @@ test('a new project shows its token once created', async ({ page }) => {
 
 test('the table extends selected projects and opens one', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/projects?view=table');
+  await page.goto('#/admin/projects?view=table');
   await page.locator('tr[data-selected]').first().getByRole('checkbox').click();
   await expect(page.getByRole('toolbar')).toContainText('1 selected');
   await page.getByRole('button', { name: 'Extend…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Extend' }).click();
   await expect(page.getByText('Extended 1 project')).toBeVisible();
   await page.locator('tr[data-selected] a').first().click();
-  await expect(page).toHaveURL(/#\/teacher\/projects\/.+/);
+  await expect(page).toHaveURL(/#\/admin\/projects\/.+/);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Details and settings' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/#\/teacher\/projects\?view=table/);
+  await expect(page).toHaveURL(/#\/admin\/projects\?view=table/);
 });

@@ -49,10 +49,10 @@ npm run build                         # builds web/app/ and stamps web/app/build
 |---|---|---|
 | Home | step 3 | four numbers, release update card when newer version is out, the five oldest requests, projects ending soon, recent deploys, new leads over 14 days, first-run checklist |
 | Inbox | step 3 | every request and open feedback, oldest first, chips per kind (`?kind=`); answers on the row; extras, project changes and report takedowns open the classic screen in a side panel |
-| Projects | step 4 | cards or table, kit status badges (`Kit behind`, `Development kit`), search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's details popup over the list at `#/teacher/projects/<id>` with the classic project panel below |
-| Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/teacher/leads/<id>`; exports, card notice, delete a person everywhere |
-| Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/teacher/insights/<tab>`) |
-| Settings | step 5 | one page of setting areas in three groups (filtered by owner/admin role when `StaffEnabled` is on, including `Admins` and `Version and updates`); each area at `#/teacher/settings/<area>` with the classic screen below |
+| Projects | step 4 | cards or table, kit status badges (`Kit behind`, `Development kit`), search, filter and sort in the address (`?q=&filter=&sort=&view=`); bulk extend, offline, online, CSV; New project with the token; a project's details popup over the list at `#/admin/projects/<id>` with the classic project panel below |
+| Leads | step 2 | numbers, funnel, 30-day trend, sources; board (drag or menu to change status) and table (sort, bulk status, tag, delete); a lead's panel at `#/admin/leads/<id>`; exports, card notice, delete a person everywhere |
+| Insights | step 5 | overview with four numbers, projects by state (click to filter Projects), last deploy, AI answers per day; Usage as meters per student; Storage and Traces tabs keep the classic screens (`#/admin/insights/<tab>`) |
+| Settings | step 5 | one page of setting areas in three groups (filtered by owner/admin role when `StaffEnabled` is on, including `Admins` and `Version and updates`); each area at `#/admin/settings/<area>` with the classic screen below |
 | Library | step 5 | heading and description over the classic library screen |
 | Student: Overview | step 6 | token sign-in (Google sign-in on the classic page); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
 | Student: Publish | step 6 | the publish steps from the project's state, then the classic GitHub, upload and guide cards (`embed=github,deploy,guide`) |
@@ -70,5 +70,5 @@ The local preview (`tests/dev_server.py`) seeds 48 made-up leads on the demo sit
 - **No inline styles**, except a value computed at run time, marked `inline-style-ok: <why>`.
 - **No blue.** Colours come from the tokens.
 - **Undo, not "are you sure?":** an action shows at once and reaches the server after a few seconds (`withUndo`), so even a delete can be undone in that time; only an action that reaches beyond the screen at once (such as deleting a person's details on every site) asks first.
-- **Addresses:** every screen has a hash link (`#/teacher/leads/<id>`), so reload, back and sharing work.
+- **Addresses:** every screen has a hash link (`#/admin/leads/<id>` for the owner and admins, `#/workspace/...` for users), so reload, back and sharing work. Links from before the business rename (`#/teacher/...`, `#/student/...`) open the same screen at the new address.
 - **Development-only style guide:** `#/ui` in `npm run dev` shows every building block in both themes.

@@ -5,7 +5,7 @@ import { expectAccessible, signInTeacher } from './helpers';
 
 test('the leads screen shows the numbers, the funnel and the board', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/leads');
+  await page.goto('#/admin/leads');
   await expect(page.getByRole('heading', { name: 'Funnel' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'New' }).getByRole('listitem').first()).toBeVisible();
   await expectAccessible(page);
@@ -13,7 +13,7 @@ test('the leads screen shows the numbers, the funnel and the board', async ({ pa
 
 test('a lead moves on the board with its menu, and Undo puts it back', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/leads');
+  await page.goto('#/admin/leads');
   const newColumn = page.getByRole('region', { name: 'New' });
   await expect(newColumn.getByRole('listitem').first()).toBeVisible();
   const before = await newColumn.getByRole('listitem').count();
@@ -26,7 +26,7 @@ test('a lead moves on the board with its menu, and Undo puts it back', async ({ 
 
 test('the table filters, selects and changes many leads at once', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/leads?view=table&site=bob');
+  await page.goto('#/admin/leads?view=table&site=bob');
   await expect(page).toHaveURL(/site=bob/);
   const rows = page.locator('tr[data-selected]');
   await expect(rows.first()).toBeVisible();
@@ -41,14 +41,14 @@ test('the table filters, selects and changes many leads at once', async ({ page 
 
 test('a lead opens at its own address, and the address survives a reload', async ({ page }) => {
   await signInTeacher(page);
-  await page.goto('#/teacher/leads?view=table');
+  await page.goto('#/admin/leads?view=table');
   await page.locator('tr[data-selected]').first().getByRole('button').first().click();
-  await expect(page).toHaveURL(/#\/teacher\/leads\/[a-z0-9-]+~/);
+  await expect(page).toHaveURL(/#\/admin\/leads\/[a-z0-9-]+~/);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Came from')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('dialog').getByText('Came from')).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/#\/teacher\/leads\?view=table/);
+  await expect(page).toHaveURL(/#\/admin\/leads\?view=table/);
 });

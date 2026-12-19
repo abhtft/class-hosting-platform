@@ -42,7 +42,7 @@ const csvCell = (v: unknown) => {
 };
 /** A CSV of the projects (no tokens or secrets): name, site, address, state, end date, last deploy and what is switched on. */
 export function projectsCsv(list: Token[], now = nowSeconds()) {
-  const head = ['student', 'site', 'address', 'state', 'ends', 'last_deploy', 'switched_on'];
+  const head = ['user', 'site', 'address', 'state', 'ends', 'last_deploy', 'switched_on'];
   const rows = list.map((t) => [t.student_name ?? '', t.slug, t.url ?? '', projectState(t, now), day(t.expires_at), day(t.last_deploy_at), featuresOf(t).join(' ')]);
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
 }

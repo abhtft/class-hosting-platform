@@ -51,7 +51,7 @@ export default function StyleGuide() {
         <Button onClick={() => withUndo({ message: 'Marked as contacted', apply: () => {}, commit: async () => {}, revert: () => {} })}>Toast with Undo</Button>
         <Dialog><DialogTrigger asChild><Button>Dialog</Button></DialogTrigger><DialogContent title="Dialog title" description="A line of help.">Dialog body.</DialogContent></Dialog>
       </section>
-      <Card><Empty icon={<Inbox />} title="Nothing is waiting" action={<Button variant="primary">Create a project</Button>}>Requests from students show up here.</Empty></Card>
+      <Card><Empty icon={<Inbox />} title="Nothing is waiting" action={<Button variant="primary">Create a project</Button>}>Requests from users show up here.</Empty></Card>
       <Loading /><Skeleton className="h-16" /><ErrorState error={new Error('Example error')} onRetry={() => {}} />
       <Toaster />
     </main>

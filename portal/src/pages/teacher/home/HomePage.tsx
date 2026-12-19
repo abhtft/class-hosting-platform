@@ -36,9 +36,9 @@ export function homeFacts(tokens: Token[], now = nowSeconds()) {
 
 export function startSteps(tokens: Token[], leadSitesOn: number) {
   return [
-    { key: 'project', done: tokens.length > 0, to: '/teacher/projects' },
-    { key: 'deploy', done: tokens.some((t) => t.last_deploy_at || (t.deploys ?? 0) > 0), to: '/teacher/projects' },
-    { key: 'leads', done: leadSitesOn > 0, to: '/teacher/leads' },
+    { key: 'project', done: tokens.length > 0, to: '/admin/projects' },
+    { key: 'deploy', done: tokens.some((t) => t.last_deploy_at || (t.deploys ?? 0) > 0), to: '/admin/projects' },
+    { key: 'leads', done: leadSitesOn > 0, to: '/admin/leads' },
     { key: 'shortcuts', done: false, to: '' },
   ] as const;
 }
@@ -104,7 +104,7 @@ export function HomePage() {
                 </div>
               </div>
             ) : null}
-            <div><Button size="sm" variant="ghost" onClick={() => navigate('/teacher/settings/version')}>{S.updates.openVersion}</Button></div>
+            <div><Button size="sm" variant="ghost" onClick={() => navigate('/admin/settings/version')}>{S.updates.openVersion}</Button></div>
           </CardContent>
         </Card>
       ) : null}
@@ -143,12 +143,12 @@ export function HomePage() {
         <Card className="lg:col-span-3">
           <CardHeader className="flex-row items-start justify-between gap-4">
             <div><CardTitle>{H.needsYou.title}</CardTitle><CardDescription>{H.needsYou.description}</CardDescription></div>
-            {inbox.length ? <Button size="sm" variant="ghost" onClick={() => navigate('/teacher/inbox')}>{H.needsYou.all(inbox.length)}<ArrowRight /></Button> : null}
+            {inbox.length ? <Button size="sm" variant="ghost" onClick={() => navigate('/admin/inbox')}>{H.needsYou.all(inbox.length)}<ArrowRight /></Button> : null}
           </CardHeader>
           {inbox.length ? (
             <ul className="m-0 list-none divide-y divide-border border-t border-border p-0" aria-label={H.needsYou.title}>
               {inbox.slice(0, 5).map((r) => (
-                <InboxRowView key={r.key} row={r} link={href('/teacher/inbox', { kind: r.kind })} />
+                <InboxRowView key={r.key} row={r} link={href('/admin/inbox', { kind: r.kind })} />
               ))}
             </ul>
           ) : <CardContent><p className="m-0 text-sm text-muted">{H.needsYou.empty}</p></CardContent>}
@@ -161,7 +161,7 @@ export function HomePage() {
               <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={H.expiring.title}>
                 {facts.expiring.slice(0, 6).map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                    <a className="min-w-0 truncate font-medium underline-offset-4 hover:underline" href={href(`/teacher/projects/${t.id}`)}>{t.student_name || t.slug}</a>
+                    <a className="min-w-0 truncate font-medium underline-offset-4 hover:underline" href={href(`/admin/projects/${t.id}`)}>{t.student_name || t.slug}</a>
                     <span className="shrink-0 text-warning">{H.expiring.ends(inTime(t.expires_at))}</span>
                   </li>
                 ))}
@@ -173,7 +173,7 @@ export function HomePage() {
         <Card className="lg:col-span-3">
           <CardHeader className="flex-row items-start justify-between gap-4">
             <div><CardTitle>{H.leads.title}</CardTitle><CardDescription>{H.leads.description}</CardDescription></div>
-            <Button size="sm" variant="ghost" onClick={() => navigate('/teacher/leads')}>{H.leads.open}<ArrowRight /></Button>
+            <Button size="sm" variant="ghost" onClick={() => navigate('/admin/leads')}>{H.leads.open}<ArrowRight /></Button>
           </CardHeader>
           <CardContent>
             {leads.loading && !leads.data ? <Skeleton className="h-36" /> : (
@@ -189,7 +189,7 @@ export function HomePage() {
               <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={H.recent.title}>
                 {facts.recent.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                    <a className="min-w-0 truncate font-medium underline-offset-4 hover:underline" href={href(`/teacher/projects/${t.id}`)}>{t.student_name || t.slug}</a>
+                    <a className="min-w-0 truncate font-medium underline-offset-4 hover:underline" href={href(`/admin/projects/${t.id}`)}>{t.student_name || t.slug}</a>
                     <span className="shrink-0 text-muted">{ago(t.last_deploy_at)}</span>
                   </li>
                 ))}
