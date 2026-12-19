@@ -36,7 +36,12 @@ test('the table extends selected projects and opens one', async ({ page }) => {
   await expect(page).toHaveURL(/#\/admin\/projects\/.+/);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: 'Details and settings' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Project token' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'People' })).toBeVisible();
+  await expect(dialog.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 4)
+  await dialog.getByRole('button', { name: 'Set public name…' }).click();
+  await expect(page.getByRole('dialog', { name: /public name/ })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/admin\/projects\?view=table/);
 });

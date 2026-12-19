@@ -12,15 +12,17 @@ describe('the inbox', () => {
     expect(durationOptions(30)).toEqual([7, 14, 30, 60, 90, 180]);
   });
 
-  it('answers most kinds here and opens the classic screen for the rest', () => {
+  it('answers most kinds on the row and opens a side panel for the rest', () => {
     expect(nativeActions(row('time'))).toEqual(['approve', 'decline']);
     expect(nativeActions(row('extras'))).toEqual([]);
-    expect(reviewTarget(row('extras'))).toEqual({ embed: 'requests' });
-    expect(reviewTarget(row('live', { id: 't9' }))).toEqual({ embed: 'drawer', id: 't9' });
+    expect(reviewTarget(row('extras'))).toEqual({ kind: 'extras' });
+    expect(reviewTarget(row('live', { id: 't9' }))).toEqual({ kind: 'live', id: 't9' });
     expect(nativeActions(row('feedback', { kind: 'student' }))).toEqual(['reply', 'done']);
     expect(nativeActions(row('feedback', { kind: 'visitor' }))).toEqual(['done']);
     expect(nativeActions(row('feedback', { page: 'report', status: 'open' }))).toEqual(['acted', 'dismiss']);
-    expect(reviewTarget(row('feedback', { page: 'report', status: 'open' }))).toEqual({ embed: 'feedback' });
+    expect(reviewTarget(row('feedback', { page: 'report', status: 'open' }))).toEqual({ kind: 'report' });
+    expect(reviewTarget(row('project', { kind: 'new_site' }))).toEqual({ kind: 'project' });
+    expect(reviewTarget(row('project', { kind: 'join_project' }))).toBeNull();
     expect(reviewTarget(row('time'))).toBeNull();
   });
 

@@ -30,13 +30,14 @@ export function nativeActions(row: InboxRow): ('approve' | 'decline' | 'done' | 
   }
 }
 /** The classic panel that handles the rest of a row, or null when everything is native. */
-export function reviewTarget(row: InboxRow): { embed: string; id?: string } | null {
+/** Rows whose answer needs more than a button: they open a native side panel (Make live, AWS extras, a project request, a report). */
+export function reviewTarget(row: InboxRow): { kind: 'live' | 'extras' | 'project' | 'report'; id?: string } | null {
   const s = row.source ?? {};
   switch (row.kind) {
-    case 'extras': return { embed: 'requests' };
-    case 'project': return { embed: 'google' };
-    case 'live': return { embed: 'drawer', id: String(s.id) };
-    case 'feedback': return s.page === 'report' && s.status ? { embed: 'feedback' } : null;
+    case 'extras': return { kind: 'extras' };
+    case 'project': return s.kind === 'new_site' ? { kind: 'project' } : null;
+    case 'live': return { kind: 'live', id: String(s.id) };
+    case 'feedback': return s.page === 'report' && s.status ? { kind: 'report' } : null;
     default: return null;
   }
 }

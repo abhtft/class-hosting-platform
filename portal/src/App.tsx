@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Loading } from '@/components/ui/states';
+import { AskHost } from '@/components/shell/AskHost';
 import { Toaster } from '@/components/shell/Toaster';
 import { legacyHash, useRoute } from '@/lib/router';
 import { GoogleReturn } from './pages/GoogleReturn';
@@ -32,6 +33,7 @@ export function App() {
   return (
     <TooltipProvider>
       {page}
+      <AskHost />
       <Toaster />
     </TooltipProvider>
   );
