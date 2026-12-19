@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 19 Dec 2026, through PR #128 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 19 Dec 2026, through PR #131 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 19 Dec | **F-user-guide** Interactive user guide in the portal at `/guide.html`: Start, Admin, User and Help parts (21 slides, about 25 minutes) with drawn screens, a practice Make live and Undo, checklists and a glossary search; linked from Help, the start page and both sides' headers; a copy on claude.ai | PR open | #132 (Claude) | Merge, `portal-publish` to dev, open `/guide.html` on a phone and a laptop |
 | 19 Dec | **F-business-rename** Business rename: Margdarshak Apps with Owner, Admin and User in place of class, teacher and student, in the words people read only (API paths, data, AWS names and kit helpers unchanged); phase 1 = the new portal, `#/admin` and `#/workspace` addresses with old links redirecting; phase 2 = classic pages, help, settings labels, server messages and alerts | PR open | #129, #131 (Claude) | Merge #129 then phase 2, `plan`/`apply` and `portal-publish` to dev, run checkpoints 1 and 2 in the PRs |
 | 18 Dec | **F-claude-connector-p3** Claude connector phase P3 (`backend/app.py` + auto-bundled `class_*.py` helpers + masked `backend_logs`) and direct live publish/undo when `PreviewEnabled=false` (still requiring `student_said_yes: true`) | PR open | pending (Antigravity) | Apply `student-hosting-dev` (`plan`, `apply`, `publish`) and test end-to-end in another Claude account |
 | 18 Dec | **F-beta-onboarding** Beta onboarding for colleagues: start-here panel on approved cards (phone or computer) and Claude connector phase P2 (list/read/save/preview publish/undo) | Merged | #120, #121 (Claude) | Publish portal, test phone + zz-beta1 |

@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**User guide in the portal (no AWS change; no kit change).** A short, interactive guide at `/guide.html`: Start, Admin, User and Help parts (21 slides, about 25 minutes) with drawings of each screen, a practice Make live and Undo, checklists, troubleshooting and a glossary search. Linked from the Help page, the classic start page and the headers of the admin, user and Google projects pages. Plain HTML that reads without its script; the script (`web/guide.js`) adds the slides and stores only the reader's place, ticks and theme in their browser.
+- **What you must do:** nothing. The next `portal-publish` (or `setup.mjs publish`) puts the guide online.
+- **Tests:** `tests/test_portal_guide.mjs` (parts and slide links, no inline script or HTML strings, the new names, no token, the links to it).
+
 **Business rename, phase 2: the classic pages, the help page, the settings screen and the server's messages say Owner, Admin and User (no AWS resource change; no kit change).** The classic pages (also shown inside the new portal's project popup and panels) use the new words and the name Margdarshak Apps; the help page, the Settings labels and explanations (`config/settings.json`, `docs/SETTINGS.md`) and about 90 messages from the portal API (for example "Ask an admin" instead of "Ask your teacher") follow. History lists show stored "teacher" and "admin:" entries as Owner and Admin; the stored values do not change. The three alert e-mails read "Wrong passwords on your owner login", "A user asks for more of the platform" and "A user site was reported". Setting keys, API paths, stored records and the Claude connector's own messages are unchanged (the connector comes in phase 3).
 - **What you must do:** your usual `plan` and `apply` (the portal Lambda's messages) and `portal-publish` (the classic pages).
 - **Tests:** `tests/test_old_words.mjs` now also checks the classic pages' titles and headings; tests that read the changed messages now look for the new words.

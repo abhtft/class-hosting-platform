@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Margdarshak Apps user guide: a short, illustrated walk-through for admins and users, with a practice Make live, checklists, troubleshooting and a glossary.">
+<meta name="color-scheme" content="dark light">
+<title>User guide · Margdarshak Apps</title>
+<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Undo demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="g-head">
+  <div class="g-bar">
+    <a class="g-brand" href="/" title="Open the portal"><img src="/logo.svg" alt=""><span>Margdarshak Apps · User guide</span></a>
+    <nav class="g-tabs" id="g-tabs" aria-label="Parts of the guide"></nav>
+  </div>
+  <div class="g-prog" aria-hidden="true"><i id="g-bar"></i></div>
+  <div class="g-meta"><span id="g-where">The whole guide on one page.</span><span class="g-tools"><button type="button" class="g-small" id="g-all" hidden>Show this part as one page</button><button type="button" class="g-small" id="g-theme" hidden>Light</button></span></div>
+</header>
+
+<main>
+<div id="g-stage">
+
+<!-- ============ START ============ -->
+<section class="slide" data-part="start" data-title="Welcome">
+  <div>
+    <div class="kick">Welcome</div>
+    <h2>Your website, published in minutes</h2>
+    <p class="lead">Margdarshak Apps gives every project its own web address. Admins create projects and switch features on. Users build a site or app, check a private preview and make it live.</p>
+    <div class="cols">
+      <div class="card"><h3>Owner and admins</h3><p class="small">Use the Admin console: make projects, let people in, answer requests, follow leads.</p></div>
+      <div class="card"><h3>Users</h3><p class="small">Use My workspace and an AI helper on a phone or computer to build and publish.</p></div>
+    </div>
+    <div class="pick">
+      <button type="button" data-go="admin"><b>I run the platform</b><span>Owner or admin. About 10 minutes.</span></button>
+      <button type="button" data-go="user"><b>I build an app or site</b><span>User. About 10 minutes.</span></button>
+    </div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the portal's start page with two choices">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h" style="font-size:20px">Margdarshak Apps</div>
+      <div class="small">Publish apps and sites, answer requests and follow every lead, all in one place.</div>
+      <div class="mk-grid">
+        <div class="mk-card tap"><b>I run the platform</b><div class="small">For the owner and admins.</div></div>
+        <div class="mk-card tap"><b>I build an app or site</b><div class="small">For users: Google or your token.</div></div>
+      </div>
+      <span class="tapnote">Tap the one that fits you</span>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="start" data-title="How a site goes live">
+  <div>
+    <div class="kick">The one idea to know</div>
+    <h2>Preview first, then Make live</h2>
+    <div class="flow"><div class="st"><b>Build</b><span class="small">phone or computer</span></div><span class="ar">→</span><div class="st"><b>Publish</b><span class="small">to the preview</span></div><span class="ar">→</span><div class="st"><b>Check</b><span class="small">every page</span></div><span class="ar">→</span><div class="st"><b>Make live</b><span class="small">visitors see it</span></div></div>
+    <p>New work lands on a private preview address first. The real site changes only when a person presses <b>Make live</b>, and <b>Undo</b> brings the last version back.</p>
+    <p class="small">Try the buttons on the right. Nothing here touches a real site.</p>
+    <span class="tag">Needs previews switched on. Without them, publishing goes straight to the live address.</span>
+  </div>
+  <div>
+    <div class="sim" role="group" aria-label="Practice: preview and live site">
+      <div class="site"><div class="hd"><span>Preview address</span><span class="c y">private</span></div><div class="pg"><b data-sim-preview>Version 1</b><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><span class="lbl">Preview</span></div></div>
+      <div class="site"><div class="hd"><span>Live address</span><span class="c g">visitors see this</span></div><div class="pg"><b data-sim-live>Nothing yet</b><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div></div></div>
+    </div>
+    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Undo</button></div>
+    <div class="simlog" data-sim-log aria-live="polite">Publish, check, make it live, then try Undo.</div>
+  </div>
+</section>
+
+<!-- ============ ADMIN ============ -->
+<section class="slide" data-part="admin" data-title="Sign in">
+  <div>
+    <div class="kick">Admin · getting in</div>
+    <h2>Sign in to the Admin console</h2>
+    <ol class="steps">
+      <li>Open the portal and choose <b>I run the platform</b>.</li>
+      <li>Type your username and password and press <b>Sign in</b>.</li>
+      <li>You land on <b>Home</b>, or on the <b>Inbox</b> when something is waiting.</li>
+    </ol>
+    <div class="note">After five wrong passwords, sign-in slows down for a while. Wait a few minutes and try again.</div>
+    <p class="small">When the owner has added admins, they press <b>Sign in with Google (admins)</b> instead and never need the password.</p>
+    <span class="tag">Admins by Google: needs switching on</span>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Admin sign in form">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · Admin sign in</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">Admin sign in</div>
+      <div class="small">Username</div><div class="mk-field">your username</div>
+      <div class="small">Password</div><div class="mk-field">••••••••••</div>
+      <div class="mk-row"><span class="b p tap">Sign in</span><span class="b">Sign in with Google (admins)</span></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Home and the sidebar">
+  <div>
+    <div class="kick">Admin · finding your way</div>
+    <h2>Start each day on Home</h2>
+    <ul class="ticks">
+      <li><b>Four numbers:</b> projects, expiring soon, waiting for you, new leads this week.</li>
+      <li><b>Needs you:</b> the oldest requests, one tap from the Inbox.</li>
+      <li><b>Ending soon</b> and <b>Recent deploys</b>: who needs time and who is busy.</li>
+      <li><b>Version card:</b> says when a new platform release is out. Nothing updates by itself.</li>
+    </ul>
+    <p class="small">Shortcuts: <kbd>Ctrl</kbd> <kbd>K</kbd> search, <kbd>?</kbd> all shortcuts, <kbd>g</kbd> then <kbd>i</kbd> Inbox, <kbd>g</kbd> <kbd>p</kbd> Projects, <kbd>Esc</kbd> closes a panel.</p>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Admin console Home page">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/admin</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div class="on">Home</div><div>Inbox</div><div>Projects</div><div>Leads</div><div>Insights</div><div>Library</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-h">Good morning</div>
+        <div class="mk-kpis"><div class="mk-k"><b>12</b><small>Projects</small></div><div class="mk-k"><b>2</b><small>Expiring soon</small></div><div class="mk-k"><b>3</b><small>Waiting for you</small></div><div class="mk-k"><b>5</b><small>New leads</small></div></div>
+        <div class="mk-card tap"><b>Needs you</b><div class="mk-list"><div><span>More time · asha</span><span class="c y">2 days ago</span></div><div><span>Make live · ravi</span><span class="c y">today</span></div></div></div>
+        <span class="tapnote">Start here</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="New project">
+  <div>
+    <div class="kick">Admin · projects</div>
+    <h2>Make a project and hand over the token</h2>
+    <ol class="steps">
+      <li>Go to <b>Projects</b> and press <b>New project</b>.</li>
+      <li>Pick how long it lasts. Add the user's name and a site name if you like: the site name becomes the web address.</li>
+      <li>Press <b>Copy message for the user</b>. It holds the token, the portal address, the site address and the end date, ready for WhatsApp or e-mail.</li>
+    </ol>
+    <div class="note">Send the token privately. Anyone with it can publish to that site.</div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the New project dialog">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · Projects</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">New project</div>
+      <div class="small">Valid for</div>
+      <div class="mk-row"><span class="b">30 days</span><span class="b p">90 days</span><span class="b">180 days</span><span class="b">Custom…</span></div>
+      <div class="small">User name (optional)</div><div class="mk-field">Asha (example)</div>
+      <div class="small">Site name (optional)</div><div class="mk-field">asha</div>
+      <div class="mk-card"><b>Token for Asha</b><div class="mk-field">hidden in this drawing</div>
+        <div class="mk-row" style="margin-top:6px"><span class="b">Copy token</span><span class="b p tap">Copy message for the user</span></div></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Google sign-in">
+  <div>
+    <div class="kick">Admin · letting people in</div>
+    <h2>Or let people in with Google</h2>
+    <p>Open <b>Settings › Google sign-in</b> and pick who may sign in:</p>
+    <ul class="ticks">
+      <li><b>Invite:</b> only the e-mail addresses you list.</li>
+      <li><b>Domain:</b> your list plus everyone at a domain you name.</li>
+      <li><b>Request:</b> your list is in, and anyone with Google may ask for a project.</li>
+    </ul>
+    <p>A request lands in your Inbox. <b>Approve</b> makes the site, switches on its features and lets the person in, so there is no token to send. <b>Approve…</b> lets you change the days and limits first.</p>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Google sign-in settings">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · Settings</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Home</div><div>Inbox</div><div>Projects</div><div>Leads</div><div>Insights</div><div>Library</div><div class="on">Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-h">Google sign-in</div>
+        <div class="mk-card mk-list">
+          <div><span>Token only</span><span></span></div>
+          <div><span>Invite: listed e-mails</span><span></span></div>
+          <div><span>Domain: listed e-mails and a domain</span><span></span></div>
+          <div class="tap"><span><b>Request: anyone with Google may ask</b></span><span class="c g">chosen</span></div>
+        </div>
+        <div class="mk-row"><span class="b p">Save</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Inbox">
+  <div>
+    <div class="kick">Admin · Inbox</div>
+    <h2>Answer everything in one list</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Kind</th><th>What you press</th></tr></thead>
+      <tbody>
+        <tr><td>More time</td><td>Approve, or Decline… with a reason</td></tr>
+        <tr><td>Settings, Extras</td><td>Check the cost, then Approve or Decline…</td></tr>
+        <tr><td>New projects</td><td>Approve, Approve…, or Decline…</td></tr>
+        <tr><td>Make live</td><td>Look at the preview, then Approve or Decline…</td></tr>
+        <tr><td>Feedback</td><td>Reply… (they see it) or Mark done</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small">Most actions show <b>Undo</b> for a few seconds, so a wrong tap is easy to take back. The reason you type is shown to the user.</p>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Inbox">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/admin/inbox</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Home</div><div class="on">Inbox</div><div>Projects</div><div>Leads</div><div>Insights</div><div>Library</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-row"><span class="c g">All</span><span class="c">More time</span><span class="c">New projects</span><span class="c">Make live</span><span class="c">Feedback</span></div>
+        <div class="mk-card mk-list">
+          <div><span><b>More time</b> · asha<br><span class="small">asked 3 days ago</span></span><span class="mk-row"><span class="b p tap">Approve</span><span class="b">Decline…</span></span></div>
+          <div><span><b>New project</b> · priya<br><span class="small">A new site for 30 days</span></span><span class="mk-row"><span class="b p">Approve</span><span class="b">Approve…</span></span></div>
+          <div><span><b>Feedback</b> · ravi<br><span class="small">Upload button is hard to find</span></span><span class="mk-row"><span class="b">Reply…</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="A project's details">
+  <div>
+    <div class="kick">Admin · projects</div>
+    <h2>Look after a project</h2>
+    <p>Tap a project to open its details:</p>
+    <ul class="ticks">
+      <li><b>Extend</b> adds days. <b>Take offline</b> hides the site without deleting it.</li>
+      <li><b>User view</b> opens their page for an hour. What you change there is real.</li>
+      <li><b>Revoke</b> stops the token for good. The live site stays as it is.</li>
+      <li><b>Features:</b> switch on Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button and more. <b>All features</b> does them all and shows what will change first.</li>
+    </ul>
+    <p class="small">In the Table view, tick several projects to extend, take offline or export them at once.</p>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of a project's details with feature switches">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/admin/projects/asha</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">asha <span class="c g">Active</span></div>
+      <div class="mk-row"><span class="b">Extend</span><span class="b">Take offline</span><span class="b">User view</span><span class="b" style="color:var(--bad)">Revoke</span></div>
+      <div class="mk-card"><b>Features</b> <span class="small">3 of 8 on</span>
+        <div class="mk-list">
+          <div class="tap"><span>All features</span><span class="sw"></span></div>
+          <div><span>Backend</span><span class="sw on"></span></div>
+          <div><span>Platform AI</span><span class="sw on"></span></div>
+          <div><span>Platform storage</span><span class="sw"></span></div>
+          <div><span>Lead card</span><span class="sw on"></span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Make live approvals">
+  <div>
+    <div class="kick">Admin · going live</div>
+    <h2>Check every change before it goes live</h2>
+    <ol class="steps">
+      <li>In a project's details, turn on <b>Approve every Make live</b>.</li>
+      <li>The user then presses <b>Ask to make live</b>, and a Make live item appears in your Inbox.</li>
+      <li>Press <b>Look at the preview</b>, then <b>Approve</b>, or <b>Decline…</b> with a note they will see.</li>
+    </ol>
+    <p class="small">Approve publishes the exact copy they asked about, even if they changed the preview since.</p>
+    <span class="tag">Needs previews switched on</span>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of a Make live request">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · Inbox</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">Make ravi live?</div>
+      <div class="small">Visitors will see what the user asked for, as it was when they asked. You can undo it from the project.</div>
+      <div class="mk-row"><span class="b tap">Look at the preview</span></div>
+      <div class="mk-row"><span class="b p">Approve</span><span class="b">Decline…</span></div>
+      <div class="mk-card"><div class="small">A note for the user (optional)</div><div class="mk-field">Please fix the phone number on the contact page</div></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Leads">
+  <div>
+    <div class="kick">Admin · Leads</div>
+    <h2>Follow up every enquiry</h2>
+    <p>With a site's <b>Lead card</b> on, visitors can leave their name and phone or e-mail. Every site's leads meet here.</p>
+    <ul class="ticks">
+      <li><b>Board:</b> drag a card from New to Contacted, Qualified, Won, Lost or Spam.</li>
+      <li><b>A lead's panel:</b> Call, WhatsApp and E-mail buttons, plus your own notes and tags.</li>
+      <li><b>Export CSV</b> holds names and numbers: keep the file safe.</li>
+      <li><b>Delete a person…</b> removes someone's details from every site when they ask.</li>
+    </ul>
+    <span class="tag">Needs leads switched on</span>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Leads board">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/admin/leads</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Home</div><div>Inbox</div><div>Projects</div><div class="on">Leads</div><div>Insights</div><div>Library</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-kpis"><div class="mk-k"><b>48</b><small>Leads</small></div><div class="mk-k"><b>9</b><small>New</small></div><div class="mk-k"><b>6</b><small>This week</small></div><div class="mk-k"><b>31%</b><small>Win rate</small></div></div>
+        <div class="mk-row"><span class="b p">Board</span><span class="b">Table</span><span class="b">Export CSV</span></div>
+        <div class="mk-grid three"><div class="mk-card tap"><b>New</b><div class="small">Rohit · course</div><div class="small">Neha · batch</div></div><div class="mk-card"><b>Contacted</b><div class="small">Imran · fees</div></div><div class="mk-card"><b>Won</b><div class="small">Kavya</div></div></div>
+        <span class="tapnote">Drag to move</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="Insights, Settings and your week">
+  <div>
+    <div class="kick">Admin · the rest</div>
+    <h2>Insights, Settings and a weekly routine</h2>
+    <ul class="ticks">
+      <li><b>Insights:</b> activity, backend and AI use per user (80% of an allowance is flagged), storage and traces.</li>
+      <li><b>Library:</b> books every project with Platform knowledge can search.</li>
+      <li><b>Settings:</b> Google sign-in, Admins, Requests, Feedback, Exports and <b>Version and updates</b>.</li>
+    </ul>
+    <p class="small">Tick as you go. Ticks stay in this browser only.</p>
+    <ul class="chk" data-chk="admin-week">
+      <li><label><input type="checkbox"><span>Answer everything in the Inbox</span></label></li>
+      <li><label><input type="checkbox"><span>Extend projects that are ending and still in use</span></label></li>
+      <li><label><input type="checkbox"><span>Check Usage for anyone near a limit</span></label></li>
+      <li><label><input type="checkbox"><span>Move new leads on the board</span></label></li>
+      <li><label><input type="checkbox"><span>Read the Version card on Home</span></label></li>
+    </ul>
+    <button type="button" class="btn" data-clear="admin-week">Clear ticks</button>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Settings page">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/admin/settings</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Home</div><div>Inbox</div><div>Projects</div><div>Leads</div><div>Insights</div><div>Library</div><div class="on">Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-grid">
+          <div class="mk-card"><b>People and sign-in</b><div class="small">Google sign-in · Admins · Requests</div></div>
+          <div class="mk-card"><b>Data</b><div class="small">Feedback · Storage · Exports</div></div>
+          <div class="mk-card"><b>Platform</b><div class="small">Worker · Version and updates</div></div>
+          <div class="mk-card tap"><b>A new version is out</b><div class="small">Nothing updates by itself.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ USER ============ -->
+<section class="slide" data-part="user" data-title="Sign in">
+  <div>
+    <div class="kick">User · getting in</div>
+    <h2>Two ways to sign in</h2>
+    <div class="cols">
+      <div class="card"><h3>With a token</h3><p class="small">An admin sends you a token. Choose <b>I build an app or site</b>, paste it and press <b>Sign in</b>.</p></div>
+      <div class="card"><h3>With Google</h3><p class="small">Press <b>Sign in with Google</b>. New here? Press <b>Request a new project</b>, or <b>Request access</b> to join a team project, and wait for an admin.</p></div>
+    </div>
+    <div class="note no">Your token is like a password for your site. Never post it in a group, put it in your code or paste it into an AI chat.</div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the User sign in page">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · User sign in</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">Sign in to your site</div>
+      <div class="small">Your token</div><div class="mk-field">paste your token here</div>
+      <div class="mk-row"><span class="b p tap">Sign in</span></div>
+      <div class="small" style="text-align:center">or</div>
+      <div class="mk-row"><span class="b tap">Sign in with Google</span></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="My workspace">
+  <div>
+    <div class="kick">User · My workspace</div>
+    <h2>Your Overview at a glance</h2>
+    <ul class="ticks">
+      <li><b>Your site address</b> with Copy link and Visit site.</li>
+      <li><b>Days left</b>, your last upload, and what an admin switched on.</li>
+      <li><b>Next steps:</b> what to do now, such as making your latest preview live.</li>
+    </ul>
+    <p>Running out of time? Press <b>Ask for more time</b> and add a note. The answer shows here.</p>
+    <div class="note">When the time ends, uploads stop. The site stays up 3 more days, then goes offline. Nothing is deleted.</div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the user's Overview page">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/workspace</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div class="on">Overview</div><div>Publish</div><div>Leads and feedback</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-row"><span class="mk-field" style="flex:1">asha.your-site-domain</span><span class="b">Copy link</span></div>
+        <div class="mk-kpis"><div class="mk-k"><b>24</b><small>Days left</small></div><div class="mk-k"><b>2 h</b><small>Last upload</small></div><div class="mk-k"><b>2</b><small>Switched on</small></div><div class="mk-k"><b>36%</b><small>Time used</small></div></div>
+        <div class="mk-card"><b>Next steps</b><div class="small">✓ Upload your site · Make your latest preview live</div></div>
+        <div class="mk-row"><span class="b tap">Ask for more time</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="Phone or computer">
+  <div>
+    <div class="kick">User · choose how to build</div>
+    <h2>Phone or computer?</h2>
+    <p>Once you are approved, your project card says <b>You're approved. Start building.</b> and asks where you will build. You do not need GitHub either way.</p>
+    <div class="cols">
+      <div class="card"><h3>Phone (Claude app)</h3><p class="small">Chat with Claude and it builds the pages for you. Nothing to install.</p><p style="margin-top:8px"><button type="button" class="btn" data-go="user:4">Phone steps</button></p></div>
+      <div class="card"><h3>Computer</h3><p class="small">Use the starter kit with an AI editor. Best for bigger sites.</p><p style="margin-top:8px"><button type="button" class="btn" data-go="user:5">Computer steps</button></p></div>
+    </div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the start-here panel that asks phone or computer">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · Your projects</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-h">You're approved. Start building.</div>
+      <div class="small">Where will you build? Phone or computer?</div>
+      <div class="mk-grid"><div class="mk-card tap"><b>Phone (Claude app)</b><div class="small">Add the portal as a connector.</div></div><div class="mk-card tap"><b>Computer</b><div class="small">Download the starter kit.</div></div></div>
+      <div class="mk-card"><b>Your token</b> <span class="b">Copy</span></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="Build on a phone">
+  <div>
+    <div class="kick">User · phone</div>
+    <h2>Build by chatting with Claude</h2>
+    <ol class="steps">
+      <li>In Claude: <b>Settings › Connectors › Add custom connector</b>. Paste the address shown on your project card and press <b>Connect</b>.</li>
+      <li>A portal page opens. Paste your token there, never into the chat.</li>
+      <li>In a new chat, say what to build, for example "a one-page site for my shop".</li>
+      <li>Claude asks before publishing. Say yes, check the preview, then press <b>Make live</b> in the portal.</li>
+    </ol>
+    <p class="small">Chat-built sites are plain pages, up to 50 files. When Backend is on for your project, Claude can also add a small Python backend and read its error log. Claude's Free plan allows one custom connector.</p>
+    <span class="tag">Needs the phone connector switched on</span>
+  </div>
+  <div class="phone" role="img" aria-label="Drawing of a phone chat with Claude building a site">
+    <div class="mk-card"><b>Add custom connector</b><div class="mk-field">address from your card</div><div class="mk-row" style="margin-top:6px"><span class="b p tap">Connect</span></div></div>
+    <div class="mk-card" style="background:var(--sf2)"><div class="small">You</div>Build a one-page site for my shop</div>
+    <div class="mk-card"><div class="small">Claude</div>I saved 3 pages. Shall I publish them to your preview?<div class="mk-row" style="margin-top:6px"><span class="b p">Yes</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="Build on a computer">
+  <div>
+    <div class="kick">User · computer</div>
+    <h2>Build with the starter kit</h2>
+    <ol class="steps">
+      <li>Press <b>Download the starter kit</b> on your card and unzip it.</li>
+      <li>Open the folder in Claude Code, Cursor, Antigravity or VS Code and tell the AI what to build.</li>
+      <li>Run <code>npm run login</code> once and paste your token.</li>
+      <li>Try it with <code>npm run dev</code>, then publish with <code>npm run deploy</code> or say "publish my site".</li>
+    </ol>
+    <div class="tbl"><table>
+      <thead><tr><th>Also handy</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>npm run check</code></td><td>Finds problems before publishing, with a fix for each</td></tr>
+        <tr><td><code>npm run kit update</code></td><td>Moves to the newest kit; your own code is kept</td></tr>
+        <tr><td><code>npm run addons</code></td><td>Extras such as heading font presets</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small">No Node on your computer? Build anywhere and upload the built folder or a zip on the <b>Publish</b> page.</p>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of a terminal publishing a site">
+    <div class="mk-top"><i></i><i></i><i></i><span>your project folder · terminal</span></div>
+    <div class="mk-b one"><div class="mk-main">
+      <div class="mk-card mono">$ npm run login<br><span class="small">Paste your token (hidden)</span><br>$ npm run check<br><span style="color:var(--acc)">✔ all checks passed</span><br>$ npm run deploy<br>Published to your preview.<br><span style="color:var(--warn)">The live site has not changed.</span><br>Press Make live in the portal.</div>
+    </div></div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="Preview and Make live">
+  <div>
+    <div class="kick">User · going live</div>
+    <h2>Check the preview, then make it live</h2>
+    <ol class="steps">
+      <li><b>Upload:</b> from your phone, your computer or the Publish page. It lands on your preview address.</li>
+      <li><b>Check:</b> open the preview and look at every page, on a phone too.</li>
+      <li><b>Make live:</b> press it on the Publish page. Your real address now shows it.</li>
+    </ol>
+    <p>Made a mistake? <b>Undo</b> brings back the version before.</p>
+    <div class="note">If an admin checks every change, the button says <b>Ask to make live</b>. If they decline, their note shows on your page.</div>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Publish page with three steps">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/workspace/publish</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Overview</div><div class="on">Publish</div><div>Leads and feedback</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-card mk-list">
+          <div><span><b>1 · Upload your site</b></span><span class="c g">Done</span></div>
+          <div><span><b>2 · Check the preview</b></span><span class="c y">Now</span></div>
+          <div><span><b>3 · Make it live</b></span><span class="c">Next</span></div>
+        </div>
+        <div class="mk-row"><span class="b">Open preview</span><span class="b p tap">Make live</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="user" data-title="Leads, extras and good habits">
+  <div>
+    <div class="kick">User · after launch</div>
+    <h2>Leads, extras and five good habits</h2>
+    <p><b>Leads and feedback</b> shows enquiries from your site (contacts partly hidden) and what visitors sent with the Feedback button. <b>Settings</b> lists extras an admin can switch on, each with a request button.</p>
+    <ul class="chk" data-chk="user-habits">
+      <li><label><input type="checkbox"><span>I keep my token out of code and chats</span></label></li>
+      <li><label><input type="checkbox"><span>I check the preview on a phone before Make live</span></label></li>
+      <li><label><input type="checkbox"><span>I run <code>npm run check</code> and read its fix lines</span></label></li>
+      <li><label><input type="checkbox"><span>I don't edit the kit's own files (AGENTS.md, tools/)</span></label></li>
+      <li><label><input type="checkbox"><span>I ask for more time before my project ends</span></label></li>
+    </ul>
+    <button type="button" class="btn" data-clear="user-habits">Clear ticks</button>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the Leads and feedback page">
+    <div class="mk-top"><i></i><i></i><i></i><span>your portal address · #/workspace/leads</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div>Overview</div><div>Publish</div><div class="on">Leads and feedback</div><div>Settings</div></div>
+      <div class="mk-main">
+        <div class="mk-kpis"><div class="mk-k"><b>14</b><small>Leads so far</small></div><div class="mk-k"><b>3</b><small>New</small></div><div class="mk-k"><b>4</b><small>Contacted</small></div><div class="mk-k"><b>2</b><small>Won</small></div></div>
+        <div class="mk-card"><b>Latest leads</b><div class="mk-list"><div><span>Ri*** · 98xxxxxx10</span><span class="c">New</span></div><div><span>Su*** · su***@…</span><span class="c">Contacted</span></div></div></div>
+        <div class="cap">Only the admin team sees contacts in full.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HELP ============ -->
+<section class="slide wide" data-part="help" data-title="Something went wrong?">
+  <div>
+    <div class="kick">Help</div>
+    <h2>Something went wrong?</h2>
+    <details><summary>I lost my token</summary><p>Admin: open the project and press Copy on its card. User: ask an admin. Google sign-in avoids tokens altogether.</p></details>
+    <details><summary>"That token did not work"</summary><p>It was mistyped, has expired or was replaced. Copy it again from the admin's message, or ask for a new one.</p></details>
+    <details><summary>I published but the live site did not change</summary><p>With previews on, your work went to the preview address. Open it, check it and press Make live.</p></details>
+    <details><summary>The site still shows the old version</summary><p>Wait about 30 seconds, then refresh hard (Ctrl+Shift+R, or pull down on a phone).</p></details>
+    <details><summary>Make live is waiting</summary><p>An admin checks every change on this project. Your request is in their Inbox.</p></details>
+    <details><summary>"Not switched on for this platform"</summary><p>That part (for example previews, leads or the phone connector) is not on yet. Only the owner can switch it on.</p></details>
+    <details><summary>A feature says it is off for me</summary><p>An admin has not switched it on for your project. Use the request button next to it in Settings.</p></details>
+    <details><summary>The upload is refused</summary><p>Upload the built folder (for example dist), with index.html at the top and no node_modules. Limits: 2,000 files, 200 MB unzipped, 50 MB zipped.</p></details>
+    <details><summary>npm run deploy stops at check</summary><p>Read the fix: line under each ✖, or paste the message to your AI editor and ask it to fix it.</p></details>
+    <details><summary>Admin sign-in keeps refusing me</summary><p>After five wrong passwords sign-in slows down for a while. Wait a few minutes and try again carefully.</p></details>
+    <details><summary>Where do I report a problem?</summary><p>Use the Feedback button at the top of any portal page. Admins read it in the Inbox and can reply.</p></details>
+  </div>
+</section>
+
+<section class="slide wide" data-part="help" data-title="Words used in the portal">
+  <div>
+    <div class="kick">Help</div>
+    <h2>Words used in the portal</h2>
+    <input type="search" id="g-q" placeholder="Search, for example token" aria-label="Search the glossary" hidden>
+    <div class="tbl"><table id="g-gloss">
+      <thead><tr><th style="width:28%">Word</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td><b>Owner, Admin, User</b></td><td>The owner runs the platform, admins help with day-to-day work, users build the sites.</td></tr>
+        <tr><td><b>Project</b></td><td>One site with its own address, end date, token and feature switches.</td></tr>
+        <tr><td><b>Token</b></td><td>A secret key for one project. Users sign in and publish with it. Never share it.</td></tr>
+        <tr><td><b>Site address</b></td><td>The public web address. Visitors see the live version here.</td></tr>
+        <tr><td><b>Preview address</b></td><td>A private second address where new work lands first, with a small Preview label.</td></tr>
+        <tr><td><b>Make live</b></td><td>Copies the preview to the site address. Only a signed-in person can press it.</td></tr>
+        <tr><td><b>Undo</b></td><td>Puts back the version that was live before. The last five are kept.</td></tr>
+        <tr><td><b>Inbox</b></td><td>The admin's list of everything waiting: more time, extras, new projects, Make live, feedback.</td></tr>
+        <tr><td><b>Extend</b></td><td>Adds days to a project's end date.</td></tr>
+        <tr><td><b>Take offline</b></td><td>Hides a site from visitors without deleting it. Bring online puts it back.</td></tr>
+        <tr><td><b>Revoke</b></td><td>Stops a token for good. The live site is not changed. Cannot be undone.</td></tr>
+        <tr><td><b>Feature switch</b></td><td>A per-project switch such as Backend, Platform AI, Platform storage, Platform knowledge, Custom domain or Lead card. All start off.</td></tr>
+        <tr><td><b>Backend</b></td><td>A small function behind the site at /api/…, with a monthly allowance of runs.</td></tr>
+        <tr><td><b>Platform AI</b></td><td>AI answers inside an app, up to a spending cap the admin sets.</td></tr>
+        <tr><td><b>Platform knowledge</b></td><td>Books an app answers from, naming the source. The Library is the shared shelf.</td></tr>
+        <tr><td><b>Lead card</b></td><td>An Enquire card on a site that collects a visitor's contact.</td></tr>
+        <tr><td><b>Starter kit</b></td><td>The project folder for building on a computer, with the npm run commands.</td></tr>
+        <tr><td><b>Connector</b></td><td>Adds the portal to the Claude app, so you can build by chatting.</td></tr>
+        <tr><td><b>Admin console, My workspace</b></td><td>The admin side and the user side of the portal.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small" id="g-count"></p>
+  </div>
+</section>
+
+<section class="slide wide" data-part="help" data-title="Coming next">
+  <div>
+    <div class="kick">Help</div>
+    <h2>Coming next</h2>
+    <p>Built or planned, but not on for everyone yet. This guide grows as they arrive.</p>
+    <div class="cols">
+      <div class="card"><span class="tag ok">Built, being tested</span><h3>AI that falls back</h3><p class="small">If one AI provider is busy, answers try the next one.</p></div>
+      <div class="card"><span class="tag ok">Built, not switched on</span><h3>Chat bubble on sites</h3><p class="small">A chat bubble on a business's site, answered by its own agent.</p></div>
+      <div class="card"><span class="tag">Planned</span><h3>Friendly error pages</h3><p class="small">Clear pages when a site is missing, offline or a page is not found.</p></div>
+      <div class="card"><span class="tag">Planned</span><h3>Safer custom domains</h3><p class="small">Security headers on users' own domains.</p></div>
+    </div>
+    <div class="pick">
+      <button type="button" data-go="admin"><b>Admin part again</b><span>From sign-in to the weekly routine</span></button>
+      <button type="button" data-go="user"><b>User part again</b><span>From sign-in to Make live</span></button>
+    </div>
+    <p class="small" style="margin-top:16px">Stuck on something not covered here? Use the Feedback button at the top of any portal page.</p>
+  </div>
+</section>
+
+</div>
+
+<div class="nav" id="g-nav" hidden>
+  <button type="button" class="btn" id="g-prev">← Back</button>
+  <div class="dots" id="g-dots" aria-label="Slides in this part"></div>
+  <button type="button" class="btn pri" id="g-next">Next →</button>
+</div>
+<p class="small" style="margin-top:22px">The screens here are drawings, not screenshots. Names and numbers in them are made-up examples. What you see can differ a little, because the owner decides which parts of the platform are switched on.</p>
+</main>
+<script src="guide.js"></script>
+</body>
+</html>
