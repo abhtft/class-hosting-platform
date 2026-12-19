@@ -43,9 +43,6 @@ export const S = {
     teacherHint: 'For the owner and admins: create projects, give people access, answer requests and see leads.',
     student: 'I build an app or site',
     studentHint: 'For users: sign in with Google or your token, publish your site and see who got in touch.',
-    classic: 'Prefer the classic pages?',
-    classicTeacher: 'Classic admin page',
-    classicStudent: 'Classic workspace page',
   },
   login: {
     teacherTitle: 'Admin sign in',
@@ -72,7 +69,6 @@ export const S = {
     stale: 'Could not refresh. Showing the last data.',
     shortcuts: 'Keyboard shortcuts',
     whatsNew: "What's new",
-    classic: 'Classic page',
     menu: 'Menu',
     account: 'Account',
   },
@@ -82,7 +78,7 @@ export const S = {
   student: {
     login: {
       title: 'Sign in to your site', token: 'Your token', tokenHint: 'An admin gave you a token. Paste it here.', google: 'Sign in with Google',
-      googleHint: 'Signed in with Google before? Use the classic page, then come back here.', wrong: 'That token did not work.',
+      googleHint: 'Sign in with Google to see your projects and create a new one.', wrong: 'That token did not work.',
     },
     myProjects: 'My projects',
     overview: {
@@ -174,7 +170,7 @@ export const S = {
     offline: { toast: (n: number) => `${n} ${n === 1 ? 'site' : 'sites'} taken offline`, back: (n: number) => `${n} ${n === 1 ? 'site' : 'sites'} back online` },
     revoke: { title: (slug: string) => `Revoke ${slug}?`, text: 'The user can no longer sign in or deploy. The live site is not changed. This cannot be undone.', done: 'Revoked' },
     page: {
-      back: 'All projects', visit: 'Visit the site', details: 'Details and settings', detailsText: 'Every switch and limit for this project, as on the classic page.',
+      back: 'All projects', visit: 'Visit the site', details: 'Details and settings', detailsText: 'Every switch and limit for this project.',
       notFound: 'This project is not in your list.', facts: { created: 'Created', ends: 'Ends', deploy: 'Last deploy', deploys: 'Deploys' },
     },
     exported: (n: number) => `Exported ${n} projects`,
@@ -222,7 +218,7 @@ export const S = {
   },
   inbox: {
     title: 'Inbox',
-    description: 'Everything waiting for you, oldest first. Answering here is the same as answering in the classic tabs.',
+    description: 'Everything waiting for you, oldest first.',
     all: 'All',
     kinds: { time: 'More time', setting: 'Settings', extras: 'Extras', project: 'New projects', live: 'Make live', feedback: 'Feedback' } as Record<string, string>,
     filter: 'Show',
@@ -374,7 +370,7 @@ export const S = {
   },
   empty: { loading: 'Loading…', nothing: 'Nothing here yet.' },
   whatsNew: { title: "What's new", empty: 'No notes yet.', more: 'Full change list' },
-  legacy: { loading: 'Opening…', openClassic: 'Open the classic page' },
+  legacy: { loading: 'Opening…' },
   ui: { title: 'Style guide', lede: 'Every building block of the portal, in both themes. Only in development builds.' },
 };
 

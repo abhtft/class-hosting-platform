@@ -23,7 +23,7 @@ Which portal a plain address (`index.html`, `teacher.html`, `student.html`) open
 | Who | How | What they get |
 |---|---|---|
 | Everyone, by default | nothing | The new portal (`/app/`) (`web/portal-default.js` says `new`) |
-| One browser, going back | **Classic page** in the new portal's account menu, or `?portal=classic` | The classic pages from then on, in that browser |
+| One browser, going back | `?portal=classic` in the address (visible classic UI links are hidden) | The classic pages from then on, in that browser |
 | The same browser, returning | **Try the new portal** on a classic page, or `?portal=new` | The new portal again |
 | Override | Publish with `PORTAL_NEW_DEFAULT=0 node admin.mjs portal-publish` | Reverts the default to classic for every browser that has not picked |
 
