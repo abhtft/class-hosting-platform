@@ -52,12 +52,12 @@ npm run build                         # builds web/app/ and stamps web/app/build
 | Library | step 5 | heading and description over the classic library screen |
 | User: My projects | classic retire, phase 2 | Google sign-in; the projects shared with the account (start-here panel, Open, Make live and Undo, token show, copy and renew, Playground), requests waiting (Withdraw), shared team files (Ask to join), ask for a new project, earlier answers (`#/workspace/projects`) |
 | User: user view | classic retire, phase 2 | the owner's **User view** opens `#/workspace?preview=1` in a new tab; the session comes by message from the admin console's tab; a banner says it is a preview and **Sign out** ends it |
-| Student: Overview | step 6 | token sign-in or Google (My projects); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
-| Student: Publish | step 6 | the publish steps from the project's state, then the classic GitHub, upload and guide cards (`embed=github,deploy,guide`) |
-| Student: Leads and feedback | step 6 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback card when on |
-| Student: Settings | step 6 | the classic settings, domain, backend and playground cards (`embed=settings,domain,backend,playground`) |
+| User: Overview | step 6 | token sign-in or Google (My projects); address, state, time used, Your kit card (`npm run kit update` + Update PR link), notices, Ask for more time, next steps |
+| User: Publish | classic retire, phase 3 | the publish steps from the project's state, **Upload your site** (folder or .zip, checks, progress, preview-first confirm) and **Start here** (progress list, starter kit, editor command, GitHub repository and downloads) |
+| User: Leads and feedback | classic retire, phase 3 | lead numbers, 14-day chart, sources, latest leads (masked); visitor feedback (Mark done, Reopen, CSV) while the project has it |
+| User: Settings | classic retire, phase 3 | My settings and requests (table, Request change), Custom domain (steps, DNS records, name without www), Backend (upload, meters, variables, AI, storage, logs) and Playground |
 
-Every other section still shows the classic screen in a frame. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
+The user side shows no classic screen. The owner side's remaining framed screens move in phases 4 and 5. The budget (`tests/test_portal_app.mjs`): the scripts the first page loads stay under 650 KB, all scripts together under 1600 KB, styles under 80 KB. Screens with charts are loaded on first visit (`React.lazy`).
 
 The local preview (`tests/dev_server.py`) seeds 48 made-up leads on the demo sites alice and bob, so the Leads screens have data.
 

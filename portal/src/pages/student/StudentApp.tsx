@@ -1,18 +1,21 @@
 // The user side (decision 6): a project's workspace (Overview, Publish, Leads and feedback, Settings), signed in with its token or opened
 // from My projects, the user's Google home. The owner's user view opens here too (#/workspace?preview=1, the session comes by message from
-// the admin console's tab). Cards without a native version show the classic card in a frame, so nothing a user can do today is lost.
+// the admin console's tab). Every card is native; no classic page is framed on this side.
 import { FolderOpen, LayoutDashboard, Settings, UploadCloud, Users } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell, PageHeader, type NavItem } from '@/components/shell/AppShell';
-import { LegacyFrame } from '@/components/shell/LegacyFrame';
 import { ErrorState, Loading } from '@/components/ui/states';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { toast } from '@/lib/toast';
 import { getSession, setSession, useSession } from '@/lib/session';
-import { StudentContext, useStudentResource, type StudentToken } from '@/lib/student';
+import { isPreviewTab, PREVIEW_KEY, StudentContext, useStudent, useStudentResource, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
 import { NotFound } from '../NotFound';
 import { MyProjects } from './MyProjects';
+import { PlaygroundCard } from './publish/PlaygroundCard';
+import { BackendCard } from './settings/BackendCard';
+import { DomainCard } from './settings/DomainCard';
+import { LimitsCard } from './settings/LimitsCard';
 import { StudentLogin } from './StudentLogin';
 
 const OverviewPage = lazy(() => import('./OverviewPage').then((m) => ({ default: m.OverviewPage })));
@@ -21,11 +24,20 @@ const StudentLeadsPage = lazy(() => import('./LeadsPage').then((m) => ({ default
 
 const SECTIONS = ['overview', 'publish', 'leads', 'settings'] as const;
 
-function SettingsPage() {
+function SettingsPage({ t }: { t: StudentToken }) {
+  const student = useStudent();
+  const setRef = useRef(student.set);
+  setRef.current = student.set;
+  const onToken = useCallback((next: StudentToken) => setRef.current(next), []); // stable, so the cards' status polls keep their timers
   return (
     <>
       <PageHeader title={S.studentNav.settings} description={S.student.settings.description} />
-      <LegacyFrame target={{ page: 'student', embed: 'settings,domain,backend,playground' }} title={S.studentNav.settings} />
+      <div className="flex flex-col gap-4">
+        <LimitsCard t={t} onToken={onToken} />
+        <DomainCard t={t} onToken={onToken} />
+        <BackendCard t={t} onToken={onToken} />
+        <PlaygroundCard t={t} />
+      </div>
     </>
   );
 }
@@ -35,13 +47,11 @@ function Page({ section, t }: { section: string; t: StudentToken }) {
     case 'overview': return <OverviewPage t={t} />;
     case 'publish': return <PublishPage t={t} />;
     case 'leads': return <StudentLeadsPage t={t} />;
-    case 'settings': return <SettingsPage />;
+    case 'settings': return <SettingsPage t={t} />;
     default: return <NotFound />;
   }
 }
 
-const PREVIEW_KEY = 'portal-preview'; // this tab is the owner's user view (sessionStorage: this tab only)
-const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };
 const PROJECTS: NavItem = { key: 'projects', label: S.student.myProjects, icon: <FolderOpen />, path: '/workspace/projects' };
 
 /** The owner's user view: the admin console's tab sends this project's session by message (same origin, from the tab that opened this one). */

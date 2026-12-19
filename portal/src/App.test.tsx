@@ -62,11 +62,17 @@ const busyFetch = vi.fn(async (url: string, init?: RequestInit) => {
 const ME = { id: 's1', slug: 'asha', student_name: 'Asha', url: 'https://asha.example.com/', status: 'active', created_at: NOW - 20 * 86400, expires_at: NOW + 3 * 86400,
   warn_at: NOW - 86400, can_request_regen: true, regen: { state: 'none' }, last_deploy_at: NOW - 7200,
   release: { available: true, preview_url: 'https://preview.example.com', candidate: { site: NOW - 60 }, preview_is_newer: true },
-  leads: { available: true, enabled: true }, site_feedback: { available: true, enabled: false } };
+  leads: { available: true, enabled: true }, site_feedback: { available: true, enabled: false },
+  settings: { rows: [{ key: 'site.maxMb', label: 'Site size', group: 'Site', kind: 'number', value: 50, unit: 'MB', minimum: 10, maximum: 200, integer: true, requestable: true }],
+    requests: [{ setting: 'site.maxMb', value: 80, state: 'declined', reason: 'Not yet' }] },
+  custom_domain: { available: true, enabled: true, domain: 'www.asha.in', state: 'waiting_dns', message: 'Waiting for the DNS record', cname_target: 'd1.cloudfront.net' },
+  backend: { available: true, enabled: true, state: 'ready', runtime: 'python3.12', env_names: ['DB_URL'], limits: { timeout_seconds: 10, memory_mb: 256, zip_mb: 5 },
+    usage: { used: 90, limit: 100, period: 'day' } } };
 const studentFetch = vi.fn(async (url: string) => {
   const body = url.includes('/api/student/me') ? { token: ME }
     : url.includes('/api/student/leads') ? { enabled: true, total: 2, statuses: { new: 1, contacted: 1, won: 0 }, last14: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], sources: { instagram: 2 },
-      leads: [{ name: 'Riya S.', phone: '+91 98•••01', status: 'new', created_at: NOW - 60 }] } : {};
+      leads: [{ name: 'Riya S.', phone: '+91 98•••01', status: 'new', created_at: NOW - 60 }] }
+    : url.includes('/api/student/site-feedback') ? { enabled: false, open: 1, items: [{ id: 'f1', type: 'bug', summary: 'Menu breaks on phones', created_at: NOW - 60 }] } : {};
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
@@ -287,16 +293,30 @@ describe('the app renders', () => {
     ({ el, root } = await render('#/workspace/publish'));
     await until(() => el.querySelector('li[data-step]'));
     expect([...el.querySelectorAll('li[data-step]')].map((x) => x.getAttribute('data-state'))).toEqual(['done', 'current', 'todo']);
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=github%2Cdeploy%2Cguide');
+    expect(el.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 3)
+    expect(el.textContent).toContain('Upload your site');
+    expect(el.textContent).toContain('Start here');
     root.unmount();
     ({ el, root } = await render('#/workspace/leads'));
     await until(() => el.textContent?.includes('Riya S.'));
     expect(el.textContent).toContain('Leads so far');
     expect(el.textContent).toContain('Riya S.');
+    await until(() => el.textContent?.includes('Menu breaks on phones'));
+    expect(el.textContent).toContain('Menu breaks on phones');
+    expect(el.textContent).toContain('switched the Feedback button off');
+    expect(el.querySelector('iframe')).toBeNull();
     root.unmount();
     ({ el, root } = await render('#/workspace/settings'));
-    await until(() => el.querySelector('iframe'));
-    expect(el.querySelector('iframe')?.getAttribute('src')).toContain('embed=settings%2Cdomain%2Cbackend%2Cplayground');
+    await until(() => el.textContent?.includes('My settings and requests'));
+    expect(el.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 3)
+    expect(el.textContent).toContain('Site size');
+    expect(el.textContent).toContain('declined: “Not yet”');
+    expect(el.textContent).toContain('www.asha.in');
+    expect(el.textContent).toContain('d1.cloudfront.net');
+    expect(el.querySelector('li[aria-current="step"]')?.textContent).toContain('Add the DNS record');
+    expect(el.textContent).toContain('You have used most of your run allowance');
+    expect(el.textContent).toContain('DB_URL');
+    expect(el.querySelector('[role="meter"][aria-label="Runs used"]')?.getAttribute('aria-valuenow')).toBe('90');
     root.unmount();
     sessionStorage.removeItem('session-student');
     ({ el, root } = await render('#/nowhere'));

@@ -35,7 +35,9 @@ test('publish shows the steps and the upload card', async ({ page, isMobile }) =
   await openSection(page, 'Publish', isMobile);
   await expect(page).toHaveURL(/#\/workspace\/publish/);
   await expect(page.locator('li[data-step="upload"]')).toHaveAttribute('data-state', 'current');
-  await expect(page.locator('iframe')).toHaveAttribute('src', /embed=github%2Cdeploy%2Cguide/);
+  await expect(page.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 3)
+  await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible();
+  await expect(page.getByText('Start here')).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -43,6 +45,9 @@ test('leads and settings open', async ({ page }) => {
   await signInStudent(page, 'Priya Test');
   await page.goto('#/workspace/leads');
   await expect(page.getByRole('heading', { level: 1, name: 'Leads and feedback' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
   await page.goto('#/workspace/settings');
-  await expect(page.locator('iframe')).toHaveAttribute('src', /embed=settings/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 3)
+  await expectAccessible(page);
 });
