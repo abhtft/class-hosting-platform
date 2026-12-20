@@ -316,6 +316,7 @@ SETTINGS = {
     "features.connector": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "features.traces": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "features.leads": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
+    "features.leadsMeta": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "features.worker": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "features.bedrockKb": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
     "features.chatwoot": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
