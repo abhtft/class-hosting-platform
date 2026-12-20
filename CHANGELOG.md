@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.
+- **What you must do:** follow each entry below (`plan`, `apply`, `portal-publish`, and `node admin.mjs teacher-migrate` once). A site pinned to kit 2 (`--pin 2` or `KIT_PIN=2`) stays on 2.x until the pin is removed.
+
 **The Enquire button can sit anywhere on a site (Lambda change; no AWS resource change; no kit change).** On some sites the lead card's floating Enquire button covered the site's own bottom bars (a sticky offer bar, a WhatsApp button). Now any button or link with the attribute `data-class-enquire` opens the same card, filled in from its value, and the floating button steps aside on that page (or with `<meta name="lead-widget" content="button-off">`). The admin can also put the floating button at the bottom left, raise it (new setting `leads.buttonLiftPx`, 0 to 200 pixels) or turn it off, through the API (`button`, `lift`); the portal's **Edit card…** fields follow in a separate change. The form, its checks, the notice and `POST /v1/lead` are unchanged, and existing sites look exactly as before until someone uses the new options. The Claude connector's instructions tell the AI to use the attribute for a site's own enquiry buttons. Guide: [docs/LEADS.md](docs/LEADS.md), "Placing the Enquire button".
 - **What you must do:** your usual `plan` and `apply` (the leads and connector functions). Nothing for existing sites.
 - **Tests:** `tests/test_lead_widget.mjs` (new), `tests/test_leads.py`.
