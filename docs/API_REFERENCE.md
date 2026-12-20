@@ -616,6 +616,8 @@ The public API (`LeadsApiUrl` output; no session, throttle 20 a second):
 | `GET /v1/lead.js` | The card script, cached an hour |
 | `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `button` and `lift` (where the floating Enquire button sits), `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
 | `POST /v1/lead` | Body (sent as text/plain JSON): `site, version, name, phone, email, interest, note, adult, marketing, website (hidden), ms, page, ref, utm_*, fbclid, gclid, vid, lang`. 201 new, 200 merged or silently dropped (hidden field filled, sent too fast), 400 a field, 403 another origin, 404 off, 409 an older notice, 413 too large, 429 a rate limit |
+| `GET /v1/meta` | Meta's webhook setup check, only with `LeadsMetaEnabled=true` (else 404): `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`. 200 with the challenge as plain text, 403 a wrong token, 503 the secret cannot be read |
+| `POST /v1/meta` | A Meta lead ad notice (`object: page`, `leadgen` changes), signed with the app secret in `X-Hub-Signature-256`. Each lead is read from the Graph API with its Page's token and kept on the Page's site (channel `meta_ad`). 200 handled (also for unknown Pages and repeats), 403 a bad signature, 503 Meta could not be read (Meta sends it again) |
 
 ## 11. Changing the API while old copies of an app are open (docs/future/UPDATE_STRATEGY_PLAN.md, U2)
 

@@ -24,6 +24,7 @@ import json
 import os
 import re
 import secrets
+import time
 
 import platform_settings
 import portal
@@ -37,6 +38,7 @@ MIN_FILL_MS = platform_settings.value("leads.minFillMs")
 LIST_MAX = platform_settings.value("leads.listMax")
 CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
 BUTTON_LIFT = platform_settings.value("leads.buttonLiftPx")
+ALERT_PER_SITE_DAY = platform_settings.value("leads.alertPerSiteDay")
 DAY = 86400
 HOUR = 3600
 GONE_KEEP_DAYS = 180  # how long the Leads tab shows a "deleted on request" row
@@ -347,14 +349,9 @@ def accept(item, body, origin, ip, now):
     if LINK_RE.search(note):
         return 400, {"error": "Please leave links out of your message."}, "note"
 
-    who = contact_hash(phone, email)
     ip_key = hashlib.sha256(str(ip or "").encode()).hexdigest()[:16]
     if not _rate(f"rl#ip#{ip_key}#{now // HOUR}", PER_IP_HOUR, now + 2 * HOUR, now):
         return 429, {"error": "Too many forms from this connection. Try again in an hour."}, "rate_ip"
-    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
-        return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
-    if not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
-        return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
 
     source = {
         "page": _clean(body.get("page"), FIELD_MAX["page"]),
@@ -367,6 +364,19 @@ def accept(item, body, origin, ip, now):
     marketing = body.get("marketing") is True and bool(shown["marketing"])
     store().put({"pk": f"consent#{shown['version']}", "consent": shown["consent"], "adult": shown["adult"], "marketing": shown["marketing"],
                  "privacy_url": shown["privacy_url"], "first_used_at": now}, if_absent=True)
+    consent = {"version": shown["version"], "adult": True, "marketing": marketing, "at": now}
+    return keep_lead(item, name=name, phone=phone, email=email, interest=interest, note=note, source=source, consent=consent,
+                     channel="form", now=now)
+
+
+def keep_lead(item, *, name, phone, email, interest, note, source, consent, channel, now):
+    """Store one checked lead from any source (the site's form, a Meta lead ad): per-contact and per-site limits, the same person on the
+    same site within a day updates the first lead, an optional alert e-mail. Returns (http status, reply, outcome)."""
+    who = contact_hash(phone, email)
+    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
+        return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
+    if not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
+        return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
 
     dup_key = f"dup#{item['slug']}#{who}"
     dup = store().get(dup_key)
@@ -376,25 +386,57 @@ def accept(item, body, origin, ip, now):
             interests = list(existing.get("interests") or [])
             if interest and interest not in interests:
                 interests.append(interest)
-            fields = {"updated_at": now, "visits": int(existing.get("visits", 1)) + 1, "interests": interests[:MAX_INTERESTS]}
+            channels = list(existing.get("channels") or [existing.get("channel") or "form"])
+            if channel not in channels:
+                channels.append(channel)
+            fields = {"updated_at": now, "visits": int(existing.get("visits", 1)) + 1, "interests": interests[:MAX_INTERESTS], "channels": channels}
             if note:
                 fields["note"] = note
-            if marketing:
+            if consent.get("marketing"):
                 fields["consent"] = {**(existing.get("consent") or {}), "marketing": True, "marketing_at": now}
             store().update(existing["pk"], fields)
-            log("lead_merged", slug=item["slug"], lead=lead_id(existing["pk"]))
+            log("lead_merged", slug=item["slug"], lead=lead_id(existing["pk"]), channel=channel)
             return 200, {"ok": True}, "merged"
 
     pk = f"lead#{item['slug']}#{now:010d}#{secrets.token_hex(4)}"
-    store().put({
+    lead = {
         "pk": pk, "kind": "lead", "slug": item["slug"], "created_at": now, "updated_at": now,
         "name": name, "phone": phone or "", "email": email, "interest": interest, "interests": [interest] if interest else [], "note": note,
-        **source, "consent": {"version": shown["version"], "adult": True, "marketing": marketing, "at": now},
+        **source, "consent": consent, "channel": channel, "channels": [channel],
         "status": "new", "tags": [], "notes": "", "visits": 1, "ttl": now + RETENTION_DAYS * DAY,
-    })
+    }
+    store().put(lead)
     store().put({"pk": dup_key, "lead": pk, "ttl": now + DAY})
-    log("lead_new", slug=item["slug"], lead=lead_id(pk))
+    log("lead_new", slug=item["slug"], lead=lead_id(pk), channel=channel)
+    alert_new_lead(item, lead, now)
     return 201, {"ok": True}, "new"
+
+
+CHANNEL_WORDS = {"form": "the site's form", "meta_ad": "a Meta lead ad"}
+
+
+def alert_new_lead(item, lead, now):
+    """One e-mail through the alerts topic for a new lead, at most ALERT_PER_SITE_DAY per site per day (0: none). Only masked contact details
+    go in the e-mail. Never fails the lead."""
+    topic = os.environ.get("ALERTS_TOPIC_ARN", "")
+    if not topic or ALERT_PER_SITE_DAY <= 0:
+        return False
+    if not _rate(f"alert#{item['slug']}#{_day(now)}", ALERT_PER_SITE_DAY, now + 2 * DAY, now):
+        return False
+    contact = mask_phone(lead.get("phone") or "") if lead.get("phone") else mask_email(lead.get("email") or "")
+    try:
+        import boto3
+        boto3.client("sns").publish(
+            TopicArn=topic, Subject=f"New lead on {item['slug']}"[:99],
+            Message=(f"A new lead came to {item['slug']} from {CHANNEL_WORDS.get(lead.get('channel'), 'a source')}: "
+                     f"{mask_name(lead.get('name') or '')}, {contact}"
+                     + (f", interested in {lead['interest']}" if lead.get("interest") else "") + ".\n"
+                     "Open the Leads tab in the portal for the full details and to set its status.\n"
+                     f"Sent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}. Up to {ALERT_PER_SITE_DAY} of these per site per day."))
+        return True
+    except Exception as error:  # an e-mail must never fail the lead
+        log("lead_alert_failed", slug=item["slug"], error=type(error).__name__)
+        return False
 
 
 # ---------------------------------------------------------------- publishing: the one script line
@@ -461,8 +503,10 @@ def pk_for(lid):
 
 def _lead_view(item, masked=False):
     keep = ("slug", "created_at", "updated_at", "name", "phone", "email", "interest", "interests", "note", "page", "ref", "utm", "click",
-            "status", "tags", "notes", "visits", "status_at")
+            "status", "tags", "notes", "visits", "status_at", "meta")
     out = {k: item.get(k) for k in keep}
+    out["channel"] = item.get("channel") or "form"  # leads from before channels came from the site's form
+    out["channels"] = list(item.get("channels") or [out["channel"]])
     out["id"] = lead_id(item["pk"])
     out["marketing"] = bool((item.get("consent") or {}).get("marketing"))
     out["consent_version"] = (item.get("consent") or {}).get("version", "")
@@ -637,7 +681,7 @@ def removed_on_request(slug=None, now=None):
 
 
 CSV_COLUMNS = ("created", "site", "name", "phone", "email", "interest", "status", "tags", "visits", "page", "ref", "utm_source", "utm_medium",
-               "utm_campaign", "marketing_ok", "notes")
+               "utm_campaign", "marketing_ok", "notes", "channel")
 
 
 def _cell(value):
@@ -656,7 +700,8 @@ def export_csv(query, now):
         when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         writer.writerow([_cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
                                             " ".join(lead.get("tags") or []), lead.get("visits"), lead["page"], lead["ref"], utm.get("utm_source"),
-                                            utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"])])
+                                            utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"],
+                                            lead["channel"])])
     log("leads_export", rows=len(data["leads"]), slug=query.get("slug") or "")
     return {"csv": out.getvalue(), "rows": len(data["leads"])}
 

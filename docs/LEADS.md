@@ -33,6 +33,23 @@ The card always says, in plain words: *By sending this form you agree that <busi
 
 This is built for India's DPDP Act (most duties apply from about May 2027) and GDPR-style notices. It records the visitor's age declaration; it does not verify age itself. If you want to use leads for your own institute's marketing, name the institute in the notice first.
 
+## Leads from Meta lead ads (off by default)
+
+People who send a lead ad's instant form on Facebook or Instagram land in the same Leads tab, on the site you name for that Page, with the channel **Meta lead ad** (`meta_ad`), the ad, form and campaign ids, and the source `meta / lead_ad`. The same person from the site's form and a lead ad on the same day stays one lead, with both channels.
+
+1. **One secret** in Secrets Manager, named `leads-meta/<stack name>` (the stack's region), written by you:
+   `{"app_secret": "<Meta app secret>", "verify_token": "<any long random text>", "pages": {"<Page id>": {"token": "<Page access token>", "site": "<site name>"}}}`.
+   Add `"graph_version": "v25.0"` to choose the Graph API version (that is the default). A Page that is not listed is ignored. Use a long-lived Page token (a system user's token in Meta Business Manager does not expire) with the `leads_retrieval` permission.
+2. **The switch:** set the stack parameter `LeadsMetaEnabled=true` (it needs `LeadsEnabled=true`), then `plan` and `apply`. It adds two environment variables and one secret permission to the leads function. Nothing else changes.
+3. **In your Meta app:** Webhooks, object **Page**, callback address = the `LeadsApiUrl` output + `/v1/meta`, verify token = the one in the secret, subscribe to the `leadgen` field. Then subscribe the app to each Page (Page settings, or the Graph API `subscribed_apps` call).
+4. **Test** with Meta's Lead Ads Testing Tool: a test lead should show in the Leads tab within seconds.
+
+How it is kept safe: a notice is refused unless it carries the app secret's signature (`X-Hub-Signature-256`); each lead is read from Meta with that Page's own token; a repeated notice keeps nothing new (`metalead#` markers); answers, tokens and the secret are never logged; the project's lead card switch must be on. The person agreed to Meta's form and its privacy policy, not to the platform's notice, so the lead's consent says `meta_lead_form`; name the business in the form's privacy policy. When Meta cannot be reached, the platform answers 503 and Meta sends the notice again later.
+
+## Lead alert e-mails (off by default)
+
+With `leads.alertPerSiteDay` above 0 (a setting, see [SETTINGS.md](SETTINGS.md)) and the alerts e-mail set at install, each new lead sends one e-mail to the alerts address: the site, the channel, a masked name and phone, and what the person was interested in, so someone can call quickly. At most that many per site per day; a merged repeat sends none. Full details stay in the Leads tab.
+
 ## Spam and limits
 
 A hidden field (bots fill it), a minimum time between opening and sending (`leads.minFillMs`, 3 s), the visitor's page must be the site's own address (or its custom domain), at most 5 forms an hour from one connection, 3 a day from one phone or e-mail, 200 a day per site, field checks (no links in names or messages), and the same person on the same site within a day updates the first lead instead of adding another. The API has its own throttle (20 a second), so a flood cannot slow the portal. Every number is a setting (`docs/SETTINGS.md`, group *Lead analytics*).
@@ -64,7 +81,8 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Teacher tab and drawer switch | `web/leads_admin.js` |
 | Student card | `web/leads_student.js` |
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs` |
+| Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

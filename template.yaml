@@ -176,6 +176,15 @@ Parameters:
       Lead analytics: a small enquiry card on the sites of projects the teacher switches it on for, and one Leads tab with every site's leads.
       Creates the leads table, a small public API and its function. Does not need student backends. Off by default, and off for every project
       until the teacher switches it on; with it off nothing changes. See docs/LEADS.md.
+  LeadsMetaEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Leads from Meta lead ads: the public leads API answers Meta's lead ad webhook at /v1/meta, reads each lead's answers from Meta with the
+      Page's token, and keeps it on the site named for that Page. Everything Meta-specific (app secret, verify token, Page tokens and sites)
+      is in the secret leads-meta/<stack name>, which the owner writes. Needs LeadsEnabled='true'. Off by default; with it off nothing changes.
+      See docs/LEADS.md.
   BedrockKbEnabled:
     Type: String
     Default: 'false'
@@ -383,6 +392,8 @@ Conditions:
   UseKnowledge: !And [!Condition UseBackend, !Equals [!Ref KnowledgeEnabled, 'true']]
   UseTraces: !And [!Condition UseBackend, !Equals [!Ref TracesEnabled, 'true']]
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
+  UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
+  UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
@@ -1428,14 +1439,28 @@ Resources:
       Environment:
         Variables:
           LEADS_TABLE: !Ref LeadsTable
+          META_SECRET_NAME: !If [UseLeadsMeta, !Sub 'leads-meta/${AWS::StackName}', ''] # Meta lead ads (leads_meta.py)
+          ALERTS_TOPIC_ARN: !If [UseLeadsAlerts, !Ref AlertsTopic, ''] # an e-mail per new lead when leads.alertPerSiteDay is above 0
       Policies:
         - Statement:
             - Effect: Allow # the project behind a site name (slug#, tok#) and the class notice settings (leadcfg#): reads only
               Action: dynamodb:GetItem
               Resource: !GetAtt TokensTable.Arn
-            - Effect: Allow # leads, consent texts, duplicate markers and rate counters; it never scans or deletes
+            - Effect: Allow # leads, consent texts, duplicate markers, Meta lead markers and rate counters; it never scans or deletes
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: !GetAtt LeadsTable.Arn
+            - !If # Meta lead ads: reads its one secret, written by the owner
+              - UseLeadsMeta
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:leads-meta/${AWS::StackName}-*'
+              - !Ref AWS::NoValue
+            - !If # lead alert e-mails: publishes to the alerts topic only
+              - UseLeadsAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
       Events:
         Any:
           Type: HttpApi

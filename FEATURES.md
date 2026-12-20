@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 19 Dec 2026, through PR #131 (`main` is at release `v2.22.0`, `develop` is at `2.23.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 20 Dec 2026, through PR #151 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 20 Dec | **F-lead-sources** Leads from more places than the site's form: Meta lead ads through a signed webhook (`LeadsMetaEnabled`, off by default), a channel on every lead, and an optional e-mail per new lead with masked details (`leads.alertPerSiteDay`, 0 by default). Step 1 of the client Leads plan (Claude Doc "Margdarshak Leads (leads.margdarshakss.com) plan") | PR open | (Claude) | Merge; on dev write the `leads-meta/<stack>` secret, set `LeadsMetaEnabled=true`, `plan`, `apply`, send a test lead with Meta's Lead Ads Testing Tool |
 | 20 Dec | **F-codeql-triage** Triage of the code scanning alerts from 3.0.0: one real (night runner command injection on Windows, fixed), the rest false alarms ([docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md)) | PR open | #148 (Claude) | Merge; decide whether to dismiss the false alarms on GitHub |
 | 20 Dec | **F-icon-buttons** Enquire and Feedback buttons take less room: a symbol with its name on hover, and the word once for a first-time visitor | PR open | #145 (Claude) | Merge, dev `plan`, `apply`, `portal-publish`, then look at both buttons on a phone |
 | 20 Dec | **F-student-sites** Fix the Windows test failures: the new-site test can no longer reach real GitHub (`CLASS_GH_SCRIPT`), and the Hindi word filter check passes | Merged | #144 (Claude) | Say yes to push and open the PR; decide whether to delete the stray repo `margdarshak-sites/shop1` |

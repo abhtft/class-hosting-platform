@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Leads from Meta lead ads, lead alert e-mails, and a channel on every lead (Lambda change; AWS change only with the new switch; no kit change).** With the new stack parameter `LeadsMetaEnabled=true` (off by default; needs `LeadsEnabled=true`), the public leads API answers Meta's lead ad webhook at `/v1/meta`: signed notices only, each lead read from Meta with its Page's token, kept once on the site named for that Page, everything Meta-specific in one secret `leads-meta/<stack name>`. Every lead now has a channel (`form` or `meta_ad`), shown in the Leads tab and a new last CSV column; the same person from both on one day stays one lead. A new setting `leads.alertPerSiteDay` (0 by default) sends one e-mail per new lead to the alerts address, with masked details only. Guide: [docs/LEADS.md](docs/LEADS.md).
+- **What you must do:** nothing. To use Meta lead ads: write the secret, set `LeadsMetaEnabled=true`, `plan` and `apply` (two environment variables and two conditional permissions on the leads function), then set up the webhook in your Meta app as the guide says.
+- **Tests:** `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py`; `tests/test_leads.py` unchanged and passing.
+
 ## 3.0.1
 
 **Fix: night runs on Windows could run a command hidden in text (maintainer tool only; no AWS change; no kit change).** `tools/night.mjs` started `git` and `gh` through `cmd.exe`, so a pull request title or a Plan cell with `"` and `&` could run another command on the laptop. They now start without a shell. The other code scanning alerts of 3.0.0 were checked and are false alarms: [docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md).

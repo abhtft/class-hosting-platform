@@ -372,6 +372,8 @@ SETTINGS = {
     "leads.summaryMaxDays": {"type": "int", "default": 90, "min": 7, "max": 730, "env": None},
     "leads.cardDelaySeconds": {"type": "int", "default": 20, "min": 5, "max": 120, "env": None},
     "leads.buttonLiftPx": {"type": "int", "default": 0, "min": 0, "max": 200, "env": None},
+    "leads.alertPerSiteDay": {"type": "int", "default": 0, "min": 0, "max": 200, "env": None},
+    "leads.metaFetchTimeoutSeconds": {"type": "int", "default": 5, "min": 1, "max": 8, "env": None},
     "siteChat.perVisitorHour": {"type": "int", "default": 20, "min": 1, "max": 200, "env": "SITE_CHAT_PER_VISITOR_HOUR"},
     "siteChat.perSiteDay": {"type": "int", "default": 300, "min": 10, "max": 10000, "env": "SITE_CHAT_PER_SITE_DAY"},
     "siteChat.maxChars": {"type": "int", "default": 1000, "min": 100, "max": 4000, "env": "SITE_CHAT_MAX_CHARS"},
