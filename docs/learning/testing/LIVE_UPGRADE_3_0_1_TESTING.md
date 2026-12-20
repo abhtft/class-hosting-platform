@@ -18,7 +18,9 @@ Use this list once on the live platform. **Part A** is the must-do part (about 2
 | Student kit | 2.22.0 | 3.0.1, taken up at the project's next command |
 | Amazon Bedrock | No switch | Switched off; Gemini answers instead |
 
-New features that are **switched off** on the live platform (nothing to test): preview sites and Make live, admin e-mails, AI router, workflow engine, lead summaries, Bedrock.
+**Switched on later the same day:** owner and up to 5 admins, exact lead counts, and the shared AI router (steps 25 to 28).
+
+New features that are still **switched off** on the live platform (nothing to test): preview sites and Make live, workflow engine, Bedrock.
 
 ## Already checked after the apply
 
@@ -105,10 +107,17 @@ After this step, going back to 2.22.0 needs the password to be set again.
 - [ ] 23. **Settings**, then **Version and updates**: it shows 3.0.1.
 - [ ] 24. If a user builds through the Claude connector, ask it for the site status. It may ask to connect again.
 
+## Admins, lead counts and AI router (the same day)
+
+- [ ] 25. Sign in with the owner **password**, open **Settings**, then **Admins**. Add one Google address you control. The portal asks for your password again.
+- [ ] 26. In a private window, open the admin sign-in and choose **Sign in with Google (admins)** with that address. Expected: the admin console opens. Admins cannot change the admin list, show master tokens or export data.
+- [ ] 27. Open **Leads**. Expected: the numbers and the 14-day chart load and match the list.
+- [ ] 28. Ask one AI question on a test site and one in Studio. Expected: a normal answer. If Gemini fails, the answer comes from OpenRouter and uses OpenRouter credit.
+
 ## Part C: the next few days
 
-- [ ] 25. Look at **Home** and **Inbox** once a day. No e-mail alerts are set up, so nobody is told about errors.
-- [ ] 26. Ask one real user to sign in and publish, and note anything that confused them.
+- [ ] 29. Look at **Home** and **Inbox** once a day. No e-mail alerts are set up, so nobody is told about errors.
+- [ ] 30. Ask one real user to sign in and publish, and note anything that confused them.
 
 ## If something fails
 
