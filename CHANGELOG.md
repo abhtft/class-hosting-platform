@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**User guide in Hindi, optional (no AWS change; no kit change).** The guide at `/guide.html` now has a **हिंदी** button that opens the same slide in `/guide-hi.html`, and **English** switches back. English stays the default. Button names and the drawn screens stay in English, as in the portal.
+- **What you must do:** `portal-publish`.
+- **Tests:** `tests/test_portal_guide.mjs` checks that both languages keep the same slides, links and checklists.
+
 **The Enquire button can sit anywhere on a site (Lambda change; no AWS resource change; no kit change).** On some sites the lead card's floating Enquire button covered the site's own bottom bars (a sticky offer bar, a WhatsApp button). Now any button or link with the attribute `data-class-enquire` opens the same card, filled in from its value, and the floating button steps aside on that page (or with `<meta name="lead-widget" content="button-off">`). The admin can also put the floating button at the bottom left, raise it (new setting `leads.buttonLiftPx`, 0 to 200 pixels) or turn it off, through the API (`button`, `lift`); the portal's **Edit card…** fields follow in a separate change. The form, its checks, the notice and `POST /v1/lead` are unchanged, and existing sites look exactly as before until someone uses the new options. The Claude connector's instructions tell the AI to use the attribute for a site's own enquiry buttons. Guide: [docs/LEADS.md](docs/LEADS.md), "Placing the Enquire button".
 - **What you must do:** your usual `plan` and `apply` (the leads and connector functions). Nothing for existing sites.
 - **Tests:** `tests/test_lead_widget.mjs` (new), `tests/test_leads.py`.
