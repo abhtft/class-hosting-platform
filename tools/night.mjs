@@ -289,10 +289,26 @@ export function parseArgs(argv) {
 
 // ---------- shell helpers ----------
 
-const quote = (a) => (isWin ? `"${String(a).replace(/"/g, '\\"')}"` : a);
+// On Windows only npm and claude need cmd.exe (they are .cmd files). git and gh are started directly, so text from the sheet or
+// from a run (the PR title) stays one plain argument and can never become a second command.
+const NEEDS_CMD = new Set(['npm']);
 
-function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, isWin ? args.map(quote) : args, { encoding: 'utf8', shell: isWin, windowsHide: true, ...opts });
+/** One argument for cmd.exe. A quote, % or line break can't be carried safely there, so it is refused. */
+export function quoteForCmd(a) {
+  const s = String(a);
+  if (/["%\r\n]/.test(s)) throw new Error(`This can't be passed to a Windows command safely: ${JSON.stringify(s)}`);
+  return `"${s.replace(/\\+$/, '$&$&')}"`; // a backslash at the end would otherwise swallow the closing quote
+}
+
+/** How to start a program: the arguments to pass and whether a shell is needed. */
+export function commandFor(cmd, args, win = isWin) {
+  const shell = win && NEEDS_CMD.has(cmd);
+  return { args: shell ? args.map(quoteForCmd) : args, shell };
+}
+
+export function run(cmd, args, opts = {}) {
+  const c = commandFor(cmd, args);
+  const r = spawnSync(cmd, c.args, { encoding: 'utf8', shell: c.shell, windowsHide: true, ...opts });
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}`, err: `${r.stderr ?? ''}${r.error ? r.error.message : ''}` };
 }
 
@@ -313,7 +329,7 @@ function hasGh() {
 function runClaude({ cwd, args, env, timeoutMs }) {
   return new Promise((done) => {
     const bin = process.env.CLAUDE_BIN || 'claude';
-    const child = spawn(bin, isWin ? args.map(quote) : args, { cwd, env, shell: isWin, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bin, isWin ? args.map(quoteForCmd) : args, { cwd, env, shell: isWin, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     let timedOut = false;

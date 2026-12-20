@@ -147,6 +147,7 @@ The project's shared files folder mirrors the zones. The repository copy is the 
 | Document | What it is |
 |---|---|
 | [../SECURITY.md](../SECURITY.md) | Reporting a problem and verifying a release |
+| [CODEQL_TRIAGE.md](CODEQL_TRIAGE.md) | The code scanning alerts of 3.0.0 and the verdict on each |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to contribute |
 | [../student/BACKEND.md](../student/BACKEND.md), [../student/CICD.md](../student/CICD.md) | Writing a student backend; deploying from GitHub |
 | [../student/LEGACY_DEPLOY_KEY.md](../student/LEGACY_DEPLOY_KEY.md) | The old permanent-key deploy path (still shipped; to be deprecated and removed, see FUTURE.md O5) |
