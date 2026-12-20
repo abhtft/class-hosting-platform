@@ -21,6 +21,15 @@ assert re.search(r"- UseLeadsAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\
 assert "Scan" not in fn and "DeleteItem" not in fn and "secretsmanager:*" not in fn and "sns:*" not in fn
 print("  ok  the leads function reads one secret, publishes to one topic, and never scans or deletes")
 
+# ---- new leads to the workflow engine (lead_sync.py): only with both installed, the engine's job keys and its one queue ----
+assert "UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine]" in template, "lead sync needs lead analytics and the engine"
+assert "LEAD_SYNC_ENABLED: !If [UseLeadsSync, 'true', 'false']" in fn and "WORKFLOW_ENGINE_QUEUE_URL: !If [UseLeadsSync, !Ref EngineJobsQueue, '']" in fn
+assert re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n"
+                 r"\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['job#\*', 'jobkey#\*', 'jobidx#\*', 'jobdue#\*'\]", fn), "job records only, no engine heartbeat, no agents"
+assert re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: sqs:SendMessage\n\s+Resource: !GetAtt EngineJobsQueue\.Arn", fn), "send to the engine's queue only"
+assert fn.count("ChatwootTable") == 2 and "UpdateItem\n                Resource: !GetAtt ChatwootTable" not in fn and "sqs:ReceiveMessage" not in fn
+print("  ok  lead sync: job records and one queue, only when lead analytics and the engine are both installed")
+
 # ---- lead clients (lead_clients.py): the portal may write only client records and memberships in the leads table ----
 portal_start = template.index("\n  DeployFunction:\n")  # the portal API (portal.py)
 portal_fn = template[portal_start:template.index("\n  # ----------", portal_start)]

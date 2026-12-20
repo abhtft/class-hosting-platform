@@ -61,6 +61,16 @@ A business's chat agent can keep a customer as a lead, on WhatsApp, the site cha
 
 Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
 
+## Sending new leads to n8n (off by default)
+
+With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) and a site's lead setting `sync` on (`POST /api/admin/tokens/{id}/leads` with `{"sync": true}`), each **new** lead on that site, from the form, a Meta lead ad or the chat agent, also becomes one `lead_sync` job on the engine's queue. n8n then does what that business wants with it: a row in a Google Sheet, a CRM, a WhatsApp or e-mail to the owner. Import `engine/flows/lead_sync.json`, replace its middle step with yours, and make it Active.
+
+- **Once per lead:** the job's key is the lead's id; a merged repeat (the same person on the same day) makes no job.
+- **The contact travels only in the queue message** (SQS keeps it at most 14 days), as the engine's contract says for every input. The job record holds ids, status and times; logs hold the site and an outcome code. Name the engine's laptop and the place the flow sends leads in the business's privacy notice.
+- **Never in the way:** a queue or table failure never stops the lead from being kept; a job that could not be queued is marked failed and asks for attention, and one the engine does not finish in 6 hours sends the owner alert.
+- The job's business is `site-<site name>`, so it never mixes with a Studio business.
+- Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
+
 ## Client access: a business sees its own leads (phase 2 of the client Leads plan)
 
 A business you work for can read its own leads without the portal's other screens. You make a **client** that groups its sites and names who may see them; each person signs in with Google (the platform's own sign-in) and reads only those sites' leads.
@@ -113,7 +123,8 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
 | Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
 | Leads from the chat agent: the worker's call and the leads function's checks | `lambda/leads_chat.py`, `lambda/builtin_tools.py` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py` |
+| New leads to the workflow engine | `lambda/lead_sync.py`, `engine/flows/lead_sync.json` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

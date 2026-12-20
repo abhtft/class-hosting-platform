@@ -596,7 +596,7 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
+| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask, sync (new leads of this site also go to the workflow engine as `lead_sync` jobs; needs the engine installed)}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
 | `GET /api/admin/leads?slug=&status=&q=` | | `{available, leads: [...], total, cut, sites: [{slug, enabled, total, new, week, won, last_at}], sources, statuses, class, retention_days}`, newest first, at most `leads.listMax`. `no-store` |
 | `POST /api/admin/leads/{lead id}` | any of `{status, tags, notes}` | `{lead}`; a lead id is `<slug>~<created>~<8 hex>` |
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |

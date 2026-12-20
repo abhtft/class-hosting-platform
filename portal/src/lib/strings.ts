@@ -673,6 +673,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       editTitle: (slug: string) => `Lead card on ${slug}`, editText: 'A small card in the corner of the site, never full-screen. It opens by itself at most once a week per visitor.',
       business: 'Who contacts the visitor (the site’s business name)', headingField: 'Heading', intro: 'One line under it', interests: '“Interested in” choices, comma separated (empty: no choice)',
       trigger: 'When it opens by itself', delay: 'Wait (seconds)', saved: 'Lead card saved', masked: 'Users now see masked contacts', unmasked: 'Users now see full contacts',
+      sync: 'Send new leads to n8n', unsync: 'Stop sending leads to n8n', syncOn: 'New leads now also go to the workflow engine (when it is installed)', syncOff: 'New leads no longer go to the workflow engine',
       on: (slug: string) => `Lead card on for ${slug}`, offDone: (slug: string) => `Lead card off for ${slug}`,
       pages: (message: string, n: number) => `${message} (${n} page${n === 1 ? '' : 's'} updated)`,
     },

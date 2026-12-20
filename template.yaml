@@ -394,6 +394,7 @@ Conditions:
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
   UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
   UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
+  UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine] # new leads to the workflow engine (lead_sync.py), per site with its sync setting
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
@@ -1441,6 +1442,9 @@ Resources:
           LEADS_TABLE: !Ref LeadsTable
           META_SECRET_NAME: !If [UseLeadsMeta, !Sub 'leads-meta/${AWS::StackName}', ''] # Meta lead ads (leads_meta.py)
           ALERTS_TOPIC_ARN: !If [UseLeadsAlerts, !Ref AlertsTopic, ''] # an e-mail per new lead when leads.alertPerSiteDay is above 0
+          LEAD_SYNC_ENABLED: !If [UseLeadsSync, 'true', 'false'] # a site's new leads to the workflow engine as lead_sync jobs (lead_sync.py), when that site's sync setting is on
+          WORKFLOW_ENGINE_QUEUE_URL: !If [UseLeadsSync, !Ref EngineJobsQueue, '']
+          CHATWOOT_TABLE: !If [UseLeadsSync, !Ref ChatwootTable, ''] # the job records live with the engine's other jobs
       Policies:
         - Statement:
             - Effect: Allow # the project behind a site name (slug#, tok#) and the class notice settings (leadcfg#): reads only
@@ -1460,6 +1464,21 @@ Resources:
               - Effect: Allow
                 Action: sns:Publish
                 Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: make a job (job#, jobkey#, jobidx#, jobdue#) like the admin function does; single items, no update, no engine heartbeat
+              - UseLeadsSync
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['job#*', 'jobkey#*', 'jobidx#*', 'jobdue#*']
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: send to the engine's queue only
+              - UseLeadsSync
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt EngineJobsQueue.Arn
               - !Ref AWS::NoValue
       Events:
         Any:

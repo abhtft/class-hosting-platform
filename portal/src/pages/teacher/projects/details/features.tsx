@@ -329,6 +329,7 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
       <Buttons>
         <Act onClick={edit}>{L.edit}</Act>
         <Act onClick={() => post(path, { unmask: !l.unmask }, say(l.unmask ? L.masked : L.unmasked))}>{l.unmask ? L.mask : L.unmask}</Act>
+        <Act onClick={() => post(path, { sync: !l.sync }, say(l.sync ? L.syncOff : L.syncOn))}>{l.sync ? L.unsync : L.sync}</Act>
         <Act onClick={() => navigate('/admin/leads')}>{L.open}</Act>
       </Buttons>
       <Small>{L.privacy}</Small>

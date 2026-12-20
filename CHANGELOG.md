@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**New leads to n8n (Lambda change; new permissions only when the workflow engine is installed; no kit change).** With the workflow engine installed and a site's lead setting `sync` on, each new lead of that site (form, Meta lead ad or chat agent) becomes one `lead_sync` job, and a starter flow `engine/flows/lead_sync.json` receives it on n8n. Off by default for every site. Guide: [docs/LEADS.md](docs/LEADS.md), "Sending new leads to n8n".
+- **What you must do:** your usual `plan` and `apply`; then, per site, `{"sync": true}` on its lead settings, and import the flow on the laptop.
+- **Tests:** `tests/test_lead_sync.py`; guards in `tests/test_template_leads_meta.py`; the flow in `tests/test_engine_flow.mjs`.
+
 **Studio's built-in tools: opening hours and taking a lead in the chat (Lambda change; one new permission; no kit change).** Two new tool types for the tool library that need no Google file: **business_hours** (the week's opening hours, holidays and the address, answered by code with the clock, so "abhi khula hai?" is never guessed) and **save_lead** (after the customer says yes, their name and number go to a site's Leads tab with the channel chat). Studio 2.0 steps S2 and S3. Guides: [docs/LEADS.md](docs/LEADS.md), "Leads from the chat agent"; [docs/notes/TOOL-EXECUTION-PLAN.md](docs/notes/TOOL-EXECUTION-PLAN.md), "Built-in tools".
 - **What you must do:** your usual `plan` and `apply` (the chat worker may invoke the leads function, only when lead analytics is installed). Studio's Tools page shows the new types from its develop branch.
 - **Tests:** `tests/test_builtin_tools.py`; `tests/test_template_chatwoot.py` now allows exactly that one Lambda permission.

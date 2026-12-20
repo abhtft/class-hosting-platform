@@ -57,7 +57,7 @@ CLICK_KEYS = ("fbclid", "gclid")
 CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
-            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False}
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False}
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
@@ -122,6 +122,8 @@ def validate_settings(body):
         changes["enabled"] = body["enabled"] is True
     if "unmask" in body:
         changes["unmask"] = body["unmask"] is True
+    if "sync" in body:  # new leads of this site also go to the workflow engine as lead_sync jobs (lead_sync.py)
+        changes["sync"] = body["sync"] is True
     for key in ("business", "heading", "intro"):
         value = _text(body, key)
         if value is not None:
@@ -409,6 +411,11 @@ def keep_lead(item, *, name, phone, email, interest, note, source, consent, chan
     store().put({"pk": dup_key, "lead": pk, "ttl": now + DAY})
     log("lead_new", slug=item["slug"], lead=lead_id(pk), channel=channel)
     alert_new_lead(item, lead, now)
+    try:
+        import lead_sync
+        lead_sync.send(item, lead, now)  # to the workflow engine, when the site asks for it; never fatal
+    except Exception as error:  # noqa: BLE001 -- the lead is kept whatever happens there
+        log("lead_sync", slug=item["slug"], outcome="error", error=type(error).__name__)
     return 201, {"ok": True}, "new"
 
 
