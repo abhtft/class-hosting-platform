@@ -69,7 +69,7 @@
   var CSS = ':host{all:initial}*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
     '.pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;border:0;border-radius:999px;padding:0 13px;background:' + ACCENT + ';color:' + ON_ACCENT + ';font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}' +
     '.pill svg{flex:none;width:22px;height:22px}.pill span{max-width:0;overflow:hidden;white-space:nowrap}' +
-    '.pill.intro span,.pill:focus-visible span{max-width:12em;margin:0 3px 0 8px}@media (hover:hover){.pill:hover span{max-width:12em;margin:0 3px 0 8px}}' +
+    '.pill[data-intro] span,.pill:focus-visible span{max-width:12em;margin:0 3px 0 8px}@media (hover:hover){.pill:hover span{max-width:12em;margin:0 3px 0 8px}}' +
     '.card{position:fixed;right:16px;bottom:16px;z-index:2147483001;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:' + SURFACE + ';color:' + TEXT + ';border:1px solid ' + LINE + ';border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:18px;font-size:14px;line-height:1.4}' +
     'h2{margin:0 36px 4px 0;font-size:17px}p{margin:0 0 10px;color:' + MUTED + '}label{display:block;margin:8px 0 2px;font-weight:600;font-size:13px}' +
     'input,select,textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid ' + LINE + ';border-radius:8px;font-size:14px;color:' + TEXT + ';background:' + FIELD + '}textarea{height:56px;resize:vertical}' +
@@ -142,8 +142,8 @@
     function introduce() { // once per visitor: show the word beside the symbol, then fold it away
       if (store.get('intro')) return;
       store.set('intro', String(Date.now()));
-      pill.setAttribute('class', 'pill intro');
-      setTimeout(function () { pill.setAttribute('class', 'pill'); }, INTRO_MS);
+      pill.setAttribute('data-intro', '');
+      setTimeout(function () { pill.removeAttribute('data-intro'); }, INTRO_MS);
     }
     function render() {
       lift();
