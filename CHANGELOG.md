@@ -2,7 +2,7 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased (2.23.0-dev)
+## 3.0.0
 
 **This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.
 - **What you must do:** follow each entry below (`plan`, `apply`, `portal-publish`, and `node admin.mjs teacher-migrate` once). A site pinned to kit 2 (`--pin 2` or `KIT_PIN=2`) stays on 2.x until the pin is removed.
