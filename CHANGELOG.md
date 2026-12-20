@@ -2,7 +2,7 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased (3.1.0-dev)
+## 3.0.1
 
 **Fix: night runs on Windows could run a command hidden in text (maintainer tool only; no AWS change; no kit change).** `tools/night.mjs` started `git` and `gh` through `cmd.exe`, so a pull request title or a Plan cell with `"` and `&` could run another command on the laptop. They now start without a shell. The other code scanning alerts of 3.0.0 were checked and are false alarms: [docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md).
 - **What you must do:** nothing. If you use night runs on Windows, update before the next one.
