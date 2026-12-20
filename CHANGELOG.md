@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Lead clients: a business sees its own leads (Lambda change; one new permission; no kit change).** The owner makes a client (`/api/admin/leads/clients`) that groups a business's sites and names its people (owner or staff). A named person signed in with Google reads only those sites' leads through `/api/client/leads`: full contacts, status and notes; owners also export. Access follows the person's own e-mail address on every request and ends at once when they are removed or disabled. Guide: [docs/LEADS.md](docs/LEADS.md), "Client access".
+- **What you must do:** your usual `plan` and `apply` (one `PutItem` on the leads table for the portal, limited to `leadbiz#` and `leadmember#` keys), and `portal-publish` when the client screen (next PR) lands.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`.
+
 **Leads from Meta lead ads, lead alert e-mails, and a channel on every lead (Lambda change; AWS change only with the new switch; no kit change).** With the new stack parameter `LeadsMetaEnabled=true` (off by default; needs `LeadsEnabled=true`), the public leads API answers Meta's lead ad webhook at `/v1/meta`: signed notices only, each lead read from Meta with its Page's token, kept once on the site named for that Page, everything Meta-specific in one secret `leads-meta/<stack name>`. Every lead now has a channel (`form` or `meta_ad`), shown in the Leads tab and a new last CSV column; the same person from both on one day stays one lead. A new setting `leads.alertPerSiteDay` (0 by default) sends one e-mail per new lead to the alerts address, with masked details only. Guide: [docs/LEADS.md](docs/LEADS.md).
 - **What you must do:** nothing. To use Meta lead ads: write the secret, set `LeadsMetaEnabled=true`, `plan` and `apply` (two environment variables and two conditional permissions on the leads function), then set up the webhook in your Meta app as the guide says.
 - **Tests:** `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py`; `tests/test_leads.py` unchanged and passing.

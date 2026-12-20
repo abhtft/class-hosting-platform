@@ -48,6 +48,11 @@ await step('leads from Meta lead ads and lead alert e-mails: signed notices, Pag
   }
 });
 
+await step('lead clients: a business sees only its own sites\' leads, owners export, staff do not, access ends at once', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_clients.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead card script: the Enquire button anywhere (data-class-enquire), its side and lift, the same backend', () => {
   const r = spawnSync('node', [join(here, 'test_lead_widget.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

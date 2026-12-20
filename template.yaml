@@ -2674,6 +2674,15 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
                 Resource: !GetAtt LeadsTable.Arn
               - !Ref AWS::NoValue
+            - !If # lead clients: the owner's client records and who belongs to them (lead_clients.py); writes only those two kinds of item
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
+              - !Ref AWS::NoValue
             - !If # traces: the teacher's list, one trace and delete (reads and deletes only; steps are written by the AI and knowledge functions)
               - UseTraces
               - Effect: Allow

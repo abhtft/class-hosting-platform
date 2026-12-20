@@ -794,6 +794,14 @@ def dispatch(method, path, body, event, now, site_url):
         if routed is None:
             return reply(404, error="Unknown route.")
         return reply(routed[0], **routed[1])
+    if path == "/api/client/leads" or path.startswith("/api/client/leads/"):  # a business's own leads, signed in with Google (lead_clients.py)
+        import lead_clients
+        routed = lead_clients.client_route(method, path, body, event.get("queryStringParameters") or {}, event, now)
+        if routed is None:
+            return reply(404, error="Unknown route.")
+        result = reply(routed[0], **routed[1])
+        result["headers"]["cache-control"] = "no-store"  # names and phone numbers
+        return result
     if path.startswith("/api/student/google/"):  # the student's sign-in with Google (identity.py, docs/STUDENT_IDENTITY_PLAN.md)
         import identity
         routed = identity.student_route(method, path, body, event, now, site_url)

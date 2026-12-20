@@ -731,8 +731,11 @@ def admin_route(method, path, body, query, now, apply_site=None):
     if (method, path) == ("GET", "/api/admin/leads/chat"):
         import leads_summary
         return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
+    if path == "/api/admin/leads/clients" or path.startswith("/api/admin/leads/clients/"):  # businesses that see their own leads (lead_clients.py)
+        import lead_clients
+        return lead_clients.admin_route(method, path, body, now)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
-    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat"):
+    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat", "clients"):
         if method == "POST":
             return 200, {"lead": update_lead(one.group(1), body, now)}
         if method == "DELETE":

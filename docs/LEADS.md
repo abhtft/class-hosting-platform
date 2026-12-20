@@ -50,6 +50,23 @@ How it is kept safe: a notice is refused unless it carries the app secret's sign
 
 With `leads.alertPerSiteDay` above 0 (a setting, see [SETTINGS.md](SETTINGS.md)) and the alerts e-mail set at install, each new lead sends one e-mail to the alerts address: the site, the channel, a masked name and phone, and what the person was interested in, so someone can call quickly. At most that many per site per day; a merged repeat sends none. Full details stay in the Leads tab.
 
+## Client access: a business sees its own leads (phase 2 of the client Leads plan)
+
+A business you work for can read its own leads without the portal's other screens. You make a **client** that groups its sites and names who may see them; each person signs in with Google (the platform's own sign-in) and reads only those sites' leads.
+
+1. **Make the client** (Leads tab, or `POST /api/admin/leads/clients`): an id (`asha-shop`), the business's name, its sites, and its people, each `owner` or `staff`.
+2. **Let them sign in:** in `request` mode anyone with a verified Google account can sign in, and only the people named on a client see anything. In `invite` or `domain` mode, also add their addresses to the sign-in list.
+3. **They open** the client leads screen (phase 3; until then the routes below).
+
+| Who | Sees | Can do |
+|---|---|---|
+| owner | the business's leads, full contacts, channel and source | set status and notes, export a CSV |
+| staff | the same | set status and notes |
+
+How it is kept apart: the business comes from the signed-in person's own e-mail address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member, a disabled account or a deleted client loses access at once; every view, change and export is logged with the client id and the account id, never with contacts. Leads stay when a client is deleted.
+
+Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only (one `PutItem` permission limited to those two key prefixes).
+
 ## Spam and limits
 
 A hidden field (bots fill it), a minimum time between opening and sending (`leads.minFillMs`, 3 s), the visitor's page must be the site's own address (or its custom domain), at most 5 forms an hour from one connection, 3 a day from one phone or e-mail, 200 a day per site, field checks (no links in names or messages), and the same person on the same site within a day updates the first lead instead of adding another. The API has its own throttle (20 a second), so a flood cannot slow the portal. Every number is a setting (`docs/SETTINGS.md`, group *Lead analytics*).
@@ -82,7 +99,8 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Student card | `web/leads_student.js` |
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
 | Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py` |
+| Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

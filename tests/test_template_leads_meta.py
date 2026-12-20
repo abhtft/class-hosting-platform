@@ -1,5 +1,5 @@
-"""Guards Meta lead ads and lead alert e-mails in template.yaml (docs/LEADS.md): off by default and only with lead analytics; the leads function may read
-only its one Meta secret and publish only to the alerts topic, and still never scans or deletes."""
+"""Guards Meta lead ads, lead alert e-mails and lead clients in template.yaml (docs/LEADS.md): off by default and only with lead analytics; the leads
+function may read only its one Meta secret and publish only to the alerts topic, and still never scans or deletes; the portal writes only client records."""
 import os
 import re
 
@@ -20,3 +20,11 @@ assert re.search(r"- UseLeadsMeta\n\s+- Effect: Allow\n\s+Action: secretsmanager
 assert re.search(r"- UseLeadsAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic", fn), "the alerts topic only"
 assert "Scan" not in fn and "DeleteItem" not in fn and "secretsmanager:*" not in fn and "sns:*" not in fn
 print("  ok  the leads function reads one secret, publishes to one topic, and never scans or deletes")
+
+# ---- lead clients (lead_clients.py): the portal may write only client records and memberships in the leads table ----
+portal_start = template.index("\n  DeployFunction:\n")  # the portal API (portal.py)
+portal_fn = template[portal_start:template.index("\n  # ----------", portal_start)]
+assert re.search(r"- UseLeads\n\s+- Effect: Allow\n\s+Action: dynamodb:PutItem\n\s+Resource: !GetAtt LeadsTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n"
+                 r"\s+dynamodb:LeadingKeys: \['leadbiz#\*', 'leadmember#\*'\]", portal_fn), "client records and memberships only"
+assert len(re.findall(r"dynamodb:PutItem\n\s+Resource: !GetAtt LeadsTable\.Arn", portal_fn)) == 1, "no other put on the leads table"
+print("  ok  the portal writes only client records and memberships in the leads table")
