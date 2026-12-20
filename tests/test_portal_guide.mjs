@@ -44,7 +44,16 @@ assert.ok(!/#(?:0{0,2}[0-9a-f]{2}){0,1}(?:1d4ed8|2563eb|3b82f6|60a5fa|0000ff)\b/
 assert.ok(/\[data-theme=light\]/.test(css) && js.includes("'portal-theme'"), 'guide follows the portal theme and has a light look');
 say('guide uses the new names, shows no token and keeps the neutral palette');
 
-// 4. People can find it.
+// 4. The Hindi page is the same guide: same slides in the same order, same links and checklists, and each page links the other.
+const hi = read('web/guide-hi.html');
+const shape = (page) => [...page.matchAll(/data-(?:part|go|chk|clear|sim)="[^"]*"| id="[^"]*"/g)].map((m) => m[0]);
+assert.deepEqual(shape(hi), shape(html), 'guide-hi.html must keep the same slides, links, ids and checklists as guide.html: change both together');
+assert.ok(hi.includes('<html lang="hi">') && /<script src="guide\.js"><\/script>/.test(hi) && !/<script(?![^>]*\bsrc=)[^>]*>/.test(hi), 'guide-hi.html is Hindi and loads only guide.js');
+assert.ok(!/https?:\/\//.test(hi.replace(/<meta[^>]*>/g, '')) && !/\son[a-z]+=/i.test(hi) && !/mds_[A-Za-z0-9]{6,}|mdp_[A-Za-z0-9]{6,}/.test(hi), 'guide-hi.html fits the security policy and shows no token');
+assert.ok(html.includes('href="guide-hi.html"') && hi.includes('href="guide.html"'), 'each language links the other');
+say('Hindi guide matches the English one slide for slide and each links the other');
+
+// 5. People can find it.
 for (const file of ['web/help.html']) { // index, teacher and student.html only forward to the new portal now (classic retire, phase 6)
   assert.ok(read(file).includes('href="guide.html"'), `${file} links the user guide`);
 }

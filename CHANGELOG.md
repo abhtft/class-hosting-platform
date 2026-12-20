@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.
+- **What you must do:** follow each entry below (`plan`, `apply`, `portal-publish`, and `node admin.mjs teacher-migrate` once). A site pinned to kit 2 (`--pin 2` or `KIT_PIN=2`) stays on 2.x until the pin is removed.
+
+**User guide in Hindi, optional (no AWS change; no kit change).** The guide at `/guide.html` now has a **हिंदी** button that opens the same slide in `/guide-hi.html`, and **English** switches back. English stays the default. Button names and the drawn screens stay in English, as in the portal.
+- **What you must do:** `portal-publish`.
+- **Tests:** `tests/test_portal_guide.mjs` checks that both languages keep the same slides, links and checklists.
+
 **Fix: two tests failed on Windows, and one reached real GitHub (no AWS change; no kit change).** `tests/test_new_site.mjs` put a shell-script `gh` on the PATH, which Windows ignores, so the real `gh` ran and could create a repository. `tools/new-site.mjs` and `tools/template-release.mjs` now start `gh` through `tools/gh-command.mjs`, where `CLASS_GH_SCRIPT` (tests only) names a Node script to run instead. `tests/test_class_moderation.mjs` now runs Python in UTF-8 mode, so the Hindi words reach it intact.
 - **What you must do:** nothing. If you ran the tests on Windows before with `gh` signed in, look for a repository `margdarshak-sites/shop1` you did not make on purpose.
 - **Tests:** `tests/test_new_site.mjs`, `tests/test_class_moderation.mjs`.
