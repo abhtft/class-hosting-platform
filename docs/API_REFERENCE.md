@@ -592,11 +592,11 @@ A new access request may ask for `features: {playground: {enabled: true}}`; acce
 
 ## 10. Lead analytics (docs/LEADS.md)
 
-Every token view carries `leads: {available, enabled, business, heading, intro, interests, trigger (scroll | time | exit | button), delay, unmask}`. `available` says the platform has the leads table (`LeadsEnabled`). Never a lead.
+Every token view carries `leads: {available, enabled, business, heading, intro, interests, trigger (scroll | time | exit | button), delay, button (right | left | off), lift, unmask}`. `available` says the platform has the leads table (`LeadsEnabled`). Never a lead.
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), unmask}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
+| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
 | `GET /api/admin/leads?slug=&status=&q=` | | `{available, leads: [...], total, cut, sites: [{slug, enabled, total, new, week, won, last_at}], sources, statuses, class, retention_days}`, newest first, at most `leads.listMax`. `no-store` |
 | `POST /api/admin/leads/{lead id}` | any of `{status, tags, notes}` | `{lead}`; a lead id is `<slug>~<created>~<8 hex>` |
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
@@ -614,7 +614,7 @@ The public API (`LeadsApiUrl` output; no session, throttle 20 a second):
 | Route | Answer |
 |---|---|
 | `GET /v1/lead.js` | The card script, cached an hour |
-| `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
+| `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `button` and `lift` (where the floating Enquire button sits), `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
 | `POST /v1/lead` | Body (sent as text/plain JSON): `site, version, name, phone, email, interest, note, adult, marketing, website (hidden), ms, page, ref, utm_*, fbclid, gclid, vid, lang`. 201 new, 200 merged or silently dropped (hidden field filled, sent too fast), 400 a field, 403 another origin, 404 off, 409 an older notice, 413 too large, 429 a rate limit |
 
 ## 11. Changing the API while old copies of an app are open (docs/future/UPDATE_STRATEGY_PLAN.md, U2)
