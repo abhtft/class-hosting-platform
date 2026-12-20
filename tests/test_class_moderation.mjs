@@ -56,7 +56,8 @@ try {
   for (const text of kind) assert.deepEqual(mod.rudeWords(text), [], text);
   const python = process.env.PYTHON || 'python3';
   const script = `import json,sys; sys.path.insert(0, ${JSON.stringify(join(here, '..', 'student'))}); import class_moderation as m; print(json.dumps([m.rude_words(t) for t in json.loads(sys.stdin.read())]))`;
-  const r = spawnSync(python, ['-c', script], { input: JSON.stringify([...rude, ...kind]), encoding: 'utf8', env: { ...process.env, CLASS_STORAGE_DIR: work } });
+  // -X utf8: on Windows Python reads stdin in the ANSI code page by default, which garbles the Devanagari words
+  const r = spawnSync(python, ['-X', 'utf8', '-c', script], { input: JSON.stringify([...rude, ...kind]), encoding: 'utf8', env: { ...process.env, CLASS_STORAGE_DIR: work } });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), [...rude, ...kind].map((t) => mod.rudeWords(t)));
   say('the default list catches English, Hindi and Hinglish words, repeated letters and look-alike digits, leaves ordinary words alone, and Python agrees word for word');
