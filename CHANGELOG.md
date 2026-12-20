@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Fix: an agent with a live tool now sends its photos, files and links (Lambda change; no AWS resource change; no kit change).** Messages answered through the agent loop (an agent with a library tool or the schedule tool, or mode `auto` when the books are not sure) never offered the version's media. They do now, with the same per-reply limit and no-repeat rule as answers from the books.
+- **What you must do:** your usual `plan` and `apply` (the Chatwoot functions). Existing versions need no republish.
+- **Tests:** `tests/test_chatwoot_media.py`.
+
 ## 3.0.0
 
 **This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.

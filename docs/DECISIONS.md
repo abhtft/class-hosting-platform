@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-20: The agent route offers and sends media like the books route
+
+- **What.** `chatwoot_agent.answer` puts the version's media list in the agent's prompt and reads the `MEDIA:` line from the final answer, through the same two functions as the books route (`media_prompt`, `take_media`). Same per-reply limit, no resending, nothing sent with a fallback.
+- **Why.** Tool-first routing (below) moved every message of an agent with a live tool to the agent route, which had no media: a coaching desk with a schedule tool never sent its fee photos or brochures. It was a listed gap, not a choice.
+- **Cost & limits.** The list adds input tokens to each agent-loop model call of an agent that has media; the loop's token budget is raised by twice the list's size so a long list does not end a tool turn early. Conversation history, the date and the version's model choice still do not reach the agent route.
+
 ## 2026-12-10: App baseline: a shell the kit keeps current, a mild platform layer, and no per-site 404 status yet
 
 - **What.** Phases A to C of [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) (guide [APP_BASELINE.md](APP_BASELINE.md)): the kit's managed folder `frontend/src/platform/` (shell, router, not-found, crash screen, messages, theme), the student's own `site.json` and `LegalPages.tsx`, core checks that block a deploy (shell, not-found page, title and description, language, privacy page; the owner's D1) and warnings for the rest, the `app-baseline` add-on for older apps, and at publish: absolute share picture, canonical address, `robots.txt` and `sitemap.xml` (only for a page with the kit's share tags), a public Report page, and three added headers on student sites.
