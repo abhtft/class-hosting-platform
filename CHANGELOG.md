@@ -7,6 +7,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 **This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.
 - **What you must do:** follow each entry below (`plan`, `apply`, `portal-publish`, and `node admin.mjs teacher-migrate` once). A site pinned to kit 2 (`--pin 2` or `KIT_PIN=2`) stays on 2.x until the pin is removed.
 
+**Compact Enquire and Feedback buttons (Lambda change and kit change; no AWS resource change).** The lead card's floating button is now a round chat symbol instead of a pill with a word; "Enquire" shows on hover, on keyboard focus and for a few seconds the first time a visitor sees it. The Feedback button in kit apps is a symbol on every screen size, with "Feedback" on hover and focus.
+- **What you must do:** your usual `plan` and `apply` (the leads function). Kit apps get the Feedback button at their next kit sync.
+- **Tests:** `tests/test_lead_widget.mjs`, `tests/test_kit.mjs`.
+
 **User guide in Hindi, optional (no AWS change; no kit change).** The guide at `/guide.html` now has a **हिंदी** button that opens the same slide in `/guide-hi.html`, and **English** switches back. English stays the default. Button names and the drawn screens stay in English, as in the portal.
 - **What you must do:** `portal-publish`.
 - **Tests:** `tests/test_portal_guide.mjs` checks that both languages keep the same slides, links and checklists.

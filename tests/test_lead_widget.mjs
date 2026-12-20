@@ -36,12 +36,13 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
   const posts = [];
   const local = {}, session = {};
   const docListeners = {};
+  const timers = [];
   const script = new Node('script');
   script.src = 'https://leads.example/v1/lead.js';
   script.setAttribute('data-site', 'yatra');
   const document = {
     body, currentScript: script, referrer: '', documentElement: { lang: 'en', scrollHeight: 0 },
-    createElement: (tag) => new Node(tag),
+    createElement: (tag) => new Node(tag), createElementNS: (ns, tag) => new Node(tag),
     querySelector: (sel) => {
       if (sel.startsWith('meta[name="lead-widget"]')) return meta;
       if (sel === '[data-class-enquire]') return body.all().find((n) => n.hasAttribute('data-class-enquire')) || null;
@@ -59,7 +60,7 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
   const window = { addEventListener: (t, fn) => { (winListeners[t] ||= []).push(fn); }, dispatchEvent: () => true, crypto: { getRandomValues: (a) => a }, matchMedia: () => ({ matches: false }) };
   const store = (s) => ({ getItem: (k) => s[k] ?? null, setItem: (k, v) => { s[k] = String(v); } });
   const context = vm.createContext({ window, document, fetch, location: { search: '', host: 'yatra.example', pathname: '/' }, localStorage: store(local), sessionStorage: store(session),
-    URLSearchParams, URL, Date, JSON, Object, Array, String, Math, Uint8Array, Event: class { constructor(t) { this.type = t; } }, encodeURIComponent, setTimeout });
+    URLSearchParams, URL, Date, JSON, Object, Array, String, Math, Uint8Array, Event: class { constructor(t) { this.type = t; } }, encodeURIComponent, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
   vm.runInContext(code, context);
   const click = (target, extra = {}) => {
     let prevented = false;
@@ -67,10 +68,10 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
     (docListeners.click || []).forEach((fn) => fn(e));
     return prevented;
   };
-  return { body, posts, window, click };
+  return { body, posts, window, click, timers, local };
 }
 
-const pillOf = (b) => b.body.find((n) => n.attrs.class === 'pill');
+const pillOf = (b) => b.body.find((n) => /^pill( |$)/.test(n.attrs.class));
 const cardOf = (b) => b.body.find((n) => n.attrs.class === 'card');
 const say = (m) => console.log(`  ok  ${m}`);
 
@@ -83,6 +84,21 @@ const say = (m) => console.log(`  ok  ${m}`);
   assert.equal(pill.style.bottom, '16px');
   assert.equal(pill.style.display, '', 'the pill shows as before when nothing is set');
   say('an older config (no button, no lift) keeps the pill at the bottom right, as before');
+}
+
+// ---- a symbol, with its name ----
+{
+  const b = browser();
+  await settle();
+  const pill = pillOf(b);
+  assert.equal(pill.attrs['aria-label'], 'Enquire');
+  assert.ok(pill.find((n) => n.tagName === 'SVG'), 'the button is drawn as a symbol');
+  assert.equal(pill.textContent, 'Enquire', 'the word is there for hover, focus and the first view');
+  assert.equal(pill.attrs.class, 'pill intro', 'a first-time visitor sees the word');
+  b.timers.find((t) => t.ms === 6000).fn();
+  assert.equal(pill.attrs.class, 'pill', 'and it folds away after a few seconds');
+  assert.ok(b.local.cpl_intro, 'the word is shown once, not on every page');
+  say('the Enquire button is a chat symbol; the word shows on the first view only (CSS shows it on hover and focus)');
 }
 
 // ---- the teacher's side and lift ----

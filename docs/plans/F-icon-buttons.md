@@ -1,6 +1,6 @@
 # F-icon-buttons: compact Enquire and Feedback buttons
 
-Status: draft, waiting for the owner's answers (20 Dec 2026). Nothing built.
+Status: approved and built (20 Dec 2026). The owner took every proposed default, and it goes into 3.0.0. Dev check (phase 3) is still to do.
 
 ## Request
 
