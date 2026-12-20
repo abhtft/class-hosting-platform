@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Fix: night runs on Windows could run a command hidden in text (maintainer tool only; no AWS change; no kit change).** `tools/night.mjs` started `git` and `gh` through `cmd.exe`, so a pull request title or a Plan cell with `"` and `&` could run another command on the laptop. They now start without a shell. The other code scanning alerts of 3.0.0 were checked and are false alarms: [docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md).
+- **What you must do:** nothing. If you use night runs on Windows, update before the next one.
+- **Tests:** `tests/test_night.mjs`.
+
 ## 3.0.0
 
 **This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.

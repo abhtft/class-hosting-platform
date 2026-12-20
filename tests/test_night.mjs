@@ -1,5 +1,5 @@
 // Unit tests for tools/night.mjs: the sheet (CSV) parsing, which rows run, the claude command, the run's environment,
-// the status block, limits, the stop time, flags, config and the dry run text. Nothing here runs claude, git or the network.
+// the status block, limits, the stop time, flags, config and the dry run text. Nothing here runs claude, git or the network; the only program started is node.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,15 +11,18 @@ import {
   buildEnv,
   buildSettings,
   classifyLimit,
+  commandFor,
   dryRunText,
   loadConfig,
   parseArgs,
   parseCsv,
   parseResult,
   parseStatus,
+  quoteForCmd,
   readSheet,
   REPO_DEFAULTS,
   rowsFromTable,
+  run,
   selectRows,
   stopTime,
 } from '../tools/night.mjs';
@@ -202,5 +205,17 @@ const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
 assert.equal(pkg.scripts.night, 'node tools/night.mjs');
 assert.ok(readFileSync(join(repo, 'docs', 'NIGHT_RUNS.md'), 'utf8').includes('npm run night -- --dry-run'));
 say('npm run night and the guide');
+
+// ---------- text from the sheet or a run can't become a command ----------
+const nasty = 'x" & echo INJECTED & "';
+assert.deepEqual(commandFor('gh', ['--title', nasty], true), { args: ['--title', nasty], shell: false }, 'gh gets no shell on Windows');
+assert.equal(commandFor('git', ['status'], true).shell, false);
+assert.deepEqual(commandFor('npm', ['ci'], true), { args: ['"ci"'], shell: true });
+assert.deepEqual(commandFor('npm', ['ci'], false), { args: ['ci'], shell: false });
+assert.equal(quoteForCmd('C:\\night\\'), '"C:\\night\\\\"');
+for (const bad of [nasty, '%PATH%', 'a\nb']) assert.throws(() => quoteForCmd(bad), /safely/);
+const echoed = run('node', ['-e', 'process.stdout.write(process.argv[1])', nasty]);
+assert.equal(echoed.out, nasty, 'the argument arrives whole and nothing else runs');
+say('command arguments: no shell for git and gh, cmd.exe arguments refuse quotes and %');
 
 console.log('night: all checks passed');

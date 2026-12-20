@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 20 Dec | **F-codeql-triage** Triage of the code scanning alerts from 3.0.0: one real (night runner command injection on Windows, fixed), the rest false alarms ([docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md)) | PR open | #148 (Claude) | Merge; decide whether to dismiss the false alarms on GitHub |
 | 20 Dec | **F-icon-buttons** Enquire and Feedback buttons take less room: a symbol with its name on hover, and the word once for a first-time visitor | PR open | #145 (Claude) | Merge, dev `plan`, `apply`, `portal-publish`, then look at both buttons on a phone |
 | 20 Dec | **F-student-sites** Fix the Windows test failures: the new-site test can no longer reach real GitHub (`CLASS_GH_SCRIPT`), and the Hindi word filter check passes | Merged | #144 (Claude) | Say yes to push and open the PR; decide whether to delete the stray repo `margdarshak-sites/shop1` |
 | 20 Dec | **F-major-release** Release the next version as 3.0.0 (new name and new portal; no student code change): release note and the version-number rule | Merged | #143 (Claude) | Merge #141 and this change, run the dev checks, then `node tools/promote.mjs 3.0.0` |
