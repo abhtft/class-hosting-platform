@@ -1730,6 +1730,7 @@ Resources:
           # e-mail addresses out of tracked files.
           GOOGLE_WIF_AUDIENCE: //iam.googleapis.com/projects/206432707829/locations/global/workloadIdentityPools/studio-aws-pool/providers/studio-aws-provider
           GOOGLE_SA_EMAIL: '{{resolve:ssm:/studio/google/sa-email}}'
+          LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, ''] # Studio's save_lead tool (leads_chat.py): a chat lead is sent to the leads function, which checks and keeps it
       Policies:
         - Statement:
             - Effect: Allow # claim the message and record the outcome (msg#...), and count what an answer cost against its business's month (usage#...)
@@ -1826,6 +1827,12 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-haiku-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-sonnet-5-5'
+            - !If # Studio's save_lead tool: ask the leads function (that one function, nothing else) to check and keep a chat lead; it reads sites and writes leads, the worker never does
+              - UseLeads
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
+              - !Ref AWS::NoValue
 
   # Chatwoot sweeper (chatwoot_sweeper.py): every 10 minutes it finds message items the worker started but never finished (older than chatwoot.sweepStuckSeconds), marks each failed
   # with a conditional write and asks the worker, with an event of ids only, to hand that conversation to a person. It reads the adapter's own small table (a scan, because the table has

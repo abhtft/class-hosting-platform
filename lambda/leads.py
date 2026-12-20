@@ -412,7 +412,7 @@ def keep_lead(item, *, name, phone, email, interest, note, source, consent, chan
     return 201, {"ok": True}, "new"
 
 
-CHANNEL_WORDS = {"form": "the site's form", "meta_ad": "a Meta lead ad"}
+CHANNEL_WORDS = {"form": "the site's form", "meta_ad": "a Meta lead ad", "chat": "a chat with the business's assistant"}
 
 
 def alert_new_lead(item, lead, now):

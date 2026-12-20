@@ -5453,6 +5453,13 @@
     }
   ],
   "fixed": [
+    {"code": "builtin_tools.LOOK_AHEAD_DAYS", "reason": "How far the hours tool looks for the next opening (8 days): a full week and one day, so any weekly pattern is found."},
+    {"code": "leads_chat.INVOKE_TIMEOUT", "reason": "Seconds the chat worker waits for the leads function (8): a chat turn has little time left after the model; the call is one table write."},
+    {"code": "tool_library.MAX_SPANS_PER_DAY", "reason": "Opening spans per weekday in the hours tool (3): morning, afternoon and evening; a bound on one definition."},
+    {"code": "tool_library.MAX_CLOSED_DATES", "reason": "Holidays one hours tool can list (30): a bound on one definition and on what the model is shown."},
+    {"code": "tool_library.MAX_ADDRESS", "reason": "Characters in the hours tool's address (200): a bound on one definition."},
+    {"code": "tool_library.MAX_MAP_LINK", "reason": "Characters in the hours tool's map link (300): a bound on one definition."},
+    {"code": "tool_library.MAX_INTEREST_HINT", "reason": "Characters in the save_lead tool's interest hint (80): a bound on what the model is shown."},
     {"code": "lead_clients.MAX_SITES", "reason": "Sites in one lead client (20): a bound on one record and one request, not an admin's knob."},
     {"code": "lead_clients.MAX_MEMBERS", "reason": "People named on one lead client (20): a bound on one record."},
     {"code": "lead_clients.MAX_CLIENTS_PER_PERSON", "reason": "Lead clients one person can belong to (10): a bound on one membership record."},

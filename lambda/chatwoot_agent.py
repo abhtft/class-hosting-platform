@@ -15,6 +15,7 @@ import json
 import operator
 import time
 
+import builtin_tools
 import chatwoot_runtime as engine
 import platform_settings
 import sheets_tool
@@ -36,7 +37,7 @@ class AgentError(ValueError):
     """A mistake in how the tools are declared (never anything the model does)."""
 
 
-def tool(name, description, args, fn, revision=None):
+def tool(name, description, args, fn, revision=None, quick=False):
     """Declare a tool. args maps each argument name to "text", "number" or "bool" (add "?" for optional). fn(args_dict) returns text or JSON."""
     if not isinstance(name, str) or not name.replace("_", "").isalnum() or not name[0].isalpha():
         raise AgentError(f"Invalid tool name {name!r}.")
@@ -48,7 +49,9 @@ def tool(name, description, args, fn, revision=None):
         spec[arg] = (base, str(kind).endswith("?"))
     if not callable(fn):
         raise AgentError(f"Tool {name}: fn must be a function.")
-    out = {"name": name, "description": str(description)[:320], "args": spec, "fn": fn}
+    out = {"name": name, "description": str(description)[:600], "args": spec, "fn": fn}
+    if quick:  # answered by code in this process (built-in hours): no outside call, so the time check for slow tools does not apply
+        out["quick"] = True
     if revision is not None:
         out["revision"] = revision
     return out
@@ -184,7 +187,7 @@ def run(goal, tools, system, model, max_steps=None, max_seconds=None, max_tokens
             refusal = f"You already used {name} {calls_per_tool} times. Use what it returned, or give the final answer."
         if not refusal and closed_after and any(calls.get(closed) for closed in closed_after):
             refusal = "A tool was already used for this message. Give the final answer now, from what it returned."
-        if not refusal and deadline is not None and deadline - time.monotonic() < TOOL_MIN_S:
+        if not refusal and deadline is not None and not selected.get("quick") and deadline - time.monotonic() < TOOL_MIN_S:
             refusal = "There is not enough time left for a tool. Give the final answer now, from what you have."
         if refusal:
             trace.append({"kind": "refused", "tool": str(name)[:60]})
@@ -284,6 +287,15 @@ def library_tools(config, tenant_id, store, metrics, deadline, failed):
     out = []
     for tool_rec, conn_rec in tool_library.load_agent_tools(store, tenant_id, refs):
         defn = tool_rec["live"]
+        if defn.get("type") == "business_hours":
+            name, desc, args, fn = builtin_tools.hours_tool(tool_rec, metrics)
+            out.append(tool(name, desc, args, fn, revision=tool_rec["live_revision"], quick=True))
+            continue
+        if defn.get("type") == "save_lead":
+            sender = builtin_tools.dry_sender if config.get("_dry") else builtin_tools.leads_chat.send  # a test chat in Studio keeps nothing
+            name, desc, args, fn = builtin_tools.lead_tool(tool_rec, tenant_id, config.get("_agent_id") or "agent", metrics, failed, sender=sender)
+            out.append(tool(name, desc, args, fn, revision=tool_rec["live_revision"]))
+            continue
         if defn.get("type") != "sheet_lookup":
             continue
         tid, rev, sheet = tool_rec["id"], tool_rec["live_revision"], conn_rec["sheet"]

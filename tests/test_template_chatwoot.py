@@ -90,7 +90,10 @@ assert worker.count("Action: secretsmanager:") == 2, "exactly two secret stateme
 code = re.sub(r"#[^\n]*", "", worker)
 # a dynamic reference ({{resolve:ssm:...}}) is read by CloudFormation at deploy time with the deployer's rights; it grants the worker nothing
 code = re.sub(r"\{\{resolve:[^}]*\}\}", "", code)
-assert sorted(re.findall(r"Action: ([\w:]+)", code)) == ["bedrock:InvokeModel", "dynamodb:GetItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "s3:GetObject", "s3:GetObject", "s3:ListBucket", "secretsmanager:GetSecretValue", "secretsmanager:GetSecretValue"], "exactly these single-action permissions"
+assert sorted(re.findall(r"Action: ([\w:]+)", code)) == ["bedrock:InvokeModel", "dynamodb:GetItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "lambda:InvokeFunction", "s3:GetObject", "s3:GetObject", "s3:ListBucket", "secretsmanager:GetSecretValue", "secretsmanager:GetSecretValue"], "exactly these single-action permissions"
+assert re.search(r"- !If # Studio's save_lead tool[^\n]*\n\s+- UseLeads\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt LeadsFunction\.Arn\n\s+- !Ref AWS::NoValue", worker), \
+    "the save_lead tool: only when lead analytics is installed, and only the leads function (which checks and keeps the lead itself)"
+assert "LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, '']" in worker, "the worker knows the leads function only when lead analytics is installed"
 bedrock_resources = re.findall(r"bedrock:[^\s']*", code)
 assert sorted(bedrock_resources) == sorted(['bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-5-5', 'bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-5-5', 'bedrock:*::foundation-model/anthropic.claude-haiku-5-5', 'bedrock:*::foundation-model/anthropic.claude-sonnet-5-5', 'bedrock:InvokeModel']), "Bedrock: asking the two offered Claude models, nothing else of Bedrock"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['consistchk#\*'\]", worker), "the consistency check's remembered answers: single items only"
@@ -100,9 +103,11 @@ assert re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", code) == ["${SitesBucket.Arn}
 tokens = re.findall(r"Action: ([^\n]+)\n\s+Resource: !GetAtt TokensTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: (\[[^\]]*\])", worker)
 assert tokens == [("dynamodb:GetItem", "['aicfg#*']"), ("[dynamodb:GetItem, dynamodb:UpdateItem]", "['aihealth#*', 'aistat#*']")] and code.count("TokensTable") == 2, \
     "of the tokens table it may only read the central AI route list (aicfg#...) and keep the routes' health and daily counters: no student, no token"
+assert code.count("lambda:") == 1, "one Lambda permission only: invoking the leads function for the save_lead tool"
+code_no_leads = code.replace("lambda:InvokeFunction", "")
 for forbidden in ("lambda:", "dynamodb:Scan", "dynamodb:Query", "dynamodb:DeleteItem", "dynamodb:*", "s3:PutObject", "s3:DeleteObject", "s3:*", "kms:", "iam:", "ssm:", "cloudfront",
                   "StudentDataTable", "Resource: '*'", "Action: '*'", "knowledge/student", "knowledge/class", "sites/", "portal/"):
-    assert forbidden not in code, f"the worker must not have {forbidden}"
+    assert forbidden not in code_no_leads, f"the worker must not have {forbidden}"
 assert template.count("bedrock:InvokeModel") == 3, "only the worker, the AI proxy and the Knowledge Base trial's own role (off by default, below) may ask Bedrock: no student role, no other function"
 
 # ---- the Bedrock Knowledge Base trial (track B, step B0): off by default, its own role, one model, one index, one source prefix ----

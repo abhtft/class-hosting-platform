@@ -5,6 +5,7 @@
   POST /v1/lead              one form (JSON sent as text/plain, so the browser needs no preflight); checked by leads.accept
   GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
   POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
+  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); not reachable over HTTP
 
 Its own API with a low throttle (template LeadsApi), so a flood of fake forms cannot slow the portal. It reads the tokens table and writes only
 to the leads table. A form's contents are never logged: one line per form with the site and an outcome code.
@@ -15,6 +16,7 @@ import os
 import time
 
 import leads
+import leads_chat
 import leads_meta
 import portal
 
@@ -37,6 +39,12 @@ def reply(status, body, origin=None, cache="no-store"):
 
 def handler(event, context=None, now=None):
     now = int(now if now is not None else time.time())
+    if leads_chat.is_chat_event(event):  # a direct invoke from the chat worker (Studio's save_lead tool), never an HTTP request
+        try:
+            return leads_chat.handle(event, now)
+        except Exception:  # noqa: BLE001 -- the worker only needs to know it was not kept
+            portal.log("lead_chat", outcome="error")
+            return {"outcome": "error"}
     http = (event.get("requestContext") or {}).get("http") or {}
     method, path = http.get("method", ""), event.get("rawPath", "")
     headers = {str(k).lower(): v for k, v in (event.get("headers") or {}).items()}

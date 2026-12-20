@@ -633,6 +633,13 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `builtin_tools.LOOK_AHEAD_DAYS` | How far the hours tool looks for the next opening (8 days): a full week and one day, so any weekly pattern is found. |
+| `leads_chat.INVOKE_TIMEOUT` | Seconds the chat worker waits for the leads function (8): a chat turn has little time left after the model; the call is one table write. |
+| `tool_library.MAX_SPANS_PER_DAY` | Opening spans per weekday in the hours tool (3): morning, afternoon and evening; a bound on one definition. |
+| `tool_library.MAX_CLOSED_DATES` | Holidays one hours tool can list (30): a bound on one definition and on what the model is shown. |
+| `tool_library.MAX_ADDRESS` | Characters in the hours tool's address (200): a bound on one definition. |
+| `tool_library.MAX_MAP_LINK` | Characters in the hours tool's map link (300): a bound on one definition. |
+| `tool_library.MAX_INTEREST_HINT` | Characters in the save_lead tool's interest hint (80): a bound on what the model is shown. |
 | `lead_clients.MAX_SITES` | Sites in one lead client (20): a bound on one record and one request, not an admin's knob. |
 | `lead_clients.MAX_MEMBERS` | People named on one lead client (20): a bound on one record. |
 | `lead_clients.MAX_CLIENTS_PER_PERSON` | Lead clients one person can belong to (10): a bound on one membership record. |

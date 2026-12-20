@@ -615,7 +615,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
         if config.get("tool_refs") and store is not None:
             extra["store"] = store
-        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        turn = {"_dry": bool(explain or (context or {}).get("dry")), "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
+        return runtime.agent({**config, "fallback_text": fallback, **turn}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
 
     if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
         # a live tool is attached: the model decides, with the books still open to it as search_books (the books are not answered first, so a live row is not beaten by an old book)

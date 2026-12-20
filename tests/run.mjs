@@ -124,6 +124,11 @@ await step('tool library: connections, shared tools, revisions, pause, cross-bus
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('built-in tools: opening hours by the clock, save_lead with consent through the leads function, dry runs keep nothing', () => {
+  const r = spawnSync(python, [join(here, 'test_builtin_tools.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads + Chatwoot sync, P4 DPDP deletion + alarm', () => {
   const r = spawnSync(python, [join(here, 'test_chatwoot_leads.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

@@ -50,6 +50,17 @@ How it is kept safe: a notice is refused unless it carries the app secret's sign
 
 With `leads.alertPerSiteDay` above 0 (a setting, see [SETTINGS.md](SETTINGS.md)) and the alerts e-mail set at install, each new lead sends one e-mail to the alerts address: the site, the channel, a masked name and phone, and what the person was interested in, so someone can call quickly. At most that many per site per day; a merged repeat sends none. Full details stay in the Leads tab.
 
+## Leads from the chat agent (Studio's save_lead tool)
+
+A business's chat agent can keep a customer as a lead, on WhatsApp, the site chat or any other channel, with the channel **chat**. In Studio, add a tool of type **Save lead** (no connection needed), name the site whose Leads tab gets the lead, attach it to the agent and make it live after a test. The test only asks whether that site collects leads; it keeps nothing.
+
+1. The model may call the tool only after the customer said yes to sharing their name and number (the tool's `consent` must be true, and the tool says so to the model). Without it the tool keeps nothing and tells the model to ask first.
+2. The chat worker never writes leads itself: it invokes the leads function (one permission, `lambda:InvokeFunction` on that function, only when lead analytics is installed), which checks the site, the name and the number again and keeps the lead with the same limits as a form. The source is `chat / studio_agent` with the agent's name as the campaign, and the consent says `chat_agent`.
+3. A test chat in Studio checks the name and number the same way and keeps nothing.
+4. If the agent hands warm leads to a person (`handover_on` includes `lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves.
+
+Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
+
 ## Client access: a business sees its own leads (phase 2 of the client Leads plan)
 
 A business you work for can read its own leads without the portal's other screens. You make a **client** that groups its sites and names who may see them; each person signs in with Google (the platform's own sign-in) and reads only those sites' leads.
@@ -101,7 +112,8 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
 | Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
 | Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py` |
+| Leads from the chat agent: the worker's call and the leads function's checks | `lambda/leads_chat.py`, `lambda/builtin_tools.py` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 
