@@ -324,6 +324,7 @@ async function leadPage({ manager = true, local = { 'class-attention': JSON.stri
   doc.referrer = '';
   doc.documentElement = { lang: 'en' };
   const realCreate = doc.createElement;
+  doc.createElementNS = (ns, tag) => realCreate(tag); // the chat symbol on the pill
   doc.createElement = (tag) => {
     const n = realCreate(tag);
     n.attachShadow = () => n; // the shadow root: the same fake element
