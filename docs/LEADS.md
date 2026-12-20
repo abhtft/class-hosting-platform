@@ -56,7 +56,8 @@ A business you work for can read its own leads without the portal's other screen
 
 1. **Make the client** (Leads tab, or `POST /api/admin/leads/clients`): an id (`asha-shop`), the business's name, its sites, and its people, each `owner` or `staff`.
 2. **Let them sign in:** in `request` mode anyone with a verified Google account can sign in, and only the people named on a client see anything. In `invite` or `domain` mode, also add their addresses to the sign-in list.
-3. **They open** the client leads screen (phase 3; until then the routes below).
+3. **They open** the client leads screen: the portal address with `#/leads` (for example `https://deploy.<your domain>/app/#/leads`). It shows only their business: today's new leads, counts by status, a list with Call and WhatsApp links, status and notes on each lead, filters, and Export CSV for owners. It has none of the portal's other screens.
+4. **A short address (optional):** to give clients `leads.<your domain>`, point that name at a redirect to the screen above, for example an S3 website redirect or a CloudFront function in front of the portal. Sign-in still finishes on the portal's own address, which Google already knows, so no sign-in setting changes.
 
 | Who | Sees | Can do |
 |---|---|---|

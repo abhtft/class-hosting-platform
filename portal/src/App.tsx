@@ -9,6 +9,7 @@ import { Landing } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { TeacherApp } from './pages/teacher/TeacherApp';
 import { StudentApp } from './pages/student/StudentApp';
+import { ClientLeadsApp } from './pages/client/ClientLeads';
 
 // the style guide is only in development builds
 const StyleGuide = import.meta.env.DEV ? lazy(() => import('./pages/StyleGuide')) : null;
@@ -28,6 +29,7 @@ export function App() {
   else if (top === 'admin') page = <TeacherApp />;
   else if (top === 'workspace') page = <StudentApp />;
   else if (top === 'signin') page = <GoogleReturn />;
+  else if (top === 'leads') page = <ClientLeadsApp />; // a business's own leads (docs/LEADS.md, "Client access")
   else if (top === 'ui' && StyleGuide) page = <Suspense fallback={<Loading />}><StyleGuide /></Suspense>;
   else page = <main id="main" className="p-8"><NotFound /></main>;
   return (

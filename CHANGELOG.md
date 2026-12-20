@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**The client leads screen (`#/leads`) (portal change; no AWS change; no kit change).** A business's people sign in with Google on the portal's `#/leads` address and see only their business's leads: today's new leads, counts by status, Call and WhatsApp links, status and notes, filters, and Export CSV for owners. A short address such as `leads.<your domain>` can redirect there. Guide: [docs/LEADS.md](docs/LEADS.md), "Client access".
+- **What you must do:** `portal-publish`.
+- **Tests:** `portal/src/lib/client-leads.test.ts`.
+
 **Lead clients: a business sees its own leads (Lambda change; one new permission; no kit change).** The owner makes a client (`/api/admin/leads/clients`) that groups a business's sites and names its people (owner or staff). A named person signed in with Google reads only those sites' leads through `/api/client/leads`: full contacts, status and notes; owners also export. Access follows the person's own e-mail address on every request and ends at once when they are removed or disabled. Guide: [docs/LEADS.md](docs/LEADS.md), "Client access".
 - **What you must do:** your usual `plan` and `apply` (one `PutItem` on the leads table for the portal, limited to `leadbiz#` and `leadmember#` keys), and `portal-publish` when the client screen (next PR) lands.
 - **Tests:** `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`.
