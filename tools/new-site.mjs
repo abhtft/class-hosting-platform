@@ -18,6 +18,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ghCommand } from './gh-command.mjs';
 import { fetchKit, portalOfRepo, writeKit } from './kit-fetch.mjs';
 
 const DEFAULT_OWNER = 'margdarshak-sites';
@@ -37,7 +38,8 @@ export function parseArgs(argv) {
 }
 
 function run(cmd, args, { cwd, input, allowFail = false } = {}) {
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', shell: false });
+  const [file, argv] = cmd === 'gh' ? ghCommand(args) : [cmd, args];
+  const r = spawnSync(file, argv, { cwd, input, encoding: 'utf8', shell: false });
   if (r.status !== 0 && !allowFail) throw new Error(`${cmd} ${args.slice(0, 3).join(' ')} failed: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ')}`);
   return (r.stdout ?? '').trim();
 }

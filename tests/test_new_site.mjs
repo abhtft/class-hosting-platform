@@ -2,10 +2,10 @@
 // git and gh (a fake gh records what it was asked). The project's token must reach only `gh secret set` on stdin, never a command line.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -15,6 +15,7 @@ const { buildKit } = await load('starter/build-kit.mjs');
 const { buildPublishFiles, localSigner } = await load('starter/publish-files.mjs');
 const { fetchKit, writeKit } = await load('tools/kit-fetch.mjs');
 const { withHeader } = await load('tools/template-release.mjs');
+const { ghCommand } = await load('tools/gh-command.mjs');
 const say = (m) => console.log(`  ok  ${m}`);
 const read = (p) => readFileSync(p, 'utf8');
 const work = mkdtempSync(join(tmpdir(), 'new-site-'));
@@ -74,18 +75,38 @@ try {
   const secretLog = join(work, 'secret.in');
   const tplRepo = join(work, 'tpl');
   buildKit(tplRepo, { portalUrl: portal });
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh
-echo "$@" >> '${ghLog.replace(/\\/g, '/')}'
-if [ "$1" = secret ]; then cat > '${secretLog.replace(/\\/g, '/')}'; fi
-if [ "$1" = repo ] && [ "$2" = clone ]; then cp -a '${tplRepo.replace(/\\/g, "/")}/.' "$4/"; (cd "$4" && git init -q -b main && git add -A && git -c user.name=t -c user.email=tester commit -q -m old && git init -q --bare -b main '${join(work, 'remote.git').replace(/\\/g, '/')}' && git remote add origin '${join(work, 'remote.git').replace(/\\/g, '/')}'); fi
-if [ "$1" = pr ]; then echo https://github.com/x/y/pull/1; fi
-if [ "$1" = api ] && echo "$2" | grep -q contents/platform.json; then printf '%s' '{"portal":"${portal}","kitVersion":"2.0.0"}' | base64 | tr -d '\\n'; fi
-if [ "$1" = api ] && echo "$2" | grep -q 'git/ref/tags'; then echo '{"message":"Not Found","status":"404"}'; exit 1; fi
-if [ "$1" = api ] && echo "$2" | grep -q 'commits/main'; then echo abc123; fi
-exit 0
+  const fakeGh = join(bin, 'fake-gh.mjs');
+  const remote = join(work, 'remote.git');
+  writeFileSync(fakeGh, `import { spawnSync } from 'node:child_process';
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const [a, b] = args;
+const say = (text) => process.stdout.write(text + '\\n');
+appendFileSync(${JSON.stringify(ghLog)}, args.join(' ') + '\\n');
+if (a === 'secret') writeFileSync(${JSON.stringify(secretLog)}, readFileSync(0));
+if (a === 'repo' && b === 'clone') {
+  const cwd = args[3];
+  cpSync(${JSON.stringify(tplRepo)}, cwd, { recursive: true });
+  const git = (...argv) => { const r = spawnSync('git', argv, { cwd, stdio: 'inherit' }); if (r.status !== 0) process.exit(1); };
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=tester', 'commit', '-q', '-m', 'old');
+  git('init', '-q', '--bare', '-b', 'main', ${JSON.stringify(remote)});
+  git('remote', 'add', 'origin', ${JSON.stringify(remote)});
+}
+if (a === 'pr') say('https://github.com/x/y/pull/1');
+if (a === 'api' && b.includes('contents/platform.json')) say(Buffer.from(${JSON.stringify(JSON.stringify({ portal, kitVersion: '2.0.0' }))}).toString('base64'));
+if (a === 'api' && b.includes('git/ref/tags')) { say('{"message":"Not Found","status":"404"}'); process.exit(1); }
+if (a === 'api' && b.includes('commits/main')) say('abc123');
 `);
-  chmodSync(join(bin, 'gh'), 0o755);
-  const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` };
+  // Fail closed: the tools run CLASS_GH_SCRIPT instead of gh (checked here before any tool runs). Should a real gh ever be started anyway, it
+  // gets an empty config, a useless token and a host that does not exist, so it cannot reach GitHub.
+  const env = { ...process.env, CLASS_GH_SCRIPT: fakeGh, GH_CONFIG_DIR: join(work, 'gh-config'), GH_TOKEN: 'fake', GITHUB_TOKEN: 'fake', GH_HOST: 'github.invalid' };
+  assert.deepEqual(ghCommand(['x'], env), [process.execPath, [fakeGh, 'x']], 'gh is replaced by the fake');
+  for (const tool of ['new-site.mjs', 'template-release.mjs']) {
+    const source = read(join(repo, 'tools', tool));
+    assert.ok(source.includes('ghCommand(args)') && !/spawn\w*\(\s*['"]gh['"]/.test(source), `${tool} starts gh only through ghCommand`);
+  }
   // the fake portal lives in THIS process, so the child must not block it: run asynchronously
   const node = (script, args, input = '') => new Promise((resolve) => {
     const child = spawn(process.execPath, [join(repo, 'tools', script), ...args], { env });
