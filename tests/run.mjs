@@ -134,6 +134,11 @@ await step('lead sync: a site\'s new leads to the workflow engine once each, con
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('lead follow-up: one morning e-mail of leads still new per site, no names or numbers; its function scans leads and publishes only', () => {
+  const r = spawnSync(python, [join(here, 'test_leads_followup.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads + Chatwoot sync, P4 DPDP deletion + alarm', () => {
   const r = spawnSync(python, [join(here, 'test_chatwoot_leads.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

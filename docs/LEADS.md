@@ -61,6 +61,12 @@ A business's chat agent can keep a customer as a lead, on WhatsApp, the site cha
 
 Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
 
+## Morning follow-up e-mail (off by default)
+
+With `LeadsFollowupEnabled=true` (it needs lead analytics and the alerts e-mail), a small function runs every morning at 09:00 in India (`leads.followupCron`) and, when leads are still **new** after `leads.followupAfterHours` (24 by default), sends one e-mail to the alerts address: how many wait on each site, how long the oldest has waited, and which channels they came from. It has no names or numbers on purpose; the people are in the Leads tab and the client screen. When nothing waits, nothing is sent. Leads older than 30 days are left out.
+
+It runs on AWS, so it does not depend on the laptop. Its function may only scan the leads table and publish to the alerts topic.
+
 ## Sending new leads to n8n (off by default)
 
 With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) and a site's lead setting `sync` on (`POST /api/admin/tokens/{id}/leads` with `{"sync": true}`), each **new** lead on that site, from the form, a Meta lead ad or the chat agent, also becomes one `lead_sync` job on the engine's queue. n8n then does what that business wants with it: a row in a Google Sheet, a CRM, a WhatsApp or e-mail to the owner. Import `engine/flows/lead_sync.json`, replace its middle step with yours, and make it Active.
@@ -124,7 +130,8 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
 | Leads from the chat agent: the worker's call and the leads function's checks | `lambda/leads_chat.py`, `lambda/builtin_tools.py` |
 | New leads to the workflow engine | `lambda/lead_sync.py`, `engine/flows/lead_sync.json` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py` |
+| The morning follow-up e-mail | `lambda/leads_followup.py` (template `LeadsFollowupFunction`) |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py`, `tests/test_leads_followup.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

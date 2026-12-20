@@ -176,6 +176,14 @@ Parameters:
       Lead analytics: a small enquiry card on the sites of projects the teacher switches it on for, and one Leads tab with every site's leads.
       Creates the leads table, a small public API and its function. Does not need student backends. Off by default, and off for every project
       until the teacher switches it on; with it off nothing changes. See docs/LEADS.md.
+  LeadsFollowupEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      The morning follow-up e-mail: once a day a small function reads the leads table and, when leads are still "new" after
+      leads.followupAfterHours, e-mails the alerts address one list of how many wait on each site (no names or numbers). Needs
+      LeadsEnabled='true' and the alerts e-mail. Off by default; with it off nothing is made. See docs/LEADS.md.
   LeadsMetaEnabled:
     Type: String
     Default: 'false'
@@ -394,6 +402,7 @@ Conditions:
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
   UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
   UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
+  UseLeadsFollowup: !And [!Condition UseLeadsAlerts, !Equals [!Ref LeadsFollowupEnabled, 'true']] # the morning follow-up e-mail (leads_followup.py)
   UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine] # new leads to the workflow engine (lead_sync.py), per site with its sync setting
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
@@ -1487,6 +1496,36 @@ Resources:
             ApiId: !Ref LeadsApi
             Path: /{proxy+}
             Method: ANY
+
+  # ---------- The morning follow-up e-mail (leads_followup.py, docs/LEADS.md) ----------
+  # Once a day it reads the leads table and e-mails the alerts address how many leads are still new on each site. It may scan the leads table and publish to the alerts topic; it writes nothing and never sees a request.
+  LeadsFollowupFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseLeadsFollowup
+    Properties:
+      CodeUri: lambda/
+      Handler: leads_followup.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          LEADS_TABLE: !Ref LeadsTable
+          ALERTS_TOPIC_ARN: !Ref AlertsTopic
+      Policies:
+        - Statement:
+            - Effect: Allow # read the leads to count the ones still new (no write, no delete)
+              Action: dynamodb:Scan
+              Resource: !GetAtt LeadsTable.Arn
+            - Effect: Allow # one e-mail to the alerts address
+              Action: sns:Publish
+              Resource: !Ref AlertsTopic
+      Events:
+        Morning:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 3 * * ? *)
 
   # ---------- Studio chat on client sites (sitechat/, docs/SITE_CHAT.md) ----------
   # A chat bubble on a client's site, answered by the business's Studio agent through the Chatwoot worker. Open to the whole internet, so it has its own API with

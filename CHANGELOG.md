@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Morning follow-up e-mail for waiting leads (new function, off by default; no kit change).** With `LeadsFollowupEnabled=true`, every morning at 09:00 in India one e-mail to the alerts address lists how many leads are still new on each site after `leads.followupAfterHours` (24), with the oldest wait and the channels, and no names or numbers. Guide: [docs/LEADS.md](docs/LEADS.md), "Morning follow-up e-mail".
+- **What you must do:** nothing unless you want it: set `LeadsFollowupEnabled=true`, then `plan` and `apply`.
+- **Tests:** `tests/test_leads_followup.py` (the list, the e-mail, the template guards).
+
 **New leads to n8n (Lambda change; new permissions only when the workflow engine is installed; no kit change).** With the workflow engine installed and a site's lead setting `sync` on, each new lead of that site (form, Meta lead ad or chat agent) becomes one `lead_sync` job, and a starter flow `engine/flows/lead_sync.json` receives it on n8n. Off by default for every site. Guide: [docs/LEADS.md](docs/LEADS.md), "Sending new leads to n8n".
 - **What you must do:** your usual `plan` and `apply`; then, per site, `{"sync": true}` on its lead settings, and import the flow on the laptop.
 - **Tests:** `tests/test_lead_sync.py`; guards in `tests/test_template_leads_meta.py`; the flow in `tests/test_engine_flow.mjs`.
