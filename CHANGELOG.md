@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (2.23.0-dev)
 
+**This release is 3.0.0: a new version of the whole product.** The platform is now Margdarshak Apps, with Owner, Admin and User, and the new portal replaces the classic pages. The major number marks that change; **student code needs no changes**.
+- **What you must do:** follow each entry below (`plan`, `apply`, `portal-publish`, and `node admin.mjs teacher-migrate` once). A site pinned to kit 2 (`--pin 2` or `KIT_PIN=2`) stays on 2.x until the pin is removed.
+
 **User guide in Hindi, optional (no AWS change; no kit change).** The guide at `/guide.html` now has a **हिंदी** button that opens the same slide in `/guide-hi.html`, and **English** switches back. English stays the default. Button names and the drawn screens stay in English, as in the portal.
 - **What you must do:** `portal-publish`.
 - **Tests:** `tests/test_portal_guide.mjs` checks that both languages keep the same slides, links and checklists.
