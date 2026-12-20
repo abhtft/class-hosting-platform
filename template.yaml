@@ -29,11 +29,36 @@ Parameters:
       Attach deploy.<RootDomain> to the portal distribution. Keep 'false' on the first deploy: CloudFront refuses the alias while
       DNS (e.g. a *.<RootDomain> wildcard) still points deploy.<RootDomain> at another distribution. Create the DNS record
       deploy -> PortalDistributionDomain, then redeploy with 'true'.
+  PreviewEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
+      Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
+      DistributionDomain. CloudFront refuses the alias otherwise. Off ('false') changes nothing.
+  LeadsSummaryEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Lead summaries for the new teacher portal (docs/PORTAL_APP.md): exact counts and new leads per day, a time stamp on each lead status
+      change, and the site chat's lead counters per agent. Reads only, no new table. Off ('false') changes nothing.
   TeacherParameterName:
     Type: String
     Default: /student-deploy/teacher
     AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
-    Description: 'SSM parameter holding the teacher login (set with `node admin.mjs teacher-setup`).'
+    Description: >
+      SSM parameter name of the teacher login. The login itself lives encrypted in "<this name>-secure" (a SecureString that
+      `node admin.mjs teacher-setup` or `teacher-migrate` writes); this plain parameter is only read while the encrypted one does not exist yet.
+  OriginSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+    AllowedPattern: '^$|^[A-Za-z0-9_-]{32,128}$'
+    Description: >
+      The random value CloudFront sends to the platform's APIs in x-origin-secret, so the visitor address it passes can be trusted (docs/SECURITY.md).
+      The installer makes it and keeps it in an encrypted SSM parameter beside the teacher login. Empty uses the older value (part of the stack id).
   AuthGoogleParameterName:
     Type: String
     Default: /student-deploy/auth-google
@@ -96,6 +121,28 @@ Parameters:
       Lets the teacher give a student Google Gemini instead of OpenRouter (needs AiEnabled='true'). Google has no per-student keys, so the
       platform runs its own OpenAI-compatible proxy that holds the Google key (field GOOGLE_API_KEY in the same secret as above), checks the
       student's private key and enforces the cap. Off by default.
+  AiBedrockEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Lets the platform call Amazon Bedrock (needs Bedrock model access in this AWS account). Off: Bedrock is hidden from the teacher's
+      AI dialog and left out of the site chat's chain, and anyone set to it is answered by Gemini. The code and permission stay. Off by default.
+  StaffEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Admin e-mails for the teacher portal (docs/ADMINS.md): the owner (the password login) may add up to 5 admin addresses that sign in
+      with Google, and set an owner e-mail that signs in with Google too. A short list of risky actions stays the owner's. Off ('false')
+      changes nothing: only the password login opens the teacher portal.
+  AiRouterEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Sends the Gemini proxy's and the site chat's model calls through one shared router (lambda/ai_router.py): a route list, one time
+      limit per call, short random pauses and a quick move to the next route when one is refused. Off: today's code runs unchanged.
   StorageEnabled:
     Type: String
     Default: 'false'
@@ -188,6 +235,19 @@ Parameters:
     Description: >
       Claude connector: students add the portal to Claude as a custom connector and sign in with their token on a portal page. Served by the
       portal's own function (no new resource). While 'false' every connector address answers "Not found". See docs/CLAUDE_CONNECTOR.md.
+  WorkflowEngineEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Workflow engine for work that can wait (docs/WORKFLOW_ENGINE.md): a job queue that an engine (n8n on the teacher's laptop) pulls from, a signed route for its
+      results and heartbeat, and a sweeper that runs a fallback on AWS when a job passes its deadline. Live customer replies never wait on it. Needs ChatwootEnabled.
+      Before 'true': create the engine's secret (node tools/engine_ctl.mjs secret). Off ('false') creates nothing and changes nothing.
+  WorkflowEngineName:
+    Type: String
+    Default: laptop
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,39}$'
+    Description: The engine's short name, shown in Studio ("Engine laptop online"). Its signing secret is the Secrets Manager secret workflow-engine/<StackName>/<name>.
   WorkerEnabled:
     Type: String
     Default: 'false'
@@ -315,6 +375,7 @@ Rules:
 Conditions:
   UseCustomDomain: !Not [!Equals [!Ref RootDomain, '']]
   UsePortalAlias: !And [!Condition UseCustomDomain, !Equals [!Ref PortalAlias, 'true']]
+  UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]
   UseBackend: !Equals [!Ref BackendEnabled, 'true']
   UseAi: !Equals [!Ref AiEnabled, 'true']
   UseGemini: !And [!Condition UseAi, !Condition UseBackend, !Equals [!Ref AiGeminiEnabled, 'true']]
@@ -325,14 +386,20 @@ Conditions:
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
+  UseWorkflowEngine: !And [!Condition UseChatwoot, !Equals [!Ref WorkflowEngineEnabled, 'true']]
+  UseWorkflowEngineAlerts: !And [!Condition UseWorkflowEngine, !Condition UseAlerts]
   UseGatewayReserved: !Not [!Equals [!Ref GatewayReservedConcurrency, '0']]
   UseStorageReserved: !Not [!Equals [!Ref StorageReservedConcurrency, '0']]
   UseChatwootAdminReserved: !Not [!Equals [!Ref ChatwootAdminReservedConcurrency, '0']]
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
+  HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
   UseAlertsAndKnowledge: !And [!Condition UseAlerts, !Condition UseKnowledge]
+  UseAsyncFailures: !Or [!Condition UseBackend, !Condition UseChatwoot]
+  UseAsyncFailuresAlerts: !And [!Condition UseAsyncFailures, !Condition UseAlerts]
 
 Globals:
   Function:
@@ -345,11 +412,14 @@ Globals:
         KEYS_PARAM: !Ref KeysParameterName
         TOKENS_TABLE: !Ref TokensTable
         TEACHER_PARAM: !Ref TeacherParameterName
+        TEACHER_SECURE_PARAM: !Sub '${TeacherParameterName}-secure'
         BACKEND_ENV_PARAM: !Ref BackendEnvParameterPrefix
         OFFLINE_GRACE_DAYS: !Ref OfflineGraceDays
         TENANT_DISTRIBUTION_ID: !Ref TenantDistributionId
         ROUTING_ENDPOINT: !Ref RoutingEndpoint
         CONNECTION_GROUP_ID: !Ref ConnectionGroupId
+        PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']
+        LEADS_SUMMARY_ENABLED: !Ref LeadsSummaryEnabled
         BACKEND_ENABLED: !Ref BackendEnabled
         SANDBOX_ROLE_ARN: !GetAtt StudentSandboxRole.Arn
         BACKEND_RESERVED_CONCURRENCY: '0' # the account limit is 10, so no reservation; the gateway's in-flight limiter is the cap
@@ -357,9 +427,14 @@ Globals:
         INFLIGHT_STUDENT: !Ref BackendInflightPerStudent
         INFLIGHT_WAIT_MS: !Ref BackendWaitMs
         PER_IP_PER_MINUTE: '1000'
-        ORIGIN_SECRET: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+        ORIGIN_SECRET: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
+        TEACHER_NEEDS_ORIGIN: 'true' # /api/teacher/* answers 403 without the origin secret, so the teacher login cannot be reached past CloudFront (portal.py)
+        ORIGIN_SECRET_PREVIOUS: !If [HasOriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']], ''] # accepted for one release after the random secret arrives (trusted_ip.py)
         AI_ENABLED: !Ref AiEnabled
         AI_GEMINI_ENABLED: !Ref AiGeminiEnabled
+        AI_BEDROCK_ENABLED: !Ref AiBedrockEnabled
+        STAFF_ENABLED: !Ref StaffEnabled
+        AI_ROUTER_ENABLED: !Ref AiRouterEnabled
         STORAGE_ENABLED: !Ref StorageEnabled
         KNOWLEDGE_ENABLED: !Ref KnowledgeEnabled
         TRACES_ENABLED: !If [UseTraces, 'true', 'false']
@@ -371,6 +446,10 @@ Globals:
         AI_DEFAULT_MODEL: !Ref AiDefaultModel
         AI_DEFAULT_LIMIT_USD: !Ref AiDefaultLimitUsd
         AI_STUDENT_TIMEOUT: '27' # a student's function may run this long; the gateway below waits up to 29 (the HTTP API's own limit is 30), so 27 keeps a safe margin
+        # Every AWS client (DynamoDB, S3, Secrets Manager, SSM, SNS, CloudFront...) retries a busy or failed call in the standard mode: 3 tries with random
+        # back-off. A client that must never repeat its call (running a student's function) or that has its own rule (Bedrock) sets retries in code, which wins.
+        AWS_RETRY_MODE: standard
+        AWS_MAX_ATTEMPTS: '3'
 
 Resources:
   # ---------- Storage ----------
@@ -479,6 +558,18 @@ Resources:
                 AWS:SourceArn:
                   - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${TenantDistributionId}'
                   - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution-tenant/*'
+          - !If
+            - UsePreview
+            - Sid: CloudFrontReadsPreviewsOnTheMainDistributionOnly # never a custom-domain tenant: a client's own domain shows only the live site
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${SitesBucket.Arn}/previews/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+            - !Ref AWS::NoValue
           - Sid: PortalCloudFrontReadsPortalFolderOnly
             Effect: Allow
             Principal:
@@ -497,9 +588,13 @@ Resources:
       Type: String
       Value: '{}'
 
-  # Teacher login (username + scrypt hash + session secret). CloudFormation only sets the initial "{}".
+  # The OLD place of the teacher login (username + scrypt hash + session secret, plain text). The login now lives in the SecureString
+  # "<TeacherParameterName>-secure", which CloudFormation cannot make; `node admin.mjs teacher-migrate` moves it there and empties this one.
+  # Retain: CloudFormation must never delete the login while it lets go of this parameter (a later release removes the resource).
   TeacherAccount:
     Type: AWS::SSM::Parameter
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Name: !Ref TeacherParameterName
       Type: String
@@ -818,6 +913,7 @@ Resources:
         SigningProtocol: sigv4
 
   # Maps alice.<RootDomain>/cart or <dist>.cloudfront.net/alice/cart to s3://bucket/sites/alice/...
+  # With PreviewEnabled, alice.preview.<RootDomain>/cart maps to s3://bucket/previews/alice/... and /robots.txt there says "Disallow: /".
   RouterFunction:
     Type: AWS::CloudFront::Function
     Properties:
@@ -828,6 +924,7 @@ Resources:
         Runtime: cloudfront-js-2.0
       FunctionCode: !Sub |
         var ROOT_DOMAIN = '${RootDomain}'.toLowerCase();
+        var PREVIEW = '${PreviewEnabled}' === 'true' && ROOT_DOMAIN !== '';
         var NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
         function handler(event) {
@@ -835,8 +932,16 @@ Resources:
           var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
           var student;
           var rest;
+          var folder = '/sites/';
 
-          if (ROOT_DOMAIN && host.endsWith('.' + ROOT_DOMAIN)) {
+          if (PREVIEW && host.endsWith('.preview.' + ROOT_DOMAIN)) {
+            // alice.preview.apps.example.com/cart -> previews/alice/cart (never indexed)
+            student = host.slice(0, host.length - ROOT_DOMAIN.length - 9);
+            if (!NAME.test(student)) return notFound();
+            if (request.uri === '/robots.txt') return noRobots();
+            folder = '/previews/';
+            rest = request.uri;
+          } else if (ROOT_DOMAIN && host.endsWith('.' + ROOT_DOMAIN)) {
             // alice.apps.example.com/cart -> sites/alice/cart
             student = host.slice(0, host.length - ROOT_DOMAIN.length - 1);
             rest = request.uri;
@@ -862,12 +967,21 @@ Resources:
           var last = rest.slice(rest.lastIndexOf('/') + 1);
           if (last.indexOf('.') === -1) rest = '/index.html';
 
-          request.uri = '/sites/' + student + rest;
+          request.uri = folder + student + rest;
           return request;
         }
 
         function notFound() {
           return { statusCode: 404, statusDescription: 'Not Found' };
+        }
+
+        function noRobots() {
+          return {
+            statusCode: 200,
+            statusDescription: 'OK',
+            headers: { 'content-type': { value: 'text/plain; charset=utf-8' }, 'cache-control': { value: 'max-age=300' } },
+            body: { encoding: 'text', data: 'User-agent: *\nDisallow: /\n' }
+          };
         }
 
   Distribution:
@@ -880,7 +994,10 @@ Resources:
         PriceClass: PriceClass_200
         Aliases: !If
           - UseCustomDomain
-          - [!Sub '*.${RootDomain}']
+          - !If
+            - UsePreview
+            - [!Sub '*.${RootDomain}', !Sub '*.preview.${RootDomain}']
+            - [!Sub '*.${RootDomain}']
           - !Ref AWS::NoValue
         ViewerCertificate: !If
           - UseCustomDomain
@@ -904,7 +1021,7 @@ Resources:
                 OriginKeepaliveTimeout: 60 # the default 5 s opens a new TLS connection after every quiet moment
               OriginCustomHeaders:
                 - HeaderName: x-origin-secret
-                  HeaderValue: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+                  HeaderValue: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
             - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: sites
@@ -975,23 +1092,30 @@ Resources:
       Name: !Sub '${AWS::StackName}-backend-route'
       AutoPublish: true
       FunctionConfig:
-        Comment: Map <slug>.<RootDomain>/api/* to /b/<slug>/* for the gateway and pass the real viewer IP
+        Comment: Map <slug>.<RootDomain>/api/* (and <slug>.preview.<RootDomain>/api/*) to /b/<slug>/* for the gateway and pass the real viewer IP
         Runtime: cloudfront-js-2.0
       FunctionCode: !Sub |
         var ROOT_DOMAIN = '${RootDomain}'.toLowerCase();
+        var PREVIEW = '${PreviewEnabled}' === 'true' && ROOT_DOMAIN !== '';
         var NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
 
         function handler(event) {
           var request = event.request;
           var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
           var suffix = '.' + ROOT_DOMAIN;
+          var side = 'live';
+          if (PREVIEW && host.length > ('.preview' + suffix).length && host.slice(-('.preview' + suffix).length) === '.preview' + suffix) {
+            suffix = '.preview' + suffix;
+            side = 'preview';
+          }
           if (!ROOT_DOMAIN || host.length <= suffix.length || host.slice(-suffix.length) !== suffix) return notFound();
           var slug = host.slice(0, host.length - suffix.length);
           if (!NAME.test(slug)) return notFound();
           var rest = request.uri.slice('/api'.length);
           request.uri = '/b/' + slug + (rest.length ? rest : '/');
-          // Overwrites anything the client sent; the gateway trusts it only together with the origin secret header.
+          // Both overwrite anything the client sent; the gateway trusts them only together with the origin secret header.
           request.headers['x-viewer-ip'] = { value: event.viewer.ip };
+          request.headers['x-class-side'] = { value: side };
           return request;
         }
 
@@ -1180,6 +1304,10 @@ Resources:
       Timeout: 900
       EventInvokeConfig:
         MaximumRetryAttempts: 0
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Environment:
         Variables:
           DISTRIBUTION_ID: ''
@@ -1462,6 +1590,10 @@ Resources:
       Timeout: 900
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # a failed book is reported in its own status; an automatic second try would only spend twice
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Policies:
         - Statement:
             - Effect: Allow
@@ -1558,6 +1690,7 @@ Resources:
       Timeout: 120
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # the message item decides what was done; an automatic second run could answer a customer twice
+        # No failure queue on purpose: this event carries the customer's message text, which is kept nowhere else. ChatwootWorkerErrorsAlarm and the sweeper cover a failed run.
       Environment:
         Variables:
           CHATWOOT_SECRET_PREFIX: !Ref ChatwootSecretPrefix # the agents' connection secrets: <prefix><agent name>
@@ -1622,6 +1755,18 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['mem#*']
+            - Effect: Allow # the central AI route list (aicfg#platform), read about once a minute by the AI router (ai_routes.py); nothing else in the tokens table
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aicfg#*']
+            - Effect: Allow # the AI routes' health memory and daily counters (ai_health.py): a counter per route per minute and per day; no other item
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['aihealth#*', 'aistat#*']
             - !If # traces: it writes the trace of each message it answered, under a business's own prefix (t#cw:<business>#...) and nowhere else in that table; it never reads or deletes
               - UseTraces
               - Effect: Allow
@@ -1693,6 +1838,107 @@ Resources:
           Type: Schedule
           Properties:
             Schedule: rate(10 minutes)
+
+  # ---------- Workflow engine (docs/WORKFLOW_ENGINE.md): jobs that can wait, pulled by an engine on the teacher's laptop ----------
+  # The laptop opens no port: its bridge long-polls this queue with a key that can only receive, delete and extend messages on it (EngineBridgePolicy), and reports back
+  # through signed calls to /engine on the adapter's API. A message that fails five times lands in the dead-letter queue and the operators get an e-mail. SQS keeps a
+  # waiting job 14 days, so a laptop that is off delays the work but loses nothing; a job past its deadline runs its fallback on AWS (the sweeper below).
+  EngineJobsDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseWorkflowEngine
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  EngineJobsQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseWorkflowEngine
+    Properties:
+      MessageRetentionPeriod: 1209600 # a job waits up to 14 days for the engine
+      ReceiveMessageWaitTimeSeconds: 20 # long polling: one call a 20 seconds while idle
+      VisibilityTimeout: 120 # the bridge deletes a message once n8n has saved its job (seconds); otherwise it comes back for another try
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt EngineJobsDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  # Attach this to the one IAM user whose key sits on the laptop (docs/WORKFLOW_ENGINE.md, E2): it can take jobs from this queue and nothing else.
+  EngineBridgePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: UseWorkflowEngine
+    Properties:
+      Description: The workflow engine's bridge on the laptop - receive, delete and extend messages on the engine's job queue only.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:ChangeMessageVisibility, sqs:GetQueueAttributes]
+            Resource: !GetAtt EngineJobsQueue.Arn
+
+  # The engine's own function: the signed routes the bridge calls (POST /engine/jobs/<id>/events, PUT /engine/heartbeat) and, every 5 minutes, the deadline sweeper.
+  # It reads only the engine's signing secret, writes only job items, and never sends anything to a customer (only the platform does, in a later step).
+  WorkflowEngineFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseWorkflowEngine
+    Properties:
+      CodeUri: lambda/
+      Handler: workflow_engine.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 29
+      Environment:
+        Variables:
+          CHATWOOT_TABLE: !Ref ChatwootTable
+          WORKFLOW_ENGINE_ENABLED: 'true'
+          WORKFLOW_ENGINE_NAME: !Ref WorkflowEngineName
+          WORKFLOW_ENGINE_SECRET: !Sub 'workflow-engine/${AWS::StackName}/${WorkflowEngineName}'
+          ALERTS_TOPIC_ARN: !If [UseWorkflowEngineAlerts, !Ref AlertsTopic, '']
+      Policies:
+        - Statement:
+            - Effect: Allow # job items, the once-only event and action items, the heartbeat, the sweeper's hour buckets (read) and its cursor; single items, no scan
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt ChatwootTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['job#*', 'jobevent#*', 'jobaction#*', 'engine#*', 'jobdue#*', 'jobsweep#*']
+            - Effect: Allow # the engine's signing secret, read only
+              Action: secretsmanager:GetSecretValue
+              Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:workflow-engine/${AWS::StackName}/${WorkflowEngineName}-??????'
+            - !If # an overdue job's fallback: one e-mail to the operators
+              - UseWorkflowEngineAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+      Events:
+        Engine:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatwootApi
+            Path: /engine/{proxy+}
+            Method: ANY
+        Every5Minutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+
+  EngineDeadLettersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseWorkflowEngineAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-engine-job-dead-letter'
+      AlarmDescription: A workflow job failed five times on the engine and went to the dead-letter queue. Its fallback runs at its deadline; check the bridge's log on the laptop (docs/WORKFLOW_ENGINE.md).
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent
+      Dimensions: [{Name: QueueName, Value: !GetAtt EngineJobsDeadLetterQueue.QueueName}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
 
   # ---------- Bedrock Knowledge Base trial (track B, step B0): the books on S3 Vectors, next to the current search, not used for answers ----------
   # The sources are copied by the teacher's tool (tools/kb_compare.py) to kb-sources/<business>/<shelf>/ with a metadata file each; the Knowledge Base reads only that prefix.
@@ -1894,6 +2140,9 @@ Resources:
           CHATWOOT_BOOKS_FUNCTION: !Ref ChatwootBooksFunction
           CHATWOOT_PROVIDER: !Ref ChatwootProvider
           ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']
+          WORKFLOW_ENGINE_ENABLED: !If [UseWorkflowEngine, 'true', 'false'] # the /admin/jobs and /admin/engine routes (workflow_engine.py)
+          WORKFLOW_ENGINE_QUEUE_URL: !If [UseWorkflowEngine, !Ref EngineJobsQueue, '']
+          WORKFLOW_ENGINE_NAME: !Ref WorkflowEngineName
       Policies:
         - Statement:
             - Effect: Allow # the registry only (tenant#..., agent#...) and the business's tool library (toolconn#..., tool#..., toolrev#...): single items, never a scan or a query, never a message item
@@ -1929,6 +2178,21 @@ Resources:
             - Effect: Allow # Studio's test chat: ask the one worker for a dry run and wait for its answer
               Action: lambda:InvokeFunction
               Resource: !GetAtt ChatwootWorkerFunction.Arn
+            - !If # workflow engine: make a job (job#, its idempotency item jobkey#, the business's list jobidx#, its deadline hour's bucket jobdue#) and read the engine's heartbeat (engine#); single items, no update
+              - UseWorkflowEngine
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['job#*', 'jobkey#*', 'jobidx#*', 'jobdue#*', 'engine#*']
+              - !Ref AWS::NoValue
+            - !If # workflow engine: put a new job on the engine's queue (send only, that one queue)
+              - UseWorkflowEngine
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt EngineJobsQueue.Arn
+              - !Ref AWS::NoValue
             - Effect: Allow # media upload forms and the check that a file arrived: only chatwoot-media/ (the form is signed with this role, so it can write nowhere else, and only up to the announced size)
               Action: [s3:PutObject, s3:GetObject]
               Resource: !Sub '${SitesBucket.Arn}/chatwoot-media/*'
@@ -1987,6 +2251,10 @@ Resources:
       Timeout: 600
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # a failed book is shown as failed; an automatic second try would only spend twice
+        DestinationConfig: # a run that crashed or timed out is kept for 14 days and raises an alert; nothing runs it again by itself
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt AsyncFailuresQueue.Arn
       Environment:
         Variables:
           CHATWOOT_TABLE: !Ref ChatwootTable
@@ -2093,9 +2361,12 @@ Resources:
       Name: !Sub '${AWS::StackName}-portal'
       AutoPublish: true
       FunctionConfig:
-        Comment: Clean URLs for the portal pages; pass the real viewer IP to the API
+        Comment: The new portal at / and clean URLs; pass the real viewer IP to the API
         Runtime: cloudfront-js-2.0
       FunctionCode: |
+        function go(location) {
+          return { statusCode: 302, statusDescription: 'Found', headers: { location: { value: location }, 'cache-control': { value: 'no-store' } } };
+        }
         function handler(event) {
           var request = event.request;
           var uri = request.uri;
@@ -2110,9 +2381,13 @@ Resources:
             request.headers['x-viewer-host'] = { value: request.headers.host.value };
             return request;
           }
-          if (uri === '/') return request; // DefaultRootObject serves index.html
+          // The new portal lives in /app/ (its files link each other relatively), so the plain addresses send the browser there.
+          if (uri === '/' || uri === '/index.html' || uri === '/app') return go('/app/');
+          if (uri === '/admin' || uri === '/admin/' || uri === '/teacher' || uri === '/teacher/') return go('/app/#/admin');
+          if (uri === '/workspace' || uri === '/workspace/') return go('/app/#/workspace');
+          if (uri.indexOf('/app/') === 0 && uri.charAt(uri.length - 1) === '/') { request.uri = uri + 'index.html'; return request; }
           if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
-          if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /teacher -> /teacher.html
+          if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /student -> /student.html (Google's return address)
           return request;
         }
 
@@ -2149,7 +2424,7 @@ Resources:
               OriginSSLProtocols: [TLSv1.2]
             OriginCustomHeaders:
               - HeaderName: x-origin-secret
-                HeaderValue: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+                HeaderValue: !If [HasOriginSecret, !Ref OriginSecret, !Select [2, !Split ['/', !Ref 'AWS::StackId']]]
         DefaultCacheBehavior:
           TargetOriginId: portal
           ViewerProtocolPolicy: redirect-to-https
@@ -2281,9 +2556,11 @@ Resources:
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject] # never portal/: that folder holds the student kit and the portal pages, and only the teacher's own credentials publish there
               Resource:
                 - !Sub '${SitesBucket.Arn}/sites/*'
+                - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
-            - Effect: Allow # project sync: upload forms and download links for the files of a project (the portal never reads them), and the teacher's clean-up
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
+            - Effect: Allow # project sync: upload forms and download links for the files of a project, the teacher's clean-up, and the Claude connector's saves and reads of a chat-built site (connector_site.py)
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SitesBucket.Arn}/projects/*'
             - Effect: Allow # the teacher's "clear this student's files" only deletes; it never reads or writes a student's stored files
@@ -2303,6 +2580,7 @@ Resources:
               Resource:
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${KeysParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TeacherParameterName}-secure' # the encrypted login (the AWS-managed SSM key decrypts it)
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AuthGoogleParameterName}'
                 - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GitHubParameterName}'
             - Effect: Allow # a student backend's own settings left by a move between accounts: read once on its first publish here, then deleted (backends.py)
@@ -2483,8 +2761,10 @@ Resources:
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject] # never portal/ (the kit and portal pages)
               Resource:
                 - !Sub '${SitesBucket.Arn}/sites/*'
+                - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SitesBucket.Arn
@@ -2577,6 +2857,32 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
 
+  # Background runs that crashed or ran out of time (job runner, book reader, books function): Lambda puts the event (ids only, no text) here instead of
+  # dropping it, and the alarm below emails the teacher. Nothing reads the queue automatically: a second run could do the work twice.
+  AsyncFailuresQueue:
+    Type: AWS::SQS::Queue
+    Condition: UseAsyncFailures
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days, the most SQS keeps
+      SqsManagedSseEnabled: true
+
+  AsyncFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAsyncFailuresAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-background-run-failed'
+      AlarmDescription: A background run (a student job, a book being read) crashed or ran out of time and was not retried. The failed event is in the queue for 14 days; check the function's CloudWatch logs.
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent # a new failure, so each one alerts again (the queue's length would keep the alarm on for 14 days)
+      Dimensions: [{Name: QueueName, Value: !GetAtt AsyncFailuresQueue.QueueName}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
   # AWS emails a confirmation link once; alerts only arrive after it is clicked.
   AlertsEmail:
     Type: AWS::SNS::Subscription
@@ -2635,6 +2941,38 @@ Resources:
       Period: 300
       EvaluationPeriods: 1
       Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFinalFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-final-failures'
+      AlarmDescription: Several AI calls failed on every route of the central list in 15 minutes. Open Settings, AI routes, to see which route is red, or run node setup.mjs ai-routes list.
+      Namespace: ClassPlatform/AI
+      MetricName: FinalFailures
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiFallbackAnswersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiRouterAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-fallback-answers'
+      AlarmDescription: Many AI answers came from a fallback route in an hour, so Priority 1 is failing. Answers still go out; a fallback may cost more.
+      Namespace: ClassPlatform/AI
+      MetricName: FallbackAnswers
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 20
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
@@ -2854,6 +3192,9 @@ Outputs:
     Value: !GetAtt PortalDistribution.DomainName
   PortalDistributionId:
     Value: !Ref PortalDistribution
+  DeployFunctionName:
+    Description: The deploy function's name (used by node setup.mjs ai-routes, which calls it directly)
+    Value: !Ref DeployFunction
   TokensTableName:
     Value: !Ref TokensTable
   AlertsTopicArn:
@@ -2888,6 +3229,18 @@ Outputs:
     Condition: UseGemini
     Description: Class AI proxy for Gemini (given to student functions as OPENAI_BASE_URL, plus /v1)
     Value: !Sub 'https://${AiProxyApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  EngineJobsQueueUrl:
+    Condition: UseWorkflowEngine
+    Description: The workflow engine's job queue. Give it to the bridge on the laptop as JOBS_QUEUE_URL (engine/.env)
+    Value: !Ref EngineJobsQueue
+  EngineBridgePolicyArn:
+    Condition: UseWorkflowEngine
+    Description: Attach this policy to the IAM user whose key the bridge on the laptop uses (it can take jobs from the queue and nothing else)
+    Value: !Ref EngineBridgePolicy
+  EngineApiUrl:
+    Condition: UseWorkflowEngine
+    Description: Where the bridge reports results and its heartbeat. Give it to the bridge as PLATFORM_ENGINE_URL (engine/.env)
+    Value: !Sub 'https://${ChatwootApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/engine'
   ChatwootTableName:
     Condition: UseChatwoot
     Description: The Chatwoot adapter's table. Give it to tools/chatwoot_ctl.py as --table to create businesses (tenants), their service keys and agents
@@ -2914,5 +3267,8 @@ Outputs:
     Value: !Ref KeysParameterName
   TeacherParameterName:
     Value: !Ref TeacherParameterName
+  TeacherSecureParameterName:
+    Description: The encrypted teacher login (SSM SecureString) that admin.mjs teacher-setup writes.
+    Value: !Sub '${TeacherParameterName}-secure'
   GitHubParameterName:
     Value: !Ref GitHubParameterName

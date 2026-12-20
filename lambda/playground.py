@@ -119,7 +119,7 @@ def redirect_uri():
 
 def start_sign_in(user, now):
     if not available():
-        raise PortalError(503, "The Playground is not set up on this platform yet. Ask your teacher.")
+        raise PortalError(503, "The Playground is not set up on this platform yet. Ask an admin.")
     state = secrets.token_urlsafe(24)
     db().put({"pk": "ghstate#" + state, "sub": user["sub"], "created_at": now, "ttl": now + SIGN_IN_MINUTES * 60})
     return {"url": github_app.authorize_url(state, redirect_uri())}
@@ -140,7 +140,7 @@ def finish_sign_in(user, body, now):
         raise PortalError(502 if e.status in (0, 502) else 400, str(e))
     for other in identity.list_users():  # one GitHub account belongs to one student here
         if other["sub"] != user["sub"] and other.get("github_id") == who["id"]:
-            raise PortalError(409, "This GitHub account is already connected to another student. Ask your teacher.")
+            raise PortalError(409, "This GitHub account is already connected to another user. Ask an admin.")
     db().update(identity.USER_PREFIX + user["sub"], {"github_login": who["login"], "github_id": who["id"], "github_at": now})
     log("github_connected", user_id=user["sub"], github_id=who["id"])
     return {"login": who["login"]}
@@ -230,14 +230,14 @@ def _make_repo(site, now):
         db().put({"pk": f"ghrepo#{made['id']}", "site_id": site["id"], "full_name": made["full_name"], "bound_at": now})
         log("repo_made", site_id=site["id"], slug=site["slug"], repo=made["full_name"], repo_id=made["id"])
         return made
-    raise PortalError(409, f"The names {base} to {base}-{NAME_TRIES} are all taken in the class GitHub organisation. Ask your teacher.")
+    raise PortalError(409, f"The names {base} to {base}-{NAME_TRIES} are all taken in the platform GitHub organisation. Ask an admin.")
 
 
 def fetch_kit(url=None):
     """The teacher's current kit, as the portal serves it to students: {path: bytes}. Tests replace this function."""
     url = url or portal_url() + "/starter-kit.zip"
     if not url.startswith("https://"):
-        raise PortalError(503, "The portal's address is not known. Ask your teacher to check the Google tab.")
+        raise PortalError(503, "The portal's address is not known. Ask an admin to check the Google tab.")
     with urllib.request.urlopen(url, timeout=github_app.TIMEOUT_SECONDS) as response:  # noqa: S310 (the portal's own https address)
         data = response.read(KIT_MAX_BYTES + 1)
     if len(data) > KIT_MAX_BYTES:
@@ -444,14 +444,14 @@ def _is_collaborator(full, login, now):
 def create(site, user, site_url, now):
     """The student's Playground button: make (or finish making) the repo, then make sure this student is invited. Safe to press again."""
     if not available():
-        raise PortalError(503, "The Playground is not set up on this platform yet. Ask your teacher.")
+        raise PortalError(503, "The Playground is not set up on this platform yet. Ask an admin.")
     p = state_of(site)
     if not p.get("enabled"):
-        raise PortalError(403, "Your teacher has not switched the Playground on for this project.")
+        raise PortalError(403, "An admin has not switched the Playground on for this project.")
     if portal.status_of(site, now) != "active":
         raise PortalError(409, "This project is not active, so a playground cannot be made now.")
     if p.get("state") in ("archived", "released"):
-        raise PortalError(409, "This project's playground was archived or handed over. Ask your teacher.")
+        raise PortalError(409, "This project's playground was archived or handed over. Ask an admin.")
     if not user.get("github_login"):
         raise PortalError(409, "Connect your GitHub account first.")
     key = _lock(site, now)
@@ -667,7 +667,7 @@ def student_route(method, path, body, user, level, now, site_url):
     if path == "/api/student/google/github" and method == "GET":
         return 200, account_view(user)
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     if path == "/api/student/google/github/start" and method == "POST":
         return 200, start_sign_in(user, now)
     if path == "/api/student/google/github/finish" and method == "POST":
@@ -712,7 +712,7 @@ def deploy_token(body, now, fetch=None):
         raise PortalError(403, f"Only the {p.get('branch') or 'main'} branch publishes. Merge your change into it.")
     if site.get("revoked") or not p.get("enabled") or p.get("state") != "ready":
         log("deploy_refused", level="warning", reason="switched_off", site_id=site_id)
-        raise PortalError(403, "The Playground is switched off for this project. Ask your teacher.")
+        raise PortalError(403, "The Playground is switched off for this project. Ask an admin.")
     token = DEPLOY_PREFIX + secrets.token_urlsafe(24)
     digest = portal.token_hash(token)
     cid = digest[:32]

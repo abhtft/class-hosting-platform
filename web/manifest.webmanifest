@@ -1,19 +1,19 @@
 {
-  "name": "Student Deploy",
-  "short_name": "Deploy",
-  "description": "Teacher dashboard and student upload for the class hosting platform. Install it to open it like an app.",
+  "name": "Margdarshak Apps",
+  "short_name": "Margdarshak Apps",
+  "description": "The admin console and user workspace of Margdarshak Apps. Install it to open it like an app.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f6f7f9",
-  "theme_color": "#2d5bd8",
+  "background_color": "#ffffff",
+  "theme_color": "#27272a",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Teacher dashboard", "short_name": "Teacher", "url": "/teacher", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Student upload", "short_name": "Student", "url": "/student", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Admin console", "short_name": "Admin", "url": "/teacher", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "My workspace", "short_name": "Workspace", "url": "/student", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

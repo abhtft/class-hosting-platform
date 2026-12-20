@@ -2,7 +2,8 @@
 
 State lives on the token item (item["storage"]):
   teacher:  enabled, data_mb, files_mb, ops_limit, ops_period (day | month | total)
-  platform: key (cs_<slug>.<secret>), the student's own access key
+  platform: key (cs_<slug>.<secret>), the student's own access key; preview_key (cs_<slug>_p.<secret>) for the preview backend
+            (preview_backend.py): its data and files live apart, under the namespace <slug>_p, and its calls count against the same allowance
 
 What the student's function receives (only while the connector is on): CLASS_STORAGE_URL and CLASS_STORAGE_KEY. The helper in the
 student kit (class_storage.py / class_storage.mjs) turns them into put/get/items/delete and files.* calls. The key is only good for
@@ -53,7 +54,8 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")                 # collection
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")           # item id
 FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")          # file name (no folders)
 TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
-KEY_RE = re.compile(r"^cs_([a-z0-9][a-z0-9-]{0,29})\.([A-Za-z0-9_-]{20,})$")
+KEY_RE = re.compile(r"^cs_([a-z0-9][a-z0-9-]{0,29})(_p)?\.([A-Za-z0-9_-]{20,})$")  # _p: the preview side (an underscore never occurs in a slug)
+PREVIEW_NAMESPACE = "_p"
 
 
 def available():
@@ -82,6 +84,27 @@ def env_for(item):
     if not (available() and is_on(item) and api_url()):
         return {}
     return {"CLASS_STORAGE_URL": api_url(), "CLASS_STORAGE_KEY": settings(item)["key"]}
+
+
+def preview_view(item):
+    """The same student seen from the preview side: every database and S3 key is built from item["slug"], so a different namespace keeps the
+    preview's data apart. owner_slug keeps the allowance shared."""
+    return {**item, "slug": item["slug"] + PREVIEW_NAMESPACE, "owner_slug": item["slug"], "side": "preview"}
+
+
+def ensure_preview_key(item):
+    """Make the preview side's own key once (only while the connector is on), like the live key."""
+    s = settings(item)
+    if not (available() and is_on(item)) or s.get("preview_key"):
+        return item
+    return _save(item, preview_key=f"cs_{item['slug']}{PREVIEW_NAMESPACE}.{secrets.token_urlsafe(24)}")
+
+
+def preview_env_for(item):
+    """The variables the preview function gets: the same address, its own key. {} when the connector is off."""
+    if not (available() and is_on(item) and api_url() and settings(item).get("preview_key")):
+        return {}
+    return {"CLASS_STORAGE_URL": api_url(), "CLASS_STORAGE_KEY": settings(item)["preview_key"]}
 
 
 def reserved_name(item, name):
@@ -132,7 +155,7 @@ def _whole(body, name, low, high):
 def set_storage(item, body, now):
     """Teacher: switch on/off and set the caps. Off stops serving at once (the API checks it on every call). Safe to repeat."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     changes = {}
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
@@ -171,8 +194,8 @@ def apply_to_function(item):
         backends.client("lambda").update_function_configuration(FunctionName=name, Environment={"Variables": variables})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Press the switch again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {e.response['Error'].get('Message', 'AWS error')}")
+            raise PortalError(409, "The user's function is updating. Press the switch again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {e.response['Error'].get('Message', 'AWS error')}")
     import jobs
     jobs.mirror_env(item, variables)  # the job function carries the same class storage settings
     return backends._save(item, env_names=sorted(variables))
@@ -282,7 +305,8 @@ def authenticate(headers, now):
     match = KEY_RE.match(given)
     lock = db().get(f"slug#{match.group(1)}") if match else None
     item = db().get(f"tok#{lock['token']}") if lock else None
-    stored = settings(item).get("key", "") if item else ""
+    preview = bool(match and match.group(2))
+    stored = settings(item).get("preview_key" if preview else "key", "") if item else ""
     if not (match and item and stored and hmac.compare_digest(stored.encode(), given.encode())):
         raise ApiError(401, "bad_key", "The storage key is not valid.")
     status = portal.status_of(item, now)
@@ -290,7 +314,7 @@ def authenticate(headers, now):
         raise ApiError(403, "token_inactive", f"This site's token is {status}, so its storage is paused.")
     if not (available() and settings(item).get("enabled")):
         raise ApiError(403, "not_enabled", "Class storage is switched off for you. Ask your teacher.")
-    return item
+    return preview_view(item) if preview else item
 
 
 def charge(item, now):
@@ -298,7 +322,7 @@ def charge(item, now):
     lim = limits(item)
     period_id, resets_at = backends.period_info(lim["ops_period"], now)
     ttl = resets_at + DAY if resets_at else None
-    if db().counter_add(f"sops#{item['slug']}#{period_id}", 1, limit=lim["ops_limit"], ttl=ttl, now=now) is None:
+    if db().counter_add(f"sops#{item.get('owner_slug', item['slug'])}#{period_id}", 1, limit=lim["ops_limit"], ttl=ttl, now=now) is None:
         raise ApiError(429, "allowance_used", "The storage allowance is used up for now. It resets automatically, or ask your teacher.")
 
 
@@ -477,12 +501,17 @@ def _folder_totals():
 def overview(now):
     """The teacher's picture of storage across the class: per student, plus totals. Students who never used it are left out."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     folders, students = _folder_totals(), []
     for item in sorted(db().list_prefix("tok#"), key=lambda i: i["slug"]):
         s = settings(item)
         used = usage(item, now)
-        files = folders.get(item["slug"], {"count": 0, "bytes": 0})
+        files = dict(folders.get(item["slug"], {"count": 0, "bytes": 0}))
+        side = folders.get(item["slug"] + PREVIEW_NAMESPACE)  # the preview side's files belong to the same student
+        if side:
+            files = {"count": files["count"] + side["count"], "bytes": files["bytes"] + side["bytes"]}
+        used = {**used, "data_bytes": used["data_bytes"] + max(_count(f"sbytes#{item['slug']}{PREVIEW_NAMESPACE}"), 0),
+                "items": used["items"] + max(_count(f"sitems#{item['slug']}{PREVIEW_NAMESPACE}"), 0)}
         holds = used["data_bytes"] > 0 or files["bytes"] > 0
         if not (s.get("enabled") or s.get("key") or holds):
             continue
@@ -503,7 +532,7 @@ def clear(item, scope, now):
     """Delete a student's stored data, files, or both. Counters go back to zero. The key, the switch and the caps stay as they are.
     Files live in a versioned bucket, so a deleted file can still be restored by the owner for 30 days (docs/TEACHER_SETUP.md, recovering a file)."""
     if not available():
-        raise PortalError(503, "The class storage connector is not set up on this server.")
+        raise PortalError(503, "The platform storage connector is not set up on this server.")
     if scope not in ("data", "files", "all"):
         raise PortalError(400, "scope must be data, files or all.")
     slug, done = item["slug"], {"items": 0, "files": 0}
@@ -517,6 +546,9 @@ def clear(item, scope, now):
         for f in list_files(item):
             s3.delete_object(Bucket=os.environ["BUCKET"], Key=_folder(item) + f["name"])
             done["files"] += 1
+    if item.get("side") != "preview":  # the preview side's data and files go too
+        side = clear(preview_view(item), scope, now)
+        done = {"items": done["items"] + side["items"], "files": done["files"] + side["files"]}
     return done
 
 

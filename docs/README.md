@@ -96,10 +96,14 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [CLAUDE_CONNECTOR.md](CLAUDE_CONNECTOR.md) | The portal as a Claude custom connector (proof: `site_status` only), off by default |
 | [AGENT_GUIDE.md](AGENT_GUIDE.md) | The student agent: one run step by step, guardrails, approval, settings, cost |
 | [BACKGROUND_JOBS.md](BACKGROUND_JOBS.md) | Work longer than a request: parts, states, limits, security, cost |
+| [WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md) | Workflow engine beside Studio: jobs that can wait, run by n8n on the laptop from an SQS queue, signed results, deadlines with fallbacks on AWS, setup and testing guide |
 | [TRACE_SCHEMA.md](TRACE_SCHEMA.md) | Traces: the format, privacy levels, retention, who sees what, the archive |
 | [PROJECT_SYNC.md](PROJECT_SYNC.md) | Project sync: source files on the platform without GitHub accounts |
 | [ADDONS.md](ADDONS.md) | Add-ons: teacher-approved skills and open-source packages; the safety rules |
+| [BETA_ONBOARDING.md](BETA_ONBOARDING.md) | How a colleague gets from a request to a published site: the start-here panel, phone or computer |
+| [ADMINS.md](ADMINS.md) | The owner and up to 5 admin e-mails who sign in to the teacher portal with Google (off by default) |
 | [SIGN_IN.md](SIGN_IN.md) | Sign in with Google for the apps students build |
+| [TEACHER_SIGNIN.md](TEACHER_SIGNIN.md) | What protects the teacher login (account slowdown, alert, origin secret, encrypted login) and the one-time `teacher-migrate` |
 | [AUTH_PLAN.md](AUTH_PLAN.md) | Design and status record of sign in for student apps (built; the name is kept because code refers to it) |
 | [MEDIA.md](MEDIA.md) | Student media resource folder (`resources/`): catalog, `<Media id="..." />`, EXIF stripping, consent and safety checks |
 | [STUDENT_IDENTITY.md](STUDENT_IDENTITY.md) | Students signing in with Google: requests, their own project token, the teacher's modes |

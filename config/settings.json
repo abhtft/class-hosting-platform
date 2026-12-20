@@ -5,57 +5,57 @@
     {
       "id": "frontend",
       "title": "Publishing a site (frontend)",
-      "help": "How big a student's published site may be, and how long visitors' browsers and the CDN keep it."
+      "help": "How big a user's published site may be, and how long visitors' browsers and the CDN keep it."
     },
     {
       "id": "backend",
-      "title": "Student backends",
-      "help": "The small server-side function each student may publish: its size, memory, time, logs and environment variables."
+      "title": "User backends",
+      "help": "The small server-side function each user may publish: its size, memory, time, logs and environment variables."
     },
     {
       "id": "gateway",
       "title": "Gateway and rate limits",
-      "help": "The front door every student backend request passes through: size limits, requests at once, requests per visitor."
+      "help": "The front door every user backend request passes through: size limits, requests at once, requests per visitor."
     },
     {
       "id": "connector",
       "title": "Claude connector",
-      "help": "Students signing in from Claude to their own site: how long a connection lasts and how wrong tokens are limited."
+      "help": "Users signing in from Claude to their own site: how long a connection lasts and how wrong tokens are limited."
     },
     {
       "id": "sessions",
       "title": "Sessions and logins",
-      "help": "How long teacher and student sessions last and when repeated wrong passwords lock a login."
+      "help": "How long admin and user sessions last and when repeated wrong passwords lock a login."
     },
     {
       "id": "auth",
-      "title": "Sign-in for student apps",
-      "help": "Google sign-in for the visitors of the apps students build (not the teacher or student login of the platform)."
+      "title": "Sign-in for user apps",
+      "help": "Google sign-in for the visitors of the apps users build (not the admin or user login of the platform)."
     },
     {
       "id": "identity",
-      "title": "Student sign-in with Google (the platform's own)",
-      "help": "Who may sign in to the portal with Google, and how many addresses the teacher may list. The student sign-in with a token keeps working whatever is set here."
+      "title": "User sign-in with Google (the platform's own)",
+      "help": "Who may sign in to the portal with Google, and how many addresses the admin may list. The user sign-in with a token keeps working whatever is set here."
     },
     {
       "id": "tokens",
-      "title": "Student tokens",
+      "title": "User tokens",
       "help": "How long a token can live and what happens when it runs out."
     },
     {
       "id": "ai",
-      "title": "Class AI",
+      "title": "Platform AI",
       "help": "The AI connector: spending cap range, default model, answer size and time."
     },
     {
       "id": "storage",
-      "title": "Student storage",
-      "help": "The small database and file area a student's backend may use."
+      "title": "User storage",
+      "help": "The small database and file area a user's backend may use."
     },
     {
       "id": "knowledge",
-      "title": "Class knowledge (books)",
-      "help": "Books a student's backend can search: caps per student and for the class library, reading limits, search rules."
+      "title": "Platform knowledge (books)",
+      "help": "Books a user's backend can search: caps per user and for the platform library, reading limits, search rules."
     },
     {
       "id": "jobs",
@@ -75,7 +75,7 @@
     {
       "id": "projects",
       "title": "Project sync",
-      "help": "Students' source files kept on the platform: sizes, counts, history."
+      "help": "Users' source files kept on the platform: sizes, counts, history."
     },
     {
       "id": "worker",
@@ -85,7 +85,7 @@
     {
       "id": "alerts",
       "title": "Alerts and monitoring",
-      "help": "When the platform tells the teacher something is wrong."
+      "help": "When the platform tells the admin something is wrong."
     },
     {
       "id": "apiThrottles",
@@ -120,23 +120,25 @@
     {
       "id": "capabilities",
       "title": "AWS extras for an app (teacher-approved)",
-      "help": "The ranges a student's request for an app's own AWS resources must stay inside. The teacher approves each request; these only bound what can be asked."
+      "help": "The ranges a user's request for an app's own AWS resources must stay inside. The admin approves each request; these only bound what can be asked."
     },
     {
       "id": "playground",
       "title": "Playground (a ready GitHub repo for a project)",
-      "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the teacher stores a GitHub App and switches it on per project."
+      "help": "Limits for the Playground, which makes a private GitHub repo for an approved project and lets it deploy with GitHub's own sign-in (docs/PLAYGROUND.md). Off until the admin stores a GitHub App and switches it on per project."
     },
-    {"id": "exports", "title": "Teacher exports (spreadsheet files)", "help": "Limits for the files the teacher downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
-    {"id": "leads", "title": "Lead analytics (the lead card on student sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the teacher (docs/LEADS.md). Off for every project until the teacher switches it on."},
-    {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the teacher switches it on."}
+    {"id": "exports", "title": "Admin exports (spreadsheet files)", "help": "Limits for the files the admin downloads from the Exports tab (docs/EXPORTS.md): how many rows a page holds, how many a file holds, and how many projects are checked live in one call."},
+    {"id": "leads", "title": "Lead analytics (the lead card on user sites)", "help": "Limits for lead analytics: a small enquiry card on a project's site and one Leads tab for the admin (docs/LEADS.md). Off for every project until the admin switches it on."},
+    {"id": "siteChat", "title": "Studio chat on client sites", "help": "Limits for the chat bubble a business's Studio bot shows on its client site (docs/SITE_CHAT.md). Off for every project until Chatwoot is installed, a bot is chosen in Studio and the admin switches it on."},
+    {"id": "engine", "title": "Workflow engine", "help": "Jobs that can wait, run by n8n on the owner's laptop from a queue: signatures, deadlines, sizes and how long job records are kept (docs/WORKFLOW_ENGINE.md)."},
+    {"id": "staff", "title": "Owner and admins", "help": "Admin e-mail addresses that sign in to the admin console with Google, next to the owner's password login (docs/ADMINS.md). Off until StaffEnabled is true."}
   ],
   "settings": [
     {
       "key": "frontend.maxZipMB",
       "group": "frontend",
       "title": "Largest upload (zip)",
-      "help": "The biggest zip file a student may publish as their site. Bigger sites are refused with a clear message.",
+      "help": "The biggest zip file a user may publish as their site. Bigger sites are refused with a clear message.",
       "unit": "MB",
       "default": 50,
       "min": 1,
@@ -197,7 +199,7 @@
       "key": "backend.maxZipMB",
       "group": "backend",
       "title": "Largest backend upload (zip)",
-      "help": "The biggest zip a student may publish as their backend. AWS allows at most 50 MB zipped (and 250 MB unzipped) for a function.",
+      "help": "The biggest zip a user may publish as their backend. AWS allows at most 50 MB zipped (and 250 MB unzipped) for a function.",
       "unit": "MB",
       "default": 50,
       "min": 1,
@@ -241,8 +243,8 @@
     {
       "key": "backend.memoryMB",
       "group": "backend",
-      "title": "Memory of a student's backend",
-      "help": "The memory each student backend function is given when it is published (applies to backends published after the change). AWS accounts start with a cap of 3,008 MB per function (this account was checked); a quota increase raises it.",
+      "title": "Memory of a user's backend",
+      "help": "The memory each user backend function is given when it is published (applies to backends published after the change). AWS accounts start with a cap of 3,008 MB per function (this account was checked); a quota increase raises it.",
       "unit": "MB",
       "default": 3008,
       "min": 128,
@@ -274,7 +276,7 @@
       "key": "backend.logRetentionDays",
       "group": "backend",
       "title": "How long backend logs are kept",
-      "help": "Days a student backend's log lines stay available (the logs command and the teacher view).",
+      "help": "Days a user backend's log lines stay available (the logs command and the admin view).",
       "unit": "days",
       "default": 7,
       "min": 1,
@@ -290,7 +292,7 @@
       "key": "backend.runs",
       "group": "backend",
       "title": "Backend runs allowance",
-      "help": "Default runs allowance a student gets when the teacher enables the backend (maximum a teacher may set is the upper range).",
+      "help": "Default runs allowance a user gets when the admin enables the backend (maximum an admin may set is the upper range).",
       "unit": "runs",
       "default": 5000,
       "min": 0,
@@ -307,7 +309,7 @@
       "key": "backend.maxEnvVars",
       "group": "backend",
       "title": "Most environment variables",
-      "help": "How many environment variables a student may set on their backend.",
+      "help": "How many environment variables a user may set on their backend.",
       "unit": "variables",
       "default": 50,
       "min": 1,
@@ -428,7 +430,7 @@
     {
       "key": "backend.reservedConcurrency",
       "group": "backend",
-      "title": "Reserved concurrency per student backend",
+      "title": "Reserved concurrency per user backend",
       "help": "0 means none. On a new AWS account the limit is 10 so nothing can be reserved; the gateway's request limits protect the account instead.",
       "unit": "executions",
       "default": 0,
@@ -446,7 +448,7 @@
       "key": "gateway.maxBodyKB",
       "group": "gateway",
       "title": "Largest request body",
-      "help": "The biggest request a visitor may send to a student's backend.",
+      "help": "The biggest request a visitor may send to a user's backend.",
       "unit": "KB",
       "default": 1024,
       "min": 1,
@@ -461,7 +463,7 @@
       "key": "gateway.maxResponseKB",
       "group": "gateway",
       "title": "Largest response",
-      "help": "The biggest answer a student backend may return. AWS functions can return at most about 6 MB.",
+      "help": "The biggest answer a user backend may return. AWS functions can return at most about 6 MB.",
       "unit": "KB",
       "default": 1024,
       "min": 1,
@@ -491,7 +493,7 @@
       "key": "gateway.perIpPerMinute",
       "group": "gateway",
       "title": "Requests per visitor per minute",
-      "help": "How many requests one visitor address may send to student backends per minute.",
+      "help": "How many requests one visitor address may send to user backends per minute.",
       "unit": "requests",
       "default": 1000,
       "min": 10,
@@ -508,7 +510,7 @@
       "key": "gateway.inflightGlobal",
       "group": "gateway",
       "title": "Requests at once, whole platform",
-      "help": "Student backend requests that may run at the same time on the whole platform. The installer sets it from your AWS account's real Lambda concurrency limit (see Capacity).",
+      "help": "User backend requests that may run at the same time on the whole platform. The installer sets it from your AWS account's real Lambda concurrency limit (see Capacity).",
       "unit": "requests",
       "default": 3,
       "min": 1,
@@ -525,8 +527,8 @@
     {
       "key": "gateway.inflightPerStudent",
       "group": "gateway",
-      "title": "Requests at once, per student",
-      "help": "Student backend requests that may run at once for one student.",
+      "title": "Requests at once, per user",
+      "help": "User backend requests that may run at once for one user.",
       "unit": "requests",
       "default": 2,
       "min": 1,
@@ -561,8 +563,8 @@
     {
       "key": "backend.inflightPerStudent",
       "group": "gateway",
-      "title": "Requests at once, one student (teacher override)",
-      "help": "Set by the teacher on one student's backend when that student needs more room (for example Studio, which is one project for all its owners). 0 means the platform's default (gateway.inflightPerStudent). A value above 0 replaces that default for this student only.",
+      "title": "Requests at once, one user (admin override)",
+      "help": "Set by the admin on one user's backend when that user needs more room (for example Studio, which is one project for all its owners). 0 means the platform's default (gateway.inflightPerStudent). A value above 0 replaces that default for this user only.",
       "unit": "requests",
       "default": 0,
       "min": 0,
@@ -635,7 +637,7 @@
       "key": "connector.codeMinutes",
       "group": "connector",
       "title": "Connector sign-in code life",
-      "help": "How long Claude has to finish a sign-in after the student presses Connect.",
+      "help": "How long Claude has to finish a sign-in after the user presses Connect.",
       "unit": "minutes",
       "default": 5,
       "min": 1,
@@ -648,7 +650,7 @@
       "key": "connector.maxWrongTokens",
       "group": "connector",
       "title": "Wrong tokens before a pause",
-      "help": "Wrong tokens typed on the connector sign-in page from one network, per lock period, before it pauses. A class often shares one network.",
+      "help": "Wrong tokens typed on the connector sign-in page from one network, per lock period, before it pauses. A platform often shares one network.",
       "unit": "attempts",
       "default": 30,
       "min": 5,
@@ -658,10 +660,36 @@
       "code": ["connector.MAX_WRONG_TOKENS"]
     },
     {
+      "key": "connector.maxFiles",
+      "group": "connector",
+      "title": "Files a chat-built site may hold",
+      "help": "How many files a site built through the Claude connector may hold. Plain pages only: HTML, CSS, JavaScript and other text files.",
+      "unit": "files",
+      "default": 50,
+      "min": 1,
+      "max": 500,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["connector_site.MAX_FILES"]
+    },
+    {
+      "key": "connector.maxFileKB",
+      "group": "connector",
+      "title": "Size of one chat-built file",
+      "help": "The largest single file Claude may save through the connector.",
+      "unit": "KB",
+      "default": 200,
+      "min": 10,
+      "max": 2048,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["connector_site.MAX_FILE_BYTES"]
+    },
+    {
       "key": "sessions.teacherHours",
       "group": "sessions",
-      "title": "Teacher session length",
-      "help": "How long a teacher stays signed in.",
+      "title": "Admin session length",
+      "help": "How long an admin stays signed in.",
       "unit": "hours",
       "default": 8,
       "min": 1,
@@ -673,10 +701,23 @@
       ]
     },
     {
+      "key": "sessions.adminHours",
+      "group": "sessions",
+      "title": "Admin session length",
+      "help": "How long an admin who signed in with Google stays signed in (docs/ADMINS.md).",
+      "unit": "hours",
+      "default": 8,
+      "min": 1,
+      "max": 24,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.ADMIN_SESSION_SECONDS"]
+    },
+    {
       "key": "sessions.studentHours",
       "group": "sessions",
-      "title": "Student session length",
-      "help": "How long a student stays signed in to the student page.",
+      "title": "User session length",
+      "help": "How long a user stays signed in to the workspace page.",
       "unit": "hours",
       "default": 12,
       "min": 1,
@@ -691,7 +732,7 @@
       "key": "sessions.maxFailedLogins",
       "group": "sessions",
       "title": "Wrong passwords before a lock",
-      "help": "After this many wrong teacher passwords in a row the login is locked.",
+      "help": "After this many wrong admin passwords in a row from one network address, that address is locked.",
       "unit": "attempts",
       "default": 5,
       "min": 3,
@@ -717,11 +758,15 @@
         "portal.LOCKOUT_SECONDS"
       ]
     },
+    {"key": "sessions.accountFreeFailures", "group": "sessions", "title": "Wrong passwords before the account slows down", "help": "After this many wrong admin passwords in a row, from any address, every next try has to wait. A right password or teacher-setup clears it.", "unit": "attempts", "default": 5, "min": 3, "max": 20, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_FREE_FAILURES"]},
+    {"key": "sessions.accountFirstWaitSeconds", "group": "sessions", "title": "First wait of a slowed account", "help": "The wait after the first wrong password past the free ones; it doubles with each further wrong password.", "unit": "seconds", "default": 60, "min": 10, "max": 600, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_FIRST_WAIT"]},
+    {"key": "sessions.accountMaxWaitMinutes", "group": "sessions", "title": "Longest wait of a slowed account", "help": "The doubling wait never grows past this, so a guesser can never keep the admin out for long.", "unit": "minutes", "default": 15, "min": 1, "max": 240, "scope": "runtime", "risk": "security", "code": ["portal.ACCOUNT_MAX_WAIT"]},
+    {"key": "sessions.loginAlertMinutes", "group": "sessions", "title": "Gap between wrong-password e-mails", "help": "When the owner account starts to slow down, one e-mail goes through the alerts topic; no other one for this long.", "unit": "minutes", "default": 60, "min": 10, "max": 1440, "scope": "runtime", "risk": "low", "code": ["portal.LOGIN_ALERT_SECONDS"]},
     {
       "key": "tokens.maxDays",
       "group": "tokens",
       "title": "Longest token life",
-      "help": "The most days a student token can be valid when it is created or renewed.",
+      "help": "The most days a user token can be valid when it is created or renewed.",
       "unit": "days",
       "default": 365,
       "min": 1,
@@ -736,7 +781,7 @@
       "key": "tokens.graceDays",
       "group": "tokens",
       "title": "Days a site keeps working offline",
-      "help": "After a token expires, how many days the student's site and backend keep working before they go offline.",
+      "help": "After a token expires, how many days the user's site and backend keep working before they go offline.",
       "unit": "days",
       "default": 3,
       "min": 0,
@@ -753,7 +798,7 @@
       "key": "tokens.warnDays",
       "group": "tokens",
       "title": "Days of warning before a token expires",
-      "help": "How many days before expiry the student is warned.",
+      "help": "How many days before expiry the user is warned.",
       "unit": "days",
       "default": 3,
       "min": 0,
@@ -768,8 +813,8 @@
     {
       "key": "tokens.revealsPerHour",
       "group": "tokens",
-      "title": "Times per hour the teacher can show a master token",
-      "help": "How many times in one hour the teacher page may show a project's master token. A cap against a stolen teacher session copying every token by script.",
+      "title": "Times per hour the admin can show a master token",
+      "help": "How many times in one hour the admin console may show a project's master token. A cap against a stolen admin session copying every token by script.",
       "unit": "times",
       "default": 100,
       "min": 10,
@@ -783,15 +828,15 @@
     {
       "key": "ai.defaultLimitUsd",
       "group": "ai",
-      "title": "Default AI spending cap per student",
-      "help": "The cap a student gets when the teacher turns the class AI on for them. The lowest and highest cap a teacher can set for one student are this setting's range.",
+      "title": "Default AI spending cap per user",
+      "help": "The cap a user gets when the admin turns the platform AI on for them. The lowest and highest cap an admin can set for one user are this setting's range.",
       "unit": "US dollars",
       "default": 0.25,
       "min": 0.01,
       "max": 20.0,
       "scope": "deploy",
       "risk": "careful",
-      "cost": "This is real money per student per period.",
+      "cost": "This is real money per user per period.",
       "env": "AI_DEFAULT_LIMIT_USD",
       "template": "Parameter:AiDefaultLimitUsd",
       "code": [
@@ -804,7 +849,7 @@
       "key": "ai.defaultModel",
       "group": "ai",
       "title": "Default AI model",
-      "help": "The model a student gets when the teacher does not choose one.",
+      "help": "The model a user gets when the admin does not choose one.",
       "unit": "model name",
       "default": "anthropic/claude-haiku-5.5",
       "scope": "deploy",
@@ -819,8 +864,8 @@
     {
       "key": "ai.refreshSeconds",
       "group": "ai",
-      "title": "How often the student page refreshes usage",
-      "help": "The student page asks for AI usage at most this often.",
+      "title": "How often the workspace page refreshes usage",
+      "help": "The workspace page asks for AI usage at most this often.",
       "unit": "seconds",
       "default": 20,
       "min": 5,
@@ -835,7 +880,7 @@
       "key": "ai.studentTimeoutSeconds",
       "group": "ai",
       "title": "Time an AI answer may take",
-      "help": "How long a student's backend may wait for the AI. The front door stops at 29 seconds.",
+      "help": "How long a user's backend may wait for the AI. The front door stops at 29 seconds.",
       "unit": "seconds",
       "default": 27,
       "min": 5,
@@ -852,7 +897,7 @@
       "key": "ai.typicalCallUsd",
       "group": "ai",
       "title": "Typical cost of one AI call",
-      "help": "Used to estimate how many calls a cap allows when showing a student their allowance.",
+      "help": "Used to estimate how many calls a cap allows when showing a user their allowance.",
       "unit": "US dollars",
       "default": 0.00035,
       "min": 0.0001,
@@ -914,10 +959,96 @@
       ]
     },
     {
+      "key": "ai.bedrockEnabled",
+      "group": "ai",
+      "title": "Amazon Bedrock as an AI service",
+      "help": "Off: nothing calls Amazon Bedrock. It is hidden from the admin's AI dialog, left out of the site chat's chain (Gemini's keys, then OpenRouter, answer instead), and anyone set to it is answered by Gemini. The code stays, so switching this on is the only step once the account has Bedrock model access.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "cost": "Bedrock answers are paid by the AWS account.",
+      "env": "AI_BEDROCK_ENABLED",
+      "template": "Parameter:AiBedrockEnabled",
+      "code": [
+        "ai.bedrock_enabled",
+        "chatwoot_runtime.bedrock_enabled"
+      ]
+    },
+    {
+    "key": "ai.routerEnabled",
+    "group": "ai",
+    "title": "Shared AI router with a priority list",
+    "help": "On: the Gemini proxy and the site chat ask models through one router: a route list (Priority 1, Fallback 1, ...), one time limit per call, short random pauses, and a quick move to the next route when one is refused. Off: today's code runs unchanged.",
+    "unit": "true or false",
+    "default": "false",
+    "choices": [
+      "false",
+      "true"
+    ],
+    "scope": "deploy",
+    "risk": "careful",
+    "cost": "A fallback route may cost more per answer than Priority 1.",
+    "env": "AI_ROUTER_ENABLED",
+    "template": "Parameter:AiRouterEnabled",
+    "code": [
+      "ai_router.enabled"
+    ]
+    },
+    {
+    "key": "ai.routeWaitSeconds",
+    "group": "ai",
+    "title": "Wait per try on one AI route",
+    "help": "How long the router waits for one route before it moves on, when the route names no wait of its own. Always cut to the time left in the call.",
+    "unit": "seconds",
+    "default": 12,
+    "min": 3,
+    "max": 28,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_router.WAIT_SECONDS"
+    ]
+    },
+    {
+    "key": "ai.routesCacheSeconds",
+    "group": "ai",
+    "title": "How long the AI route list is kept in memory",
+    "help": "Each function reads the central AI route list again after this many seconds, so a saved change reaches every answer within this time.",
+    "unit": "seconds",
+    "default": 60,
+    "min": 10,
+    "max": 600,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.CACHE_SECONDS"
+    ]
+    },
+    {
+    "key": "ai.maxRoutes",
+    "group": "ai",
+    "title": "Most routes in one AI list",
+    "help": "The most routes one list may hold (Priority 1 and its fallbacks). More routes can make a failing call wait longer before it gives up.",
+    "unit": "routes",
+    "default": 6,
+    "min": 2,
+    "max": 10,
+    "scope": "runtime",
+    "risk": "low",
+    "code": [
+      "ai_routes.MAX_ROUTES"
+    ]
+    },
+    {
       "key": "storage.maxValueKB",
       "group": "storage",
       "title": "Largest stored value",
-      "help": "The biggest single item a student may save in the class database.",
+      "help": "The biggest single item a user may save in the platform database.",
       "unit": "KB",
       "default": 64,
       "min": 1,
@@ -948,7 +1079,7 @@
       "key": "storage.maxFileMB",
       "group": "storage",
       "title": "Largest stored file",
-      "help": "The biggest single file a student may save.",
+      "help": "The biggest single file a user may save.",
       "unit": "MB",
       "default": 5,
       "min": 1,
@@ -963,7 +1094,7 @@
       "key": "storage.maxFiles",
       "group": "storage",
       "title": "Most stored files",
-      "help": "The number of files one student may keep.",
+      "help": "The number of files one user may keep.",
       "unit": "files",
       "default": 100,
       "min": 1,
@@ -978,7 +1109,7 @@
       "key": "storage.maxCollections",
       "group": "storage",
       "title": "Most collection names",
-      "help": "How many different collection names a student may ever use (each is remembered so the teacher can clear them).",
+      "help": "How many different collection names a user may ever use (each is remembered so the admin can clear them).",
       "unit": "collections",
       "default": 50,
       "min": 1,
@@ -992,8 +1123,8 @@
     {
       "key": "storage.dataMB",
       "group": "storage",
-      "title": "Database space per student",
-      "help": "Default database space a student gets; the upper range is the most a teacher may give one student.",
+      "title": "Database space per user",
+      "help": "Default database space a user gets; the upper range is the most an admin may give one user.",
       "unit": "MB",
       "default": 5,
       "min": 1,
@@ -1009,8 +1140,8 @@
     {
       "key": "storage.filesMB",
       "group": "storage",
-      "title": "File space per student",
-      "help": "Default file space a student gets; the upper range is the most a teacher may give one student.",
+      "title": "File space per user",
+      "help": "Default file space a user gets; the upper range is the most an admin may give one user.",
       "unit": "MB",
       "default": 50,
       "min": 1,
@@ -1027,7 +1158,7 @@
       "key": "storage.ops",
       "group": "storage",
       "title": "Storage operations allowance",
-      "help": "Default number of storage operations per period a student gets; the upper range is the most a teacher may give.",
+      "help": "Default number of storage operations per period a user gets; the upper range is the most an admin may give.",
       "unit": "operations",
       "default": 10000,
       "min": 0,
@@ -1133,8 +1264,8 @@
     {
       "key": "knowledge.student.collections",
       "group": "knowledge",
-      "title": "Shelves per student",
-      "help": "Default number of shelves a student gets; the upper range is the most a teacher may give one student.",
+      "title": "Shelves per user",
+      "help": "Default number of shelves a user gets; the upper range is the most an admin may give one user.",
       "unit": "shelves",
       "default": 5,
       "min": 1,
@@ -1149,8 +1280,8 @@
     {
       "key": "knowledge.student.documents",
       "group": "knowledge",
-      "title": "Books per student",
-      "help": "Default number of books a student gets; the upper range is the most a teacher may give.",
+      "title": "Books per user",
+      "help": "Default number of books a user gets; the upper range is the most an admin may give.",
       "unit": "books",
       "default": 20,
       "min": 1,
@@ -1165,8 +1296,8 @@
     {
       "key": "knowledge.student.passages",
       "group": "knowledge",
-      "title": "Passages per student",
-      "help": "Default number of searchable passages a student's books may produce.",
+      "title": "Passages per user",
+      "help": "Default number of searchable passages a user's books may produce.",
       "unit": "passages",
       "default": 5000,
       "min": 100,
@@ -1182,8 +1313,8 @@
     {
       "key": "knowledge.student.stored_mb",
       "group": "knowledge",
-      "title": "Book space per student",
-      "help": "Default storage for a student's books.",
+      "title": "Book space per user",
+      "help": "Default storage for a user's books.",
       "unit": "MB",
       "default": 50,
       "min": 1,
@@ -1199,8 +1330,8 @@
     {
       "key": "knowledge.student.upload_mb",
       "group": "knowledge",
-      "title": "Largest book per student",
-      "help": "Default size limit of one book a student uploads.",
+      "title": "Largest book per user",
+      "help": "Default size limit of one book a user uploads.",
       "unit": "MB",
       "default": 25,
       "min": 1,
@@ -1216,7 +1347,7 @@
       "key": "knowledge.student.searches_limit",
       "group": "knowledge",
       "title": "Searches allowance",
-      "help": "Default searches per period a student gets.",
+      "help": "Default searches per period a user gets.",
       "unit": "searches",
       "default": 500,
       "min": 0,
@@ -1250,7 +1381,7 @@
       "key": "knowledge.student.embed_tokens",
       "group": "knowledge",
       "title": "Reading allowance (embedding tokens)",
-      "help": "Default amount of text, in tokens, a student's books may have turned into search data.",
+      "help": "Default amount of text, in tokens, a user's books may have turned into search data.",
       "unit": "tokens",
       "default": 2000000,
       "min": 0,
@@ -1266,8 +1397,8 @@
     {
       "key": "knowledge.library.collections",
       "group": "knowledge",
-      "title": "Class library: shelves",
-      "help": "Most shelves the shared class library may have (teacher only).",
+      "title": "Platform library: shelves",
+      "help": "Most shelves the shared platform library may have (admin only).",
       "unit": "shelves",
       "default": 20,
       "min": 1,
@@ -1281,8 +1412,8 @@
     {
       "key": "knowledge.library.documents",
       "group": "knowledge",
-      "title": "Class library: books",
-      "help": "Most books the class library may hold.",
+      "title": "Platform library: books",
+      "help": "Most books the platform library may hold.",
       "unit": "books",
       "default": 200,
       "min": 1,
@@ -1296,8 +1427,8 @@
     {
       "key": "knowledge.library.passages",
       "group": "knowledge",
-      "title": "Class library: passages",
-      "help": "Most passages the class library may hold.",
+      "title": "Platform library: passages",
+      "help": "Most passages the platform library may hold.",
       "unit": "passages",
       "default": 60000,
       "min": 100,
@@ -1311,8 +1442,8 @@
     {
       "key": "knowledge.library.stored_mb",
       "group": "knowledge",
-      "title": "Class library: space",
-      "help": "Storage of the class library.",
+      "title": "Platform library: space",
+      "help": "Storage of the platform library.",
       "unit": "MB",
       "default": 1000,
       "min": 1,
@@ -1327,8 +1458,8 @@
     {
       "key": "knowledge.library.upload_mb",
       "group": "knowledge",
-      "title": "Class library: largest book",
-      "help": "Largest book the teacher may add to the class library.",
+      "title": "Platform library: largest book",
+      "help": "Largest book the admin may add to the platform library.",
       "unit": "MB",
       "default": 50,
       "min": 1,
@@ -1450,7 +1581,7 @@
       "key": "knowledge.apiMaxBodyChars",
       "group": "knowledge",
       "title": "Largest knowledge API request",
-      "help": "The biggest request the knowledge API accepts from a student's backend.",
+      "help": "The biggest request the knowledge API accepts from a user's backend.",
       "unit": "characters",
       "default": 20000,
       "min": 1000,
@@ -1659,6 +1790,66 @@
       ]
     },
     {
+      "key": "knowledge.embedAttempts",
+      "group": "knowledge",
+      "title": "Tries for one embedding request",
+      "help": "How many times a batch of passages is sent when the embedding service is busy or failing, with a growing random wait between tries. Reading a book uses this; a question in a search uses fewer.",
+      "unit": "tries",
+      "default": 4,
+      "min": 1,
+      "max": 6,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "embeddings.ATTEMPTS"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedAttempts",
+      "group": "knowledge",
+      "title": "Tries to embed a search question",
+      "help": "How many times a question is sent to the embedding service during a search. More tries do not help once the search's 29 second limit is near.",
+      "unit": "tries",
+      "default": 2,
+      "min": 1,
+      "max": 3,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_ATTEMPTS"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedTimeoutSeconds",
+      "group": "knowledge",
+      "title": "Wait for one question embedding",
+      "help": "How long one try to embed a search question waits for the embedding service. A question is one short text, so a few seconds is plenty.",
+      "unit": "seconds",
+      "default": 8,
+      "min": 2,
+      "max": 20,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_TIMEOUT"
+      ]
+    },
+    {
+      "key": "knowledge.searchEmbedBudgetSeconds",
+      "group": "knowledge",
+      "title": "Time for embedding a search question",
+      "help": "All tries to embed a search question, waits included, end within this time, so the search answers before the HTTP API's 29 second limit. A retry only starts if it fits.",
+      "unit": "seconds",
+      "default": 20,
+      "min": 5,
+      "max": 25,
+      "scope": "runtime",
+      "risk": "careful",
+      "code": [
+        "knowledge_store.SEARCH_EMBED_BUDGET"
+      ]
+    },
+    {
       "key": "knowledge.workers",
       "group": "knowledge",
       "title": "Book readers at once",
@@ -1732,7 +1923,7 @@
       "key": "jobs.perDay",
       "group": "jobs",
       "title": "Background jobs per day",
-      "help": "Default jobs per day a student gets; the upper range is the most a teacher may give.",
+      "help": "Default jobs per day a user gets; the upper range is the most an admin may give.",
       "unit": "jobs",
       "default": 20,
       "min": 0,
@@ -1748,8 +1939,8 @@
     {
       "key": "jobs.concurrent",
       "group": "jobs",
-      "title": "Jobs at once per student",
-      "help": "Default number of jobs one student may run at once; the upper range is the most a teacher may give.",
+      "title": "Jobs at once per user",
+      "help": "Default number of jobs one user may run at once; the upper range is the most an admin may give.",
       "unit": "jobs",
       "default": 1,
       "min": 1,
@@ -1765,7 +1956,7 @@
       "key": "jobs.minutes",
       "group": "jobs",
       "title": "Minutes a job may run",
-      "help": "Default minutes one job may run; the upper range is the most a teacher may give. AWS stops any function at 15 minutes.",
+      "help": "Default minutes one job may run; the upper range is the most an admin may give. AWS stops any function at 15 minutes.",
       "unit": "minutes",
       "default": 5,
       "min": 1,
@@ -1878,8 +2069,8 @@
     {
       "key": "traces.dailyLimit",
       "group": "traces",
-      "title": "Traces per day per student",
-      "help": "Default number of traces a student's app may record per day; the upper range is the most a teacher may give.",
+      "title": "Traces per day per user",
+      "help": "Default number of traces a user's app may record per day; the upper range is the most an admin may give.",
       "unit": "traces",
       "default": 2000,
       "min": 0,
@@ -1986,7 +2177,7 @@
       "key": "traces.clearBatch",
       "group": "traces",
       "title": "Traces removed per call",
-      "help": "Traces removed per call of delete all of a student's traces (the teacher page repeats until done).",
+      "help": "Traces removed per call of delete all of a user's traces (the admin console repeats until done).",
       "unit": "traces",
       "default": 100,
       "min": 10,
@@ -2001,7 +2192,7 @@
       "key": "traces.remindDays",
       "group": "traces",
       "title": "Days between retention reminders",
-      "help": "How often the teacher is reminded to download or clear old traces.",
+      "help": "How often the admin is reminded to download or clear old traces.",
       "unit": "days",
       "default": 30,
       "min": 1,
@@ -2844,7 +3035,7 @@
       "key": "chatwoot.mediaTotalMB",
       "group": "chatwoot",
       "title": "Media space of one business",
-      "help": "How much space all the media files of one business may take together (files not yet used by a version count too). The teacher can give a business more or less with set-limits, up to the maximum here.",
+      "help": "How much space all the media files of one business may take together (files not yet used by a version count too). The admin can give a business more or less with set-limits, up to the maximum here.",
       "unit": "MB",
       "default": 200,
       "min": 1,
@@ -2859,7 +3050,7 @@
       "key": "chatwoot.mediaTotalFiles",
       "group": "chatwoot",
       "title": "Media files of one business",
-      "help": "How many media files one business may keep together. The teacher can give a business more or less with set-limits, up to the maximum here.",
+      "help": "How many media files one business may keep together. The admin can give a business more or less with set-limits, up to the maximum here.",
       "unit": "files",
       "default": 100,
       "min": 1,
@@ -3877,7 +4068,7 @@
       "key": "projects.maxStoredMB",
       "group": "projects",
       "title": "Everything ever stored for a project",
-      "help": "Everything ever uploaded to a project; old versions stay until the teacher compacts it.",
+      "help": "Everything ever uploaded to a project; old versions stay until the admin compacts it.",
       "unit": "MB",
       "default": 150,
       "min": 1,
@@ -3908,8 +4099,8 @@
       "key": "projects.maxMembers",
       "group": "projects",
       "title": "Members of a team project",
-      "help": "How many students a team project may have.",
-      "unit": "students",
+      "help": "How many users a team project may have.",
+      "unit": "users",
       "default": 30,
       "min": 1,
       "max": 200,
@@ -3982,8 +4173,8 @@
     {
       "key": "worker.capMinutes",
       "group": "worker",
-      "title": "Monthly machine minutes (class cap)",
-      "help": "The most minutes the worker machine may run per month for the whole class. The range is the lowest and highest cap a teacher may set.",
+      "title": "Monthly machine minutes (platform cap)",
+      "help": "The most minutes the worker machine may run per month for the whole platform. The range is the lowest and highest cap an admin may set.",
       "unit": "minutes",
       "default": 2400,
       "min": 60,
@@ -4089,7 +4280,7 @@
       "key": "apiThrottles.backendRate",
       "group": "apiThrottles",
       "title": "Backend API: requests per second",
-      "help": "Steady requests per second the student backend API accepts. The installer sets it from the account's concurrency limit.",
+      "help": "Steady requests per second the user backend API accepts. The installer sets it from the account's concurrency limit.",
       "unit": "requests/second",
       "default": 10,
       "min": 1,
@@ -4103,7 +4294,7 @@
       "key": "apiThrottles.backendBurst",
       "group": "apiThrottles",
       "title": "Backend API: burst",
-      "help": "Short burst of requests the student backend API accepts.",
+      "help": "Short burst of requests the user backend API accepts.",
       "unit": "requests",
       "default": 20,
       "min": 1,
@@ -4143,7 +4334,7 @@
       "key": "apiThrottles.storageRate",
       "group": "apiThrottles",
       "title": "Storage API: requests per second",
-      "help": "Steady requests per second the class storage API accepts.",
+      "help": "Steady requests per second the platform storage API accepts.",
       "unit": "requests/second",
       "default": 250,
       "min": 1,
@@ -4156,7 +4347,7 @@
       "key": "apiThrottles.storageBurst",
       "group": "apiThrottles",
       "title": "Storage API: burst",
-      "help": "Short burst the class storage API accepts.",
+      "help": "Short burst the platform storage API accepts.",
       "unit": "requests",
       "default": 500,
       "min": 1,
@@ -4195,7 +4386,7 @@
       "key": "apiThrottles.knowledgeRate",
       "group": "apiThrottles",
       "title": "Knowledge API: requests per second",
-      "help": "Steady requests per second the class knowledge API accepts (searches and upload forms).",
+      "help": "Steady requests per second the platform knowledge API accepts (searches and upload forms).",
       "unit": "requests/second",
       "default": 100,
       "min": 1,
@@ -4208,7 +4399,7 @@
       "key": "apiThrottles.knowledgeBurst",
       "group": "apiThrottles",
       "title": "Knowledge API: burst requests",
-      "help": "The short burst the class knowledge API accepts above its rate.",
+      "help": "The short burst the platform knowledge API accepts above its rate.",
       "unit": "requests",
       "default": 200,
       "min": 1,
@@ -4301,7 +4492,7 @@
       "key": "lambdas.storageMemoryMB",
       "group": "lambdas",
       "title": "Storage function memory",
-      "help": "Memory of the class storage function.",
+      "help": "Memory of the platform storage function.",
       "unit": "MB",
       "default": 1024,
       "min": 128,
@@ -4314,7 +4505,7 @@
       "key": "lambdas.storageTimeoutSeconds",
       "group": "lambdas",
       "title": "Storage function time limit",
-      "help": "Time limit of the class storage function.",
+      "help": "Time limit of the platform storage function.",
       "unit": "seconds",
       "default": 10,
       "min": 3,
@@ -4443,7 +4634,7 @@
       "key": "lambdas.gatewayReservedConcurrency",
       "group": "lambdas",
       "title": "Gateway reserved executions",
-      "help": "Executions kept only for the gateway (every /api call of a student backend). 0 means none. Raise it only after the AWS account's Lambda concurrency limit has been raised (Service Quotas), or the account refuses it.",
+      "help": "Executions kept only for the gateway (every /api call of a user backend). 0 means none. Raise it only after the AWS account's Lambda concurrency limit has been raised (Service Quotas), or the account refuses it.",
       "unit": "executions",
       "default": 0,
       "min": 0,
@@ -4456,7 +4647,7 @@
       "key": "lambdas.storageReservedConcurrency",
       "group": "lambdas",
       "title": "Storage reserved executions",
-      "help": "Executions kept only for the class storage function. 0 means none. Same condition as the gateway: raise the account limit first.",
+      "help": "Executions kept only for the platform storage function. 0 means none. Same condition as the gateway: raise the account limit first.",
       "unit": "executions",
       "default": 0,
       "min": 0,
@@ -4477,6 +4668,19 @@
       "scope": "deploy",
       "risk": "careful",
       "template": "Parameter:ChatwootAdminReservedConcurrency"
+    },
+    {
+      "key": "lambdas.awsMaxAttempts",
+      "group": "lambdas",
+      "title": "Tries per AWS call",
+      "help": "How many times the platform's functions try one AWS call (DynamoDB, S3, Secrets Manager and others) in the standard retry mode. Calls that must never repeat, such as running a user's function, set their own.",
+      "unit": "tries",
+      "default": 3,
+      "min": 1,
+      "max": 5,
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Globals:AWS_MAX_ATTEMPTS"
     },
     {
       "key": "storageLifecycle.uploadsExpireDays",
@@ -4508,8 +4712,8 @@
     {
       "key": "features.backend",
       "group": "features",
-      "title": "Student backends",
-      "help": "Turns on student backends, the gateway and the /api route. Off creates and changes nothing about backends.",
+      "title": "User backends",
+      "help": "Turns on user backends, the gateway and the /api route. Off creates and changes nothing about backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4523,8 +4727,8 @@
     {
       "key": "features.ai",
       "group": "features",
-      "title": "Class AI connector",
-      "help": "Lets the teacher give a student's backend a capped, revocable AI key. Needs student backends.",
+      "title": "Platform AI connector",
+      "help": "Lets the admin give a user's backend a capped, revocable AI key. Needs user backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4538,8 +4742,8 @@
     {
       "key": "features.aiGemini",
       "group": "features",
-      "title": "Google Gemini for the class AI",
-      "help": "Lets the teacher give a student Google Gemini instead of OpenRouter. Needs the class AI.",
+      "title": "Google Gemini for the platform AI",
+      "help": "Lets the admin give a user Google Gemini instead of OpenRouter. Needs the platform AI.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4553,8 +4757,8 @@
     {
       "key": "features.storage",
       "group": "features",
-      "title": "Class storage connector",
-      "help": "Gives students' backends a small database and file area with hard caps. Needs student backends.",
+      "title": "Platform storage connector",
+      "help": "Gives users' backends a small database and file area with hard caps. Needs user backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4568,8 +4772,8 @@
     {
       "key": "features.knowledge",
       "group": "features",
-      "title": "Class knowledge connector",
-      "help": "Gives students' backends searchable books, and the class one shared library. Needs student backends.",
+      "title": "Platform knowledge connector",
+      "help": "Gives users' backends searchable books, and the platform one shared library. Needs user backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4584,7 +4788,7 @@
       "key": "features.connector",
       "group": "features",
       "title": "Claude connector",
-      "help": "Students add the portal to Claude and sign in with their token. This version only shows the site's status.",
+      "help": "Users add the portal to Claude and sign in with their token. This version only shows the site's status.",
       "unit": "true or false",
       "default": "false",
       "choices": ["false", "true"],
@@ -4596,7 +4800,7 @@
       "key": "features.traces",
       "group": "features",
       "title": "Traces",
-      "help": "A step-by-step record of answers, stored per student and deleted automatically. Needs student backends.",
+      "help": "A step-by-step record of answers, stored per user and deleted automatically. Needs user backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4611,7 +4815,7 @@
       "key": "features.leads",
       "group": "features",
       "title": "Lead analytics",
-      "help": "A small enquiry card on the sites of projects you switch it on for, and one Leads tab for every site's leads. Creates the leads table, a small public API and its function. Does not need student backends.",
+      "help": "A small enquiry card on the sites of projects you switch it on for, and one Leads tab for every site's leads. Creates the leads table, a small public API and its function. Does not need user backends.",
       "unit": "true or false",
       "default": "false",
       "choices": [
@@ -4657,7 +4861,7 @@
       "key": "features.chatwoot",
       "group": "features",
       "title": "Chatwoot Agent Bot adapter",
-      "help": "A webhook for Chatwoot Agent Bots: checks the signature, ignores repeats and the bot's own messages, and hands each customer message to a worker. Needs no student backends.",
+      "help": "A webhook for Chatwoot Agent Bots: checks the signature, ignores repeats and the bot's own messages, and hands each customer message to a worker. Needs no user backends.",
       "unit": "true or false",
       "default": "false",
       "scope": "deploy",
@@ -4668,11 +4872,12 @@
       ],
       "template": "Parameter:ChatwootEnabled"
     },
+    {"key": "features.workflowEngine", "group": "features", "title": "Workflow engine", "help": "Jobs that can wait run on n8n on the owner's laptop, which pulls them from a queue and sends back signed results; a job past its deadline runs its fallback on AWS. Needs the Chatwoot adapter. Live customer replies never wait on it.", "unit": "true or false", "default": "false", "scope": "deploy", "risk": "careful", "choices": ["false", "true"], "template": "Parameter:WorkflowEngineEnabled"},
     {
       "key": "install.rootDomain",
       "group": "install",
       "title": "Platform domain",
-      "help": "The domain student sites are served from (for example apps.example.com). Empty serves them from the CDN address instead.",
+      "help": "The domain user sites are served from (for example apps.example.com). Empty serves them from the CDN address instead.",
       "unit": "domain",
       "default": "",
       "scope": "deploy",
@@ -4706,10 +4911,40 @@
       "template": "Parameter:PortalAlias"
     },
     {
+      "key": "install.previewEnabled",
+      "group": "install",
+      "title": "Preview addresses for projects",
+      "help": "Gives every project a private preview address, <slug>.preview.<domain>, next to its live one (docs/PREVIEW.md). Needs the domain, a certificate that also covers *.preview.<domain> and that DNS record. Keep false until both exist.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "low",
+      "template": "Parameter:PreviewEnabled"
+    },
+    {
+      "key": "install.leadsSummaryEnabled",
+      "group": "install",
+      "title": "Lead summaries for the new portal",
+      "help": "Exact lead counts, new leads per day and the first-contact time for the new portal's Leads charts, a time stamp on each lead status change, and the site chat's lead counters per agent (docs/PORTAL_APP.md). Reads only; no new table. Keep false to change nothing.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "low",
+      "template": "Parameter:LeadsSummaryEnabled"
+    },
+    {
       "key": "install.keysParameter",
       "group": "install",
       "title": "Parameter holding the signing keys",
-      "help": "The name of the AWS parameter that holds the students' access keys.",
+      "help": "The name of the AWS parameter that holds the users' access keys.",
       "unit": "parameter name",
       "default": "/student-deploy/keys",
       "scope": "deploy",
@@ -4719,19 +4954,20 @@
     {
       "key": "install.teacherParameter",
       "group": "install",
-      "title": "Parameter holding the teacher password",
-      "help": "The name of the AWS parameter that holds the teacher's password hash.",
+      "title": "Parameter holding the admin password",
+      "help": "The name of the AWS parameter that holds the admin's password hash.",
       "unit": "parameter name",
       "default": "/student-deploy/teacher",
       "scope": "deploy",
       "risk": "low",
       "template": "Parameter:TeacherParameterName"
     },
+    {"key": "install.originSecret", "group": "install", "title": "Origin secret", "help": "The random value CloudFront sends to the platform's APIs so the visitor address can be trusted. The installer makes it and keeps it in an encrypted SSM parameter; empty uses the older value from the stack id.", "unit": "secret", "default": "", "scope": "deploy", "risk": "security", "template": "Parameter:OriginSecret"},
     {
       "key": "install.tenantDistributionId",
       "group": "install",
       "title": "Custom-domain distribution",
-      "help": "The CloudFront multi-tenant distribution used for students' own domains. Empty switches the custom-domain feature off.",
+      "help": "The CloudFront multi-tenant distribution used for users' own domains. Empty switches the custom-domain feature off.",
       "unit": "id",
       "default": "",
       "scope": "deploy",
@@ -4753,7 +4989,7 @@
       "key": "install.connectionGroupId",
       "group": "install",
       "title": "Custom-domain connection group",
-      "help": "The CloudFront connection group the student domains join. Empty uses the default one.",
+      "help": "The CloudFront connection group the user domains join. Empty uses the default one.",
       "unit": "id",
       "default": "",
       "scope": "deploy",
@@ -4788,7 +5024,7 @@
       "key": "install.authGoogleParameter",
       "group": "install",
       "title": "Parameter holding the Google sign-in setting",
-      "help": "The name of the AWS parameter (SecureString) that holds the Google client id and secret for sign-in in student apps. The teacher stores it once.",
+      "help": "The name of the AWS parameter (SecureString) that holds the Google client id and secret for sign-in in user apps. The admin stores it once.",
       "default": "/student-deploy/auth-google",
       "scope": "deploy",
       "risk": "security",
@@ -4798,8 +5034,8 @@
     {
       "key": "install.backendEnvParameterPrefix",
       "group": "install",
-      "title": "Where a move leaves student backend settings",
-      "help": "Where a move between accounts leaves each student backend's own settings (one SecureString per site). The portal puts them on the new function when the student publishes the backend, then deletes the parameter. Another platform in the same account gets its own.",
+      "title": "Where a move leaves user backend settings",
+      "help": "Where a move between accounts leaves each user backend's own settings (one SecureString per site). The portal puts them on the new function when the user publishes the backend, then deletes the parameter. Another platform in the same account gets its own.",
       "default": "/student-deploy/backend-env",
       "scope": "deploy",
       "risk": "security",
@@ -4810,7 +5046,7 @@
       "key": "auth.sessionDays",
       "group": "auth",
       "title": "How long a visitor stays signed in",
-      "help": "Days a visitor of a student app stays signed in before they must sign in with Google again. Applies to apps when sign-in is next turned on or their backend is next published.",
+      "help": "Days a visitor of a user app stays signed in before they must sign in with Google again. Applies to apps when sign-in is next turned on or their backend is next published.",
       "unit": "days",
       "default": 7,
       "min": 1,
@@ -4825,7 +5061,7 @@
       "key": "identity.maxListedEmails",
       "group": "identity",
       "title": "Most e-mail addresses on the invite list",
-      "help": "How many individual e-mail addresses the teacher may list as allowed to sign in with Google. Keeps the admission record small.",
+      "help": "How many individual e-mail addresses the admin may list as allowed to sign in with Google. Keeps the admission record small.",
       "unit": "addresses",
       "default": 300,
       "min": 1,
@@ -4840,7 +5076,7 @@
       "key": "identity.maxListedDomains",
       "group": "identity",
       "title": "Most e-mail domains on the allow list",
-      "help": "How many e-mail domains (for example a school's) the teacher may list as allowed to sign in with Google.",
+      "help": "How many e-mail domains (for example a school's) the admin may list as allowed to sign in with Google.",
       "unit": "domains",
       "default": 10,
       "min": 1,
@@ -4855,7 +5091,7 @@
       "key": "identity.signInAttemptsPerMinute",
       "group": "identity",
       "title": "Google sign-in attempts per minute",
-      "help": "How many times a minute one network address may try to finish a sign-in with Google or ask for a pairing code. A whole class behind one school network signs in together, so the default is generous. Protects the sign-in service from floods.",
+      "help": "How many times a minute one network address may try to finish a sign-in with Google or ask for a pairing code. A whole platform behind one school network signs in together, so the default is generous. Protects the sign-in service from floods.",
       "unit": "attempts",
       "default": 60,
       "min": 1,
@@ -4870,7 +5106,7 @@
       "key": "identity.personalTokenDays",
       "group": "identity",
       "title": "How long a paired computer stays signed in",
-      "help": "Days a computer paired with a student's Google account keeps working before the student pairs it again (npm run login). A leaked personal token stops working after this.",
+      "help": "Days a computer paired with a user's Google account keeps working before the user pairs it again (npm run login). A leaked personal token stops working after this.",
       "unit": "days",
       "default": 30,
       "min": 1,
@@ -4899,8 +5135,8 @@
     {
       "key": "identity.pendingPerStudent",
       "group": "identity",
-      "title": "Most waiting requests per student",
-      "help": "How many requests one student may have waiting for the teacher at once.",
+      "title": "Most waiting requests per user",
+      "help": "How many requests one user may have waiting for the admin at once.",
       "unit": "requests",
       "default": 3,
       "min": 1,
@@ -4914,8 +5150,8 @@
     {
       "key": "identity.requestsPerDay",
       "group": "identity",
-      "title": "Most requests per student per day",
-      "help": "How many requests one student may send in a day, whatever their answer.",
+      "title": "Most requests per user per day",
+      "help": "How many requests one user may send in a day, whatever their answer.",
       "unit": "requests",
       "default": 10,
       "min": 1,
@@ -4929,8 +5165,8 @@
     {
       "key": "identity.pendingTotal",
       "group": "identity",
-      "title": "Most waiting requests in the whole class",
-      "help": "The teacher's inbox stops taking new requests when this many are waiting. Protects the teacher from a flood.",
+      "title": "Most waiting requests in the whole platform",
+      "help": "The admin's inbox stops taking new requests when this many are waiting. Protects the admin from a flood.",
       "unit": "requests",
       "default": 200,
       "min": 10,
@@ -4945,7 +5181,7 @@
       "key": "identity.requestTtlDays",
       "group": "identity",
       "title": "How long a request is kept",
-      "help": "Days after which an old request disappears from the inbox and the student's list.",
+      "help": "Days after which an old request disappears from the inbox and the user's list.",
       "unit": "days",
       "default": 30,
       "min": 1,
@@ -4960,7 +5196,7 @@
       "key": "identity.pairMinutes",
       "group": "identity",
       "title": "How long a pairing code lasts",
-      "help": "Minutes a code shown by npm run login stays valid for the student to approve in the portal.",
+      "help": "Minutes a code shown by npm run login stays valid for the user to approve in the portal.",
       "unit": "minutes",
       "default": 10,
       "min": 2,
@@ -4975,7 +5211,7 @@
       "key": "identity.devicesPerSite",
       "group": "identity",
       "title": "Most paired computers per person and project",
-      "help": "How many computers one person may pair with one project at the same time. The student can sign one out to pair another.",
+      "help": "How many computers one person may pair with one project at the same time. The user can sign one out to pair another.",
       "unit": "computers",
       "default": 5,
       "min": 1,
@@ -4990,7 +5226,7 @@
       "key": "identity.peoplePerProject",
       "group": "identity",
       "title": "Most people on one project",
-      "help": "How many people (members plus e-mail invitations still waiting) one project may have. The teacher adds them on the project's card.",
+      "help": "How many people (members plus e-mail invitations still waiting) one project may have. The admin adds them on the project's card.",
       "unit": "people",
       "default": 50,
       "min": 1,
@@ -5053,14 +5289,14 @@
       "key": "capabilities.appMonthlyCapUsd",
       "group": "capabilities",
       "title": "AWS extras: monthly cap per app",
-      "help": "The most one app's granted AWS extras (schedule, queue, table, bucket) may cost in a calendar month. At 80% the teacher gets an e-mail; at the cap the extras are paused until the new month. The teacher can set another cap for one app.",
+      "help": "The most one app's granted AWS extras (schedule, queue, table, bucket) may cost in a calendar month. At 80% the admin gets an e-mail; at the cap the extras are paused until the new month. The admin can set another cap for one app.",
       "unit": "US dollars",
       "default": 5.0,
       "min": 0.5,
       "max": 100.0,
       "scope": "runtime",
       "risk": "careful",
-      "cost": "Real money on the teacher's AWS bill, measured once a day, so a fast burst can pass the cap by up to one day of use.",
+      "cost": "Real money on the admin's AWS bill, measured once a day, so a fast burst can pass the cap by up to one day of use.",
       "code": [
         "extras.APP_CAP_USD"
       ]
@@ -5068,15 +5304,15 @@
     {
       "key": "capabilities.classMonthlyCapUsd",
       "group": "capabilities",
-      "title": "AWS extras: monthly cap for the class",
-      "help": "The most all granted AWS extras together may cost in a calendar month. At the cap every app's extras are paused until the new month or until the teacher raises it.",
+      "title": "AWS extras: monthly cap for the platform",
+      "help": "The most all granted AWS extras together may cost in a calendar month. At the cap every app's extras are paused until the new month or until the admin raises it.",
       "unit": "US dollars",
       "default": 50.0,
       "min": 1.0,
       "max": 1000.0,
       "scope": "runtime",
       "risk": "careful",
-      "cost": "Real money on the teacher's AWS bill, measured once a day.",
+      "cost": "Real money on the admin's AWS bill, measured once a day.",
       "code": [
         "extras.CLASS_CAP_USD"
       ]
@@ -5084,8 +5320,8 @@
     {
       "key": "playground.reposPerHour",
       "group": "playground",
-      "title": "New playground repos per hour (whole class)",
-      "help": "At most this many repos are made in the class GitHub organisation in one clock hour. GitHub itself allows about 50 an hour for content-creating calls; staying lower keeps the App clear of its limits.",
+      "title": "New playground repos per hour (whole platform)",
+      "help": "At most this many repos are made in the platform GitHub organisation in one clock hour. GitHub itself allows about 50 an hour for content-creating calls; staying lower keeps the App clear of its limits.",
       "unit": "repos",
       "default": 20,
       "min": 1,
@@ -5112,13 +5348,13 @@
       ]
     },
     {"key": "playground.repoPrefix", "group": "playground", "title": "Prefix for playground repo names", "help": "Put in front of every new playground repo's name, for example 2027- makes 2027-robot-club. Empty (the default) names the repo after the site. Lowercase letters, digits and dashes, at most 12 characters; anything else is ignored. Only affects repos made after you change it.", "default": "", "scope": "runtime", "risk": "low", "code": ["playground.REPO_PREFIX"]},
-    {"key": "playground.autoOn", "group": "playground", "title": "Switch the Playground on for every accepted request", "help": "false (default): a project gets the Playground only when the student asks for it and you accept, or you switch it on in the drawer. true: every new project made by accepting a request has it on. Projects that exist already are not changed.", "default": "false", "choices": ["false", "true"], "scope": "runtime", "risk": "low", "code": ["playground.AUTO_ON"]},
-    {"key": "playground.editors", "group": "playground", "title": "Editors offered on a playground", "help": "Which buttons a student sees once the repo is ready, separated by commas: claude (Claude Code on the web), codespaces, githubdev. Remove one to hide it. Claude Code needs a paid Claude plan for each student, so you may want to hide it.", "default": "claude,codespaces,githubdev", "scope": "runtime", "risk": "low", "code": ["playground.EDITORS_SHOWN"]},
+    {"key": "playground.autoOn", "group": "playground", "title": "Switch the Playground on for every accepted request", "help": "false (default): a project gets the Playground only when the user asks for it and you accept, or you switch it on in the drawer. true: every new project made by accepting a request has it on. Projects that exist already are not changed.", "default": "false", "choices": ["false", "true"], "scope": "runtime", "risk": "low", "code": ["playground.AUTO_ON"]},
+    {"key": "playground.editors", "group": "playground", "title": "Editors offered on a playground", "help": "Which buttons a user sees once the repo is ready, separated by commas: claude (Claude Code on the web), codespaces, githubdev. Remove one to hide it. Claude Code needs a paid Claude plan for each user, so you may want to hide it.", "default": "claude,codespaces,githubdev", "scope": "runtime", "risk": "low", "code": ["playground.EDITORS_SHOWN"]},
     {
       "key": "install.githubParameter",
       "group": "install",
       "title": "Parameter holding the Playground's GitHub App",
-      "help": "The name of the AWS parameter (SecureString) that holds the Playground's GitHub App: organisation, app id, client id and secret, private key. The teacher stores it once with node admin.mjs github-setup. Empty means the Playground is off.",
+      "help": "The name of the AWS parameter (SecureString) that holds the Playground's GitHub App: organisation, app id, client id and secret, private key. The admin stores it once with node admin.mjs github-setup. Empty means the Playground is off.",
       "default": "/student-deploy/github-app",
       "scope": "deploy",
       "risk": "security",
@@ -5128,24 +5364,96 @@
     {"key": "exports.pageRows", "group": "exports", "title": "Most rows in one export page", "help": "One call returns at most this many rows (the browser joins the pages), so an answer stays far below the 6 MB limit of a function answer.", "unit": "rows", "default": 2000, "min": 100, "max": 5000, "scope": "runtime", "risk": "low", "code": ["exports.PAGE_ROWS"]},
     {"key": "exports.maxRows", "group": "exports", "title": "Most rows in one export file", "help": "A leads file stops at this many rows (newest first); filter by site, status or search to reach older ones.", "unit": "rows", "default": 20000, "min": 1000, "max": 100000, "scope": "runtime", "risk": "low", "code": ["exports.MAX_ROWS"]},
     {"key": "exports.checkBatch", "group": "exports", "title": "Projects checked live in one call", "help": "The sites status export asks this many sites for their page in one call (ten at a time, 5 seconds each at most), so a call stays inside the 29 second limit of the portal function.", "unit": "projects", "default": 20, "min": 5, "max": 40, "scope": "runtime", "risk": "low", "code": ["exports.CHECK_BATCH"]},
-    {"key": "exports.perHour", "group": "exports", "title": "Most exports an hour", "help": "The teacher can start at most this many export files an hour (a file of several pages counts once). Bounds a runaway script or a stolen session.", "unit": "exports", "default": 30, "min": 5, "max": 500, "scope": "runtime", "risk": "low", "code": ["exports.PER_HOUR"]},
+    {"key": "exports.perHour", "group": "exports", "title": "Most exports an hour", "help": "The admin can start at most this many export files an hour (a file of several pages counts once). Bounds a runaway script or a stolen session.", "unit": "exports", "default": 30, "min": 5, "max": 500, "scope": "runtime", "risk": "low", "code": ["exports.PER_HOUR"]},
     {"key": "leads.retentionDays", "group": "leads", "title": "How long a lead is kept", "help": "Days a lead (name, phone, e-mail and where it came from) is kept before it expires by itself. The card tells the visitor this number.", "unit": "days", "default": 180, "min": 30, "max": 730, "scope": "runtime", "risk": "careful", "code": ["leads.RETENTION_DAYS"]},
     {"key": "leads.maxPerSiteDay", "group": "leads", "title": "Most new leads per site per day", "help": "A site takes at most this many enquiries in one day (UTC); more are refused with a polite message. Bounds the damage of a spam run.", "unit": "leads", "default": 200, "min": 10, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.MAX_PER_SITE_DAY"]},
     {"key": "leads.perIpPerHour", "group": "leads", "title": "Most forms from one connection per hour", "help": "A visitor connection (IP address) may send at most this many forms in one clock hour, across all sites.", "unit": "forms", "default": 5, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["leads.PER_IP_HOUR"]},
     {"key": "leads.perContactPerDay", "group": "leads", "title": "Most forms from one phone or e-mail per day", "help": "The same phone number or e-mail address may send at most this many forms in one day (UTC).", "unit": "forms", "default": 3, "min": 1, "max": 50, "scope": "runtime", "risk": "low", "code": ["leads.PER_CONTACT_DAY"]},
     {"key": "leads.minFillMs", "group": "leads", "title": "Fastest believable form", "help": "A form sent less than this many milliseconds after the card opened is treated as a bot and dropped silently.", "unit": "milliseconds", "default": 3000, "min": 0, "max": 30000, "scope": "runtime", "risk": "low", "code": ["leads.MIN_FILL_MS"]},
-    {"key": "leads.listMax", "group": "leads", "title": "Most leads in one Leads tab page", "help": "The teacher's Leads tab and the CSV export show at most this many leads at once (newest first); filter by site or status to see older ones.", "unit": "leads", "default": 500, "min": 50, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.LIST_MAX"]},
-    {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The teacher can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
+    {"key": "leads.listMax", "group": "leads", "title": "Most leads in one Leads tab page", "help": "The admin's Leads tab and the CSV export show at most this many leads at once (newest first); filter by site or status to see older ones.", "unit": "leads", "default": 500, "min": 50, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads.LIST_MAX"]},
+    {"key": "leads.summaryMaxDays", "group": "leads", "title": "Longest lead summary", "help": "The new portal's lead summary (LeadsSummaryEnabled) counts new leads per day for at most this many days.", "unit": "days", "default": 90, "min": 7, "max": 730, "scope": "runtime", "risk": "low", "code": ["leads_summary.MAX_DAYS"]},
+    {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The admin can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
+    {"key": "leads.buttonLiftPx", "group": "leads", "title": "How far the Enquire button can be raised", "help": "The admin can raise a project's floating Enquire button (and its card) by up to this many pixels, so it clears the site's own bottom bars, such as a sticky offer bar or a WhatsApp button. New projects start at the default.", "unit": "pixels", "default": 0, "min": 0, "max": 200, "scope": "runtime", "risk": "low", "code": ["leads.BUTTON_LIFT"]},
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
-    {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"}
+    {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"},
+    {"key": "engine.name", "group": "engine", "title": "The engine's name", "help": "The engine's short name, shown in Studio. Its signing secret is workflow-engine/<stack name>/<name> in Secrets Manager.", "unit": "name", "default": "laptop", "scope": "deploy", "risk": "careful", "env": "WORKFLOW_ENGINE_NAME", "template": "Parameter:WorkflowEngineName"},
+    {"key": "engine.timestampToleranceSeconds", "group": "engine", "title": "How old a signed engine call may be", "help": "A call from the engine whose signed time differs from the platform's clock by more than this is refused, so a captured call cannot be replayed later.", "unit": "seconds", "default": 300, "min": 30, "max": 3600, "scope": "runtime", "risk": "security", "code": ["workflow_engine.SKEW_SECONDS"]},
+    {"key": "engine.onlineSeconds", "group": "engine", "title": "When the engine shows offline", "help": "Studio shows the engine offline when its last heartbeat (one a minute) is older than this.", "unit": "seconds", "default": 180, "min": 90, "max": 3600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.ONLINE_SECONDS"]},
+    {"key": "engine.maxInputKB", "group": "engine", "title": "Largest job input", "help": "The biggest input a job may carry. It travels only in the queue message, never in the job record.", "unit": "KB", "default": 32, "min": 1, "max": 200, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_INPUT"]},
+    {"key": "engine.maxResultKB", "group": "engine", "title": "Largest job result", "help": "The biggest result the engine may report for a job; it is kept on the job record.", "unit": "KB", "default": 16, "min": 1, "max": 64, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_RESULT"]},
+    {"key": "engine.maxActions", "group": "engine", "title": "Actions in one engine event", "help": "How many actions (such as an owner note) one event from the engine may ask for.", "unit": "actions", "default": 20, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_ACTIONS"]},
+    {"key": "engine.maxNoteChars", "group": "engine", "title": "Length of an owner note", "help": "The longest owner note a job may carry.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_NOTE"]},
+    {"key": "engine.maxNotes", "group": "engine", "title": "Owner notes on one job", "help": "How many owner notes one job keeps; later ones replace the oldest.", "unit": "notes", "default": 20, "min": 1, "max": 100, "scope": "runtime", "risk": "low", "code": ["workflow_engine.MAX_NOTES"]},
+    {"key": "engine.jobListSize", "group": "engine", "title": "Jobs Studio can list", "help": "How many of a business's newest jobs Studio can list.", "unit": "jobs", "default": 200, "min": 10, "max": 1000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.INDEX_SIZE"]},
+    {"key": "engine.jobsPerHour", "group": "engine", "title": "Jobs due in one hour", "help": "How many jobs may have their deadline in the same hour (all businesses together). More are refused, so the sweeper's hour list stays small.", "unit": "jobs", "default": 5000, "min": 100, "max": 10000, "scope": "runtime", "risk": "low", "code": ["workflow_engine.BUCKET_LIMIT"]},
+    {"key": "engine.eventKeepDays", "group": "engine", "title": "How long an engine event is remembered", "help": "How long the record that an event or action was seen is kept, so a repeat is recognised. Only ids and times.", "unit": "days", "default": 15, "min": 1, "max": 30, "scope": "runtime", "risk": "low", "code": ["workflow_engine.EVENT_TTL"]},
+    {"key": "engine.jobKeepDays", "group": "engine", "title": "How long a finished job is kept", "help": "Days a job record stays after its deadline before DynamoDB removes it.", "unit": "days", "default": 90, "min": 7, "max": 365, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TTL"]},
+    {"key": "engine.deadlineHelloSeconds", "group": "engine", "title": "Deadline of a hello job", "help": "How long a hello test job may wait for the engine before its fallback runs.", "unit": "seconds", "default": 3600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {
+      "key": "staff.enabled",
+      "group": "staff",
+      "title": "Admin e-mails for the admin console",
+      "help": "Lets the owner add admin e-mail addresses that sign in with Google and work projects, requests, leads and the Inbox; a few risky actions stay the owner's. The owner may also set an owner e-mail that signs in with Google. Off: only the owner's password login opens the admin console, as before.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": ["false", "true"],
+      "scope": "deploy",
+      "risk": "security",
+      "env": "STAFF_ENABLED",
+      "template": "Parameter:StaffEnabled",
+      "code": ["staff.enabled"]
+    },
+    {
+      "key": "staff.maxAdmins",
+      "group": "staff",
+      "title": "Most admins",
+      "help": "How many admin e-mail addresses the owner may add, besides the owner.",
+      "unit": "admins",
+      "default": 5,
+      "min": 1,
+      "max": 20,
+      "scope": "runtime",
+      "risk": "security",
+      "code": ["staff.MAX_ADMINS"]
+    },
+    {
+      "key": "staff.activityDays",
+      "group": "staff",
+      "title": "Days the activity record is kept",
+      "help": "How long Settings, Activity keeps each change made by the owner or an admin (who, what, when).",
+      "unit": "days",
+      "default": 365,
+      "min": 30,
+      "max": 730,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["staff.ACTIVITY_SECONDS"]
+    }
   ],
   "fixed": [
-    {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit a teacher tunes."},
-    {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit a teacher tunes."},
+    {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter user's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
+    {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not an admin's knob."},
+    {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},
+    {"code": "ai_health.BUCKET_SECONDS", "reason": "One failure counter per route per minute (60 s): the unit of the health rule."},
+    {"code": "ai_health.CACHE_SECONDS", "reason": "A function re-reads a route's health at most every 10 s, so health reads stay cheap."},
+    {"code": "ai_health.DAY_TTL_SECONDS", "reason": "Daily AI route counters are kept five weeks, then DynamoDB removes them."},
+    {"code": "ai_routes.HISTORY", "reason": "Earlier saves of the AI route list kept on its item (20), so an admin can see what changed: a record, not a limit an admin tunes."},
+    {"code": "ai_router.RETRY_STATUSES", "reason": "HTTP statuses that mean busy for a moment (408, 429, 500, 502, 503, 504): the meaning of each status, documented in AI_CONNECTOR.md section 14, not a limit an admin tunes."},
+    {"code": "ai_router.NEXT_STATUSES", "reason": "HTTP statuses that mean this route cannot answer (401, 402, 403, 404): the meaning of each status, not a limit an admin tunes."},
+    {"code": "ai_router.PAUSE_BASE", "reason": "First pause before a busy route is tried again (0.5 s, random below it): kept short so a fallback still fits the call's time limit."},
+    {"code": "ai_router.PAUSE_CAP", "reason": "Longest pause before a busy route is tried again (4 s), and the longest Retry-After kept: more would leave no time for the next route."},
+    {"code": "ai_router.RESERVE_SECONDS", "reason": "Seconds kept free at the end of an AI call (1) for the caller's own work after the answer: part of the time limit's design, not a tuning knob."},
+    {"code": "ai_router.MIN_TRY_SECONDS", "reason": "Shortest try worth making (2 s): a model cannot answer faster, so the call stops instead of a try that is sure to time out."},
+    {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Undo (5): the history the portal shows, private zips under releases/, not a limit an admin tunes."},
+    {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit an admin tunes."},
+    {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit an admin tunes."},
     {"code": "leads.GONE_KEEP_DAYS", "reason": "Days a \"deleted on request\" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details."},
-    {"code": "storage_api.FORGET_PER_DAY", "reason": "Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the teacher's Leads tab, not a limit a teacher tunes."},
+    {"code": "storage_api.FORGET_PER_DAY", "reason": "Account deletions a day that may remove one site's leads (20): a guard so an app cannot empty the admin's Leads tab, not a limit an admin tunes."},
     {"code": "exports.CHECK_TIMEOUT", "reason": "Seconds one live site check waits (5): ten checks at once must finish inside the 29 second limit of the portal function."},
     {"code": "exports.SLOW_MS", "reason": "Milliseconds after which the sites status export calls a site slow (3000): a label, not a limit."},
     {"code": "exports.HISTORY_KEEP", "reason": "How many past exports the Exports tab remembers (100): a short history, no personal data."},
@@ -5154,7 +5462,7 @@
     {"code": "site_feedback.MAX_DETAILS", "reason": "Characters in a site feedback message's details (2000): the field length of the kit's form."},
     {"code": "site_feedback.MAX_AREA", "reason": "Characters kept of the part of the site a message is about (40): a label."},
     {"code": "site_feedback.PER_IP_LIMIT", "reason": "Site feedback messages one visitor may send to one site in 10 minutes (5): a spam guard, said in the form's own words."},
-    {"code": "site_feedback.PER_SITE_PER_DAY", "reason": "Site feedback messages one site keeps per day (200): bounds the table and the teacher's inbox."},
+    {"code": "site_feedback.PER_SITE_PER_DAY", "reason": "Site feedback messages one site keeps per day (200): bounds the table and the admin's inbox."},
     {"code": "site_feedback.MAX_CONTEXT", "reason": "Characters kept of each page detail (path, window size, language, kit version) sent with site feedback (120)."},
     {"code": "site_feedback.PER_IP_WINDOW", "reason": "Seconds of the per-visitor site feedback window (600, ten minutes), said in the form's own words."},
     {"code": "site_feedback.KEEP_DAYS", "reason": "Days a site feedback message is kept (180): the same as the portal's own feedback, said in the form."},
@@ -5172,7 +5480,7 @@
     },
     {
       "code": "extras.WARN_PERCENT",
-      "reason": "The share of a monthly cap at which the teacher is warned (80%), the figure in the plan."
+      "reason": "The share of a monthly cap at which the admin is warned (80%), the figure in the plan."
     },
     {
       "code": "extras.PRICES",
@@ -5188,19 +5496,19 @@
     },
     {
       "code": "resource_requests.MAX_ITEMS",
-      "reason": "The most capabilities in one resource request (6): enough for a project's real needs, short enough for one card the teacher can read."
+      "reason": "The most capabilities in one resource request (6): enough for a project's real needs, short enough for one card the admin can read."
     },
     {
       "code": "resource_requests.MAX_TEXT",
-      "reason": "The longest justification field of a resource request (600 characters): enough for a reason in plain words, short enough for the teacher to read on one card."
+      "reason": "The longest justification field of a resource request (600 characters): enough for a reason in plain words, short enough for the admin to read on one card."
     },
     {
       "code": "resource_requests.MAX_REASON",
-      "reason": "The longest teacher note on a resource request (300 characters): the same length as the note on a setting request."
+      "reason": "The longest admin note on a resource request (300 characters): the same length as the note on a setting request."
     },
     {
       "code": "resource_requests.PER_DAY",
-      "reason": "Resource requests one project may send a day (5): a guard against a looping AI editor, not a class setting."
+      "reason": "Resource requests one project may send a day (5): a guard against a looping AI editor, not a platform setting."
     },
     {
       "code": "resource_requests.WAIT_DAYS",
@@ -5212,7 +5520,7 @@
     },
     {
       "code": "resource_requests.NOTIFY_EVERY_SECONDS",
-      "reason": "At most one resource-request e-mail to the teacher every 600 seconds (10 minutes): keeps a busy class from flooding the mailbox; the Requests tab always lists them all."
+      "reason": "At most one resource-request e-mail to the admin every 600 seconds (10 minutes): keeps a busy platform from flooding the mailbox; the Requests tab always lists them all."
     },
     {
       "code": "chatwoot_media.MAX_LIBRARY_ITEMS",
@@ -5232,7 +5540,7 @@
     },
     {
       "code": "portal.STUDENT_PREVIEW_SECONDS",
-      "reason": "The teacher's student view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for a teacher looking at a student page, not a limit a class tunes. A longer one would weaken the safety of a session that can change a live project."
+      "reason": "The admin's user view lasts one hour and cannot be renewed (docs/notes/TEACHER-STUDENT-VIEW-PLAN.md): a short window for an admin looking at a workspace page, not a limit a platform tunes. A longer one would weaken the safety of a session that can change a live project."
     },
     {
       "code": "chatwoot_projects.NOTIFY_PER_DAY",
@@ -5371,10 +5679,6 @@
       "reason": "Derived: twice the largest stored value (storage.maxValueKB), so it follows that setting."
     },
     {
-      "code": "embeddings.RETRY_DELAYS",
-      "reason": "The back-off schedule (1, 2 and 4 seconds) for a failing embedding call: a design choice, not a limit."
-    },
-    {
       "code": "embeddings.DEFAULT_PRICES",
       "reason": "A price table for embedding models: facts from the providers, kept in code (or in the EMBEDDING_PRICES environment variable)."
     },
@@ -5396,7 +5700,7 @@
     },
     {
       "code": "trace_core.RETENTION_CHOICES",
-      "reason": "The retention choices the teacher page offers (30, 60 or 90 days): the values the format allows. The default is traces.retentionDays."
+      "reason": "The retention choices the admin console offers (30, 60 or 90 days): the values the format allows. The default is traces.retentionDays."
     },
     {
       "code": "jwtcheck.LEEWAY_SECONDS",
@@ -5420,11 +5724,11 @@
     },
     {
       "code": "access.PAIR_CODE_LENGTH",
-      "reason": "The length of the pairing code a student types (eight characters), a usability choice, not a limit."
+      "reason": "The length of the pairing code a user types (eight characters), a usability choice, not a limit."
     },
     {
       "code": "google_sheets_auth.TIMEOUT_S",
-      "reason": "The longest wait for one Google call (4 seconds), so a schedule answer stays inside its 4 second tool budget (SHEETS-TOOL-BUILD-PLAN.md, Phase 2). A design budget, not a choice a class tunes."
+      "reason": "The longest wait for one Google call (4 seconds), so a schedule answer stays inside its 4 second tool budget (SHEETS-TOOL-BUILD-PLAN.md, Phase 2). A design budget, not a choice a platform tunes."
     },
     {
       "code": "google_sheets_auth.REFRESH_MARGIN_S",
@@ -5432,7 +5736,7 @@
     },
     {
       "code": "sheets_tool.MANIFEST",
-      "reason": "The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per class."
+      "reason": "The schedule tool's contract: columns, row and character caps, timeouts, retries and cache (SHEETS-TOOL-BUILD-PLAN.md, Phase 3). Agreed in the plan, not tuned per platform."
     },
     {
       "code": "sheets_tool.DAILY_READ_CAP",
@@ -5452,7 +5756,7 @@
     },
     {
       "code": "sheet_ownership.CODE_TTL_S",
-      "reason": "A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a class tunes."
+      "reason": "A one-time code lives 30 minutes (SHEETS-TOOL-BUILD-PLAN.md, Phase 4): long enough to paste, short enough that a leaked code is soon useless. A security window, not a choice a platform tunes."
     },
     {
       "code": "sheet_ownership.MAX_ATTEMPTS",
@@ -5460,19 +5764,19 @@
     },
     {
       "code": "chatwoot_agent.MODEL_MIN_S",
-      "reason": "With less time than this left in a turn, no model call can finish, so the agent stops with its fallback text (four seconds; docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5). A design bound, not a choice a class tunes."
+      "reason": "With less time than this left in a turn, no model call can finish, so the agent stops with its fallback text (four seconds; docs/SHEETS-TOOL-BUILD-PLAN.md, Phase 5). A design bound, not a choice a platform tunes."
     },
     {
       "code": "chatwoot_agent.TOOL_MIN_S",
-      "reason": "With less time than this left, the schedule tool is not started: its worst case is a token, one attempt and one retry (ten seconds; Phase 5 of the plan). A design bound, not a choice a class tunes."
+      "reason": "With less time than this left, the schedule tool is not started: its worst case is a token, one attempt and one retry (ten seconds; Phase 5 of the plan). A design bound, not a choice a platform tunes."
     },
     {
       "code": "chatwoot_runtime.TRY_BUDGET_S",
-      "reason": "The whole turn's time in Studio's test chat when the agent has the schedule tool (22 seconds, from docs/TOOLS-PLAN budgets). A latency budget, not a choice a class tunes."
+      "reason": "The whole turn's time in Studio's test chat when the agent has the schedule tool (22 seconds, from docs/TOOLS-PLAN budgets). A latency budget, not a choice a platform tunes."
     },
     {
       "code": "chatwoot_runtime.CHANNEL_BUDGET_S",
-      "reason": "The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a class tunes."
+      "reason": "The whole turn's time on WhatsApp and other channels when the agent has the schedule tool (45 seconds, from the tools plan budgets). A latency budget, not a choice a platform tunes."
     },
     {
       "code": "chatwoot_runtime.SHEET_ID_CHARS",
@@ -5544,11 +5848,11 @@
     },
     {
       "code": "feedback.MAX_TOKEN_ITEMS",
-      "reason": "Cap on feedback entries kept on a single student token item (newest 50) so the DynamoDB item stays small."
+      "reason": "Cap on feedback entries kept on a single user token item (newest 50) so the DynamoDB item stays small."
     },
     {
       "code": "feedback.MAX_REPLY_CHARS",
-      "reason": "Length cap on a teacher's reply to a student's feedback (500 characters), agreed in the Inbox spec S3."
+      "reason": "Length cap on an admin's reply to a user's feedback (500 characters), agreed in the Inbox spec S3."
     },
     {
       "code": "feedback.MAX_PORTAL_ITEMS",
@@ -5584,7 +5888,7 @@
     },
     {
       "code": "feedback.VIEW_SECONDS",
-      "reason": "How long the teacher's link to a feedback screenshot stays valid (15 minutes)."
+      "reason": "How long the admin's link to a feedback screenshot stays valid (15 minutes)."
     },
     {
       "code": "feedback.IMAGE_UPLOADS_PER_HOUR",
@@ -5592,7 +5896,7 @@
     },
     {
       "code": "logo_ideas.PER_DAY",
-      "reason": "The most logo ideas one student may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the student's own AI cap, which the teacher already sets."
+      "reason": "The most logo ideas one user may ask the image model for in a day (10): a guard so logos cannot use up the whole AI cap in one sitting. The money limit is the user's own AI cap, which the admin already sets."
     },
     {
       "code": "logo_ideas.MAX_PROMPT",
@@ -5612,7 +5916,7 @@
     },
     {
       "code": "chatwoot_logo.MAX_SVG_BYTES",
-      "reason": "The largest logo drawing used (50 KB): the same drawing rule as the student kit's LOGO.md; a bigger drawing has too much detail for a 16 px icon."
+      "reason": "The largest logo drawing used (50 KB): the same drawing rule as the starter kit's LOGO.md; a bigger drawing has too much detail for a 16 px icon."
     },
     {
       "code": "chatwoot_logo.LIMITS",
@@ -5624,7 +5928,7 @@
     },
     {
       "code": "playground.SIGN_IN_MINUTES",
-      "reason": "A GitHub sign-in started on the student page must be finished within 10 minutes, like Google's codes. Not a class limit."
+      "reason": "A GitHub sign-in started on the workspace page must be finished within 10 minutes, like Google's codes. Not a platform limit."
     },
     {
       "code": "playground.LOCK_SECONDS",
@@ -5636,7 +5940,7 @@
     },
     {
       "code": "playground.NAME_TRIES",
-      "reason": "A taken repo name is tried with -2 up to -9; after that the teacher chooses."
+      "reason": "A taken repo name is tried with -2 up to -9; after that the admin chooses."
     },
     {
       "code": "github_app.TIMEOUT_SECONDS",
@@ -5659,28 +5963,45 @@
       "reason": "The App's JWT is dated one minute back, as GitHub recommends for clock differences."
     },
     {"code": "leads.DAY", "reason": "One day in seconds (86400): the unit of retention and of the daily counters."},
+    {"code": "leads_summary.DAY", "reason": "One day in seconds (86400): the width of one bar in the per-day lead counts."},
     {"code": "leads.HOUR", "reason": "One hour in seconds (3600): the window of the per-connection counter."},
     {"code": "leads.FIELD_MAX", "reason": "Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes."},
-    {"code": "leads.TEXT_MAX", "reason": "Length caps of the texts the teacher types (heading 80, intro 200, notes 1000 ...): bound the item size."},
+    {"code": "leads.TEXT_MAX", "reason": "Length caps of the texts the admin types (heading 80, intro 200, notes 1000 ...): bound the item size."},
     {"code": "leads.MAX_INTERESTS", "reason": "The most \"interested in\" choices on one card (8): a longer list is a worse form."},
     {"code": "leads.MAX_TAGS", "reason": "The most tags on one lead (10): bounds item size."},
     {"code": "leads.MAX_BODY_BYTES", "reason": "The largest form the public API reads (8 KB): a real form is under 2 KB."},
     {"code": "leads.MAX_HTML_BYTES", "reason": "HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish."},
     {
       "code": "site_baseline.MAX_ROUTES",
-      "reason": "The most pages the sitemap lists (500): a sitemap file may hold 50,000 addresses, a class site never needs more than a few dozen."
+      "reason": "The most pages the sitemap lists (500): a sitemap file may hold 50,000 addresses, a platform site never needs more than a few dozen."
     },
     {
       "code": "site_baseline.MAX_ROUTES_BYTES",
-      "reason": "The size of the build's _routes.json that publish will read (64 KB): a guard against a hand-made file, not a limit a teacher tunes."
+      "reason": "The size of the build's _routes.json that publish will read (64 KB): a guard against a hand-made file, not a limit an admin tunes."
     },
     {
       "code": "site_reports.RATE_LIMIT_PER_HOUR",
-      "reason": "Site reports one address may send in an hour (5): protects the teacher's inbox from a flood; a person reporting needs one or two."
+      "reason": "Site reports one address may send in an hour (5): protects the admin's inbox from a flood; a person reporting needs one or two."
     },
     {
       "code": "site_reports.MAX_DETAILS",
       "reason": "The longest report text (800 characters): the same scale as portal feedback (1,000)."
+    },
+    {
+      "code": "retrying.BASE_SECONDS",
+      "reason": "The first retry waits up to 1 second, then up to twice as long each time (the shared retry helper's back-off shape): a design choice, not a limit."
+    },
+    {
+      "code": "retrying.CAP_SECONDS",
+      "reason": "The longest wait between two tries in the shared retry helper (4 seconds); a provider asking for a longer wait is not retried."
+    },
+    {"code": "workflow_engine.RANK", "reason": "The order of a job's statuses (queued, running, waiting for approval, final): the rule that status only moves forward, not a limit."},
+    {"code": "workflow_engine.SWEEP_HOURS", "reason": "How far back a sweeper with no cursor looks (15 days): one day more than SQS keeps a message, so no job is missed; not a limit an admin tunes."},
+    {"code": "workflow_engine.LIST_WRITE_TRIES", "reason": "Retries when two jobs are made at the same moment and both write the same list item (6): a guard, not a limit."},
+    {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."},
+    {
+      "code": "staff.PASS_SECONDS",
+      "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit an admin tunes."
     }
   ]
 }

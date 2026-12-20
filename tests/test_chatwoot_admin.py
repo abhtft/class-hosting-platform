@@ -422,8 +422,12 @@ for body, why in (({"hours": 0}, "hours"), ({"hours": 500}, "hours"), ({"cap_usd
                   ({"config": {"collections": []}}, "collections")):
     status, answer = teach_call("POST", "/admin/agents/shop/teach", body if ("version" in body or "config" in body) else {"version": 1, **body})
     assert status == 400 and why.lower() in answer["message"].lower(), (body, status, answer)
+os.environ["AI_BEDROCK_ENABLED"] = "true"
 status, draft = teach_call("POST", "/admin/agents/shop/teach", {"config": {"collections": ["faq"], "fallback_text": "Sorry.", "provider": "bedrock"}})
 assert status == 201 and draft["base"] == {"config": "a draft"} and store.items[f"teach#shop#{draft['sid']}"]["base"]["config"]["provider"] == "bedrock", "a draft is tested as it is, the owner's view only says it is a draft"
+os.environ["AI_BEDROCK_ENABLED"] = "false"
+status, draft = teach_call("POST", "/admin/agents/shop/teach", {"config": {"collections": ["faq"], "fallback_text": "Sorry.", "provider": "bedrock"}})
+assert status == 201 and "provider" not in store.items[f"teach#shop#{draft['sid']}"]["base"]["config"], "Bedrock switched off: a draft set to it is tested with the platform's choice (Gemini)"
 for method, path in (("GET", base + "/turn"), ("POST", base), ("DELETE", "/admin/agents/shop/teach"), ("GET", base + "/finish")):
     assert teach_call(method, path)[0] == 405, (method, path)
 print("  ok  a teach session: a link on a version or a draft, the client starts, asks, marks answers and corrects them (applied at once, inside the session), the client sees only the talk, the owner sees books and cost, a correction becomes a suite case, caps, expiry, finish, revoke and other businesses are handled")

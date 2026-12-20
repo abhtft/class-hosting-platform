@@ -210,7 +210,7 @@ def _whole(body, name):
 def set_knowledge(item, body, now):
     """Teacher: switch on or off and set the caps. Off stops serving at once (the API checks on every call). Safe to repeat."""
     if not available():
-        raise PortalError(503, "The class knowledge connector is not set up on this server.")
+        raise PortalError(503, "The platform knowledge connector is not set up on this server.")
     changes = {}
     if "enabled" in body:
         if not isinstance(body["enabled"], bool):
@@ -246,8 +246,8 @@ def apply_to_function(item):
         backends.client("lambda").update_function_configuration(FunctionName=name, Environment={"Variables": variables})
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Press the switch again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {e.response['Error'].get('Message', 'AWS error')}")
+            raise PortalError(409, "The user's function is updating. Press the switch again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {e.response['Error'].get('Message', 'AWS error')}")
     import jobs
     jobs.mirror_env(item, variables)
     return backends._save(item, env_names=sorted(variables))
@@ -684,12 +684,12 @@ def student_route(item, method, path, body, now):
     if not (path == STUDENT or path.startswith(STUDENT + "/")):
         return None
     if not available():
-        raise PortalError(503, "The class knowledge connector is not set up on this server.")
+        raise PortalError(503, "The platform knowledge connector is not set up on this server.")
     status = portal.status_of(item, now)
     if status != "active":
         raise PortalError(403, f"Your token is {status}, so your book shelf is paused.")
     if not (settings(item).get("enabled") and is_on(item)):
-        raise PortalError(403, "Class knowledge is switched off for you. Ask your teacher.")
+        raise PortalError(403, "Platform knowledge is switched off for you. Ask an admin.")
     owner, rest = student_owner(item), path[len(STUDENT):]
     if (method, rest) == ("GET", ""):
         return 200, {"knowledge": view(item, now), "collections": portal_call(list_collections, owner, now)}

@@ -24,7 +24,8 @@ import portal
 from portal import PortalError, db
 import platform_settings
 
-AI_ENV_NAMES = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL")
+AI_ENV_NAMES = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_FALLBACK_MODELS")  # the last only for OpenRouter students with the AI router on
+MAX_FALLBACK_MODELS = 3  # OpenRouter models sent as fallbacks with each direct call (the kit adds AI_MODEL first)
 PERIODS = ("day", "month", "total")
 PROVIDERS = ("openrouter", "gemini", "bedrock")
 PROXIED = ("gemini", "bedrock")  # served by the platform's own proxy with a private key (ga_...), counted by our own counter
@@ -57,15 +58,27 @@ def gemini_available():
     return available() and os.environ.get("AI_GEMINI_ENABLED", "") == "true" and bool(proxy_url())
 
 
+def bedrock_enabled():
+    """The ai.bedrockEnabled switch (template parameter AiBedrockEnabled), off by default: while it is off nothing calls Bedrock."""
+    return platform_settings.value("ai.bedrockEnabled") == "true"
+
+
 def bedrock_available():
-    """Bedrock needs no key, only the platform's proxy (ai_proxy.py) in front of it and the model access in the AWS account."""
-    return gemini_available()
+    """Bedrock needs no key, only the platform's proxy (ai_proxy.py) in front of it, the model access in the AWS account and the switch on."""
+    return gemini_available() and bedrock_enabled()
+
+
+def offered():
+    """The services the teacher can choose from on this server."""
+    return ["openrouter"] + (["gemini"] if gemini_available() else []) + (["bedrock"] if bedrock_available() else [])
 
 
 def provider(item):
     """Gemini is the default for a student who never had AI (when the server offers it); students already on OpenRouter stay there."""
     s = settings(item)
     chosen = s.get("provider") or ("openrouter" if (s.get("hash") or s.get("key")) else "gemini" if gemini_available() else "openrouter")
+    if chosen == "bedrock" and not bedrock_enabled():
+        chosen = "gemini"  # Bedrock is switched off: a student set to it keeps the same private key and is answered by Gemini
     return chosen if chosen in PROVIDERS else "openrouter"
 
 
@@ -138,7 +151,44 @@ def env_for(item):
         if not gemini_available():
             return {}
         return {"OPENAI_API_KEY": settings(item)["gkey"], "OPENAI_BASE_URL": proxy_url() + "/v1", "AI_MODEL": model_of(item)}
-    return {"OPENAI_API_KEY": settings(item)["key"], "OPENAI_BASE_URL": base_url(), "AI_MODEL": model_of(item)}
+    found = {"OPENAI_API_KEY": settings(item)["key"], "OPENAI_BASE_URL": base_url(), "AI_MODEL": model_of(item)}
+    fallbacks = fallback_models(item)
+    if fallbacks:
+        found["AI_FALLBACK_MODELS"] = ",".join(fallbacks)
+    return found
+
+
+def fallback_models(item):
+    """An OpenRouter student's fallbacks while the AI router is on (AiRouterEnabled): up to MAX_FALLBACK_MODELS other OpenRouter models of the central
+    list, in its order. The kit sends them with AI_MODEL as OpenRouter's own `models` list, so OpenRouter moves on when the student's model fails.
+    A student pinned with no_fallback gets none; so does a Gemini student (the platform's proxy already uses the whole list)."""
+    if provider(item) in PROXIED or settings(item).get("no_fallback"):
+        return []
+    import ai_router
+    if not ai_router.enabled():
+        return []
+    own, found = model_of(item), []
+    for route in ai_router.routes_for("default"):
+        if route["provider"] == "openrouter" and route["model"] != own and route["model"] not in found:
+            found.append(route["model"])
+    return found[:MAX_FALLBACK_MODELS]
+
+
+def reapply_fallbacks():
+    """After the central list changes: give every OpenRouter student's function its new AI_FALLBACK_MODELS. Best effort, one student at a time; a
+    student whose function is busy keeps the old list until the next change of their AI settings. Returns {"updated": [...], "failed": [...]}."""
+    updated, failed = [], []
+    if not available():
+        return {"updated": updated, "failed": failed}
+    for item in db().list_prefix("tok#"):
+        if provider(item) in PROXIED or not is_on(item) or not backends.settings(item).get("function_name"):
+            continue
+        try:
+            apply_to_function(item)
+            updated.append(item["slug"])
+        except Exception:  # one busy function must not stop the rest
+            failed.append(item["slug"])
+    return {"updated": updated, "failed": failed}
 
 
 def timeout_for(item):
@@ -163,12 +213,12 @@ def view(item, now):
         used_micro = gemini_used_micro(item, now)  # our own counter: always current
     out = {
         "available": True, "enabled": bool(s.get("enabled")), "model": model, "base_url": (proxy_url() + "/v1") if gem else base_url(),
-        "default_model": default_model(), "provider": provider(item), "providers": ["openrouter"] + (["gemini", "bedrock"] if gemini_available() else []), "gemini_models": gemini.models(), "bedrock_models": bedrock.models(),
+        "default_model": default_model(), "provider": provider(item), "providers": offered(), "gemini_models": gemini.models(), "bedrock_models": bedrock.models() if bedrock_available() else [],
         "limit_usd": limit_micro / MICRO, "period": s.get("period", "month"),
         "used_usd": used_micro / MICRO, "remaining_usd": max(limit_micro - used_micro, 0) / MICRO,
-        "checked_at": s.get("checked_at"), "env_names": list(AI_ENV_NAMES) if s.get("enabled") else [], "timeout_seconds": student_timeout(),
+        "checked_at": s.get("checked_at"), "env_names": (list(AI_ENV_NAMES[:3]) + (["AI_FALLBACK_MODELS"] if not gem and fallback_models(item) else [])) if s.get("enabled") else [], "timeout_seconds": student_timeout(),
         "key_active": True if gem else bool(s.get("key")) and not s.get("key_disabled", False),
-        "logo_ideas": bool(s.get("logo_ideas")), "logo_ideas_offered": provider(item) == "openrouter",
+        "logo_ideas": bool(s.get("logo_ideas")), "logo_ideas_offered": provider(item) == "openrouter", "no_fallback": bool(s.get("no_fallback")),
     }
     if not gem and model == default_model() and typical_call_usd() > 0:
         out["approx_calls"] = int(limit_micro / MICRO / typical_call_usd())
@@ -196,6 +246,8 @@ def _parse(body, item):
             raise PortalError(400, "provider must be openrouter, gemini or bedrock.")
         if body["provider"] in PROXIED and not gemini_available():
             raise PortalError(503, "Gemini and Bedrock are not set up on this server.")
+        if body["provider"] == "bedrock" and not bedrock_available():
+            raise PortalError(503, "Bedrock is switched off on this server: choose Gemini or OpenRouter.")
         changes["provider"] = body["provider"]
         if changes["provider"] != provider(item) and "model" not in body:
             changes["model"] = ""  # a model id of one provider means nothing to the other: back to that provider's default
@@ -203,6 +255,10 @@ def _parse(body, item):
         if not isinstance(body["logo_ideas"], bool):
             raise PortalError(400, "logo_ideas must be true or false.")
         changes["logo_ideas"] = body["logo_ideas"]
+    if "no_fallback" in body:  # the AI router's pin (ai_router.py): this student is answered by their own model only, for answer-quality tests
+        if not isinstance(body["no_fallback"], bool):
+            raise PortalError(400, "no_fallback must be true or false.")
+        changes["no_fallback"] = body["no_fallback"]
     if "model" in body:
         model = str(body["model"] or "").strip()
         chosen = changes.get("provider", provider(item))
@@ -220,7 +276,7 @@ def set_ai(item, body, now):
     """Teacher: switch AI on/off and set the cap. Safe to repeat: key creation, limit changes and the function update are idempotent.
     Order matters for safety: the key is disabled BEFORE anything else when AI goes off."""
     if not available():
-        raise PortalError(503, "The class AI connector is not set up on this server.")
+        raise PortalError(503, "The platform AI connector is not set up on this server.")
     current = settings(item)
     changes = _parse(body, item)
     if not changes:  # an empty request refreshes the usage numbers
@@ -281,8 +337,8 @@ def apply_to_function(item):
         lam.update_function_configuration(FunctionName=name, Environment={"Variables": variables}, Timeout=timeout_for(item))
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceConflictException":
-            raise PortalError(409, "The student's function is updating. Press the switch again in a few seconds; nothing is lost.")
-        raise PortalError(502, f"Could not update the student's function: {e.response['Error'].get('Message', 'AWS error')}")
+            raise PortalError(409, "The user's function is updating. Press the switch again in a few seconds; nothing is lost.")
+        raise PortalError(502, f"Could not update the user's function: {e.response['Error'].get('Message', 'AWS error')}")
     import jobs
     jobs.mirror_env(item, variables)  # the job function carries the same class AI settings
     return backends._save(item, env_names=sorted(variables))

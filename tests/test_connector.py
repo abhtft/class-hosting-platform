@@ -173,12 +173,16 @@ note = rpc("notifications/initialized", request_id=None)
 assert note["statusCode"] == 202 and not note["body"]
 assert data(rpc("ping"))["result"] == {}
 tools = data(rpc("tools/list"))["result"]["tools"]
-assert [t["name"] for t in tools] == ["site_status"] and tools[0]["annotations"]["readOnlyHint"] is True
-assert tools[0]["inputSchema"]["properties"] == {}, "no tool takes a site name: the sign-in decides the site"
+assert [t["name"] for t in tools] == ["site_status", "list_files", "read_file", "save_files", "publish", "undo", "backend_logs"]
+assert tools[0]["annotations"]["readOnlyHint"] is True and tools[0]["inputSchema"]["properties"] == {}
+assert not any(k in t["inputSchema"]["properties"] for t in tools for k in ("site", "slug")), "no tool takes a site name: the sign-in decides the site"
 status = data(rpc("tools/call", {"name": "site_status", "arguments": {}}))["result"]
 text = status["content"][0]["text"]
 assert "https://alice.example.com/" in text and "active" in text and "never" in text and not status["isError"]
-assert data(rpc("tools/call", {"name": "publish"}))["error"]["code"] == -32602
+assert "updates the live site directly" in text, "without previews a chat publishes straight to live, and the status says so"
+assert data(rpc("tools/call", {"name": "make_live"}))["error"]["code"] == -32602
+refusal = data(rpc("tools/call", {"name": "publish", "arguments": {"student_said_yes": True}}))["result"]
+assert refusal["isError"] and "not available" in refusal["content"][0]["text"], "a refusal is a tool answer Claude can read"
 assert data(rpc("resources/list"))["error"]["code"] == -32601
 auth = {"authorization": f"Bearer {second['access_token']}"}
 assert call("GET", "/mcp", headers=auth)["statusCode"] == 405

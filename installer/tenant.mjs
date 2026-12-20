@@ -12,7 +12,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { awsCall, deployArgs, deployStack, ensureArtifactBucket, InstallError, packageTemplate, parametersFor, REGION, stackOutputs, tenantFromParameters } from './engine.mjs';
+import { awsCall, deployArgs, deployStack, ensureArtifactBucket, InstallError, liveOriginSecret, packageTemplate, parametersFor, REGION, stackOutputs, tenantFromParameters } from './engine.mjs';
 
 const CACHING_OPTIMIZED = '658327ea-f89d-4fab-a63d-7e88639e58f6';
 const CACHING_DISABLED = '4135ea2d-6df8-44a3-9df3-4b5a84be39ad';
@@ -118,7 +118,7 @@ export async function enableCustomDomains(ctx, config, { say = () => {} } = {}) 
   const resources = awsCall(ctx, ['cloudformation', 'list-stack-resources', '--stack-name', ctx.stack], { json: true }).StackResourceSummaries ?? [];
   const oacId = resources.find((r) => r.LogicalResourceId === 'SitesOAC')?.PhysicalResourceId;
   if (!oacId) throw new InstallError('The stack has no origin access control (SitesOAC).', 'Update the platform first.');
-  const secret = String(found.stackId).split('/')[2]; // the same shared value the template puts in the student distribution
+  const secret = liveOriginSecret(ctx, found); // the same shared value the template puts in the student distribution
 
   say('Custom domains: publishing the two CloudFront functions...');
   ensureFunction(ctx, names.spa, readFileSync(join(ctx.repo, 'custom-domain', 'spa-fallback.js'), 'utf8'), 'Single-page-app fallback for custom domains');
@@ -169,14 +169,26 @@ export async function refreshCustomDomains(ctx, distributionId, { say = () => {}
   const current = awsCall(ctx, ['cloudfront', 'get-distribution-config', '--id', distributionId], { json: true });
   const config = current.DistributionConfig;
   const definitions = config.TenantConfig?.ParameterDefinitions ?? [];
-  if (definitions.some((d) => d.Name === CANONICAL_PARAMETER.Name)) return 'The functions were published again.';
-  say('Custom domains: adding the "canonical" parameter (sites open with and without www; CloudFront takes several minutes)...');
-  const body = privateFile('distribution.json', JSON.stringify({ ...config, TenantConfig: { ...(config.TenantConfig ?? {}), ParameterDefinitions: [...definitions, CANONICAL_PARAMETER] } }));
+  const addCanonical = !definitions.some((d) => d.Name === CANONICAL_PARAMETER.Name);
+  // the /api origin must send the secret the stack expects now (a random one replaces the stack-id value after this version's first apply)
+  let secret = '';
+  try { secret = liveOriginSecret(ctx, stackOutputs(ctx)); } catch { /* the stack cannot be read: leave the header as it is */ }
+  const origins = config.Origins?.Items ?? [];
+  const backend = origins.find((o) => o.Id === 'backend');
+  const header = backend?.CustomHeaders?.Items?.find((h) => h.HeaderName === 'x-origin-secret');
+  const newSecret = Boolean(secret && header && header.HeaderValue !== secret);
+  if (!addCanonical && !newSecret) return 'The functions were published again.';
+  const next = { ...config };
+  if (addCanonical) next.TenantConfig = { ...(config.TenantConfig ?? {}), ParameterDefinitions: [...definitions, CANONICAL_PARAMETER] };
+  if (newSecret) next.Origins = { ...config.Origins, Items: origins.map((o) => (o.Id !== 'backend' ? o : { ...o, CustomHeaders: { ...o.CustomHeaders,
+    Items: o.CustomHeaders.Items.map((h) => (h.HeaderName === 'x-origin-secret' ? { ...h, HeaderValue: secret } : h)) } })) };
+  say(`Custom domains: ${[addCanonical && 'adding the "canonical" parameter (sites open with and without www)', newSecret && 'sending the new origin secret to the /api route'].filter(Boolean).join(' and ')} (CloudFront takes several minutes)...`);
+  const body = privateFile('distribution.json', JSON.stringify(next));
   try {
     awsCall(ctx, ['cloudfront', 'update-distribution', '--id', distributionId, '--if-match', current.ETag, '--distribution-config', `file://${body.path}`]);
   } finally { body.done(); }
   awsCall(ctx, ['cloudfront', 'wait', 'distribution-deployed', '--id', distributionId]);
-  return 'The functions were published again and the "canonical" parameter was added.';
+  return `The functions were published again${addCanonical ? ' and the "canonical" parameter was added' : ''}${newSecret ? `${addCanonical ? ',' : ' and'} the /api route now sends the new origin secret` : ''}.`;
 }
 
 /**

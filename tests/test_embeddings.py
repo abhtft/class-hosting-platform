@@ -130,11 +130,40 @@ assert max(abs(x - y) for x, y in zip(em.decode_vector(em.encode_vector(vector))
 print("  ok  cache: a second ask is free, a mix sends only the new text, another size is another entry, compact form round-trips")
 
 # ---------------------------------------------------------------- retries and failures
+import retrying  # noqa: E402
+
 sleeps = []
+retrying.rand = lambda: 1.0  # the top of each random wait, so the waits can be compared
 fake = Fake([(429, {"error": {"message": "slow down"}}), (503, {"error": {"message": "busy"}}), None])
 em.transport = fake
 done = em.embed(["retry me"], dims=64, sleep=sleeps.append)
 assert len(done["vectors"]) == 1 and sleeps == [1, 2] and len(fake.calls) == 3, "two temporary failures, then success, with growing waits"
+sleeps = []
+retrying.rand = lambda: 0.25
+fake = Fake([(503, {"error": {"message": "busy"}})] * 3 + [None])
+em.transport = fake
+em.embed(["retry me again"], dims=64, sleep=sleeps.append)
+assert sleeps == [0.25, 0.5, 1.0], "the waits are random (full jitter) below 1, 2 and 4 seconds"
+retrying.rand = __import__("random").random
+sleeps = []
+fake = Fake([(429, {"error": {"message": "slow down"}}, {"Retry-After": "3"}), None])
+em.transport = fake
+em.embed(["retry after"], dims=64, sleep=sleeps.append)
+assert sleeps == [3.0] and len(fake.calls) == 2, "the provider's Retry-After is waited for"
+fake = Fake([(429, {"error": {"message": "slow down"}}, {"Retry-After": "60"}), None])
+em.transport = fake
+try:
+    em.embed(["retry much later"], dims=64, sleep=lambda s: None)
+    raise AssertionError("expected EmbeddingError")
+except em.EmbeddingError as e:
+    assert e.status == 429 and e.retry_after == 60 and len(fake.calls) == 1, "a provider asking for a long wait is not asked again early"
+fake = Fake([(503, {})] * 4)
+em.transport = fake
+try:
+    em.embed(["only twice"], dims=64, sleep=lambda s: None, attempts=2)
+    raise AssertionError("expected EmbeddingError")
+except em.EmbeddingError as e:
+    assert e.status == 503 and len(fake.calls) == 2, "a caller can ask for fewer tries"
 fake = Fake([(500, {})] * 4)
 em.transport = fake
 try:
@@ -163,7 +192,48 @@ try:
     raise AssertionError("expected EmbeddingError")
 except em.EmbeddingError as e:
     assert e.status == 502 and "unexpected shape" in str(e), "a wrong number of numbers is refused, not stored"
-print("  ok  failures: temporary errors are retried with growing waits, a client error is not, the key never leaks, odd answers refused")
+print("  ok  failures: temporary errors are retried with growing random waits (and Retry-After), a client error is not, the key never leaks, odd answers refused")
+
+# ---------------------------------------------------------------- a time limit: no try waits past it, no retry starts that cannot finish
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+clock = Clock()
+seen = []
+
+
+def slow_provider(provider, url, headers, body):  # every try hangs until its own timeout, then fails as a timeout does
+    seen.append(clock.now)
+    clock.now += 8
+    return 502, {"error": {"message": "timed out"}}
+
+
+em.transport = slow_provider
+try:
+    em.embed(["hangs"], dims=64, timeout=8, attempts=4, deadline=clock() + 20, sleep=clock.sleep, clock=clock)
+    raise AssertionError("expected EmbeddingError")
+except em.EmbeddingError as e:
+    assert e.status == 502
+assert len(seen) == 2 and clock.now - 1000.0 <= 20, f"two tries fit in 20 seconds, a third would not ({len(seen)} tries, {clock.now - 1000.0:.1f} s)"
+timeouts = []
+real_request = em._request
+em._request = lambda model, dims, texts, task, task_types, timeout: (timeouts.append(timeout), real_request(model, dims, texts, task, task_types, timeout))[1]
+try:
+    clock.now = 1000.0
+    em.transport = Fake()
+    em.embed(["short of time"], dims=64, timeout=8, deadline=clock() + 3, sleep=clock.sleep, clock=clock)
+    assert timeouts == [3], "one try never waits past the deadline"
+finally:
+    em._request = real_request
+print("  ok  time limit: a slow service is asked only as often as fits before the deadline, and one try never waits past it")
 
 # ---------------------------------------------------------------- input checks and keys
 for bad, what in [(dict(texts=[""]), "empty"), (dict(texts=[123]), "not a string"), (dict(texts=["x" * (em.MAX_TEXT_CHARS + 1)]), "too long"),

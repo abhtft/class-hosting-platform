@@ -6,6 +6,7 @@
 //   node starter/addons/pin.mjs --check         change nothing; exit 1 if the catalogue is out of date (needs the network for modules)
 //   node starter/addons/pin.mjs --only <id>     only one add-on
 //
+// A lettering preset (kind "preset") is resolved the same way for all its font packages at once, and its CSS file gets its checksum.
 // For a module it resolves the package in a scratch copy of the kit's frontend (package.json + package-lock.json, scripts turned off), then records every
 // package that would be new or changed: name, exact version, sha512 integrity and licence. It stops if any of them wants an install script or has a licence
 // the catalogue does not accept. `add` in the kit later installs the module and accepts it only if it brings exactly these packages.
@@ -31,13 +32,13 @@ function npm(cwd, list) {
 const nameOf = (key) => key.split('node_modules/').pop();
 const lockOf = (dir) => JSON.parse(readFileSync(join(dir, 'package-lock.json'), 'utf8')).packages;
 
-function resolveModule(entry) {
+function resolveModule(entry, specs = [{ name: entry.package, version: entry.version }]) {
   const dir = mkdtempSync(join(tmpdir(), 'addon-pin-'));
   try {
     copyFileSync(join(template, 'frontend', 'package.json'), join(dir, 'package.json'));
     copyFileSync(join(template, 'frontend', 'package-lock.json'), join(dir, 'package-lock.json'));
     const before = lockOf(dir);
-    npm(dir, ['install', '--package-lock-only', '--ignore-scripts', '--save-exact', '--no-audit', '--no-fund', `${entry.package}@${entry.version}`]);
+    npm(dir, ['install', '--package-lock-only', '--ignore-scripts', '--save-exact', '--no-audit', '--no-fund', ...specs.map((p) => `${p.name}@${p.version}`)]);
     const after = lockOf(dir);
     const packages = [];
     for (const [key, info] of Object.entries(after)) {
@@ -51,8 +52,8 @@ function resolveModule(entry) {
       packages.push({ name, version: info.version, integrity: info.integrity, license: info.license });
     }
     packages.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
-    const top = packages.find((p) => p.name === entry.package && p.version === entry.version);
-    if (!top) throw new Error(`${entry.id}: ${entry.package}@${entry.version} did not resolve to that exact version.`);
+    for (const spec of specs) if (!packages.some((p) => p.name === spec.name && p.version === spec.version)) throw new Error(`${entry.id}: ${spec.name}@${spec.version} did not resolve to that exact version.`);
+    const top = packages.find((p) => p.name === specs[0].name && p.version === specs[0].version);
     let bytes = 0;
     for (const p of packages) bytes += Number(JSON.parse(npm(dir, ['view', `${p.name}@${p.version}`, 'dist.unpackedSize', '--json'])) || 0);
     return { integrity: top.integrity, packages, installedKb: Math.max(1, Math.round(bytes / 1024)) };
@@ -78,6 +79,17 @@ for (const entry of catalog.addons) {
       if (!data) throw new Error(`${entry.id}: ${f.from} is missing.`);
       f.sha256 = fileHashOf(data);
       f.bytes = data.length;
+    }
+  } else if (entry.kind === 'preset') {
+    const data = read(entry.file?.from || '');
+    if (!data) throw new Error(`${entry.id}: ${entry.file?.from} is missing.`);
+    entry.file.sha256 = fileHashOf(data);
+    entry.file.bytes = data.length;
+    if (!flag('--skills-only')) {
+      console.log(`Resolving the fonts of ${entry.id} ...`);
+      const { packages, installedKb } = resolveModule(entry, entry.fonts.map((f) => ({ name: f.package, version: f.version })));
+      Object.assign(entry, { packages, installedKb });
+      console.log(`  ${packages.length} package(s), about ${installedKb} KB installed`);
     }
   } else if (!flag('--skills-only')) {
     console.log(`Resolving ${entry.package}@${entry.version} ...`);

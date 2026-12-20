@@ -40,6 +40,8 @@ class FakeS3:
         return {"ContentLength": len(store[Key]["Body"])}
 
     def get_object(self, Bucket, Key):
+        if Key not in store:
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
         return {"Body": Body(store[Key]["Body"])}
 
     def put_object(self, Bucket, Key, Body, **kw):

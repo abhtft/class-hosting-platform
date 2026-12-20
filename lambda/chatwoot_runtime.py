@@ -17,6 +17,7 @@ import re
 import time
 
 import embeddings as em
+import ai_router
 import bedrock
 import chatwoot_media as media
 import chatwoot_orchestrator as orchestrator
@@ -34,7 +35,7 @@ LLM_MAX_TOKENS = platform_settings.value("chatwoot.llmMaxTokens")
 LLM_TIMEOUT_SECONDS = platform_settings.value("chatwoot.llmTimeoutSeconds")
 LLM_RETRY_PAUSE_SECONDS = platform_settings.value("chatwoot.llmRetryPauseSeconds")
 DEFAULT_PROVIDER = platform_settings.value("chatwoot.provider")  # the model provider of a version that does not name one
-PROVIDERS = ("gemini", "bedrock")
+PROVIDERS = ("gemini", "bedrock")  # every name a version may hold; offered() says which ones answer on this server
 MAX_COLLECTIONS = platform_settings.value("chatwoot.maxCollections")
 MAX_INSTRUCTION_CHARS = platform_settings.value("chatwoot.maxInstructionChars")
 MAX_EXTRAS = platform_settings.value("chatwoot.maxExtras")
@@ -190,8 +191,10 @@ def clean_config(config):
     provider, model = config.get("provider"), config.get("model")
     if provider is not None and provider not in PROVIDERS:
         raise ConfigError("provider must be " + " or ".join(PROVIDERS) + " (left out: the platform's own choice).")
-    if model is not None and model not in (gemini.models() if (provider or DEFAULT_PROVIDER) == "gemini" else bedrock.models()):
-        raise ConfigError("model must be one offered by the provider: " + ", ".join(gemini.models() if (provider or DEFAULT_PROVIDER) == "gemini" else bedrock.models()) + ".")
+    if "bedrock" not in offered() and (provider == "bedrock" or (provider is None and model in bedrock.models())):
+        provider, model = None, None  # Bedrock is switched off: a version set to it is answered by the platform's choice (Gemini), its Bedrock model with it
+    if model is not None and model not in (gemini.models() if (provider or default_provider()) == "gemini" else bedrock.models()):
+        raise ConfigError("model must be one offered by the provider: " + ", ".join(gemini.models() if (provider or default_provider()) == "gemini" else bedrock.models()) + ".")
     records = clean_extras(config.get("extras", []))
     try:
         items = media.clean_items(config.get("media"), limits=media.ceilings())
@@ -230,6 +233,11 @@ def clean_config(config):
         out["provider"] = provider
     if model is not None:
         out["model"] = model
+    pin = config.get("no_fallback", False)
+    if not isinstance(pin, bool):
+        raise ConfigError("no_fallback must be true or false (true: answer with this version's own model only, never a fallback route).")
+    if pin:
+        out["no_fallback"] = True  # for answer-quality tests: with the AI router on, only this version's own provider and model answer
     return out
 
 
@@ -434,12 +442,35 @@ def not_sure(text):
 
 # ---------- the LLM ----------
 
-def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None):
+def bedrock_enabled():
+    """The ai.bedrockEnabled switch (template parameter AiBedrockEnabled), off by default: while it is off nothing calls Bedrock."""
+    return platform_settings.value("ai.bedrockEnabled") == "true"
+
+
+def offered():
+    """The providers that answer on this server, in PROVIDERS order: Bedrock only while its switch is on."""
+    return tuple(p for p in PROVIDERS if p != "bedrock" or bedrock_enabled())
+
+
+def default_provider():
+    """The platform's choice for a version that names no provider (or one that is switched off): chatwoot.provider when it answers here, else Gemini."""
+    return DEFAULT_PROVIDER if DEFAULT_PROVIDER in offered() else "gemini"
+
+
+def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None, use=None, no_fallback=False):
     """One model call: {"text", "model", "tokens", "cost_micro", "via"}. The version's provider (gemini or bedrock; else the platform's choice) is asked first; when it is refused
-    (too many requests, busy, not allowed) the other one is asked; Gemini's own keys take turns first and OpenRouter comes last. A refusal of every way raises gemini.GeminiError.
-    The cost is the price of the provider that answered. (The name is kept from the days of one provider.)"""
-    first = provider if provider in PROVIDERS else DEFAULT_PROVIDER
-    order = [first] + [p for p in PROVIDERS if p != first]
+    (too many requests, busy, not allowed) the other one is asked; Gemini's own keys take turns first and OpenRouter comes last. While Bedrock is switched off the chain is
+    Gemini's keys, then OpenRouter, and a request for Bedrock (with its model) goes to that chain. A refusal of every way raises gemini.GeminiError.
+    The cost is the price of the provider that answered. (The name is kept from the days of one provider.)
+    With the shared router on (AiRouterEnabled) the version's provider and model are Priority 1 and the central list follows (`use` picks a use's own
+    list, "images" for photo captions); `no_fallback` (a version pinned for answer-quality tests) asks the version's choice only. One time limit covers
+    the whole call, so the 3 second second round is not needed there."""
+    if "bedrock" not in offered() and (provider == "bedrock" or (provider is None and model in bedrock.models())):
+        provider, model = None, None
+    if ai_router.enabled():
+        return _llm_routed(messages, max_tokens, LLM_TIMEOUT_SECONDS if timeout is None else timeout, provider, model, use, no_fallback)
+    first = provider if provider in offered() else default_provider()
+    order = [first] + [p for p in offered() if p != first]
     limit = LLM_TIMEOUT_SECONDS if timeout is None else timeout
     via = []  # the names of the keys tried (never values)
 
@@ -470,6 +501,22 @@ def llm_gemini(messages, max_tokens, timeout=None, provider=None, model=None):
     content = ((choices or [{}])[0].get("message") or {}).get("content") if choices else None
     usage = data.get("usage") if isinstance(data, dict) and isinstance(data.get("usage"), dict) else {}
     return {"text": content if isinstance(content, str) else "", "model": chosen, "tokens": int(usage.get("total_tokens") or 0), "cost_micro": module.cost_micro(chosen, usage), "via": via[-1] if via else None}
+
+
+def _llm_routed(messages, max_tokens, limit, provider, model, use, no_fallback):
+    """llm_gemini through the shared router (ai_router.py): same answer shape, plus the route that answered, the tries before it and whether a fallback answered."""
+    first = provider if provider in offered() else default_provider()
+    module = bedrock if first == "bedrock" else gemini
+    chosen = model if (first == provider and model) else module.DEFAULT_MODEL
+    routes = ai_router.build({"provider": first, "model": chosen}, ai_router.routes_for(use or "default", chosen if first == "gemini" else None), pinned=no_fallback, health=True)
+    body = {"messages": messages, "max_tokens": max_tokens, "temperature": 0.2}
+    result = ai_router.chat(body, routes, time.monotonic() + limit, on_attempt=ai_router.on_attempt, on_finish=ai_router.on_finish)
+    data = result["data"]
+    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    return {"text": content if isinstance(content, str) else "", "model": result["model"], "tokens": int(usage.get("total_tokens") or 0),
+            "cost_micro": result["cost_micro"], "via": result["via"], "route": ai_router.route_id(result["route"]), "attempts": result["attempts"],
+            "fallback": result["fallback"]}
 
 
 class Runtime:
@@ -584,7 +631,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         metrics["sources"] = [[hit["doc"], hit["page"]] for hit in included]
         started = time.monotonic()
         try:
-            answer = runtime.llm(messages, LLM_MAX_TOKENS, **({k: config[k] for k in ("provider", "model") if config.get(k)}))  # only when the version names them
+            answer = runtime.llm(messages, LLM_MAX_TOKENS, **({k: config[k] for k in ("provider", "model", "no_fallback") if config.get(k)}))  # only when the version names them
         except Exception as error:
             raise RuntimeFailure("llm_error", {**metrics, "error": type(error).__name__, "http_status": getattr(error, "status", None)}) from None
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))

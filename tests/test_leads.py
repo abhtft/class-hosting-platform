@@ -83,7 +83,7 @@ status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": 
 assert status == 200, body
 assert body["pages"] == 3 and applied == [("asha", True)]
 assert body["token"]["leads"] == {"available": True, "enabled": True, "business": "Asha Coaching", "heading": "Join our next batch",
-                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "unmask": False}
+                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False}
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "Changed"}, admin)
 assert applied == [("asha", True)], "texts alone do not rewrite the pages"
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "see http://x"}, admin)
@@ -91,7 +91,12 @@ assert status == 400
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"delay": 999}, admin)
 assert status == 400
 assert leads.tag_for(portal.db().get("tok#" + pid)) == b'<script src="https://leads.example.com/v1/lead.js" data-site="asha" defer></script>'
-print("  ok  the switch: validated texts, pages rewritten only when it changes")
+for bad in ({"button": "top"}, {"lift": 201}, {"lift": -1}, {"lift": "40"}, {"lift": True}):
+    assert call("POST", f"/api/admin/tokens/{pid}/leads", bad, admin)[0] == 400, bad
+status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"button": "left", "lift": 80}, admin)
+assert status == 200 and body["token"]["leads"]["button"] == "left" and body["token"]["leads"]["lift"] == 80, body
+assert applied == [("asha", True)], "moving the button does not rewrite the pages"
+print("  ok  the switch: validated texts, pages rewritten only when it changes; the Enquire button's side and lift are checked")
 
 # ---- the class notice: the institute is named, the marketing box is separate ----
 status, body, _, _ = call("POST", "/api/admin/leads/settings", {"marketing": True}, admin)
@@ -103,6 +108,7 @@ assert status == 200 and cfg["enabled"] and headers["access-control-allow-origin
 assert "Asha Coaching and Margdarshak Academy may contact you" in cfg["consent"] and "180 days" in cfg["consent"]
 assert cfg["marketing"] == "Also send me news and offers from Margdarshak Academy." and cfg["adult"].startswith("I am 18 or older")
 assert cfg["interests"] == ["Admission", "Demo class"] and cfg["heading"] == "Changed" and len(cfg["version"]) == 12
+assert cfg["button"] == "left" and cfg["lift"] == 80, "the card script learns where to put the Enquire button"
 status, other, headers, _ = public("GET", "/v1/config", query={"site": slug}, origin="https://evil.example.org")
 assert other == {"enabled": False} and "access-control-allow-origin" not in headers
 status, other, _, _ = public("GET", "/v1/config", query={"site": "../x"})

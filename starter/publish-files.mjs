@@ -11,7 +11,7 @@
 //   node starter/publish-files.mjs <folder> <portal url>      (signs with a throwaway key: this is the local dev portal)
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign as ecdsaSign } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +31,13 @@ import { compareVersions } from './template/tools/update-notice.mjs';
 export function portalPageFiles(root) {
   const web = join(root, 'web');
   const downloads = JSON.parse(readFileSync(join(root, 'portal-downloads.json'), 'utf8'));
+  // the new portal app, built into web/app/ by `npm run build` in portal/ and committed (docs/PORTAL_APP.md); published as app/<path>
+  const app = join(web, 'app');
+  const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)).map((p) => `${f}/${p}`) : [f]));
+  const appFiles = existsSync(app) ? walk(app).sort().map((f) => [`app/${f}`, join(app, ...f.split('/'))]) : [];
   return [
     ...readdirSync(web).filter((f) => statSync(join(web, f)).isFile()).map((f) => [f, join(web, f)]),
+    ...appFiles,
     ...Object.entries(downloads).map(([name, source]) => [name, join(root, source)]),
   ];
 }
@@ -70,6 +75,33 @@ export function changeNotes(changelog, version) {
   return text.length > 4000 ? `${text.slice(0, 3990).replace(/\s+\S*$/, '')} ...` : text;
 }
 
+const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?$/;
+const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/** "owner/repo" from a GitHub remote address (https or ssh, with or without .git); '' for anything else. */
+export function repoFromRemote(remote) {
+  const m = String(remote || '').trim().match(/^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/);
+  const repo = m ? `${m[1]}/${m[2]}` : '';
+  return REPO_RE.test(repo) ? repo : '';
+}
+
+/**
+ * The platform fields of version.json (update plan, step 2), so the portals can show the update card (web/updates.js):
+ *   platform  the VERSION this publish runs        repo      where its releases are ("owner/repo"; '' when nobody knows)
+ *   notices   the teacher's install-time choice     previous  the platform version published before this one ('' when none)
+ * `releaseRepo` comes from the package's release.json, `remote` from the git checkout's origin; the version.json already on the portal fills
+ * what this copy cannot know. `notices` is 'true' or 'false' from the installer (PORTAL_UPDATE_NOTICES), else the earlier choice, else true.
+ */
+export function platformInfo({ version, releaseRepo = '', remote = '', previousFile = null, notices = '' }) {
+  if (!VERSION_RE.test(String(version || ''))) return null;
+  const before = previousFile && typeof previousFile === 'object' ? previousFile : {};
+  const earlier = VERSION_RE.test(String(before.platform || '')) ? before.platform : '';
+  const repo = [releaseRepo, repoFromRemote(remote), before.repo].find((r) => typeof r === 'string' && REPO_RE.test(r)) || '';
+  const choice = notices === 'true' ? true : notices === 'false' ? false : typeof before.notices === 'boolean' ? before.notices : true;
+  const previous = earlier && earlier !== version ? earlier : VERSION_RE.test(String(before.previous || '')) && before.previous !== version ? before.previous : '';
+  return { version, repo, notices: choice, previous };
+}
+
 /** kits/index.json after this publish (kit versioning V2): every released kit the portal keeps, newest first. Only a release is added. */
 export function releaseIndex(previous, version, release, now) {
   const kept = (Array.isArray(previous?.released) ? previous.released : []).filter((r) => r && typeof r.version === 'string' && r.version !== version);
@@ -78,7 +110,7 @@ export function releaseIndex(previous, version, release, now) {
   return { released };
 }
 
-export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000), forceRefresh = false, source = null, notes = '', previousIndex = null } = {}) {
+export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], now = () => Math.floor(Date.now() / 1000), forceRefresh = false, source = null, notes = '', previousIndex = null, platform = null } = {}) {
   const base = String(portalUrl).replace(/\/$/, '');
   mkdirSync(dir, { recursive: true });
   const kit = buildKitZip(join(dir, 'starter-kit.zip'), { portalUrl: base, signingKey: signer?.publicKeyPem ?? '' });
@@ -89,7 +121,9 @@ export function buildPublishFiles(dir, portalUrl, { signer = null, pages = [], n
   if (signer) writeFileSync(join(dir, 'signing-key.pub'), signer.publicKeyPem);
   // the portal's own "new version" check (web/app-update.js): the stamp is the publish time; forceRefresh sets minVersion (PORTAL_FORCE_REFRESH=1 in admin.mjs)
   const stamp = new Date(now() * 1000).toISOString().replace(/\D/g, '').slice(0, 14);
-  writeFileSync(join(dir, 'version.json'), JSON.stringify({ version: stamp, minVersion: forceRefresh ? stamp : '' }));
+  // platform (update plan, step 2): the platform version this publish runs, where its releases are, the teacher's notice choice and the version
+  // before it, so the portals can show an update card without guessing (web/updates.js). Only these four fields, all checked by platformInfo().
+  writeFileSync(join(dir, 'version.json'), JSON.stringify({ version: stamp, minVersion: forceRefresh ? stamp : '', ...(platform ? { platform: platform.version, repo: platform.repo, notices: platform.notices, previous: platform.previous } : {}) }));
   const listed = [...pages.map(([name, path]) => [name, path]), ...['starter-kit.zip', 'version.json', pinned, 'class-platform-mcp.tgz', 'mcp-version.json', ...(signer ? ['signing-key.pub'] : [])].map((name) => [name, join(dir, name)])];
   const portalFiles = Object.fromEntries(listed.map(([name, path]) => [name, sha256(readFileSync(path))]).sort(([a], [b]) => (a < b ? -1 : 1)));
   // serial: every publish has a higher one than the one before (a teacher's rollback included), so a replayed old manifest is told apart from a rollback

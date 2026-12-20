@@ -47,14 +47,14 @@ def google_credentials():
         raw = client("ssm").get_parameter(Name=google_param(), WithDecryption=True)["Parameter"]["Value"]
     except ClientError as e:
         if e.response["Error"]["Code"] == "ParameterNotFound":
-            raise PortalError(503, "Google sign-in is not set up yet. The teacher stores the Google client once (see docs/AUTH_PLAN.md).")
+            raise PortalError(503, "Google sign-in is not set up yet. The admin stores the Google client once (see docs/AUTH_PLAN.md).")
         raise PortalError(502, "Sign-in is temporarily unavailable. Try again in a moment.")
     try:
         data = json.loads(raw)
     except ValueError:
         data = None
     if not isinstance(data, dict) or not data.get("client_id") or not data.get("client_secret"):
-        raise PortalError(500, "The stored Google sign-in setting is not valid. The teacher must store it again (see docs/AUTH_PLAN.md).")
+        raise PortalError(500, "The stored Google sign-in setting is not valid. The admin must store it again (see docs/AUTH_PLAN.md).")
     return str(data["client_id"]), str(data["client_secret"])
 
 
@@ -128,7 +128,7 @@ def ensure_portal_client(portal_url):
         )["UserPoolClient"]["ClientId"]
         _save_platform({"portal_client_id": client_id, "portal_callback": callback})
     except ClientError as e:
-        raise PortalError(502, f"Could not set up sign-in for students ({e.response['Error'].get('Code', 'AWS error')}). The platform's log has the details. Nothing was turned on.")
+        raise PortalError(502, f"Could not set up sign-in for users ({e.response['Error'].get('Code', 'AWS error')}). The platform's log has the details. Nothing was turned on.")
     return {"client_id": client_id, "callback": callback}
 
 
@@ -183,7 +183,7 @@ def enable_app(item):
             ExplicitAuthFlows=["ALLOW_REFRESH_TOKEN_AUTH"], PreventUserExistenceErrors="ENABLED", EnableTokenRevocation=True,
         )["UserPoolClient"]["ClientId"]
     except ClientError as e:  # a plain message with the AWS error code (never the details), so the teacher can find the cause in the platform's log
-        raise PortalError(502, f"Could not set up sign-in ({e.response['Error'].get('Code', 'AWS error')}). Tell your teacher; the platform's log has the details. Nothing was turned on.")
+        raise PortalError(502, f"Could not set up sign-in ({e.response['Error'].get('Code', 'AWS error')}). Tell an admin; the platform's log has the details. Nothing was turned on.")
     auth = {"enabled": True, "client_id": client_id, "callback": callback, "logout": base + "/", "pool_id": pool["pool_id"],
             "domain": pool["domain"], "session_key": secrets.token_urlsafe(32)}
     apply_to_function(db().update(item["pk"], {"auth": auth}))
@@ -206,6 +206,44 @@ def disable_app(item):
 
 def is_on(item):
     return bool((item.get("auth") or {}).get("enabled"))
+
+
+def preview_base(slug):
+    import preview
+    return preview.site_url(slug).rstrip("/")
+
+
+def ensure_preview_addresses(item):
+    """When the app has a preview backend (preview_backend.py), its client also accepts the preview host's return addresses, so sign-in works
+    on the preview side. Done once per client: the addresses stay until sign-in is turned off (which removes the client)."""
+    current = dict(item.get("auth") or {})
+    if not (current.get("enabled") and current.get("client_id")) or current.get("preview_callback"):
+        return item
+    base = preview_base(item["slug"])
+    callback = base + CALLBACK_PATH
+    cognito = client("cognito-idp")
+    try:
+        found = cognito.describe_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"])["UserPoolClient"]
+        keep = {k: found[k] for k in ("ClientName", "AllowedOAuthFlows", "AllowedOAuthFlowsUserPoolClient", "AllowedOAuthScopes", "SupportedIdentityProviders",
+                                      "ExplicitAuthFlows", "PreventUserExistenceErrors", "EnableTokenRevocation", "RefreshTokenValidity",
+                                      "AccessTokenValidity", "IdTokenValidity", "TokenValidityUnits", "ReadAttributes", "WriteAttributes") if k in found}
+        # update_user_pool_client resets every setting it is not given, so the client's own settings go back with the two new addresses
+        cognito.update_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"], **keep,
+                                        CallbackURLs=sorted(set(found.get("CallbackURLs") or []) | {callback}),
+                                        LogoutURLs=sorted(set(found.get("LogoutURLs") or []) | {base + "/"}))
+    except ClientError as e:
+        print(f"could not add the preview addresses to the sign-in client: {e.response['Error'].get('Code')}")  # not fatal: the preview publishes without sign-in
+        return item
+    return db().update(item["pk"], {"auth": {**current, "preview_callback": callback, "preview_logout": base + "/"}})
+
+
+def preview_env_for(item):
+    """The sign-in values for the preview function: the same client, pool and session key (a cookie belongs to one host, so a preview session
+    never works on the live site) with the preview host's return addresses. Empty while sign-in is off or the preview addresses could not be added."""
+    a = item.get("auth") or {}
+    if not (a.get("enabled") and a.get("preview_callback")):
+        return {}
+    return {**env_for(item), "CLASS_AUTH_REDIRECT": a["preview_callback"], "CLASS_AUTH_HOME": a["preview_logout"]}
 
 
 def reserved_name(item, name):
@@ -270,7 +308,7 @@ def student_route(item, method, body):
     """GET /api/student/sign-in: the state and the addresses. POST {enabled: true|false}: turn sign-in on or off for this app.
     Sign-in runs in the student's backend, so the backend must be on first."""
     if not backends.settings(item).get("enabled"):
-        raise PortalError(403, "Sign-in needs your backend. Ask your teacher to turn the backend on for you first.")
+        raise PortalError(403, "Sign-in needs your backend. Ask an admin to turn the backend on for you first.")
     current = dict(item.get("auth") or {})
     if method == "GET":
         return 200, {"enabled": bool(current.get("enabled")), "callback": current.get("callback"), "logout": current.get("logout"), **_addresses()}

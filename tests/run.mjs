@@ -41,12 +41,22 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('lead card script: the Enquire button anywhere (data-class-enquire), its side and lift, the same backend', () => {
+  const r = spawnSync('node', [join(here, 'test_lead_widget.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('leads summary: off by default, status times, exact counts, site chat counters', () => {
+  const r = spawnSync(python, [join(here, 'test_leads_summary.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
   for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
   }
-  for (const test of ['test_chat_widget.mjs', 'test_site_chat_page.mjs']) {
+  for (const test of ['test_chat_widget.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
   }
@@ -107,16 +117,16 @@ await step('lead analytics: P1 intent classifier, P2 aggregates + salted leads +
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal: tokens, teacher/student login, sessions, lifecycle', () => {
+await step('portal: tokens, teacher/student login, sessions, lifecycle, sign-in hardening (origin secret, account slowdown, encrypted login)', () => {
   const r = spawnSync(python, [join(here, 'test_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const signin = spawnSync(python, [join(here, 'test_teacher_signin.py')], { encoding: 'utf8' });
+  assert.equal(signin.status, 0, signin.stderr || signin.stdout);
 });
 
 await step('master token: derived, hash is the id, shown only to the teacher, never in the list, not stored for old projects, revoked and changed secret refused, hourly cap', () => {
   const r = spawnSync(python, [join(here, 'test_master_token.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  const page = spawnSync('node', [join(here, 'test_master_token_page.mjs')], { encoding: 'utf8' });
-  assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
 await step('playground: RS256 signing with the standard library (same as openssl), off until a GitHub App is stored and per project, connecting GitHub (one use, one account per student, no token kept), a private repo named after the site with the kit minus its PORTAL_TOKEN workflow plus the Playground workflow, resuming without a second repo, invitations, the OIDC deploy (bound repo, main only, audience, expiry, switched off), archive, hand over, delete, and the hooks on removing a person and revoking; the student card, the GitHub return page and the teacher drawer', () => {
@@ -129,20 +139,11 @@ await step('playground: RS256 signing with the standard library (same as openssl
 await step('public name for a project: claimed like a site name, the site copied to the second address, publish / leads / offline / online keep the copy in step, the backend answers on both names with one allowance, leads accept both, change and remove, refusals', () => {
   const r = spawnSync(python, [join(here, 'test_alias.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  const page = spawnSync('node', [join(here, 'test_public_name_page.mjs')], { encoding: 'utf8' });
-  assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
 await step('build levels, teacher side: class and per-project lowest and highest level (own wins, inherit when empty, range always valid, students refused), the kit\'s deploy report kept and cleaned, shown in the teacher list; the drawer section', () => {
   const r = spawnSync(python, [join(here, 'test_build_levels_portal.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  const page = spawnSync('node', [join(here, 'test_build_levels_page.mjs')], { encoding: 'utf8' });
-  assert.equal(page.status, 0, page.stderr || page.stdout);
-});
-
-await step('master switch: one "All features" switch in the teacher drawer (on, off, mixed), switches the rest on in order (jobs after the backend), all off in reverse, skips jobs when the backend fails, locked when revoked', () => {
-  const page = spawnSync('node', [join(here, 'test_master_switch_page.mjs')], { encoding: 'utf8' });
-  assert.equal(page.status, 0, page.stderr || page.stdout);
 });
 
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
@@ -150,9 +151,16 @@ await step('portal deploy: session-bound upload/publish, expiry, revoke', () => 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP status tool, revoked and expired tokens refused, off by default, no secret in the logs', () => {
-  const r = spawnSync(python, [join(here, 'test_connector.py')], { encoding: 'utf8' });
+await step('preview side: off by default, its own folder and address, never the live site, noindex and a Preview label, no lead card or chat, offline with the site, template guards', () => {
+  const r = spawnSync(python, [join(here, 'test_preview.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('Claude connector: sign-in with the token on a portal page (OAuth with PKCE, only Claude return addresses, one-use codes and refresh tokens), the MCP tools, revoked and expired tokens refused, off by default, no secret in the logs; P2: read, save, publish to the preview only and undo for plain pages, every limit, a kit project left alone', () => {
+  for (const file of ['test_connector.py', 'test_connector_site.py']) {
+    const r = spawnSync(python, [join(here, file)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
 });
 
 await step('custom domains: switch, setup states, removal, cache invalidation, sweeper', () => {
@@ -185,6 +193,16 @@ await step('backends: allowance, limiter, gateway, deploy flow, Python and Node 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('preview backend: off unless preview sites are on, its own function with the sandbox role, the student\'s variables, its own storage key and data on one allowance, sign-in on the preview host, gateway routing by side, jobs and feedback live-only, removed with the live backend', () => {
+  const r = spawnSync(python, [join(here, 'test_preview_backend.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('make live and undo: the preview keeps a private candidate, preview first refuses the token\'s live publishes and can\'t be switched off with the token, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
+  const r = spawnSync(python, [join(here, 'test_releases.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('background jobs: teacher limits, the job function, start and read through the gateway, runner, failures, limits, removal', () => {
   const r = spawnSync(python, [join(here, 'test_jobs.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -200,6 +218,13 @@ await step('operations: versioning, budget and alarms are in place (no email in 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('retries: the shared helper (random growing waits, Retry-After, time limit, one log format), a search question fits in 29 s; template: standard AWS retries, background runs never retried and kept in one failure queue with an alarm', () => {
+  for (const test of ['test_retrying.py', 'test_template_retries.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+});
+
 await step('class AI connector: template keeps it off by default and the management key out of reach', () => {
   const r = spawnSync(python, [join(here, 'test_template_ai.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -210,8 +235,8 @@ await step('class AI connector: capped keys, function environment, lifecycle, fa
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; template guards', () => {
-  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_template_gemini.py']) {
+await step('class AI with Gemini: provider switch, private-key proxy, forced model, caps, thinking-token cost, lifecycle; the shared AI router (outcomes, one deadline, jitter, fallback price) and its central list (checks, version lock, cache, API, terminal, pins) and route health (red routes last, daily counts, alarm metrics); template guards', () => {
+  for (const test of ['test_ai_gemini.py', 'test_bedrock.py', 'test_ai_router.py', 'test_ai_routes.py', 'test_ai_health.py', 'test_template_gemini.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
   }
@@ -238,6 +263,17 @@ await step('Chatwoot adapter: the runtime (the live version configuration, fence
   }
 });
 
+await step('workflow engine: off by default; a job is made once per business and key with its input only in the queue; signed engine calls (bad, old and replayed signatures refused); a repeated event ignored, status only forward, each action once; the sweeper reads only its hour buckets and runs the fallback of an overdue job once; the heartbeat; the job routes of Studio; the bridge on the laptop deletes a job only once n8n has it and its signatures match the checks of the platform and the hello flow; the template keeps it off, separate and least-privilege', () => {
+  for (const test of ['test_workflow_engine.py', 'test_engine_bridge.py', 'test_template_engine.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+  for (const test of ['test_engine_flow.mjs', 'test_engine_ctl.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8', env: { ...process.env, PYTHON: python } });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+});
+
 await step('traces from the student kit (Node): one answer carries one trace id to the search and the AI call, the helper own steps are sent once, an agent run sends a step per tool call and keeps its trace across approval, an unreachable trace service changes nothing; npm run traces lists and shows the own answers of a student in both views', () => {
   for (const test of ['test_class_trace.mjs', 'test_traces_cli.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
@@ -252,11 +288,6 @@ await step('compute worker: the machine is off unless started, start and stop fr
   }
 });
 
-await step('teacher card: the read-only line that says which AI a student’s voice ordering uses (Gemini free, OpenRouter with the student’s VOICE_MODEL, or the default), never a secret', () => {
-  const r = spawnSync('node', [join(here, 'test_voice_route.mjs')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
-});
-
 await step('teacher installer and updater (fake AWS CLI), kit signing: try and domain install, plan/apply bound to the shown plan, feature switches; terminal prompts; verify with a sample site; saved AWS access and editor entry updates; export, import and the transfer between accounts; custom domains; teacher MCP; the npm package', () => {
   for (const test of ['test_installer.mjs', 'test_prompts.mjs', 'test_verify.mjs', 'test_credentials.mjs', 'test_tenant.mjs', 'test_data.mjs', 'test_transfer.mjs', 'test_teacher_mcp.mjs', 'test_teacher_package.mjs', 'test_signing.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
@@ -269,8 +300,23 @@ await step('web: folder checks and zip builder (zip validated by the Lambda code
   assert.equal(r.status, 0, r.stderr || r.stdout);
   const usage = spawnSync('node', [join(here, 'test_usage.mjs')], { encoding: 'utf8' });
   assert.equal(usage.status, 0, usage.stderr || usage.stdout);
-  const exportsPage = spawnSync('node', [join(here, 'test_exports_page.mjs')], { encoding: 'utf8' });
-  assert.equal(exportsPage.status, 0, exportsPage.stderr || exportsPage.stdout);
+});
+
+await step('portal app: web/app is built from portal/, published, inside its budget', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on); the CloudFront function sends / to it', () => {
+  for (const test of ['test_portal_switch.mjs', 'test_portal_function.mjs']) {
+    const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
+  }
+});
+
+await step('business rename: the new portal shows no teacher, student or class words, and its title is the product name', () => {
+  const r = spawnSync('node', [join(here, 'test_old_words.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
 await step('class AI helper (Python): friendly errors, retries, offline mock, key never printed', () => {
@@ -346,8 +392,10 @@ await step('project sync: the portal side (personal and team projects, content-a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('add-ons: the shipped catalogue obeys its own rules (accepted licences, exact versions, integrity, a checksum for each skill, nothing banned in a skill), the rules catch what they must, add and remove for a skill and a module, a module that brings anything unapproved changes nothing, the command from a built kit, the rules for the AI', () => {
-  const r = spawnSync('node', [join(here, 'test_addons.mjs')], { encoding: 'utf8' });
+await step('add-ons: the shipped catalogue obeys its own rules (accepted licences, exact versions, integrity, a checksum for each skill, nothing banned in a skill), the rules catch what they must, add and remove for a skill and a module, a module that brings anything unapproved changes nothing, the command from a built kit, the rules for the AI, and the lettering presets (their files and budgets, add and remove with their font packages, the heading tokens, the check warnings)', () => {
+  let r = spawnSync('node', [join(here, 'test_addons.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_type_presets.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -396,9 +444,11 @@ await step('attention manager (creative freedom item 1): one floating thing at a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('update bar (update plan U1 and U2): the script shows a refresh bar for a new version and a blocking screen under minVersion, stores nothing; the kit build stamps the page and writes version.json; the portal publish writes and signs it; publish serves it no-store; the API rule is written down', () => {
-  const r = spawnSync('node', [join(here, 'test_app_update.mjs')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
+await step('update bar (update plan U1 and U2): the script shows a refresh bar for a new version and a blocking screen under minVersion, stores nothing; the kit build stamps the page and writes version.json; the portal publish writes and signs it; publish serves it no-store; the API rule is written down; update cards (update plan step 2 to 5): version.json carries the platform version, release repository, notice choice and the version before; the teacher Home card, Version tab and kit badges and the student kit card follow the picks and change nothing', () => {
+  for (const file of ['test_app_update.mjs', 'test_updates.mjs']) {
+    const r = spawnSync('node', [join(here, file)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
 });
 
 await step('app logo (LOGO.md): the drawing rules refuse scripts, outside links, text and non-square drawings; npm run icons fetches the pinned renderer by fingerprint, draws a contact sheet and every icon at its size, updates the manifest and index.html only where needed; the check warns about placeholder and stale icons and refuses an SVG that runs a script', () => {
@@ -421,9 +471,11 @@ await step('sign-in for student apps (platform side): one shared Cognito pool wi
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('student identity (phase 1a): the teacher’s admission rules for signing in with Google (off by default; invite, domain, request), the exact domain match and look-alike domains refused, an unverified e-mail refused, identities kept by account id, a disabled student staying disabled, and routes only the teacher can open', () => {
+await step('student identity (phase 1a): the teacher’s admission rules for signing in with Google (off by default; invite, domain, request), the exact domain match and look-alike domains refused, an unverified e-mail refused, identities kept by account id, a disabled student staying disabled, and routes only the teacher can open; the owner and up to 5 admin e-mails (off by default): a password pass for each change, Google sign-in for admins and the owner e-mail, owner-only actions refused to admins, a removal ending access at the next click, and the activity record', () => {
   const r = spawnSync(python, [join(here, 'test_identity.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const s = spawnSync(python, [join(here, 'test_staff.py')], { encoding: 'utf8' });
+  assert.equal(s.status, 0, s.stderr || s.stdout);
 });
 
 await step('student sign-in with Google (phase 1b): the token check using only the standard library (only RS256 from the pool’s keys; a wrong key, a changed payload, the wrong issuer, another app’s client, an access token, an expired or future token all refused), the portal’s own client in the shared pool, the code exchange, the teacher’s rules applied at once, a separate session kind, linking a token to an account once, and the attempt limit', () => {
@@ -446,11 +498,6 @@ await step('Google pages: the student home and the teacher’s Google tab build 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('Student view: the teacher opens a project’s student page in a new tab, the session travels by message only, and the preview page hides the sign-in and Google parts', () => {
-  const r = spawnSync('node', [join(here, 'test_student_view_pages.mjs')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
-});
-
 await step('Inbox: one list of what waits on the teacher (oldest first, answered items out), kind chips, request badge and feedback number, first tab, reply to student feedback', () => {
   const r = spawnSync('node', [join(here, 'test_inbox_pages.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -458,6 +505,11 @@ await step('Inbox: one list of what waits on the teacher (oldest first, answered
 
 await step('portal help and feedback UI: Help page, Feedback button on all portal pages, and Teacher Feedback tab (no innerHTML, responsive)', () => {
   const r = spawnSync('node', [join(here, 'test_portal_help.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('portal user guide: slides for every part, no inline script or HTML strings, new names, linked from Help and both sides', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_guide.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -483,11 +535,6 @@ await step('feedback form page: current screen, screen details, image checks, re
 
 await step('site feedback: the Feedback form on every student site (/_feedback answered by the platform, no backend needed), honeypot, rate limits, the teacher switch (on by default), teacher inbox, student list', () => {
   const r = spawnSync(python, [join(here, 'test_site_feedback.py')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
-});
-
-await step('site feedback page: CSV download (formula-safe, Hindi kept), inbox filters (open, type, site, words)', () => {
-  const r = spawnSync('node', [join(here, 'test_site_feedback_page.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -604,6 +651,16 @@ await step('release promote: one-command develop -> main release prep, changelog
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('night runs: the night sheet picks rows by Order and Model, the claude command, no API key, draft PRs only', () => {
+  const r = spawnSync('node', [join(here, 'test_night.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('new site and template release tools: one released kit fetched from the portal shelf (signature and hash checked), the repository made with gh, the token only on stdin to the secret, the template rebuilt by pull request and tagged', () => {
+  const r = spawnSync('node', [join(here, 'test_new_site.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('security policy: the deploy adds it to built pages, skips a page it would break, honours the opt-out', () => {
   const r = spawnSync('node', [join(here, 'test_security_policy.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -614,16 +671,21 @@ await step('student CLI: portal-deploy.mjs publishes backend and frontend with a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only, switches "preview first" on once, never changes the live site; status says so', () => {
+  const r = spawnSync('node', [join(here, 'test_portal_cli_preview.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 // ---- 2. CloudFront router function (extracted from template.yaml) ----
-function loadRouter(rootDomain) {
+function loadRouter(rootDomain, previewEnabled = 'false') {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replace(/\r\n/g, '\n');
   const body = template.split('FunctionCode: !Sub |\n')[1].split('\n  Distribution:')[0];
-  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', rootDomain);
+  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', rootDomain).replace('${PreviewEnabled}', previewEnabled);
   return new Function(`${code}\nreturn handler;`)();
 }
 const route = (handler, host, uri) => {
   const r = handler({ request: { uri, headers: { host: { value: host } } } });
-  return r.uri ?? `${r.statusCode}${r.headers ? ' ' + r.headers.location.value : ''}`;
+  return r.uri ?? `${r.statusCode}${r.headers?.location ? ' ' + r.headers.location.value : ''}`;
 };
 
 await step('router: subdomain mode (RootDomain set)', () => {
@@ -635,6 +697,23 @@ await step('router: subdomain mode (RootDomain set)', () => {
   assert.equal(route(h, 'Bad_Name.example.edu', '/'), '404');
   assert.equal(route(h, 'd123.cloudfront.net', '/alice/'), '/sites/alice/index.html'); // path mode still works
 });
+await step('router: preview addresses only with PreviewEnabled, to previews/<slug>/, and never indexed', () => {
+  const off = loadRouter('example.edu');
+  assert.equal(route(off, 'alice.preview.example.edu', '/'), '404', 'off: a preview host is not a site');
+  const h = loadRouter('example.edu', 'true');
+  assert.equal(route(h, 'alice.preview.example.edu', '/'), '/previews/alice/index.html');
+  assert.equal(route(h, 'alice.preview.example.edu', '/cart/42'), '/previews/alice/index.html'); // SPA route
+  assert.equal(route(h, 'Alice.Preview.Example.edu', '/assets/x.css'), '/previews/alice/assets/x.css');
+  assert.equal(route(h, 'alice.example.edu', '/'), '/sites/alice/index.html', 'the live address is unchanged');
+  assert.equal(route(h, 'preview.example.edu', '/'), '/sites/preview/index.html', 'a reserved name, never a project');
+  for (const host of ['a.b.preview.example.edu', '-bad.preview.example.edu', 'bad_name.preview.example.edu']) assert.equal(route(h, host, '/'), '404', host);
+  const robots = h({ request: { uri: '/robots.txt', headers: { host: { value: 'alice.preview.example.edu' } } } });
+  assert.equal(robots.statusCode, 200);
+  assert.equal(robots.body.data, 'User-agent: *\nDisallow: /\n');
+  assert.equal(route(h, 'alice.example.edu', '/robots.txt'), '/sites/alice/robots.txt', 'the live robots.txt is the site\'s own');
+  const pathMode = loadRouter('', 'true');
+  assert.equal(route(pathMode, 'd.cloudfront.net', '/alice/'), '/sites/alice/index.html', 'no RootDomain: no preview, path mode unchanged');
+});
 await step('router: path mode (RootDomain empty)', () => {
   const h = loadRouter('');
   assert.equal(route(h, 'd.cloudfront.net', '/alice/'), '/sites/alice/index.html');
@@ -644,14 +723,15 @@ await step('router: path mode (RootDomain empty)', () => {
 });
 
 // ---- 2b. Portal CloudFront function (clean URLs + viewer IP for the API) ----
-await step('portal function: clean URLs, API viewer IP', () => {
+await step('portal function: the new portal at /, clean URLs, API viewer IP', () => {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replaceAll('\r\n', '\n');
   const body = template.split('FunctionCode: |\n')[1].split('\n\n  PortalDistribution:')[0];
   const code = body.split('\n').map((l) => l.slice(8)).join('\n');
   const handler = new Function(`${code}\nreturn handler;`)();
   const run = (uri) => handler({ request: { uri, headers: {} }, viewer: { ip: '203.0.113.9' } }).uri;
-  assert.equal(run('/'), '/');
-  assert.equal(run('/teacher'), '/teacher.html');
+  const goes = (uri) => { const r = handler({ request: { uri, headers: {} }, viewer: { ip: '203.0.113.9' } }); return r.statusCode === 302 ? r.headers.location.value : null; };
+  assert.equal(goes('/'), '/app/', 'the portal address opens the new portal (tests/test_portal_function.mjs checks every redirect)');
+  assert.equal(goes('/teacher'), '/app/#/admin');
   assert.equal(run('/student/'), '/student.html');
   assert.equal(run('/shared.css'), '/shared.css');
   assert.equal(run('/common.js'), '/common.js');
@@ -669,19 +749,33 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   const template = readFileSync(join(root, 'template.yaml'), 'utf8').replaceAll('\r\n', '\n');
   const after = template.split('${AWS::StackName}-backend-route')[1];
   const body = after.split('FunctionCode: !Sub |\n')[1].split('\n\n  # Upper limit')[0];
-  const code = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', 'example.com');
-  const handler = new Function(`${code}\nreturn handler;`)();
+  const source = body.split('\n').map((l) => l.slice(8)).join('\n').replace('${RootDomain}', 'example.com');
+  const load = (preview) => new Function(`${source.replace('${PreviewEnabled}', preview)}\nreturn handler;`)();
+  const handler = load('false');
   const run = (host, uri, ip = '203.0.113.9') => handler({ request: { uri, headers: { host: { value: host } } }, viewer: { ip } });
   assert.equal(run('alice.example.com', '/api/hello').uri, '/b/alice/hello');
   assert.equal(run('alice.example.com', '/api').uri, '/b/alice/');
   assert.equal(run('alice.example.com', '/api/').uri, '/b/alice/');
   assert.equal(run('alice-2.example.com', '/api/a/b/c').uri, '/b/alice-2/a/b/c');
   assert.equal(run('ALICE.Example.com', '/api/x').uri, '/b/alice/x', 'host matching is case-insensitive');
-  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '']) {
+  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '', 'alice.preview.example.com']) {
     assert.equal(run(host, '/api/x').statusCode, 404, host);
   }
   const forged = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-viewer-ip': { value: '6.6.6.6' } } }, viewer: { ip: '203.0.113.9' } });
   assert.equal(forged.headers['x-viewer-ip'].value, '203.0.113.9', 'a client-supplied viewer IP is overwritten');
+  assert.equal(run('alice.example.com', '/api/x').headers['x-class-side'].value, 'live', 'a live request is marked live');
+  const forgedSide = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-class-side': { value: 'preview' } } }, viewer: { ip: '203.0.113.9' } });
+  assert.equal(forgedSide.headers['x-class-side'].value, 'live', 'a client-supplied side is overwritten');
+  // With preview sites on, <slug>.preview.<root> reaches the same backend path, marked as the preview side.
+  const withPreview = load('true');
+  const prun = (host, uri) => withPreview({ request: { uri, headers: { host: { value: host } } }, viewer: { ip: '203.0.113.9' } });
+  const p = prun('alice.preview.example.com', '/api/x');
+  assert.equal(p.uri, '/b/alice/x');
+  assert.equal(p.headers['x-class-side'].value, 'preview');
+  assert.equal(prun('alice.example.com', '/api/x').headers['x-class-side'].value, 'live');
+  for (const host of ['a.b.preview.example.com', '-bad.preview.example.com', 'alice.preview.other.com']) {
+    assert.equal(prun(host, '/api/x').statusCode, 404, host);
+  }
 });
 
 await step('tenant api route function: strips /api, passes the viewer IP', () => {

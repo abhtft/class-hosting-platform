@@ -131,7 +131,7 @@ def seed(name, expires_in_days, created_days_ago=30, **fields):
     return tid
 
 
-print("Demo students (paste a token at /student.html):")
+print("Demo students (paste a token at /app/#/workspace):")
 seed("Alice", 20, last_deploy_at=t0 - 3600, domain_enabled=True, backend={"enabled": True, "runs_limit": 25, "runs_period": "month", "state": "none"})
 seed("Bob", 2, regen={"state": "pending", "requested_at": t0 - 7200, "note": "Need more time for my final project"})
 seed("Carol", -1)
@@ -139,7 +139,7 @@ dave = seed("Dave", -5, archived=True, archived_at=t0 - 2 * DAY)
 seed("Erin", 10, revoked=True)
 frank = seed("Frank", 15)
 portal.db().update(f"tok#{frank}", {}, remove=("token_nonce", "token_v"))  # made before master tokens were kept: the card says "not stored"
-print("Teacher: teacher / teacher-pass-123")
+print("Owner (at /app/#/admin): teacher / teacher-pass-123")
 _alice = portal.db().get(f"tok#{[k for k in portal.db().items if k.startswith('tok#') and portal.db().items[k].get('student_name') == 'Alice'][0][4:]}")
 portal.db().update(_alice["pk"], {"traces": {"level": "masked"}})
 _alice = portal.db().get(_alice["pk"])
@@ -151,6 +151,36 @@ for _i, (_q, _a) in enumerate([("What does the book say about photosynthesis?", 
 
 traces.record(_alice, None, "llm", "llm", {"model": "gemini-3.5-flash-lite", "prompt_tokens": 900, "completion_tokens": 80, "messages": ["an old question"], "answer": "an old answer"},
               ts_ms=(t0 - 80 * DAY) * 1000, dur_ms=900, tokens=980, cost_micro=150, now=t0 - 80 * DAY)  # about to expire: the banner shows
+
+
+# Lead analytics with demo leads, so the Leads screens have something to show (any lead seen here is made up)
+import leads  # noqa: E402
+os.environ["LEADS_TABLE"] = "leads"
+leads._store = portal.MemoryStore()
+
+
+def seed_leads():
+    import random
+    rnd = random.Random(7)
+    names = ["Aarav", "Diya", "Kabir", "Meera", "Rohan", "Saanvi", "Vihaan", "Ananya", "Ishaan", "Kavya", "Arjun", "Riya", "Neel", "Tara", "Dev", "Zoya"]
+    sources = [{"utm_source": "instagram", "utm_campaign": "dec-batch"}, {"utm_source": "google", "utm_campaign": "search"}, {}, {}, {"utm_source": "whatsapp"}]
+    statuses = ["new"] * 6 + ["contacted"] * 4 + ["qualified"] * 3 + ["won"] * 2 + ["lost"] * 2 + ["spam"]
+    for slug in ("alice", "bob"):
+        tid = next(k for k, v in portal.db().items.items() if k.startswith("tok#") and v.get("slug") == slug)
+        portal.db().update(tid, {"leads": {"enabled": True, "interests": ["Maths", "Science", "English"]}})
+    for n in range(48):
+        slug = "alice" if n % 3 else "bob"
+        created = t0 - int(rnd.random() ** 1.6 * 34 * DAY)
+        name = f"{names[n % len(names)]} {chr(65 + n % 26)}."
+        interest = ["Maths", "Science", "English"][n % 3]
+        leads._store.put({"pk": f"lead#{slug}#{created:010d}#{n:08x}", "kind": "lead", "slug": slug, "created_at": created, "updated_at": created,
+                          "name": name, "phone": f"+9198{n:08d}", "email": f"demo{n}@example.com" if n % 2 else "", "interest": interest, "interests": [interest],
+                          "note": "Is there a weekend batch?" if n % 7 == 0 else "", "page": "/courses", "ref": "", "utm": sources[n % len(sources)], "click": {},
+                          "consent": {"version": "demo", "adult": True, "marketing": n % 4 == 0, "at": created}, "status": statuses[n % len(statuses)],
+                          "tags": ["hot"] if n % 9 == 0 else [], "notes": "", "visits": 1 + (n % 5 == 0), "ttl": created + 180 * DAY})
+
+
+seed_leads()
 
 
 class DevEC2:
@@ -332,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/"):
             return self.api("GET")
         name = self.path.split("?")[0].lstrip("/") or "index.html"
+        if name in ("app", "app/"):  # the new portal (web/app/, built by `npm run build` in portal/)
+            name = "app/index.html"
         path = os.path.normpath(os.path.join(WEB, name))
         if name in ("starter-kit.zip", "kit-version.json", "kit-version.json.sig", "signing-key.pub", "mcp-version.json") or is_mcp_tarball(name):  # built on first request exactly like portal-publish does
             return self.send(200, kit_file(name), "application/zip" if name.endswith(".zip") else "application/gzip" if name.endswith(".tgz") else "text/plain" if name.endswith((".sig", ".pub")) else "application/json")

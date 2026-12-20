@@ -36,6 +36,7 @@ PER_CONTACT_DAY = platform_settings.value("leads.perContactPerDay")
 MIN_FILL_MS = platform_settings.value("leads.minFillMs")
 LIST_MAX = platform_settings.value("leads.listMax")
 CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
+BUTTON_LIFT = platform_settings.value("leads.buttonLiftPx")
 DAY = 86400
 HOUR = 3600
 GONE_KEEP_DAYS = 180  # how long the Leads tab shows a "deleted on request" row
@@ -48,12 +49,13 @@ MAX_HTML_BYTES = 5 * 1024 * 1024
 
 STATUSES = ("new", "contacted", "qualified", "won", "lost", "spam")
 TRIGGERS = ("scroll", "time", "exit", "button")
+BUTTONS = ("right", "left", "off")  # where the floating Enquire pill sits; off: only the page's own data-class-enquire buttons open the card
 UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
 CLICK_KEYS = ("fbclid", "gclid")
 CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
-            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "unmask": False}
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False}
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
@@ -151,6 +153,15 @@ def validate_settings(body):
         if not isinstance(body["delay"], int) or isinstance(body["delay"], bool) or not low <= body["delay"] <= high:
             raise PortalError(400, f"delay is a whole number of seconds from {low} to {high}.")
         changes["delay"] = body["delay"]
+    if "button" in body:
+        if body["button"] not in BUTTONS:
+            raise PortalError(400, f"button is one of {', '.join(BUTTONS)}.")
+        changes["button"] = body["button"]
+    if "lift" in body:
+        low, high = platform_settings.minimum("leads.buttonLiftPx"), platform_settings.maximum("leads.buttonLiftPx")
+        if not isinstance(body["lift"], int) or isinstance(body["lift"], bool) or not low <= body["lift"] <= high:
+            raise PortalError(400, f"lift is a whole number of pixels from {low} to {high}.")
+        changes["lift"] = body["lift"]
     return changes
 
 
@@ -251,7 +262,7 @@ def public_config(item, now):
         return {"enabled": False}
     s = settings(item)
     return {"enabled": True, "business": business_name(item), "heading": s["heading"], "intro": s["intro"], "interests": s["interests"],
-            "trigger": s["trigger"], "delay": s["delay"], **notice(item)}
+            "trigger": s["trigger"], "delay": s["delay"], "button": s["button"], "lift": s["lift"], **notice(item)}
 
 
 def normalise_phone(raw):
@@ -450,7 +461,7 @@ def pk_for(lid):
 
 def _lead_view(item, masked=False):
     keep = ("slug", "created_at", "updated_at", "name", "phone", "email", "interest", "interests", "note", "page", "ref", "utm", "click",
-            "status", "tags", "notes", "visits")
+            "status", "tags", "notes", "visits", "status_at")
     out = {k: item.get(k) for k in keep}
     out["id"] = lead_id(item["pk"])
     out["marketing"] = bool((item.get("consent") or {}).get("marketing"))
@@ -556,6 +567,8 @@ def update_lead(lid, body, now):
             if tag and tag not in clean:
                 clean.append(tag)
         fields["tags"] = clean
+    import leads_summary
+    fields = leads_summary.stamp(current, fields, now)
     item = store().update(pk, fields)
     log("lead_updated", lead=lid, fields=sorted(k for k in fields if k != "updated_at"))
     return _lead_view(item)
@@ -660,8 +673,21 @@ def admin_route(method, path, body, query, now, apply_site=None):
         return 200, {"available": available(), "class": set_class_settings(body, now)}
     if (method, path) == ("POST", "/api/admin/leads/forget"):
         return 200, forget(body)
+    if (method, path) == ("GET", "/api/admin/leads/summary"):
+        import leads_summary
+        if not leads_summary.enabled():
+            return 200, {"enabled": False}
+        if not available():
+            return 200, {"enabled": True, "available": False}
+        slug = query.get("slug") or None
+        if slug and not SLUG_RE.match(slug):
+            raise PortalError(400, "That site name is not valid.")
+        return 200, {"available": True, **leads_summary.summary(_all(slug), STATUSES, query, now)}
+    if (method, path) == ("GET", "/api/admin/leads/chat"):
+        import leads_summary
+        return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
-    if one and one.group(1) not in ("export", "settings", "forget"):
+    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat"):
         if method == "POST":
             return 200, {"lead": update_lead(one.group(1), body, now)}
         if method == "DELETE":

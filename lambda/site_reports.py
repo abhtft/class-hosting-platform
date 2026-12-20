@@ -73,6 +73,6 @@ def _alert(site, reason):
         return
     try:
         import boto3
-        boto3.client("sns").publish(TopicArn=topic, Subject=f"A student site was reported: {site}"[:99], Message=f"Someone reported {site} ({REASONS[reason]}). Open the Feedback tab of the teacher portal to read it.")
+        boto3.client("sns").publish(TopicArn=topic, Subject=f"A user site was reported: {site}"[:99], Message=f"Someone reported {site} ({REASONS[reason]}). Open the Feedback tab of the admin console to read it.")
     except Exception as error:
         print(json.dumps({"level": "warn", "site_report": "alert_failed", "error": type(error).__name__}))

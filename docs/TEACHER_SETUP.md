@@ -119,7 +119,7 @@ Steps:
 
 ## 5. Your first class: teacher login, tokens, students
 
-1. **Teacher login.** The guided install sets it. If you installed with flags, or want a new password: `<package> teacher <name>` (password typed twice, hidden). A new login can take about a minute to work.
+1. **Teacher login.** The guided install sets it. If you installed with flags, or want a new password: `<package> teacher <name>` (password typed twice, hidden). A new login can take about a minute to work. It is kept encrypted. After five wrong passwords in a row each new try waits (1 minute, doubling up to 15), and you get one alert e-mail; the right password, or setting a new one, clears the wait. On a platform installed before version 2.23.0, run `node admin.mjs teacher-migrate` once after the update ([TEACHER_SIGNIN.md](TEACHER_SIGNIN.md)).
 2. Open `https://deploy.<your domain>/teacher.html` (or the `cloudfront.net` address printed at the end of the install) and sign in.
 3. **New token**: choose a student name and the number of days. The token is shown **once**; copy it, or use **Copy message for the student**.
 4. The student opens your portal's home page, signs in with the token, and follows the **Start here** card: one command connects their AI editor, and they say "set up my class project" and "publish my site". A token that expires stops the student's pipeline; the student asks for regeneration and you approve it on the **Requests** tab.
@@ -205,6 +205,8 @@ A student can use **their own domain** (for example `www.theirname.com`) for the
 ## 8. Keep it up to date
 
 You are told about a new version in three ways (if you said yes at install): the notice in `status`, the "Teacher tools" notice in your editor, and the changelog on GitHub. **Nothing ever updates by itself.**
+
+**In your portal.** The teacher page shows a card on its main screen when a newer release is out (only if you said yes at install), with what changed and the `upgrade` command to copy; **Hide** keeps it away until the next version, and a release whose notes start with "Security" shows in red and comes back once a day. The **Version** tab always shows the version your portal runs, the newest release, the command, and the command to go back to the version you ran before (8.1). Your browser asks GitHub at most once a day; the tab has a **Check for a newer version now** button. Each project shows its kit as up to date, behind or a development kit, and a student's page shows the same with the kit's notes and `npm run kit update`. These cards only show and copy: nothing in the portal can start an update.
 
 ```bash
 <package> status                    # the version your account runs, the features, and whether a newer release exists

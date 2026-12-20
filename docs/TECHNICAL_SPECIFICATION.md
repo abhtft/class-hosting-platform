@@ -199,7 +199,7 @@ flowchart TB
 | `web/` | portal pages (`index`, `teacher`, `student`, `help`) and modules (`teacher.js`, `student.js`, `help.js`, `backend.js`, `github.js`, `common.js`, `check.js`, `backend-check.js`, `zip.js`), `shared.css` |
 | `student/` | files students and the kit use: `portal-deploy.mjs`, `class_ai.py/.mjs`, workflow templates, guides, starter backend templates, legacy `deploy.mjs`; `class_storage.py/.mjs` (the storage helpers) |
 | `starter/` | the student kit: `template/`, `rules/AGENTS.md`, `build-kit.mjs`, `zip.mjs`, `eval/` (AI evaluation); the MCP package: `mcp/` (server, setup, jsonc reader, package.json), `build-mcp-package.mjs` (deterministic tarball), `publish-files.mjs` (everything `portal-publish` uploads and the dev portal serves) |
-| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `portal-publish`, `verify-cleanup` |
+| `admin.mjs` | operator CLI: legacy students, `teacher-setup`, `teacher-migrate`, `portal-publish`, `verify-cleanup` |
 | `setup.mjs`, `installer/` | the teacher's installer and updater (section 4.16): `engine.mjs` (install, plan/apply, destroy), `verify.mjs`, `data.mjs`, `transfer.mjs`, `credentials.mjs`, `prompts.mjs` |
 | `teacher-mcp/`, `teacher-package/`, `build-teacher-package.mjs` | the teacher's editor tools (MCP), the npm/GitHub package entry point and its builder |
 | `VERSION`, `CHANGELOG.md` | the single version number and what each version means for a teacher |
@@ -287,10 +287,12 @@ Rules: counters change only through atomic conditional updates (`counter_add` / 
 | `sites/<slug>/` | the student's published site | old versions expire after 30 days |
 | `uploads/` | temporary zips (`<slug>.zip`, `<slug>-backend.zip`) | deleted after 1 day, with their old versions |
 | `archive/<slug>/` | sites taken offline (moved, never deleted automatically) | kept; restorable |
+| `previews/<slug>/` | the project's preview (only with `PreviewEnabled`; [PREVIEW.md](PREVIEW.md)) | old versions expire after 30 days |
+| `archive/_previews/<slug>/` | the preview of a site taken offline (moves with the site; `_` never starts a slug) | kept; restorable |
 | `portal/` | the portal pages and downloads (written by `admin.mjs portal-publish` with the teacher's own credentials; no platform function can write there) | replaced on publish |
 | `userdata/<slug>/` | a student's files (class storage only; never served by CloudFront) | kept; old versions expire after 30 days; the bucket allows browser POST and GET only through presigned links |
 
-Versioning makes an overwritten or deleted file recoverable for 30 days (runbook in [TEACHER_SETUP.md](TEACHER_SETUP.md), recovering a file). CloudFront reads only `sites/*` (and `portal/*` for the portal) through origin access control; the bucket blocks all public access.
+Versioning makes an overwritten or deleted file recoverable for 30 days (runbook in [TEACHER_SETUP.md](TEACHER_SETUP.md), recovering a file). CloudFront reads only `sites/*` (and `portal/*` for the portal, and `previews/*` on the main distribution only when `PreviewEnabled`) through origin access control; the bucket blocks all public access.
 
 ### 3.3 State machines
 
@@ -374,6 +376,7 @@ Each feature lists its purpose, the main flow, the rules, the failure behaviour 
 ### 4.1 Authentication and sessions (F1)
 
 - **Teacher login** `POST /api/teacher/login {username, password}`: the password is checked with scrypt (N=16384, r=8, p=1, 32 bytes) against the account in the SSM parameter (`TEACHER_PARAM`, JSON with `username`, `salt`, `hash`, `secret`). The hash is computed even for a wrong username (no timing leak). **Five** failures from one address lock it for **15 minutes** (`fail#<ip>` items with a TTL).
+- **Owner and admins** (`lambda/staff.py`, off by default, `StaffEnabled`): the password login is the owner; the owner may add up to 5 admin e-mails (`staff#<email>` items in the tokens table) and an owner e-mail (`staffcfg#owner`). Admins sign in with Google (`POST /api/teacher/google/login`, the portal's Cognito client) and get an `admin` session (own signing key, `sessions.adminHours`); every admin request re-reads the list, and owner-only routes answer 403. Each list change needs a one-use, 5-minute password pass (`staffpass#`) that counts toward the login lockout. Successful changes on admin routes are kept as `act#` items for `staff.activityDays`. See `docs/ADMINS.md`.
 - **Student login** `POST /api/student/login {token}`: hashes the token and looks up `tok#<sha256>`; a revoked or unknown token is refused (`401`). A token in its read-only or offline period still signs in so the student can request regeneration.
 - **Sessions** are HMAC-signed payloads `{r: role, s: subject, e: expiry}`: **8 hours** for teachers, **12 hours** for students, signed with **different keys** derived from the account secret (`teacher-session` and `student-session`), so a student session can never pass a teacher check and vice versa. The browser keeps the session in `sessionStorage`.
 - **Real client address** behind CloudFront: the CloudFront function sets `x-viewer-ip`, and the API trusts it only together with the secret `x-origin-secret` header (derived from the stack id); direct calls to the API URL cannot forge it.
@@ -403,7 +406,7 @@ sequenceDiagram
 </details>
 <!-- /diagram -->
 
-- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden`), not used by a legacy CLI student, unique through the `slug#` lock.
+- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden preview previews`), not used by a legacy CLI student, unique through the `slug#` lock.
 - **Teacher actions** (`POST /api/admin/tokens/{id}/...`): `revoke` (student cannot sign in or deploy; the live site is unchanged), `extend {days}` (adds to the current expiry, or counts from now if lapsed, and restores an archived site; refused if revoked), `offline` (archives the site now), `approve {days}` and `deny {reason}` for regeneration requests, plus the switches in 4.5 to 4.8. Revoke, extend, approve and offline also **sync the student's AI key** (4.9).
 - **Daily sweeper** (`cron(0 3 * * ? *)` UTC): archives the site of every token past expiry plus grace (moves `sites/<slug>/` to `archive/<slug>/`, never deletes), finishes pending custom-domain removals, and corrects any AI key whose state does not match the token (`ai_keys_changed`). One bad record never stops the rest; a failure raises an error that trips the sweeper alarm, and everything is retried the next day.
 
@@ -442,6 +445,11 @@ sequenceDiagram
 - **Presigned URLs** must use a SigV4 client (virtual addressing); a legacy signature fails with `SignatureDoesNotMatch` as soon as the browser adds a `Content-Type` (found in testing, pinned by a test).
 - **Legacy CLI** (`x-deploy-key: <name>.<secret>`, keys in the SSM map managed with `admin.mjs add|remove|list`): routes `POST /upload-url` and `POST /publish` on `DeployApi`, same publish code.
 - **Serving** (`RouterFunction`): the host `<slug>.<RootDomain>` selects `sites/<slug>/`; a last path segment without a dot is a client-side route and becomes `/index.html` (SPA fallback); names failing the slug pattern get 404. Without a `RootDomain` the path form `/<slug>/...` is used.
+- **Preview side** (only with `PreviewEnabled`, which needs a `RootDomain`; [PREVIEW.md](PREVIEW.md)): `POST /api/student/preview/upload-url` and `.../preview/publish` take the same session and the same checks, read `uploads/preview/<slug>.zip` and write `previews/<slug>/`; they never touch `sites/<slug>/`, add no lead card, chat bubble, share tags, robots.txt or sitemap, copy nothing to a public name and clear only `/previews/<slug>/*` (never a custom-domain tenant). Every page gets a marked `noindex` line in `<head>` and a small Preview label before `</body>` (`preview.mark`). The host `<slug>.preview.<RootDomain>` selects `previews/<slug>/`, and `/robots.txt` there is answered by the router with `Disallow: /`. Success records `last_preview_at`. When the site goes offline the preview moves to `archive/_previews/<slug>/` and comes back with it. Off, the routes answer 404 and the preview host is a 404 like any name that fails the slug pattern. Make live comes in a later step.
+- **Preview backend** (same switch; `lambda/preview_backend.py`): `POST /api/student/backend/preview/upload-url` and `.../preview/publish` read `uploads/<slug>-backend-preview.zip` and create or update the function `sd-<slug>_preview` (an underscore never occurs in a slug) with the plain sandbox role, so no AWS extras; `GET /api/student/backend/preview` advances its state and `DELETE` removes it. It sits under the live backend's teacher switch, run allowance and in-flight limits, and is removed with the live backend. Its variables, written on every preview publish: the student's own variables copied from the live function, class AI and class knowledge as on the live side, class storage with its own key `cs_<slug>_p.<secret>` (data and files under the namespace `<slug>_p`, a space of the same size, the operations allowance shared; a teacher clear empties both), and sign-in with the preview host's return addresses added to the same app client. The backend route function sets `x-class-side` (`preview` on `<slug>.preview.<RootDomain>`, else `live`, always overwriting the client's value); the gateway trusts it only with the origin secret, strips it before the student function, sends `preview` requests to the preview function and answers `/_jobs` and `/_feedback` on a preview with `404 live_only`.
+- **Make live and Undo** (same switch; `lambda/releases.py`, `web/releases.js`): every preview publish also copies its zip to the private `releases/<slug>/candidate/site.zip` or `.../backend.zip` (never read by the CDN) and marks that part fresh. "Preview first" is a per-project flag (`release.preview_first`, off by default): `POST /api/student/release-mode {preview_first: true}` switches it on with the token (switching it off with the token answers 403); a project member signed in with Google (`POST /api/student/google/sites/<id>/release-mode`) or the teacher (`POST /api/admin/tokens/<id>/release-mode`) switches it either way. While it is on, the token's live website publish and upload, and the live backend's upload, publish and removal, answer 403. Make live (`POST .../live {confirm: true}` on the same two bases, never reachable with the token) copies the fresh parts into `releases/<slug>/<n>/` (a full set per version), publishes the backend first through the normal live backend publish, then the website through the normal live publish (lead card, chat bubble, public name, share tags; the preview markers are never in the stored zip), and keeps the last 5 versions. Undo (`POST .../live/undo {confirm: true}`) republishes the parts the newest version changed from the version before it and forgets the newest. The project view has a `release` block (`available`, `preview_first`, `preview_url`, `preview_is_newer`, `can_make_live`, `can_undo`, `history`).
+- **The kit deploys to the preview** (kit 2.23.0; `student/portal-deploy.mjs`): when the signed-in view has `release.available`, a deploy publishes the backend through `/api/student/backend/preview/*` (polling `token.backend.preview.state`) and the site through `/api/student/preview/*`, prints `Frontend preview at <url>` and that the live site has not changed, and, when `release.preview_first` is still off, first calls `POST /api/student/release-mode {preview_first: true}` once. Without `release.available` it publishes live as before. `status` prints a line about the preview. The rules for AI editors and the editor tool's `deploy` description say that only the student makes a preview live, in the portal.
+- **Teacher approval of Make live** (same switch; `releases.set_approval`, `approve`, `decline`): `POST /api/admin/tokens/<id>/release-approval {required: bool}` sets `release.approval` (switching it on also sets `preview_first`; while it is on a member's `release-mode` off answers 403). With it on, a member's Make live copies the fresh candidate parts to `releases/<slug>/request/` and saves `release.request` ({at, by, parts}) instead of publishing, answering `published: {requested: true}`; a preview published afterwards is noted so it stays fresh after approval. `POST .../live/approve {confirm: true}` (teacher only) publishes the request copy through the same release path (history `by` is `teacher:… for user:…`); `POST .../live/decline {note?}` (string, at most 300 characters) clears the request and saves `release.declined`. Both answer 409 when nothing waits. The teacher's own Make live clears a waiting request; a member's Undo does not wait. The view adds `approval_required`, `request` and `declined`, and the teacher Inbox lists a waiting request as kind `live`.
 
 ### 4.4 Custom domains (F5)
 
@@ -511,7 +519,7 @@ sequenceDiagram
 - **Preconditions:** the teacher turned **Backend on**, the token is active (`403 Owner not enabled for you. Please contact site owner.` otherwise).
 - **Package rules:** zip at most 5 MB, 50 MB unzipped, 500 files; exactly one entry file at the top: `index.mjs` or `index.js` (Node 22, handler `index.handler`) or `app.py` (Python 3.12, handler `app.handler`); no `.env*` file, no symlink, no unsafe path; a runtime switch requires removing the backend first.
 - **Function:** name `sd-<slug>`, role `StudentSandboxRole` (may only write its own logs, bounded by `StudentSandboxBoundary`), 3,008 MB, **27 s** (the same while AI is on), log group with **7-day** retention, tags `managed-by` and `slug`. Never deleted automatically.
-- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 50 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `AI_MODEL` are reserved.
+- **Environment variables:** `PUT /api/student/backend/env {name, value}` and `DELETE .../env/<NAME>`; at most 50 variables and 4,096 bytes; name pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, not starting with `AWS_`, `LAMBDA_` or `_`, not `TZ`; value at most 1,024 characters. **Values are write-only**: stored only inside the function's configuration, never in DynamoDB and never returned by any API (the view lists names). While the class AI is on, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `AI_MODEL` and `AI_FALLBACK_MODELS` (set only for an OpenRouter student while the AI router is on) are reserved.
 - **Logs:** `GET /api/student/backend/logs` returns up to 50 lines of the last hour from the function's log group.
 - **Removal:** `DELETE /api/student/backend` deletes the function and its log group and keeps the teacher's settings.
 - **Teacher switch** `POST /api/admin/tokens/{id}/backend {enabled?, runs_limit?, runs_period?}`: OFF makes the gateway answer `503 backend_off` within about 10 seconds and, as a second safeguard, sets the function's reserved concurrency to 0 (best effort); the first time ON sets the allowance to 5,000 per month.
@@ -555,7 +563,7 @@ flowchart TD
 
 - A **run is counted only at step 8**; slots are released in a `finally` block. A slot counter stuck above zero for 60 seconds (a crash between increment and decrement) heals itself.
 - **Settings cache:** a site with a ready backend is cached for 10 s (teacher changes take effect within about 10 s); a site without one for 2 s (a fresh deploy is served within about 2 s).
-- **Request to the function:** an API Gateway HTTP API payload v2 event, with `x-origin-secret` and `x-viewer-ip` removed from the headers.
+- **Request to the function:** an API Gateway HTTP API payload v2 event, with `x-origin-secret`, `x-viewer-ip` and `x-class-side` removed from the headers.
 - **Response shaping:** the function's return value becomes an HTTP response as API Gateway would: a dict with `statusCode` (100 to 599), string headers, string `body` (a non-string body is serialized as JSON), optional `isBase64Encoded` and `cookies`; a plain value becomes `200`. Hop-by-hop headers are dropped; `x-content-type-options: nosniff` and `cache-control: no-store` are added if missing; a response over 1 MB is refused (`502 response_too_large`).
 - **Function failures:** a timeout is `504 function_timeout`; a crash is `502 function_error` (the details stay in the student's own logs, never in the response or platform logs); an unreadable reply is `502 bad_response`; AWS throttling is `429 busy`; any other invoke failure is `502 backend_unavailable`.
 - **Same-origin `/api`:** CloudFront routes `<slug>.<RootDomain>/api/*` (and custom domains through a tenant function) to the gateway, so the browser sees one origin: no CORS.
@@ -844,7 +852,7 @@ A webhook for Chatwoot Agent Bots, **off unless `ChatwootEnabled=true`** (it nee
 
 **Test suite (step S3a).** Each agent may have a suite of up to 40 cases (`chatwoot.suiteMaxCases`), each of up to 3 messages, with deterministic checks (route, hand-over reason, words that must or must not appear, script, source book, length) plus default checks (no markdown, no leaked rule words, the agent's length limit). `POST /admin/agents/{name}/suite/runs` writes the run item and starts the worker asynchronously; the worker runs the cases in parallel (`chatwoot.suiteParallel`), retries a failed case once (flaky), keeps to a time budget and writes the verdict into `suiterun#...` and `suitestate#...`. A run passes when no must-case failed and every case ran. Routes: `GET/PUT .../suite`, `GET .../suite/state`, `POST .../suite/runs`, `GET .../suite/runs/{id}`; commands: `suite-load`, `suite-show`, `suite-run`, `knowledge-sync --then-suite`. Details: `docs/CHATWOOT_ADAPTER.md`.
 
-**Model providers.** The class AI offers three providers per student (OpenRouter, Gemini, Amazon Bedrock): the last two go through the platform's proxy (`ai_proxy.py`) with a private key and our own counter; `bedrock.py` speaks Converse to the US inference profile of Claude Haiku 5.5 or Sonnet 5.5 with the function's IAM role and returns an OpenAI-shaped answer, so every caller treats a refusal the same way. `gemini.chat` takes the Google keys in turns and moves a refused call on (then OpenRouter); the Chatwoot worker asks the version's provider first and the other as the spare. Tests: `test_bedrock.py`, `test_ai_gemini.py`, `test_chatwoot_runtime.py`.
+**Model providers.** The class AI offers three providers per student (OpenRouter, Gemini, Amazon Bedrock): the last two go through the platform's proxy (`ai_proxy.py`) with a private key and our own counter; `bedrock.py` speaks Converse to the US inference profile of Claude Haiku 5.5 or Sonnet 5.5 with the function's IAM role and returns an OpenAI-shaped answer, so every caller treats a refusal the same way. `gemini.chat` takes the Google keys in turns and moves a refused call on (then OpenRouter); the Chatwoot worker asks the version's provider first and the other as the spare. Bedrock is offered only while `AiBedrockEnabled` (`ai.bedrockEnabled`) is `true`, default `false`: while it is off nothing calls Bedrock, a student or agent set to it is answered by Gemini, and the Chatwoot chain is the Google keys, then OpenRouter. Tests: `test_bedrock.py`, `test_ai_gemini.py`, `test_chatwoot_runtime.py`.
 
 ### 4.19 Lead analytics (unreleased, an add-on; [LEADS.md](LEADS.md))
 
@@ -858,7 +866,7 @@ Complete request and response shapes: [API_REFERENCE.md](API_REFERENCE.md). Rout
 |---|---|
 | Logins | `POST /api/teacher/login`, `POST /api/student/login` |
 | Teacher | `GET/POST /api/admin/tokens`, `POST /api/admin/tokens/{id}/revoke\|extend\|offline\|approve\|deny\|domain-access\|backend\|ai\|storage\|storage/clear`, `GET /api/admin/requests`, `GET /api/admin/storage` |
-| Student | `GET /api/student/me`, `POST /api/student/regen-request`, `POST /api/student/upload-url`, `POST /api/student/publish`, `GET /api/student/ai`, `GET /api/student/storage` |
+| Student | `GET /api/student/me`, `POST /api/student/regen-request`, `POST /api/student/upload-url`, `POST /api/student/publish`, `POST /api/student/preview/upload-url`, `POST /api/student/preview/publish` (404 unless `PreviewEnabled`), `GET /api/student/ai`, `GET /api/student/storage` |
 | Domain | `PUT/DELETE /api/student/domain`, `GET /api/student/domain/status` |
 | Backend | `GET/DELETE /api/student/backend`, `POST .../backend/upload-url`, `POST .../backend/publish`, `PUT .../backend/env`, `DELETE .../backend/env/{NAME}`, `GET .../backend/logs` |
 | Legacy CLI | `POST /upload-url`, `POST /publish` with `x-deploy-key` |
@@ -879,11 +887,13 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | `RootDomain` | none | `example.edu` | student sites are `<slug>.<RootDomain>`, portal is `deploy.<RootDomain>` |
 | `CertificateArn` | none | (an ACM wildcard certificate in us-east-1) | TLS for the two distributions |
 | `PortalAlias` | `false` | `true` | attach the portal host name to `PortalDistribution` (two-phase DNS cutover) |
+| `PreviewEnabled` | `false` | `false` | a private preview address per project, `<slug>.preview.<RootDomain>` ([PREVIEW.md](PREVIEW.md)); needs `RootDomain`, a certificate that also covers `*.preview.<RootDomain>` and that DNS record |
 | `TenantDistributionId` | empty | `<TENANT_DISTRIBUTION_ID>` | the hand-made multi-tenant distribution; empty switches custom domains off |
 | `RoutingEndpoint` | empty | `<id>.cloudfront.net` | the CNAME target students use |
 | `BackendEnabled` | `false` | `true` | student backends (Backend API, gateway, `/api/*` route) |
 | `OfflineGraceDays` | `3` | `3` | read-only period after expiry |
 | `KeysParameterName`, `TeacherParameterName` | `/student-deploy/keys`, `/student-deploy/teacher` | same | legacy keys map; teacher account |
+| `OriginSecret` | empty | (made by the installer, never typed) | header CloudFront sends to the APIs; the installer keeps it in the encrypted SSM parameter `<root>/origin-secret` and passes it on install and plan; empty falls back to the stack id part ([TEACHER_SIGNIN.md](TEACHER_SIGNIN.md)) |
 | `AlertEmailParameter` | empty | `/student-deploy/alert-email` | SSM parameter holding the alert address (the address itself is never committed) |
 | `ConcurrencyAlarmThreshold` | `8` | `8` | alarm level for account-wide Lambda concurrency |
 | `AiEnabled` | `false` | `true` | class AI connector |
@@ -894,7 +904,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 
 ### 6.2 Lambda environment (set for every function through `Globals`)
 
-`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
+`BUCKET`, `DISTRIBUTION_ID`, `DISTRIBUTION_DOMAIN`, `ROOT_DOMAIN`, `KEYS_PARAM`, `TOKENS_TABLE`, `TEACHER_PARAM`, `OFFLINE_GRACE_DAYS`, `TENANT_DISTRIBUTION_ID`, `ROUTING_ENDPOINT`, `PREVIEW_ENABLED`, `BACKEND_ENABLED`, `SANDBOX_ROLE_ARN`, `BACKEND_RESERVED_CONCURRENCY` (`0`), `INFLIGHT_GLOBAL` (`3`), `INFLIGHT_STUDENT` (`2`), `PER_IP_PER_MINUTE` (`1000`), `ORIGIN_SECRET` (derived from the stack id), `AI_ENABLED`, `AI_SECRET_NAME`, `AI_DEFAULT_MODEL`, `AI_DEFAULT_LIMIT_USD`, `AI_STUDENT_TIMEOUT` (`25`), `AWS_RETRY_MODE` (`standard`) and `AWS_MAX_ATTEMPTS` (`3`): every AWS client retries a busy or failed call up to 3 tries with random back-off, except clients that set their own retries in code (the student-function Lambda client never retries; Bedrock allows one retry). `GatewayFunction` overrides `DISTRIBUTION_ID` and `DISTRIBUTION_DOMAIN` with empty values (it needs neither; this removes a circular dependency that CloudFormation refuses).
 
 ### 6.3 Secrets and where they live
 
@@ -994,7 +1004,7 @@ Least privilege per role; the code students run is signed (the kit's version fil
 |---|---|
 | Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap); expiry; revoke; regeneration requires teacher approval |
 | Sessions | HMAC-signed, role-specific keys, short life, 401 on any mismatch |
-| Teacher login | scrypt, constant-time compare, per-address lockout |
+| Teacher login | scrypt, constant-time compare, per-address lockout; owner plus up to 5 admin e-mails (Google sign-in, re-checked on every request, owner-only actions refused) |
 | Student isolation | the session decides the site folder and function name; a student can only reach their own `sites/<slug>/`, `sd-<slug>` and AI key |
 | Bucket | private; only CloudFront reads `sites/*` and `portal/*` through origin access control; presigned PUT URLs expire in 10 minutes |
 | Student functions | sandbox role (logs only) under a permission boundary; 3,008 MB; 27 s; no AWS credentials worth having; internet egress is open (accepted for a class) |
@@ -1069,8 +1079,26 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `chatwoot-lead-write-errors` (adapter) | 1 or more failures recording customer intent analytics or hashed lead records in 5 minutes (metric `ChatwootAgents/LeadWriteErrors`) |
 | `chatwoot-admin-errors` (adapter) | 3 or more errors of `ChatwootAdminFunction` in 5 minutes |
 | `chatwoot-books-errors` (adapter) | 1 or more errors of `ChatwootBooksFunction` in 5 minutes |
+| `engine-job-dead-letter` (only with the workflow engine) | a workflow job failed five times on the engine and went to its dead-letter queue (`EngineJobsDeadLetterQueue`); its fallback still runs at its deadline (docs/WORKFLOW_ENGINE.md) |
+| `ai-final-failures` (with `AiRouterEnabled=true`) | 3 or more AI calls in 15 minutes that no route of the central list could answer (metric `ClassPlatform/AI/FinalFailures`) |
+| `ai-fallback-answers` (with `AiRouterEnabled=true`) | 20 or more AI answers in an hour that came from a fallback route, so Priority 1 is failing (metric `ClassPlatform/AI/FallbackAnswers`) |
+| `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
 
 All notify `AlertsTopic`; the subscription is confirmed (a test alarm email was received). The cost budget on the account is the owner's own AWS Budget (not managed here).
+
+### 10.2b Retries
+
+The rules for calling something again after it failed. The shared helper is `lambda/retrying.py`; it logs `retry step=... attempt=n/m reason=... wait=...` per retry and `retry step=... gave_up ... why=attempts|deadline|retry_after` when it stops.
+
+| Rule | How |
+|---|---|
+| Only what is safe is retried | a read, or a write that carries its own de-duplication key. Student functions, student jobs and Chatwoot replies are never retried (a second run could do the work twice) |
+| Only errors that may pass | busy (429), server errors (5xx), network errors and timeouts; never another 4xx |
+| Waits | random between 0 and min(4 s, 1 s x 2^(try-1)) ("full jitter"); a provider's `Retry-After` is waited for, and one over 4 s is not retried |
+| Within the caller's time | with a deadline, a retry starts only if its wait and one more try end before it, so no function runs past its own limit because of a retry |
+| Embeddings | reading a book: up to `knowledge.embedAttempts` (4) tries per batch; a search question: `knowledge.searchEmbedAttempts` (2) tries of `knowledge.searchEmbedTimeoutSeconds` (8 s), all within `knowledge.searchEmbedBudgetSeconds` (20 s), inside the search's 29 s limit |
+| AWS calls | the SDK's standard mode, 3 tries (6.2) |
+| Background runs | Lambda never retries them; a crashed run goes to `AsyncFailuresQueue` and the `background-run-failed` alarm (10.2) |
 
 ### 10.3 Emergencies
 
@@ -1160,7 +1188,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "gateway": { "maxBodyBytes": 1048576, "maxResponseBytes": 1048576, "perIpPerMinute": 1000, "inflightGlobal": 3, "inflightPerStudent": 2, "leakSeconds": 60 },
   "sessions": { "teacherHours": 8, "studentHours": 12, "maxFailedLogins": 5, "lockoutMinutes": 15 },
   "tokens": { "maxDays": 365, "graceDays": 3, "warnDays": 3 },
-  "ai": { "minUsd": 0.01, "maxUsd": 20, "defaultUsd": 0.25, "refreshSeconds": 20, "studentTimeoutSeconds": 27, "defaultModel": "anthropic/claude-haiku-5.5", "envNames": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL"] },
+  "ai": { "minUsd": 0.01, "maxUsd": 20, "defaultUsd": 0.25, "refreshSeconds": 20, "studentTimeoutSeconds": 27, "defaultModel": "anthropic/claude-haiku-5.5", "envNames": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AI_MODEL", "AI_FALLBACK_MODELS"] },
   "storage": { "maxValueKB": 64, "maxItems": 5000, "maxFileMB": 5, "maxFiles": 100, "maxCollections": 50, "defaultDataMB": 5, "maxDataMB": 100, "defaultFilesMB": 50, "maxFilesMB": 500, "defaultOps": 10000, "defaultPeriod": "day", "listPageItems": 100, "envNames": ["CLASS_STORAGE_URL", "CLASS_STORAGE_KEY"] },
   "lambdas": {
     "DeployFunction": { "memory": 1024, "timeout": 29 },
@@ -1173,12 +1201,12 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "deployedParameters": { "BackendEnabled": "true", "AiEnabled": "true", "StorageEnabled": "true", "PortalAlias": "true" },
   "sweeperCron": "cron(0 3 * * ? *)",
   "s3Lifecycle": { "uploadsExpireDays": 1, "noncurrentVersionDays": 30 },
-  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"],
-  "kitVersion": "2.22.0",
-  "mcpPackage": { "version": "2.22.0" },
-  "testSteps": 117,
+  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
+  "kitVersion": "3.0.0",
+  "mcpPackage": { "version": "3.0.0" },
+  "testSteps": 128,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter"]
 }
 ```
 
@@ -1191,6 +1219,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
 | 403 | `forbidden` | missing or wrong origin secret, or the token is revoked | |
 | 404 | `not_found` | the path is not `/b/<slug>/...` | |
 | 404 | `no_backend` | no backend deployed, still creating, or removed | |
+| 404 | `live_only` | `/_jobs` or `/_feedback` asked on a preview address | |
 | 413 | `payload_too_large` | request body over 1 MB | |
 | 403 | `token_expired` | the student's token has expired | |
 | 503 | `site_offline` | the site is offline or archived | |

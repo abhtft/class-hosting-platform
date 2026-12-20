@@ -32,7 +32,8 @@ for (const forbidden of [/\.local$/, /^tests\//, /(^|\/)__pycache__\//, /^starte
 const portalIcons = /^web\/(icon-192|icon-512|apple-touch-icon)\.png$/;
 assert.ok(!all.some((f) => /\.(png|zip)$/.test(f) && !f.startsWith('starter/') && !portalIcons.test(f)), 'no stray images or archives outside the starter');
 const total = all.reduce((sum, f) => sum + statSync(join(out, f)).size, 0);
-assert.ok(total < 6 * 1024 * 1024, `the package is small (${Math.round(total / 1024)} KB)`);
+// 8 MB: the new portal app (web/app/, about 1.2 MB of built scripts, styles and two font files, its chart screens in their own files) is part of every install since step 1 of the portal upgrade
+assert.ok(total < 8 * 1024 * 1024, `the package is small (${Math.round(total / 1024)} KB)`);
 for (const f of packageFiles()) assert.ok(existsSync(join(out, f)), f);
 console.log(`  ok  ${all.length} files, ${Math.round(total / 1024)} KB: everything needed, nothing local or personal`);
 

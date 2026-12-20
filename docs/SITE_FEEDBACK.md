@@ -4,6 +4,7 @@ Every site built from kit 2.21 has a **Feedback** button in its header. It opens
 
 ## What a visitor sees
 
+- **The button:** a symbol only (a speech bubble with a pencil) in the header; “Feedback” shows on hover and keyboard focus, and screen readers read it.
 - **Desktop:** a centred window above the page. **Phone (600 px or less):** a sheet that slides up from the bottom, with big buttons.
 - **Fields:** type (Something is broken, An idea, Hard to use or looks wrong, Something else), where on the site (this page, the whole site, signing in, somewhere else), a one-line **summary** (required, 140 characters), **details** (optional, 2000), and a ticked box **Attach page details** that shows exactly what goes with it (page path, window size, browser language, kit version).
 - **After sending:** a "Thank you!" screen and a short message at the bottom right. "Send more" starts again.

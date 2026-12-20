@@ -1,6 +1,6 @@
 # Testing build levels (phases L1, L2 and L3)
 
-What to test, in what order, and what "good" looks like. Sections 0 to 6 need only the student kit (build one, no AWS change). Section 7 (the teacher's limits) needs the portal code applied to AWS (HANDOFF section 21, a code-only update). How it works: [../BUILD_LEVELS.md](../../BUILD_LEVELS.md).
+What to test, in what order, and what "good" looks like. Sections 0 to 6 need only the student kit (build one, no AWS change). Section 7 (the teacher's limits) needs the portal code applied to AWS (the archived HANDOFF section 21 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`), a code-only update). How it works: [../BUILD_LEVELS.md](../../BUILD_LEVELS.md).
 
 Tell the thread what failed (copy the red message or the AI's exact words) and which editor and model you used; fixes come as new PRs.
 
@@ -8,7 +8,7 @@ Tell the thread what failed (copy the red message or the AI's exact words) and w
 
 **Without applying anything:** in the repository, `git pull`, then
 `node starter/build-kit.mjs C:\temp\levels-test` (any empty folder). Open that folder in your editor.
-**From the portal:** after the laptop apply (HANDOFF section 14 and the new section 21), download the kit from the portal as usual.
+**From the portal:** after the laptop apply (the archived HANDOFF section 14 (`docs/archive/handoff/2026-12-13-applied-2.20.0.md`) and the new section 21), download the kit from the portal as usual.
 
 Then in that folder: `npm ci --prefix frontend` once, so build and tests can run.
 

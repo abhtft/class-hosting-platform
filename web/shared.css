@@ -387,3 +387,4 @@ body:has(dialog[open]) { overflow: hidden; }
 .inbox-chip[aria-pressed="true"] { border-color: var(--text); font-weight: 700; }
 .badge.soft { background: var(--line); color: var(--text); }
 .fb-reply { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); }
+

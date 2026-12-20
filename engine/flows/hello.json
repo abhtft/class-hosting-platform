@@ -1,0 +1,88 @@
+{
+  "name": "hello (engine test job)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hello",
+        "responseMode": "onReceived",
+        "responseCode": 202,
+        "options": {}
+      },
+      "id": "6b0f4f0e-0d4b-4c8a-9d1a-0a0000000001",
+      "name": "Job from the bridge",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "hello"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check the bridge's signature (X-Signature = hex HMAC-SHA256 of the body with N8N_SIGNING_SECRET), then pass the job on.\n// The bridge signs the exact JSON it sends (compact; DEL and non-ASCII escaped as \\uXXXX, as Python's json.dumps does); this rebuilds that text from the parsed body.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst text = JSON.stringify(item.body).replace(/[\\u007f-\\uffff]/g, (c) => '\\\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));\nconst expected = crypto.createHmac('sha256', $env.N8N_SIGNING_SECRET).update(text).digest('hex');\nconst given = String(item.headers['x-signature'] || '');\nif (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {\n  throw new Error('Bad signature: this call did not come from the bridge');\n}\nreturn [{ json: { job_id: item.body.job_id, type: item.body.type, input: item.body.input } }];"
+      },
+      "id": "6b0f4f0e-0d4b-4c8a-9d1a-0a0000000002",
+      "name": "Check signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://bridge:8080/events/{{ $json.job_id }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ event_id: $json.job_id + ':done', status: 'done', result: { hello: 'world' }, actions: [{ action_id: $json.job_id + ':note', kind: 'owner_note', text: 'The hello test job finished on the engine.' }] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6b0f4f0e-0d4b-4c8a-9d1a-0a0000000003",
+      "name": "Report done to the platform",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Job from the bridge": {
+      "main": [
+        [
+          {
+            "node": "Check signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check signature": {
+      "main": [
+        [
+          {
+            "node": "Report done to the platform",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "hello-engine-test"
+}

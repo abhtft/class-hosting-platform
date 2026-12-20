@@ -8,6 +8,7 @@
 //   node setup.mjs teacher <username>   set or reset the teacher login (asks for the password, hidden)
 //   node setup.mjs secrets              save the AI keys in AWS Secrets Manager (asks, hidden)
 //   node setup.mjs publish              publish the portal pages, the student kit and the MCP package again
+//   node setup.mjs ai-routes list|set <file.json>|test <priority>|reset   the central AI route list (docs/AI_CONNECTOR.md, section 14)
 //   node setup.mjs export <folder>      back up everything the class made (tokens, stored student data, published files, teacher login) to a new private folder
 //   node setup.mjs import <folder>      restore such a backup into a freshly installed platform (replaces the teacher login; refuses a platform with other students unless --merge)
 //   node setup.mjs transfer --from <profile> --to <profile>   move the class to another AWS account, with a CSV of the DNS changes; the old account is only read
@@ -311,7 +312,12 @@ export async function main(argv, overrides = {}) {
         return finish(await engine.setupCustomDomains(ctx));
       }
       case 'status': return finish(await engine.status(ctx));
-      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish']) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
+      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish'], { env: engine.publishEnv(engine.readState(ctx)) }) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
+      case 'ai-routes': {
+        if (!['list', 'set', 'test', 'reset'].includes(args[0])) throw new engine.InstallError('Usage: node setup.mjs ai-routes list | set <file.json> | test <priority> | reset', 'The file holds {"default": [{"provider": "gemini", "model": "..."}, ...], "images": [...]}: names only, never a key.');
+        engine.adminScript(ctx, ['ai-routes', ...args], { inherit: true });
+        return { ok: true };
+      }
       case 'check': return finish(engine.checkEnvironment(ctx));
       case 'plan': {
         const feature = flags.enable ?? flags.disable;

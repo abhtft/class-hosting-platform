@@ -126,14 +126,25 @@ def view(item, now):
         "limits": {"memory_mb": MEMORY_MB, "timeout_seconds": TIMEOUT_SECONDS, "zip_mb": MAX_ZIP_BYTES // 1048576},
         "inflight_per_student": int(b.get("inflight_per_student") or 0),  # 0: the platform's default
         "usage": usage(item, now) if b.get("enabled") or b.get("state", "none") != "none" else None,
+        **({"preview": _preview_view(item)} if _preview_on() else {}),
     }
+
+
+def _preview_on():
+    import preview
+    return preview.enabled()
+
+
+def _preview_view(item):
+    import preview_backend
+    return preview_backend.view(item)
 
 
 # ---------- teacher ----------
 def set_backend(item, body, now):
     """Teacher: switch on/off and set the run allowance. OFF stops serving immediately (the gateway checks it)."""
     if not available():
-        raise PortalError(503, "Student backends are not set up on this server.")
+        raise PortalError(503, "User backends are not set up on this server.")
     b = settings(item)
     changes = {}
     if "runs_limit" in body:
@@ -163,6 +174,9 @@ def set_backend(item, body, now):
     item = _save(item, **changes)
     if "enabled" in changes and settings(item).get("function_name"):
         _apply_concurrency(settings(item)["function_name"], changes["enabled"])
+    if "enabled" in changes:
+        import preview_backend
+        preview_backend.apply_switch(item, changes["enabled"])
     if job_changes:  # create, resize or refuse the second function that runs the jobs
         item = jobs.sync_function(item)
     return item
@@ -185,7 +199,7 @@ def _apply_concurrency(name, enabled):
 # ---------- student: upload and publish ----------
 def _require_can_deploy(item, now):
     if not available():
-        raise PortalError(503, "Student backends are not set up on this server.")
+        raise PortalError(503, "User backends are not set up on this server.")
     if not settings(item).get("enabled"):
         raise PortalError(403, NOT_ENABLED)
     if portal.status_of(item, now) != "active":
@@ -394,13 +408,13 @@ def set_env(item, var, value, now):
     import knowledge
     import storage
     if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
-        raise PortalError(400, f"{var} is set by a class connector (AI, storage or knowledge) while it is on for you. Ask your teacher to switch it off to use your own.")
+        raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) while it is on for you. Ask an admin to switch it off to use your own.")
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in on or off instead (npm run signin).")
     import capabilities
     if capabilities.reserved_name(item, var):
-        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
+        raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
     if not ENV_NAME_RE.match(var) or var.startswith(ENV_RESERVED) or var in ENV_RESERVED_NAMES:
         raise PortalError(400, "Use a name with letters, digits and underscores, starting with a letter (not AWS_*, LAMBDA_* or TZ).")
     if len(value) > 1024:
@@ -419,13 +433,13 @@ def delete_env(item, var, now):
     import knowledge
     import storage
     if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
-        raise PortalError(400, f"{var} is set by a class connector (AI, storage or knowledge) and cannot be removed while it is on for you.")
+        raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) and cannot be removed while it is on for you.")
     import auth
     if auth.reserved_name(item, var):
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in off instead (npm run signin -- off).")
     import capabilities
     if capabilities.reserved_name(item, var):
-        raise PortalError(400, f"{var} names a resource your teacher granted this app. It is set by the platform.")
+        raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
     variables = _current_env(name)
     variables.pop(var, None)
     return _write_env(item, name, variables)
@@ -462,18 +476,26 @@ def _mask(message, secrets):
     return message
 
 
-def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors=False):
+def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors=False, include_preview=False):
     """The NEWEST log lines of the student's function (oldest first), without the START/END noise, with the end of long messages kept and the
     values of the student's own environment variables masked, so a pasted log never carries a secret that was printed by mistake."""
     minutes = _clamp(minutes, LOG_MINUTES_DEFAULT, 1, LOG_MINUTES_MAX)
     limit = _clamp(limit, LOG_LIMIT_DEFAULT, 1, LOG_LIMIT_MAX)
     name = settings(item).get("function_name")
+    preview_name = settings(item).get("preview", {}).get("function_name") if include_preview else None
     result = {"lines": [], "minutes": minutes, "truncated": False}
-    if not name:  # the groups come from the student's own record, never from the request
+    if not name and not preview_name:  # the groups come from the student's own record, never from the request
         return result
     job = settings(item).get("job_function_name")  # background jobs write to their own group: shown together, each line marked [job]
+    groups = []
+    if name:
+        groups.append((f"/aws/lambda/{name}", False))
+    if preview_name:
+        groups.append((f"/aws/lambda/{preview_name}", False))
+    if job:
+        groups.append((f"/aws/lambda/{job}", True))
     kept = []
-    for group, is_job in ((f"/aws/lambda/{name}", False), *(((f"/aws/lambda/{job}", True),) if job else ())):
+    for group, is_job in groups:
         arguments = {"logGroupName": group, "limit": LOG_PAGE, "startTime": (now - minutes * 60) * 1000}
         if errors:
             arguments["filterPattern"] = LOG_ERRORS_PATTERN
@@ -489,10 +511,15 @@ def logs(item, now, minutes=LOG_MINUTES_DEFAULT, limit=LOG_LIMIT_DEFAULT, errors
         except ClientError as e:
             if e.response["Error"]["Code"] != "ResourceNotFoundException":  # a group that does not exist (yet) simply has no lines
                 raise
-    try:
-        secrets = sorted({v for v in _current_env(name).values() if len(v) >= LOG_MIN_SECRET}, key=len, reverse=True)
-    except ClientError:
-        secrets = []
+    secrets = set()
+    for fn in (name, preview_name):
+        if not fn:
+            continue
+        try:
+            secrets.update(v for v in _current_env(fn).values() if len(v) >= LOG_MIN_SECRET)
+        except ClientError:
+            pass
+    secrets = sorted(secrets, key=len, reverse=True)
     for e in kept:
         message = _mask(e["message"].rstrip(), secrets)
         if len(message) > LOG_CUT:
@@ -506,7 +533,10 @@ def remove(item, now):
     b = settings(item)
     name = b.get("function_name")
     import jobs
+    import preview_backend
     jobs.remove_function(item)
+    if b.get("preview"):  # the preview function goes with the live one
+        item = preview_backend.remove(item)
     if name:
         try:
             client("lambda").delete_function(FunctionName=name)

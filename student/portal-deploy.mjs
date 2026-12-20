@@ -234,6 +234,8 @@ async function status() {
   const { token } = info;
   console.log(`Signed in as ${info.name} (${info.slug}). Token status: ${token.status}; valid for ${info.daysLeft} more day${info.daysLeft === 1 ? '' : 's'}; ${token.can_deploy ? 'it can deploy.' : 'it CANNOT deploy right now: ask your teacher.'} Token from ${tokenSource}.`);
   for (const line of featureLines(token)) console.log(line);
+  const release = token.release;
+  if (release?.available) console.log(`Preview and live: a deploy publishes to the preview (${release.preview_url}); only a person signed in to the portal presses Make live.${release.preview_is_newer ? ' The preview has changes that are not live yet.' : ''}`);
   const levelLine = buildLevelLine();
   if (levelLine) console.log(levelLine);
   try { // project sync: say whether this project is saved on the platform (the editor tool reads this and asks the student once)
@@ -434,8 +436,9 @@ function zipFiles(root, files, overrides = new Map()) {
 // scripts, so an injected script cannot steal a visitor's sign-in or data. Only an app with the baseline (frontend/src/site.json) gets it,
 // "strictSecurity": false in site.json turns it off, and a page the policy would break (an inline script, a script or stylesheet from another
 // site, an onclick="..." attribute, a frame from another site) is published without it and named in a warning. The platform adds the lead
-// card's address to script-src when the teacher switches the card on (lambda/leads.py). tools/check.mjs imports policyBlockers from here, so the deploy and the check agree.
-export const SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'";
+// card's address to script-src when the teacher switches the card on (lambda/leads.py). Since kit 2.23.0 no stylesheet from another site is allowed,
+// Google Fonts included: fonts ship with the app (the lettering presets in npm run addons). tools/check.mjs imports policyBlockers from here, so the deploy and the check agree.
+export const SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'";
 const CSP_META_RE = /<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/i;
 
 /** What in this page the policy would block, in plain words (empty: safe to add it). */
@@ -453,7 +456,7 @@ export function policyBlockers(html) {
   for (const m of body.matchAll(/<link\b[^>]*>/gi)) {
     if (!/\brel\s*=\s*["']?stylesheet/i.test(m[0])) continue;
     const href = m[0].match(/\bhref\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '';
-    if (/^(https?:)?\/\//i.test(href) && !/^(https:)?\/\/fonts\.googleapis\.com\//i.test(href)) found.push(`a stylesheet from ${href}`);
+    if (/^(https?:)?\/\//i.test(href)) found.push(`a stylesheet from ${href}`); // Google Fonts too since kit 2.23.0: fonts come from the lettering presets (npm run addons)
   }
   for (const m of body.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)) if (/^(https?:)?\/\//i.test(m[1])) found.push(`a frame from ${m[1]}`);
   if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(body)) found.push('an on...="" attribute (inline JavaScript)');
@@ -495,12 +498,21 @@ function buildFrontend(project) {
   const pkgPath = join(project, 'package.json');
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {};
   if (!pkg.scripts?.build) return;
+  // The root's prebuild (`node tools/media.mjs --build`) does not run when the build starts inside frontend/, and Media.tsx imports
+  // src/media.gen.json, which it writes. A copy that never ran it (an older app brought up to date) would fail with "Could not resolve".
+  const media = join(process.cwd(), 'tools', 'media.mjs');
+  if (existsSync(media)) {
+    console.log('▶ node tools/media.mjs --build (media catalog for the build)');
+    const made = spawnSync(process.execPath, [media, '--build'], { cwd: process.cwd(), stdio: 'inherit' });
+    if (made.status !== 0) fail('The media step failed - run "npm run media" to see why, fix it and try again.');
+  }
   console.log(`▶ npm run build (in ${project}/)`);
   const result = spawnSync('npm run build', { cwd: project, stdio: 'inherit', shell: true });
   if (result.status !== 0) fail('Build failed - fix the errors above and try again.');
 }
 
-async function deployFrontend(session, project) {
+async function deployFrontend(session, project, side = 'live') {
+  const preview = side === 'preview'; // the project's preview address (the live site changes only with Make live in the portal)
   if (!flag('--skip-build')) buildFrontend(project);
   // Which folder is published: the build output (dist/, build/ or out/ inside the frontend folder). A plain site with no build step
   // (index.html directly in a frontend/ folder) works too, but the repo root itself is never published as-is: it holds backend/, .git, .env ...
@@ -512,17 +524,19 @@ async function deployFrontend(session, project) {
   const files = listFiles(dir).filter((f) => !JUNK.test(relative(dir, f).split(sep).join('/')) && !hidden(f));
   const zip = zipFiles(dir, files, dir === project ? new Map() : securityOverrides(project, dir, files)); // a plain site (no build folder) is published as written
   console.log(`▶ Frontend: packed ${files.length} files from ${dir}/ (${(zip.length / 1024).toFixed(0)} KB)`);
-  const { uploadUrl, maxBytes } = await api('POST', '/api/student/upload-url', { session });
+  const base = preview ? '/api/student/preview' : '/api/student';
+  const { uploadUrl, maxBytes } = await api('POST', `${base}/upload-url`, { session });
   if (zip.length > maxBytes) fail(`The frontend is too large (${(zip.length / 1048576).toFixed(1)} MB, limit ${maxBytes / 1048576} MB).`);
   await putZip(uploadUrl, zip);
-  console.log('▶ Frontend: publishing...');
-  const result = await api('POST', '/api/student/publish', { session });
+  console.log(`▶ Frontend: publishing${preview ? ' to the preview' : ''}...`);
+  const result = await api('POST', `${base}/publish`, { session });
   if (result.warning) console.warn(`\n⚠ ${result.warning}`);
-  console.log(`✔ Frontend live at ${result.url}  (${result.files} files, may take ~30s to refresh everywhere)`);
+  console.log(`✔ Frontend ${preview ? 'preview' : 'live'} at ${result.url}  (${result.files} files, may take ~30s to refresh everywhere)`);
 }
 
 // ---------- backend ----------
-async function deployBackend(session, dir) {
+async function deployBackend(session, dir, side = 'live') {
+  const preview = side === 'preview';
   const entry = BACKEND_ENTRIES.filter((e) => existsSync(join(dir, e)));
   if (entry.length === 0) fail(`No entry file in ${dir}/. Add index.mjs (Node 22) or app.py (Python 3.12) at its top level.`);
   if (entry.some((e) => e.endsWith('.py')) && entry.some((e) => !e.endsWith('.py'))) fail(`Include only one entry file in ${dir}/: index.mjs or app.py, not both.`);
@@ -531,19 +545,21 @@ async function deployBackend(session, dir) {
   if (secrets.length) fail(`Remove ${secrets.slice(0, 3).join(', ')} from ${dir}/. Secrets are set as environment variables on the portal (Backend card), not shipped in the code.`);
   const zip = zipFiles(dir, files);
   console.log(`▶ Backend: packed ${files.length} files from ${dir}/ (${(zip.length / 1024).toFixed(0)} KB)`);
-  const { uploadUrl, maxBytes } = await api('POST', '/api/student/backend/upload-url', { session });
+  const base = preview ? '/api/student/backend/preview' : '/api/student/backend';
+  const { uploadUrl, maxBytes } = await api('POST', `${base}/upload-url`, { session });
   if (zip.length > maxBytes) fail(`The backend is too large (${(zip.length / 1048576).toFixed(1)} MB, limit ${maxBytes / 1048576} MB). Bundle your dependencies (for example with esbuild).`);
   await putZip(uploadUrl, zip);
-  console.log('▶ Backend: publishing...');
-  let { token } = await api('POST', '/api/student/backend/publish', { session });
+  console.log(`▶ Backend: publishing${preview ? ' to the preview' : ''}...`);
+  let { token } = await api('POST', `${base}/publish`, { session });
+  const state = (t) => (preview ? t.backend.preview || {} : t.backend); // the preview side's backend has its own state
   const started = Date.now();
-  while (token.backend.state === 'creating') {
+  while (state(token).state === 'creating') {
     if (Date.now() - started > READY_TIMEOUT_MS) fail('The backend is still being created after waiting. Check the Backend card on the portal.');
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    ({ token } = await api('GET', '/api/student/backend', { session }));
+    ({ token } = await api('GET', base, { session }));
   }
-  if (token.backend.state !== 'ready') fail(`The backend did not start: ${token.backend.error || token.backend.state}`);
-  console.log(`✔ Backend ready (${token.backend.runtime}). Your site calls it at /api/<route>.`);
+  if (state(token).state !== 'ready') fail(`The ${preview ? 'preview ' : ''}backend did not start: ${state(token).error || state(token).state}`);
+  console.log(`✔ ${preview ? 'Preview backend' : 'Backend'} ready (${state(token).runtime}). Your ${preview ? 'preview ' : ''}site calls it at /api/<route>.`);
 }
 
 // ---------- books: the knowledge/ folder (tools/knowledge.mjs does the work) ----------
@@ -786,8 +802,17 @@ async function main() {
   }
   if (doBackend) for (const warning of featureWarnings(token, helpersUsed(backendDir))) console.warn(`⚠ ${warning}`);
 
-  if (doBackend) await deployBackend(session, backendDir);
-  if (doFrontend) await deployFrontend(session, frontendDir);
+  // The preview side (kit 2.23.0): where the platform offers it, a deploy goes to the project's preview address, never to the live site.
+  // The first such deploy switches "preview first" on, which this token can't switch off: from then on only a person signed in to the portal
+  // (Make live) or the teacher changes the live site. Platforms without it publish live as before.
+  const side = token.release?.available ? 'preview' : 'live';
+  if (side === 'preview' && !token.release.preview_first) {
+    await api('POST', '/api/student/release-mode', { session, body: { preview_first: true } });
+    console.log('▶ This project now publishes to its preview first. Only the portal changes the live site (Make live), and this command cannot change that back.');
+  }
+  if (doBackend) await deployBackend(session, backendDir, side);
+  if (doFrontend) await deployFrontend(session, frontendDir, side);
+  if (side === 'preview' && (doFrontend || doBackend)) console.log(`✔ The live site has NOT changed. To make this preview live: open ${PORTAL_URL}/student.html, sign in with Google and press Make live (or ask your teacher).`);
   if (doFrontend || doBackend) await reportBuildLevel(session);
   if (doFrontend || doBackend) await reportKit(session);
   if (!only) await syncBooksAfterDeploy(session, token);

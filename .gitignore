@@ -13,3 +13,11 @@ dist/
 
 # scratch notes and pasted transcripts: never commit
 .temp/
+
+# portal browser tests
+portal/test-results/
+portal/playwright-report/
+
+# workflow engine settings on the laptop (engine/.env.example is the template)
+engine/.env
+engine/backups/

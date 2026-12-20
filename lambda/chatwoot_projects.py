@@ -229,6 +229,8 @@ def classify(method, path):
             return "media.upload", None
         if method == "PUT" and len(parts) == 1:
             return "media.save", None
+    if head == "jobs" and method == "POST" and len(parts) == 1:  # a workflow engine job (workflow_engine.py)
+        return "job.create", None
     return None
 
 

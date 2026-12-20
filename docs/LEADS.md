@@ -4,7 +4,7 @@ An add-on, **off by default twice over**: the platform part is installed only wi
 
 ## What it does
 
-- **On the student's site:** a small **Enquire** button in the corner, and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice. In an app built on the kit's shell (kit 2.22.0 and later) the card waits its turn with the app's other floating things, the Enquire button is hidden where the app places its own `<InquiryCta>` button (which opens the card), and the card takes the app's colours, or grey where the app has none.
+- **On the student's site:** a small round **Enquire** button in the corner (a chat symbol; the word shows on hover, on keyboard focus and for a few seconds on a visitor’s first view), and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice. In an app built on the kit's shell (kit 2.22.0 and later) the card waits its turn with the app's other floating things, the Enquire button is hidden where the app places its own `<InquiryCta>` button (which opens the card), and the card takes the app's colours, or grey where the app has none.
 - **For you:** a **Leads** tab with every site's leads in one list, newest first: per-site numbers (total, new, this week, won), where leads came from (`utm_source` / `utm_campaign`, a Meta or Google click, the referring site), search, status (`new`, `contacted`, `qualified`, `won`, `lost`, `spam`), tags and notes, call / e-mail / WhatsApp links, **Export CSV**, delete one lead, and **Delete a person…** (every lead of one phone or e-mail on every site, for a "please delete my details" request).
 - **For the student:** a **Leads from your site** card on their page: totals, the last 14 days, sources, and the list with **masked** contacts (`Ri*** · +9198xxxxxx10`) unless you choose **Show students full contacts** for that project.
 
@@ -15,6 +15,17 @@ An add-on, **off by default twice over**: the platform part is installed only wi
 3. Open a project, **Features**, switch **Lead card** on. The platform adds one script line to the site's live pages at once (the toast says how many pages changed) and to every later publish. **Edit card…** sets the business name, heading, the line under it, the "interested in" choices, when it opens and the wait. Switching off removes the line from the live pages at once.
 
 A page keeps the card off with `<meta name="lead-widget" content="off">` in its `<head>`.
+
+## Placing the Enquire button
+
+The floating **Enquire** button sits in a bottom corner, and some sites have their own bars or buttons there. The card, its checks and where it is sent (`POST /v1/lead`) are the same however it opens; only the way in changes:
+
+- **Any button or link on the page:** give it the attribute `data-class-enquire`, for example `<a href="contact.html" data-class-enquire="Spiti trip">Enquire</a>`. A tap opens the card. The value fills **Interested in** when it is one of the choices, and the message otherwise. It also works for buttons a page's own script adds later. While the card is off for the project, nothing listens, so a link still goes where its `href` says.
+- **The floating button steps aside** on any page that has such an element, and on a page with `<meta name="lead-widget" content="button-off">`.
+- **The teacher's settings** (`button` and `lift` in **Edit card…**, or the API): the floating button at the bottom **right** (default) or **left**, or **off** (only the page's own buttons open the card), and raised by 0 to 200 pixels (`leads.buttonLiftPx`) to clear a sticky bar. The card opens on the same side and at the same height.
+- **From code:** `window.classLead.open({ interest })` opens it too (the kit's `<InquiryCta>` uses this).
+
+The Claude connector's instructions tell the AI to use `data-class-enquire` for a site's own enquiry buttons.
 
 ## The notice, consent and minors
 
@@ -32,17 +43,28 @@ Leads hold what visitors typed, so: their own table (`LeadsTable`), deleted auto
 
 **When a visitor deletes their account in the student's app** (kit 2.21.0, EU3), the app's `class_account` asks the platform (`POST /v1/visitor/forget-leads` on the storage API, with the app's own storage key) to remove that site's leads with the visitor's e-mail. Only the key's own site is touched, at most 20 calls a site a day, and the e-mail is never logged. The Leads tab then shows a **Deleted on request** line for that site (date and count, never who), kept 180 days (`gone#<site>#…` rows). It needs the storage function to reach the leads table: one IAM line in `template.yaml` (`StorageFunction`), so an `apply`. Before that apply the app's delete still works and answers `leads: null`.
 
+## Summaries for the new portal (off by default)
+
+The new portal app draws the funnel and the trend from what the Leads list already returns, which is capped at `leads.listMax`. With the stack parameter `LeadsSummaryEnabled=true` it can ask for exact numbers instead:
+
+- `GET /api/admin/leads/summary` counts every lead of the class (or one site) by status and source, per day over the last 30 days (up to `leads.summaryMaxDays`), and the median time from a lead arriving to its first status change.
+- From the moment the switch is on, each real status change is saved with its time (`status_at`), so the time to first contact covers only leads changed after that.
+- `GET /api/admin/leads/chat` counts site chat contacts (new, warm, hot) per Studio agent from the chat's own index. It returns no names, numbers or messages.
+
+It reads only; there is no new table. With the switch off both routes answer `{"enabled": false}` and nothing is saved.
+
 ## How it is built
 
 | Part | Where |
 |---|---|
 | Rules: settings, the notice, checks, storage, the teacher's and student's views, the script line | `lambda/leads.py` |
 | The public API: `GET /v1/lead.js`, `GET /v1/config?site=`, `POST /v1/lead` | `lambda/leads_api.py` (template `LeadsApi`, `LeadsFunction`) |
-| The card (no cookies, Shadow DOM, about 9 KB) | `lambda/lead_widget.js` |
+| The card (no cookies, Shadow DOM, about 10 KB), its `data-class-enquire` buttons and the pill's place | `lambda/lead_widget.js` |
 | The script line at publish, and at once when the switch changes | `lambda/app.py` `page_bytes`, `apply_leads` |
 | Teacher tab and drawer switch | `web/leads_admin.js` |
 | Student card | `web/leads_student.js` |
-| Tests | `tests/test_leads.py` |
+| Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

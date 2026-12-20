@@ -1,5 +1,7 @@
 # Architecture (Chatwoot agent platform part)
 
+> **Portal pages (Dec 2026):** the classic pages are retired. Where a line below names a classic script (`web/teacher.js`, `web/student.js`, `web/google.js`, `web/limits.js` and the like), the same screen now lives in the new portal under `portal/src/` (see docs/PORTAL_APP.md); the server side is unchanged.
+
 This file explains what lives where and how the pieces fit, for a person taking over. The whole class platform is described in `docs/TEACHER_ARCHITECTURE.md`; the adapter in detail in `docs/CHATWOOT_ADAPTER.md`; every limit in `docs/SETTINGS.md`.
 
 ## The flow of a customer message
@@ -88,7 +90,7 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 
 ## Claude connector (off by default)
 
-`lambda/connector.py` lets a student add the portal to Claude as a custom connector. `app.handler` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to it; the portal CloudFront function passes the real host in `x-viewer-host`. It reuses `portal.token_owner` (the token typed on the sign-in page) and `portal.site_for_subject` (checked on every call). Grants are items `oac#`, `ort#` and `used#` in the tokens table, removed by TTL. Details: `docs/CLAUDE_CONNECTOR.md`.
+`lambda/connector.py` lets a student add the portal to Claude as a custom connector. `app.handler` routes `/mcp`, `/oauth/*` and `/.well-known/oauth-*` to it; the portal CloudFront function passes the real host in `x-viewer-host`. It reuses `portal.token_owner` (the token typed on the sign-in page) and `portal.site_for_subject` (checked on every call). Grants are items `oac#`, `ort#` and `used#` in the tokens table, removed by TTL. Its tools (`lambda/connector_site.py`) keep a chat-built site (and optional `backend/app.py` + `backend/schemas/*.json` when Backend is switched on) in the student's personal project (project sync), publish frontend pages via preview (`app.connector_preview`) or live (`app.connector_live`) when previews are off, bundle `class_*.py` helpers for Python backends (`backends.publish` / `preview_backend.publish`), and expose masked logs via `backend_logs` (`backends.logs`); the item `conn#<slug>` records what the last two chat publishes showed, for undo. Details: `docs/CLAUDE_CONNECTOR.md`.
 
 ## Google Sheets: linking a sheet and reading it
 

@@ -21,12 +21,17 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
+  POST /api/admin/tokens/{id}/live {confirm}, .../live/undo {confirm}, .../release-mode {preview_first}   Make live, Undo and "preview first" (releases.py)
+  POST /api/admin/tokens/{id}/release-approval {required}, .../live/approve {confirm}, .../live/decline {note?}   teacher approval of a student's Make live
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
   POST /api/admin/tokens/{id}/deny       {reason?}
   POST /api/admin/tokens/{id}/domain-access   {enabled}   switch custom domains on/off for a student
   POST /api/admin/tokens/{id}/backend    {enabled?, runs_limit?, runs_period?, inflight_per_student?}   backend on/off, run allowance, requests at once
-  POST /api/admin/tokens/{id}/ai         {enabled?, limit_usd?, period?, model?, provider? (openrouter|gemini)}   class AI connector (ai.py); {} refreshes usage
+  POST /api/admin/tokens/{id}/ai         {enabled?, limit_usd?, period?, model?, provider? (openrouter|gemini), no_fallback?}   class AI connector (ai.py); {} refreshes usage
+  GET  /api/admin/ai-routes              the central AI route list, its version and history (ai_routes.py)
+  PUT  /api/admin/ai-routes              {version, lists: {default: [route], images?: [route]}} or {version, reset: true}   save (409 when someone saved in between)
+  POST /api/admin/ai-routes/test         {route}   ask one route a tiny question, no fallback
   POST /api/admin/tokens/{id}/storage    {enabled?, data_mb?, files_mb?, ops_limit?, ops_period?}   class storage connector (storage.py)
   POST /api/admin/tokens/{id}/storage/clear   {scope: data | files | all}   delete a student's stored data and/or files
   GET  /api/admin/storage                storage across the class: per student sizes and counts, totals (never the content)
@@ -49,6 +54,8 @@ Student (the token itself is the login -> signed session, 12 h):
   POST /api/student/github-deploy        {id_token}  a Playground repo's GitHub OIDC token -> a short deploy token mdg_... (playground.py)
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
+  POST .../backend/preview/upload-url|publish, GET/DELETE .../backend/preview (the preview side, preview_backend.py; 404 unless PreviewEnabled),
+  POST /api/student/release-mode {preview_first: true}   switch "preview first" on (the token can't switch it off; releases.py),
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
   POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
@@ -72,8 +79,9 @@ import secrets
 import threading
 import time
 import platform_settings
+import trusted_ip
 
-RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden"}
+RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 GRACE_DAYS = platform_settings.value("tokens.graceDays")
 WARN_DAYS = platform_settings.value("tokens.warnDays")
@@ -86,6 +94,13 @@ STUDENT_PREVIEW_SECONDS = 3600
 STUDENT_PREVIEW_MARK = "teacher"
 MAX_FAILED_LOGINS = platform_settings.value("sessions.maxFailedLogins")
 LOCKOUT_SECONDS = platform_settings.minutes("sessions.lockoutMinutes")
+# The teacher ACCOUNT slows down too, whatever address the guesses come from: after ACCOUNT_FREE_FAILURES wrong passwords in a row the next try
+# waits ACCOUNT_FIRST_WAIT seconds, doubling with each further wrong password up to ACCOUNT_MAX_WAIT. A right password (or teacher-setup) clears it.
+ACCOUNT_FREE_FAILURES = platform_settings.value("sessions.accountFreeFailures")
+ACCOUNT_FIRST_WAIT = platform_settings.value("sessions.accountFirstWaitSeconds")
+ACCOUNT_MAX_WAIT = platform_settings.minutes("sessions.accountMaxWaitMinutes")
+LOGIN_ALERT_SECONDS = platform_settings.minutes("sessions.loginAlertMinutes")
+ACCOUNT_FAIL_KEY = "failacct#teacher"
 DAY = 86400
 
 
@@ -179,6 +194,21 @@ class DynamoStore:
             raise
         return int(result["Attributes"]["count"])
 
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        """Atomically add each number in `deltas` to its field (made at 0 when missing), and set updated_at (and ttl). Returns nothing."""
+        names, values = {"#u": "updated_at"}, {":u": int(now if now is not None else time.time())}
+        update = "SET #u = :u"
+        if ttl is not None:
+            names["#t"], values[":t"] = "ttl", ttl
+            update += ", #t = :t"
+        adds = []
+        for i, (field, delta) in enumerate(deltas.items()):
+            names[f"#a{i}"], values[f":a{i}"] = field, delta
+            adds.append(f"#a{i} :a{i}")
+        if adds:
+            update += " ADD " + ", ".join(adds)
+        self.table.update_item(Key={"pk": pk}, UpdateExpression=update, ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+
     def counter_sub(self, pk, now=None):
         """Decrement item["count"] but never below zero. Returns the new count or None if it was already zero."""
         from botocore.exceptions import ClientError
@@ -243,6 +273,15 @@ class MemoryStore:
                 item["ttl"] = ttl
             return item["count"]
 
+    def add_fields(self, pk, deltas, ttl=None, now=None):
+        with self.lock:
+            item = self.items.setdefault(pk, {"pk": pk})
+            for field, delta in deltas.items():
+                item[field] = item.get(field, 0) + delta
+            item["updated_at"] = int(now if now is not None else time.time())
+            if ttl is not None:
+                item["ttl"] = ttl
+
     def counter_sub(self, pk, now=None):
         with self.lock:
             item = self.items.get(pk)
@@ -286,15 +325,33 @@ def db():
 
 
 # ---------- teacher account ----------
-# SSM parameter JSON: {"username", "salt", "hash", "secret"} (all base64). Written by `node admin.mjs teacher-setup`.
+# JSON {"username", "salt", "hash", "secret", "reset_at"} (base64 values). It lives in the SSM SecureString TEACHER_SECURE_PARAM, written by
+# `node admin.mjs teacher-setup` (or `teacher-migrate`, which moves an older plain record there and empties it). The plain TEACHER_PARAM is read
+# only while the encrypted one does not exist yet (a platform from before the move): once it exists it is the only place, and a failure to read
+# it refuses the login instead of falling back.
 _teacher = {"loaded_at": 0.0, "value": {}}
+MIGRATE_HINT = "Run: node admin.mjs teacher-migrate"
+
+
+def _read_teacher_record(ssm):
+    secure = os.environ.get("TEACHER_SECURE_PARAM", "")
+    if secure:
+        try:
+            return ssm.get_parameter(Name=secure, WithDecryption=True)["Parameter"]["Value"]
+        except Exception as error:
+            if type(error).__name__ != "ParameterNotFound" and getattr(error, "response", {}).get("Error", {}).get("Code") != "ParameterNotFound":
+                log("teacher_record_unreadable", error=type(error).__name__)
+                raise PortalError(503, f"The owner login could not be read. {MIGRATE_HINT} (or owner-setup), then try again.")
+    value = ssm.get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
+    if secure and json.loads(value or "{}").get("hash"):
+        log("teacher_record_plain")  # works, but the login is still in plain text: teacher-migrate moves it
+    return value
 
 
 def teacher_config():
     if time.time() - _teacher["loaded_at"] > 60:
         import boto3
-        value = boto3.client("ssm").get_parameter(Name=os.environ["TEACHER_PARAM"])["Parameter"]["Value"]
-        _teacher["value"] = json.loads(value or "{}")
+        _teacher["value"] = json.loads(_read_teacher_record(boto3.client("ssm")) or "{}")
         _teacher["loaded_at"] = time.time()
     return _teacher["value"]
 
@@ -306,7 +363,7 @@ def scrypt_hash(password, salt):
 def require_teacher_config():
     cfg = teacher_config()
     if not cfg.get("hash") or not cfg.get("secret"):
-        raise PortalError(503, "Teacher account is not set up yet. Run: node admin.mjs teacher-setup <username>")
+        raise PortalError(503, "Owner account is not set up yet. Run: node admin.mjs owner-setup <username>")
     return cfg
 
 
@@ -405,8 +462,14 @@ def view(item, now, site_url):
         "site_chat": site_chat_view(item),
         "build_levels": build_levels_view(item),
         "kit": kit_view(item),
+        "release": release_view(item),
         **master_token_view(item),
     }
+
+
+def release_view(item):
+    import releases
+    return releases.view(item)
 
 
 def master_token_view(item):
@@ -563,7 +626,7 @@ def create_token(body, now, site_url):
     days = parse_days(body)
     name = str(body.get("student_name") or "").strip()
     if len(name) > 60:
-        raise PortalError(400, "Student name is too long (max 60 characters).")
+        raise PortalError(400, "User name is too long (max 60 characters).")
     import master_token
     token, nonce = master_token.new_token()  # derived, so the teacher can show it again; still only its hash is the id
     tid = token_hash(token)
@@ -589,20 +652,49 @@ def get_token(tid):
 
 
 # ---------- routing ----------
+# Who is behind the admin request being handled (staff.py): set by the admin routes, cleared for every request.
+_actor = {"now": None}
+
+
+def actor_by():
+    """How a teacher-side decision records who made it: "teacher" for the owner (as before), "admin:<address>" for an admin."""
+    actor = _actor["now"]
+    return f"admin:{actor['name']}" if actor and actor["role"] == "admin" else "teacher"
+
+
 def handle(event, site_url, now=None):
     now = int(now if now is not None else time.time())
     method = event["requestContext"]["http"]["method"]
     path = event["rawPath"].rstrip("/")
+    _actor["now"] = None
+    if path.startswith("/api/teacher/") and os.environ.get("TEACHER_NEEDS_ORIGIN") == "true" and not trusted_ip.origin_ok(trusted_ip.lower_headers(event)):
+        # the teacher pages are reached only through the portal's CloudFront address, never the API's own execute-api address
+        log("teacher_direct_call_refused", ip=trusted_ip.ip_hash(client_ip(event)))
+        return reply(403, error="Open the admin console through the portal's own address.")
     try:
         body = parse_body(event) if method in ("POST", "PUT") else {}
-        return dispatch(method, path, body, event, now, site_url)
+        result = dispatch(method, path, body, event, now, site_url)
+        actor = _actor["now"]
+        if actor and method != "GET" and result.get("statusCode", 500) < 400:
+            import staff
+            if staff.enabled():
+                staff.record_route(actor, method, path, now)  # the owner's and admins' changes, in Settings, Activity
+        return result
     except PortalError as e:
         return reply(e.status, error=str(e))
+    finally:
+        _actor["now"] = None
 
 
 def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("POST", "/api/teacher/login"):
         return teacher_login(body, event, now)
+    if path.startswith("/api/teacher/google/"):  # the owner's and admins' sign-in with Google (staff.py)
+        import staff
+        routed = staff.teacher_route(method, path, body, event, now)
+        if routed is None:
+            return reply(404, error="Unknown route.")
+        return reply(routed[0], **routed[1])
     if (method, path) == ("POST", "/api/student/login"):
         return student_login(body, now, site_url)
     if path in ("/api/student/pair/start", "/api/student/pair/poll"):  # a computer asks for a pairing code, before anybody is signed in (access.py)
@@ -637,6 +729,9 @@ def dispatch(method, path, body, event, now, site_url):
         import feedback
         code, data = feedback.portal_upload_form(event, body, now)
         return reply(code, **data)
+    if (method, path) == ("POST", "/api/student/release-mode"):  # "preview first": the token may switch it on, never off (releases.py)
+        import releases
+        return reply(200, token=view(releases.set_preview_first(student_token(event, now), body, now, "token"), now, site_url))
     if (method, path) == ("POST", "/api/student/regen-request"):
         return regen_request(student_token(event, now), body, now, site_url)
     if (method, path) == ("POST", "/api/student/limit-requests"):  # ask the teacher to change a setting; nothing changes until approved (student_limits.py)
@@ -732,12 +827,27 @@ def dispatch(method, path, body, event, now, site_url):
         return reply(200, token=view(item, now, site_url), **extra)
 
     if path.startswith("/api/admin/"):
-        teacher = verify_session("teacher", event, now)
+        import staff
+        actor = staff.current(event, now)  # the teacher session, or (with admins switched on) an admin's (staff.py)
+        staff.check_route(actor, method, path)  # a short list stays the owner's
+        _actor["now"] = actor
+        teacher = actor["label"]
+        if path.startswith("/api/admin/staff"):
+            routed = staff.admin_route(method, path, body, event, actor, now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            return reply(routed[0], **routed[1])
         if (method, path) == ("GET", "/api/admin/tokens"):
             items = sorted(db().list_prefix("tok#"), key=lambda i: -i["created_at"])
             return reply(200, tokens=[view(i, now, site_url) for i in items])
         if (method, path) == ("POST", "/api/admin/tokens"):
             return reply(201, **create_token(body, now, site_url))
+        if path == "/api/admin/ai-routes" or path == "/api/admin/ai-routes/test":  # the central AI route list (ai_routes.py)
+            import ai_routes
+            routed = ai_routes.admin_route(method, path, body, "teacher", now)
+            if routed is None:
+                return reply(404, error="Unknown route.")
+            return reply(routed[0], **routed[1])
         if path == "/api/admin/access-requests" or path.startswith("/api/admin/access-requests/"):  # requests from Google-signed-in students (access.py)
             import access
             routed = access.admin_route(method, path, body, now, site_url)
@@ -805,6 +915,19 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
+        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|live/approve|live/decline|release-mode|release-approval)", path)
+        if method == "POST" and release_route:  # the teacher's Make live, Undo, approval of a student's request and the two switches (releases.py)
+            import releases
+            item, action = get_token(release_route.group(1)), release_route.group(2)
+            if action == "release-mode":
+                return reply(200, token=view(releases.set_preview_first(item, body, now, "teacher"), now, site_url))
+            if action == "release-approval":
+                return reply(200, token=view(releases.set_approval(item, body, now, teacher), now, site_url))
+            if action == "live/decline":
+                return reply(200, token=view(releases.decline(item, body, now, f"teacher:{teacher}"), now, site_url))
+            run = {"live": releases.make_live, "live/undo": releases.undo, "live/approve": releases.approve}[action]
+            item, out = run(item, body, now, f"teacher:{teacher}")
+            return reply(200, token=view(item, now, site_url), published=out)
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
             import alias
@@ -1020,8 +1143,12 @@ def student_backend(method, path, body, event, now, site_url):
     if (method, sub) == ("GET", ""):
         item = backends.advance(item, now)  # setup advances one step per call, like the custom-domain poll
     elif (method, sub) == ("POST", "/upload-url"):
+        import releases
+        releases.refuse_live_publish(item)  # "preview first": the live backend changes only through Make live
         return reply(200, **backends.upload_url(item, now))
     elif (method, sub) == ("POST", "/publish"):
+        import releases
+        releases.refuse_live_publish(item)
         item = backends.publish(item, now)
     elif (method, sub) == ("PUT", "/env"):
         item = backends.set_env(item, body.get("name"), body.get("value"), now)
@@ -1031,7 +1158,21 @@ def student_backend(method, path, body, event, now, site_url):
         query = event.get("queryStringParameters") or {}
         return reply(200, **backends.logs(item, now, minutes=query.get("minutes"), limit=query.get("limit"), errors=query.get("errors") in ("1", "true")))
     elif (method, sub) == ("DELETE", ""):
+        import releases
+        releases.refuse_live_publish(item)  # removing the live backend changes the live site too
         item = backends.remove(item, now)
+    elif sub.startswith("/preview"):  # the preview side's backend (preview_backend.py)
+        import preview_backend
+        if (method, sub) == ("POST", "/preview/upload-url"):
+            return reply(200, **preview_backend.upload_url(item, now))
+        if (method, sub) == ("POST", "/preview/publish"):
+            item = preview_backend.publish(item, now)
+        elif (method, sub) == ("GET", "/preview"):
+            item = preview_backend.advance(item, now)
+        elif (method, sub) == ("DELETE", "/preview"):
+            item = preview_backend.remove(item)
+        else:
+            return reply(404, error="Unknown route.")
     else:
         return reply(404, error="Unknown route.")
     return reply(200, token=view(item, now, site_url))
@@ -1051,21 +1192,65 @@ def parse_body(event):
 
 
 def client_ip(event):
-    """Behind CloudFront the socket IP is the edge's, so use the viewer IP the CloudFront function adds,
-    but only when the request also carries our secret origin header (direct API calls could forge it)."""
-    headers = event.get("headers") or {}
-    secret = os.environ.get("ORIGIN_SECRET", "")
-    if secret and hmac.compare_digest(headers.get("x-origin-secret", "").encode(), secret.encode()) and headers.get("x-viewer-ip"):
-        return headers["x-viewer-ip"].strip()
-    return event.get("requestContext", {}).get("http", {}).get("sourceIp", "unknown")
+    """The visitor's address (trusted_ip.py: x-viewer-ip only together with our origin secret)."""
+    return trusted_ip.client_ip(event)
+
+
+def account_wait(failures):
+    """Seconds the teacher account waits after this many wrong passwords in a row: none for the first few, then doubling up to the cap."""
+    if failures < ACCOUNT_FREE_FAILURES:
+        return 0
+    return min(ACCOUNT_FIRST_WAIT * 2 ** min(failures - ACCOUNT_FREE_FAILURES, 20), ACCOUNT_MAX_WAIT)
+
+
+def _wait_words(seconds):
+    minutes = max(1, -(-int(seconds) // 60))
+    return f"{minutes} minute" + ("" if minutes == 1 else "s")
+
+
+def alert_login_slowdown(failures, now):
+    """One e-mail through the alerts topic when the account starts to slow down, at most one per LOGIN_ALERT_SECONDS. Never fails the login."""
+    topic = os.environ.get("ALERTS_TOPIC_ARN", "")
+    if not topic:
+        return False
+    bucket = int(now) // LOGIN_ALERT_SECONDS
+    if db().counter_add(f"loginalert#{bucket}", 1, limit=1, ttl=int(now) + 2 * LOGIN_ALERT_SECONDS, now=now) is None:
+        return False
+    try:
+        import boto3
+        boto3.client("sns").publish(
+            TopicArn=topic, Subject="Wrong passwords on your owner login"[:99],
+            Message=(f"Your owner login has had {failures} wrong passwords in a row, so each new try now has to wait (up to "
+                     f"{ACCOUNT_MAX_WAIT // 60} minutes). If it was not you, someone is guessing your password: nothing is needed while it stays "
+                     f"long, but a fresh one is a good idea (node admin.mjs owner-setup <username>, which also clears the wait).\n"
+                     f"A right password clears the wait. No more e-mails about this for {LOGIN_ALERT_SECONDS // 60} minutes.\n"
+                     f"Sent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}."))
+        return True
+    except Exception as error:  # an e-mail must never fail the login
+        log("teacher_login_alert_failed", error=type(error).__name__)
+        return False
 
 
 def teacher_login(body, event, now):
     cfg = require_teacher_config()
-    fail_key = f"fail#{client_ip(event)}"
+    ip = client_ip(event)
+    seen = trusted_ip.ip_hash(ip)
+    reset_at = int(cfg.get("reset_at") or 0)  # teacher-setup clears every wait: counts from before it are ignored
+    fail_key = f"fail#{ip}"
     record = db().get(fail_key) or {}
+    if int(record.get("first_at", 0)) < reset_at:
+        record = {}
     if record.get("locked_until", 0) > now:
-        raise PortalError(429, "Too many failed attempts. Try again in a few minutes.")
+        log("teacher_login_refused", reason="address_locked", ip=seen)
+        raise PortalError(429, "Too many failed attempts from this network. Try again in a few minutes.")
+    account = db().get(ACCOUNT_FAIL_KEY) or {}
+    if account and int(account.get("updated_at", 0)) < reset_at:
+        db().delete(ACCOUNT_FAIL_KEY)
+        account = {}
+    waits_until = int(account.get("updated_at", 0)) + account_wait(int(account.get("count", 0)))
+    if account and waits_until > now:
+        log("teacher_login_refused", reason="account_slowed", ip=seen, failures=int(account.get("count", 0)))
+        raise PortalError(429, f"Too many wrong passwords for this login. Try again in {_wait_words(waits_until - now)}.")
 
     username, password = str(body.get("username", "")), str(body.get("password", ""))
     digest = scrypt_hash(password, unb64(cfg["salt"]))  # always computed, so timing doesn't reveal a valid username
@@ -1076,8 +1261,15 @@ def teacher_login(body, event, now):
             "pk": fail_key, "count": count, "first_at": record.get("first_at", now) if count > 1 else now,
             "locked_until": now + LOCKOUT_SECONDS if count >= MAX_FAILED_LOGINS else 0, "ttl": now + 2 * LOCKOUT_SECONDS,
         })
+        failures = db().counter_add(ACCOUNT_FAIL_KEY, 1, ttl=now + 86400, now=now) or 1  # atomic: parallel guesses all count
+        wait = account_wait(failures)
+        log("teacher_login_failed", ip=seen, address_failures=count, failures=failures, wait_seconds=wait)
+        if wait:
+            alert_login_slowdown(failures, now)
         raise PortalError(401, "Wrong username or password.")
     db().delete(fail_key)
+    db().delete(ACCOUNT_FAIL_KEY)
+    log("teacher_login", ip=seen)
     return reply(200, session=sign_session("teacher", cfg["username"], TEACHER_SESSION_SECONDS, now),
                  expires_at=now + TEACHER_SESSION_SECONDS)
 
@@ -1106,7 +1298,7 @@ def token_owner(token, now):
         if found:
             cred, item = found
     if not item or item.get("revoked"):
-        raise PortalError(401, "This token is not valid. Check it or ask your teacher.")
+        raise PortalError(401, "This token is not valid. Check it or ask an admin.")
     check_owner(item)
     subject = item["id"]
     if cred:  # the session names the personal token, so ending that token stops the session at once
@@ -1121,7 +1313,7 @@ def check_owner(item):
     if item.get("kind") == "personal":
         import access
         if not access.any_member_allowed(item):
-            raise PortalError(401, "Nobody on this project can sign in right now. Ask your teacher.")
+            raise PortalError(401, "Nobody on this project can sign in right now. Ask an admin.")
 
 
 def site_for_subject(subject, now):
@@ -1205,7 +1397,7 @@ def sweep(now=None):
 def student_preview(item, teacher, now, site_url):
     """A session that lets the teacher see and use the student page of one project. It never includes the token itself, and a revoked project has no student view."""
     if item.get("revoked"):
-        raise PortalError(409, "This project is revoked. A student cannot sign in to it, so there is no student view.")
+        raise PortalError(409, "This project is revoked. A user cannot sign in to it, so there is no user view.")
     session = sign_session("student", item["id"], STUDENT_PREVIEW_SECONDS, now, extra={"p": STUDENT_PREVIEW_MARK})
     log("student_preview_opened", teacher=teacher, slug=item["slug"], expires_in=STUDENT_PREVIEW_SECONDS)
     return {"session": session, "expires_at": now + STUDENT_PREVIEW_SECONDS, "token": view(item, now, site_url)}
@@ -1251,7 +1443,7 @@ def token_action(item, action, body, now, site_url):
 def regen_request(item, body, now, site_url):
     v = view(item, now, site_url)
     if v["regen"]["state"] == "pending":
-        raise PortalError(409, "You already have a request waiting for your teacher.")
+        raise PortalError(409, "You already have a request waiting for an admin.")
     if not v["can_request_regen"]:
         raise PortalError(403, f"You can request regeneration in the last {WARN_DAYS} days before your token expires.")
     note = str(body.get("note") or "").strip()

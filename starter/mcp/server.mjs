@@ -119,7 +119,7 @@ const TOOLS = [
   },
   {
     name: 'deploy',
-    description: 'Publish this project (backend first, then frontend) to the class platform and return the live address. It runs the check first and refuses to deploy if the check fails. IMPORTANT: ask the student whether to publish now, and call this with confirm=true only after they say yes.',
+    description: 'Publish this project (backend first, then frontend) to the class platform and return its address. On a platform with a preview side it publishes to the project\'s preview address only and the live site does not change: tell the student to open the portal, sign in and press Make live themselves (you cannot make anything live). It runs the check first and refuses to deploy if the check fails. IMPORTANT: ask the student whether to publish now, and call this with confirm=true only after they say yes.',
     inputSchema: {
       type: 'object',
       properties: {

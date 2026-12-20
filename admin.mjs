@@ -4,11 +4,13 @@
 //   node admin.mjs add alice bob     create keys and print what to send each student
 //   node admin.mjs remove bob        revoke a key (site stays online)
 //   node admin.mjs list              show students and their site URLs
-//   node admin.mjs teacher-setup <username>   set (or reset) the web-portal teacher login
+//   node admin.mjs owner-setup <username>     set (or reset) the web-portal owner login (teacher-setup is the old name, still accepted) (encrypted; also clears any wrong-password wait)
+//   node admin.mjs teacher-migrate   move a login kept in plain text into the encrypted parameter (you sign in again once)
 //   node admin.mjs portal-publish    upload web/ (the portal pages) and clear the CDN cache
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
 //                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
 //   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
+//   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
 // STACK_NAME (default "student-hosting") selects the deployed stack.
 import { execFileSync } from 'node:child_process';
@@ -23,7 +25,7 @@ const STACK = process.env.STACK_NAME || 'student-hosting';
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
 // Names that would clash with internal folders or subdomains you are likely to use yourself.
 // Add your own (e.g. "bs") here; an existing explicit DNS record always wins over the wildcard.
-const RESERVED = new Set(['sites', 'uploads', 'www', 'api', 'admin', 'mail', 'ftp', 'app', 'apps', 'static', 'assets', 'archive', 'deploy', 'bs', 'lenden']);
+const RESERVED = new Set(['sites', 'uploads', 'www', 'api', 'admin', 'mail', 'ftp', 'app', 'apps', 'static', 'assets', 'archive', 'deploy', 'bs', 'lenden', 'preview', 'previews']);
 const [command, ...names] = process.argv.slice(2);
 
 const aws = (...args) => execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8' });
@@ -76,14 +78,15 @@ if (command === 'add') {
   console.log(`\n${Object.keys(keys).length} students, parameter uses ${JSON.stringify(keys).length}/4096 bytes`);
 } else if (command === 'portal-publish') {
   const root = dirname(fileURLToPath(import.meta.url));
-  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8' };
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
-  const pages = portalPageFiles(root);
-  const uploads = [...pages];
+  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
+  // Plain addresses of the classic pages always open the new portal (web/portal-switch.js, docs/PORTAL_APP.md "Classic pages")
+  const pages = portalPageFiles(root);
+  const uploads = [...pages];
   // The kit is signed with the platform's KMS key (created by the stack; the platform's functions cannot use it). A stack without the key (installed
   // before 2.1) publishes unsigned until `upgrade` adds it.
   const signer = outputs.KitSigningKeyId ? kmsSigner(aws, outputs.KitSigningKeyId) : null;
@@ -95,7 +98,15 @@ if (command === 'add') {
   // Kit versioning V2: the released kits already on the portal (kits/index.json), so this publish adds to the list instead of replacing it
   const previousIndex = await fetch(`${String(outputs.PortalUrl).replace(/\/$/, '')}/kits/index.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
   const notes = changeNotes(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), version);
-  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source, notes, previousIndex: previousIndex ?? { released: [] } });
+  // Update cards in the portals (update plan, step 2): which platform version this is, where its releases are, the teacher's notice choice
+  // (PORTAL_UPDATE_NOTICES from the installer) and the version published before, read from the version.json already on the portal.
+  const previousFile = await fetch(`${String(outputs.PortalUrl).replace(/\/$/, '')}/version.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null);
+  let releaseRepo = '';
+  try { releaseRepo = JSON.parse(readFileSync(join(root, 'release.json'), 'utf8')).repo || ''; } catch { /* a git checkout has no release stamp */ }
+  let remote = '';
+  try { remote = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a git checkout */ }
+  const platform = platformInfo({ version, releaseRepo, remote, previousFile, notices: process.env.PORTAL_UPDATE_NOTICES || '' });
+  const built = buildPublishFiles(kitTemp, outputs.PortalUrl, { signer, pages, forceRefresh: Boolean(process.env.PORTAL_FORCE_REFRESH), source, notes, previousIndex: previousIndex ?? { released: [] }, platform });
   if (built.release) console.log(`Kit ${version} is a release: kept in kits/${version}/ and listed in kits/index.json. Students are offered it with npm run kit update.`);
   else console.log(`Students are not offered this development kit: they keep the newest release until they choose to update (testers: npm run kit update -- --dev).`);
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
@@ -114,7 +125,7 @@ if (command === 'add') {
   if (outputs.WorkerInstanceId) aws('s3', 'cp', join(root, 'worker', 'runner.py'), `s3://${outputs.BucketName}/worker/runner.py`, '--content-type', 'text/x-python', '--cache-control', 'no-cache');
   console.log(`Published ${files.length} files (including the ${built.signed ? 'signed ' : ''}student kit ${kit.version} and class-platform-mcp ${built.mcpVersion}). Portal: ${outputs.PortalUrl}`);
 } else if (command === 'verify-cleanup') {
-  // Remove what `setup.mjs verify` left behind: the throwaway student's token rows and its sample site. Only names that verify itself makes.
+  // Remove what `setup.mjs verify` left behind: the throwaway student's token rows and its sample site (live, preview and kept versions). Only names that verify itself makes.
   const slug = names[0] ?? '';
   if (!/^zz-verify-[a-z0-9]{1,10}$/.test(slug)) {
     console.error('verify-cleanup only removes the throwaway student that verify creates (zz-verify-...).');
@@ -125,31 +136,59 @@ if (command === 'add') {
   const token = row.Item?.token?.S;
   if (token) aws('dynamodb', 'delete-item', '--table-name', outputs.TokensTableName, '--key', key(`tok#${token}`));
   if (row.Item) aws('dynamodb', 'delete-item', '--table-name', outputs.TokensTableName, '--key', key(`slug#${slug}`));
-  for (const prefix of ['sites', 'archive']) aws('s3', 'rm', `s3://${outputs.BucketName}/${prefix}/${slug}/`, '--recursive');
+  for (const prefix of ['sites', 'archive', 'previews', 'archive/_previews', 'releases']) aws('s3', 'rm', `s3://${outputs.BucketName}/${prefix}/${slug}/`, '--recursive');
   console.log(`Removed the throwaway student ${slug}.`);
-} else if (command === 'teacher-setup') {
+} else if (command === 'owner-setup' || command === 'teacher-setup') { // owner-setup is the name shown since the rename; teacher-setup keeps working
   const username = names[0];
   if (!username || !/^[a-zA-Z0-9._-]{3,40}$/.test(username)) {
-    console.error('Usage: node admin.mjs teacher-setup <username>   (3-40 letters, digits, . _ -)');
+    console.error('Usage: node admin.mjs owner-setup <username>   (3-40 letters, digits, . _ -)');
     process.exit(1);
   }
-  const password = process.env.TEACHER_PASSWORD || (await askHidden('New teacher password (min 10 chars): '));
+  const password = process.env.TEACHER_PASSWORD || (await askHidden('New owner password (min 10 chars): '));
   if (password.length < 10) {
     console.error('Password must be at least 10 characters.');
     process.exit(1);
   }
-  // Must match scrypt_hash() in lambda/portal.py. Re-running keeps the signing secret unless the parameter is empty,
-  // so existing sessions survive a password change only if you want them to; delete the parameter value to log everyone out.
+  // Must match scrypt_hash() in lambda/portal.py. Re-running keeps the signing secret of the encrypted record, so sessions survive a password
+  // change; a login moved from the plain parameter gets a new secret (everyone signs in again once). reset_at clears every wrong-password wait.
   const salt = randomBytes(16);
-  const existing = JSON.parse(JSON.parse(aws('ssm', 'get-parameter', '--name', outputs.TeacherParameterName)).Parameter.Value || '{}');
-  const account = {
-    username,
-    salt: salt.toString('base64url'),
-    hash: scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString('base64url'),
-    secret: existing.secret || randomBytes(32).toString('base64url'),
-  };
-  aws('ssm', 'put-parameter', '--name', outputs.TeacherParameterName, '--type', 'String', '--overwrite', '--value', JSON.stringify(account));
-  console.log(`Teacher login saved for "${username}" (takes effect within a minute).`);
+  const hashed = { username, salt: salt.toString('base64url'), hash: scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString('base64url') };
+  if (!outputs.TeacherSecureParameterName) { // a platform from before the encrypted login: keep its old place until it is updated
+    const existing = readPlainTeacher();
+    aws('ssm', 'put-parameter', '--name', outputs.TeacherParameterName, '--type', 'String', '--overwrite', '--value', JSON.stringify({ ...hashed, secret: existing.secret || randomBytes(32).toString('base64url') }));
+    console.log(`Teacher login saved for "${username}" (takes effect within a minute). Update the platform (plan, then apply) and run teacher-migrate to encrypt it.`);
+  } else {
+    const existing = readSecureTeacher();
+    writeSecureTeacher({ ...hashed, secret: existing?.secret || randomBytes(32).toString('base64url'), reset_at: Math.floor(Date.now() / 1000) });
+    emptyPlainTeacher();
+    console.log(`Teacher login saved for "${username}", encrypted (takes effect within a minute). Any wrong-password wait is cleared.`);
+  }
+} else if (command === 'teacher-migrate') {
+  // Move a login kept in the plain parameter into the encrypted one, with a new signing secret (decision 10: sign in again once), then empty the
+  // plain one. Safe to repeat.
+  if (!outputs.TeacherSecureParameterName) {
+    console.error('This platform is from before the encrypted teacher login. Update it first (plan, then apply), then run this again.');
+    process.exit(1);
+  }
+  const secure = readSecureTeacher();
+  const plain = readPlainTeacher();
+  if (secure?.hash) {
+    if (plain.hash) emptyPlainTeacher();
+    console.log(`The teacher login is already encrypted in ${outputs.TeacherSecureParameterName}.${plain.hash ? ' The old plain copy is now empty.' : ''}`);
+  } else if (!plain.hash) {
+    console.error('There is no teacher login to move. Set one: node admin.mjs owner-setup <username>');
+    process.exit(1);
+  } else {
+    writeSecureTeacher({ username: plain.username, salt: plain.salt, hash: plain.hash, secret: randomBytes(32).toString('base64url'), reset_at: Math.floor(Date.now() / 1000) });
+    const check = readSecureTeacher();
+    if (check?.hash !== plain.hash) {
+      console.error('The encrypted copy could not be read back, so the plain one was kept. Nothing else changed.');
+      process.exit(1);
+    }
+    emptyPlainTeacher();
+    console.log(`Moved the teacher login of "${plain.username}" into ${outputs.TeacherSecureParameterName} (encrypted) and emptied the plain one.`);
+    console.log('Within a minute every teacher session ends: sign in again with the same username and password.');
+  }
 } else if (command === 'github-setup') {
   // The Playground's GitHub App, stored as one SecureString. The key file and the secret never go on a command line: the value is written to a
   // private temporary file, handed to the AWS CLI as file://, and deleted.
@@ -196,8 +235,79 @@ if (command === 'add') {
   } catch {
     console.log(`Nothing stored in ${outputs.GitHubParameterName} yet. Run: node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem>`);
   }
+} else if (command === 'ai-routes') {
+  // The central AI route list, through the deploy function's direct call (ai_routes.admin_command). Names only: no key is sent or printed.
+  if (!outputs.DeployFunctionName) {
+    console.log('This stack has no DeployFunctionName output yet: update the platform first (plan, then apply).');
+    process.exit(1);
+  }
+  const call = (ask) => {
+    const dir = mkdtempSync(join(tmpdir(), 'ai-routes-'));
+    try {
+      const out = join(dir, 'out.json');
+      aws('lambda', 'invoke', '--function-name', outputs.DeployFunctionName, '--cli-binary-format', 'raw-in-base64-out', '--payload', JSON.stringify({ ai_routes: ask }), out);
+      return JSON.parse(readFileSync(out, 'utf8'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const show = (r) => {
+    if (!r.ok) { console.error(`Refused (${r.status}): ${r.error}`); process.exit(1); }
+    if (r.lists) {
+      console.log(`Version ${r.version}${r.saved ? '' : ' (built-in list, nothing saved yet)'}`);
+      for (const [use, rows] of Object.entries(r.lists)) {
+        console.log(`  ${use}:`);
+        rows.forEach((x, i) => {
+          const h = (r.health?.routes ?? {})[`${x.provider}:${x.model}`];
+          const health = h ? `  [${h.state}; today ${h.answers_today} answers, ${h.failures_today} failures, ${h.fallbacks_today} as fallback]` : '';
+          console.log(`    ${i === 0 ? 'Priority 1' : `Fallback ${i}`}: ${x.provider}:${x.model}${x.keys ? ` (keys ${x.keys.join(', ')})` : ''}${health}`);
+        });
+      }
+      if (r.health && r.health.final_failures_today !== null) console.log(`  Calls no route could answer today (${r.health.day}, UTC): ${r.health.final_failures_today}`);
+    } else {
+      console.log(`${r.route}: ${r.answered ? `answered in ${r.ms} ms (key ${r.via}, ${r.cost_micro} micro-dollars)` : `failed ${r.status_code} in ${r.ms} ms: ${r.error}`}`);
+    }
+  };
+  const [action, arg] = names;
+  if (action === 'list') show(call({ action: 'list' }));
+  else if (action === 'reset') show(call({ action: 'reset', version: call({ action: 'list' }).version }));
+  else if (action === 'test') show(call({ action: 'test', priority: Number(arg) }));
+  else if (action === 'set' && arg) {
+    const lists = JSON.parse(readFileSync(arg, 'utf8'));
+    show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
+  } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | teacher-setup <username> | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
+}
+
+function readPlainTeacher() {
+  return JSON.parse(JSON.parse(aws('ssm', 'get-parameter', '--name', outputs.TeacherParameterName)).Parameter.Value || '{}');
+}
+
+/** The encrypted login, or null when it does not exist yet. */
+function readSecureTeacher() {
+  try {
+    return JSON.parse(JSON.parse(aws('ssm', 'get-parameter', '--name', outputs.TeacherSecureParameterName, '--with-decryption')).Parameter.Value || '{}');
+  } catch (error) {
+    if (/ParameterNotFound/.test(String(error.stderr || error.message))) return null;
+    throw error;
+  }
+}
+
+/** The value goes through a private temporary file, never the command line. */
+function writeSecureTeacher(account) {
+  const dir = mkdtempSync(join(tmpdir(), 'teacher-'));
+  const file = join(dir, 'value.json');
+  try {
+    writeFileSync(file, JSON.stringify(account), { mode: 0o600 });
+    aws('ssm', 'put-parameter', '--name', outputs.TeacherSecureParameterName, '--type', 'SecureString', '--overwrite', '--value', `file://${file}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function emptyPlainTeacher() {
+  aws('ssm', 'put-parameter', '--name', outputs.TeacherParameterName, '--type', 'String', '--overwrite', '--value', '{}');
 }
 
 function askHidden(prompt) {

@@ -113,6 +113,16 @@ try {
   assert.equal(fePkg.scripts.predev, 'node ../tools/media.mjs --build');
   assert.equal(fePkg.scripts.prebuild, 'node ../tools/media.mjs --build');
   assert.match(read(join(kit, '.gitignore')), /^frontend\/public\/media\/$/m);
+  // A copy brought up from an older kit keeps its own frontend/package.json (no prebuild) and may have no media.gen.json: the deploy
+  // builds inside frontend/, so portal-deploy runs the media step itself before `npm run build`.
+  const deploySrc = read(join(kit, 'portal-deploy.mjs'));
+  const fn = deploySrc.slice(deploySrc.indexOf('function buildFrontend'), deploySrc.indexOf('async function deployFrontend'));
+  assert.ok(fn.indexOf("'media.mjs'") > 0 && fn.indexOf("'--build'") > fn.indexOf("'media.mjs'") && fn.indexOf("'--build'") < fn.indexOf('npm run build\''), 'portal-deploy runs tools/media.mjs --build before npm run build');
+  const bare = join(work, 'bare-media');
+  mkdirSync(join(bare, 'frontend', 'src'), { recursive: true });
+  const made = spawnSync(process.execPath, [join(kit, 'tools', 'media.mjs'), '--build', '--root', bare], { cwd: bare, encoding: 'utf8' });
+  assert.equal(made.status, 0, `media --build without resources/ must succeed: ${made.stderr}`);
+  assert.deepEqual(JSON.parse(read(join(bare, 'frontend', 'src', 'media.gen.json'))), {}, 'and writes an empty catalog the build can import');
   assert.match(read(join(kit, '.gitignore')), /^resources\/private\/$/m);
   assert.match(read(join(kit, '.syncignore')), /^resources\/private\/$/m);
   assert.match(read(join(kit, 'AGENTS.md')), /## The student's media \(`?resources\/`?\)/);

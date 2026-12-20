@@ -141,6 +141,8 @@ def request_view(r, with_requester=False):
     if r.get("site_id"):
         out["site"] = r.get("site_slug", "")
     if with_requester:
+        if r.get("decided_by"):  # "teacher" (the owner) or "admin:<address>" (staff.py); the teacher side only
+            out["decided_by"] = r["decided_by"]
         user = db().get(identity.USER_PREFIX + r["requester"]) or {}
         out["requester"] = {"sub": r["requester"], "email": user.get("email", ""), "name": user.get("name", "")}
     return out
@@ -172,11 +174,11 @@ def submit(user, level, body, now):
         raise PortalError(400, "kind must be new_site or join_project.")
     mine = [r for r in all_requests() if r["requester"] == sub]
     if sum(1 for r in mine if r["state"] in OPEN_STATES) >= PENDING_PER_STUDENT:
-        raise PortalError(429, f"You already have {PENDING_PER_STUDENT} requests waiting. Wait for your teacher, or withdraw one.")
+        raise PortalError(429, f"You already have {PENDING_PER_STUDENT} requests waiting. Wait for an admin, or withdraw one.")
     if sum(1 for r in mine if r["created_at"] > now - DAY) >= REQUESTS_PER_DAY:
         raise PortalError(429, "You have sent many requests today. Try again tomorrow.")
     if sum(1 for r in all_requests() if r["state"] in OPEN_STATES) >= PENDING_TOTAL:
-        raise PortalError(503, "Your teacher's inbox is full right now. Ask your teacher.")
+        raise PortalError(503, "The admin inbox is full right now. Try again later.")
     note = clean_text(body.get("note"), "note")
     record = {"pk": "", "id": secrets.token_hex(6), "kind": kind, "requester": sub, "state": "pending", "note": note, "created_at": now,
               "ttl": now + REQUEST_TTL_DAYS * DAY}
@@ -186,7 +188,7 @@ def submit(user, level, body, now):
         requested = {"days": clean_days(body.get("days")), "slug": clean_slug(body.get("slug")), "features": clean_features(body.get("features"))}
     else:
         if level != "member":
-            raise PortalError(403, "Ask for a site first. You can join a class project once you have one.")
+            raise PortalError(403, "Ask for a site first. You can join a team project once you have one.")
         project = _catalogue_project(body.get("project"))
         sites = member_sites(sub)
         wanted = body.get("site")
@@ -208,7 +210,7 @@ def _catalogue_project(ref):
     import projects
     found = projects.load("t", projects.team_name(ref)) if isinstance(ref, str) and projects.TEAM_RE.match(ref) else None
     if not found or not found.get("catalogue"):
-        raise PortalError(404, "No such class project.")
+        raise PortalError(404, "No such team project.")
     return found
 
 
@@ -292,7 +294,7 @@ def decide(rid, body, now, site_url, appliers=None):
     if r["state"] != "pending":
         raise PortalError(409, f"This request is {r['state']}, so it cannot be decided now.")
     if action == "reject":
-        if not db().replace_if({**r, "state": "rejected", "teacher_note": note, "decided_at": now, "error": ""}, "state", "pending"):
+        if not db().replace_if({**r, "state": "rejected", "teacher_note": note, "decided_at": now, "decided_by": portal.actor_by(), "error": ""}, "state", "pending"):
             raise PortalError(409, "This request was just decided by someone else.")
         return request_view(db().get(REQ + rid), True)
     if action == "modify" and body.get("granted") is None:
@@ -300,7 +302,7 @@ def decide(rid, body, now, site_url, appliers=None):
     granted = _grant_from(body, r["requested"], now)  # every check before anything is created
     user = db().get(identity.USER_PREFIX + r["requester"])
     if not user or user.get("status") == "disabled":
-        raise PortalError(409, "The student's account is not active.")
+        raise PortalError(409, "The user's account is not active.")
     if not db().replace_if({**r, "state": "approving", "approving_at": now}, "state", "pending"):  # only one decision can win
         raise PortalError(409, "This request was just decided by someone else.")
     r = db().get(REQ + rid)
@@ -320,7 +322,8 @@ def decide(rid, body, now, site_url, appliers=None):
                 db().update(user["pk"], {"granted": True})  # an approved student is let in even if their address is not on a list
         else:
             _join(r["requested"], user)
-        done = {**db().get(REQ + rid), "state": "approved", "granted": granted, "teacher_note": note, "decided_at": now, "error": ""}
+        done = {**db().get(REQ + rid), "state": "approved", "granted": granted, "teacher_note": note, "decided_at": now, "decided_by": portal.actor_by(),
+                "error": ""}
         db().put(done)
     except Exception as e:  # nothing is lost: back to pending, with the reason, and the site (if made) is reused next time
         message = str(e) if isinstance(e, PortalError) else "Something went wrong while granting this. Try again."
@@ -415,7 +418,7 @@ def pair_info(code, now):
 
 def approve_pair(user, level, body, now):
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     item = _pair(body.get("code"), now)
     if item["state"] != "pending":
         raise PortalError(409, "That code was already answered.")
@@ -489,7 +492,7 @@ def credential_login(digest, now):
     if expired(cred, now):
         raise PortalError(401, "This computer's sign-in has expired. Run  npm run login  to pair it again.")
     if not site or site.get("revoked") or not identity.owner_allowed(cred["owner"]) or not is_member(site, cred["owner"]):
-        raise PortalError(401, "This token no longer works. Sign in with Google to get your current one, or ask your teacher.")
+        raise PortalError(401, "This token no longer works. Sign in with Google to get your current one, or ask an admin.")
     if now - cred.get("last_used", 0) > 3600:
         db().update(cred["pk"], {"last_used": now})
     return cred, site
@@ -566,7 +569,7 @@ def card_secret(card, cred):
 
 def _card_site(user, level, site_id, request_id):
     if level != "member":
-        raise PortalError(403, "Your teacher has not given this account access yet.")
+        raise PortalError(403, "An admin has not given this account access yet.")
     site = db().get("tok#" + site_id)
     if not site or not is_member(site, user["sub"]):
         log("card_refused", level="warning", request_id=request_id, user_id=user["sub"], site_id=site_id, reason="not_a_member")
@@ -589,12 +592,26 @@ def card_route(user, level, site_id, action, now, site_url, request_id=None):
     return 200, {"token": token, "site": site["slug"]}
 
 
+def release_route(user, level, site_id, action, body, now, site_url, request_id=None):
+    import releases
+    site = _card_site(user, level, site_id, request_id)
+    if action == "release-mode":
+        return 200, {"token": portal.view(releases.set_preview_first(site, body, now, "user"), now, site_url)}
+    site, out = (releases.make_live if action == "live" else releases.undo)(site, body, now, f"user:{user['sub']}")
+    done = "undone" if action != "live" else ("requested" if out.get("requested") else "made_live")  # with teacher approval on, Make live asks
+    log(f"release_{done}_by_member", request_id=request_id, user_id=user["sub"], site_id=site_id)
+    return 200, {"token": portal.view(site, now, site_url), "published": out}
+
+
 # ---------- the routes ----------
 def student_route(method, path, body, user, level, now, site_url, request_id=None):
     """Returns (status, data) or None. `user` and `level` come from a checked Google session."""
     if path.startswith("/api/student/google/github") or re.fullmatch(r"/api/student/google/sites/[0-9a-f]{64}/playground(/check)?", path):
         import playground  # the Playground: the student's GitHub account and a project's repo (playground.py)
         return playground.student_route(method, path, body, user, level, now, site_url)
+    found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(live|live/undo|release-mode)", path)
+    if found and method == "POST":  # Make live, Undo and "preview first": a person signed in with Google, never the token (releases.py)
+        return release_route(user, level, found.group(1), found.group(2), body, now, site_url, request_id)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)
     if found and method == "POST":
         return card_route(user, level, found.group(1), found.group(2), now, site_url, request_id)
@@ -756,7 +773,7 @@ def add_people(site, emails, now):
             if user.get("status") == "disabled":
                 result["refused"].append({"email": address, "reason": "This account is turned off. Turn it on in the Google tab first."})
                 continue
-            members[user["sub"]] = {"at": now, "by": "teacher"}
+            members[user["sub"]] = {"at": now, "by": portal.actor_by()}
             if not user.get("granted"):
                 db().update(user["pk"], {"granted": True})  # a person the teacher put on a project is let in
             result["added"].append(address)

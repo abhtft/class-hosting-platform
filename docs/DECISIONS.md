@@ -197,6 +197,11 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Choices.** Client registration is stateless (the client id carries the signed return addresses), only Claude's return addresses are accepted, the sign-in is the class token typed on a portal page, and the switch is opt-in (`--enable connector`).
 - **Limit.** The connector shares the portal function's request throttle. Revisit if a class uses it heavily.
 
+## 2026-12-18: Chat publish respects preview mode and supports Python backends (connector P2 + P3)
+- **Decision.** When preview sites are switched on (`PreviewEnabled=true`), the connector's `publish` and `undo` target only the preview while Make live stays a person's press in the portal. When preview sites are switched off (`PreviewEnabled=false`), `publish` and `undo` update the live site directly after explicit `student_said_yes: true` (still guarding against overwriting another tool's deploy without `replace_other: true`). In addition (P3), when **Backend** is enabled for the project, Claude can save `backend/app.py` + `backend/schemas/*.json` in the draft, automatically bundle the platform `class_*.py` helpers from `portal/starter-kit.zip` on publish, and read masked logs via `backend_logs`.
+- **Why.** Classes that run without preview subdomains can still build and update sites directly from Claude while preserving explicit user confirmation and conflict guards, and students with backends switched on can iterate on `/api/...` routes and debug errors inside the same chat.
+- **Limit.** Plain pages and single-file Python 3.12 backends only. A personal project with computer-kit files (`package.json`, Node backends, pictures) stays read-only from chat.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.

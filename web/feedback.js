@@ -13,9 +13,9 @@ export const MAX_DETAILS = 2000;
 export const AREAS = {
   student: [['status', 'Overview'], ['deploy', 'Publish'], ['settings', 'Settings'], ['leads', 'Leads'], ['guide', 'Guide'], ['domain', 'Domain'],
     ['backend', 'Backend'], ['playground', 'Playground'], ['github', 'GitHub'], ['google-account', 'My projects'], ['other', 'Other']],
-  teacher: [['students', 'Projects'], ['preview', 'Student view'], ['requests', 'Requests'], ['feedback', 'Feedback'], ['leads', 'Leads'], ['storage', 'Storage'],
+  teacher: [['students', 'Projects'], ['preview', 'User view'], ['requests', 'Requests'], ['feedback', 'Feedback'], ['leads', 'Leads'], ['storage', 'Storage'],
     ['library', 'Library'], ['traces', 'Traces'], ['projects', 'Files'], ['google', 'Google'], ['worker', 'Worker'], ['usage', 'Usage'], ['other', 'Other']],
-  help: [['how-it-works', 'How it works'], ['student-help', 'Student portal'], ['teacher-help', 'Teacher portal'], ['other', 'Other']],
+  help: [['how-it-works', 'How it works'], ['student-help', 'Workspace page'], ['teacher-help', 'Admin console'], ['other', 'Other']],
 };
 
 const labelOf = (page, id) => (AREAS[page] || []).find(([key]) => key === id)?.[1] || '';
@@ -112,7 +112,7 @@ function studentInbox(items) {
       h('div', {}, h('span', { class: `fb-type fb-${x.type}` }, (TYPES.find(([k]) => k === x.type) || [0, 'Other'])[1]), ' ',
         h('strong', {}, x.summary), x.has_image ? h('span', { class: 'small muted' }, ' · screenshot') : null),
       h('div', { class: 'small muted' }, `${x.area ? `${x.area} · ` : ''}${date(x.created_at)} · `, x.done ? 'Done' : 'Open'),
-      x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Teacher’s reply: '), x.reply.text) : null)))
+      x.reply ? h('p', { class: 'fb-reply small' }, h('strong', {}, 'Admin’s reply: '), x.reply.text) : null)))
       : h('div', { class: 'empty' }, 'Nothing sent yet.'),
     h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
   dialog.addEventListener('close', () => dialog.remove());
