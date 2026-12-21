@@ -33,6 +33,68 @@ The card always says, in plain words: *By sending this form you agree that <busi
 
 This is built for India's DPDP Act (most duties apply from about May 2027) and GDPR-style notices. It records the visitor's age declaration; it does not verify age itself. If you want to use leads for your own institute's marketing, name the institute in the notice first.
 
+## Leads from Meta lead ads (off by default)
+
+People who send a lead ad's instant form on Facebook or Instagram land in the same Leads tab, on the site you name for that Page, with the channel **Meta lead ad** (`meta_ad`), the ad, form and campaign ids, and the source `meta / lead_ad`. The same person from the site's form and a lead ad on the same day stays one lead, with both channels.
+
+1. **One secret** in Secrets Manager, named `leads-meta/<stack name>` (the stack's region), written by you:
+   `{"app_secret": "<Meta app secret>", "verify_token": "<any long random text>", "pages": {"<Page id>": {"token": "<Page access token>", "site": "<site name>"}}}`.
+   Add `"graph_version": "v25.0"` to choose the Graph API version (that is the default). A Page that is not listed is ignored. Use a long-lived Page token (a system user's token in Meta Business Manager does not expire) with the `leads_retrieval` permission.
+2. **The switch:** set the stack parameter `LeadsMetaEnabled=true` (it needs `LeadsEnabled=true`), then `plan` and `apply`. It adds two environment variables and one secret permission to the leads function. Nothing else changes.
+3. **In your Meta app:** Webhooks, object **Page**, callback address = the `LeadsApiUrl` output + `/v1/meta`, verify token = the one in the secret, subscribe to the `leadgen` field. Then subscribe the app to each Page (Page settings, or the Graph API `subscribed_apps` call).
+4. **Test** with Meta's Lead Ads Testing Tool: a test lead should show in the Leads tab within seconds.
+
+How it is kept safe: a notice is refused unless it carries the app secret's signature (`X-Hub-Signature-256`); each lead is read from Meta with that Page's own token; a repeated notice keeps nothing new (`metalead#` markers); answers, tokens and the secret are never logged; the project's lead card switch must be on. The person agreed to Meta's form and its privacy policy, not to the platform's notice, so the lead's consent says `meta_lead_form`; name the business in the form's privacy policy. When Meta cannot be reached, the platform answers 503 and Meta sends the notice again later.
+
+## Lead alert e-mails (off by default)
+
+With `leads.alertPerSiteDay` above 0 (a setting, see [SETTINGS.md](SETTINGS.md)) and the alerts e-mail set at install, each new lead sends one e-mail to the alerts address: the site, the channel, a masked name and phone, and what the person was interested in, so someone can call quickly. At most that many per site per day; a merged repeat sends none. Full details stay in the Leads tab.
+
+## Leads from the chat agent (Studio's save_lead tool)
+
+A business's chat agent can keep a customer as a lead, on WhatsApp, the site chat or any other channel, with the channel **chat**. In Studio, add a tool of type **Save lead** (no connection needed), name the site whose Leads tab gets the lead, attach it to the agent and make it live after a test. The test only asks whether that site collects leads; it keeps nothing.
+
+1. The model may call the tool only after the customer said yes to sharing their name and number (the tool's `consent` must be true, and the tool says so to the model). Without it the tool keeps nothing and tells the model to ask first.
+2. The chat worker never writes leads itself: it invokes the leads function (one permission, `lambda:InvokeFunction` on that function, only when lead analytics is installed), which checks the site, the name and the number again and keeps the lead with the same limits as a form. The source is `chat / studio_agent` with the agent's name as the campaign, and the consent says `chat_agent`.
+3. A test chat in Studio checks the name and number the same way and keeps nothing.
+4. If the agent hands warm leads to a person (`handover_on` includes `lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves.
+
+Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
+
+## Morning follow-up e-mail (off by default)
+
+With `LeadsFollowupEnabled=true` (it needs lead analytics and the alerts e-mail), a small function runs every morning at 09:00 in India (`leads.followupCron`) and, when leads are still **new** after `leads.followupAfterHours` (24 by default), sends one e-mail to the alerts address: how many wait on each site, how long the oldest has waited, and which channels they came from. It has no names or numbers on purpose; the people are in the Leads tab and the client screen. When nothing waits, nothing is sent. Leads older than 30 days are left out.
+
+It runs on AWS, so it does not depend on the laptop. Its function may only scan the leads table and publish to the alerts topic.
+
+## Sending new leads to n8n (off by default)
+
+With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) and a site's lead setting `sync` on (`POST /api/admin/tokens/{id}/leads` with `{"sync": true}`), each **new** lead on that site, from the form, a Meta lead ad or the chat agent, also becomes one `lead_sync` job on the engine's queue. n8n then does what that business wants with it: a row in a Google Sheet, a CRM, a WhatsApp or e-mail to the owner. Import `engine/flows/lead_sync.json`, replace its middle step with yours, and make it Active.
+
+- **Once per lead:** the job's key is the lead's id; a merged repeat (the same person on the same day) makes no job.
+- **The contact travels only in the queue message** (SQS keeps it at most 14 days), as the engine's contract says for every input. The job record holds ids, status and times; logs hold the site and an outcome code. Name the engine's laptop and the place the flow sends leads in the business's privacy notice.
+- **Never in the way:** a queue or table failure never stops the lead from being kept; a job that could not be queued is marked failed and asks for attention, and one the engine does not finish in 6 hours sends the owner alert.
+- The job's business is `site-<site name>`, so it never mixes with a Studio business.
+- Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
+
+## The client app: leads.<your domain> (a business sees its own leads)
+
+A business you work for reads its own leads in a small app of its own, **apart from the portal**. Its people are **clients**: a role of their own, not the portal's owner, admin or user. A client never gets a portal account and never sees the portal.
+
+1. **Make the client** (`POST /api/admin/leads/clients`, signed in as the owner or an admin): an id (`asha-shop`), the business's name, its sites, and its people by e-mail, each `owner` or `staff`. One person can be on up to 10 clients and switches between them in the app.
+2. **Publish the app at leads.<your domain>:** make a project whose site name is `leads` and publish three files to it: `web/leads.html` as `index.html`, with `web/leads-app.js` and `web/leads-app.css`. Nothing else is needed: the platform's sites already answer every `<name>.<your domain>`. The same app also works at once under the portal, at `https://deploy.<your domain>/leads`, after `portal-publish`.
+3. **They sign in with Google.** Only an address named on a client gets in; the portal's sign-in rules (token-only, invite, domain, request) do not apply to clients, and no portal user is made. Google's return address is still the portal's `/student.html`; `web/portal-switch.js` hands a return that the client app started (its `state` begins `leads-d-` or `leads-p-`) back to the app at `leads.<domain>` or `/leads.html`, on the portal's own domain only. So no sign-in setting changes.
+4. **What they see:** today's new leads, leads not called yet, leads waiting over a day, won leads, where leads came from (site form, Meta ad, chat), and a list with Call, WhatsApp and e-mail links, status and notes. Owners can download a CSV.
+
+| Who | Sees | Can do |
+|---|---|---|
+| owner | the business's leads, full contacts, channel and source | set status and notes, download a CSV |
+| staff | the same | set status and notes |
+
+How it is kept apart: a client session (`r: "client"`, its own signing key, 12 hours) opens `/api/client/*` and nothing else, and no portal session opens those routes. The business comes from the signed-in address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member or a deleted client loses access at once. Calls from another site are allowed only from `https://leads.<your domain>`. Every sign-in, view, change and export is logged with the client id and a short hash of the address, never with contacts. Leads stay when a client is deleted.
+
+Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only (one `PutItem` permission limited to those two key prefixes).
+
 ## Spam and limits
 
 A hidden field (bots fill it), a minimum time between opening and sending (`leads.minFillMs`, 3 s), the visitor's page must be the site's own address (or its custom domain), at most 5 forms an hour from one connection, 3 a day from one phone or e-mail, 200 a day per site, field checks (no links in names or messages), and the same person on the same site within a day updates the first lead instead of adding another. The API has its own throttle (20 a second), so a flood cannot slow the portal. Every number is a setting (`docs/SETTINGS.md`, group *Lead analytics*).
@@ -64,7 +126,12 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Teacher tab and drawer switch | `web/leads_admin.js` |
 | Student card | `web/leads_student.js` |
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs` |
+| Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
+| Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
+| Leads from the chat agent: the worker's call and the leads function's checks | `lambda/leads_chat.py`, `lambda/builtin_tools.py` |
+| New leads to the workflow engine | `lambda/lead_sync.py`, `engine/flows/lead_sync.json` |
+| The morning follow-up e-mail | `lambda/leads_followup.py` (template `LeadsFollowupFunction`) |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py`, `tests/test_leads_followup.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 

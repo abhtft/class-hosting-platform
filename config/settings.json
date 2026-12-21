@@ -4826,6 +4826,22 @@
       "risk": "careful",
       "template": "Parameter:LeadsEnabled"
     },
+    {"key": "features.leadsFollowup", "group": "features", "title": "Morning follow-up e-mail for waiting leads", "help": "Once a day, one e-mail to the alerts address with how many leads are still new on each site after leads.followupAfterHours (no names or numbers). Needs lead analytics and the alerts e-mail.", "unit": "true or false", "default": "false", "choices": ["false", "true"], "scope": "deploy", "risk": "low", "template": "Parameter:LeadsFollowupEnabled"},
+    {
+      "key": "features.leadsMeta",
+      "group": "features",
+      "title": "Leads from Meta lead ads",
+      "help": "The public leads API answers Meta's lead ad webhook at /v1/meta and keeps each lead on the site named for its Facebook Page. Everything Meta-specific is in the secret leads-meta/<stack name>. Needs lead analytics.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Parameter:LeadsMetaEnabled"
+    },
     {
       "key": "features.worker",
       "group": "features",
@@ -5374,6 +5390,10 @@
     {"key": "leads.summaryMaxDays", "group": "leads", "title": "Longest lead summary", "help": "The new portal's lead summary (LeadsSummaryEnabled) counts new leads per day for at most this many days.", "unit": "days", "default": 90, "min": 7, "max": 730, "scope": "runtime", "risk": "low", "code": ["leads_summary.MAX_DAYS"]},
     {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The admin can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
     {"key": "leads.buttonLiftPx", "group": "leads", "title": "How far the Enquire button can be raised", "help": "The admin can raise a project's floating Enquire button (and its card) by up to this many pixels, so it clears the site's own bottom bars, such as a sticky offer bar or a WhatsApp button. New projects start at the default.", "unit": "pixels", "default": 0, "min": 0, "max": 200, "scope": "runtime", "risk": "low", "code": ["leads.BUTTON_LIFT"]},
+    {"key": "leads.alertPerSiteDay", "group": "leads", "title": "Lead alert e-mails per site per day", "help": "An e-mail to the alerts address for each new lead (from the site's form or a Meta lead ad), with the site, the source and a masked name and phone, so someone can call quickly. At most this many per site per day (UTC); 0 sends none. Needs the alerts e-mail set at install.", "unit": "e-mails", "default": 0, "min": 0, "max": 200, "scope": "runtime", "risk": "low", "code": ["leads.ALERT_PER_SITE_DAY"]},
+    {"key": "leads.followupAfterHours", "group": "leads", "title": "Hours before a lead counts as waiting", "help": "The morning follow-up e-mail lists leads still marked new after this many hours, per site (no names or numbers). Only with LeadsFollowupEnabled='true'.", "unit": "hours", "default": 24, "min": 1, "max": 168, "scope": "runtime", "risk": "low", "code": ["leads_followup.AFTER_HOURS"]},
+    {"key": "leads.followupCron", "group": "leads", "title": "Morning follow-up e-mail time", "help": "When the follow-up list is e-mailed (AWS cron format, in UTC). The default is 09:00 in India.", "unit": "cron", "default": "cron(30 3 * * ? *)", "scope": "deploy", "risk": "low", "template": "Schedule:LeadsFollowupFunction"},
+    {"key": "leads.metaFetchTimeoutSeconds", "group": "leads", "title": "Wait for a Meta lead's details", "help": "When Meta says a lead ad form was sent, the leads function asks Meta for the lead's answers and waits at most this many seconds. Meta sends the notice again later if this fails.", "unit": "seconds", "default": 5, "min": 1, "max": 8, "scope": "runtime", "risk": "low", "code": ["leads_meta.FETCH_TIMEOUT"]},
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
@@ -5436,6 +5456,23 @@
     }
   ],
   "fixed": [
+    {"code": "lead_clients.CLIENT_SESSION_SECONDS", "reason": "How long a client stays signed in on the client app (12 hours): a shared office computer should not stay signed in for days."},
+    {"code": "leads_followup.HOUR", "reason": "Seconds in an hour (3600): a unit, not a setting."},
+    {"code": "leads_followup.LOOK_BACK_DAYS", "reason": "How far back the follow-up e-mail looks (30 days): an older new lead is a clean-up, not a follow-up."},
+    {"code": "leads_followup.MAX_SITES_LISTED", "reason": "Sites named in one follow-up e-mail (25); the rest are counted, so the e-mail stays short."},
+    {"code": "builtin_tools.LOOK_AHEAD_DAYS", "reason": "How far the hours tool looks for the next opening (8 days): a full week and one day, so any weekly pattern is found."},
+    {"code": "leads_chat.INVOKE_TIMEOUT", "reason": "Seconds the chat worker waits for the leads function (8): a chat turn has little time left after the model; the call is one table write."},
+    {"code": "tool_library.MAX_SPANS_PER_DAY", "reason": "Opening spans per weekday in the hours tool (3): morning, afternoon and evening; a bound on one definition."},
+    {"code": "tool_library.MAX_CLOSED_DATES", "reason": "Holidays one hours tool can list (30): a bound on one definition and on what the model is shown."},
+    {"code": "tool_library.MAX_ADDRESS", "reason": "Characters in the hours tool's address (200): a bound on one definition."},
+    {"code": "tool_library.MAX_MAP_LINK", "reason": "Characters in the hours tool's map link (300): a bound on one definition."},
+    {"code": "tool_library.MAX_INTEREST_HINT", "reason": "Characters in the save_lead tool's interest hint (80): a bound on what the model is shown."},
+    {"code": "lead_clients.MAX_SITES", "reason": "Sites in one lead client (20): a bound on one record and one request, not an admin's knob."},
+    {"code": "lead_clients.MAX_MEMBERS", "reason": "People named on one lead client (20): a bound on one record."},
+    {"code": "lead_clients.MAX_CLIENTS_PER_PERSON", "reason": "Lead clients one person can belong to (10): a bound on one membership record."},
+    {"code": "lead_clients.NAME_MAX", "reason": "Longest business name on a lead client (80 characters), the same as the lead card's business name."},
+    {"code": "leads_meta.SECRET_CACHE_SECONDS", "reason": "How long the leads function keeps the Meta secret it read (300 s), so a burst of notices reads it once; not an admin's knob."},
+    {"code": "leads_meta.MAX_CHANGES", "reason": "Leads handled from one Meta notice (20); Meta batches only a few, so this only bounds a malformed or hostile body."},
     {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter user's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
     {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not an admin's knob."},
     {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},

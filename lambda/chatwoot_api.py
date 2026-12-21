@@ -39,6 +39,7 @@ import chatwoot_assist as assist_forms
 import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
+import leads_chat
 import chatwoot_leads as leads
 import chatwoot_media as media
 import chatwoot_media_describe as mcaption
@@ -393,7 +394,8 @@ def context_of(event, now=None):
     kinds = [k for k in event.get("attachments") or [] if isinstance(k, str) and re.fullmatch(r"[a-z_]{1,20}", k)] if isinstance(event.get("attachments"), list) else []
     page = page_of(event)
     return {"channel": channel if isinstance(channel, str) and re.fullmatch(r"[a-z_]{1,40}", channel) else "", "inbox_id": event.get("inbox_id"), "facts": teach.clean_facts(event.get("facts")),
-            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {}), **({"page": page} if page else {})}
+            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {}), **({"page": page} if page else {}),
+            **({"agent_id": event["agent_id"]} if isinstance(event.get("agent_id"), str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", event["agent_id"]) else {})}
 
 
 def page_of(event):
@@ -1680,6 +1682,8 @@ def worker(event, context=None, now=None, deps=None):
     deps = deps or default_worker_deps()
     sheet_ownership.use_table(deps.store)  # which business may read which sheet is kept in the adapter's table
     sheets_tool.use_table(deps.store)  # durable daily read cap per business (toolcap#...)
+    if event.get("kind") == "lead_check":  # from the admin function: does the site a save_lead tool names collect leads? (asks the leads function; nothing is kept)
+        return {"result": {"outcome": leads_chat.check(event.get("site"), event.get("tenant_id"))}}
     if event.get("kind") == "sheet":  # from the admin function: link a Google Sheet to a business, or try a read (sheet_actions.py)
         return sheet_actions.run(event)
     if event.get("kind") == "sweep":  # from the sweeper: a stuck message item, not a customer message

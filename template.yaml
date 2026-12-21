@@ -176,6 +176,23 @@ Parameters:
       Lead analytics: a small enquiry card on the sites of projects the teacher switches it on for, and one Leads tab with every site's leads.
       Creates the leads table, a small public API and its function. Does not need student backends. Off by default, and off for every project
       until the teacher switches it on; with it off nothing changes. See docs/LEADS.md.
+  LeadsFollowupEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      The morning follow-up e-mail: once a day a small function reads the leads table and, when leads are still "new" after
+      leads.followupAfterHours, e-mails the alerts address one list of how many wait on each site (no names or numbers). Needs
+      LeadsEnabled='true' and the alerts e-mail. Off by default; with it off nothing is made. See docs/LEADS.md.
+  LeadsMetaEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Leads from Meta lead ads: the public leads API answers Meta's lead ad webhook at /v1/meta, reads each lead's answers from Meta with the
+      Page's token, and keeps it on the site named for that Page. Everything Meta-specific (app secret, verify token, Page tokens and sites)
+      is in the secret leads-meta/<stack name>, which the owner writes. Needs LeadsEnabled='true'. Off by default; with it off nothing changes.
+      See docs/LEADS.md.
   BedrockKbEnabled:
     Type: String
     Default: 'false'
@@ -383,6 +400,10 @@ Conditions:
   UseKnowledge: !And [!Condition UseBackend, !Equals [!Ref KnowledgeEnabled, 'true']]
   UseTraces: !And [!Condition UseBackend, !Equals [!Ref TracesEnabled, 'true']]
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
+  UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
+  UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
+  UseLeadsFollowup: !And [!Condition UseLeadsAlerts, !Equals [!Ref LeadsFollowupEnabled, 'true']] # the morning follow-up e-mail (leads_followup.py)
+  UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine] # new leads to the workflow engine (lead_sync.py), per site with its sync setting
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
@@ -1428,14 +1449,46 @@ Resources:
       Environment:
         Variables:
           LEADS_TABLE: !Ref LeadsTable
+          META_SECRET_NAME: !If [UseLeadsMeta, !Sub 'leads-meta/${AWS::StackName}', ''] # Meta lead ads (leads_meta.py)
+          ALERTS_TOPIC_ARN: !If [UseLeadsAlerts, !Ref AlertsTopic, ''] # an e-mail per new lead when leads.alertPerSiteDay is above 0
+          LEAD_SYNC_ENABLED: !If [UseLeadsSync, 'true', 'false'] # a site's new leads to the workflow engine as lead_sync jobs (lead_sync.py), when that site's sync setting is on
+          WORKFLOW_ENGINE_QUEUE_URL: !If [UseLeadsSync, !Ref EngineJobsQueue, '']
+          CHATWOOT_TABLE: !If [UseLeadsSync, !Ref ChatwootTable, ''] # the job records live with the engine's other jobs
       Policies:
         - Statement:
             - Effect: Allow # the project behind a site name (slug#, tok#) and the class notice settings (leadcfg#): reads only
               Action: dynamodb:GetItem
               Resource: !GetAtt TokensTable.Arn
-            - Effect: Allow # leads, consent texts, duplicate markers and rate counters; it never scans or deletes
+            - Effect: Allow # leads, consent texts, duplicate markers, Meta lead markers and rate counters; it never scans or deletes
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: !GetAtt LeadsTable.Arn
+            - !If # Meta lead ads: reads its one secret, written by the owner
+              - UseLeadsMeta
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:leads-meta/${AWS::StackName}-*'
+              - !Ref AWS::NoValue
+            - !If # lead alert e-mails: publishes to the alerts topic only
+              - UseLeadsAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: make a job (job#, jobkey#, jobidx#, jobdue#) like the admin function does; single items, no update, no engine heartbeat
+              - UseLeadsSync
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['job#*', 'jobkey#*', 'jobidx#*', 'jobdue#*']
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: send to the engine's queue only
+              - UseLeadsSync
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt EngineJobsQueue.Arn
+              - !Ref AWS::NoValue
       Events:
         Any:
           Type: HttpApi
@@ -1443,6 +1496,36 @@ Resources:
             ApiId: !Ref LeadsApi
             Path: /{proxy+}
             Method: ANY
+
+  # ---------- The morning follow-up e-mail (leads_followup.py, docs/LEADS.md) ----------
+  # Once a day it reads the leads table and e-mails the alerts address how many leads are still new on each site. It may scan the leads table and publish to the alerts topic; it writes nothing and never sees a request.
+  LeadsFollowupFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseLeadsFollowup
+    Properties:
+      CodeUri: lambda/
+      Handler: leads_followup.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          LEADS_TABLE: !Ref LeadsTable
+          ALERTS_TOPIC_ARN: !Ref AlertsTopic
+      Policies:
+        - Statement:
+            - Effect: Allow # read the leads to count the ones still new (no write, no delete)
+              Action: dynamodb:Scan
+              Resource: !GetAtt LeadsTable.Arn
+            - Effect: Allow # one e-mail to the alerts address
+              Action: sns:Publish
+              Resource: !Ref AlertsTopic
+      Events:
+        Morning:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 3 * * ? *)
 
   # ---------- Studio chat on client sites (sitechat/, docs/SITE_CHAT.md) ----------
   # A chat bubble on a client's site, answered by the business's Studio agent through the Chatwoot worker. Open to the whole internet, so it has its own API with
@@ -1705,6 +1788,7 @@ Resources:
           # e-mail addresses out of tracked files.
           GOOGLE_WIF_AUDIENCE: //iam.googleapis.com/projects/206432707829/locations/global/workloadIdentityPools/studio-aws-pool/providers/studio-aws-provider
           GOOGLE_SA_EMAIL: '{{resolve:ssm:/studio/google/sa-email}}'
+          LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, ''] # Studio's save_lead tool (leads_chat.py): a chat lead is sent to the leads function, which checks and keeps it
       Policies:
         - Statement:
             - Effect: Allow # claim the message and record the outcome (msg#...), and count what an answer cost against its business's month (usage#...)
@@ -1801,6 +1885,12 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-haiku-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-sonnet-5-5'
+            - !If # Studio's save_lead tool: ask the leads function (that one function, nothing else) to check and keep a chat lead; it reads sites and writes leads, the worker never does
+              - UseLeads
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
+              - !Ref AWS::NoValue
 
   # Chatwoot sweeper (chatwoot_sweeper.py): every 10 minutes it finds message items the worker started but never finished (older than chatwoot.sweepStuckSeconds), marks each failed
   # with a conditional write and asks the worker, with an event of ids only, to hand that conversation to a person. It reads the adapter's own small table (a scan, because the table has
@@ -2648,6 +2738,15 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
                 Resource: !GetAtt LeadsTable.Arn
+              - !Ref AWS::NoValue
+            - !If # lead clients: the owner's client records and who belongs to them (lead_clients.py); writes only those two kinds of item
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
               - !Ref AWS::NoValue
             - !If # traces: the teacher's list, one trace and delete (reads and deletes only; steps are written by the AI and knowledge functions)
               - UseTraces

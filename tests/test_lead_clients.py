@@ -1,0 +1,205 @@
+"""Unit tests for lead clients (lambda/lead_clients.py; guide docs/LEADS.md, "The client app"): the owner groups a business's sites and names who may
+see them; a client (a role of its own) signs in with Google, sees only their business's leads, owners export, staff do not, no route reaches
+another business's lead, no portal session opens the client routes, and only the client app's own address may call them from another site."""
+import contextlib
+import io
+import json
+import os
+import sys
+
+os.environ.update(AWS_REGION="us-east-1", AWS_DEFAULT_REGION="us-east-1", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x", BUCKET="b", DISTRIBUTION_ID="E",
+                  DISTRIBUTION_DOMAIN="d", KEYS_PARAM="/k", ROOT_DOMAIN="example.com")
+for name in ("LEADS_TABLE", "LEADS_URL", "META_SECRET_NAME", "ALERTS_TOPIC_ARN"):
+    os.environ.pop(name, None)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lambda"))
+import auth  # noqa: E402
+import identity  # noqa: E402
+import jwtcheck  # noqa: E402
+import lead_clients  # noqa: E402
+import leads  # noqa: E402
+import portal  # noqa: E402
+
+T0 = 1_800_000_000
+AT = "@"  # addresses are built from parts: no e-mail address is committed (tests/test_template_ops.py)
+site_url = lambda slug: f"https://{slug}.example.com/"  # noqa: E731
+salt = b"saltsaltsaltsalt"
+portal._store = portal.MemoryStore()
+portal._teacher.update(loaded_at=10**12, value={"username": "teacher", "salt": portal.b64(salt),
+                                                 "hash": portal.b64(portal.scrypt_hash("correct horse", salt)), "secret": portal.b64(b"0" * 32)})
+portal.apply_leads = lambda slug, tenant_id, on: 1
+ips = [0]
+
+
+def call(method, path, body=None, session=None, now=T0, query=None, origin=None):
+    ips[0] += 1
+    headers = {"authorization": f"Bearer {session}"} if session else {}
+    if origin:
+        headers["origin"] = origin
+    event = {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": f"10.3.{ips[0] // 250}.{ips[0] % 250}"}},
+             "headers": headers, "body": json.dumps(body or {}), "queryStringParameters": query or {}}
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        result = portal.handle(event, site_url, now=now)
+    return result["statusCode"], json.loads(result["body"] or "{}"), result["headers"], out.getvalue()
+
+
+def addr(local, domain):
+    return local + AT + domain
+
+
+admin = call("POST", "/api/teacher/login", {"username": "teacher", "password": "correct horse"})[1]["session"]
+identity.set_rules({"mode": "request", "domains": [], "portal_url": "https://abc.cloudfront.net"}, T0)
+
+
+def person(sub, email):
+    """A client session, as /api/client/login gives one (sub is only a label here: a client has no portal account)."""
+    return portal.sign_session("client", email, lead_clients.CLIENT_SESSION_SECONDS, T0)
+
+
+slugs = {}
+for student_name in ("Asha", "Bina", "Chai"):
+    _, made, _, _ = call("POST", "/api/admin/tokens", {"days": 30, "student_name": student_name}, admin)
+    slugs[student_name] = (made["item"]["id"], made["item"]["slug"])
+
+# ---- not installed: refused ----
+status, body, _, _ = call("GET", "/api/admin/leads/clients", session=admin)
+assert status == 409, body
+os.environ["LEADS_TABLE"] = "leads"
+os.environ["LEADS_URL"] = "https://leads.example.com"
+leads._store = portal.MemoryStore()
+for pid, slug in slugs.values():
+    call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": True}, admin)
+
+# three leads on each of three sites
+for _, slug in slugs.values():
+    item = leads.site_item(slug)
+    for n in range(3):
+        status, _, _ = leads.keep_lead(item, name=f"{slug} person {n}", phone=f"+9198765{slug[:1] == 'a' and 1 or 2}{n}{len(slug)}111"[:13], email="",
+                                       interest="", note="", source={"page": "/", "ref": "", "utm": {}, "click": {"fbclid": "x"}, "vid": "", "lang": ""},
+                                       consent={"version": "v", "adult": True, "marketing": False, "at": T0}, channel="form", now=T0 + n)
+        assert status == 201
+asha, bina, chai = (slugs[n][1] for n in ("Asha", "Bina", "Chai"))
+
+# ---- the owner makes clients ----
+owner_mail, staff_mail, other_mail = addr("owner", "shop.example.org"), addr("staff", "shop.example.org"), addr("someone", "other.example.org")
+for bad in ({"id": "A", "name": "x", "sites": [], "members": []}, {"id": "shop", "name": "", "sites": [], "members": []},
+            {"id": "shop", "name": "Shop", "sites": ["nope"], "members": []}, {"id": "shop", "name": "Shop", "sites": [asha], "members": [{"email": "x", "role": "owner"}]},
+            {"id": "shop", "name": "Shop", "sites": [asha], "members": [{"email": owner_mail, "role": "boss"}]}, {"id": "shop", "name": "see http://x", "sites": []}):
+    assert call("POST", "/api/admin/leads/clients", bad, admin)[0] == 400, bad
+status, body, _, _ = call("POST", "/api/admin/leads/clients", {"id": "shop", "name": "Asha Shop", "sites": [asha, bina],
+                                                               "members": [{"email": owner_mail.upper(), "role": "owner"}, {"email": staff_mail, "role": "staff"}]}, admin)
+assert status == 201 and body["client"]["sites"] == [asha, bina] and body["client"]["members"] == [{"email": owner_mail, "role": "owner"}, {"email": staff_mail, "role": "staff"}], body
+call("POST", "/api/admin/leads/clients", {"id": "chai", "name": "Chai Corner", "sites": [chai], "members": [{"email": other_mail, "role": "owner"}]}, admin)
+status, body, _, _ = call("GET", "/api/admin/leads/clients", session=admin)
+assert [c["id"] for c in body["clients"]] == ["shop", "chai"] or [c["id"] for c in body["clients"]] == ["chai", "shop"]
+assert call("GET", "/api/admin/leads/clients", session=None)[0] == 401
+print("  ok  the owner makes clients from existing sites and named people; bad input is refused; only the owner's session may")
+
+# ---- a client's view ----
+owner, staff, other, stranger = person("sub-own", owner_mail), person("sub-staff", staff_mail), person("sub-oth", other_mail), person("sub-x", addr("x", "nowhere.org"))
+status, body, headers, logs = call("GET", "/api/client/leads", session=owner)
+assert status == 200, body
+assert headers["cache-control"] == "no-store"
+assert body["client"] == {"id": "shop", "name": "Asha Shop", "sites": [asha, bina], "role": "owner"}
+assert {lead["slug"] for lead in body["leads"]} == {asha, bina} and body["total"] == 6
+assert all("click" not in lead for lead in body["leads"]) and body["leads"][0]["phone"].startswith("+91"), "full contacts, no ad click ids"
+assert body["counts"]["new"] == 6 and body["channels"] == {"form": 6}
+assert "person" not in logs and "+91" not in logs and owner_mail not in logs and lead_clients.person_id(owner_mail) in logs, "the log has a hash of the address, never contacts"
+status, body, _, _ = call("GET", "/api/client/leads", session=other)
+assert {lead["slug"] for lead in body["leads"]} == {chai}
+status, body, _, _ = call("GET", "/api/client/leads", session=stranger)
+assert status == 403, body
+assert call("GET", "/api/client/leads")[0] == 401
+print("  ok  each person sees only their business's sites, with full contacts; strangers and anonymous calls are refused")
+
+# ---- filters, and no way to reach another business ----
+status, body, _, _ = call("GET", "/api/client/leads", session=owner, query={"site": asha})
+assert {lead["slug"] for lead in body["leads"]} == {asha} and body["total"] == 3
+assert call("GET", "/api/client/leads", session=owner, query={"site": chai})[0] == 404
+assert call("GET", "/api/client/leads", session=owner, query={"client": "chai"})[0] == 404
+assert call("GET", "/api/client/leads", session=owner, query={"client": "../x"})[0] == 400
+chai_lead = call("GET", "/api/client/leads", session=other)[1]["leads"][0]["id"]
+asha_lead = call("GET", "/api/client/leads", session=owner, query={"site": asha})[1]["leads"][0]["id"]
+status, body, _, _ = call("POST", f"/api/client/leads/{chai_lead}", {"status": "won"}, owner)
+assert status == 404, "another business's lead cannot be changed"
+assert leads._store.get(leads.pk_for(chai_lead))["status"] == "new"
+print("  ok  a site or business outside the person's own gives 404, and their leads cannot be changed")
+
+# ---- status and notes; nothing else ----
+status, body, _, logs = call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted", "notes": "Called, will visit Monday"}, staff)
+assert status == 200 and body["lead"]["status"] == "contacted" and body["lead"]["notes"] == "Called, will visit Monday"
+assert "Called" not in logs and lead_clients.person_id(staff_mail) in logs
+assert call("POST", f"/api/client/leads/{asha_lead}", {"tags": ["vip"]}, staff)[0] == 400
+assert call("POST", f"/api/client/leads/{asha_lead}", {"status": "nope"}, staff)[0] == 400
+print("  ok  owners and staff set status and notes; other fields are refused")
+
+# ---- export: owners only ----
+assert call("GET", "/api/client/leads/export", session=staff)[0] == 403
+status, body, _, logs = call("GET", "/api/client/leads/export", session=owner)
+assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes"
+assert "lead_client_export" in logs and "+91" not in logs
+print("  ok  only the business's owner exports, and the export is logged without contents")
+
+# ---- members change; a disabled account is out at once; a deleted client is gone ----
+call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
+assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"
+assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLIENT_SESSION_SECONDS + 1)[0] == 401, "a client session lasts 12 hours"
+status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
+assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
+assert [c["id"] for c in call("GET", "/api/admin/leads/clients", session=admin)[1]["clients"]] == ["chai"]
+assert len(leads._all()) == 9, "deleting a client deletes no lead"
+print("  ok  removing a member, an old session or deleting a client takes access away at once; leads stay")
+
+# ---- the admin's lead routes still work beside the new ones ----
+status, body, _, _ = call("GET", "/api/admin/leads", session=admin)
+assert status == 200 and len(body["leads"]) == 9
+print("  ok  the admin's Leads tab is unchanged")
+
+# ---- a client is a role of its own: portal sessions do not open the client routes, and a client session opens nothing else ----
+identity.upsert_user("sub-chai", other_mail, "Chai owner", T0)
+portal_user = portal.sign_session("user", "sub-chai", 12 * 3600, T0)
+assert call("GET", "/api/client/leads", session=portal_user)[0] == 401, "a portal user's session is not a client session"
+assert call("GET", "/api/client/leads", session=admin)[0] == 401, "nor is the owner's"
+chai_client = person("x", other_mail)
+assert call("GET", "/api/client/leads", session=chai_client)[0] == 200
+for path in ("/api/student/me", "/api/admin/leads", "/api/admin/tokens"):
+    assert call("GET", path, session=chai_client)[0] in (401, 403), path
+print("  ok  a client session opens the client routes only, and no portal session opens them")
+
+# ---- sign-in with Google: only addresses named on a client; no portal user is made ----
+assert call("GET", "/api/client/login/config")[1] == {"enabled": False}, "no sign-in set up yet"
+INFO = {"host": "https://login.example.com", "client_id": "cid", "redirect_uri": "https://deploy.example.com/student.html", "issuer": "https://issuer"}
+auth.portal_signin_info = lambda: INFO
+claims = {}
+auth.exchange_code = lambda info, code, verifier, post=None: "id-token"
+jwtcheck.fetch_jwks = lambda issuer, now, fetch=None: {}
+jwtcheck.verify_id_token = lambda token, issuer, client_id, keys, now: dict(claims)
+status, cfg, _, _ = call("GET", "/api/client/login/config")
+assert status == 200 and cfg["enabled"] and cfg["redirect_uri"].endswith("/student.html") and "secret" not in json.dumps(cfg)
+good = {"code": "abcdefgh1234", "verifier": "v" * 50}
+claims.update(email=other_mail.upper(), email_verified=True, sub="g-1")
+status, body, _, logs = call("POST", "/api/client/login", good)
+assert status == 200 and body["clients"] == [{"id": "chai", "name": "Chai Corner", "role": "owner"}] and body["email"] == other_mail, body
+assert other_mail not in logs and lead_clients.person_id(other_mail) in logs
+assert call("GET", "/api/client/leads", session=body["session"])[0] == 200
+assert identity.get_user("g-1") is None, "no portal user is made for a client"
+claims.update(email=addr("stranger", "nowhere.org"))
+assert call("POST", "/api/client/login", good)[0] == 403, "an address on no client is refused"
+claims.update(email=other_mail, email_verified=False)
+assert call("POST", "/api/client/login", good)[0] == 403, "an unconfirmed address is refused"
+assert call("POST", "/api/client/login", {"code": "x", "verifier": "short"})[0] == 400
+print("  ok  Google sign-in gives a client session only to an address named on a client, and makes no portal user")
+
+# ---- cross-site calls: only the client app's own address ----
+app = "https://leads.example.com"
+status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin=app)
+assert status == 204 and headers["access-control-allow-origin"] == app and "authorization" in headers["access-control-allow-headers"]
+status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin="https://evil.example.com")
+assert status == 403 and "access-control-allow-origin" not in headers
+status, _, headers, _ = call("GET", "/api/client/leads", session=chai_client, origin=app)
+assert status == 200 and headers["access-control-allow-origin"] == app and headers["cache-control"] == "no-store"
+status, _, headers, _ = call("GET", "/api/client/leads", session=chai_client, origin="https://evil.example.com")
+assert "access-control-allow-origin" not in headers
+status, _, headers, _ = call("GET", "/api/client/leads", origin=app)
+assert status == 401 and headers["access-control-allow-origin"] == app, "an error reaches the app too, so it can ask to sign in again"
+print("  ok  only https://leads.<domain> may call the client routes from another site")

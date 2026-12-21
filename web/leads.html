@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="lead-widget" content="off">
+<title>Your leads · Margdarshak</title>
+<link rel="stylesheet" href="leads-app.css">
+<script src="leads-app.js" defer></script>
+</head>
+<body>
+<!-- The client app (docs/LEADS.md, "The client app"): a business's own leads. Served under the portal at /leads and, published as the site
+     "leads" (this file as index.html, with leads-app.js and leads-app.css), at leads.<domain>. It talks only to the platform's /api/client/* routes. -->
+<header class="bar">
+  <div class="brand"><span class="dot" aria-hidden="true"></span><span id="title">Your leads</span></div>
+  <div class="who" id="who" hidden>
+    <label class="sr" for="business">Business</label>
+    <select id="business"></select>
+    <button type="button" id="signout" class="ghost">Sign out</button>
+  </div>
+</header>
+
+<main id="signin" class="card narrow" hidden>
+  <h1>See your business's leads</h1>
+  <p class="muted">Sign in with the Google account that Margdarshak added for your business.</p>
+  <button type="button" id="google" class="primary">Sign in with Google</button>
+  <p id="signin-msg" class="msg" role="alert" hidden></p>
+</main>
+
+<main id="dash" hidden>
+  <section class="tiles" aria-label="Summary">
+    <div class="tile"><span class="num" id="t-today">0</span><span class="lbl">New today</span></div>
+    <div class="tile"><span class="num" id="t-new">0</span><span class="lbl">Not called yet</span></div>
+    <div class="tile warn"><span class="num" id="t-wait">0</span><span class="lbl">Waiting over a day</span></div>
+    <div class="tile good"><span class="num" id="t-won">0</span><span class="lbl">Won</span></div>
+  </section>
+  <p class="muted small" id="channels"></p>
+
+  <section class="filters" aria-label="Filters">
+    <input id="q" type="search" placeholder="Search name or number" maxlength="80">
+    <select id="status"><option value="">Every status</option></select>
+    <select id="site"><option value="">Every site</option></select>
+    <button type="button" id="export" class="ghost" hidden>Download CSV</button>
+    <button type="button" id="refresh" class="ghost">Refresh</button>
+  </section>
+
+  <p id="dash-msg" class="msg" role="status" hidden></p>
+  <ul id="list" class="list"></ul>
+  <p id="empty" class="muted" hidden>No leads match.</p>
+  <p class="muted small" id="foot"></p>
+</main>
+</body>
+</html>
