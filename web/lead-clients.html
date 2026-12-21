@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="lead-widget" content="off">
+<title>Client businesses · Margdarshak Apps</title>
+<link rel="stylesheet" href="leads-app.css">
+<script src="lead-clients.js" defer></script>
+</head>
+<body>
+<!-- The owner's screen for client businesses (docs/LEADS.md, "The client app"): which businesses see their own leads in the client app, which
+     sites belong to each, and which people (by Google e-mail) may sign in, as owner or staff. Served under the portal at /lead-clients. It uses
+     the portal's own owner or admin sign-in (the same session as the portal, in this tab) and only the /api/admin/* routes. No build step. -->
+<header class="bar">
+  <div class="brand"><span class="dot" aria-hidden="true"></span><span>Client businesses</span></div>
+  <div class="who" id="who" hidden>
+    <a id="open-app" class="ghost-link" href="leads.html" target="_blank">Open the client app</a>
+    <button type="button" id="signout" class="ghost">Sign out</button>
+  </div>
+</header>
+
+<main id="signin" class="card narrow" hidden>
+  <h1>Sign in as the owner</h1>
+  <p class="muted">Use the owner's user name and password, as in the portal. An admin can open this page from the portal's own tab.</p>
+  <form id="login" class="stack">
+    <label for="username">User name</label>
+    <input id="username" name="username" autocomplete="username" required maxlength="80">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+    <button type="submit" class="primary">Sign in</button>
+  </form>
+  <p id="signin-msg" class="msg" role="alert" hidden></p>
+</main>
+
+<main id="dash" hidden>
+  <p class="muted">Each business sees only the leads of its own sites, in the client app. Its people sign in there with Google; an owner can
+    also download a CSV, staff cannot. Removing a person ends their access at once.</p>
+  <p id="dash-msg" class="msg" role="status" hidden></p>
+  <div class="row-actions"><button type="button" id="add" class="primary">Add a business</button></div>
+  <ul id="clients" class="list"></ul>
+  <p id="empty" class="muted" hidden>No businesses yet. Add one to let its people see their own leads.</p>
+
+  <form id="editor" class="card stack" hidden>
+    <h2 id="editor-title">Add a business</h2>
+    <label for="c-name">Business name</label>
+    <input id="c-name" required maxlength="80">
+    <label for="c-id">Short id (letters, numbers and dashes; it can't change later)</label>
+    <input id="c-id" required maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,39}">
+    <fieldset>
+      <legend>Its sites</legend>
+      <div id="c-sites" class="checks"></div>
+      <p id="c-sites-none" class="muted small" hidden>No sites found.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Its people</legend>
+      <ul id="c-people" class="people"></ul>
+      <button type="button" id="add-person" class="ghost">Add a person</button>
+    </fieldset>
+    <p id="editor-msg" class="msg" role="alert" hidden></p>
+    <div class="row-actions">
+      <button type="submit" class="primary" id="save">Save</button>
+      <button type="button" class="ghost" id="cancel">Cancel</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>
