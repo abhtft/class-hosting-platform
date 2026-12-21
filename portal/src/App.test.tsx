@@ -24,8 +24,14 @@ const LEADS = {
   ],
 };
 
+const CLIENTS_DATA = {
+  app_url: 'https://leads.example.com',
+  clients: [{ id: 'alice-shop', name: 'Alice Shop', sites: ['alice'], members: [{ email: 'client@example.com', role: 'owner' }] }],
+};
+
 const fetchMock = vi.fn(async (url: string) => {
-  const body = url.includes('/api/admin/leads') ? LEADS
+  const body = url.includes('/api/admin/leads/clients') ? CLIENTS_DATA
+    : url.includes('/api/admin/leads') ? LEADS
     : url.includes('/api/admin/tokens') ? { tokens: [{ id: 't1', slug: 'alice', student_name: 'Alice', status: 'active' }] }
     : url.includes('/api/admin/requests') ? { requests: [], limit_requests: [] }
     : url.includes('/api/admin/access-requests') ? { requests: [] }
@@ -39,6 +45,7 @@ const TOKENS = [
   { id: 't1', slug: 'alice', student_name: 'Alice', status: 'active', created_at: NOW - 30 * 86400, expires_at: NOW + 2 * 86400, warn_at: NOW - 86400, last_deploy_at: NOW - 600,
     regen: { state: 'pending', requested_at: NOW - 5000, note: 'Exams next week' }, token_stored: true, token_viewable: true, hint: 'abcd', url: 'https://alice.example.com/',
     backend: { available: true, enabled: true, state: 'ready', usage: { used: 10, limit: 100, period: 'day' } }, ai: { available: true, enabled: false, limit_usd: 2, used_usd: 0, period: 'month' },
+    leads: { available: true, enabled: true, heading: 'Enquire', interests: ['Maths'], trigger: 'scroll', delay: 20 },
     site_feedback: { available: true, enabled: true } },
   { id: 't2', slug: 'bob', student_name: 'Bob', status: 'active', created_at: NOW - 86400, expires_at: NOW + 60 * 86400, warn_at: NOW + 50 * 86400,
     release: { preview_url: 'https://preview.example.com', request: { at: NOW - 4000, parts: ['site'] } } },
@@ -61,7 +68,7 @@ const BUSY: Record<string, unknown> = {
 };
 const busyFetch = vi.fn(async (url: string, init?: RequestInit) => {
   const key = Object.keys(BUSY).find((k) => url.includes(k) && !url.includes(`${k}/`));
-  const body = init?.method === 'POST' ? { ok: true } : url.includes('/api/admin/leads') ? LEADS : key ? BUSY[key] : {};
+  const body = init?.method === 'POST' ? { ok: true } : url.includes('/api/admin/leads/clients') ? CLIENTS_DATA : url.includes('/api/admin/leads') ? LEADS : key ? BUSY[key] : {};
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
@@ -147,6 +154,14 @@ describe('the app renders', () => {
     ({ el, root } = await render('#/admin/leads/alice~3~c'));
     expect(document.body.textContent).toContain('tara@example.com');
     root.unmount();
+    document.body.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+    ({ el, root } = await render('#/admin/leads?clients=1'));
+    await until(() => document.body.textContent?.includes('Alice Shop'));
+    expect(document.body.textContent).toContain('Lead clients');
+    expect(document.body.textContent).toContain('https://leads.example.com');
+    expect(document.body.textContent).toContain('client@example.com');
+    root.unmount();
+    document.body.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
   });
 
   it('the inbox: every kind, the chips and an answer', async () => {
@@ -210,7 +225,9 @@ describe('the app renders', () => {
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Alice');
     expect(dialog?.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 4)
-    for (const part of ['Project token', 'Public address', 'People', 'Features', 'All features', 'Backend', 'Platform AI', 'Feedback button', 'User view']) expect(dialog?.textContent).toContain(part);
+    for (const part of ['Project token', 'Public address', 'People', 'Features', 'All features', 'Backend', 'Platform AI', 'Lead card', 'Client viewers', 'Feedback button', 'User view']) expect(dialog?.textContent).toContain(part);
+    await until(() => dialog?.textContent?.includes('client@example.com'));
+    expect(dialog?.textContent).toContain('client@example.com');
     expect(dialog?.textContent).toContain('mds_');
     expect(dialog?.querySelector('[role="meter"][aria-label="Runs"]')?.getAttribute('aria-valuenow')).toBe('10');
     root.unmount();

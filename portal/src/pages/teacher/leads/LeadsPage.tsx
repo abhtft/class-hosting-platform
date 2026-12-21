@@ -24,6 +24,7 @@ import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { toast } from '@/lib/toast';
 import { addTag, remove, saveNotes, setStatus } from './actions';
+import { ClientsDialog } from './ClientsDialog';
 import { ForgetDialog, NoticeDialog, TagDialog } from './dialogs';
 import { LeadDrawer } from './LeadDrawer';
 import { LeadsBoard } from './LeadsBoard';
@@ -123,6 +124,7 @@ export function LeadsPage() {
   const status = route.query.get('status') ?? '';
   const q = route.query.get('q') ?? '';
   const openId = route.parts[2];
+  const clientsOpen = route.query.get('clients') === '1';
   const res = useResource((signal) => loadLeads({ slug, status: view === 'table' ? status : '' }, signal), [slug, status, view]);
   const [search, setSearch] = useState(q);
   const [selection, setSelection] = useState<RowSelectionState>({});
@@ -142,11 +144,13 @@ export function LeadsPage() {
   useCommands('leads', [
     { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/admin/leads', { ...query, view: undefined }) },
     { id: 'leads:table', group: 'actions', label: `${L.title}: ${L.views.table}`, run: () => navigate('/admin/leads', { ...query, view: 'table' }) },
+    { id: 'leads:clients', group: 'actions', label: `${L.title}: ${L.clients.title}`, run: () => setQuery({ clients: '1' }) },
     { id: 'leads:export', group: 'actions', label: `${L.title}: ${L.actions.export}`, run: () => exportAll(slug, status, q) },
   ], [slug, status, q, route.query.toString()]);
 
   const actions = data?.available ? (
     <>
+      <Button size="sm" variant="outline" onClick={() => setQuery({ clients: '1' })}><Users />{L.clients.button}</Button>
       <Button size="sm" onClick={() => exportAll(slug, view === 'table' ? status : '', q)}><Download />{L.actions.export}</Button>
       <Menu>
         <MenuTrigger asChild><Button size="sm" variant="ghost" aria-label={L.actions.more}><MoreHorizontal /></Button></MenuTrigger>
@@ -249,6 +253,7 @@ export function LeadsPage() {
         <TagDialog open={dialog === 'tag'} onOpenChange={(v) => setDialog(v ? 'tag' : '')} count={selected.length} onTag={(t) => { addTag(res, selected, t); setSelection({}); }} />
         <ForgetDialog open={dialog === 'forget'} onOpenChange={(v) => setDialog(v ? 'forget' : '')} onDone={res.reload} />
         <NoticeDialog open={dialog === 'notice'} onOpenChange={(v) => setDialog(v ? 'notice' : '')} current={data.class} onDone={res.reload} />
+        <ClientsDialog open={clientsOpen} onOpenChange={(v) => setQuery({ clients: v ? '1' : undefined })} sites={data.sites} />
       </>
     );
   }

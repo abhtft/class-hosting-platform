@@ -141,7 +141,7 @@ def admin_route(method, path, body, now):
         raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
     if path == "/api/admin/leads/clients":
         if method == "GET":
-            return 200, {"clients": [c for c in list_clients() if c["sites"] or c["members"]]}
+            return 200, {"clients": [c for c in list_clients() if c["sites"] or c["members"]], "app_url": app_origin()}
         if method == "POST":
             return 201, {"client": save_client(str((body or {}).get("id") or ""), body, now)}
         return None
