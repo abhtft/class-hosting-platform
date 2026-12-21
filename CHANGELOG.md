@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Lead clients management in the Admin portal (portal UI + small API addition; no AWS resource change; no kit change).** Owners and admins can now add, edit, and remove lead client businesses and their Google e-mails (`owner` or `staff`) directly in **Leads → Clients** (`#/admin/leads?clients=1`) and per project under **Project → Features → Lead card → Client viewers**. `GET /api/admin/leads/clients` also returns `app_url` so the portal shows and copies the `https://leads.<domain>` link.
+- **What you must do:** `plan` and `apply` (or `portal-publish`).
+- **Tests:** `portal` unit & Playwright tests (`lead-clients.test.ts`, `e2e/leads.spec.ts`), `tests/test_portal_app.mjs`, `tests/test_lead_clients.py`.
+
 **Fix: an agent with a live tool now sends its photos, files and links (Lambda change; no AWS resource change; no kit change).** Messages answered through the agent loop (an agent with a library tool or the schedule tool, or mode `auto` when the books are not sure) never offered the version's media. They do now, with the same per-reply limit and no-repeat rule as answers from the books.
 - **What you must do:** your usual `plan` and `apply` (the Chatwoot functions). Existing versions need no republish.
 - **Tests:** `tests/test_chatwoot_media.py`.

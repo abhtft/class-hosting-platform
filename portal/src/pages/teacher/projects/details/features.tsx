@@ -4,6 +4,7 @@
 import { Switch } from '@/components/ui/switch';
 import { ask } from '@/lib/ask';
 import { usd } from '@/lib/format';
+import { clientsForSite, loadLeadClients, removeSiteClientMember, upsertSiteClientMember, type LeadClient } from '@/lib/lead-clients';
 import { masterState, planFor, projectSwitches, runPlan } from '@/lib/project-switches';
 import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
@@ -311,6 +312,8 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
   const l = t.leads as Any;
   const L = D.leads;
   const path = `/api/admin/tokens/${t.id}/leads`;
+  const clientsRes = useOnce(() => loadLeadClients().catch(() => ({ clients: [] as LeadClient[] })), [t.id]);
+  const siteClients = clientsForSite(clientsRes.data?.clients ?? [], t.slug);
   const say = (message: string) => (data: Record<string, unknown>) => (data.pages ? L.pages(message, Number(data.pages)) : message);
   const edit = async () => {
     const r = await ask({ title: L.editTitle(t.slug), text: L.editText, confirm: VERBS.save, fields: [
@@ -322,6 +325,30 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
       { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true }] });
     if (r) await post(path, { ...r, delay: Number(r.delay) }, say(L.saved));
   };
+  const addViewer = async () => {
+    const r = await ask({ title: L.clientsAddTitle(t.slug), text: L.clientsAddText, confirm: VERBS.save, fields: [
+      { name: 'email', label: L.clientsEmail, type: 'email', required: true, maxLength: 120 },
+      { name: 'role', label: L.clientsRole, options: L.clientsRoles, value: 'owner' }] });
+    if (!r) return;
+    try {
+      const email = r.email.trim().toLowerCase();
+      await upsertSiteClientMember(clientsRes.data?.clients ?? [], t.slug, String(l.business || t.student_name || t.slug), {
+        email, role: r.role === 'staff' ? 'staff' : 'owner',
+      });
+      toast(L.clientsAdded(email), { tone: 'success' });
+      clientsRes.reload();
+    } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
+  };
+  const removeViewer = async (client: LeadClient, email: string) => {
+    const ok = await ask({ title: L.clientsRemoveTitle(email), text: L.clientsRemoveText, confirm: L.clientsRemove, danger: true });
+    if (!ok) return;
+    try {
+      await removeSiteClientMember(client, email);
+      toast(L.clientsRemoved(email), { tone: 'success' });
+      clientsRes.reload();
+    } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
+  };
+  const viewers = siteClients.flatMap((c) => c.members.map((m) => ({ client: c, ...m })));
   return (
     <Feature title={D.master.names.leads} hint={l.enabled ? L.onHint(Boolean(l.unmask)) : L.offHint} on={Boolean(l.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !l.enabled }, say(l.enabled ? L.offDone(t.slug) : L.on(t.slug)))}>
@@ -331,6 +358,24 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
         <Act onClick={() => post(path, { unmask: !l.unmask }, say(l.unmask ? L.masked : L.unmasked))}>{l.unmask ? L.mask : L.unmask}</Act>
         <Act onClick={() => navigate('/admin/leads')}>{L.open}</Act>
       </Buttons>
+      <div className="border-t border-border pt-2.5 flex flex-col gap-1.5">
+        <div className="text-xs font-medium">{L.clientsTitle}</div>
+        <Small>{L.clientsHint}</Small>
+        {!viewers.length ? <Small>{L.clientsNone}</Small> : (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs">
+            {viewers.map((v) => (
+              <li key={`${v.client.id}:${v.email}`} className="flex flex-wrap items-center justify-between gap-2">
+                <span><strong>{v.email}</strong> <span className="text-muted">· {S.leads.clients.roleLabel(v.role)} ({v.client.name})</span></span>
+                <Act danger onClick={() => removeViewer(v.client, v.email)}>{L.clientsRemove}</Act>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Buttons>
+          <Act disabled={!live} onClick={addViewer}>{L.clientsAdd}</Act>
+          <Act onClick={() => navigate('/admin/leads', { clients: '1' })}>{L.clientsManage}</Act>
+        </Buttons>
+      </div>
       <Small>{L.privacy}</Small>
     </Feature>
   );

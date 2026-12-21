@@ -602,7 +602,7 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
 | `GET /api/admin/leads/summary?slug=&days=` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, total, statuses, sources, days: [{day, count}], contact: {measured, median_hours}}`: exact counts over all leads, `days` 1 to `leads.summaryMaxDays` (default 30, UTC days). For the new portal app |
 | `GET /api/admin/leads/chat` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, agents: [{agent, sites, total, new, warm, hot, last_at}]}`: site chat contacts counted per Studio agent, no contact details |
-| `GET /api/admin/leads/clients` | | Lead clients (businesses that see their own leads): `{clients: [{id, name, sites, members: [{email, role}], created_at, updated_at}]}`. 409 without lead analytics |
+| `GET /api/admin/leads/clients` | | Lead clients (businesses that see their own leads): `{clients: [{id, name, sites, members: [{email, role}], created_at, updated_at}], app_url}`. 409 without lead analytics |
 | `POST /api/admin/leads/clients` | `{id, name, sites, members: [{email, role: owner|staff}]}` | Make or replace a client (201). Sites must exist; at most 20 sites and 20 members |
 | `GET`, `POST`, `DELETE /api/admin/leads/clients/<id>` | the same fields, any of them | Read, change or delete one client. Deleting removes access, never leads |
 | `GET /api/client/login/config` | | The client app's sign-in settings: `{enabled, host, client_id, redirect_uri, scopes}` (public; PKCE, no secret), or `{enabled: false}` |

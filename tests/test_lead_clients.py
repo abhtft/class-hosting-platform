@@ -91,7 +91,7 @@ status, body, _, _ = call("POST", "/api/admin/leads/clients", {"id": "shop", "na
 assert status == 201 and body["client"]["sites"] == [asha, bina] and body["client"]["members"] == [{"email": owner_mail, "role": "owner"}, {"email": staff_mail, "role": "staff"}], body
 call("POST", "/api/admin/leads/clients", {"id": "chai", "name": "Chai Corner", "sites": [chai], "members": [{"email": other_mail, "role": "owner"}]}, admin)
 status, body, _, _ = call("GET", "/api/admin/leads/clients", session=admin)
-assert [c["id"] for c in body["clients"]] == ["shop", "chai"] or [c["id"] for c in body["clients"]] == ["chai", "shop"]
+assert ([c["id"] for c in body["clients"]] == ["shop", "chai"] or [c["id"] for c in body["clients"]] == ["chai", "shop"]) and body["app_url"] == "https://leads.example.com"
 assert call("GET", "/api/admin/leads/clients", session=None)[0] == 401
 print("  ok  the owner makes clients from existing sites and named people; bad input is refused; only the owner's session may")
 
