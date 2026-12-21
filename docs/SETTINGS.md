@@ -636,6 +636,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `lead_clients.CLIENT_SESSION_SECONDS` | How long a client stays signed in on the client app (12 hours): a shared office computer should not stay signed in for days. |
 | `leads_followup.HOUR` | Seconds in an hour (3600): a unit, not a setting. |
 | `leads_followup.LOOK_BACK_DAYS` | How far back the follow-up e-mail looks (30 days): an older new lead is a clean-up, not a follow-up. |
 | `leads_followup.MAX_SITES_LISTED` | Sites named in one follow-up e-mail (25); the rest are counted, so the e-mail stays short. |

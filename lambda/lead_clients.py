@@ -1,8 +1,8 @@
 """Lead clients: a business that sees its own leads, and only those (docs/LEADS.md, "Client access"). Phase 2 of the client Leads plan.
 
-The owner (or an admin) makes a client record that groups the business's sites and names who may see them. A named person signs in with
-Google (the platform's own sign-in, identity.py) and reads the leads of those sites through /api/client/leads, without the portal's other
-screens. Records in the leads table:
+The owner (or an admin) makes a client record that groups the business's sites and names who may see them. A named person is a CLIENT: a role
+of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at leads.<domain>),
+get a "client" session that opens /api/client/* and nothing else, and never become a portal user. Records in the leads table:
 
   leadbiz#<id>         the client: id, name, sites (site names), members {e-mail: owner | staff}, created_at, updated_at
   leadmember#<e-mail>  which clients a person belongs to: {"clients": [<id>, ...]} (so a request reads two items, never scans for clients)
@@ -15,6 +15,8 @@ The business is taken from the signed-in person's own record on every request, n
 a client route touches is checked against the client's sites. Each view, change and export is logged with the client id and the person's
 account id (never names, phone numbers or e-mail addresses).
 """
+import hashlib
+import os
 import re
 
 import leads
@@ -28,6 +30,9 @@ MAX_CLIENTS_PER_PERSON = 10
 NAME_MAX = 80
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
 EMAIL_RE = re.compile(r"^[^@\s,;<>\"']{1,64}@[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,63}$")
+CLIENT_SESSION_SECONDS = 12 * 3600  # a client signs in again after half a day (fixed: a shared office computer should not stay signed in for days)
+CODE_RE = re.compile(r"^[A-Za-z0-9_-]{8,200}$")
+VERIFIER_RE = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
 CLIENT_PREFIX = "leadbiz#"
 MEMBER_PREFIX = "leadmember#"
 
@@ -153,6 +158,75 @@ def admin_route(method, path, body, now):
     return None
 
 
+# ---------------------------------------------------------------- the client's sign-in (a role of its own)
+def person_id(email):
+    """A short stable id for logs: never the address itself."""
+    return "c" + hashlib.sha256(email.encode()).hexdigest()[:12]
+
+
+def login_config():
+    """What the client app needs to start Google's sign-in (public: PKCE, no secret). The return address is the portal's own, which hands the
+    answer back to the client app (web/portal-switch.js); so no sign-in setting changes."""
+    import auth
+    info = auth.portal_signin_info()
+    if not info or not leads.available():
+        return {"enabled": False}
+    return {"enabled": True, "host": info["host"], "client_id": info["client_id"], "redirect_uri": info["redirect_uri"], "scopes": auth.SCOPES}
+
+
+def login(body, event, now, post=None, fetch=None):
+    """Google's one-time code (and the PKCE verifier) for a client session. Only an address named on a client gets one; the portal's own
+    admission rules do not apply and no portal user is made."""
+    import auth
+    import identity
+    import jwtcheck
+    if identity.too_many(event, now):
+        raise PortalError(429, "Too many sign-in attempts. Wait a minute and try again.")
+    info = auth.portal_signin_info()
+    if not info:
+        raise PortalError(403, "Sign in with Google is not set up on this platform yet.")
+    code, verifier = str(body.get("code") or ""), str(body.get("verifier") or "")
+    if not CODE_RE.match(code) or not VERIFIER_RE.match(verifier):
+        raise PortalError(400, "The sign-in answer from Google is not valid. Start again.")
+    id_token = auth.exchange_code(info, code, verifier, post)
+    try:
+        claims = jwtcheck.verify_id_token(id_token, info["issuer"], info["client_id"], jwtcheck.fetch_jwks(info["issuer"], now, fetch), now)
+    except jwtcheck.TokenError as e:
+        raise PortalError(401, str(e))
+    if claims.get("email_verified") not in (True, "true"):
+        raise PortalError(403, "Google did not confirm this e-mail address.")
+    email = str(claims.get("email") or "").strip().lower()
+    found = memberships({"email": email})
+    if not found:
+        portal.log("lead_client_login_refused", person=person_id(email) if email else "")
+        raise PortalError(403, "This Google account is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
+    portal.log("lead_client_login", person=person_id(email), clients=len(found))
+    return {"session": portal.sign_session("client", email, CLIENT_SESSION_SECONDS, now), "expires_at": now + CLIENT_SESSION_SECONDS,
+            "email": email, "clients": [{"id": c["id"], "name": c.get("name", ""), "role": role} for c, role in found]}
+
+
+def current_client(event, now):
+    """The client behind a request: a valid "client" session. Their businesses are read again on every request, so a removal works at once."""
+    email = portal.verify_session("client", event, now)
+    if not isinstance(email, str) or not EMAIL_RE.match(email):
+        raise PortalError(401, "Please sign in again.")
+    return {"email": email, "sub": person_id(email)}
+
+
+# Cross-site calls: only the client app's own address (leads.<domain>) may call /api/client/* from another origin.
+def app_origin():
+    root = os.environ.get("ROOT_DOMAIN", "")
+    return f"https://leads.{root}" if root else ""
+
+
+def cors_headers(event):
+    origin = str({str(k).lower(): v for k, v in (event.get("headers") or {}).items()}.get("origin") or "")
+    if not origin or origin != app_origin():
+        return {}
+    return {"access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-max-age": "600", "vary": "Origin"}
+
+
 # ---------------------------------------------------------------- the client's side
 def memberships(user):
     """[(client record, role)] for a signed-in person, from their own verified e-mail address."""
@@ -257,11 +331,15 @@ def client_export(user, query, now):
 
 
 def client_route(method, path, body, query, event, now):
-    """/api/client/leads (GET), /api/client/leads/export (GET), /api/client/leads/<lead id> (POST). Signed in with Google. Returns (status, data) or None."""
+    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET), /api/client/leads/export (GET),
+    /api/client/leads/<lead id> (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
-    import identity
-    user, _level = identity.current_user(event, now)  # a disabled account or a closed sign-in is refused here, every time
+    if (method, path) == ("GET", "/api/client/login/config"):
+        return 200, login_config()
+    if (method, path) == ("POST", "/api/client/login"):
+        return 200, login(body or {}, event, now)
+    user = current_client(event, now)  # a client session only: a portal user's or the owner's session does not open these routes
     query = query or {}
     if query.get("client") and not ID_RE.match(str(query["client"])):
         raise PortalError(400, "That business id is not valid.")

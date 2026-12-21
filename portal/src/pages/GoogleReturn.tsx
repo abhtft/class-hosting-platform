@@ -21,9 +21,8 @@ export function GoogleReturn() {
     finishGoogle(search)
       .then(({ purpose, session }) => {
         // the owner and admins: the admin console; a user: their Google home (My projects), as on the classic page (session-user)
-        // a business's people (purpose leads) go back to their leads screen
         setSession(purpose === 'admin' ? 'teacher' : 'user', session);
-        navigate(purpose === 'admin' ? SIDE_PATH.teacher : purpose === 'leads' ? '/leads' : SIDE_PATH.student, undefined, { replace: true });
+        navigate(purpose === 'admin' ? SIDE_PATH.teacher : SIDE_PATH.student, undefined, { replace: true });
       })
       .catch((e: GoogleReturnError) => setError(e.kind === 'server' ? e.message || S.errors.generic : G[e.kind]));
   }, []);

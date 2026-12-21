@@ -77,21 +77,21 @@ With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) an
 - The job's business is `site-<site name>`, so it never mixes with a Studio business.
 - Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
 
-## Client access: a business sees its own leads (phase 2 of the client Leads plan)
+## The client app: leads.<your domain> (a business sees its own leads)
 
-A business you work for can read its own leads without the portal's other screens. You make a **client** that groups its sites and names who may see them; each person signs in with Google (the platform's own sign-in) and reads only those sites' leads.
+A business you work for reads its own leads in a small app of its own, **apart from the portal**. Its people are **clients**: a role of their own, not the portal's owner, admin or user. A client never gets a portal account and never sees the portal.
 
-1. **Make the client** (Leads tab, or `POST /api/admin/leads/clients`): an id (`asha-shop`), the business's name, its sites, and its people, each `owner` or `staff`.
-2. **Let them sign in:** in `request` mode anyone with a verified Google account can sign in, and only the people named on a client see anything. In `invite` or `domain` mode, also add their addresses to the sign-in list.
-3. **They open** the client leads screen: the portal address with `#/leads` (for example `https://deploy.<your domain>/app/#/leads`). It shows only their business: today's new leads, counts by status, a list with Call and WhatsApp links, status and notes on each lead, filters, and Export CSV for owners. It has none of the portal's other screens.
-4. **A short address (optional):** to give clients `leads.<your domain>`, point that name at a redirect to the screen above, for example an S3 website redirect or a CloudFront function in front of the portal. Sign-in still finishes on the portal's own address, which Google already knows, so no sign-in setting changes.
+1. **Make the client** (`POST /api/admin/leads/clients`, signed in as the owner or an admin): an id (`asha-shop`), the business's name, its sites, and its people by e-mail, each `owner` or `staff`. One person can be on up to 10 clients and switches between them in the app.
+2. **Publish the app at leads.<your domain>:** make a project whose site name is `leads` and publish three files to it: `web/leads.html` as `index.html`, with `web/leads-app.js` and `web/leads-app.css`. Nothing else is needed: the platform's sites already answer every `<name>.<your domain>`. The same app also works at once under the portal, at `https://deploy.<your domain>/leads`, after `portal-publish`.
+3. **They sign in with Google.** Only an address named on a client gets in; the portal's sign-in rules (token-only, invite, domain, request) do not apply to clients, and no portal user is made. Google's return address is still the portal's `/student.html`; `web/portal-switch.js` hands a return that the client app started (its `state` begins `leads-d-` or `leads-p-`) back to the app at `leads.<domain>` or `/leads.html`, on the portal's own domain only. So no sign-in setting changes.
+4. **What they see:** today's new leads, leads not called yet, leads waiting over a day, won leads, where leads came from (site form, Meta ad, chat), and a list with Call, WhatsApp and e-mail links, status and notes. Owners can download a CSV.
 
 | Who | Sees | Can do |
 |---|---|---|
-| owner | the business's leads, full contacts, channel and source | set status and notes, export a CSV |
+| owner | the business's leads, full contacts, channel and source | set status and notes, download a CSV |
 | staff | the same | set status and notes |
 
-How it is kept apart: the business comes from the signed-in person's own e-mail address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member, a disabled account or a deleted client loses access at once; every view, change and export is logged with the client id and the account id, never with contacts. Leads stay when a client is deleted.
+How it is kept apart: a client session (`r: "client"`, its own signing key, 12 hours) opens `/api/client/*` and nothing else, and no portal session opens those routes. The business comes from the signed-in address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member or a deleted client loses access at once. Calls from another site are allowed only from `https://leads.<your domain>`. Every sign-in, view, change and export is logged with the client id and a short hash of the address, never with contacts. Leads stay when a client is deleted.
 
 Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only (one `PutItem` permission limited to those two key prefixes).
 

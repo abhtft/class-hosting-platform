@@ -5,7 +5,7 @@
 import { api } from './api';
 
 export type GoogleConfig = { enabled?: boolean; host?: string; client_id?: string; redirect_uri?: string; scopes?: string[] };
-export type Purpose = 'admin' | 'student' | 'leads'; // leads: a business's own leads screen (#/leads), signed in like a user
+export type Purpose = 'admin' | 'student';
 type Saved = { verifier: string; state: string; purpose: Purpose };
 
 const KEY = 'google-pkce';

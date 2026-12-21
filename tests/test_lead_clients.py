@@ -1,5 +1,6 @@
-"""Unit tests for lead clients (lambda/lead_clients.py; guide docs/LEADS.md, "Client access"): the owner groups a business's sites and names who may
-see them; a signed-in person sees only their business's leads, owners export, staff do not, and no route reaches another business's lead."""
+"""Unit tests for lead clients (lambda/lead_clients.py; guide docs/LEADS.md, "The client app"): the owner groups a business's sites and names who may
+see them; a client (a role of its own) signs in with Google, sees only their business's leads, owners export, staff do not, no route reaches
+another business's lead, no portal session opens the client routes, and only the client app's own address may call them from another site."""
 import contextlib
 import io
 import json
@@ -11,7 +12,10 @@ os.environ.update(AWS_REGION="us-east-1", AWS_DEFAULT_REGION="us-east-1", AWS_AC
 for name in ("LEADS_TABLE", "LEADS_URL", "META_SECRET_NAME", "ALERTS_TOPIC_ARN"):
     os.environ.pop(name, None)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lambda"))
+import auth  # noqa: E402
 import identity  # noqa: E402
+import jwtcheck  # noqa: E402
+import lead_clients  # noqa: E402
 import leads  # noqa: E402
 import portal  # noqa: E402
 
@@ -26,14 +30,17 @@ portal.apply_leads = lambda slug, tenant_id, on: 1
 ips = [0]
 
 
-def call(method, path, body=None, session=None, now=T0, query=None):
+def call(method, path, body=None, session=None, now=T0, query=None, origin=None):
     ips[0] += 1
+    headers = {"authorization": f"Bearer {session}"} if session else {}
+    if origin:
+        headers["origin"] = origin
     event = {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": f"10.3.{ips[0] // 250}.{ips[0] % 250}"}},
-             "headers": {"authorization": f"Bearer {session}"} if session else {}, "body": json.dumps(body or {}), "queryStringParameters": query or {}}
+             "headers": headers, "body": json.dumps(body or {}), "queryStringParameters": query or {}}
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         result = portal.handle(event, site_url, now=now)
-    return result["statusCode"], json.loads(result["body"]), result["headers"], out.getvalue()
+    return result["statusCode"], json.loads(result["body"] or "{}"), result["headers"], out.getvalue()
 
 
 def addr(local, domain):
@@ -45,8 +52,8 @@ identity.set_rules({"mode": "request", "domains": [], "portal_url": "https://abc
 
 
 def person(sub, email):
-    identity.upsert_user(sub, email, sub, T0)
-    return portal.sign_session("user", sub, 12 * 3600, T0)
+    """A client session, as /api/client/login gives one (sub is only a label here: a client has no portal account)."""
+    return portal.sign_session("client", email, lead_clients.CLIENT_SESSION_SECONDS, T0)
 
 
 slugs = {}
@@ -97,7 +104,7 @@ assert body["client"] == {"id": "shop", "name": "Asha Shop", "sites": [asha, bin
 assert {lead["slug"] for lead in body["leads"]} == {asha, bina} and body["total"] == 6
 assert all("click" not in lead for lead in body["leads"]) and body["leads"][0]["phone"].startswith("+91"), "full contacts, no ad click ids"
 assert body["counts"]["new"] == 6 and body["channels"] == {"form": 6}
-assert "person" not in logs and "+91" not in logs and "sub-own" in logs, "the access log has the account id, never contacts"
+assert "person" not in logs and "+91" not in logs and owner_mail not in logs and lead_clients.person_id(owner_mail) in logs, "the log has a hash of the address, never contacts"
 status, body, _, _ = call("GET", "/api/client/leads", session=other)
 assert {lead["slug"] for lead in body["leads"]} == {chai}
 status, body, _, _ = call("GET", "/api/client/leads", session=stranger)
@@ -121,7 +128,7 @@ print("  ok  a site or business outside the person's own gives 404, and their le
 # ---- status and notes; nothing else ----
 status, body, _, logs = call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted", "notes": "Called, will visit Monday"}, staff)
 assert status == 200 and body["lead"]["status"] == "contacted" and body["lead"]["notes"] == "Called, will visit Monday"
-assert "Called" not in logs and "sub-staff" in logs
+assert "Called" not in logs and lead_clients.person_id(staff_mail) in logs
 assert call("POST", f"/api/client/leads/{asha_lead}", {"tags": ["vip"]}, staff)[0] == 400
 assert call("POST", f"/api/client/leads/{asha_lead}", {"status": "nope"}, staff)[0] == 400
 print("  ok  owners and staff set status and notes; other fields are refused")
@@ -136,17 +143,63 @@ print("  ok  only the business's owner exports, and the export is logged without
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
 assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"
-identity.set_user_status("sub-own", "disabled", T0)
-assert call("GET", "/api/client/leads", session=owner)[0] == 401
-identity.set_user_status("sub-own", "active", T0)
-assert call("GET", "/api/client/leads", session=owner)[0] == 200
+assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLIENT_SESSION_SECONDS + 1)[0] == 401, "a client session lasts 12 hours"
 status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
 assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
 assert [c["id"] for c in call("GET", "/api/admin/leads/clients", session=admin)[1]["clients"]] == ["chai"]
 assert len(leads._all()) == 9, "deleting a client deletes no lead"
-print("  ok  removing a member, disabling an account or deleting a client takes access away at once; leads stay")
+print("  ok  removing a member, an old session or deleting a client takes access away at once; leads stay")
 
 # ---- the admin's lead routes still work beside the new ones ----
 status, body, _, _ = call("GET", "/api/admin/leads", session=admin)
 assert status == 200 and len(body["leads"]) == 9
 print("  ok  the admin's Leads tab is unchanged")
+
+# ---- a client is a role of its own: portal sessions do not open the client routes, and a client session opens nothing else ----
+identity.upsert_user("sub-chai", other_mail, "Chai owner", T0)
+portal_user = portal.sign_session("user", "sub-chai", 12 * 3600, T0)
+assert call("GET", "/api/client/leads", session=portal_user)[0] == 401, "a portal user's session is not a client session"
+assert call("GET", "/api/client/leads", session=admin)[0] == 401, "nor is the owner's"
+chai_client = person("x", other_mail)
+assert call("GET", "/api/client/leads", session=chai_client)[0] == 200
+for path in ("/api/student/me", "/api/admin/leads", "/api/admin/tokens"):
+    assert call("GET", path, session=chai_client)[0] in (401, 403), path
+print("  ok  a client session opens the client routes only, and no portal session opens them")
+
+# ---- sign-in with Google: only addresses named on a client; no portal user is made ----
+assert call("GET", "/api/client/login/config")[1] == {"enabled": False}, "no sign-in set up yet"
+INFO = {"host": "https://login.example.com", "client_id": "cid", "redirect_uri": "https://deploy.example.com/student.html", "issuer": "https://issuer"}
+auth.portal_signin_info = lambda: INFO
+claims = {}
+auth.exchange_code = lambda info, code, verifier, post=None: "id-token"
+jwtcheck.fetch_jwks = lambda issuer, now, fetch=None: {}
+jwtcheck.verify_id_token = lambda token, issuer, client_id, keys, now: dict(claims)
+status, cfg, _, _ = call("GET", "/api/client/login/config")
+assert status == 200 and cfg["enabled"] and cfg["redirect_uri"].endswith("/student.html") and "secret" not in json.dumps(cfg)
+good = {"code": "abcdefgh1234", "verifier": "v" * 50}
+claims.update(email=other_mail.upper(), email_verified=True, sub="g-1")
+status, body, _, logs = call("POST", "/api/client/login", good)
+assert status == 200 and body["clients"] == [{"id": "chai", "name": "Chai Corner", "role": "owner"}] and body["email"] == other_mail, body
+assert other_mail not in logs and lead_clients.person_id(other_mail) in logs
+assert call("GET", "/api/client/leads", session=body["session"])[0] == 200
+assert identity.get_user("g-1") is None, "no portal user is made for a client"
+claims.update(email=addr("stranger", "nowhere.org"))
+assert call("POST", "/api/client/login", good)[0] == 403, "an address on no client is refused"
+claims.update(email=other_mail, email_verified=False)
+assert call("POST", "/api/client/login", good)[0] == 403, "an unconfirmed address is refused"
+assert call("POST", "/api/client/login", {"code": "x", "verifier": "short"})[0] == 400
+print("  ok  Google sign-in gives a client session only to an address named on a client, and makes no portal user")
+
+# ---- cross-site calls: only the client app's own address ----
+app = "https://leads.example.com"
+status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin=app)
+assert status == 204 and headers["access-control-allow-origin"] == app and "authorization" in headers["access-control-allow-headers"]
+status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin="https://evil.example.com")
+assert status == 403 and "access-control-allow-origin" not in headers
+status, _, headers, _ = call("GET", "/api/client/leads", session=chai_client, origin=app)
+assert status == 200 and headers["access-control-allow-origin"] == app and headers["cache-control"] == "no-store"
+status, _, headers, _ = call("GET", "/api/client/leads", session=chai_client, origin="https://evil.example.com")
+assert "access-control-allow-origin" not in headers
+status, _, headers, _ = call("GET", "/api/client/leads", origin=app)
+assert status == 401 and headers["access-control-allow-origin"] == app, "an error reaches the app too, so it can ask to sign in again"
+print("  ok  only https://leads.<domain> may call the client routes from another site")

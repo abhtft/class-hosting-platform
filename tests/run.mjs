@@ -48,7 +48,9 @@ await step('leads from Meta lead ads and lead alert e-mails: signed notices, Pag
   }
 });
 
-await step('lead clients: a business sees only its own sites\' leads, owners export, staff do not, access ends at once', () => {
+await step('lead clients and the client app: a client is a role of its own with its own Google sign-in; it sees only its own sites\' leads, owners export, staff do not, access ends at once; only leads.<domain> may call from another site', () => {
+  const r0 = spawnSync('node', [join(here, 'test_lead_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r0.status, 0, `test_lead_app.mjs: ${r0.stderr || r0.stdout}`);
   const r = spawnSync(python, [join(here, 'test_lead_clients.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
@@ -334,7 +336,7 @@ await step('portal app: web/app is built from portal/, published, inside its bud
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on); the CloudFront function sends / to it', () => {
+await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on, and the client app\'s back to it); the CloudFront function sends / to it', () => {
   for (const test of ['test_portal_switch.mjs', 'test_portal_function.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
