@@ -101,3 +101,23 @@ for (const f of ['web/teacher.js', 'web/student.js', 'web/embed.js', 'portal/src
 assert.ok(!/body\.embed/.test(read('web/shared.css')), 'shared.css has no frame styles left');
 
 console.log('test_portal_switch.mjs: all passed');
+
+// ---- a Google return the client app started goes back to that app, and only there ----
+const T = window_target();
+function window_target() {
+  const box = { location: { pathname: '/x', search: '', hash: '', hostname: '', replace() {} }, document: { documentElement: { style: {} } },
+    localStorage: { getItem: () => null, removeItem() {} }, sessionStorage: { getItem: () => null }, URLSearchParams };
+  box.window = box;
+  vm.runInNewContext(code, box);
+  return box.portalSwitchTarget;
+}
+assert.equal(T('/student.html', '?code=abc&state=leads-d-abcdefgh12', 'deploy.example.com'), 'https://leads.example.com/?code=abc&state=leads-d-abcdefgh12#signin',
+  'the client app at leads.<domain> gets its own sign-in back');
+assert.equal(T('/student.html', '?code=abc&state=leads-p-abcdefgh12', 'deploy.example.com'), '/leads.html?code=abc&state=leads-p-abcdefgh12#signin',
+  'the client app under the portal gets it back under the portal');
+assert.equal(T('/student.html', '?code=abc&state=leads-d-abcdefgh12', 'portal.example.com'), '/leads.html?code=abc&state=leads-d-abcdefgh12#signin',
+  'a portal not at deploy.<domain> keeps the return on its own address');
+assert.equal(T('/student.html', '?code=abc&state=leads-d-x', 'deploy.example.com'), '/app/index.html?code=abc&state=leads-d-x#/signin', 'a malformed state is not the client app');
+assert.equal(T('/student.html', '?code=abc&state=leads-d-abcdefgh12&next=https://evil.example', 'deploy.evil.example/x'), '/leads.html?code=abc&state=leads-d-abcdefgh12#signin',
+  'only this portal\'s own domain, and only the return fields go on');
+console.log('  ok  the client app\'s Google return goes back to the client app, on this domain only');

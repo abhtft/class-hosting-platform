@@ -51,7 +51,7 @@ AWS:    every 5 minutes the sweeper reads the hour buckets jobdue#<hour> --> an 
 | `hello` | 1 hour | owner alert | the test job for CP2 |
 | `followup_batch` | 24 hours | owner alert | Follow-up Desk (first real flow, E5) |
 | `review_request` | 3 days | owner alert | later |
-| `lead_sync` | 6 hours | owner alert | later |
+| `lead_sync` | 6 hours | owner alert | a new lead from a site whose lead setting `sync` is on ([LEADS.md](LEADS.md), "Sending new leads to n8n"); starter flow `engine/flows/lead_sync.json` |
 
 A type with no flow on the engine waits on the queue until its deadline; then the fallback runs. `deadline_seconds` (60 to 1,209,600) can be given per job.
 

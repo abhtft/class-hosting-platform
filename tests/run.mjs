@@ -41,6 +41,20 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('leads from Meta lead ads and lead alert e-mails: signed notices, Page tokens, repeats, channel, masked alerts, template', () => {
+  for (const test of ['test_leads_meta.py', 'test_template_leads_meta.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
+});
+
+await step('lead clients and the client app: a client is a role of its own with its own Google sign-in; it sees only its own sites\' leads, owners export, staff do not, access ends at once; only leads.<domain> may call from another site', () => {
+  const r0 = spawnSync('node', [join(here, 'test_lead_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r0.status, 0, `test_lead_app.mjs: ${r0.stderr || r0.stdout}`);
+  const r = spawnSync(python, [join(here, 'test_lead_clients.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead card script: the Enquire button anywhere (data-class-enquire), its side and lift, the same backend', () => {
   const r = spawnSync('node', [join(here, 'test_lead_widget.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -109,6 +123,21 @@ await step('sheet wiring: unsure books go on to the schedule tool only when it i
 
 await step('tool library: connections, shared tools, revisions, pause, cross-business isolation, durable cap, generic suite checks and traces', () => {
   const r = spawnSync(python, [join(here, 'test_tool_library.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('built-in tools: opening hours by the clock, save_lead with consent through the leads function, dry runs keep nothing', () => {
+  const r = spawnSync(python, [join(here, 'test_builtin_tools.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('lead sync: a site\'s new leads to the workflow engine once each, contacts only in the queue message, failures never stop a lead', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_sync.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('lead follow-up: one morning e-mail of leads still new per site, no names or numbers; its function scans leads and publishes only', () => {
+  const r = spawnSync(python, [join(here, 'test_leads_followup.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -307,7 +336,7 @@ await step('portal app: web/app is built from portal/, published, inside its bud
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on); the CloudFront function sends / to it', () => {
+await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on, and the client app\'s back to it); the CloudFront function sends / to it', () => {
   for (const test of ['test_portal_switch.mjs', 'test_portal_function.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);

@@ -3,6 +3,9 @@
   GET  /v1/lead.js           the lead card script (lead_widget.js), cached by the browser for an hour
   GET  /v1/config?site=<s>   the card's texts and trigger for one site; {"enabled": false} when the teacher has not switched it on
   POST /v1/lead              one form (JSON sent as text/plain, so the browser needs no preflight); checked by leads.accept
+  GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
+  POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
+  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); not reachable over HTTP
 
 Its own API with a low throttle (template LeadsApi), so a flood of fake forms cannot slow the portal. It reads the tokens table and writes only
 to the leads table. A form's contents are never logged: one line per form with the site and an outcome code.
@@ -13,6 +16,8 @@ import os
 import time
 
 import leads
+import leads_chat
+import leads_meta
 import portal
 
 _script = {}
@@ -34,6 +39,12 @@ def reply(status, body, origin=None, cache="no-store"):
 
 def handler(event, context=None, now=None):
     now = int(now if now is not None else time.time())
+    if leads_chat.is_chat_event(event):  # a direct invoke from the chat worker (Studio's save_lead tool), never an HTTP request
+        try:
+            return leads_chat.handle(event, now)
+        except Exception:  # noqa: BLE001 -- the worker only needs to know it was not kept
+            portal.log("lead_chat", outcome="error")
+            return {"outcome": "error"}
     http = (event.get("requestContext") or {}).get("http") or {}
     method, path = http.get("method", ""), event.get("rawPath", "")
     headers = {str(k).lower(): v for k, v in (event.get("headers") or {}).items()}
@@ -51,6 +62,8 @@ def handler(event, context=None, now=None):
             if not item or origin.lower() not in leads.allowed_origins(item):
                 return reply(200, {"enabled": False})
             return reply(200, leads.public_config(item, now), origin, cache="public, max-age=300")
+        if path == "/v1/meta" and method in ("GET", "POST"):
+            return meta(method, event, headers, now)
         if (method, path) == ("POST", "/v1/lead"):
             raw = event.get("body") or ""
             if event.get("isBase64Encoded"):
@@ -70,3 +83,28 @@ def handler(event, context=None, now=None):
         return reply(404, {"error": "Not found."})
     except portal.PortalError as e:
         return reply(e.status, {"error": str(e)})
+
+
+def meta(method, event, headers, now):
+    """Meta lead ads (leads_meta.py). Not found while the stack has no Meta secret, so the address gives nothing away."""
+    if not leads_meta.enabled():
+        return reply(404, {"error": "Not found."})
+    try:
+        cfg = leads_meta.config(now)
+    except Exception as error:  # a missing or broken secret: Meta retries; the log says which
+        portal.log("lead_meta", outcome="secret", error=type(error).__name__)
+        return reply(503, {"error": "Not ready."})
+    if method == "GET":
+        challenge = leads_meta.verify_challenge(event.get("queryStringParameters"), cfg)
+        portal.log("lead_meta", outcome="verified" if challenge else "verify_refused")
+        if challenge is None:
+            return reply(403, {"error": "Forbidden."})
+        return {"statusCode": 200, "body": challenge, "headers": {"content-type": "text/plain", "cache-control": "no-store"}}
+    raw = event.get("body") or ""
+    raw = base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode("utf8")
+    if len(raw) > leads.MAX_BODY_BYTES * 8:
+        return reply(413, {"error": "Too large."})
+    status, results = leads_meta.handle_notice(raw, headers, now, cfg)
+    for site, outcome in results or [("", "empty")]:
+        portal.log("lead_meta", slug=site, outcome=outcome)
+    return reply(status, {"ok": status == 200})

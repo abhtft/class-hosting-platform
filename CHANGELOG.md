@@ -8,6 +8,30 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** your usual `plan` and `apply` (the Chatwoot functions). Existing versions need no republish.
 - **Tests:** `tests/test_chatwoot_media.py`.
 
+**Morning follow-up e-mail for waiting leads (new function, off by default; no kit change).** With `LeadsFollowupEnabled=true`, every morning at 09:00 in India one e-mail to the alerts address lists how many leads are still new on each site after `leads.followupAfterHours` (24), with the oldest wait and the channels, and no names or numbers. Guide: [docs/LEADS.md](docs/LEADS.md), "Morning follow-up e-mail".
+- **What you must do:** nothing unless you want it: set `LeadsFollowupEnabled=true`, then `plan` and `apply`.
+- **Tests:** `tests/test_leads_followup.py` (the list, the e-mail, the template guards).
+
+**New leads to n8n (Lambda change; new permissions only when the workflow engine is installed; no kit change).** With the workflow engine installed and a site's lead setting `sync` on, each new lead of that site (form, Meta lead ad or chat agent) becomes one `lead_sync` job, and a starter flow `engine/flows/lead_sync.json` receives it on n8n. Off by default for every site. Guide: [docs/LEADS.md](docs/LEADS.md), "Sending new leads to n8n".
+- **What you must do:** your usual `plan` and `apply`; then, per site, `{"sync": true}` on its lead settings, and import the flow on the laptop.
+- **Tests:** `tests/test_lead_sync.py`; guards in `tests/test_template_leads_meta.py`; the flow in `tests/test_engine_flow.mjs`.
+
+**Studio's built-in tools: opening hours and taking a lead in the chat (Lambda change; one new permission; no kit change).** Two new tool types for the tool library that need no Google file: **business_hours** (the week's opening hours, holidays and the address, answered by code with the clock, so "abhi khula hai?" is never guessed) and **save_lead** (after the customer says yes, their name and number go to a site's Leads tab with the channel chat). Studio 2.0 steps S2 and S3. Guides: [docs/LEADS.md](docs/LEADS.md), "Leads from the chat agent"; [docs/notes/TOOL-EXECUTION-PLAN.md](docs/notes/TOOL-EXECUTION-PLAN.md), "Built-in tools".
+- **What you must do:** your usual `plan` and `apply` (the chat worker may invoke the leads function, only when lead analytics is installed). Studio's Tools page shows the new types from its develop branch.
+- **Tests:** `tests/test_builtin_tools.py`; `tests/test_template_chatwoot.py` now allows exactly that one Lambda permission.
+
+**The client app at leads.<your domain> (Lambda and web change; no AWS change; no kit change).** A business's people are **clients**, a role of their own apart from the portal's owner, admin and user. They sign in with Google on a small app (`web/leads.html`, published as the site `leads`, or under the portal at `/leads`) and see only their business: new and waiting leads, where they came from, Call and WhatsApp links, status and notes, and a CSV for owners. This replaces the portal screen `#/leads` (no portal rebuild is needed). Guide: [docs/LEADS.md](docs/LEADS.md), "The client app".
+- **What you must do:** `portal-publish`; make a project named `leads` and publish `web/leads.html` (as `index.html`), `web/leads-app.js` and `web/leads-app.css` to it; make a client with `POST /api/admin/leads/clients`.
+- **Tests:** `tests/test_lead_clients.py` (the client role, sign-in, isolation, cross-site rule), `tests/test_portal_switch.mjs` (the Google hand-back), `tests/test_lead_app.mjs`.
+
+**Lead clients: a business sees its own leads (Lambda change; one new permission; no kit change).** The owner makes a client (`/api/admin/leads/clients`) that groups a business's sites and names its people (owner or staff). A named person signed in with Google reads only those sites' leads through `/api/client/leads`: full contacts, status and notes; owners also export. Access follows the person's own e-mail address on every request and ends at once when they are removed or disabled. Guide: [docs/LEADS.md](docs/LEADS.md), "Client access".
+- **What you must do:** your usual `plan` and `apply` (one `PutItem` on the leads table for the portal, limited to `leadbiz#` and `leadmember#` keys), and `portal-publish` when the client screen (next PR) lands.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`.
+
+**Leads from Meta lead ads, lead alert e-mails, and a channel on every lead (Lambda change; AWS change only with the new switch; no kit change).** With the new stack parameter `LeadsMetaEnabled=true` (off by default; needs `LeadsEnabled=true`), the public leads API answers Meta's lead ad webhook at `/v1/meta`: signed notices only, each lead read from Meta with its Page's token, kept once on the site named for that Page, everything Meta-specific in one secret `leads-meta/<stack name>`. Every lead now has a channel (`form` or `meta_ad`), shown in the Leads tab and a new last CSV column; the same person from both on one day stays one lead. A new setting `leads.alertPerSiteDay` (0 by default) sends one e-mail per new lead to the alerts address, with masked details only. Guide: [docs/LEADS.md](docs/LEADS.md).
+- **What you must do:** nothing. To use Meta lead ads: write the secret, set `LeadsMetaEnabled=true`, `plan` and `apply` (two environment variables and two conditional permissions on the leads function), then set up the webhook in your Meta app as the guide says.
+- **Tests:** `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py`; `tests/test_leads.py` unchanged and passing.
+
 ## 3.0.1
 
 **Fix: night runs on Windows could run a command hidden in text (maintainer tool only; no AWS change; no kit change).** `tools/night.mjs` started `git` and `gh` through `cmd.exe`, so a pull request title or a Plan cell with `"` and `&` could run another command on the laptop. They now start without a shell. The other code scanning alerts of 3.0.0 were checked and are false alarms: [docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md).

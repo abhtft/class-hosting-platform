@@ -50,6 +50,7 @@ import chatwoot_teach as teach
 import chatwoot_runtime as engine
 import platform_settings
 import sheet_ownership
+import builtin_tools
 import tool_library
 import workflow_engine
 from chatwoot_store import DynamoStore
@@ -823,6 +824,8 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
         _, definition = tool_library.clean_definition(body["definition"], require_id=False)
     if definition.get("type") == "drive_media":
         return _photo_test(store, tenant, tid, definition, rev_num, now, invoke)
+    if definition.get("type") in tool_library.NO_CONNECTION_TYPES:
+        return _builtin_test(store, tenant, tid, definition, rev_num, now, invoke)
     query = body.get("query")
     if not isinstance(query, str) or not query.strip() or len(query.strip()) > 60:
         raise reg.Invalid("query is required (up to 60 characters).")
@@ -835,6 +838,18 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
                                          "sheet": conn["sheet"], "definition": definition, "query": query.strip()})
     if status != 200:
         return status, res
+    return _record_test(store, tenant, tid, rev_num, res, now)
+
+
+def _builtin_test(store, tenant, tid, definition, rev_num, now, invoke):
+    """Test a built-in tool. Hours: the answer for this moment, worked out here. Save lead: the worker asks the leads function whether the site
+    collects leads (nothing is kept)."""
+    def check(site, tenant_id):
+        answer = (invoke or invoke_worker)({"kind": "lead_check", "site": site, "tenant_id": tenant_id})
+        result = answer.get("result") if isinstance(answer, dict) else None
+        return str((result or {}).get("outcome") or "error")
+
+    res = builtin_tools.test_result(definition, tenant["tenant_id"], int(now), check=check)
     return _record_test(store, tenant, tid, rev_num, res, now)
 
 
