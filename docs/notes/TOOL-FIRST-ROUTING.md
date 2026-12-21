@@ -41,4 +41,4 @@ Unchanged:
 ## Known gaps (not in this change)
 
 - Teach-session facts and client corrections do not reach the agent route.
-- The agent route does not pass `media` or `explain` "used" flags like the RAG route does.
+- The agent route does not pass `explain` "used" flags like the RAG route does (media were added on 2026-12-20, see DECISIONS).
