@@ -46,7 +46,7 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 2. The books are searched; `confident` means the best passage is close in meaning or contains most of the question's words.
 3. The version's extras are scored against the question (one cached embedding call). Relevant extras (close enough, best few) are put ahead of the books, **newest first**, and the model is told they win over the books and the later one wins over an earlier one.
 4. `confident` is true when the books are sure **or** an extra is relevant. Otherwise the answer is the fallback text (the second fallback in a row hands over).
-5. One model call; the reply is cleaned and cut; a trailing `MEDIA: id` line chooses media from the version's list; the worker posts the text, then each media item.
+5. One model call; the reply is cleaned and cut; a trailing `MEDIA: id` line chooses media from the version's list; the worker posts the text, then each media item. The agent route (tools, or books not sure in mode `auto`) offers and sends media the same way.
 
 ## Boundaries that must stay
 

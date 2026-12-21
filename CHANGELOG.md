@@ -8,6 +8,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** `portal-publish`.
 - **Tests:** `tests/test_lead_app.mjs` (the checks before saving, the routes it calls, text only).
 
+**Fix: an agent with a live tool now sends its photos, files and links (Lambda change; no AWS resource change; no kit change).** Messages answered through the agent loop (an agent with a library tool or the schedule tool, or mode `auto` when the books are not sure) never offered the version's media. They do now, with the same per-reply limit and no-repeat rule as answers from the books.
+- **What you must do:** your usual `plan` and `apply` (the Chatwoot functions). Existing versions need no republish.
+- **Tests:** `tests/test_chatwoot_media.py`.
+
 **Morning follow-up e-mail for waiting leads (new function, off by default; no kit change).** With `LeadsFollowupEnabled=true`, every morning at 09:00 in India one e-mail to the alerts address lists how many leads are still new on each site after `leads.followupAfterHours` (24), with the oldest wait and the channels, and no names or numbers. Guide: [docs/LEADS.md](docs/LEADS.md), "Morning follow-up e-mail".
 - **What you must do:** nothing unless you want it: set `LeadsFollowupEnabled=true`, then `plan` and `apply`.
 - **Tests:** `tests/test_leads_followup.py` (the list, the e-mail, the template guards).

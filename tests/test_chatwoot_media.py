@@ -105,6 +105,46 @@ made = rt.respond(config, "what is the moon", "acme", Runtime(rt.NOT_SURE + "\nM
 assert made["route"] == "fallback" and "media" not in made["metrics"], "an answer of 'I do not know' sends no media"
 print("  ok  the version's media list reaches the prompt, the answer loses the MEDIA line, and a fallback sends nothing")
 
+# ---- the agent route offers and sends the same way
+AUTO = {**config, "mode": "auto"}
+NO_BOOKS = lambda tenant, collections, query: {"hits": [], "confident": False, "tokens": 0, "cost_micro": 0, "missing": []}
+
+
+def agent_reply(final, text="what is the fee", context=None, cfg=AUTO):
+    prompts = []
+
+    def llm(messages, max_tokens, **kw):
+        prompts.append(messages[0]["content"])
+        return {"text": json.dumps({"final": final}), "model": "m", "tokens": 10, "cost_micro": 2}
+
+    return rt.respond(cfg, text, "acme", rt.make_runtime(NO_BOOKS, llm), [], context), prompts
+
+
+made, prompts = agent_reply("Here is the offer.\nMEDIA: offer, office_map, ghost")
+assert made["route"] == "agent" and made["text"] == "Here is the offer." and made["metrics"]["media"] == ["offer", "office_map"], made
+assert "<media>" in prompts[0] and "[offer]" in prompts[0] and "[office_map]" in prompts[0]
+made, _ = agent_reply("Both.\nMEDIA: offer, office_map", context={"media_per_reply": 1})
+assert made["metrics"]["media"] == ["offer"], "the same per-reply limit as the books route"
+sent = {"media_owner": "shop", "sent_media": {media.sent_key("shop", "offer"): NOW - 60}, "now": NOW}
+made, prompts = agent_reply("Please see the file above.\nMEDIA: offer", context=sent)
+assert made["text"] == "Please see the file above." and "media" not in made["metrics"] and made["metrics"]["media_skipped"] == ["offer"], "a sent file is not sent again"
+assert "<already_sent>" in prompts[0] and "[offer] Diwali offer: " not in prompts[0]
+made, _ = agent_reply("Here it is.\nMEDIA: offer", text="send it again", context=sent)
+assert made["metrics"]["media"] == ["offer"], "unless the customer asks for it again"
+for final in (rt.NOT_SURE + "\nMEDIA: offer", "MEDIA: offer"):
+    made, _ = agent_reply(final)
+    assert made["route"] == "fallback" and "media" not in made["metrics"] and "MEDIA" not in made["text"], final
+made, prompts = agent_reply("Hello.", cfg=rt.clean_config({**BASE_CONFIG, "fallback_text": "Sorry.", "mode": "auto"}))
+assert made["text"] == "Hello." and "media" not in made["metrics"] and "MEDIA" not in prompts[0]
+# a tool turn with a long list: the list is in both model calls and must not use up the turn's budget before the tool's result is answered
+MANY = [{**OFFER, "id": f"photo_{n}", "description": "x" * 200} for n in range(30)]
+replies = [{"tool": "calculate", "args": {"expression": "2+2"}}, {"final": "Four.\nMEDIA: photo_3"}]
+per_call = rt.platform_settings.value("chatwoot.agentMaxTokens")
+made = rt.respond({**AUTO, "media": MANY}, "fee?", "acme",
+                  rt.make_runtime(NO_BOOKS, lambda messages, max_tokens, **kw: {"text": json.dumps(replies.pop(0)), "model": "m", "tokens": per_call, "cost_micro": 1}))
+assert made["text"] == "Four." and made["metrics"]["media"] == ["photo_3"] and made["metrics"]["agent_steps"] == 2, made
+print("  ok  the agent route offers the same list, keeps the limit and the no-repeat rule, never shows the MEDIA line, and a fallback sends nothing")
+
 # ---- Chatwoot: the file request and the customer's own files
 url, headers, body = core.attachment_request("https://chat.example.org", "bearer", TOKEN, 1, 12, "offer.jpg", "image/jpeg", JPEG, "Diwali offer", boundary="BND")
 assert url == "https://chat.example.org/api/v1/accounts/1/conversations/12/messages" and headers["Content-Type"] == "multipart/form-data; boundary=BND" and headers["Authorization"] == "Bearer " + TOKEN
@@ -160,6 +200,15 @@ url, headers, body, timeout = f.requests[0]
 assert headers["Content-Type"].startswith("multipart/form-data") and JPEG in body and timeout == api.MEDIA_TIMEOUT_SECONDS and b'filename="Diwali_offer.jpg"' in body
 assert b'name="content"\r\n\r\nWe are at Nehru Place.\n\nOur office: https://maps.google.com/?q=office\r\n' in body and b"MEDIA" not in body, "the text is the caption, the place is added to it, the MEDIA line is never shown"
 assert "media_items" not in out["metrics"] and "https://maps" not in json.dumps(out["metrics"]), "the stored metrics hold ids and outcomes, not addresses"
+
+# the worker, when the agent route answered (the books are not sure, mode auto): the same combined message
+f = Fakes('{"final": "We are at Nehru Place.\\nMEDIA: offer"}')
+f.store.claim(reg.version_key("shop", 2), {"agent_id": "shop", "tenant_id": "acme", "version": 2, "config": {**BASE_CONFIG, "mode": "auto", "media": [OFFER]}, "published_at": 2})
+f.store.put(reg.agent_key("shop"), {**f.store.get(reg.agent_key("shop")), "live_version": 2, "versions": 2})
+f.runtime.search = lambda t, c, q: {"hits": [], "confident": False, "tokens": 5, "cost_micro": 1, "missing": []}
+out = api.answer(asked(), f.deps, NOW)
+assert out["metrics"]["route"] == "agent" and out["metrics"]["media"] == [["offer", "attached"]] and len(f.requests) == 1, out["metrics"]
+assert b'name="content"\r\n\r\nWe are at Nehru Place.\r\n' in f.requests[0][2] and b"MEDIA" not in f.requests[0][2]
 
 f = Fakes("Where we are.\nMEDIA: office_map")
 out = api.answer(asked(), f.deps, NOW)
