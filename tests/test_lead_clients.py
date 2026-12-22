@@ -61,6 +61,12 @@ for student_name in ("Asha", "Bina", "Chai"):
     _, made, _, _ = call("POST", "/api/admin/tokens", {"days": 30, "student_name": student_name}, admin)
     slugs[student_name] = (made["item"]["id"], made["item"]["slug"])
 
+def refused(method, path, body, session, status=403):
+    got = call(method, path, body, session)
+    assert got[0] == status, (method, path, body, got[0], got[1])
+    return got[1]
+
+
 # ---- not installed: refused ----
 status, body, _, _ = call("GET", "/api/admin/leads/clients", session=admin)
 assert status == 409, body
@@ -189,6 +195,72 @@ claims.update(email=other_mail, email_verified=False)
 assert call("POST", "/api/client/login", good)[0] == 403, "an unconfirmed address is refused"
 assert call("POST", "/api/client/login", {"code": "x", "verifier": "short"})[0] == 400
 print("  ok  Google sign-in gives a client session only to an address named on a client, and makes no portal user")
+
+# ---- one owner per business, one business per site ----
+boss, second = addr("boss", "a.example.org"), addr("second", "a.example.org")
+clients_url = "/api/admin/leads/clients"
+for members in ([], [{"email": boss, "role": "staff"}], [{"email": boss, "role": "owner"}, {"email": second, "role": "owner"}],
+                [{"email": boss, "role": "owner"}, {"email": boss, "role": "staff"}]):
+    refused("POST", clients_url, {"id": "asha", "name": "Asha", "sites": [asha], "members": members}, admin, 400)
+assert call("POST", clients_url, {"id": "asha", "name": "Asha", "sites": [asha], "members": [{"email": boss, "role": "owner"}]}, admin)[0] == 201
+assert "already belongs" in refused("POST", clients_url, {"id": "two", "name": "Two", "sites": [asha], "members": [{"email": second, "role": "owner"}]}, admin, 409)["error"]
+refused("POST", clients_url + "/chai", {"sites": [chai, asha]}, admin, 409)
+print("  ok  a business has exactly one owner, and a site belongs to one business")
+
+# ---- the business owner manages staff, and only staff, and only their own ----
+boss_in = person("b", boss)
+helper = addr("helper", "a.example.org")
+status, body, _, logs = call("POST", "/api/client/members", {"email": helper.upper(), "role": "owner"}, boss_in)
+assert status == 200 and {"email": helper, "role": "staff"} in body["members"], "always added as staff"
+assert helper not in logs and "lead_client_staff_added" in logs
+helper_in = person("h", helper)
+assert call("GET", "/api/client/leads", session=helper_in)[0] == 200
+refused("GET", "/api/client/members", None, helper_in)
+refused("POST", "/api/client/members", {"email": second}, helper_in)
+refused("POST", "/api/client/members/remove", {"email": boss}, helper_in)
+refused("POST", "/api/client/members", {"email": boss}, boss_in, 409)
+refused("POST", "/api/client/members/remove", {"email": boss}, boss_in, 409)
+refused("POST", "/api/client/members", {"email": "nope"}, boss_in, 400)
+refused("POST", "/api/client/members/remove", {"email": second}, boss_in, 404)
+assert call("POST", "/api/client/members", {"email": second}, boss_in, query={"client": "chai"})[0] == 404, "not another business"
+refused("GET", "/api/client/members", None, admin, 401)
+assert call("POST", "/api/client/members/remove", {"email": helper}, boss_in)[0] == 200
+refused("GET", "/api/client/leads", None, helper_in)
+for n in range(lead_clients.MAX_MEMBERS - 1):
+    assert call("POST", "/api/client/members", {"email": addr(f"p{n}", "a.example.org")}, boss_in)[0] == 200
+refused("POST", "/api/client/members", {"email": helper}, boss_in, 409)
+print("  ok  the business owner adds and removes staff of their own business only, up to the limit")
+
+# ---- an admin sees businesses and changes their sites, nothing else ----
+lead_clients_admin = lambda method, path, body=None: lead_clients.admin_route(method, path, body, T0)  # role defaults to "admin"
+for args in (("POST", clients_url, {"id": "n", "name": "N"}), ("POST", clients_url + "/asha", {"members": []}),
+             ("POST", clients_url + "/asha", {"name": "Other"}), ("POST", clients_url + "/asha", {"sites": [asha], "members": []}),
+             ("DELETE", clients_url + "/asha")):
+    try:
+        lead_clients_admin(*args)
+        raise AssertionError(args)
+    except portal.PortalError as error:
+        assert error.status == 403, (args, error.status)
+assert lead_clients_admin("GET", clients_url)[0] == 200
+assert lead_clients_admin("POST", clients_url + "/asha", {"sites": [asha]})[0] == 200
+import staff as staff_module  # noqa: E402
+assert staff_module.owner_only("POST", clients_url) and staff_module.owner_only("DELETE", clients_url + "/asha")
+assert not staff_module.owner_only("POST", clients_url + "/asha") and not staff_module.owner_only("GET", clients_url)
+print("  ok  an admin changes sites only; people, names, new and deleted businesses are the platform owner's")
+
+# ---- a change never silently undoes another; a deleted business stays deleted ----
+stale = leads._store.get("leadbiz#asha")
+call("POST", clients_url + "/asha", {"members": [{"email": second, "role": "owner"}]}, admin)
+try:
+    lead_clients._write({**stale, "updated_at": T0}, stale)
+    raise AssertionError("an old copy was written")
+except portal.PortalError as error:
+    assert error.status == 409
+refused("GET", "/api/client/leads", None, boss_in)
+assert call("DELETE", clients_url + "/asha", session=admin)[0] == 200
+refused("POST", clients_url + "/asha", {"sites": [asha]}, admin, 404)
+assert call("POST", clients_url, {"id": "two", "name": "Two", "sites": [asha], "members": [{"email": second, "role": "owner"}]}, admin)[0] == 201, "the site is free again"
+print("  ok  an outdated write is refused, the old owner is out at once, and a deleted business cannot be revived by a site change")
 
 # ---- cross-site calls: only the client app's own address ----
 app = "https://leads.example.com"

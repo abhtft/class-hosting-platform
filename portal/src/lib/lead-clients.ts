@@ -44,27 +44,27 @@ export function clientAppLink(appUrl?: string) {
   return '/leads.html';
 }
 
-/** Add or update one member on a site's client: creates a single-site client when none covers `slug` yet. */
-export async function upsertSiteClientMember(
-  clients: LeadClient[], slug: string, fallbackName: string, member: LeadClientMember,
-) {
-  const email = member.email.trim().toLowerCase();
-  const existing = clientsForSite(clients, slug)[0];
-  if (existing) {
-    const next = [...existing.members.filter((m) => m.email !== email), { email, role: member.role }];
-    return updateLeadClient(existing.id, { members: next });
-  }
+export const ownerOf = (client: LeadClient) => client.members.find((m) => m.role === 'owner')?.email ?? '';
+
+/** Keep the staff, name exactly one owner. The previous owner loses access. */
+export const withOwner = (members: LeadClientMember[], owner: string): LeadClientMember[] => [
+  { email: owner, role: 'owner' }, ...members.filter((m) => m.role === 'staff' && m.email !== owner),
+];
+
+/**
+ * Give a site its client owner (platform owner only). A site with a business gets a new owner for that business. A site without one joins
+ * the business this e-mail already owns, so one sign-in shows all their sites; else a new business is made for it.
+ */
+export async function setSiteOwner(clients: LeadClient[], slug: string, fallbackName: string, rawEmail: string) {
+  const email = rawEmail.trim().toLowerCase();
+  const onSite = clientsForSite(clients, slug)[0];
+  if (onSite) return updateLeadClient(onSite.id, { members: withOwner(onSite.members, email) });
+  const owned = clients.find((c) => ownerOf(c) === email);
+  if (owned) return updateLeadClient(owned.id, { sites: [...owned.sites, slug] });
   const id = suggestClientId(slug, clients);
-  return saveLeadClient({ id, name: fallbackName || slug, sites: [slug], members: [{ email, role: member.role }] });
+  return saveLeadClient({ id, name: fallbackName || slug, sites: [slug], members: [{ email, role: 'owner' }] });
 }
 
-/** Remove one member from a client; deletes the client when that removes the last member of a single-site client. */
-export async function removeSiteClientMember(client: LeadClient, email: string) {
-  const remaining = client.members.filter((m) => m.email !== email);
-  if (!remaining.length && client.sites.length <= 1) {
-    await deleteLeadClient(client.id);
-    return { deleted: true as const };
-  }
-  await updateLeadClient(client.id, { members: remaining });
-  return { deleted: false as const };
-}
+/** Remove one staff member from a client. The owner is changed with setSiteOwner, never removed. */
+export const removeSiteStaff = (client: LeadClient, email: string) =>
+  updateLeadClient(client.id, { members: client.members.filter((m) => m.role === 'owner' || m.email !== email) });

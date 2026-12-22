@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 20 Dec 2026, through PR #151 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 22 Dec 2026, through PR #151 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 22 Dec | **F-lead-app** One owner per business, one business per site; only the platform owner makes businesses and names owners; business owners add and remove their own staff in the client app | PR open | this PR (Claude) | Dev `plan`, `apply`, `portal-publish`, republish `leads`; check **Leads → Clients** for two owners or a shared site |
 | 21 Dec | **F-lead-app** The client app at `leads.<domain>`: clients are a role of their own (not owner, admin or user) with their own Google sign-in and session; a plain page (`web/leads.html`, no build step) shows a business's own leads; only that address may call `/api/client/*` from another site. Admin UI added in Leads (`Clients`) and Project details (`Client viewers`) | PR open | #158 merged (Claude), UI PR (Antigravity) | Merge UI PR, dev `plan`/`apply` (`portal-publish`), make a project named `leads` and publish the app to it, add your test client e-mail in the UI and sign in |
 | 20 Dec | **F-agent-media** An agent with a live tool sends its photos, files and links: the agent route offers media like the books route | PR open | #151 (Claude) | Review and merge; then dev `plan`, `apply` and ask a fee question in Try |
 | 20 Dec | **F-lead-followup** The morning follow-up e-mail: once a day, per-site counts of leads still new after `leads.followupAfterHours`, to the alerts address, no names or numbers (`LeadsFollowupEnabled`, off by default). A native playbook of the suite plan, on AWS | Merged | #157, #158 (Claude) | Dev `LeadsFollowupEnabled=true`, `plan`, `apply`; leave a test lead new for a day, or run the function once from the console |

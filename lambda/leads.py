@@ -713,7 +713,7 @@ def export_csv(query, now):
     return {"csv": out.getvalue(), "rows": len(data["leads"])}
 
 
-def admin_route(method, path, body, query, now, apply_site=None):
+def admin_route(method, path, body, query, now, apply_site=None, role="admin"):
     """Teacher routes under /api/admin/leads. Returns (status, data) or None."""
     if (method, path) == ("GET", "/api/admin/leads"):
         return 200, teacher_list(query, now)
@@ -740,7 +740,7 @@ def admin_route(method, path, body, query, now, apply_site=None):
         return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
     if path == "/api/admin/leads/clients" or path.startswith("/api/admin/leads/clients/"):  # businesses that see their own leads (lead_clients.py)
         import lead_clients
-        return lead_clients.admin_route(method, path, body, now)
+        return lead_clients.admin_route(method, path, body, now, role)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
     if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat", "clients"):
         if method == "POST":

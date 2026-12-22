@@ -48,6 +48,17 @@
   </section>
 
   <p id="dash-msg" class="msg" role="status" hidden></p>
+  <details id="team" class="team" hidden>
+    <summary>Team: who can see these leads</summary>
+    <ul id="team-list"></ul>
+    <form id="team-add">
+      <label class="sr" for="team-email">Google e-mail to add</label>
+      <input id="team-email" type="email" placeholder="Staff member's Google e-mail" maxlength="120" required>
+      <button type="submit">Add</button>
+    </form>
+    <p class="muted small">Staff see your leads and can set status and notes. They cannot download them or change the team.</p>
+    <p id="team-msg" class="msg" role="status" hidden></p>
+  </details>
   <ul id="list" class="list"></ul>
   <p id="empty" class="muted" hidden>No leads match.</p>
   <p class="muted small" id="foot"></p>

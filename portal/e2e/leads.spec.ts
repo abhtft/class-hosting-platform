@@ -63,3 +63,14 @@ test('lead clients can be viewed and managed from the Leads screen', async ({ pa
   await expect(dialog.getByText('owner@example.com')).toBeVisible();
   await expectAccessible(page);
 });
+
+test('the client form asks for one owner and marks a site another business has', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/leads?clients=1');
+  const dialog = page.getByRole('dialog', { name: 'Lead clients' });
+  await dialog.getByRole('button', { name: 'Add client' }).click();
+  await expect(dialog.getByLabel('Owner’s Google e-mail')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add person' })).toHaveCount(0);
+  await expect(dialog.getByText('in Alice Studio').first()).toBeVisible();
+  await expectAccessible(page);
+});

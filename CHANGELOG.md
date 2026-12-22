@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**One owner per lead client; owners manage their own staff (Lambda, portal and client app; no AWS resource change; no kit change).** A business now has exactly one `owner`, and a site belongs to one business. Only the platform owner makes or deletes a business or changes its name and people; admins may change its sites only (this takes away something admins could do before). The business's owner adds and removes staff under **Team** in the client app.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads*` files to the `leads` project. Then open **Leads → Clients**: a business made earlier with two owners keeps working until its people are next saved, and a site already on two businesses stays on both until you remove it from one.
+- **Tests:** `tests/test_lead_clients.py`, `portal` unit tests.
+
 **Lead clients management in the Admin portal (portal UI + small API addition; no AWS resource change; no kit change).** Owners and admins can now add, edit, and remove lead client businesses and their Google e-mails (`owner` or `staff`) directly in **Leads → Clients** (`#/admin/leads?clients=1`) and per project under **Project → Features → Lead card → Client viewers**. `GET /api/admin/leads/clients` also returns `app_url` so the portal shows and copies the `https://leads.<domain>` link.
 - **What you must do:** `plan` and `apply` (or `portal-publish`).
 - **Tests:** `portal` unit & Playwright tests (`lead-clients.test.ts`, `e2e/leads.spec.ts`), `tests/test_portal_app.mjs`, `tests/test_lead_clients.py`.

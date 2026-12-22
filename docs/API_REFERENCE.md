@@ -603,13 +603,15 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `GET /api/admin/leads/summary?slug=&days=` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, total, statuses, sources, days: [{day, count}], contact: {measured, median_hours}}`: exact counts over all leads, `days` 1 to `leads.summaryMaxDays` (default 30, UTC days). For the new portal app |
 | `GET /api/admin/leads/chat` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, agents: [{agent, sites, total, new, warm, hot, last_at}]}`: site chat contacts counted per Studio agent, no contact details |
 | `GET /api/admin/leads/clients` | | Lead clients (businesses that see their own leads): `{clients: [{id, name, sites, members: [{email, role}], created_at, updated_at}], app_url}`. 409 without lead analytics |
-| `POST /api/admin/leads/clients` | `{id, name, sites, members: [{email, role: owner|staff}]}` | Make or replace a client (201). Sites must exist; at most 20 sites and 20 members |
-| `GET`, `POST`, `DELETE /api/admin/leads/clients/<id>` | the same fields, any of them | Read, change or delete one client. Deleting removes access, never leads |
+| `POST /api/admin/leads/clients` | `{id, name, sites, members: [{email, role: owner|staff}]}` | Make or replace a client (201). Sites must exist; at most 20 sites and 20 members. Platform owner only. Exactly one member is `owner`; a site already on another business is refused (409) |
+| `GET`, `POST`, `DELETE /api/admin/leads/clients/<id>` | the same fields, any of them | Read, change or delete one client. Deleting removes access, never leads. An admin may `GET`, and `POST` `sites` only; other changes and `DELETE` are the platform owner's |
 | `GET /api/client/login/config` | | The client app's sign-in settings: `{enabled, host, client_id, redirect_uri, scopes}` (public; PKCE, no secret), or `{enabled: false}` |
 | `POST /api/client/login` | `{code, verifier}` (Google's one-time code) | `{session, expires_at, email, clients: [{id, name, role}]}`: a **client** session (12 hours) for an address named on a client; 403 for any other address. No portal user is made |
 | `GET /api/client/leads?client=&site=&status=&q=` | (client session) | The person's business: `{client: {id, name, sites, role}, clients, leads, total, cut, statuses, counts, channels, today, retention_days}`. 403 not on any client, 404 a site or client not theirs |
 | `POST /api/client/leads/<lead id>?client=` | `{status?, notes?}` (client session) | Owner or staff: set status and notes on one of the business's leads; 404 for any other lead |
 | `GET /api/client/leads/export?client=` | | Owner only: `{csv, rows}` (created, site, name, phone, email, interest, status, channel, source, notes) |
+| `GET /api/client/members?client=` | (client session) | Business owner only: `{members: [{email, role}], max}` |
+| `POST /api/client/members?client=`, `POST /api/client/members/remove?client=` | `{email}` | Business owner only: add a person as `staff`, or remove a staff member. The owner is changed by the platform owner only. Returns the new list |
 | `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
 | `POST /api/admin/leads/forget` | `{phone}` or `{email}` | `{deleted}`: every lead of that person on every site |
 | `GET /api/admin/exports` | | `{exports: [{name, title, about, personal, columns, last: {at, rows}}], limits}`: the files the teacher can download ([EXPORTS.md](EXPORTS.md)) |

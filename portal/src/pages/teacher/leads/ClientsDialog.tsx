@@ -5,15 +5,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
-import { Input, Label, Select } from '@/components/ui/input';
+import { Input, Label } from '@/components/ui/input';
 import { Empty, ErrorState, Skeleton } from '@/components/ui/states';
 import { ask } from '@/lib/ask';
 import type { LeadSite } from '@/lib/leads';
 import {
   clientAppLink, deleteLeadClient, loadLeadClients, saveLeadClient, suggestClientId, updateLeadClient,
-  type ClientRole, type LeadClient, type LeadClientMember,
+  ownerOf, withOwner, type LeadClient,
 } from '@/lib/lead-clients';
 import { S, VERBS } from '@/lib/strings';
+import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
 
 const C = S.leads.clients;
@@ -21,17 +22,16 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
 type Mode = { kind: 'list' } | { kind: 'edit'; editing: LeadClient | null };
 
-function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
-  initial: LeadClient | null; existing: LeadClient[]; sites: LeadSite[]; onCancel: () => void; onSaved: () => void;
+function ClientForm({ initial, existing, sites, sitesOnly, onCancel, onSaved }: {
+  sitesOnly: boolean; initial: LeadClient | null; existing: LeadClient[]; sites: LeadSite[]; onCancel: () => void; onSaved: () => void;
 }) {
   const isNew = !initial;
   const [name, setName] = useState(initial?.name ?? '');
   const [id, setId] = useState(initial?.id ?? '');
   const [idEdited, setIdEdited] = useState(false);
   const [selectedSites, setSelectedSites] = useState<string[]>(initial?.sites ?? []);
-  const [members, setMembers] = useState<LeadClientMember[]>(
-    initial?.members.length ? initial.members : [{ email: '', role: 'owner' }],
-  );
+  const [owner, setOwner] = useState(initial ? ownerOf(initial) : '');
+  const [staff, setStaff] = useState(initial?.members.filter((m) => m.role === 'staff') ?? []);
   const [busy, setBusy] = useState(false);
 
   const onNameChange = (value: string) => {
@@ -43,25 +43,20 @@ function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
     setSelectedSites((prev) => (checked ? [...prev.filter((s) => s !== slug), slug] : prev.filter((s) => s !== slug)));
   };
 
-  const updateMember = (idx: number, patch: Partial<LeadClientMember>) => {
-    setMembers((prev) => prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanId = id.trim().toLowerCase();
     if (!cleanName) { toast(C.needName, { tone: 'danger' }); return; }
     if (isNew && !ID_RE.test(cleanId)) { toast(C.needId, { tone: 'danger' }); return; }
-    const cleanMembers = members
-      .map((m) => ({ email: m.email.trim().toLowerCase(), role: m.role }))
-      .filter((m) => m.email);
-    if (members.some((m) => m.email.trim() && !m.email.includes('@'))) { toast(C.needEmail, { tone: 'danger' }); return; }
-    if (!selectedSites.length && !cleanMembers.length) { toast(C.needSite, { tone: 'danger' }); return; }
+    const cleanOwner = owner.trim().toLowerCase();
+    if (!sitesOnly && !cleanOwner.includes('@')) { toast(C.needOwner, { tone: 'danger' }); return; }
+    const members = withOwner(staff, cleanOwner);
     setBusy(true);
     try {
-      if (isNew) await saveLeadClient({ id: cleanId, name: cleanName, sites: selectedSites, members: cleanMembers });
-      else await updateLeadClient(initial.id, { name: cleanName, sites: selectedSites, members: cleanMembers });
+      if (isNew) await saveLeadClient({ id: cleanId, name: cleanName, sites: selectedSites, members });
+      else if (sitesOnly) await updateLeadClient(initial.id, { sites: selectedSites });
+      else await updateLeadClient(initial.id, { name: cleanName, sites: selectedSites, members });
       toast(C.saved(cleanName), { tone: 'success' });
       onSaved();
     } catch (err) {
@@ -80,7 +75,7 @@ function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
 
       <Label>
         {C.name}
-        <Input value={name} onChange={(e) => onNameChange(e.target.value)} maxLength={80} placeholder={C.namePlaceholder} required autoFocus />
+        <Input value={name} onChange={(e) => onNameChange(e.target.value)} maxLength={80} placeholder={C.namePlaceholder} disabled={sitesOnly} required autoFocus />
       </Label>
 
       <Label>
@@ -94,14 +89,15 @@ function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
         {!sites.length ? <p className="m-0 text-xs text-muted">{C.sitesEmpty}</p> : (
           <div className="grid max-h-40 gap-1.5 overflow-y-auto rounded-md border border-border p-2.5">
             {sites.map((s) => {
+              const takenBy = existing.find((c) => c.id !== initial?.id && c.sites.includes(s.slug))?.name;
               const checked = selectedSites.includes(s.slug);
               return (
                 <label key={s.slug} className="flex cursor-pointer items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2">
-                    <Checkbox checked={checked} onCheckedChange={(v) => toggleSite(s.slug, v === true)} />
+                    <Checkbox checked={checked} disabled={!checked && Boolean(takenBy)} onCheckedChange={(v) => toggleSite(s.slug, v === true)} />
                     <span className="font-medium">{s.slug}</span>
                   </span>
-                  <span className="text-xs text-muted">{s.enabled ? C.cardOn : C.cardOff}</span>
+                  <span className="text-xs text-muted">{takenBy ? C.takenBy(takenBy) : s.enabled ? C.cardOn : C.cardOff}</span>
                 </label>
               );
             })}
@@ -109,30 +105,25 @@ function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">{C.members}</span>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setMembers((prev) => [...prev, { email: '', role: 'staff' }])}>
-            <Plus />{C.addMember}
-          </Button>
+      {sitesOnly ? <p className="m-0 text-xs text-muted">{C.sitesOnly}</p> : (
+        <div className="flex flex-col gap-2">
+          <Label>
+            {C.owner}
+            <Input type="email" value={owner} placeholder={C.emailPlaceholder} maxLength={120} onChange={(e) => setOwner(e.target.value)} required />
+            <span className="text-xs font-normal text-muted">{C.ownerHint}</span>
+          </Label>
+          {staff.length ? <span className="text-sm font-medium">{C.staffList}</span> : null}
+          {staff.map((m) => (
+            <div key={m.email} className="flex items-center justify-between gap-2 text-sm">
+              <span className="break-all">{m.email}</span>
+              <Button type="button" size="sm" variant="ghost" aria-label={C.removeMember}
+                onClick={() => setStaff((prev) => prev.filter((x) => x.email !== m.email))}>
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          ))}
         </div>
-        {members.map((m, idx) => (
-          <div key={idx} className="flex flex-wrap items-center gap-2">
-            <Input
-              type="email" className="min-w-44 flex-1" value={m.email} placeholder={C.emailPlaceholder} maxLength={120}
-              onChange={(e) => updateMember(idx, { email: e.target.value })}
-            />
-            <Select className="w-40" value={m.role} aria-label={C.roleLabel(m.role)} onChange={(e) => updateMember(idx, { role: e.target.value as ClientRole })}>
-              <option value="owner">{C.ownerRole}</option>
-              <option value="staff">{C.staffRole}</option>
-            </Select>
-            <Button type="button" size="sm" variant="ghost" aria-label={C.removeMember}
-              onClick={() => setMembers((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ email: '', role: 'owner' }]))}>
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        ))}
-      </div>
+      )}
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>{VERBS.cancel}</Button>
@@ -143,6 +134,7 @@ function ClientForm({ initial, existing, sites, onCancel, onSaved }: {
 }
 
 export function ClientsDialog({ open, onOpenChange, sites }: { open: boolean; onOpenChange: (v: boolean) => void; sites: LeadSite[] }) {
+  const platformOwner = useTeacher().data?.staff.role === 'owner';
   const [clients, setClients] = useState<LeadClient[]>([]);
   const [appUrl, setAppUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -205,15 +197,17 @@ export function ClientsDialog({ open, onOpenChange, sites }: { open: boolean; on
           <ErrorState error={error} onRetry={reload} />
         ) : mode.kind === 'edit' ? (
           <ClientForm
-            initial={mode.editing} existing={clients} sites={sites}
+            initial={mode.editing} existing={clients} sites={sites} sitesOnly={!platformOwner}
             onCancel={() => setMode({ kind: 'list' })}
             onSaved={() => { setMode({ kind: 'list' }); reload(); }}
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="flex justify-end">
-              <Button type="button" size="sm" onClick={() => setMode({ kind: 'edit', editing: null })}><Plus />{C.add}</Button>
-            </div>
+            {platformOwner ? (
+              <div className="flex justify-end">
+                <Button type="button" size="sm" onClick={() => setMode({ kind: 'edit', editing: null })}><Plus />{C.add}</Button>
+              </div>
+            ) : null}
             {!clients.length ? (
               <Empty icon={<Users />} title={C.empty} />
             ) : (
@@ -232,7 +226,7 @@ export function ClientsDialog({ open, onOpenChange, sites }: { open: boolean; on
                       </div>
                       <div className="flex gap-1.5">
                         <Button type="button" size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', editing: c })}>{C.edit}</Button>
-                        <Button type="button" size="sm" variant="ghost" className="text-danger" onClick={() => remove(c)}>{C.remove}</Button>
+                        {platformOwner ? <Button type="button" size="sm" variant="ghost" className="text-danger" onClick={() => remove(c)}>{C.remove}</Button> : null}
                       </div>
                     </div>
                     {c.members.length ? (
