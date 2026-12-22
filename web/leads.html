@@ -32,22 +32,67 @@
 
 <main id="dash" hidden>
   <section class="tiles" aria-label="Summary">
+    <div class="tile warn"><span class="num" id="t-hot">0</span><span class="lbl">Hot: call today</span></div>
+    <div class="tile warn"><span class="num" id="t-reply">0</span><span class="lbl">Needs reply</span></div>
+    <div class="tile"><span class="num" id="t-overdue">0</span><span class="lbl">Waiting over 2 days</span></div>
     <div class="tile"><span class="num" id="t-today">0</span><span class="lbl">New today</span></div>
-    <div class="tile"><span class="num" id="t-new">0</span><span class="lbl">Not called yet</span></div>
-    <div class="tile warn"><span class="num" id="t-wait">0</span><span class="lbl">Waiting over a day</span></div>
-    <div class="tile good"><span class="num" id="t-won">0</span><span class="lbl">Won</span></div>
   </section>
   <p class="muted small" id="channels"></p>
 
+  <nav class="tabs" aria-label="View">
+    <button type="button" id="tab-today" aria-pressed="true">Today</button>
+    <button type="button" id="tab-all" aria-pressed="false">All leads</button>
+    <button type="button" id="tab-insights" aria-pressed="false">Insights</button>
+  </nav>
+
+  <section id="insights" hidden>
+    <div class="filters">
+      <select id="i-days" aria-label="Period"></select>
+      <select id="i-site" aria-label="Project for insights"></select>
+    </div>
+    <p id="i-total" class="total"></p>
+    <div id="i-tables"></div>
+  </section>
+
+  <p id="dash-msg" class="msg" role="status" hidden></p>
+  <div id="listview">
   <section class="filters" aria-label="Filters">
     <input id="q" type="search" placeholder="Search name or number" maxlength="80">
-    <select id="status"><option value="">Every status</option></select>
-    <select id="site"><option value="">Every site</option></select>
+    <select id="level" aria-label="Level"><option value="">Every level</option></select>
+    <select id="via" aria-label="Source"><option value="">Every source</option></select>
+    <select id="interest" aria-label="Interest"><option value="">Every interest</option></select>
+    <select id="status" aria-label="Status"><option value="">Every status</option></select>
+    <select id="site" aria-label="Project"><option value="">Every project</option></select>
     <button type="button" id="export" class="ghost" hidden>Download CSV</button>
     <button type="button" id="refresh" class="ghost">Refresh</button>
   </section>
 
-  <p id="dash-msg" class="msg" role="status" hidden></p>
+  <details id="add" class="team">
+    <summary>Add a lead (call, e-mail or visit)</summary>
+    <form id="add-form">
+      <select id="add-site" aria-label="Project"></select>
+      <select id="add-how" aria-label="How they got in touch">
+        <option value="call">Phone call</option>
+        <option value="email">E-mail</option>
+        <option value="walk_in">Walk-in</option>
+        <option value="other">Other</option>
+      </select>
+      <input id="add-name" aria-label="Name" placeholder="Name" maxlength="80">
+      <input id="add-phone" type="tel" aria-label="Phone" placeholder="Phone number" maxlength="20">
+      <input id="add-email" type="email" aria-label="E-mail" placeholder="E-mail" maxlength="120">
+      <input id="add-interest" aria-label="Interest" placeholder="Interested in" maxlength="40" list="add-interests">
+      <datalist id="add-interests"></datalist>
+      <select id="add-level" aria-label="Level">
+        <option value="hot">Hot: call today</option>
+        <option value="interested" selected>Interested</option>
+        <option value="neutral">Neutral</option>
+      </select>
+      <input id="add-note" aria-label="Note" placeholder="What they asked" maxlength="300">
+      <button type="submit">Add lead</button>
+    </form>
+    <p class="muted small">Give a phone number or an e-mail. Someone already in this project is updated, not added twice.</p>
+    <p id="add-msg" class="msg" role="status" hidden></p>
+  </details>
   <details id="team" class="team" hidden>
     <summary>Team: who can see these leads</summary>
     <ul id="team-list"></ul>
@@ -61,7 +106,9 @@
   </details>
   <ul id="list" class="list"></ul>
   <p id="empty" class="muted" hidden>No leads match.</p>
+  <button type="button" id="more" class="ghost" hidden>Show more</button>
   <p class="muted small" id="foot"></p>
+  </div>
 </main>
 </body>
 </html>

@@ -42,3 +42,17 @@ select, input, textarea { border: 1px solid var(--line); border-radius: 8px; pad
 .team li { display: flex; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .team form { display: flex; flex-wrap: wrap; gap: 8px; }
 .team input { flex: 1 1 220px; }
+.tabs { display: flex; gap: 8px; margin-top: 12px; }
+.tabs button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.chip.hot, .chip.reply { color: var(--warn); border-color: var(--warn); font-weight: 600; }
+.chip.interested { color: var(--good); border-color: var(--good); }
+#more:not([hidden]) { display: block; margin: 12px auto; }
+#add-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#add-form input { flex: 1 1 180px; }
+.total { font-weight: 600; margin: 12px 0; }
+.insight { overflow-x: auto; margin-bottom: 16px; }
+.insight h2 { font-size: 15px; margin: 0 0 6px; }
+.insight table { width: 100%; border-collapse: collapse; }
+.insight th, .insight td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }

@@ -106,7 +106,8 @@ owner, staff, other, stranger = person("sub-own", owner_mail), person("sub-staff
 status, body, headers, logs = call("GET", "/api/client/leads", session=owner)
 assert status == 200, body
 assert headers["cache-control"] == "no-store"
-assert body["client"] == {"id": "shop", "name": "Asha Shop", "sites": [asha, bina], "role": "owner"}
+assert {k: body["client"][k] for k in ("id", "name", "sites", "role")} == {"id": "shop", "name": "Asha Shop", "sites": [asha, bina], "role": "owner"}
+assert [x["slug"] for x in body["client"]["site_info"]] == [asha, bina]
 assert {lead["slug"] for lead in body["leads"]} == {asha, bina} and body["total"] == 6
 assert all("click" not in lead for lead in body["leads"]) and body["leads"][0]["phone"].startswith("+91"), "full contacts, no ad click ids"
 assert body["counts"]["new"] == 6 and body["channels"] == {"form": 6}
@@ -142,9 +143,68 @@ print("  ok  owners and staff set status and notes; other fields are refused")
 # ---- export: owners only ----
 assert call("GET", "/api/client/leads/export", session=staff)[0] == 403
 status, body, _, logs = call("GET", "/api/client/leads/export", session=owner)
-assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes"
+assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes,level,last_message"
 assert "lead_client_export" in logs and "+91" not in logs
 print("  ok  only the business's owner exports, and the export is logged without contents")
+
+# ---- levels, Needs reply, the Today list, filters and pages ----
+body = call("GET", "/api/client/leads", session=owner)[1]
+assert body["levels"] == {"hot": 6} and body["todo"]["hot"] == 5, body["todo"]  # site-form leads are hot; one is already contacted
+status, got, _, _ = call("POST", f"/api/client/leads/{asha_lead}", {"level": "interested", "needs_reply": True}, staff)
+assert status == 200 and got["lead"]["level"] == "interested" and got["lead"]["needs_reply"] is True
+body = call("GET", "/api/client/leads", session=owner, query={"view": "today"})[1]
+assert body["total"] == 6 and body["leads"][-1]["id"] == asha_lead and body["leads"][-1]["todo"] == "reply", "hot first, then replies"
+assert call("GET", "/api/client/leads", session=owner, query={"level": "interested"})[1]["total"] == 1
+assert call("GET", "/api/client/leads", session=owner, query={"via": "form"})[1]["total"] == 6
+assert call("GET", "/api/client/leads", session=owner, query={"via": "whatsapp"})[1]["total"] == 0
+assert call("GET", "/api/client/leads", session=owner, query={"interest": "Nothing"})[1]["total"] == 0
+assert call("GET", "/api/client/leads", session=owner, query={"level": "warm"})[0] == 400
+assert call("GET", "/api/client/leads", session=owner, query={"offset": "x"})[0] == 400
+kept, lead_clients.PAGE = lead_clients.PAGE, 4
+first = call("GET", "/api/client/leads", session=owner)[1]
+second = call("GET", "/api/client/leads", session=owner, query={"offset": "4"})[1]
+assert (len(first["leads"]), first["cut"], len(second["leads"]), second["cut"]) == (4, True, 2, False)
+assert not {x["id"] for x in first["leads"]} & {x["id"] for x in second["leads"]}
+assert call("GET", "/api/client/leads/export", session=owner)[1]["rows"] == 6, "the export is every lead, not one page"
+lead_clients.PAGE = kept
+# an interested lead still New after two days is on the Today list; calling it takes it off
+call("POST", f"/api/client/leads/{asha_lead}", {"status": "new", "needs_reply": False}, staff)
+later = T0 + 3 * leads.DAY
+assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) == (2, "overdue")
+call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted"}, staff)
+assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) is None
+print("  ok  level and Needs reply, the Today list, filters and pages")
+
+# ---- a lead added by hand ----
+add = {"site": asha, "name": "Walk In", "phone": "98111 22233", "how": "walk_in", "note": "Asked about May"}
+status, got, _, logs = call("POST", "/api/client/leads", add, staff)
+assert status == 201 and got["outcome"] == "new" and "9811" not in logs, got
+made = call("GET", "/api/client/leads", session=owner, query={"via": "manual"})[1]["leads"]
+assert [(x["name"], x["level"], x["how"], x["channel"]) for x in made] == [("Walk In", "interested", "walk_in", "manual")]
+status, got, _, _ = call("POST", "/api/client/leads", {**add, "how": "call", "level": "hot"}, staff)
+assert status == 200 and got["outcome"] == "merged" and got["id"] == made[0]["id"]
+assert call("GET", "/api/client/leads", session=owner, query={"via": "manual"})[1]["leads"][0]["level"] == "hot"
+for bad in ({"phone": ""}, {"phone": "12"}, {"phone": "", "email": "x"}, {"level": "warm"}, {"how": "pigeon"}, {"name": "see http://x"}, {"site": ""}):
+    assert call("POST", "/api/client/leads", {**add, **bad}, staff)[0] == 400, bad
+assert call("POST", "/api/client/leads", {**add, "site": chai}, staff)[0] == 404, "another business's project"
+assert call("POST", "/api/client/leads", add, stranger)[0] == 403
+print("  ok  the team adds a call or visit by hand, once per person per project, only to their own projects")
+
+# ---- insights ----
+status, got, _, logs = call("GET", "/api/client/insights", session=staff)
+assert status == 200 and got["leads"] == 7 and got["periods"] == [7, 30, leads.RETENTION_DAYS], got
+assert sum(g["leads"] for g in got["by_source"]) == 7 and sum(g["leads"] for g in got["by_site"]) == 7
+assert "+91" not in json.dumps(got) and "Walk In" not in json.dumps(got), "numbers only"
+pk = leads.pk_for(made[0]["id"])
+leads._store.update(pk, {"unanswered": 2, "status": "spam"})
+assert call("GET", "/api/client/insights", session=owner)[1]["leads"] == 6, "spam is left out"
+leads._store.update(pk, {"status": "won"})
+got = call("GET", "/api/client/insights", session=owner, query={"site": asha, "days": "7"})[1]
+assert got["won"] == 1 and got["unanswered"] == {"people": 1, "messages": 2, "interests": [{"key": "Not known", "people": 1}]}, got
+assert call("GET", "/api/client/insights", session=owner, query={"days": "9"})[0] == 400
+assert call("GET", "/api/client/insights", session=owner, query={"site": chai})[0] == 404
+assert call("GET", "/api/client/insights", session=stranger)[0] == 403
+print("  ok  insights count by source, interest and project, for the person's own business only")
 
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
@@ -153,12 +213,12 @@ assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLI
 status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
 assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
 assert [c["id"] for c in call("GET", "/api/admin/leads/clients", session=admin)[1]["clients"]] == ["chai"]
-assert len(leads._all()) == 9, "deleting a client deletes no lead"
+assert len(leads._all()) == 10, "deleting a client deletes no lead"
 print("  ok  removing a member, an old session or deleting a client takes access away at once; leads stay")
 
 # ---- the admin's lead routes still work beside the new ones ----
 status, body, _, _ = call("GET", "/api/admin/leads", session=admin)
-assert status == 200 and len(body["leads"]) == 9
+assert status == 200 and len(body["leads"]) == 10
 print("  ok  the admin's Leads tab is unchanged")
 
 # ---- a client is a role of its own: portal sessions do not open the client routes, and a client session opens nothing else ----

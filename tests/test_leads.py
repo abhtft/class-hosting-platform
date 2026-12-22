@@ -248,7 +248,7 @@ with contextlib.redirect_stdout(status_out):
     result = leads.forget_visitor("asha", f"  {mail.upper()} ", T0 + 50)
 assert result == {"deleted": 2, "available": True} and count() == before - 2, result
 assert "leela" not in status_out.getvalue().lower(), "the e-mail is never logged"
-assert leads._store.get(f"dup#asha#{leads.contact_hash(None, mail)}") is None, "the same person can send the form again"
+assert leads._store.get(f"person#asha#{leads.person_key(None, mail)}") is None, "the same person can send the form again"
 assert any(i.get("email") == mail for i in leads._store.list_prefix("lead#bina#")), "another site's leads are not touched"
 with contextlib.redirect_stdout(io.StringIO()):
     assert leads.forget_visitor("asha", mail, T0 + 60) == {"deleted": 0, "available": True}

@@ -77,6 +77,18 @@ With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) an
 - The job's business is `site-<site name>`, so it never mixes with a Studio business.
 - Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
 
+## Level and interest (every chat person is a lead)
+
+A bot with a live **Save lead** tool keeps everyone who writes to it as a lead of the site the tool names (an orchestrator: the answering department's tool first). No tool, no capture. One lead per phone number (else e-mail, else chat contact) on a site; a repeat from any source updates it and keeps it for the retention time from then.
+
+| Level | When |
+|---|---|
+| Neutral | a greeting or a general question |
+| Interested | price, timing, availability, or one of the site's interests is named |
+| Hot | wants to visit, book or buy, asks for a call, shares a number, or sends a form or ad enquiry |
+
+The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: anonymous website-chat visitors (only through Save lead, with consent), messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
+
 ## The client app: leads.<your domain> (a business sees its own leads)
 
 A business you work for reads its own leads in a small app of its own, **apart from the portal**. Its people are **clients**: a role of their own, not the portal's owner, admin or user. A client never gets a portal account and never sees the portal.
@@ -84,12 +96,16 @@ A business you work for reads its own leads in a small app of its own, **apart f
 1. **Make the client** (platform owner only) in the portal under **Leads → Clients** (`#/admin/leads?clients=1`): the business's name, its sites and its **one owner's** Google e-mail. **Project → Features → Lead card → Client viewers → Set client owner** does the same for one site; if that e-mail already owns a business, the site joins it, so one sign-in shows all their sites. A site belongs to one business only. Admins see businesses and may change their sites, nothing else. The business's owner then adds and removes their own staff under **Team** in the client app. At most 20 people and 20 sites per business; one person can be on up to 10 businesses and switches between them in the app.
 2. **Publish the app at leads.<your domain>:** make a project whose site name is `leads` and publish three files to it: `web/leads.html` as `index.html`, with `web/leads-app.js` and `web/leads-app.css`. Nothing else is needed: the platform's sites already answer every `<name>.<your domain>`. The same app also works at once under the portal, at `https://deploy.<your domain>/leads`, after `portal-publish`.
 3. **They sign in with Google.** Only an address named on a client gets in; the portal's sign-in rules (token-only, invite, domain, request) do not apply to clients, and no portal user is made. Google's return address is still the portal's `/student.html`; `web/portal-switch.js` hands a return that the client app started (its `state` begins `leads-d-` or `leads-p-`) back to the app at `leads.<domain>` or `/leads.html`, on the portal's own domain only. So no sign-in setting changes.
-4. **What they see:** today's new leads, leads not called yet, leads waiting over a day, won leads, where leads came from (site form, Meta ad, chat), and a list with Call, WhatsApp and e-mail links, status and notes. Owners can download a CSV.
+4. **What they see:** two views. **Today** lists hot leads not yet called (or who came back), then those marked Needs reply, then interested leads still New after two days. **All leads** has everyone, newest activity first, 100 at a time (**Show more**), with filters for level, source, interest, status and project. Each lead shows where it came from (website form, website chat, WhatsApp, Messenger, Instagram, Meta ad, added by hand; all of them if more than one), the site, the bot, when they last wrote, and Call, WhatsApp and e-mail links. The team can change the level and status, clear Needs reply and keep notes. Owners can download a CSV of every lead matching the filters.
+
+   **Add a lead** records a phone call, e-mail or walk-in, which the platform cannot see by itself: a phone number or an e-mail, and optionally a name, interest, level (Interested if not chosen) and a note. The same person on the same project joins their lead instead of making another. No alert e-mail is sent for it.
+
+   **Insights** (owner and staff; last 7, 30 or 180 days) counts people by where they first came from, by interest and by project, with how many are hot or won, leaving out spam. It also counts how many people the bot had no answer for and what they were interested in; their wording is not copied here and stays in the bot's analytics in Studio.
 
 | Who | Sees | Can do |
 |---|---|---|
-| owner | the business's leads, full contacts, channel and source; who is on the team | set status and notes, download a CSV, add and remove staff |
-| staff | the same | set status and notes |
+| owner | the business's leads, full contacts, channel and source; who is on the team | set level, status and notes, download a CSV, add and remove staff |
+| staff | the same | set level, status and notes |
 
 How it is kept apart: a client session (`r: "client"`, its own signing key, 12 hours) opens `/api/client/*` and nothing else, and no portal session opens those routes. The business comes from the signed-in address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member or a deleted client loses access at once. A change to a business is stored only if nobody changed it in between (otherwise 409, reload). Calls from another site are allowed only from `https://leads.<your domain>`. Every sign-in, view, change and export is logged with the client id and a short hash of the address, never with contacts. Leads stay when a client is deleted.
 

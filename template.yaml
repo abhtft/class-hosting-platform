@@ -1385,7 +1385,7 @@ Resources:
                 Resource: !GetAtt LeadsTable.Arn
                 Condition:
                   ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['lead#*', 'dup#*']
+                    dynamodb:LeadingKeys: ['lead#*', 'person#*']
               - !Ref AWS::NoValue
             - !If
               - UseLeads

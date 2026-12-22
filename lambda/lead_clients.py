@@ -304,8 +304,48 @@ def _pick(user, query_client):
     return found[0]
 
 
-def client_list(user, query, now):
-    client, role = _pick(user, query.get("client"))
+PAGE = 100  # leads in one page of the client app; "Show more" asks for the next
+OVERDUE = 2 * leads.DAY  # an interested lead nobody has called for this long
+
+
+def _business_rows(client, slug):
+    sites = list(client.get("sites") or [])
+    rows = []
+    for site in ([slug] if slug else sites):
+        rows.extend(leads._all(site))
+    return [r for r in rows if r.get("slug") in sites]  # belt and braces: only this business's sites
+
+
+def _last(lead):
+    return lead.get("last_at") or lead.get("updated_at") or lead.get("created_at") or 0
+
+
+def _todo(lead, now):
+    """Why this lead is on the Today list: (priority, word), or None."""
+    status, level = lead.get("status", "new"), leads.level_of(lead)
+    if status == "spam":
+        return None
+    if level == "hot" and (status == "new" or lead.get("returned_at")):
+        return 0, "hot"
+    if lead.get("needs_reply"):
+        return 1, "reply"
+    if level == "interested" and status == "new" and now - _last(lead) > OVERDUE:
+        return 2, "overdue"
+    return None
+
+
+def _count(rows, key):
+    out = {}
+    for row in rows:
+        value = key(row)
+        if value:
+            out[value] = out.get(value, 0) + 1
+    return out
+
+
+def _filtered(client, user, query, now):
+    """(all this business's rows for the chosen site, the rows the filters leave, newest activity first)."""
+    import lead_intent
     sites = list(client.get("sites") or [])
     slug = query.get("site") or None
     if slug and slug not in sites:
@@ -313,23 +353,51 @@ def client_list(user, query, now):
     status = query.get("status") or None
     if status and status not in leads.STATUSES:
         raise PortalError(400, f"status is one of {', '.join(leads.STATUSES)}.")
+    level = query.get("level") or None
+    if level and level not in lead_intent.LEVELS:
+        raise PortalError(400, f"level is one of {', '.join(lead_intent.LEVELS)}.")
+    via = leads._clean(query.get("via"), 20)
+    interest = leads._clean(query.get("interest"), leads.TEXT_MAX["interest"])
     q = leads._clean(query.get("q"), leads.FIELD_MAX["name"])
-    rows = []
-    for site in ([slug] if slug else sites):
-        rows.extend(leads._all(site))
-    rows = [r for r in rows if r.get("slug") in sites]  # belt and braces: only this business's sites
-    counts = {s: 0 for s in leads.STATUSES}
-    channels = {}
-    for lead in rows:
-        counts[lead.get("status", "new")] = counts.get(lead.get("status", "new"), 0) + 1
-        channel = lead.get("channel") or "form"
-        channels[channel] = channels.get(channel, 0) + 1
-    shown = sorted((r for r in rows if leads._matches(r, status, q)), key=lambda r: -r.get("created_at", 0))
-    portal.log("lead_client_list", client=client["id"], user=user.get("sub", ""), rows=min(len(shown), leads.LIST_MAX))
-    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role},
+    rows = _business_rows(client, slug)
+    shown = [r for r in rows if leads._matches(r, status, q)
+             and (not level or leads.level_of(r) == level)
+             and (not via or via in (r.get("channels") or [r.get("channel") or "form"]))
+             and (not interest or interest in (r.get("interests") or []))]
+    if query.get("view") == "today":
+        shown = [r for r in shown if _todo(r, now)]
+        shown.sort(key=lambda r: (_todo(r, now)[0], -_last(r)))
+    else:
+        shown.sort(key=lambda r: -_last(r))
+    return rows, shown
+
+
+def _sites_info(sites):
+    out = []
+    for slug in sites:
+        item = leads.site_item(slug)
+        out.append({"slug": slug, "name": leads.business_name(item) if item else slug, "interests": leads.settings(item)["interests"] if item else []})
+    return out
+
+
+def client_list(user, query, now):
+    client, role = _pick(user, query.get("client"))
+    sites = list(client.get("sites") or [])
+    offset = str(query.get("offset") or "0")
+    if not offset.isdigit() or len(offset) > 6:
+        raise PortalError(400, "offset is a number.")
+    offset = int(offset)
+    rows, shown = _filtered(client, user, query, now)
+    page = shown[offset:offset + PAGE]
+    todo = [_todo(r, now) for r in rows]
+    portal.log("lead_client_list", client=client["id"], user=user.get("sub", ""), rows=len(page))
+    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role, "site_info": _sites_info(sites)},
             "clients": [{"id": c["id"], "name": c.get("name", "")} for c, _ in memberships(user)],
-            "leads": [_client_lead(r) for r in shown[:leads.LIST_MAX]], "total": len(shown), "cut": len(shown) > leads.LIST_MAX,
-            "statuses": list(leads.STATUSES), "counts": counts, "channels": channels,
+            "leads": [dict(_client_lead(r), todo=(_todo(r, now) or (None, ""))[1]) for r in page], "total": len(shown), "offset": offset,
+            "cut": offset + len(page) < len(shown), "statuses": list(leads.STATUSES),
+            "counts": {**{s: 0 for s in leads.STATUSES}, **_count(rows, lambda r: r.get("status", "new"))},
+            "channels": _count(rows, lambda r: r.get("channel") or "form"), "levels": _count(rows, leads.level_of),
+            "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("hot", "reply", "overdue")},
             "today": sum(1 for r in rows if r.get("created_at", 0) >= now - leads.DAY), "retention_days": leads.RETENTION_DAYS}
 
 
@@ -350,34 +418,130 @@ def _own_lead(user, query_client, lid):
 
 def client_update(user, query, lid, body, now):
     client, _ = _own_lead(user, query.get("client"), lid)
-    allowed = {k: v for k, v in (body or {}).items() if k in ("status", "notes")}
+    allowed = {k: v for k, v in (body or {}).items() if k in ("status", "notes", "level", "needs_reply")}
     if not allowed:
-        raise PortalError(400, "A client can change status and notes.")
+        raise PortalError(400, "A client can change status, level, notes and the Needs reply mark.")
     view = leads.update_lead(lid, allowed, now)
     portal.log("lead_client_update", client=client["id"], user=user.get("sub", ""), lead=lid, fields=sorted(allowed))
     view.pop("click", None)
     return view
 
 
+HOW = {"call": "phone call", "email": "e-mail", "walk_in": "walk-in", "other": "other"}  # how they got in touch, for a lead added by hand
+
+
+PERIODS = (7, 30, leads.RETENTION_DAYS)  # the choices on the Insights view
+
+
+def client_insights(user, query, now):
+    """Which sources, interests and projects bring people, and how many of them turn hot or are won. Spam is left out."""
+    client, _ = _pick(user, query.get("client"))
+    days = str(query.get("days") or "30")
+    if not days.isdigit() or int(days) not in PERIODS:
+        raise PortalError(400, f"days is one of {', '.join(map(str, PERIODS))}.")
+    slug = query.get("site") or None
+    if slug and slug not in (client.get("sites") or []):
+        raise PortalError(404, "That site is not part of this business.")
+    since = now - int(days) * leads.DAY
+    rows = [r for r in _business_rows(client, slug) if r.get("status") != "spam" and _last(r) >= since]
+
+    def split(keys):
+        groups = {}
+        for row in rows:
+            for key in keys(row):
+                group = groups.setdefault(key, {"key": key, "leads": 0, "hot": 0, "won": 0})
+                group["leads"] += 1
+                group["hot"] += leads.level_of(row) == "hot"
+                group["won"] += row.get("status") == "won"
+        return sorted(groups.values(), key=lambda g: (-g["leads"], g["key"]))
+
+    missed = [r for r in rows if r.get("unanswered")]
+    portal.log("lead_client_insights", client=client["id"], user=user.get("sub", ""), rows=len(rows))
+    return {"days": int(days), "periods": list(PERIODS), "leads": len(rows), "hot": sum(leads.level_of(r) == "hot" for r in rows),
+            "won": sum(r.get("status") == "won" for r in rows), "waiting": sum(r.get("status", "new") == "new" for r in rows),
+            "by_source": split(lambda r: [r.get("channel") or "form"]),  # where each person first came from, so the parts add up
+            "by_interest": split(lambda r: r.get("interests") or [""]), "by_site": split(lambda r: [r["slug"]]),
+            "unanswered": {"people": len(missed), "messages": sum(int(r["unanswered"]) for r in missed),
+                           "interests": split_count(missed)}}
+
+
+def split_count(rows):
+    """What the people the bot could not answer were interested in, most first."""
+    out = _count([{"i": i} for r in rows for i in (r.get("interests") or [""])], lambda x: x["i"] or "Not known")
+    return [{"key": k, "people": v} for k, v in sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def client_add(user, query_client, body, now):
+    """A call, e-mail or visit the platform cannot see, typed in by the team. The same person on the same project joins their lead."""
+    import lead_intent
+    client, _ = _pick(user, query_client)
+    body = body or {}
+    sites = list(client.get("sites") or [])
+    slug = body.get("site") or (sites[0] if len(sites) == 1 else "")
+    if slug not in sites:
+        raise PortalError(400 if not slug else 404, "Choose the project." if not slug else "That site is not part of this business.")
+    item = leads.site_item(slug)
+    if not item:
+        raise PortalError(404, "That project was not found.")
+    text = {}
+    for key, limit in (("name", leads.FIELD_MAX["name"]), ("email", leads.FIELD_MAX["email"]), ("interest", leads.TEXT_MAX["interest"]),
+                       ("note", leads.FIELD_MAX["note"])):
+        value = leads._clean(body.get(key), limit + 1)
+        if len(value) > limit or leads.LINK_RE.search(value):
+            raise PortalError(400, f"{key} has at most {limit} characters and no links.")
+        text[key] = value
+    raw = str(body.get("phone") or "").strip()
+    phone = leads.normalise_phone(raw) if raw else ""
+    if raw and not phone:
+        raise PortalError(400, "That phone number is not valid.")
+    email = text["email"].lower()
+    if email and not leads.EMAIL_RE.match(email):
+        raise PortalError(400, "That e-mail address is not valid.")
+    if not (phone or email):
+        raise PortalError(400, "Give a phone number or an e-mail address.")
+    level = body.get("level") or "interested"
+    if level not in lead_intent.LEVELS:
+        raise PortalError(400, f"level is one of {', '.join(lead_intent.LEVELS)}.")
+    how = body.get("how") or "call"
+    if how not in HOW:
+        raise PortalError(400, f"how is one of {', '.join(HOW)}.")
+    who = leads.person_key(phone, email)
+    existing = leads.find_person(slug, who, now)
+    if existing:
+        leads.merge_lead(existing, now, channel="manual", level=level, interest=text["interest"], note=text["note"], name=text["name"],
+                         email=email, how=how)
+        lid, outcome = leads.lead_id(existing["pk"]), "merged"
+    else:
+        source = {"page": "", "ref": "", "utm": {}, "click": {}, "vid": "", "lang": ""}
+        lead = leads.new_lead(item, who, now, name=text["name"], phone=phone, email=email, interest=text["interest"], note=text["note"],
+                              source=source, consent={"version": "added_by_business", "adult": None, "marketing": False, "at": now},
+                              channel="manual", level=level, how=how)  # no alert e-mail: the business typed it in itself
+        lid, outcome = leads.lead_id(lead["pk"]), "new"
+    portal.log("lead_client_add", client=client["id"], user=user.get("sub", ""), lead=lid, outcome=outcome)
+    return {"id": lid, "outcome": outcome}
+
+
 def client_export(user, query, now):
     client, role = _pick(user, query.get("client"))
     if role != "owner":
         raise PortalError(403, "Only the business's owner can export leads.")
-    data = client_list(user, {**query, "client": client["id"]}, now)
+    _, shown = _filtered(client, user, query, now)
+    rows = [_client_lead(r) for r in shown]  # every matching lead, not one page
     import csv
     import io
     out = io.StringIO()
     writer = csv.writer(out)
-    columns = ("created", "site", "name", "phone", "email", "interest", "status", "channel", "source", "notes")
+    columns = ("created", "site", "name", "phone", "email", "interest", "status", "channel", "source", "notes", "level", "last_message")
     writer.writerow(columns)
     import datetime
-    for lead in data["leads"]:
+    for lead in rows:
         when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        last = datetime.datetime.fromtimestamp(lead["last_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         source = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
         writer.writerow([leads._cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
-                                                   lead["channel"], source, lead["notes"])])
-    portal.log("lead_client_export", client=client["id"], user=user.get("sub", ""), rows=len(data["leads"]))
-    return {"csv": out.getvalue(), "rows": len(data["leads"])}
+                                                   lead["channel"], source, lead["notes"], lead["level"], last)])
+    portal.log("lead_client_export", client=client["id"], user=user.get("sub", ""), rows=len(rows))
+    return {"csv": out.getvalue(), "rows": len(rows)}
 
 
 def _own_business(user, query_client):
@@ -422,7 +586,7 @@ def team_change(user, query_client, body, remove, now):
 
 
 def client_route(method, path, body, query, event, now):
-    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET), /api/client/leads/export (GET),
+    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/insights (GET), /api/client/leads/export (GET),
     /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
@@ -440,6 +604,11 @@ def client_route(method, path, body, query, event, now):
         return 200, team_change(user, query.get("client"), body, path.endswith("/remove"), now)
     if (method, path) == ("GET", "/api/client/leads"):
         return 200, client_list(user, query, now)
+    if (method, path) == ("POST", "/api/client/leads"):
+        out = client_add(user, query.get("client"), body, now)
+        return (201 if out["outcome"] == "new" else 200), out
+    if (method, path) == ("GET", "/api/client/insights"):
+        return 200, client_insights(user, query, now)
     if (method, path) == ("GET", "/api/client/leads/export"):
         return 200, client_export(user, query, now)
     one = re.fullmatch(r"/api/client/leads/([a-z0-9~-]{1,60})", path)

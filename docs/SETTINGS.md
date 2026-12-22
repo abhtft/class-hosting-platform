@@ -636,6 +636,9 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `lead_clients.PAGE` | Leads in one page of the client app (100); Show more reads the next, so it limits no one. |
+| `lead_clients.PERIODS` | The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept. |
+| `lead_clients.OVERDUE` | An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md). |
 | `lead_clients.CLIENT_SESSION_SECONDS` | How long a client stays signed in on the client app (12 hours): a shared office computer should not stay signed in for days. |
 | `leads_followup.HOUR` | Seconds in an hour (3600): a unit, not a setting. |
 | `leads_followup.LOOK_BACK_DAYS` | How far back the follow-up e-mail looks (30 days): an older new lead is a clean-up, not a follow-up. |
