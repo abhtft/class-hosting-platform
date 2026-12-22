@@ -4,10 +4,11 @@
 import { Switch } from '@/components/ui/switch';
 import { ask } from '@/lib/ask';
 import { usd } from '@/lib/format';
-import { clientsForSite, loadLeadClients, removeSiteClientMember, upsertSiteClientMember, type LeadClient } from '@/lib/lead-clients';
+import { clientsForSite, loadLeadClients, ownerOf, removeSiteStaff, setSiteOwner, type LeadClient } from '@/lib/lead-clients';
 import { masterState, planFor, projectSwitches, runPlan } from '@/lib/project-switches';
 import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
+import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
 import { useState, type ReactNode } from 'react';
 import { Act, Buttons, Facts, Feature, MB, Meter, Section, Small, mb, n, teacherCall, useOnce, type Ctx } from './parts';
@@ -309,6 +310,7 @@ function PlaygroundFeature({ ctx }: { ctx: Ctx }) {
 
 function LeadsFeature({ ctx }: { ctx: Ctx }) {
   const { t, live, post } = ctx;
+  const platformOwner = useTeacher().data?.staff.role === 'owner';
   const l = t.leads as Any;
   const L = D.leads;
   const path = `/api/admin/tokens/${t.id}/leads`;
@@ -325,17 +327,15 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
       { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true }] });
     if (r) await post(path, { ...r, delay: Number(r.delay) }, say(L.saved));
   };
-  const addViewer = async () => {
-    const r = await ask({ title: L.clientsAddTitle(t.slug), text: L.clientsAddText, confirm: VERBS.save, fields: [
-      { name: 'email', label: L.clientsEmail, type: 'email', required: true, maxLength: 120 },
-      { name: 'role', label: L.clientsRole, options: L.clientsRoles, value: 'owner' }] });
+  const setOwner = async () => {
+    const current = siteClients[0] ? ownerOf(siteClients[0]) : '';
+    const r = await ask({ title: L.clientsOwnerTitle(t.slug), text: L.clientsOwnerText, confirm: VERBS.save, fields: [
+      { name: 'email', label: L.clientsEmail, type: 'email', required: true, maxLength: 120, value: current }] });
     if (!r) return;
     try {
       const email = r.email.trim().toLowerCase();
-      await upsertSiteClientMember(clientsRes.data?.clients ?? [], t.slug, String(l.business || t.student_name || t.slug), {
-        email, role: r.role === 'staff' ? 'staff' : 'owner',
-      });
-      toast(L.clientsAdded(email), { tone: 'success' });
+      await setSiteOwner(clientsRes.data?.clients ?? [], t.slug, String(l.business || t.student_name || t.slug), email);
+      toast(L.clientsOwnerSaved(email), { tone: 'success' });
       clientsRes.reload();
     } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
   };
@@ -343,7 +343,7 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
     const ok = await ask({ title: L.clientsRemoveTitle(email), text: L.clientsRemoveText, confirm: L.clientsRemove, danger: true });
     if (!ok) return;
     try {
-      await removeSiteClientMember(client, email);
+      await removeSiteStaff(client, email);
       toast(L.clientsRemoved(email), { tone: 'success' });
       clientsRes.reload();
     } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
@@ -366,13 +366,13 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
             {viewers.map((v) => (
               <li key={`${v.client.id}:${v.email}`} className="flex flex-wrap items-center justify-between gap-2">
                 <span><strong>{v.email}</strong> <span className="text-muted">· {S.leads.clients.roleLabel(v.role)} ({v.client.name})</span></span>
-                <Act danger onClick={() => removeViewer(v.client, v.email)}>{L.clientsRemove}</Act>
+                {platformOwner && v.role === 'staff' ? <Act danger onClick={() => removeViewer(v.client, v.email)}>{L.clientsRemove}</Act> : null}
               </li>
             ))}
           </ul>
         )}
         <Buttons>
-          <Act disabled={!live} onClick={addViewer}>{L.clientsAdd}</Act>
+          {platformOwner ? <Act disabled={!live} onClick={setOwner}>{siteClients.length ? L.clientsOwnerChange : L.clientsOwnerSet}</Act> : null}
           <Act onClick={() => navigate('/admin/leads', { clients: '1' })}>{L.clientsManage}</Act>
         </Buttons>
       </div>

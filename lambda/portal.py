@@ -913,7 +913,7 @@ def dispatch(method, path, body, event, now, site_url):
             return result
         if path == "/api/admin/leads" or path.startswith("/api/admin/leads/"):  # lead analytics: every site's leads (leads.py)
             import leads
-            routed = leads.admin_route(method, path, body, event.get("queryStringParameters") or {}, now)
+            routed = leads.admin_route(method, path, body, event.get("queryStringParameters") or {}, now, role=actor["role"])
             if routed is None:
                 return reply(404, error="Unknown route.")
             result = reply(routed[0], **routed[1])

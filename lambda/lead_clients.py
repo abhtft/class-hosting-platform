@@ -1,6 +1,7 @@
 """Lead clients: a business that sees its own leads, and only those (docs/LEADS.md, "Client access"). Phase 2 of the client Leads plan.
 
-The owner (or an admin) makes a client record that groups the business's sites and names who may see them. A named person is a CLIENT: a role
+The platform owner makes a client record that groups the business's sites and names its one owner; that owner adds and removes the business's
+staff in the client app. A site belongs to one business only. Admins see the records and may change a business's sites, nothing else. A named person is a CLIENT: a role
 of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at leads.<domain>),
 get a "client" session that opens /api/client/* and nothing else, and never become a portal user. Records in the leads table:
 
@@ -9,7 +10,7 @@ get a "client" session that opens /api/client/* and nothing else, and never beco
 
 Who sees what:
   owner  the client's leads with full contacts; set status and notes; export a CSV
-  staff  the same leads; set status and notes; no export
+  staff  the same leads; set status and notes; no export; no list of people
 
 The business is taken from the signed-in person's own record on every request, never from the address or the request body, and every lead
 a client route touches is checked against the client's sites. Each view, change and export is logged with the client id and the person's
@@ -18,6 +19,7 @@ account id (never names, phone numbers or e-mail addresses).
 import hashlib
 import os
 import re
+import secrets
 
 import leads
 import portal
@@ -56,7 +58,7 @@ def _email(value):
 
 def get_client(client_id):
     item = leads.store().get(_key(client_id))
-    if not item:
+    if not item or item.get("deleted_at"):
         raise PortalError(404, "No such client.")
     return item
 
@@ -93,7 +95,13 @@ def _clean(body, existing=None):
     for member in members:
         if not isinstance(member, dict) or member.get("role") not in ROLES:
             raise PortalError(400, f"Each member has an e-mail and a role ({' or '.join(ROLES)}).")
-        clean_members[_email(member.get("email"))] = member["role"]
+        address = _email(member.get("email"))
+        if address in clean_members:
+            raise PortalError(400, "Name each person once.")
+        clean_members[address] = member["role"]
+    # Checked when the people are given, so a record made before this rule can still have its sites changed
+    if ("members" in body or not existing) and list(clean_members.values()).count("owner") != 1:
+        raise PortalError(400, "A business has exactly one owner. Name one person as owner and the rest as staff.")
     return name, clean_sites, clean_members
 
 
@@ -108,41 +116,80 @@ def _set_membership(email, client_id, on, now):
     leads.store().put({"pk": key, "clients": ids, "updated_at": now})
 
 
+def _check_sites_free(client_id, added):
+    """A site belongs to one business only: refuse a newly added site that another business has."""
+    if not added:
+        return
+    for other in list_clients():
+        if other["id"] != client_id:
+            taken = [s for s in added if s in other["sites"]]
+            if taken:
+                raise PortalError(409, f"The site {taken[0]} already belongs to {other['name']}. Remove it there first.")
+
+
+def _write(item, previous):
+    """Store a client record only if nobody changed it since it was read, so one change never silently undoes another."""
+    item["rev"] = secrets.token_hex(8)
+    if previous is None:
+        done = leads.store().put(item, if_absent=True)
+    else:
+        field = "rev" if previous.get("rev") else "updated_at"  # records made before "rev"
+        done = leads.store().replace_if(item, field, previous.get(field))
+    if not done:
+        raise PortalError(409, "This business was just changed by someone else. Reload and try again.")
+
+
+def _follow_members(client_id, before, after, now):
+    for email in set(after) - set(before):
+        _set_membership(email, client_id, True, now)
+    for email in set(before) - set(after):
+        _set_membership(email, client_id, False, now)
+
+
 def save_client(client_id, body, now):
     """Make or change a client. Membership records follow the member list."""
     key = _key(client_id)
-    existing = leads.store().get(key)
+    stored = leads.store().get(key)
+    existing = None if (stored or {}).get("deleted_at") else stored
     name, sites, members = _clean(body, existing)
-    before = set((existing or {}).get("members") or {})
-    for email in set(members) - before:
-        _set_membership(email, client_id, True, now)
-    for email in before - set(members):
-        _set_membership(email, client_id, False, now)
+    before = (existing or {}).get("members") or {}
+    _check_sites_free(client_id, [s for s in sites if s not in ((existing or {}).get("sites") or [])])
+    for email in set(members) - set(before):  # checked before anything is written
+        if len((leads.store().get(_member_key(email)) or {}).get("clients") or []) >= MAX_CLIENTS_PER_PERSON:
+            raise PortalError(409, f"{email} already belongs to {MAX_CLIENTS_PER_PERSON} clients.")
     item = {"pk": key, "id": client_id, "name": name, "sites": sites, "members": members,
             "created_at": (existing or {}).get("created_at", now), "updated_at": now}
-    leads.store().put(item)
+    _write(item, stored)
+    _follow_members(client_id, before, members, now)
     portal.log("lead_client_saved", client=client_id, sites=len(sites), members=len(members))
     return client_view(item)
 
 
 def delete_client(client_id, now):
     item = get_client(client_id)
-    for email in item.get("members") or {}:
-        _set_membership(email, client_id, False, now)
-    leads.store().put({"pk": _key(client_id), "id": client_id, "deleted_at": now, "ttl": now + 30 * leads.DAY, "sites": [], "members": {},
-                       "name": item.get("name", "")})
+    _write({"pk": _key(client_id), "id": client_id, "deleted_at": now, "updated_at": now, "ttl": now + 30 * leads.DAY, "sites": [],
+            "members": {}, "name": item.get("name", "")}, item)
+    _follow_members(client_id, item.get("members") or {}, {}, now)
     portal.log("lead_client_deleted", client=client_id)
     return {"deleted": client_id}
 
 
-def admin_route(method, path, body, now):
-    """/api/admin/leads/clients (GET, POST) and /api/admin/leads/clients/<id> (GET, POST, DELETE). Returns (status, data) or None."""
+def _platform_owner(role):
+    if role != "owner":
+        raise PortalError(403, "Only the platform owner can do this.")
+
+
+def admin_route(method, path, body, now, role="admin"):
+    """/api/admin/leads/clients (GET, POST) and /api/admin/leads/clients/<id> (GET, POST, DELETE). Returns (status, data) or None.
+    role is "owner" (the platform owner) or "admin". Making and deleting a business is the owner's (staff.OWNER_ONLY as well); an admin may
+    change a business's sites only."""
     if not leads.available():
         raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
     if path == "/api/admin/leads/clients":
         if method == "GET":
             return 200, {"clients": [c for c in list_clients() if c["sites"] or c["members"]], "app_url": app_origin()}
         if method == "POST":
+            _platform_owner(role)
             return 201, {"client": save_client(str((body or {}).get("id") or ""), body, now)}
         return None
     one = re.fullmatch(r"/api/admin/leads/clients/([a-z0-9-]{2,40})", path)
@@ -152,8 +199,11 @@ def admin_route(method, path, body, now):
         return 200, {"client": client_view(get_client(one.group(1)))}
     if method == "POST":
         get_client(one.group(1))
+        if role != "owner" and (not isinstance(body, dict) or set(body) - {"sites"}):
+            raise PortalError(403, "Only the platform owner can change a business's name or people. You can change its sites.")
         return 200, {"client": save_client(one.group(1), body, now)}
     if method == "DELETE":
+        _platform_owner(role)
         return 200, delete_client(one.group(1), now)
     return None
 
@@ -330,9 +380,50 @@ def client_export(user, query, now):
     return {"csv": out.getvalue(), "rows": len(data["leads"])}
 
 
+def _own_business(user, query_client):
+    """The business whose people this person may manage: only its owner."""
+    client, role = _pick(user, query_client)
+    if role != "owner":
+        raise PortalError(403, "Only the business's owner can manage its people.")
+    return client
+
+
+def team_list(user, query_client):
+    return {"members": client_view(_own_business(user, query_client))["members"], "max": MAX_MEMBERS}
+
+
+def team_change(user, query_client, body, remove, now):
+    """The business's owner adds or removes a staff member. The owner themselves is changed by the platform owner only."""
+    client = _own_business(user, query_client)
+    body = body if isinstance(body, dict) else {}
+    email = _email(body.get("email"))
+    members = dict(client.get("members") or {})
+    if members.get(email) == "owner":
+        raise PortalError(409, "That person is the business's owner. Ask Margdarshak to change the owner.")
+    if remove:
+        if email not in members:
+            raise PortalError(404, "That person is not on your team.")
+        del members[email]
+    elif email not in members:
+        if len(members) >= MAX_MEMBERS:
+            raise PortalError(409, f"A business has at most {MAX_MEMBERS} people.")
+        if len((leads.store().get(_member_key(email)) or {}).get("clients") or []) >= MAX_CLIENTS_PER_PERSON:
+            raise PortalError(409, "This person cannot be added. Ask Margdarshak.")
+        members[email] = "staff"
+    before = client.get("members") or {}
+    if members != before:
+        item = {**client, "members": members, "updated_at": now}
+        _write(item, client)
+        _follow_members(client["id"], before, members, now)
+        portal.log("lead_client_staff_removed" if remove else "lead_client_staff_added", client=client["id"],
+                   user=user.get("sub", ""), person=person_id(email))
+        client = item
+    return {"members": client_view(client)["members"], "max": MAX_MEMBERS}
+
+
 def client_route(method, path, body, query, event, now):
     """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET), /api/client/leads/export (GET),
-    /api/client/leads/<lead id> (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
+    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
     if (method, path) == ("GET", "/api/client/login/config"):
@@ -343,6 +434,10 @@ def client_route(method, path, body, query, event, now):
     query = query or {}
     if query.get("client") and not ID_RE.match(str(query["client"])):
         raise PortalError(400, "That business id is not valid.")
+    if (method, path) == ("GET", "/api/client/members"):
+        return 200, team_list(user, query.get("client"))
+    if method == "POST" and path in ("/api/client/members", "/api/client/members/remove"):
+        return 200, team_change(user, query.get("client"), body, path.endswith("/remove"), now)
     if (method, path) == ("GET", "/api/client/leads"):
         return 200, client_list(user, query, now)
     if (method, path) == ("GET", "/api/client/leads/export"):

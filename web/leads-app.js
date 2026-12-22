@@ -21,7 +21,7 @@
   var onOwnSite = API !== '';
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { session: null, client: '', data: null };
+  var state = { session: null, client: '', data: null, team: '' };
 
   function b64url(bytes) {
     var s = '';
@@ -71,6 +71,9 @@
 
   function signOut() {
     state.session = null;
+    state.team = '';
+    $('team-list').textContent = '';
+    $('team').hidden = true;
     try { localStorage.removeItem(KEY_SESSION); } catch (e) { /* nothing saved */ }
     show('signin');
   }
@@ -165,11 +168,61 @@
       ? 'From: ' + Object.keys(d.channels).map(function (c) { return (CHANNEL[c] || c) + ' ' + d.channels[c]; }).join(' · ') : '';
     $('export').hidden = d.client.role !== 'owner';
 
+    team(d.client);
+
     var list = $('list');
     list.textContent = '';
     d.leads.forEach(function (l) { list.appendChild(row(l, d.statuses, now)); });
     $('empty').hidden = d.leads.length > 0;
     $('foot').textContent = (d.cut ? 'Showing the newest ' + d.leads.length + ' of ' + d.total + '. ' : '') + 'Leads are kept ' + d.retention_days + ' days.';
+  }
+
+  // ---------- the owner's team ----------
+  function teamUrl(path) { return path + '?client=' + encodeURIComponent(state.client); }
+
+  function team(client) {
+    var owner = client.role === 'owner';
+    $('team').hidden = !owner;
+    if (!owner) { state.team = ''; $('team-list').textContent = ''; return; }
+    if (state.team === client.id) return; // already shown for this business
+    state.team = client.id;
+    $('team-list').textContent = '';
+    say('team-msg', '');
+    call(teamUrl('/api/client/members')).then(function (d) { if (state.team === client.id) renderTeam(d.members); })
+      .catch(function (e) { state.team = ''; say('team-msg', e.message); });
+  }
+
+  function renderTeam(members) {
+    var list = $('team-list');
+    list.textContent = '';
+    members.forEach(function (m) {
+      var li = el('li');
+      li.appendChild(el('span', null, m.email + (m.role === 'owner' ? ' (owner)' : '')));
+      if (m.role !== 'owner') {
+        var remove = el('button', 'ghost', 'Remove');
+        remove.type = 'button';
+        remove.addEventListener('click', function () {
+          if (window.confirm('Remove ' + m.email + '? They lose access at once.')) changeTeam('/api/client/members/remove', m.email, remove);
+        });
+        li.appendChild(remove);
+      }
+      list.appendChild(li);
+    });
+  }
+
+  function changeTeam(path, email, control) {
+    var client = state.client;
+    control.disabled = true;
+    say('team-msg', '');
+    return call(teamUrl(path), { method: 'POST', body: { email: email } })
+      .then(function (d) {
+        if (state.client !== client) return false;
+        renderTeam(d.members);
+        say('team-msg', path.indexOf('/remove') > 0 ? 'Removed.' : 'Added. Ask them to sign in here with that Google account.');
+        return true;
+      })
+      .catch(function (e) { say('team-msg', e.message); return false; })
+      .then(function (done) { control.disabled = false; return done; });
   }
 
   function el(tag, cls, text) {
@@ -255,6 +308,10 @@
     $('signout').addEventListener('click', signOut);
     $('refresh').addEventListener('click', load);
     $('export').addEventListener('click', exportCsv);
+    $('team-add').addEventListener('submit', function (e) {
+      e.preventDefault();
+      changeTeam('/api/client/members', $('team-email').value.trim(), e.target.querySelector('button')).then(function (done) { if (done) $('team-email').value = ''; });
+    });
     $('business').addEventListener('change', function () { state.client = $('business').value; $('site').value = ''; load(); });
     ['status', 'site'].forEach(function (id) { $(id).addEventListener('change', load); });
     var timer = null;
