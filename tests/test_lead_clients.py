@@ -175,6 +175,21 @@ call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted"}, staff)
 assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) is None
 print("  ok  level and Needs reply, the Today list, filters and pages")
 
+# ---- a lead added by hand ----
+add = {"site": asha, "name": "Walk In", "phone": "98111 22233", "how": "walk_in", "note": "Asked about May"}
+status, got, _, logs = call("POST", "/api/client/leads", add, staff)
+assert status == 201 and got["outcome"] == "new" and "9811" not in logs, got
+made = call("GET", "/api/client/leads", session=owner, query={"via": "manual"})[1]["leads"]
+assert [(x["name"], x["level"], x["how"], x["channel"]) for x in made] == [("Walk In", "interested", "walk_in", "manual")]
+status, got, _, _ = call("POST", "/api/client/leads", {**add, "how": "call", "level": "hot"}, staff)
+assert status == 200 and got["outcome"] == "merged" and got["id"] == made[0]["id"]
+assert call("GET", "/api/client/leads", session=owner, query={"via": "manual"})[1]["leads"][0]["level"] == "hot"
+for bad in ({"phone": ""}, {"phone": "12"}, {"phone": "", "email": "x"}, {"level": "warm"}, {"how": "pigeon"}, {"name": "see http://x"}, {"site": ""}):
+    assert call("POST", "/api/client/leads", {**add, **bad}, staff)[0] == 400, bad
+assert call("POST", "/api/client/leads", {**add, "site": chai}, staff)[0] == 404, "another business's project"
+assert call("POST", "/api/client/leads", add, stranger)[0] == 403
+print("  ok  the team adds a call or visit by hand, once per person per project, only to their own projects")
+
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
 assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"
@@ -182,12 +197,12 @@ assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLI
 status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
 assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
 assert [c["id"] for c in call("GET", "/api/admin/leads/clients", session=admin)[1]["clients"]] == ["chai"]
-assert len(leads._all()) == 9, "deleting a client deletes no lead"
+assert len(leads._all()) == 10, "deleting a client deletes no lead"
 print("  ok  removing a member, an old session or deleting a client takes access away at once; leads stay")
 
 # ---- the admin's lead routes still work beside the new ones ----
 status, body, _, _ = call("GET", "/api/admin/leads", session=admin)
-assert status == 200 and len(body["leads"]) == 9
+assert status == 200 and len(body["leads"]) == 10
 print("  ok  the admin's Leads tab is unchanged")
 
 # ---- a client is a role of its own: portal sessions do not open the client routes, and a client session opens nothing else ----

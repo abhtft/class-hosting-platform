@@ -49,3 +49,5 @@ select, input, textarea { border: 1px solid var(--line); border-radius: 8px; pad
 .chip.hot, .chip.reply { color: var(--warn); border-color: var(--warn); font-weight: 600; }
 .chip.interested { color: var(--good); border-color: var(--good); }
 #more:not([hidden]) { display: block; margin: 12px auto; }
+#add-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#add-form input { flex: 1 1 180px; }

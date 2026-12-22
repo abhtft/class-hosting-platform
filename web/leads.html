@@ -56,6 +56,32 @@
   </section>
 
   <p id="dash-msg" class="msg" role="status" hidden></p>
+  <details id="add" class="team">
+    <summary>Add a lead (call, e-mail or visit)</summary>
+    <form id="add-form">
+      <select id="add-site" aria-label="Project"></select>
+      <select id="add-how" aria-label="How they got in touch">
+        <option value="call">Phone call</option>
+        <option value="email">E-mail</option>
+        <option value="walk_in">Walk-in</option>
+        <option value="other">Other</option>
+      </select>
+      <input id="add-name" aria-label="Name" placeholder="Name" maxlength="80">
+      <input id="add-phone" type="tel" aria-label="Phone" placeholder="Phone number" maxlength="20">
+      <input id="add-email" type="email" aria-label="E-mail" placeholder="E-mail" maxlength="120">
+      <input id="add-interest" aria-label="Interest" placeholder="Interested in" maxlength="40" list="add-interests">
+      <datalist id="add-interests"></datalist>
+      <select id="add-level" aria-label="Level">
+        <option value="hot">Hot: call today</option>
+        <option value="interested" selected>Interested</option>
+        <option value="neutral">Neutral</option>
+      </select>
+      <input id="add-note" aria-label="Note" placeholder="What they asked" maxlength="300">
+      <button type="submit">Add lead</button>
+    </form>
+    <p class="muted small">Give a phone number or an e-mail. Someone already in this project is updated, not added twice.</p>
+    <p id="add-msg" class="msg" role="status" hidden></p>
+  </details>
   <details id="team" class="team" hidden>
     <summary>Team: who can see these leads</summary>
     <ul id="team-list"></ul>

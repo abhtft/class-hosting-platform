@@ -427,6 +427,59 @@ def client_update(user, query, lid, body, now):
     return view
 
 
+HOW = {"call": "phone call", "email": "e-mail", "walk_in": "walk-in", "other": "other"}  # how they got in touch, for a lead added by hand
+
+
+def client_add(user, query_client, body, now):
+    """A call, e-mail or visit the platform cannot see, typed in by the team. The same person on the same project joins their lead."""
+    import lead_intent
+    client, _ = _pick(user, query_client)
+    body = body or {}
+    sites = list(client.get("sites") or [])
+    slug = body.get("site") or (sites[0] if len(sites) == 1 else "")
+    if slug not in sites:
+        raise PortalError(400 if not slug else 404, "Choose the project." if not slug else "That site is not part of this business.")
+    item = leads.site_item(slug)
+    if not item:
+        raise PortalError(404, "That project was not found.")
+    text = {}
+    for key, limit in (("name", leads.FIELD_MAX["name"]), ("email", leads.FIELD_MAX["email"]), ("interest", leads.TEXT_MAX["interest"]),
+                       ("note", leads.FIELD_MAX["note"])):
+        value = leads._clean(body.get(key), limit + 1)
+        if len(value) > limit or leads.LINK_RE.search(value):
+            raise PortalError(400, f"{key} has at most {limit} characters and no links.")
+        text[key] = value
+    raw = str(body.get("phone") or "").strip()
+    phone = leads.normalise_phone(raw) if raw else ""
+    if raw and not phone:
+        raise PortalError(400, "That phone number is not valid.")
+    email = text["email"].lower()
+    if email and not leads.EMAIL_RE.match(email):
+        raise PortalError(400, "That e-mail address is not valid.")
+    if not (phone or email):
+        raise PortalError(400, "Give a phone number or an e-mail address.")
+    level = body.get("level") or "interested"
+    if level not in lead_intent.LEVELS:
+        raise PortalError(400, f"level is one of {', '.join(lead_intent.LEVELS)}.")
+    how = body.get("how") or "call"
+    if how not in HOW:
+        raise PortalError(400, f"how is one of {', '.join(HOW)}.")
+    who = leads.person_key(phone, email)
+    existing = leads.find_person(slug, who, now)
+    if existing:
+        leads.merge_lead(existing, now, channel="manual", level=level, interest=text["interest"], note=text["note"], name=text["name"],
+                         email=email, how=how)
+        lid, outcome = leads.lead_id(existing["pk"]), "merged"
+    else:
+        source = {"page": "", "ref": "", "utm": {}, "click": {}, "vid": "", "lang": ""}
+        lead = leads.new_lead(item, who, now, name=text["name"], phone=phone, email=email, interest=text["interest"], note=text["note"],
+                              source=source, consent={"version": "added_by_business", "adult": None, "marketing": False, "at": now},
+                              channel="manual", level=level, how=how)  # no alert e-mail: the business typed it in itself
+        lid, outcome = leads.lead_id(lead["pk"]), "new"
+    portal.log("lead_client_add", client=client["id"], user=user.get("sub", ""), lead=lid, outcome=outcome)
+    return {"id": lid, "outcome": outcome}
+
+
 def client_export(user, query, now):
     client, role = _pick(user, query.get("client"))
     if role != "owner":
@@ -492,7 +545,7 @@ def team_change(user, query_client, body, remove, now):
 
 
 def client_route(method, path, body, query, event, now):
-    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET), /api/client/leads/export (GET),
+    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/leads/export (GET),
     /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
@@ -510,6 +563,9 @@ def client_route(method, path, body, query, event, now):
         return 200, team_change(user, query.get("client"), body, path.endswith("/remove"), now)
     if (method, path) == ("GET", "/api/client/leads"):
         return 200, client_list(user, query, now)
+    if (method, path) == ("POST", "/api/client/leads"):
+        out = client_add(user, query.get("client"), body, now)
+        return (201 if out["outcome"] == "new" else 200), out
     if (method, path) == ("GET", "/api/client/leads/export"):
         return 200, client_export(user, query, now)
     one = re.fullmatch(r"/api/client/leads/([a-z0-9~-]{1,60})", path)

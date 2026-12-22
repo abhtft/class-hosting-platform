@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Client app: add a lead by hand (Lambda and client app; no AWS resource change; no kit change).** The team records a phone call, e-mail or walk-in under **Add a lead**; a person already in that project is updated instead.
+- **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entry below.
+- **Tests:** `tests/test_lead_clients.py`.
+
 **Client app: a Today list, levels, sources and filters (Lambda and client app; no AWS resource change; no kit change).** The business's app opens on who to call today, filters by level, source, interest, status and project, shows where each lead came from, pages past 500 and lets the team change the level or clear Needs reply. The CSV adds level and last message.
 - **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads*` files to the `leads` project.
 - **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_app.mjs`.

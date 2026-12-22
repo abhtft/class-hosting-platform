@@ -98,6 +98,8 @@ A business you work for reads its own leads in a small app of its own, **apart f
 3. **They sign in with Google.** Only an address named on a client gets in; the portal's sign-in rules (token-only, invite, domain, request) do not apply to clients, and no portal user is made. Google's return address is still the portal's `/student.html`; `web/portal-switch.js` hands a return that the client app started (its `state` begins `leads-d-` or `leads-p-`) back to the app at `leads.<domain>` or `/leads.html`, on the portal's own domain only. So no sign-in setting changes.
 4. **What they see:** two views. **Today** lists hot leads not yet called (or who came back), then those marked Needs reply, then interested leads still New after two days. **All leads** has everyone, newest activity first, 100 at a time (**Show more**), with filters for level, source, interest, status and project. Each lead shows where it came from (website form, website chat, WhatsApp, Messenger, Instagram, Meta ad, added by hand; all of them if more than one), the site, the bot, when they last wrote, and Call, WhatsApp and e-mail links. The team can change the level and status, clear Needs reply and keep notes. Owners can download a CSV of every lead matching the filters.
 
+   **Add a lead** records a phone call, e-mail or walk-in, which the platform cannot see by itself: a phone number or an e-mail, and optionally a name, interest, level (Interested if not chosen) and a note. The same person on the same project joins their lead instead of making another. No alert e-mail is sent for it.
+
 | Who | Sees | Can do |
 |---|---|---|
 | owner | the business's leads, full contacts, channel and source; who is on the team | set level, status and notes, download a CSV, add and remove staff |

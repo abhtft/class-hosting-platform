@@ -11,6 +11,7 @@
   var DAY = 86400;
   var CHANNEL = { form: 'Website form', meta_ad: 'Meta ad', chat: 'Chat', whatsapp: 'WhatsApp', web_chat: 'Website chat',
     messenger: 'Messenger', instagram: 'Instagram', manual: 'Added by hand' };
+  var HOW = { call: 'phone call', email: 'e-mail', walk_in: 'walk-in', other: 'other' };
   var LEVEL = { hot: 'Hot', interested: 'Interested', neutral: 'Neutral' };
   var STATUS = { new: 'New', contacted: 'Called', qualified: 'Qualified', won: 'Won', lost: 'Lost', spam: 'Spam' };
 
@@ -180,6 +181,13 @@
     choices('site', 'Every project', d.client.sites, siteName);
     $('site').hidden = d.client.sites.length < 2;
 
+    var addSite = $('add-site'), keepSite = addSite.value;
+    addSite.textContent = '';
+    d.client.sites.forEach(function (slug) { option(addSite, slug, siteName(slug), slug === keepSite); });
+    addSite.hidden = d.client.sites.length < 2;
+    $('add-interests').textContent = '';
+    interests.forEach(function (v) { option($('add-interests'), v, v, false); });
+
     var now = Date.now() / 1000;
     $('t-hot').textContent = d.todo.hot;
     $('t-reply').textContent = d.todo.reply;
@@ -265,7 +273,9 @@
     var top = el('div', 'top');
     var left = el('div');
     left.appendChild(el('div', 'name', l.name || '(no name)'));
-    var from = (l.channels && l.channels.length ? l.channels : [l.channel || 'form']).map(function (c) { return CHANNEL[c] || c; }).join(' + ');
+    var from = (l.channels && l.channels.length ? l.channels : [l.channel || 'form']).map(function (c) {
+      return (CHANNEL[c] || c) + (c === 'manual' && HOW[l.how] ? ' (' + HOW[l.how] + ')' : '');
+    }).join(' + ');
     var bits = [from, siteName(l.slug), 'last ' + ago(l.last_at || l.created_at)];
     if (l.bot) bits.splice(1, 0, 'bot ' + l.bot);
     if (l.interests && l.interests.length) bits.unshift(l.interests.join(', '));
@@ -336,6 +346,22 @@
       .then(function () { control.disabled = false; });
   }
 
+  function addLead(e) {
+    e.preventDefault();
+    var button = e.target.querySelector('button'), body = {};
+    ['site', 'how', 'name', 'phone', 'email', 'interest', 'level', 'note'].forEach(function (k) { body[k] = $('add-' + k).value.trim(); });
+    button.disabled = true;
+    say('add-msg', '');
+    call('/api/client/leads?client=' + encodeURIComponent(state.client), { method: 'POST', body: body })
+      .then(function (d) {
+        ['name', 'phone', 'email', 'interest', 'note'].forEach(function (k) { $('add-' + k).value = ''; });
+        say('add-msg', d.outcome === 'new' ? 'Added.' : 'This person was already here. Their lead is updated.');
+        return load();
+      })
+      .catch(function (err) { say('add-msg', err.message); })
+      .then(function () { button.disabled = false; });
+  }
+
   function exportCsv() {
     var q = new URLSearchParams({ client: state.client }); // the same filters as on screen, so the file matches them
     FILTERS.forEach(function (id) { if ($(id).value) q.set(id, $(id).value); });
@@ -360,6 +386,7 @@
     $('more').addEventListener('click', function () { load(state.data.leads.length); });
     ['today', 'all'].forEach(function (v) { $('tab-' + v).addEventListener('click', function () { setView(v); }); });
     $('export').addEventListener('click', exportCsv);
+    $('add-form').addEventListener('submit', addLead);
     $('team-add').addEventListener('submit', function (e) {
       e.preventDefault();
       changeTeam('/api/client/members', $('team-email').value.trim(), e.target.querySelector('button')).then(function (done) { if (done) $('team-email').value = ''; });
