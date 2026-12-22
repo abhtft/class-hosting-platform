@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 22 Dec 2026, through PR #151 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 23 Dec 2026, through PR #164 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,7 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
-| 22 Dec | **F-lead-intent** Every chat person is a lead with a level and an interest; client Today list, add by hand, insights | PR open | four stacked branches merged in this PR (Claude) | Dev `plan`, `apply`; add a Save lead tool to a bot |
+| 23 Dec | **F-lead-intent** Every chat person is a lead with a level and an interest; client app rebuilt like the Leads screen (numbers, board, table, graphs) | PR open (the rebuild); phases 1–4 merged | dashboard rebuild on `claude/F-lead-intent-dashboard` (Claude) | Merge; dev `plan`, `apply`, publish the three `web/leads*` files; add a Save lead tool to a bot |
 | 22 Dec | **F-alias-signin** Google sign-in on a site's public name: one sign-in address per site (the public name when set), the gateway sends a login on the other address there; no kit change (plan: [docs/plans/F-alias-signin.md](docs/plans/F-alias-signin.md)) | Planned | #163 (Claude) | Tonight's night run builds CP1 as a draft PR |
 | 22 Dec | **F-env-json** A website's backend keys as editable JSON: platform keys listed by name only and locked, the user's own keys with values in a form or a JSON box to copy or paste over; owner, admins and users alike (plan: [docs/plans/F-env-json.md](docs/plans/F-env-json.md)) | Planned | #162 (Claude) | Tonight's night run builds CP1 as a draft PR |
 | 22 Dec | **F-lead-app** One owner per business, one business per site; only the platform owner makes businesses and names owners; business owners add and remove their own staff in the client app | Merged | #161 (Claude) | Dev `plan`, `apply`, `portal-publish`, republish `leads`; check **Leads → Clients** for two owners or a shared site |

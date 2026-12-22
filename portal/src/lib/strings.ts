@@ -2,30 +2,10 @@
 // The glossary (VERBS) fixes one word per action: the same act is never "Delete" in one place and "Remove" in another.
 
 import { PRODUCT_NAME } from './brand';
+import { LEAD_WORDS } from './lead-words';
+import { VERBS } from './verbs';
 
-export const VERBS = {
-  approve: 'Approve',
-  decline: 'Decline',
-  extend: 'Extend',
-  takeOffline: 'Take offline',
-  bringOnline: 'Bring online',
-  revoke: 'Revoke',
-  markDone: 'Mark done',
-  undo: 'Undo',
-  cancel: 'Cancel',
-  save: 'Save',
-  close: 'Close',
-  open: 'Open',
-  export: 'Export',
-  copy: 'Copy',
-  signIn: 'Sign in',
-  signOut: 'Sign out',
-  retry: 'Try again',
-  create: 'Create',
-  publish: 'Publish',
-  makeLive: 'Make live',
-  forget: 'Forget',
-} as const;
+export { VERBS };
 
 export const S = {
   app: { name: PRODUCT_NAME, teacher: 'Admin console', student: 'My workspace', owner: 'Owner', admin: 'Admin', skip: 'Skip to content' },
@@ -977,7 +957,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
   leads: {
     title: 'Leads',
     description: 'Every enquiry from every site, from first contact to won.',
-    statuses: { new: 'New', contacted: 'Contacted', qualified: 'Qualified', won: 'Won', lost: 'Lost', spam: 'Spam' } as Record<string, string>,
+    statuses: LEAD_WORDS.statuses,
     kpi: {
       total: 'Leads',
       collecting: (n: number) => `${n} site${n === 1 ? '' : 's'} collecting`,
@@ -995,10 +975,10 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       title: 'Sites', description: 'Leads per site. Open a site to change its lead card.', site: 'Site', card: 'Card', on: 'On', off: 'Off',
       total: 'Leads', new: 'New', week: 'This week', won: 'Won', last: 'Last lead', never: 'none yet',
     },
-    views: { board: 'Board', table: 'Table', label: 'View' },
+    views: LEAD_WORDS.views,
     filters: { site: 'Site', allSites: 'All sites', status: 'Status', anyStatus: 'Any status', search: 'Search name, phone, tag, campaign…', clear: 'Clear filters' },
     actions: { export: 'Export CSV', short: 'Short CSV', perSite: 'Per-site CSV', forget: 'Delete a person…', notice: 'Edit the notice…', more: 'More', refresh: 'Refresh' },
-    columns: { when: 'When', name: 'Name', site: 'Site', contact: 'Contact', interests: 'Interested in', source: 'Source', status: 'Status', select: 'Select', selectAll: 'Select all' },
+    columns: LEAD_WORDS.columns,
     bulk: {
       selected: (n: number) => `${n} selected`, setStatus: 'Set status', addTag: 'Add tag', delete: 'Delete', clear: 'Clear',
       tagTitle: (n: number) => `Add a tag to ${n} lead${n === 1 ? '' : 's'}`, tagLabel: 'Tag', tagHint: 'Short words such as hot or evening.',
@@ -1016,7 +996,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       forgotten: (n: number) => `${n} lead${n === 1 ? '' : 's'} deleted everywhere`,
       noticeSaved: 'Notice saved. Open cards pick it up on the next page load.',
     },
-    board: { empty: 'No leads here', drag: 'Drag a card to another column, or use its menu, to change its status.', moveTo: 'Move to', visits: (n: number) => `${n} visits` },
+    board: LEAD_WORDS.board,
     drawer: {
       notFound: 'This lead is not in the list any more. It may have been deleted, or it is older than the newest shown.',
       contact: 'Contact', call: 'Call', whatsapp: 'WhatsApp', email: 'E-mail', status: 'Status', interests: 'Interested in', message: 'Their message',

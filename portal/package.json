@@ -6,7 +6,7 @@
   "description": "The teacher and student portal (React). Built into web/app/ by `npm run build`; the built files are committed so teachers never need a build step.",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/whats-new.mjs && tsc --noEmit && vite build && node scripts/stamp.mjs",
+    "build": "node scripts/whats-new.mjs && tsc --noEmit && vite build && vite build -c vite.client.config.ts && node scripts/client-copy.mjs && node scripts/stamp.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",

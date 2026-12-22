@@ -4,14 +4,17 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ago, dateTime } from '@/lib/format';
-import { STATUSES, sourceOf, type Lead } from '@/lib/leads';
-import { S } from '@/lib/strings';
+import { STATUSES, sourceOf, type Lead } from '@/lib/lead-model';
+import { LEAD_WORDS } from '@/lib/lead-words';
 import { StatusBadge } from './StatusBadge';
 
-const C = S.leads.columns;
+const C = LEAD_WORDS.columns;
 
-export function LeadsTable({ leads, selection, onSelection, onOpen }: {
-  leads: Lead[]; selection: RowSelectionState; onSelection: (next: RowSelectionState) => void; onOpen: (id: string) => void;
+export function LeadsTable({ leads, selection, onSelection, onOpen, siteLabel = (l) => l.slug, sourceLabel = sourceOf, siteHeader = C.site }: {
+  leads: Lead[]; onOpen: (id: string) => void;
+  /** Ticking rows for bulk changes; leave both out for a table without ticks (the client app). */
+  selection?: RowSelectionState; onSelection?: (next: RowSelectionState) => void;
+  siteLabel?: (lead: Lead) => string; sourceLabel?: (lead: Lead) => string; siteHeader?: string;
 }) {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'created_at', desc: true }]);
   const columns = useMemo<ColumnDef<Lead>[]>(() => [
@@ -34,18 +37,18 @@ export function LeadsTable({ leads, selection, onSelection, onOpen }: {
         </button>
       ),
     },
-    { accessorKey: 'slug', header: C.site },
+    { id: 'slug', header: siteHeader, accessorFn: siteLabel },
     { id: 'contact', header: C.contact, accessorFn: (l) => l.phone || l.email || '', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.phone || row.original.email}</span> },
     { id: 'interests', header: C.interests, accessorFn: (l) => (l.interests ?? []).join(', ') },
-    { id: 'source', header: C.source, accessorFn: sourceOf, cell: ({ getValue }) => <span className="text-muted">{String(getValue())}</span> },
+    { id: 'source', header: C.source, accessorFn: sourceLabel, cell: ({ getValue }) => <span className="text-muted">{String(getValue())}</span> },
     { accessorKey: 'status', header: C.status, sortingFn: (a, b) => STATUSES.indexOf(a.original.status) - STATUSES.indexOf(b.original.status), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
-  ], [onOpen]);
+  ], [onOpen, siteLabel, sourceLabel, siteHeader]);
 
   const table = useReactTable({
-    data: leads, columns, getRowId: (l) => l.id,
-    state: { sorting, rowSelection: selection },
+    data: leads, columns: onSelection ? columns : columns.slice(1), getRowId: (l) => l.id,
+    state: { sorting, rowSelection: selection ?? {} },
     onSortingChange: setSorting,
-    onRowSelectionChange: (u) => onSelection(typeof u === 'function' ? u(selection) : u),
+    onRowSelectionChange: (u) => onSelection?.(typeof u === 'function' ? u(selection ?? {}) : u),
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
   });
 

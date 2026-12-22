@@ -1,43 +1,36 @@
-// The client app (web/leads.html, web/leads-app.js; docs/LEADS.md "The client app"): the address it calls, that it puts data on the page only
-// as text, that it carries no inline script (the portal's and sites' security policies allow only files), and that the portal publishes it.
+// The client app (portal/src/client/, built to web/leads.html, web/leads-app.js, web/leads-app.css; docs/LEADS.md "The client app"): that the
+// built page carries no inline script (the sites' security policies allow only files), none of the admin's screens or calls, and that the portal
+// publishes it. Its behaviour is tested in portal/src/client/*.test.ts and portal/e2e/client.spec.ts.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const html = read('web/leads.html');
 const js = read('web/leads-app.js');
+const src = readdirSync(join(root, 'portal/src/client')).filter((f) => !f.includes('.test.')).map((f) => read(`portal/src/client/${f}`)).join('\n');
 
-// ---- the API's address: this page's own, or deploy.<domain> from leads.<domain>; nothing else ----
-const box = { location: { hostname: 'x' }, document: { readyState: 'loading', addEventListener() {}, getElementById() { return null; } }, URLSearchParams };
-box.window = box;
-vm.runInNewContext(js, box);
-const base = box.leadsAppApiBase;
-assert.equal(base('leads.margdarshakss.com'), 'https://deploy.margdarshakss.com');
-assert.equal(base('leads.dev.margdarshakss.com'), 'https://deploy.dev.margdarshakss.com');
-assert.equal(base('deploy.margdarshakss.com'), '', 'under the portal it calls its own address');
-assert.equal(base('evil.example.com'), '');
-assert.equal(base('leads.example.com/x'), '');
-console.log('  ok  the app calls its own address, or deploy.<domain> from leads.<domain>');
-
-// ---- data goes on the page as text only ----
-assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(js), 'no HTML from data, no eval');
-assert.ok(/textContent/.test(js));
-assert.ok(/credentials: 'omit'/.test(js), 'no cookies go with its calls');
-assert.ok(/rel = 'noopener noreferrer'/.test(js), 'WhatsApp links open without a way back to the app');
-console.log('  ok  the app writes data as text only and sends no cookies');
-
-// ---- files only: no inline script, no inline handler ----
-assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), ['<script src="leads-app.js" defer></script>'.replace('</script>', '')]);
+// ---- files only: one script of our own, no inline script or handler ----
+assert.deepEqual([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => [/src="\.\/leads-app\.js"/.test(m[0]), m[1]]), [[true, '']]);
 assert.ok(!/\son[a-z]+=/.test(html), 'no inline event handlers');
-assert.ok(/<meta name="robots" content="noindex">/.test(html) && /<meta name="lead-widget" content="off">/.test(html), 'not indexed, and no lead card on the app itself');
+assert.ok(/<link rel="stylesheet"[^>]*href="\.\/leads-app\.css">/.test(html));
+assert.ok(/<meta name="robots" content="noindex">/.test(html) && /<meta name="lead-widget" content="off">/.test(html) && /<meta name="referrer" content="no-referrer">/.test(html),
+  'not indexed, no lead card on the app itself, and the address is not passed on');
 console.log('  ok  the page loads only its own files and is kept out of search');
+
+// ---- the client's download has the client's calls only ----
+assert.ok(!js.includes('/api/admin') && !js.includes('/api/student'), 'no admin or student call is in the client app');
+assert.ok(js.includes('/api/client/leads') && js.includes('deploy.'));
+assert.ok(!/dangerouslySetInnerHTML|innerHTML|eval\(|new Function/.test(src), 'no HTML from data, no eval');
+assert.ok(/credentials: 'omit'/.test(src), 'no cookies go with its calls');
+assert.ok(!/target="_blank"(?![^>]*rel="noopener noreferrer")/.test(src), 'WhatsApp links open without a way back to the app');
+assert.ok(js.length < 1_000_000, `the client app's script stays under 1 MB (now ${js.length})`);
+console.log('  ok  the app calls only the client routes, writes text only and sends no cookies');
 
 // ---- the portal publishes it ----
 const { portalPageFiles } = await import(pathToFileURL(join(root, 'starter', 'publish-files.mjs')).href);
 const pages = new Map(portalPageFiles(root));
 for (const f of ['leads.html', 'leads-app.js', 'leads-app.css']) assert.ok(pages.has(f), `${f} is published with the portal`);
-console.log('test_lead_app.mjs: the client app calls only the platform, writes text only and is published with the portal');
+console.log('test_lead_app.mjs: the client app calls only its own routes and is published with the portal');

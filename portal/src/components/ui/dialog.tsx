@@ -2,7 +2,7 @@ import * as D from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { VERBS } from '@/lib/strings';
+import { VERBS } from '@/lib/verbs';
 
 export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
