@@ -337,7 +337,11 @@
   }
 
   function exportCsv() {
-    call('/api/client/leads/export?client=' + encodeURIComponent(state.client)).then(function (d) {
+    var q = new URLSearchParams({ client: state.client }); // the same filters as on screen, so the file matches them
+    FILTERS.forEach(function (id) { if ($(id).value) q.set(id, $(id).value); });
+    if ($('q').value.trim()) q.set('q', $('q').value.trim());
+    if (state.view === 'today') q.set('view', 'today');
+    call('/api/client/leads/export?' + q.toString()).then(function (d) {
       var url = URL.createObjectURL(new Blob([d.csv], { type: 'text/csv' }));
       var a = el('a');
       a.href = url;
