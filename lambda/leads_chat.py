@@ -49,12 +49,12 @@ def check(site, tenant_id):
     return _invoke({"kind": KIND, "check": True, "site": site, "tenant_id": tenant_id, "agent_id": "studio-test"})
 
 
-def seen(*, site, tenant_id, agent_id, contact_id, name, phone, email, channel, text, handover_reason):
+def seen(*, site, tenant_id, agent_id, contact_id, name, phone, email, channel, text, handover_reason, missed=False):
     """Worker side: tell the leads function who wrote. It does not wait, and a failure only loses this update, never the reply."""
     if not enabled():
         return False
     payload = {"kind": SEEN, "site": site, "tenant_id": tenant_id, "agent_id": agent_id, "contact_id": contact_id, "name": name, "phone": phone,
-               "email": email, "channel": channel, "text": text[:2000], "handover": handover_reason}
+               "email": email, "channel": channel, "text": text[:2000], "handover": handover_reason, "missed": bool(missed)}
     _lambda().invoke(FunctionName=os.environ["LEADS_FUNCTION"], InvocationType="Event", Payload=json.dumps(payload).encode("utf8"))
     return True
 
@@ -128,15 +128,17 @@ def _keep_contact(item, event, tenant, agent, now):
     who = leads.person_key(phone, email, contact)
     existing = leads.find_person(item["slug"], who, now)
     chat = {"business": tenant, "agent": agent}
+    missed = 1 if event.get("missed") is True else 0  # a count only: the question itself stays in Studio
     if existing:
         leads.merge_lead(existing, now, channel=channel, level=seen["level"], interest=seen["interest"], name=name, email=email,
-                         needs_reply=seen["needs_reply"], chat=chat, messages=int(existing.get("messages") or 0) + 1)
+                         needs_reply=seen["needs_reply"], chat=chat, messages=int(existing.get("messages") or 0) + 1,
+                         unanswered=int(existing.get("unanswered") or 0) + missed)
         return "merged"
     source = {"page": "", "ref": "", "utm": {"utm_source": "chat", "utm_medium": "studio_agent", "utm_campaign": agent[:leads.FIELD_MAX["utm"]]},
               "click": {}, "vid": "", "lang": "", "chat": chat}
     lead = leads.new_lead(item, who, now, name=name, phone=phone, email=email, interest=seen["interest"], note="", source=source,
                           consent={"version": "chat_message", "adult": None, "marketing": False, "at": now}, channel=channel,
-                          level=seen["level"], contact=contact, messages=1)
+                          level=seen["level"], contact=contact, messages=1, unanswered=missed)
     if seen["needs_reply"]:
         leads.store().update(lead["pk"], {"needs_reply": True})
     if seen["level"] != "neutral" or seen["needs_reply"]:  # a "hello" alone is not worth an e-mail

@@ -51,3 +51,8 @@ select, input, textarea { border: 1px solid var(--line); border-radius: 8px; pad
 #more:not([hidden]) { display: block; margin: 12px auto; }
 #add-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #add-form input { flex: 1 1 180px; }
+.total { font-weight: 600; margin: 12px 0; }
+.insight { overflow-x: auto; margin-bottom: 16px; }
+.insight h2 { font-size: 15px; margin: 0 0 6px; }
+.insight table { width: 100%; border-collapse: collapse; }
+.insight th, .insight td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }

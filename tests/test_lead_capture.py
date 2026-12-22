@@ -86,6 +86,12 @@ assert seen("hi", T0, phone="", contact_id=77, channel="instagram") == "new" and
 assert len(kept()) == 2
 print("  ok  a form joins the chat lead; a contact with no phone is still kept once")
 
+assert seen("zzq?", T0 + 10, phone="", contact_id=88, missed=True) == "new" and seen("zzq again", T0 + 20, phone="", contact_id=88, missed=True) == "merged"
+assert [leads._lead_view(x)["unanswered"] for x in kept() if x.get("contact", "").endswith(":88")] == [2]
+assert chatwoot_api._bot_missed({"route": "fallback"}) and chatwoot_api._bot_missed({"handover": "stuck"}) and chatwoot_api._bot_missed({"handover": "provider_error"})
+assert not chatwoot_api._bot_missed({"route": "answer"}) and not chatwoot_api._bot_missed({"handover": "person_asked"})
+print("  ok  a message the bot had no answer for is counted on the lead, without its words")
+
 # ---- which site a bot's customers belong to ----
 store = cs.MemoryStore()
 tool = {"id": "take_details", "title": "Take details", "type": "save_lead", "when_to_use": "When the customer wants a call back.", "settings": {"site": "shop"}}

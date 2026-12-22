@@ -145,8 +145,58 @@
 
   function setView(view) {
     state.view = view;
-    ['today', 'all'].forEach(function (v) { $('tab-' + v).setAttribute('aria-pressed', String(v === view)); });
-    load();
+    ['today', 'all', 'insights'].forEach(function (v) { $('tab-' + v).setAttribute('aria-pressed', String(v === view)); });
+    var insights = view === 'insights';
+    $('insights').hidden = !insights;
+    $('listview').hidden = insights;
+    say('dash-msg', '');
+    if (insights) loadInsights(); else load();
+  }
+
+  // ---------- insights ----------
+  function loadInsights() {
+    var q = new URLSearchParams({ client: state.client, days: $('i-days').value || '30' });
+    if ($('i-site').value) q.set('site', $('i-site').value);
+    return call('/api/client/insights?' + q.toString()).then(renderInsights).catch(function (e) { say('dash-msg', e.message); });
+  }
+
+  function table(title, heads, rows) {
+    var box = el('div', 'insight');
+    box.appendChild(el('h2', '', title));
+    if (!rows.length) { box.appendChild(el('p', 'muted small', 'Nothing yet.')); return box; }
+    var t = el('table'), head = el('tr');
+    heads.forEach(function (h) { head.appendChild(el('th', '', h)); });
+    t.appendChild(head);
+    rows.forEach(function (cells) {
+      var tr = el('tr');
+      cells.forEach(function (c) { tr.appendChild(el('td', '', String(c))); });
+      t.appendChild(tr);
+    });
+    box.appendChild(t);
+    return box;
+  }
+
+  function renderInsights(d) {
+    var days = $('i-days'), keep = String(d.days);
+    days.textContent = '';
+    d.periods.forEach(function (p) { option(days, String(p), 'Last ' + p + ' days', String(p) === keep); });
+    var site = $('i-site'), keepSite = site.value;
+    site.textContent = '';
+    option(site, '', 'Every project', !keepSite);
+    state.data.client.sites.forEach(function (s) { option(site, s, siteName(s), s === keepSite); });
+    site.hidden = state.data.client.sites.length < 2;
+    $('i-total').textContent = d.leads + ' leads · ' + d.hot + ' hot · ' + d.won + ' won · ' + d.waiting + ' not called yet';
+    var box = $('i-tables');
+    box.textContent = '';
+    function rows(list, name) { return list.map(function (g) { return [name(g.key), g.leads, g.hot, g.won]; }); }
+    var heads = ['Leads', 'Hot', 'Won'];
+    box.appendChild(table('By source', ['Source'].concat(heads), rows(d.by_source, function (k) { return CHANNEL[k] || k; })));
+    box.appendChild(table('By interest', ['Interest'].concat(heads), rows(d.by_interest, function (k) { return k || 'Not known'; })));
+    if (d.by_site.length > 1) box.appendChild(table('By project', ['Project'].concat(heads), rows(d.by_site, siteName)));
+    var u = d.unanswered;
+    var missed = table('Questions the bot could not answer', ['Interested in', 'People'], u.interests.map(function (g) { return [g.key, g.people]; }));
+    if (u.people) missed.appendChild(el('p', 'muted small', u.messages + ' messages from ' + u.people + ' people. The wording is in Studio, under the bot’s analytics.'));
+    box.appendChild(missed);
   }
 
   function option(select, value, text, selected) {
@@ -284,6 +334,7 @@
     chips.appendChild(el('span', 'chip ' + l.level, LEVEL[l.level] || l.level));
     if (l.needs_reply) chips.appendChild(el('span', 'chip reply', 'Needs reply'));
     if (l.returned) chips.appendChild(el('span', 'chip', 'Came back'));
+    if (l.unanswered) chips.appendChild(el('span', 'chip reply', 'Bot could not answer' + (l.unanswered > 1 ? ' × ' + l.unanswered : '')));
     left.appendChild(chips);
     top.appendChild(left);
     if (l.todo === 'overdue') top.appendChild(el('span', 'late', 'Waiting ' + ago(l.last_at).replace(' ago', '')));
@@ -384,14 +435,19 @@
     $('signout').addEventListener('click', signOut);
     $('refresh').addEventListener('click', function () { load(); });
     $('more').addEventListener('click', function () { load(state.data.leads.length); });
-    ['today', 'all'].forEach(function (v) { $('tab-' + v).addEventListener('click', function () { setView(v); }); });
+    ['today', 'all', 'insights'].forEach(function (v) { $('tab-' + v).addEventListener('click', function () { setView(v); }); });
+    ['i-days', 'i-site'].forEach(function (id) { $(id).addEventListener('change', loadInsights); });
     $('export').addEventListener('click', exportCsv);
     $('add-form').addEventListener('submit', addLead);
     $('team-add').addEventListener('submit', function (e) {
       e.preventDefault();
       changeTeam('/api/client/members', $('team-email').value.trim(), e.target.querySelector('button')).then(function (done) { if (done) $('team-email').value = ''; });
     });
-    $('business').addEventListener('change', function () { state.client = $('business').value; FILTERS.forEach(function (id) { $(id).value = ''; }); load(); });
+    $('business').addEventListener('change', function () {
+      state.client = $('business').value;
+      FILTERS.concat('i-site').forEach(function (id) { $(id).value = ''; });
+      load().then(function () { if (state.view === 'insights') loadInsights(); });
+    });
     FILTERS.forEach(function (id) { $(id).addEventListener('change', function () { load(); }); });
     var timer = null;
     $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 400); });

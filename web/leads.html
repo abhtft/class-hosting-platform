@@ -42,8 +42,20 @@
   <nav class="tabs" aria-label="View">
     <button type="button" id="tab-today" aria-pressed="true">Today</button>
     <button type="button" id="tab-all" aria-pressed="false">All leads</button>
+    <button type="button" id="tab-insights" aria-pressed="false">Insights</button>
   </nav>
 
+  <section id="insights" hidden>
+    <div class="filters">
+      <select id="i-days" aria-label="Period"></select>
+      <select id="i-site" aria-label="Project for insights"></select>
+    </div>
+    <p id="i-total" class="total"></p>
+    <div id="i-tables"></div>
+  </section>
+
+  <p id="dash-msg" class="msg" role="status" hidden></p>
+  <div id="listview">
   <section class="filters" aria-label="Filters">
     <input id="q" type="search" placeholder="Search name or number" maxlength="80">
     <select id="level" aria-label="Level"><option value="">Every level</option></select>
@@ -55,7 +67,6 @@
     <button type="button" id="refresh" class="ghost">Refresh</button>
   </section>
 
-  <p id="dash-msg" class="msg" role="status" hidden></p>
   <details id="add" class="team">
     <summary>Add a lead (call, e-mail or visit)</summary>
     <form id="add-form">
@@ -97,6 +108,7 @@
   <p id="empty" class="muted" hidden>No leads match.</p>
   <button type="button" id="more" class="ghost" hidden>Show more</button>
   <p class="muted small" id="foot"></p>
+  </div>
 </main>
 </body>
 </html>

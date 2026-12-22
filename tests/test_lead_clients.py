@@ -190,6 +190,22 @@ assert call("POST", "/api/client/leads", {**add, "site": chai}, staff)[0] == 404
 assert call("POST", "/api/client/leads", add, stranger)[0] == 403
 print("  ok  the team adds a call or visit by hand, once per person per project, only to their own projects")
 
+# ---- insights ----
+status, got, _, logs = call("GET", "/api/client/insights", session=staff)
+assert status == 200 and got["leads"] == 7 and got["periods"] == [7, 30, leads.RETENTION_DAYS], got
+assert sum(g["leads"] for g in got["by_source"]) == 7 and sum(g["leads"] for g in got["by_site"]) == 7
+assert "+91" not in json.dumps(got) and "Walk In" not in json.dumps(got), "numbers only"
+pk = leads.pk_for(made[0]["id"])
+leads._store.update(pk, {"unanswered": 2, "status": "spam"})
+assert call("GET", "/api/client/insights", session=owner)[1]["leads"] == 6, "spam is left out"
+leads._store.update(pk, {"status": "won"})
+got = call("GET", "/api/client/insights", session=owner, query={"site": asha, "days": "7"})[1]
+assert got["won"] == 1 and got["unanswered"] == {"people": 1, "messages": 2, "interests": [{"key": "Not known", "people": 1}]}, got
+assert call("GET", "/api/client/insights", session=owner, query={"days": "9"})[0] == 400
+assert call("GET", "/api/client/insights", session=owner, query={"site": chai})[0] == 404
+assert call("GET", "/api/client/insights", session=stranger)[0] == 403
+print("  ok  insights count by source, interest and project, for the person's own business only")
+
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
 assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"

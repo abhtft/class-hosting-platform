@@ -568,6 +568,7 @@ def _lead_view(item, masked=False):
     out["last_at"] = item.get("last_at") or item.get("updated_at") or item.get("created_at")
     out["returned"] = bool(item.get("returned_at"))
     out["how"] = item.get("how", "")
+    out["unanswered"] = int(item.get("unanswered") or 0)
     out["bot"] = (item.get("chat") or {}).get("agent", "")
     out["id"] = lead_id(item["pk"])
     out["marketing"] = bool((item.get("consent") or {}).get("marketing"))

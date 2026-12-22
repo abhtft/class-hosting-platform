@@ -430,6 +430,47 @@ def client_update(user, query, lid, body, now):
 HOW = {"call": "phone call", "email": "e-mail", "walk_in": "walk-in", "other": "other"}  # how they got in touch, for a lead added by hand
 
 
+PERIODS = (7, 30, leads.RETENTION_DAYS)  # the choices on the Insights view
+
+
+def client_insights(user, query, now):
+    """Which sources, interests and projects bring people, and how many of them turn hot or are won. Spam is left out."""
+    client, _ = _pick(user, query.get("client"))
+    days = str(query.get("days") or "30")
+    if not days.isdigit() or int(days) not in PERIODS:
+        raise PortalError(400, f"days is one of {', '.join(map(str, PERIODS))}.")
+    slug = query.get("site") or None
+    if slug and slug not in (client.get("sites") or []):
+        raise PortalError(404, "That site is not part of this business.")
+    since = now - int(days) * leads.DAY
+    rows = [r for r in _business_rows(client, slug) if r.get("status") != "spam" and _last(r) >= since]
+
+    def split(keys):
+        groups = {}
+        for row in rows:
+            for key in keys(row):
+                group = groups.setdefault(key, {"key": key, "leads": 0, "hot": 0, "won": 0})
+                group["leads"] += 1
+                group["hot"] += leads.level_of(row) == "hot"
+                group["won"] += row.get("status") == "won"
+        return sorted(groups.values(), key=lambda g: (-g["leads"], g["key"]))
+
+    missed = [r for r in rows if r.get("unanswered")]
+    portal.log("lead_client_insights", client=client["id"], user=user.get("sub", ""), rows=len(rows))
+    return {"days": int(days), "periods": list(PERIODS), "leads": len(rows), "hot": sum(leads.level_of(r) == "hot" for r in rows),
+            "won": sum(r.get("status") == "won" for r in rows), "waiting": sum(r.get("status", "new") == "new" for r in rows),
+            "by_source": split(lambda r: [r.get("channel") or "form"]),  # where each person first came from, so the parts add up
+            "by_interest": split(lambda r: r.get("interests") or [""]), "by_site": split(lambda r: [r["slug"]]),
+            "unanswered": {"people": len(missed), "messages": sum(int(r["unanswered"]) for r in missed),
+                           "interests": split_count(missed)}}
+
+
+def split_count(rows):
+    """What the people the bot could not answer were interested in, most first."""
+    out = _count([{"i": i} for r in rows for i in (r.get("interests") or [""])], lambda x: x["i"] or "Not known")
+    return [{"key": k, "people": v} for k, v in sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
 def client_add(user, query_client, body, now):
     """A call, e-mail or visit the platform cannot see, typed in by the team. The same person on the same project joins their lead."""
     import lead_intent
@@ -545,7 +586,7 @@ def team_change(user, query_client, body, remove, now):
 
 
 def client_route(method, path, body, query, event, now):
-    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/leads/export (GET),
+    """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/insights (GET), /api/client/leads/export (GET),
     /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
@@ -566,6 +607,8 @@ def client_route(method, path, body, query, event, now):
     if (method, path) == ("POST", "/api/client/leads"):
         out = client_add(user, query.get("client"), body, now)
         return (201 if out["outcome"] == "new" else 200), out
+    if (method, path) == ("GET", "/api/client/insights"):
+        return 200, client_insights(user, query, now)
     if (method, path) == ("GET", "/api/client/leads/export"):
         return 200, client_export(user, query, now)
     one = re.fullmatch(r"/api/client/leads/([a-z0-9~-]{1,60})", path)

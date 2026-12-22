@@ -1558,6 +1558,12 @@ def lead_site(event, deps, department=None):
     return None
 
 
+def _bot_missed(metrics):
+    """Whether the bot had no answer for this message: the fallback reply, or a hand-over that is not one of the chosen triggers."""
+    reason = metrics.get("handover")
+    return metrics.get("route") == "fallback" or bool(reason) and reason not in ("distress", "person_asked", "complaint", "warm_lead", "customer_media")
+
+
 def capture_contact(event, metrics, deps):
     """Keep the person who wrote as a lead, whether or not the answer could be made. Never raises."""
     found = lead_site(event, deps, metrics.get("department"))
@@ -1567,7 +1573,7 @@ def capture_contact(event, metrics, deps):
     try:
         leads_chat.seen(site=found["site"], tenant_id=found["tenant_id"], agent_id=event["agent_id"], contact_id=event.get("contact_id"),
                         name=contact.get("name", ""), phone=contact.get("phone", ""), email=contact.get("email", ""),
-                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"))
+                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"), missed=_bot_missed(metrics))
     except Exception as error:
         log("lead_capture_failed", agent=event.get("agent_id"), error=type(error).__name__)
 

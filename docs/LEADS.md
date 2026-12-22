@@ -100,6 +100,8 @@ A business you work for reads its own leads in a small app of its own, **apart f
 
    **Add a lead** records a phone call, e-mail or walk-in, which the platform cannot see by itself: a phone number or an e-mail, and optionally a name, interest, level (Interested if not chosen) and a note. The same person on the same project joins their lead instead of making another. No alert e-mail is sent for it.
 
+   **Insights** (owner and staff; last 7, 30 or 180 days) counts people by where they first came from, by interest and by project, with how many are hot or won, leaving out spam. It also counts how many people the bot had no answer for and what they were interested in; their wording is not copied here and stays in the bot's analytics in Studio.
+
 | Who | Sees | Can do |
 |---|---|---|
 | owner | the business's leads, full contacts, channel and source; who is on the team | set level, status and notes, download a CSV, add and remove staff |

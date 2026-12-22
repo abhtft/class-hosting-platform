@@ -611,6 +611,7 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `POST /api/client/leads?client=` | `{site, phone or email, name?, interest?, note?, level?, how?}` (client session) | Owner or staff: add a call, e-mail or visit by hand; `{id, outcome: "new" or "merged"}` (201 when new) |
 | `POST /api/client/leads/<lead id>?client=` | `{status?, notes?, level?, needs_reply?}` (client session) | Owner or staff: change one of the business's leads; 404 for any other lead |
 | `GET /api/client/leads/export?client=` (and the list's filters) | | Owner only: `{csv, rows}` (created, site, name, phone, email, interest, status, channel, source, notes, level, last_message) |
+| `GET /api/client/insights?client=&site=&days=7\|30\|180` | (client session) | Owner or staff: `{days, periods, leads, hot, won, waiting, by_source, by_interest, by_site, unanswered: {people, messages, interests}}`; counts only |
 | `GET /api/client/members?client=` | (client session) | Business owner only: `{members: [{email, role}], max}` |
 | `POST /api/client/members?client=`, `POST /api/client/members/remove?client=` | `{email}` | Business owner only: add a person as `staff`, or remove a staff member. The owner is changed by the platform owner only. Returns the new list |
 | `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
