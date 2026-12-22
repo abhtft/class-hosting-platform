@@ -4,7 +4,7 @@ Status: decided 22 Dec 2026 (Ani took all 3 picks in the main channel). Built by
 
 ## Request
 
-A visitor who opens a site through its public name (`alias.py`, docs/PUBLIC_NAME.md) and signs in with Google ends on the real name with `?signin=failed`. Live case on prod: public name `internships`, real name `internships2`. Sign-in must work for a site that has a public name.
+A visitor who opens a site through its public name (`alias.py`, docs/PUBLIC_NAME.md) and signs in with Google ends on the real name with `?signin=failed`. Seen on prod on a live site with a public name. Sign-in must work for a site that has a public name.
 
 ## Cause
 
@@ -23,7 +23,7 @@ Defaults chosen in planning (small, reversible; Ani can strike them in review):
 
 - **The gateway bounces to the host of the stored return address** (`item["auth"]["callback"]`), not to a name it works out. So the moment the gateway change is live, a login on the public name goes to the real name and works, even before a site's sign-in settings move to the public name.
 - **Change the client by making a new one, not by updating it.** The DeployFunction role has `CreateUserPoolClient` and `DeleteUserPoolClient` but **not** `UpdateUserPoolClient` (template.yaml about line 2680), so a new client avoids a template and IAM change, as `ensure_portal_client` already does. The session key stays the same, so people already signed in stay signed in.
-- **Existing sites heal on their next live publish** (`app.py` `live_publish`), so internships2 moves its sign-in to the public name when it is published once more. No separate migration step.
+- **Existing sites heal on their next live publish** (`app.py` `live_publish`), so a live site that already has a public name moves its sign-in to the public name when it is published once more. No separate migration step.
 
 ## How it works today
 
@@ -68,7 +68,7 @@ Defaults chosen in planning (small, reversible; Ani can strike them in review):
 
 - `docs/PUBLIC_NAME.md`: move sign-in from "Nothing changes" to "Changes": Google sign-in runs on the public name; a login on the real name is sent there; people signed in on the real name sign in once more on the public name. Add the custom-domain note.
 - `docs/SIGN_IN.md` (or wherever the app sign-in addresses are described): one line on public names.
-- `CHANGELOG.md` under Unreleased: "**Sign-in on a public name (Lambda only; no AWS resource change; no kit change).**" with what Ani must do (`plan`, `apply`, then publish each site that has a public name and sign-in on once, internships2 on prod) and the tests.
+- `CHANGELOG.md` under Unreleased: "**Sign-in on a public name (Lambda only; no AWS resource change; no kit change).**" with what Ani must do (`plan`, `apply`, then publish once each site that has a public name and sign-in on) and the tests.
 - `FEATURES.md`: update the `F-alias-signin` row (state PR open, next for Ani).
 
 ## Hard constraints
@@ -88,7 +88,7 @@ Defaults chosen in planning (small, reversible; Ani can strike them in review):
    - Set a public name. Open `<public>/join`, sign in with Google: you land signed in on the public name.
    - Open the real name and sign in: you are sent to the public name and land signed in there.
    - Change the public name, then remove it: sign-in follows each time, and works on the real name after removal.
-   - On prod after release: publish internships2 once, then sign in from `internships.margdarshakss.com/join`.
+   - On prod after release: publish the live site that has a public name once, then sign in from its public name's `/join` page.
 
 ## Out of scope
 
