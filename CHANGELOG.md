@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Client app: a Today list, levels, sources and filters (Lambda and client app; no AWS resource change; no kit change).** The business's app opens on who to call today, filters by level, source, interest, status and project, shows where each lead came from, pages past 500 and lets the team change the level or clear Needs reply. The CSV adds level and last message.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads*` files to the `leads` project.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_app.mjs`.
+
 **Every chat person is a lead, with a level and an interest (Lambda; one permission line changes; no new resource; no kit change).** A bot with a live Save lead tool keeps each person who writes as one lead of that site: neutral, interested or hot, with the interest taken from the site's list and a Needs reply mark. A repeat from any source (WhatsApp, form, Meta ad) updates the same lead and keeps it 180 days from then. The first reply of a conversation says the number may be kept. Message text is not stored.
 - **What you must do:** `plan` and `apply`. It starts only for bots that have a live Save lead tool: read the privacy line first (docs/LEADS.md, "Level and interest").
 - **Behaviour change:** the same person on a site no longer makes a new lead after a day.

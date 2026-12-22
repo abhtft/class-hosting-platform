@@ -106,7 +106,8 @@ owner, staff, other, stranger = person("sub-own", owner_mail), person("sub-staff
 status, body, headers, logs = call("GET", "/api/client/leads", session=owner)
 assert status == 200, body
 assert headers["cache-control"] == "no-store"
-assert body["client"] == {"id": "shop", "name": "Asha Shop", "sites": [asha, bina], "role": "owner"}
+assert {k: body["client"][k] for k in ("id", "name", "sites", "role")} == {"id": "shop", "name": "Asha Shop", "sites": [asha, bina], "role": "owner"}
+assert [x["slug"] for x in body["client"]["site_info"]] == [asha, bina]
 assert {lead["slug"] for lead in body["leads"]} == {asha, bina} and body["total"] == 6
 assert all("click" not in lead for lead in body["leads"]) and body["leads"][0]["phone"].startswith("+91"), "full contacts, no ad click ids"
 assert body["counts"]["new"] == 6 and body["channels"] == {"form": 6}
@@ -142,9 +143,37 @@ print("  ok  owners and staff set status and notes; other fields are refused")
 # ---- export: owners only ----
 assert call("GET", "/api/client/leads/export", session=staff)[0] == 403
 status, body, _, logs = call("GET", "/api/client/leads/export", session=owner)
-assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes"
+assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes,level,last_message"
 assert "lead_client_export" in logs and "+91" not in logs
 print("  ok  only the business's owner exports, and the export is logged without contents")
+
+# ---- levels, Needs reply, the Today list, filters and pages ----
+body = call("GET", "/api/client/leads", session=owner)[1]
+assert body["levels"] == {"hot": 6} and body["todo"]["hot"] == 5, body["todo"]  # site-form leads are hot; one is already contacted
+status, got, _, _ = call("POST", f"/api/client/leads/{asha_lead}", {"level": "interested", "needs_reply": True}, staff)
+assert status == 200 and got["lead"]["level"] == "interested" and got["lead"]["needs_reply"] is True
+body = call("GET", "/api/client/leads", session=owner, query={"view": "today"})[1]
+assert body["total"] == 6 and body["leads"][-1]["id"] == asha_lead and body["leads"][-1]["todo"] == "reply", "hot first, then replies"
+assert call("GET", "/api/client/leads", session=owner, query={"level": "interested"})[1]["total"] == 1
+assert call("GET", "/api/client/leads", session=owner, query={"via": "form"})[1]["total"] == 6
+assert call("GET", "/api/client/leads", session=owner, query={"via": "whatsapp"})[1]["total"] == 0
+assert call("GET", "/api/client/leads", session=owner, query={"interest": "Nothing"})[1]["total"] == 0
+assert call("GET", "/api/client/leads", session=owner, query={"level": "warm"})[0] == 400
+assert call("GET", "/api/client/leads", session=owner, query={"offset": "x"})[0] == 400
+kept, lead_clients.PAGE = lead_clients.PAGE, 4
+first = call("GET", "/api/client/leads", session=owner)[1]
+second = call("GET", "/api/client/leads", session=owner, query={"offset": "4"})[1]
+assert (len(first["leads"]), first["cut"], len(second["leads"]), second["cut"]) == (4, True, 2, False)
+assert not {x["id"] for x in first["leads"]} & {x["id"] for x in second["leads"]}
+assert call("GET", "/api/client/leads/export", session=owner)[1]["rows"] == 6, "the export is every lead, not one page"
+lead_clients.PAGE = kept
+# an interested lead still New after two days is on the Today list; calling it takes it off
+call("POST", f"/api/client/leads/{asha_lead}", {"status": "new", "needs_reply": False}, staff)
+later = T0 + 3 * leads.DAY
+assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) == (2, "overdue")
+call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted"}, staff)
+assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) is None
+print("  ok  level and Needs reply, the Today list, filters and pages")
 
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)

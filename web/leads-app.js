@@ -9,8 +9,10 @@
   var KEY_PKCE = 'leads-pkce';
   var KEY_SESSION = 'leads-client-session';
   var DAY = 86400;
-  var CHANNEL = { form: 'Site form', meta_ad: 'Meta ad', chat: 'Chat' };
-  var STATUS = { new: 'New', contacted: 'Called', qualified: 'Interested', won: 'Won', lost: 'Lost', spam: 'Spam' };
+  var CHANNEL = { form: 'Website form', meta_ad: 'Meta ad', chat: 'Chat', whatsapp: 'WhatsApp', web_chat: 'Website chat',
+    messenger: 'Messenger', instagram: 'Instagram', manual: 'Added by hand' };
+  var LEVEL = { hot: 'Hot', interested: 'Interested', neutral: 'Neutral' };
+  var STATUS = { new: 'New', contacted: 'Called', qualified: 'Qualified', won: 'Won', lost: 'Lost', spam: 'Spam' };
 
   /** The API's address: this page's own, or deploy.<domain> when this page is leads.<domain>. */
   function apiBase(host) {
@@ -21,7 +23,8 @@
   var onOwnSite = API !== '';
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { session: null, client: '', data: null, team: '' };
+  var state = { session: null, client: '', data: null, team: '', view: 'today', extra: [] };
+  var FILTERS = ['status', 'site', 'level', 'via', 'interest'];
 
   function b64url(bytes) {
     var s = '';
@@ -108,14 +111,19 @@
   }
 
   // ---------- the dashboard ----------
-  function load() {
-    say('dash-msg', '');
+  function load(offset) {
+    offset = typeof offset === 'number' ? offset : 0;
+    if (!offset) say('dash-msg', '');
     var q = new URLSearchParams();
     if (state.client) q.set('client', state.client);
-    if ($('status').value) q.set('status', $('status').value);
-    if ($('site').value) q.set('site', $('site').value);
+    FILTERS.forEach(function (id) { if ($(id).value) q.set(id, $(id).value); });
     if ($('q').value.trim()) q.set('q', $('q').value.trim());
+    if (state.view === 'today') q.set('view', 'today');
+    if (offset) q.set('offset', offset);
+    var asked = state.asked = (state.asked || 0) + 1;
     return call('/api/client/leads?' + q.toString()).then(function (data) {
+      if (asked !== state.asked) return; // an older answer than the one on screen
+      if (offset) data.leads = state.data.leads.concat(data.leads);
       state.data = data;
       state.client = data.client.id;
       render(data);
@@ -124,6 +132,20 @@
       if (state.session) { show('dash'); say('dash-msg', e.message); }
       else say('signin-msg', e.message);
     });
+  }
+
+  function choices(id, first, values, label) {
+    var sel = $(id), keep = sel.value;
+    sel.textContent = '';
+    option(sel, '', first, !keep);
+    values.forEach(function (v) { option(sel, v, label(v), v === keep); });
+    if (keep && values.indexOf(keep) < 0) option(sel, keep, label(keep), true);
+  }
+
+  function setView(view) {
+    state.view = view;
+    ['today', 'all'].forEach(function (v) { $('tab-' + v).setAttribute('aria-pressed', String(v === view)); });
+    load();
   }
 
   function option(select, value, text, selected) {
@@ -148,22 +170,21 @@
     d.clients.forEach(function (c) { option(biz, c.id, c.name || c.id, c.id === d.client.id); });
     biz.hidden = d.clients.length < 2;
 
-    var st = $('status'), keepStatus = st.value;
-    st.textContent = '';
-    option(st, '', 'Every status', !keepStatus);
-    d.statuses.forEach(function (s) { option(st, s, (STATUS[s] || s) + ' (' + (d.counts[s] || 0) + ')', s === keepStatus); });
-    var site = $('site'), keepSite = site.value;
-    site.textContent = '';
-    option(site, '', 'Every site', !keepSite);
-    d.client.sites.forEach(function (s) { option(site, s, s, s === keepSite); });
-    site.hidden = d.client.sites.length < 2;
+    var info = d.client.site_info || [], interests = [];
+    info.forEach(function (x) { x.interests.forEach(function (i) { if (interests.indexOf(i) < 0) interests.push(i); }); });
+    choices('status', 'Every status', d.statuses, function (v) { return (STATUS[v] || v) + ' (' + (d.counts[v] || 0) + ')'; });
+    choices('level', 'Every level', ['hot', 'interested', 'neutral'], function (v) { return LEVEL[v] + ' (' + (d.levels[v] || 0) + ')'; });
+    choices('via', 'Every source', Object.keys(d.channels), function (v) { return CHANNEL[v] || v; });
+    choices('interest', 'Every interest', interests, function (v) { return v; });
+    $('interest').hidden = !interests.length;
+    choices('site', 'Every project', d.client.sites, siteName);
+    $('site').hidden = d.client.sites.length < 2;
 
     var now = Date.now() / 1000;
-    var waiting = d.leads.filter(function (l) { return l.status === 'new' && now - l.created_at > DAY; }).length;
+    $('t-hot').textContent = d.todo.hot;
+    $('t-reply').textContent = d.todo.reply;
+    $('t-overdue').textContent = d.todo.overdue;
     $('t-today').textContent = d.today;
-    $('t-new').textContent = d.counts.new || 0;
-    $('t-wait').textContent = waiting;
-    $('t-won').textContent = d.counts.won || 0;
     $('channels').textContent = Object.keys(d.channels).length
       ? 'From: ' + Object.keys(d.channels).map(function (c) { return (CHANNEL[c] || c) + ' ' + d.channels[c]; }).join(' · ') : '';
     $('export').hidden = d.client.role !== 'owner';
@@ -173,8 +194,10 @@
     var list = $('list');
     list.textContent = '';
     d.leads.forEach(function (l) { list.appendChild(row(l, d.statuses, now)); });
+    $('empty').textContent = state.view === 'today' ? 'Nothing waiting. See All leads for the rest.' : 'No leads match.';
     $('empty').hidden = d.leads.length > 0;
-    $('foot').textContent = (d.cut ? 'Showing the newest ' + d.leads.length + ' of ' + d.total + '. ' : '') + 'Leads are kept ' + d.retention_days + ' days.';
+    $('more').hidden = !d.cut;
+    $('foot').textContent = 'Showing ' + d.leads.length + ' of ' + d.total + '. Leads are kept ' + d.retention_days + ' days after the last message.';
   }
 
   // ---------- the owner's team ----------
@@ -232,16 +255,28 @@
     return e;
   }
 
+  function siteName(slug) {
+    var found = ((state.data && state.data.client.site_info) || []).filter(function (x) { return x.slug === slug; })[0];
+    return found ? found.name : slug;
+  }
+
   function row(l, statuses, now) {
     var li = el('li', 'lead');
     var top = el('div', 'top');
     var left = el('div');
     left.appendChild(el('div', 'name', l.name || '(no name)'));
-    var bits = [CHANNEL[l.channel] || l.channel || 'Site form', l.slug, ago(l.created_at)];
-    if (l.interest) bits.unshift(l.interest);
+    var from = (l.channels && l.channels.length ? l.channels : [l.channel || 'form']).map(function (c) { return CHANNEL[c] || c; }).join(' + ');
+    var bits = [from, siteName(l.slug), 'last ' + ago(l.last_at || l.created_at)];
+    if (l.bot) bits.splice(1, 0, 'bot ' + l.bot);
+    if (l.interests && l.interests.length) bits.unshift(l.interests.join(', '));
     left.appendChild(el('div', 'meta', bits.join(' · ')));
+    var chips = el('div', 'chips');
+    chips.appendChild(el('span', 'chip ' + l.level, LEVEL[l.level] || l.level));
+    if (l.needs_reply) chips.appendChild(el('span', 'chip reply', 'Needs reply'));
+    if (l.returned) chips.appendChild(el('span', 'chip', 'Came back'));
+    left.appendChild(chips);
     top.appendChild(left);
-    if (l.status === 'new' && now - l.created_at > DAY) top.appendChild(el('span', 'late', 'Waiting ' + ago(l.created_at).replace(' ago', '')));
+    if (l.todo === 'overdue') top.appendChild(el('span', 'late', 'Waiting ' + ago(l.last_at).replace(' ago', '')));
     li.appendChild(top);
     if (l.note) li.appendChild(el('p', 'meta', 'They wrote: ' + l.note));
 
@@ -261,6 +296,17 @@
       var mail = el('a', null, 'E-mail');
       mail.href = 'mailto:' + encodeURIComponent(l.email).replace(/%40/g, '@');
       acts.appendChild(mail);
+    }
+    var level = el('select');
+    level.setAttribute('aria-label', 'Level');
+    ['hot', 'interested', 'neutral'].forEach(function (v) { option(level, v, LEVEL[v], v === l.level); });
+    level.addEventListener('change', function () { save(l.id, { level: level.value }, level); });
+    acts.appendChild(level);
+    if (l.needs_reply) {
+      var done = el('button', 'ghost', 'Replied');
+      done.type = 'button';
+      done.addEventListener('click', function () { save(l.id, { needs_reply: false }, done); });
+      acts.appendChild(done);
     }
     var sel = el('select');
     sel.setAttribute('aria-label', 'Status');
@@ -306,14 +352,16 @@
   function start() {
     $('google').addEventListener('click', startGoogle);
     $('signout').addEventListener('click', signOut);
-    $('refresh').addEventListener('click', load);
+    $('refresh').addEventListener('click', function () { load(); });
+    $('more').addEventListener('click', function () { load(state.data.leads.length); });
+    ['today', 'all'].forEach(function (v) { $('tab-' + v).addEventListener('click', function () { setView(v); }); });
     $('export').addEventListener('click', exportCsv);
     $('team-add').addEventListener('submit', function (e) {
       e.preventDefault();
       changeTeam('/api/client/members', $('team-email').value.trim(), e.target.querySelector('button')).then(function (done) { if (done) $('team-email').value = ''; });
     });
-    $('business').addEventListener('change', function () { state.client = $('business').value; $('site').value = ''; load(); });
-    ['status', 'site'].forEach(function (id) { $(id).addEventListener('change', load); });
+    $('business').addEventListener('change', function () { state.client = $('business').value; FILTERS.forEach(function (id) { $(id).value = ''; }); load(); });
+    FILTERS.forEach(function (id) { $(id).addEventListener('change', function () { load(); }); });
     var timer = null;
     $('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(load, 400); });
     finishGoogle().then(function () {
