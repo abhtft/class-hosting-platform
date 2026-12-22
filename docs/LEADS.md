@@ -77,6 +77,18 @@ With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) an
 - The job's business is `site-<site name>`, so it never mixes with a Studio business.
 - Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
 
+## Level and interest (every chat person is a lead)
+
+A bot with a live **Save lead** tool keeps everyone who writes to it as a lead of the site the tool names (an orchestrator: the answering department's tool first). No tool, no capture. One lead per phone number (else e-mail, else chat contact) on a site; a repeat from any source updates it and keeps it for the retention time from then.
+
+| Level | When |
+|---|---|
+| Neutral | a greeting or a general question |
+| Interested | price, timing, availability, or one of the site's interests is named |
+| Hot | wants to visit, book or buy, asks for a call, shares a number, or sends a form or ad enquiry |
+
+The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: anonymous website-chat visitors (only through Save lead, with consent), messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
+
 ## The client app: leads.<your domain> (a business sees its own leads)
 
 A business you work for reads its own leads in a small app of its own, **apart from the portal**. Its people are **clients**: a role of their own, not the portal's owner, admin or user. A client never gets a portal account and never sees the portal.

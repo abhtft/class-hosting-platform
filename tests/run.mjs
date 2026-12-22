@@ -131,6 +131,11 @@ await step('built-in tools: opening hours by the clock, save_lead with consent t
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('lead capture: every chat person is one lead with a level and an interest; the words are not kept; the Save lead tool names the site', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_capture.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead sync: a site\'s new leads to the workflow engine once each, contacts only in the queue message, failures never stop a lead', () => {
   const r = spawnSync(python, [join(here, 'test_lead_sync.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

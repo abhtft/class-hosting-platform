@@ -134,7 +134,7 @@ def call(fakes, ev, now=NOW):
 f = Fakes()
 status, body = call(f, event(SAMPLE))
 assert (status, body) == (200, {"ok": True, "accepted": True}), (status, body)
-assert len(f.invoked) == 1 and f.invoked[0] == {"agent_id": "shop", "delivery_id": "d-1", "text": TEXT, "channel": "", "attachments": [], "contact_id": 9, "message_id": 501, "conversation_id": 12, "account_id": 1, "inbox_id": 3}, "the text reaches the worker in the event only; contact_id is an opaque number"
+assert len(f.invoked) == 1 and f.invoked[0] == {"agent_id": "shop", "delivery_id": "d-1", "text": TEXT, "channel": "", "attachments": [], "contact_id": 9, "contact": {"name": "Asha Verma", "email": EMAIL}, "message_id": 501, "conversation_id": 12, "account_id": 1, "inbox_id": 3}, "the text and who wrote reach the worker in the event only"
 item = f.store.items["msg#shop#501"]
 assert item["status"] == "received" and item["received_at"] == NOW and item["ttl"] == NOW + api.DEDUPE_TTL_DAYS * 86400 and item["delivery_id"] == "d-1"
 stored = json.dumps(f.store.items)  # the table; the event to the worker carries the text on purpose and is not stored anywhere

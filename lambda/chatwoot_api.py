@@ -299,8 +299,9 @@ def handler(event, context=None, now=None, deps=None):
         return reply(200, ok=True, duplicate=True)
     try:
         cid = core.contact_id_of(payload)
+        contact = core.contact_of(payload)
         deps.invoke({"agent_id": agent_id, "delivery_id": delivery, "text": core.message_text(payload), "channel": core.channel_of(payload), "attachments": core.attachment_kinds(payload),
-                     **({"contact_id": cid} if cid is not None else {}), **fields})  # the text goes to the worker in this event only
+                     **({"contact_id": cid} if cid is not None else {}), **({"contact": contact} if contact else {}), **fields})  # the text goes to the worker in this event only
     except Exception as error:  # remove the item so Chatwoot's retry is accepted instead of being taken for a repeat
         deps.store.forget(key)
         log("hand_over_failed", agent=agent_id, error=type(error).__name__)
@@ -1527,6 +1528,50 @@ def combined_message(event, deps, ready, text, items, owner=None):
     return {"request": request, "first": first, "inline": inline}
 
 
+LEAD_NOTICE = ("We may save your number to follow up on your enquiry. To remove it, just ask.\n"
+               "आपकी पूछताछ पर संपर्क करने के लिए हम आपका नंबर रख सकते हैं।")
+
+
+def lead_site(event, deps, department=None):
+    """The site this bot's customers become leads of: the one its Save lead tool names (the answering department's first), or None.
+    A bot with no live Save lead tool keeps nothing about who wrote."""
+    if not leads_chat.enabled():
+        return None
+    try:
+        agent, tenant = deps.registry.load(event["agent_id"])
+        tenant_id = agent["tenant_id"]
+        config = (deps.store.get(registry.version_key(event["agent_id"], agent["live_version"])) or {}).get("config") or {}
+        parts = sorted(config.get("departments") or [], key=lambda d: d.get("id") != department)
+        for name in [None] + [d.get("agent") for d in parts]:
+            if name is not None:
+                other, _ = deps.registry.load(name)
+                if not other or other.get("tenant_id") != tenant_id:
+                    continue
+                refs = ((deps.store.get(registry.version_key(name, other["live_version"])) or {}).get("config") or {}).get("tool_refs")
+            else:
+                refs = config.get("tool_refs")
+            for tool_rec, _conn in tool_library.load_agent_tools(deps.store, tenant_id, refs or []):
+                if tool_rec["live"].get("type") == "save_lead":
+                    return {"site": tool_rec["live"]["settings"]["site"], "tenant_id": tenant_id}
+    except Exception as error:  # capturing a lead must never stop an answer
+        log("lead_site_failed", agent=event.get("agent_id"), error=type(error).__name__)
+    return None
+
+
+def capture_contact(event, metrics, deps):
+    """Keep the person who wrote as a lead, whether or not the answer could be made. Never raises."""
+    found = lead_site(event, deps, metrics.get("department"))
+    if not found:
+        return
+    contact = event.get("contact") if isinstance(event.get("contact"), dict) else {}
+    try:
+        leads_chat.seen(site=found["site"], tenant_id=found["tenant_id"], agent_id=event["agent_id"], contact_id=event.get("contact_id"),
+                        name=contact.get("name", ""), phone=contact.get("phone", ""), email=contact.get("email", ""),
+                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"))
+    except Exception as error:
+        log("lead_capture_failed", agent=event.get("agent_id"), error=type(error).__name__)
+
+
 def answer(event, deps, now=None):
     """What the worker does with an accepted message: answer from the books and post the reply, or hand the conversation to a person. Returns {"status": "replied",
     "reply_id": n or None, "metrics": {...}} or {"status": "failed", "reason": code, "metrics": {...}}. Every refusal before the answer is made happens before anything is
@@ -1543,6 +1588,9 @@ def answer(event, deps, now=None):
             return failed(refusal.reason, refusal.metrics)
         sentence = (refusal.config or {}).get("handover_text")  # an answer that could not be made: the customer must not be left in silence
         return hand_over_outcome(event, deps, ready, refusal.reason, sentence, history, refusal.metrics, now)
+    contact = event.get("contact") or {}
+    if deps.memory is not None and not history and (contact.get("phone") or contact.get("email")) and lead_site(event, deps, metrics.get("department")):
+        text += "\n\n" + LEAD_NOTICE  # the first reply of a conversation says that the number may be kept
     items = metrics.pop("media_items", None) or []
     owner = metrics.pop("media_owner", None)  # an orchestrator's department answered: its files are stored under its own name
     if reason:
@@ -1733,6 +1781,7 @@ def worker(event, context=None, now=None, deps=None):
         raise
     metrics_snapshot = dict(outcome.get("metrics") or {})
     trace = write_trace(event, outcome, deps, now)  # one trace per message that reached the model's side; never raises
+    capture_contact(event, metrics_snapshot, deps)
     if outcome["status"] == "replied":
         if outcome["metrics"].get("handover") in handover.FAILURE_REASONS:  # the customer got a person instead of an answer because the answer could not be made
             emit_metric("FailedAnswers", reason=outcome["metrics"]["handover"], agent=agent_id)

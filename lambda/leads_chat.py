@@ -16,6 +16,7 @@ import os
 import re
 
 KIND = "chat_lead"
+SEEN = "chat_contact"  # one handled customer message: the person is kept as a lead with a level (lead_intent.py)
 TENANT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 AGENT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 CONSENT_VERSION = "chat_agent"
@@ -48,6 +49,16 @@ def check(site, tenant_id):
     return _invoke({"kind": KIND, "check": True, "site": site, "tenant_id": tenant_id, "agent_id": "studio-test"})
 
 
+def seen(*, site, tenant_id, agent_id, contact_id, name, phone, email, channel, text, handover_reason):
+    """Worker side: tell the leads function who wrote. It does not wait, and a failure only loses this update, never the reply."""
+    if not enabled():
+        return False
+    payload = {"kind": SEEN, "site": site, "tenant_id": tenant_id, "agent_id": agent_id, "contact_id": contact_id, "name": name, "phone": phone,
+               "email": email, "channel": channel, "text": text[:2000], "handover": handover_reason}
+    _lambda().invoke(FunctionName=os.environ["LEADS_FUNCTION"], InvocationType="Event", Payload=json.dumps(payload).encode("utf8"))
+    return True
+
+
 def _invoke(payload):
     if not enabled():
         return "not_installed"
@@ -62,7 +73,7 @@ def _invoke(payload):
 
 def is_chat_event(event):
     """A direct invoke from the worker: our kind and none of the parts an HTTP request carries."""
-    return isinstance(event, dict) and event.get("kind") == KIND and "requestContext" not in event and "rawPath" not in event
+    return isinstance(event, dict) and event.get("kind") in (KIND, SEEN) and "requestContext" not in event and "rawPath" not in event
 
 
 def handle(event, now):
@@ -74,6 +85,8 @@ def handle(event, now):
     item = leads.site_item(site)
     if not item or not leads.live(item, now):
         return _done("off", site, tenant)
+    if event.get("kind") == SEEN:
+        return _done(_keep_contact(item, event, tenant, agent, now), site, tenant)
     if event.get("check") is True:
         return _done("ready", site, tenant)
     if event.get("consent") is not True:
@@ -94,6 +107,41 @@ def handle(event, now):
     status, _reply, outcome = leads.keep_lead(item, name=name, phone=phone, email="", interest=interest, note=note, source=source,
                                                consent=consent, channel="chat", now=now)
     return _done(outcome if status < 400 else (outcome or "refused"), site, tenant)
+
+
+def _keep_contact(item, event, tenant, agent, now):
+    """One lead per person on the site, raised by what they write. The message is read for its level and interest and then dropped."""
+    import lead_intent
+    import leads
+    phone = leads.normalise_phone(str(event.get("phone") or "")) or ""
+    email = leads._clean(event.get("email"), leads.FIELD_MAX["email"]).lower()
+    email = email if leads.EMAIL_RE.match(email) else ""
+    contact_id = event.get("contact_id")
+    contact = f"cw:{tenant}:{contact_id}" if isinstance(contact_id, int) else ""
+    if not (phone or email or contact):
+        return "shape"
+    name = leads._clean(event.get("name"), leads.FIELD_MAX["name"])
+    if leads.LINK_RE.search(name):
+        name = ""
+    channel = lead_intent.channel_of(event.get("channel"))
+    seen = lead_intent.read(event.get("text"), leads.settings(item)["interests"], event.get("handover"))
+    who = leads.person_key(phone, email, contact)
+    existing = leads.find_person(item["slug"], who, now)
+    chat = {"business": tenant, "agent": agent}
+    if existing:
+        leads.merge_lead(existing, now, channel=channel, level=seen["level"], interest=seen["interest"], name=name, email=email,
+                         needs_reply=seen["needs_reply"], chat=chat, messages=int(existing.get("messages") or 0) + 1)
+        return "merged"
+    source = {"page": "", "ref": "", "utm": {"utm_source": "chat", "utm_medium": "studio_agent", "utm_campaign": agent[:leads.FIELD_MAX["utm"]]},
+              "click": {}, "vid": "", "lang": "", "chat": chat}
+    lead = leads.new_lead(item, who, now, name=name, phone=phone, email=email, interest=seen["interest"], note="", source=source,
+                          consent={"version": "chat_message", "adult": None, "marketing": False, "at": now}, channel=channel,
+                          level=seen["level"], contact=contact, messages=1)
+    if seen["needs_reply"]:
+        leads.store().update(lead["pk"], {"needs_reply": True})
+    if seen["level"] != "neutral" or seen["needs_reply"]:  # a "hello" alone is not worth an e-mail
+        leads.alert_new_lead(item, lead, now)
+    return "new"
 
 
 def _done(outcome, site, tenant):
