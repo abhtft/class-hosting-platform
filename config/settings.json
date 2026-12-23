@@ -5573,6 +5573,7 @@
     }
   ],
   "fixed": [
+    {"code": "chatwoot_admin.VERSIONS_BYTES", "reason": "Configurations sent in one list of versions (500 KB): Studio's own answer limit is 1 MB, so this is a transport limit, not a setting."},
     {"code": "lead_clients.PAGE", "reason": "Leads in one page of the client app (100); Show more reads the next, so it limits no one."},
     {"code": "lead_clients.PERIODS", "reason": "The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept."},
     {"code": "lead_clients.OVERDUE", "reason": "An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md)."},

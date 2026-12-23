@@ -608,7 +608,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     except Exception as error:  # a store, embedding or network error: the reason is the same, the details stay out of the item
         raise RuntimeFailure("retrieval_error", {**metrics, "error": type(error).__name__}) from None
     metrics.update(retrieval_ms=int((time.monotonic() - started) * 1000), tokens=found["tokens"], cost_micro=found["cost_micro"], confident=found["confident"], hits=len(found["hits"]))
-    if len(found["missing"]) == len(config["collections"]):
+    # A shelf appears with its first book. Until then the agent can still answer from its corrections, confirmed facts or tools; with none of those there is nothing to answer from.
+    if len(found["missing"]) == len(config["collections"]) and not (config.get("extras") or (context or {}).get("facts") or tools_enabled(config)):
         raise RuntimeFailure("no_shelf", metrics)
     tool_turn = config["mode"] == "auto" and runtime.agent is not None and tools_enabled(config)
     facts = (context or {}).get("facts") or []
