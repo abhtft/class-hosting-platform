@@ -51,3 +51,27 @@ test('leads and settings open', async ({ page }) => {
   await expect(page.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 3)
   await expectAccessible(page);
 });
+
+test('the user sees the same numbers and graphs, and a read-only list with hidden contacts', async ({ page, isMobile }) => {
+  const now = Math.floor(Date.now() / 1000);
+  await page.route('**/api/student/me', async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    await route.fulfill({ response: res, json: { ...json, token: { ...json.token, leads: { available: true, enabled: true } } } });
+  });
+  await page.route('**/api/student/leads', (route) => route.fulfill({ json: {
+    enabled: true, unmasked: false, total: 3, statuses: { new: 2, contacted: 0, qualified: 0, won: 1, lost: 0, spam: 0 }, last14: [], sources: { direct: 2, instagram: 1 },
+    channels: { form: 2, whatsapp: 1 }, overview: { total: 3, week: 2, week_before: 1, created: [now, now - 86400, now - 9 * 86400] },
+    leads: [1, 2, 3].map((n) => ({ id: `l${n}`, slug: 'mine', created_at: now - n * 9000, name: 'As***', phone: '+9198xxxxxx10', email: '', interests: ['Maths'], status: n === 3 ? 'won' : 'new', level: 'interested', channel: n === 2 ? 'whatsapp' : 'form' })),
+  } }));
+  await signInStudent(page, 'Lata Test');
+  await openSection(page, 'Leads and feedback', isMobile);
+  for (const name of ['Funnel', 'New leads per day', 'Where leads come from']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('+9198xxxxxx10').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /As\*\*\*/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Link' }).click();
+  await expect(page.getByText('instagram').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Channel' }).click();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'phone' : 'laptop'}-user.png`, fullPage: true });
+  await expectAccessible(page);
+});

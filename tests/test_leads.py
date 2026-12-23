@@ -216,6 +216,8 @@ assert status == 200 and mine["enabled"] and mine["total"] == count() and mine["
 masked = next(lead for lead in mine["leads"] if lead["id"] == riya["id"])
 assert masked["name"] == "Ri***" and masked["phone"] == "+9198xxxxxx10" and masked["notes"] == "" and masked["note"] == ""
 assert sum(mine["last14"]) == count() and mine["statuses"]["contacted"] == 1
+assert mine["overview"]["total"] == count() and sum(mine["channels"].values()) == count() and len(mine["overview"]["created"]) == count()
+assert masked["level"] and masked["channel"] == "form"
 call("POST", f"/api/admin/tokens/{pid}/leads", {"unmask": True}, admin)
 status, mine, _, _ = call("GET", "/api/student/leads", session=student)
 assert next(lead for lead in mine["leads"] if lead["id"] == riya["id"])["phone"] == "+919876543210"
