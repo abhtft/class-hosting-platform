@@ -38,6 +38,11 @@
       "help": "Who may sign in to the portal with Google, and how many addresses the admin may list. The user sign-in with a token keeps working whatever is set here."
     },
     {
+      "id": "store",
+      "title": "Store list",
+      "help": "The public list of template and client projects that a store site reads. Empty until the owner ticks Show on store."
+    },
+    {
       "id": "tokens",
       "title": "User tokens",
       "help": "How long a token can live and what happens when it runs out."
@@ -809,6 +814,32 @@
       "code": [
         "portal.WARN_DAYS"
       ]
+    },
+    {
+      "key": "store.maxShown",
+      "group": "store",
+      "title": "Projects on the store",
+      "help": "How many projects may have Show on store ticked at once. Each one is read from the table when the public list is made again.",
+      "unit": "projects",
+      "default": 60,
+      "min": 1,
+      "max": 200,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["store_list.MAX_SHOWN"]
+    },
+    {
+      "key": "store.cacheSeconds",
+      "group": "store",
+      "title": "Seconds the public store list is kept",
+      "help": "How long the platform answers the public store list from memory before it reads the projects again. A project taken off the store is gone from the list within this time.",
+      "unit": "seconds",
+      "default": 60,
+      "min": 5,
+      "max": 600,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["store_list.CACHE_SECONDS"]
     },
     {
       "key": "tokens.copyDays",
@@ -6163,6 +6194,10 @@
     {"code": "workflow_engine.SWEEP_HOURS", "reason": "How far back a sweeper with no cursor looks (15 days): one day more than SQS keeps a message, so no job is missed; not a limit an admin tunes."},
     {"code": "workflow_engine.LIST_WRITE_TRIES", "reason": "Retries when two jobs are made at the same moment and both write the same list item (6): a guard, not a limit."},
     {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."},
+    {"code": "store_list.FORMAT", "reason": "Version of the public store list (1): part of its format, not a limit."},
+    {"code": "store_list.TEXT", "reason": "The longest name, category and line of a store card (60 to 160 characters): what fits on a card, the same as the store site's own checks."},
+    {"code": "store_list.LISTS", "reason": "Entries in a store card's lists (6 languages, 12 points) and their length: what fits on a card, the same as the store site's own checks."},
+    {"code": "store_list.MAX_ORDER", "reason": "The largest place number of a store card (9999): a guard on one field, not a limit."},
     {
       "code": "staff.PASS_SECONDS",
       "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit an admin tunes."

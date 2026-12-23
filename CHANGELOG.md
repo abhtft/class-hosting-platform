@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Project tag and store list: mark a project as test, template or client, and choose what a store site may show (Lambda and portal; no new AWS resource, permission or parameter; no kit change).** Every project is a test and hidden until the owner tags it and ticks Show on store. A client also needs "The business agreed to be shown". The ticked projects are in one public list, `GET /api/store-list`, which holds only the card's words and the site's address ([docs/STORE_LIST.md](docs/STORE_LIST.md)).
+- **What you must do:** `plan` and `apply`, then `portal-publish`. Until a project is ticked, the list is empty and nothing else changes.
+- **Copies:** Copy to dev does not carry the tag, and a copy can't be shown. Make live and Bring back leave the tag as it is.
+- **Tests:** `tests/test_store_list.py`, `tests/test_copies.py`.
+
 **A user's Leads page matches the other lead screens (Lambda and portal; no AWS resource change; no kit change).** The same four numbers and three graphs as the owner's and a client's screens, and the leads as a table on a laptop (a list on a phone) with level and channel. It stays read only, and contacts stay masked unless an admin allowed them.
 - **What you must do:** `plan` and `apply`, then `portal-publish`.
 

@@ -21,6 +21,7 @@ An admin who tries any of these gets 403 "Only the owner can do this.". The clas
 - A project's master token: show it, make a new one, revoke it, its student session, moving it to a student account
 - Clearing a project's storage, knowledge or traces, deleting its Playground, the per-project extras cap and revoking an extra
 - The class-wide extras cap and the e-mail sender
+- A project's tag and its place on the store ([STORE_LIST.md](STORE_LIST.md))
 - Forgetting a person in Leads and the leads export
 - Exports, trace exports and deletions, knowledge deletions
 - The Google tab (student sign-in rules) and the compute worker (start, stop, settings)

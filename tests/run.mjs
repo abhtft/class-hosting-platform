@@ -242,6 +242,11 @@ await step('save-live: the owner\'s command keeps today\'s live site of every pr
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('project tag and store list: test and hidden by default, only the owner changes it, a client needs the agreement, the public list holds card fields only, a project leaves with its site, one record read instead of the table', () => {
+  const r = spawnSync(python, [join(here, 'test_store_list.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('copy to dev: the live side packs code, switches and key names and is only read, a one-time code, the dev side makes a zz- copy, ticked values only and never logged, nothing that is not the copy is touched', () => {
   const r = spawnSync(python, [join(here, 'test_copies.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

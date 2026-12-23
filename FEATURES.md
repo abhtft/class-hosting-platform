@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 23 Dec 2026, through PR #175 + this PR (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 23 Dec 2026, through PR #176 + this PR (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 23 Dec | **F-project-tag** Tag a project as test, template or client; the owner's "Show on store" tick puts it in one public list that the template store reads ([docs/STORE_LIST.md](docs/STORE_LIST.md)). Everything starts as test and hidden | PR open | this PR (Claude) | Merge, dev `plan`, `apply`, `portal-publish`, then tag one project and open `/api/store-list` |
 | 23 Dec | **F-studio-refinement** Studio agents: allow the Media library and answer-cache keys, let the cleanup job read the business, and let a bot with no shelf answer from its corrections | Merged | #174 (Claude) | Dev `plan`, `apply`, then read the cleanup log |
 | 23 Dec | **F-lead-views** One way of showing leads: client Home with follow-ups and graphs, Hot only when asked for, an "I am a client" door on the start page, and the same numbers and graphs on a user's Leads page | Merged | #173, #175, this PR (Claude) | Dev `plan`, `apply`, `portal-publish`, publish the three `web/leads*` files |
 | 23 Dec | **F-lead-intent** Every chat person is a lead with a level and an interest; client app rebuilt like the Leads screen; only the owner deletes a lead; portal shows level, channel and Needs reply | Merged | #164, #172 (Claude) | Dev `plan`, `apply`, publish the three `web/leads*` files; add a Save lead tool to a bot |

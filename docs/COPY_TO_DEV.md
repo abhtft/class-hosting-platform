@@ -27,6 +27,7 @@ The copy's token lasts 7 days. Copying the same project again replaces the earli
 | AI | The other platform's own key and spending cap |
 | Leads, stored data, files, books, visitors' accounts | Not copied |
 | Domain, public name, Studio chat, AWS extras, tokens, people's names | Not copied |
+| Project tag and store card ([STORE_LIST.md](STORE_LIST.md)) | Not copied. A copy is a test and can't be shown on the store |
 
 ## Setting it up (owner)
 

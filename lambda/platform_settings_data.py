@@ -50,6 +50,8 @@ SETTINGS = {
     "tokens.maxDays": {"type": "int", "default": 365, "min": 1, "max": 730, "env": None},
     "tokens.graceDays": {"type": "int", "default": 3, "min": 0, "max": 30, "env": "OFFLINE_GRACE_DAYS"},
     "tokens.warnDays": {"type": "int", "default": 3, "min": 0, "max": 30, "env": "WARN_DAYS"},
+    "store.maxShown": {"type": "int", "default": 60, "min": 1, "max": 200, "env": None},
+    "store.cacheSeconds": {"type": "int", "default": 60, "min": 5, "max": 600, "env": None},
     "tokens.copyDays": {"type": "int", "default": 7, "min": 1, "max": 60, "env": None},
     "tokens.copyCodeMinutes": {"type": "int", "default": 10, "min": 2, "max": 30, "env": None},
     "tokens.revealsPerHour": {"type": "int", "default": 100, "min": 10, "max": 1000, "env": None},

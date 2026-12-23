@@ -45,6 +45,7 @@ OWNER_ONLY = [
     (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/(revoke|token|student-session|storage/clear|knowledge/clear|traces/clear|playground/delete|extras-cap|move-to-user)"),
     (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/extras/[^/]+/revoke"),
     (r"POST", r"/api/admin/extras/(class-cap|email-sender)"),
+    (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/store"),  # what the public store shows, and which client is named there
     (r"POST", r"/api/admin/leads/forget"),
     (r"GET", r"/api/admin/leads/export"),
     (r"DELETE", r"/api/admin/leads/[A-Za-z0-9_-]+"),  # deleting a lead takes it from the business too

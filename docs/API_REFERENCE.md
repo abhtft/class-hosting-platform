@@ -60,6 +60,12 @@ Archives the site now (moved to `archive/<slug>/`). → `200 { "token": <view> }
 ### `POST /api/admin/tokens/{id}/online`
 Restores an archived site from `archive/<slug>/` and leaves the expiry unchanged. → `200 { "token": <view> }`. `409` if the token is revoked, the site is already online, or the token has expired (extend it instead).
 
+### `POST /api/admin/tokens/{id}/store`
+Owner only. Body: any of `{ "tag": "test" | "template" | "client", "show": true, "agreed": true, "card": {...} }` (docs/STORE_LIST.md). `card` is saved whole: `name`, `name_hi` (up to 80 characters), `category` (60), `line`, `line_hi` (160), `languages` (6), `features`, `features_hi` (12), `kind` (`website`, `bot`, `website and bot`), `own`, `picture` (a file name) and `order` (0 to 9999). A changed tag clears `show` and `agreed` unless the same call sets them. → `200 { "token": <view> }`, whose `store` block is `{ tag, show, agreed, card, blocked, listed }`: `blocked` says in words what keeps the project off the list. `400` for a wrong field; `409` when `show: true` is not possible yet, with the reason.
+
+### `GET /api/store-list`
+Public, no sign-in. → `200 { "format": 1, "items": [...], "clients": [...] }`: the template and client projects with Show on store ticked, as cards (docs/STORE_LIST.md). `cache-control: public, max-age=60`.
+
 ### `POST /api/admin/tokens/{id}/public-name`
 Body `{ "name": "basera" }`. Gives the project a second, public name that serves the same site (docs/PUBLIC_NAME.md); an empty name removes it. The name follows the site-name rules (1-30 lowercase letters, digits, hyphen; not reserved). → `200 { "token": <view> }` where the view now has `url` (the public address), `alias` (`""` when none) and `original_url` (the real address). `400` for an invalid name or the project's own name, `409` when the name is taken or the project is revoked, `502` when the site could not be copied (nothing changed).
 

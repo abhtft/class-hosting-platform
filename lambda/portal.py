@@ -21,6 +21,8 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
+  POST /api/admin/tokens/{id}/store {tag?, show?, agreed?, card?}   the project tag (test, template, client) and its place on the store (store_list.py)
+  GET  /api/store-list               public: the template and client projects the owner ticked "Show on store", as cards
   GET  /api/admin/tokens/{id}/copy   POST {keys}   Copy to dev (copies.py): what would go, and the one-time code for the other platform
   POST /api/admin/copies/look | bring | {id}/publish {from, code}   the other platform's side: bring the packed project in as a zz- copy
   POST /api/copy/look | files | keys {code}   between the two servers, with the one-time code only
@@ -470,6 +472,7 @@ def view(item, now, site_url):
         "kit": kit_view(item),
         "release": release_view(item),
         "copy": copy_view(item),
+        **store_view(item, now),
         **master_token_view(item),
     }
 
@@ -482,6 +485,14 @@ def release_view(item):
 def copy_view(item):
     import copies
     return copies.view(item)
+
+
+def store_view(item, now):
+    """The project tag and its store card, only in answers to the owner and admins: a user's own session never carries them."""
+    if not _actor["now"]:
+        return {}
+    import store_list
+    return {"store": store_list.view(item, now)}
 
 
 def master_token_view(item):
@@ -723,6 +734,11 @@ def dispatch(method, path, body, event, now, site_url):
         result = reply(200, **copies.public_route(method, path, body, now))
         result["headers"]["cache-control"] = "no-store"
         return result
+    if (method, path) == ("GET", "/api/store-list"):  # public: the projects the owner put on the store, for the store site to draw (store_list.py)
+        import store_list
+        result = reply(200, **store_list.public_list(now, site_url))
+        result["headers"]["cache-control"] = f"public, max-age={store_list.CACHE_SECONDS}"
+        return result
     if (method, path) == ("POST", "/api/site-report"):  # anyone may report a student site; the teacher reads it in the Feedback tab (site_reports.py)
         import site_reports
         code, data = site_reports.submit(event, body, now)
@@ -944,6 +960,10 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
+        store_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/store", path)
+        if method == "POST" and store_set:  # the project tag, the Show on store tick and the card (store_list.py; the owner's, staff.OWNER_ONLY)
+            import store_list
+            return reply(200, token=view(store_list.set_store(get_token(store_set.group(1)), body, now), now, site_url))
         copy_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/copy", path)
         if copy_route and method in ("GET", "POST"):  # Copy to dev: what would go, and the one-time code for the other platform (copies.py)
             import copies
