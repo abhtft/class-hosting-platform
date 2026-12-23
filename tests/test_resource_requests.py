@@ -122,7 +122,7 @@ assert [i["capability"] for i in req["items"]] == ["storage", "ai"]
 assert req["items"][0]["params"] == {"dataMB": 20} and req["items"][1]["params"] == {"limitUsd": 2}
 assert req["items"][1]["est_monthly_usd"] == 2 and req["items"][0]["est_monthly_usd"] is None
 assert calls == [], "a request changes nothing until the teacher answers"
-assert len(sent) == 1 and "asha-site" in sent[0]["Message"] and "Class storage" in sent[0]["Message"]
+assert len(sent) == 1 and "asha-site" in sent[0]["Message"] and "Platform storage" in sent[0]["Message"]
 assert "high score" not in sent[0]["Message"], "the student's text never goes in the e-mail"
 status, data = call("POST", "/api/student/resource-requests", dict(body, items=[{"capability": "knowledge"}]), student)
 assert status == 409, "one waiting request per project"

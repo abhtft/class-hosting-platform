@@ -8,7 +8,7 @@ import { ErrorState, Loading } from '@/components/ui/states';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { toast } from '@/lib/toast';
 import { getSession, setSession, useSession } from '@/lib/session';
-import { isPreviewTab, PREVIEW_KEY, StudentContext, useStudent, useStudentResource, type StudentToken } from '@/lib/student';
+import { isPreviewTab, PREVIEW_KEY, PREVIEW_OPEN_KEY, StudentContext, useStudent, useStudentResource, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
 import { NotFound } from '../NotFound';
 import { MyProjects } from './MyProjects';
@@ -33,10 +33,10 @@ function SettingsPage({ t }: { t: StudentToken }) {
     <>
       <PageHeader title={S.studentNav.settings} description={S.student.settings.description} />
       <div className="flex flex-col gap-4">
-        <LimitsCard t={t} onToken={onToken} />
         <DomainCard t={t} onToken={onToken} />
         <BackendCard t={t} onToken={onToken} />
         <PlaygroundCard t={t} />
+        <LimitsCard t={t} onToken={onToken} />
       </div>
     </>
   );
@@ -55,20 +55,20 @@ function Page({ section, t }: { section: string; t: StudentToken }) {
 const PROJECTS: NavItem = { key: 'projects', label: S.student.myProjects, icon: <FolderOpen />, path: '/workspace/projects' };
 
 /** The owner's user view: the admin console's tab sends this project's session by message (same origin, from the tab that opened this one). */
-function PreviewGate() {
+function PreviewGate({ open }: { open: string }) {
   const [note, setNote] = useState(S.student.preview.waiting);
   useEffect(() => {
     const opener = window.opener as Window | null;
     if (!opener) { setNote(S.student.preview.noOpener); return; }
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== opener || e.data?.type !== 'student-preview-session') return;
-      try { sessionStorage.setItem(PREVIEW_KEY, '1'); } catch { /* the banner shows while the address says preview */ }
+      try { sessionStorage.setItem(PREVIEW_KEY, '1'); sessionStorage.setItem(PREVIEW_OPEN_KEY, open); } catch { /* the banner shows while the address says preview */ }
       setSession('student', String(e.data.session));
     };
     window.addEventListener('message', onMessage);
     opener.postMessage({ type: 'student-preview-ready' }, location.origin);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [open]);
   return <main id="main" className="grid min-h-full place-items-center p-8"><Loading label={note} /></main>;
 }
 
@@ -120,12 +120,17 @@ function StudentSignedIn({ google, preview }: { google: boolean; preview: boolea
   );
 }
 
+const openedView = () => { try { return sessionStorage.getItem(PREVIEW_OPEN_KEY); } catch { return null; } };
+
 export function StudentApp() {
   const student = useSession('student');
   const user = useSession('user');
   const route = useRoute();
   const preview = route.query.get('preview') === '1' || isPreviewTab();
-  if (preview && !student) return getSession('teacher') || window.opener ? <PreviewGate /> : <StudentLogin />;
+  // a fresh User view press: the session of the project opened before (copied into this tab) must not show, so wait for the new one
+  const opening = route.query.get('open') ?? '';
+  const waiting = Boolean(opening) && Boolean(window.opener) && openedView() !== opening;
+  if (preview && (!student || waiting)) return getSession('teacher') || window.opener ? <PreviewGate open={opening} /> : <StudentLogin />;
   if (user && (!student || route.parts[1] === 'projects')) return <GoogleHome />;
   if (student) return <StudentSignedIn google={Boolean(user)} preview={preview} />;
   return <StudentLogin />;

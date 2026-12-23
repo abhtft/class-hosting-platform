@@ -137,4 +137,59 @@ assert status == 429 and str(cap) in body["error"], body
 assert "master_token_capped" in logs
 assert call("POST", f"/api/admin/tokens/{pid}/token", session=login(hour_start + 3600), now=hour_start + 3600)[0] == 200
 
+# ---- New token: the old one and everything signed in with it stops at once; the new one opens the same project ----
+new_route = f"/api/admin/tokens/{pid}/token/new"
+hint, before_first = portal.db().get("tok#" + pid)["hint"], call("POST", "/api/student/login", {"token": token})[1]["session"]
+_, connector_subject, _ = portal.token_owner(token, T0)  # what a Claude connector sign-in keeps
+assert connector_subject == pid, "a project that never had a new token signs in as before, so old sign-ins keep working after this version"
+assert call("GET", "/api/student/me", session=before_first)[0] == 200
+assert call("POST", new_route)[0] == 401 and call("POST", new_route, session=before_first)[0] == 401, "only the owner"
+status, body, _, logs = call("POST", new_route, session=admin, now=T0 + 200)
+assert status == 200 and body["token"]["id"] == pid and body["token"]["slug"] == made["item"]["slug"] and body["token"]["token_shown_at"] is None, body
+item = portal.db().get("tok#" + pid)
+assert "master_token_renewed" in logs and item["token_nonce"] not in logs and body["token"]["hint"] != hint
+assert not {"token_hash", "token_nonce"} & set(body["token"]), "the view never holds them"
+second = call("POST", f"/api/admin/tokens/{pid}/token", session=admin, now=T0 + 201)[1]["token"]
+assert second != token and second.startswith("mds_") and portal.token_hash(second) == item["token_hash"] and second.endswith(body["token"]["hint"])
+assert second not in json.dumps(item)
+assert call("POST", "/api/student/login", {"token": token})[0] == 401, "the first token opens nothing"
+status, body, _, _ = call("GET", "/api/student/me", session=before_first)
+assert status == 401 and "new token" in body["error"], body
+for subject in (connector_subject,):
+    try:
+        portal.site_for_subject(subject, T0)
+        raise SystemExit("an old connector sign-in still opens the project")
+    except portal.PortalError as e:
+        assert e.status == 401
+status, body, _, _ = call("POST", "/api/student/login", {"token": second})
+assert status == 200 and body["token"]["id"] == pid
+second_session = body["session"]
+assert call("GET", "/api/student/me", session=second_session)[0] == 200
+preview = call("POST", f"/api/admin/tokens/{pid}/student-session", session=admin)[1]["session"]
+assert call("GET", "/api/student/me", session=preview)[0] == 200, "the owner's user view works on a project with a new token"
+
+# a second time: the same again, and no record of the token before is left
+assert call("POST", new_route, session=admin, now=T0 + 300)[0] == 200
+third = call("POST", f"/api/admin/tokens/{pid}/token", session=admin, now=T0 + 301)[1]["token"]
+assert call("POST", "/api/student/login", {"token": second})[0] == 401 and call("GET", "/api/student/me", session=second_session)[0] == 401
+assert call("GET", "/api/student/me", session=preview)[0] == 401
+assert call("POST", "/api/student/login", {"token": third})[0] == 200
+assert [r["hash"] for r in portal.db().list_prefix(master_token.RENEWED)] == [portal.token_hash(third)]
+
+# a project from before tokens were kept gets one that can be shown; its old token stops
+assert call("POST", "/api/student/login", {"token": legacy_token})[0] == 200
+status, body, _, _ = call("POST", f"/api/admin/tokens/{lid}/token/new", session=admin)
+assert status == 200 and body["token"]["token_viewable"] is True, body
+kept = call("POST", f"/api/admin/tokens/{lid}/token", session=admin)[1]["token"]
+assert call("POST", "/api/student/login", {"token": legacy_token})[0] == 401 and call("POST", "/api/student/login", {"token": kept})[1]["token"]["id"] == lid
+
+# not for a revoked project, nor one people open with Google (there is no shared token)
+status, body, _, _ = call("POST", f"/api/admin/tokens/{other['item']['id']}/token/new", session=admin)
+assert status == 409 and "revoked" in body["error"], body
+status, body, _, _ = call("POST", f"/api/admin/tokens/{'a' * 64}/token/new", session=admin)
+assert status == 409 and "Google" in body["error"], body
+
+# the id printed on the new token's record is no way in: only a token whose own hash is the current one counts
+assert master_token.site_of(pid) is None and master_token.site_of("f" * 64) is None
+
 print("test_master_token.py: all passed")

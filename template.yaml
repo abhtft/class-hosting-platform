@@ -428,6 +428,7 @@ Conditions:
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
   HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiProxyAlerts: !And [!Condition UseGemini, !Condition UseAlerts]
   UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
@@ -1115,6 +1116,36 @@ Resources:
               Override: false
             - Header: Content-Security-Policy-Report-Only
               Value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'"
+              Override: false
+
+  # The portal's own security headers: what the managed SecurityHeadersPolicy sent, plus a content security policy in REPORT-ONLY form. It blocks nothing;
+  # the browser console shows what it would have blocked, so it can be switched to enforcing once it stays quiet.
+  PortalHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-portal'
+        Comment: the managed security headers plus a report-only CSP for the portal
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: false
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: false
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            Override: false
+          XSSProtection:
+            Protection: true
+            ModeBlock: true
+            Override: false
+        CustomHeadersConfig:
+          Items:
+            - Header: Content-Security-Policy-Report-Only
+              Value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
               Override: false
 
   # ---------- Student backends (docs/TECHNICAL_SPECIFICATION.md) ----------
@@ -2535,7 +2566,7 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2546,7 +2577,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2556,7 +2587,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2566,7 +2597,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2576,7 +2607,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2855,6 +2886,7 @@ Resources:
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # granted AWS extras: pause, resume, remove (extras.py)
           APP_BOUNDARY_ARN: !Ref StudentExtendedBoundary
           APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
+          PLATFORM_STACK: !Ref AWS::StackName # whose log groups get an end date (platform_logs.py)
       Policies:
         - Statement:
             - !If # traces: once a month, when traces are about to expire, find the oldest one (a query on the day index) and send one alert email
@@ -2916,6 +2948,12 @@ Resources:
             - Effect: Allow # before a removal, an app's functions go back to the sandbox role (and lose the CLASS_RES_* variables)
               Action: [lambda:GetFunctionConfiguration, lambda:UpdateFunctionConfiguration]
               Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:sd-*'
+            - Effect: Allow # the platform's own logs get an end date (platform_logs.py); DescribeLogGroups takes no narrower resource
+              Action: logs:DescribeLogGroups
+              Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*'
+            - Effect: Allow
+              Action: logs:PutRetentionPolicy
+              Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*'
             - Effect: Allow
               Action: iam:PassRole
               Resource:
@@ -3223,6 +3261,75 @@ Resources:
       Namespace: AWS/Lambda
       MetricName: Errors
       Dimensions: [{Name: FunctionName, Value: !Ref GatewayFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  # The services visitors use without a person watching: an enquiry, a chat on a site, an AI answer or an approved workflow that stops working is an e-mail within minutes.
+  LeadsErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseLeadsAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-leads-errors'
+      AlarmDescription: The enquiry form's service crashed (an unhandled error in the platform code), so enquiries may be lost. Check the logs of LeadsFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref LeadsFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  SiteChatErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseChatwootAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-site-chat-errors'
+      AlarmDescription: The chat on users' websites crashed (an unhandled error in the platform code). Check the logs of SiteChatFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref SiteChatFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiProxyErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiProxyAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-proxy-errors'
+      AlarmDescription: The platform AI's front door crashed (an unhandled error in the platform code; a refused or capped call is not an error here). Check the logs of AiProxyFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref AiProxyFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  WorkflowEngineErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseWorkflowEngineAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-workflow-engine-errors'
+      AlarmDescription: The workflow engine's service crashed (an unhandled error in the platform code). Check the logs of WorkflowEngineFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref WorkflowEngineFunction}]
       Statistic: Sum
       Period: 300
       EvaluationPeriods: 1

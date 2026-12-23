@@ -61,7 +61,7 @@ export function HomePage() {
   const points = leads.data ? trend(leads.data.leads, 14) : [];
   const steps = startSteps(tokens, leadSum?.collecting ?? 0);
   const doneCount = steps.filter((s) => s.done).length;
-  const showStart = !hidden && teacher.data && doneCount < steps.length - 1;
+  const showStart = !hidden && teacher.data && !leads.loading && doneCount < steps.length - 1;
 
   if (teacher.error && !teacher.data) return <ErrorState error={teacher.error} onRetry={teacher.reload} />;
   if (!teacher.data) return <Loading />;
@@ -133,10 +133,10 @@ export function HomePage() {
       ) : null}
 
       <section aria-label={H.description} className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={H.kpi.projects} value={num(facts.total)} sub={H.kpi.active(facts.active)} />
-        <Kpi label={H.kpi.expiring} value={num(facts.expiring.length)} sub={facts.expiring.length ? H.kpi.expiringSub : H.kpi.none} tone={facts.expiring.length ? 'warn' : undefined} />
-        <Kpi label={H.kpi.waiting} value={num(requests)} sub={openFeedback ? H.kpi.waitingSub(openFeedback) : requests ? undefined : H.kpi.clear} tone={requests ? 'warn' : 'good'} />
-        <Kpi label={H.kpi.leads} value={leadSum ? num(leadSum.week) : '–'} sub={H.kpi.leadsSub} />
+        <Kpi to={href('/admin/projects')} label={H.kpi.projects} value={num(facts.total)} sub={H.kpi.active(facts.active)} />
+        <Kpi to={href('/admin/projects', { filter: 'soon' })} label={H.kpi.expiring} value={num(facts.expiring.length)} sub={facts.expiring.length ? H.kpi.expiringSub : H.kpi.none} tone={facts.expiring.length ? 'warn' : undefined} />
+        <Kpi to={href('/admin/inbox')} label={H.kpi.waiting} value={num(requests)} sub={openFeedback ? H.kpi.waitingSub(openFeedback) : requests ? undefined : H.kpi.clear} tone={requests ? 'warn' : 'good'} />
+        <Kpi to={href('/admin/leads')} label={H.kpi.leads} value={leadSum ? num(leadSum.week) : '–'} sub={H.kpi.leadsSub} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5">

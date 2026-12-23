@@ -129,7 +129,7 @@ def _openrouter_key():
             raw = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["AI_SECRET_NAME"])["SecretString"]
             value = json.loads(raw)["OPENROUTER_EMBEDDING_KEY"]
         except Exception:  # not saved (or not readable): said plainly, with no detail
-            raise EmbeddingError(503, "Embeddings through OpenRouter need a key the teacher has not saved yet (OPENROUTER_EMBEDDING_KEY). Use a Google embedding model instead, or ask your teacher.")
+            raise EmbeddingError(503, "Embeddings through OpenRouter need a key the owner has not saved yet (OPENROUTER_EMBEDDING_KEY). Use a Google embedding model instead, or ask an admin.")
         _openrouter_secret["value"], _openrouter_secret["at"] = value, time.time()
     return _openrouter_secret["value"]
 

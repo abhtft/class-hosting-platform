@@ -110,7 +110,7 @@ export function EnvEditor({ load, save, onSaved }: { load: () => Promise<Split>;
         {shown.length ? (
           <div className="rounded-md border border-danger/40 px-3 py-2 text-sm text-danger" role="alert">
             <p className="m-0">{E.fixFirst}</p>
-            <ul className="m-0 pl-5">{shown.map((p, i) => <li key={i}>{problemText(p)}</li>)}</ul>
+            <ul className="m-0 list-disc pl-5">{shown.map((p, i) => <li key={i}>{problemText(p)}</li>)}</ul>
           </div>
         ) : null}
         <div><Button size="sm" variant="primary" disabled={busy || shown.length > 0} onClick={submit}>{E.save}</Button></div>

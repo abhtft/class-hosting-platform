@@ -25,7 +25,7 @@ export function PublishPage({ t }: { t: StudentToken }) {
         actions={r?.available && r.preview_url ? <Button asChild variant="outline" size="sm"><a href={r.preview_url} target="_blank" rel="noopener"><ExternalLink />{P.openPreview}</a></Button> : undefined} />
       <ol className="m-0 mb-6 grid list-none gap-3 p-0 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]" aria-label={S.studentNav.publish}>
         {steps.map((s, i) => {
-          const [title, text] = P.steps[s.key];
+          const [title, text] = P.steps[s.key === 'live' && !r?.available ? 'direct' : s.key]; // no previews: an upload goes straight to the live site
           return (
             <li key={s.key} data-step={s.key} data-state={s.state} aria-current={s.state === 'current' ? 'step' : undefined}
               className={cn('flex gap-3 rounded-lg border border-border bg-surface p-4', s.state === 'current' && 'border-fg/40 shadow-sm')}>

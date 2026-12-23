@@ -19,7 +19,7 @@ export function BarList({ bars, max, onPick }: { bars: Bar[]; max?: number; onPi
               <span className="h-2.5 overflow-hidden rounded-full bg-surface-2">
                 <span
                   className={cn('block h-full rounded-full bg-[var(--chart-1)]', b.tone === 'good' && 'bg-[var(--chart-good)]', b.tone === 'warn' && 'bg-[var(--chart-warn)]', b.tone === 'muted' && 'bg-[var(--chart-3)]')}
-                  style={{ width: `${Math.max(2, (b.value / top) * 100)}%` }} // inline-style-ok: the bar's length is the data
+                  style={{ width: `${b.value ? Math.max(2, (b.value / top) * 100) : 0}%` }} // inline-style-ok: the bar's length is the data
                 />
               </span>
               <span className="tabular-nums text-muted">{b.display ?? b.value}{b.sub ? <span className="ml-1 text-xs">{b.sub}</span> : null}</span>
@@ -43,9 +43,9 @@ export function Funnel({ steps, onPick }: { steps: { key: string; label: string;
             className={cn('flex h-8 justify-center rounded-md', onPick && 'cursor-pointer hover:bg-surface-2')}>
             <span
               className={cn('flex h-full items-center justify-center rounded-md text-xs font-semibold tabular-nums text-[var(--ui-bg)]', i === steps.length - 1 ? 'bg-[var(--chart-good)]' : 'bg-[var(--chart-1)]')}
-              style={{ width: `${Math.max(8, s.share * 100)}%` }} // inline-style-ok: the bar's width is the data
+              style={{ width: `${s.count ? Math.max(8, s.share * 100) : 0}%` }} // inline-style-ok: the bar's width is the data
             >
-              {s.count}
+              {s.count || ''}
             </span>
           </Step>
           <span className="text-right tabular-nums text-muted">{s.display}</span>

@@ -36,9 +36,11 @@ test('the table extends selected projects and opens one', async ({ page }) => {
   await expect(page).toHaveURL(/#\/admin\/projects\/.+/);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await dialog.getByRole('tab', { name: 'Access' }).click();
   await expect(dialog.getByRole('heading', { name: 'Project token' })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'People' })).toBeVisible();
   await expect(dialog.locator('iframe')).toHaveCount(0); // native since retiring the classic portal (phase 4)
+  await dialog.getByRole('tab', { name: 'Overview' }).click();
   await dialog.getByRole('button', { name: 'Set public name…' }).click();
   await expect(page.getByRole('dialog', { name: /public name/ })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -74,4 +76,19 @@ test('a project is tagged, gets a card and goes on the store and off it again', 
   await page.getByRole('dialog', { name: /off the store/ }).getByRole('button', { name: 'Change the tag' }).click();
   await expect(store.getByRole('button', { name: 'Test' })).toHaveAttribute('aria-pressed', 'true');
   expect((await list()).clients).toEqual([]);
+});
+
+test('the owner makes a new token and the project shows its tag on the card', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/projects?q=alice');
+  const card = page.getByRole('list', { name: 'Projects' }).getByRole('listitem').first();
+  await expect(card.getByText('Test', { exact: true })).toBeVisible();
+  await card.getByRole('link').first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: 'Access' }).click();
+  await dialog.getByRole('button', { name: 'New token…' }).click();
+  await page.getByRole('dialog', { name: /Make a new token for/ }).getByRole('button', { name: 'Make a new token' }).click();
+  await expect(page.getByText('New token made. Copy it for the user.')).toBeVisible();
+  await dialog.getByRole('button', { name: /^Show:/ }).click();
+  await expect(dialog.getByText(/^mds_[A-Za-z0-9_-]{22}$/)).toBeVisible();
 });

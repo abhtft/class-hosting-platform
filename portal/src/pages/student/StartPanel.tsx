@@ -47,14 +47,14 @@ export function StartPanel({ site }: { site: HomeSite }) {
             <code className="break-all rounded-md bg-surface-2 px-2 py-1 text-xs">{address}</code>
             <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(address).then(() => toast(P.copied, { ms: 1800 }), () => {})}>{P.copyAddress}</Button>
           </div>
-          <ol className="m-0 flex flex-col gap-1 pl-5">{[...P.phoneSteps, finish].map((l) => <li key={l}>{l}</li>)}</ol>
+          <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">{[...P.phoneSteps, finish].map((l) => <li key={l}>{l}</li>)}</ol>
           <p className="m-0 text-xs text-muted">{P.phoneNote}</p>
         </>
       ) : null}
       {door === 'computer' ? (
         <>
           <div><Button asChild size="sm" variant="primary"><a href={pageFile(KIT_FILES.zip)} download="class-platform-starter.zip">{P.kit}</a></Button></div>
-          <ol className="m-0 flex flex-col gap-1 pl-5">{[...P.computerSteps, finish].map((l) => <li key={l}>{l}</li>)}</ol>
+          <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">{[...P.computerSteps, finish].map((l) => <li key={l}>{l}</li>)}</ol>
           <p className="m-0 text-xs text-muted">{P.computerNote}</p>
         </>
       ) : null}

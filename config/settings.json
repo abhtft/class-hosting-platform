@@ -4402,6 +4402,22 @@
       "template": "Parameter:AlertEmailParameter"
     },
     {
+      "key": "alerts.platformLogDays",
+      "group": "alerts",
+      "title": "How long the platform's own logs are kept",
+      "help": "Days the log lines of the platform's own functions stay in AWS. The nightly clean-up sets it on every log that has no end date yet, and AWS then deletes older lines. A log whose time was set by hand is left alone. 0 keeps everything for ever. User backends have their own setting.",
+      "unit": "days",
+      "default": 90,
+      "min": 0,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Logs are billed per stored GB.",
+      "code": [
+        "platform_logs.RETENTION_DAYS"
+      ]
+    },
+    {
       "key": "apiThrottles.backendRate",
       "group": "apiThrottles",
       "title": "Backend API: requests per second",
@@ -6201,6 +6217,10 @@
     {
       "code": "staff.PASS_SECONDS",
       "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit an admin tunes."
+    },
+    {
+      "code": "platform_logs.ALLOWED",
+      "reason": "The numbers of days CloudWatch accepts for a log's end date (up to a year): AWS's list, not a choice. alerts.platformLogDays is the choice."
     }
   ]
 }

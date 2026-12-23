@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Empty } from '@/components/ui/states';
 import { ask } from '@/lib/ask';
-import { day } from '@/lib/format';
+import { activityWords } from '@/lib/activity';
+import { dateTime, day } from '@/lib/format';
 import { S } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
@@ -92,7 +93,7 @@ export function AdminsArea() {
               <h2 className="m-0 text-sm font-semibold">{A.activity}</h2><Small>{A.activityText}</Small>
               {entries.length ? (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-                  {entries.map((e, i) => <li key={i}><span className="text-muted">{day(e.at)}</span> <strong>{e.by === 'owner' ? A.you : e.who}</strong> {e.action}{e.target ? ` (${e.target})` : ''}</li>)}
+                  {entries.map((e, i) => <li key={i}><span className="text-muted">{dateTime(e.at)}</span> <strong>{e.by === 'owner' ? A.you : e.who}</strong> <span title={e.action}>{activityWords(e.action)}</span>{e.target ? ` (${e.target})` : ''}</li>)}
                 </ul>
               ) : <Small>{A.nothing}</Small>}
               {next ? <div><Act onClick={more}>{A.older}</Act></div> : null}

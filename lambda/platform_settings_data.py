@@ -283,6 +283,7 @@ SETTINGS = {
     "worker.amiId": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "alerts.concurrencyThreshold": {"type": "int", "default": 8, "min": 1, "max": None, "env": None},
     "alerts.emailParameter": {"type": "text", "default": "", "min": None, "max": None, "env": None},
+    "alerts.platformLogDays": {"type": "int", "default": 90, "min": 0, "max": 365, "env": None},
     "apiThrottles.backendRate": {"type": "int", "default": 10, "min": 1, "max": 2000, "env": None},
     "apiThrottles.backendBurst": {"type": "int", "default": 20, "min": 1, "max": 4000, "env": None},
     "apiThrottles.deployRate": {"type": "int", "default": 20, "min": 1, "max": 2000, "env": None},

@@ -278,6 +278,8 @@ erDiagram
 </details>
 <!-- /diagram -->
 
+New token (`lambda/master_token.py`): a project whose master token was replaced also has `token_hash` (SHA-256 of its token now) and `token_renewed_at` on its item, and one record `mtok#<first 32 characters of that hash>` `{hash, site_id, created_at}` through which the new token finds the project. The item's key stays the hash of the first token.
+
 Rules: counters change only through atomic conditional updates (`counter_add` / `counter_sub`), so a limit is exact even with parallel callers. Counter items carry a DynamoDB TTL where they are temporary. Money is stored as whole micro-dollars because DynamoDB has no floats. The plain token is **never** stored: only its SHA-256. A master token made since tokens are kept is `mds_` + the first 16 bytes of `HMAC-SHA256(K, nonce)` with `K = HMAC(signing secret, "master-token-session")` (`master_token.py`); the item keeps the nonce, so the teacher can show it again (`POST /api/admin/tokens/{id}/token`, checked against the id, logged, at most `tokens.revealsPerHour` an hour). Projects made before that have no nonce and say "not stored".
 
 ### 3.2 S3 (`SitesBucket`, private, versioned)
@@ -1004,7 +1006,7 @@ Least privilege per role; the code students run is signed (the kit's version fil
 
 | Area | Control |
 |---|---|
-| Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap); expiry; revoke; regeneration requires teacher approval |
+| Tokens | 128 bits derived from a random nonce and the signing secret, SHA-256 and nonce stored; the teacher can show a master token again (masked by default, logged, hourly cap) or replace it (the old one and its sessions end at once); expiry; revoke; regeneration requires teacher approval |
 | Sessions | HMAC-signed, role-specific keys, short life, 401 on any mismatch |
 | Teacher login | scrypt, constant-time compare, per-address lockout; owner plus up to 5 admin e-mails (Google sign-in, re-checked on every request, owner-only actions refused) |
 | Student isolation | the session decides the site folder and function name; a student can only reach their own `sites/<slug>/`, `sd-<slug>` and AI key |
@@ -1084,6 +1086,10 @@ A student can call their own public `/api` from anywhere and can use their own c
 | `engine-job-dead-letter` (only with the workflow engine) | a workflow job failed five times on the engine and went to its dead-letter queue (`EngineJobsDeadLetterQueue`); its fallback still runs at its deadline (docs/WORKFLOW_ENGINE.md) |
 | `ai-final-failures` (with `AiRouterEnabled=true`) | 3 or more AI calls in 15 minutes that no route of the central list could answer (metric `ClassPlatform/AI/FinalFailures`) |
 | `ai-fallback-answers` (with `AiRouterEnabled=true`) | 20 or more AI answers in an hour that came from a fallback route, so Priority 1 is failing (metric `ClassPlatform/AI/FallbackAnswers`) |
+| `leads-errors` (only with leads) | 1 or more unhandled errors of `LeadsFunction` in 5 minutes: enquiries may be lost |
+| `site-chat-errors` (adapter) | 1 or more unhandled errors of `SiteChatFunction` in 5 minutes |
+| `ai-proxy-errors` (only with the platform AI on Gemini) | 1 or more unhandled errors of `AiProxyFunction` in 5 minutes (a refused or capped call is not an error) |
+| `workflow-engine-errors` (only with the workflow engine) | 1 or more unhandled errors of `WorkflowEngineFunction` in 5 minutes |
 | `background-run-failed` (with backends or the adapter) | 1 or more background runs (`JobRunnerFunction`, `KnowledgeWorkerFunction`, `ChatwootBooksFunction`) crashed or ran out of time in 5 minutes; Lambda keeps the event (ids only) in `AsyncFailuresQueue` for 14 days and nothing runs it again. The Chatwoot worker has no such queue on purpose: its event holds the customer's message text |
 
 All notify `AlertsTopic`; the subscription is confirmed (a test alarm email was received). The cost budget on the account is the owner's own AWS Budget (not managed here).
@@ -1208,7 +1214,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "mcpPackage": { "version": "3.1.0-dev" },
   "testSteps": 137,
   "teacherTools": 11,
-  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter"]
+  "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter", "leads-errors", "site-chat-errors", "ai-proxy-errors", "workflow-engine-errors"]
 }
 ```
 

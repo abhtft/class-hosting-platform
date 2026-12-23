@@ -4,6 +4,18 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Portal clean-up before 3.1.0: eighteen fixes, tags on every card, and a New token button (Lambda, portal and template; four alarms, one CloudFront headers policy and two log permissions; no new parameter; no kit change).** The plan is [docs/plans/F-portal-polish.md](docs/plans/F-portal-polish.md).
+- **New token:** the owner can give a project a new master token. The old one and everything signed in with it stops at once. Projects made before tokens were kept get one that can be shown.
+- **Nothing typed is lost:** a lead's notes and a notice stay while the list reloads, and closing with unsaved text asks first. Switching a feature off asks first and says what stops.
+- **Easier to read:** project details in tabs, limits only for what is switched on, settings in a clearer order, Activity in plain words, the last day's backend errors on Overview, and the Test, Template or Client tag on every card with a filter.
+- **User view opens the project that was clicked**, also when another user view was open.
+- **Leads:** the export holds every lead, not only the first page. A business no longer receives the platform team's tags; the note box says that both sides see notes.
+- **Safety:** opening a project's backend keys is in Activity. The portal sends a report-only content security policy (it blocks nothing). The words "teacher" and "class" are gone from messages people see.
+- **Operations:** e-mail alarms when the enquiry form, site chat, platform AI proxy or workflow engine crashes (about $0.40 a month for the four). The platform's own logs are kept 90 days (`alerts.platformLogDays`), where they were kept for ever.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the `web/leads*` files. **The first nightly clean-up after it sets the 90 days, and AWS then deletes platform log lines older than that.** Set `alerts.platformLogDays` to 0 first to keep them.
+- **Behaviour change:** `GET /api/admin/leads/export` answers one page with `next`; a script of your own must ask again until `next` is null.
+- **Tests:** `tests/test_master_token.py`, `tests/test_platform_logs.py`, `tests/test_template_ops.py`, `tests/test_leads.py`, `tests/test_lead_clients.py`, `tests/test_staff.py`, `tests/test_backend.py`, portal unit tests.
+
 **Project tag and store list: mark a project as test, template or client, and choose what a store site may show (Lambda and portal; no new AWS resource, permission or parameter; no kit change).** Every project is a test and hidden until the owner tags it and ticks Show on store. A client also needs "The business agreed to be shown". The ticked projects are in one public list, `GET /api/store-list`, which holds only the card's words and the site's address ([docs/STORE_LIST.md](docs/STORE_LIST.md)).
 - **What you must do:** `plan` and `apply`, then `portal-publish`. Until a project is ticked, the list is empty and nothing else changes.
 - **Copies:** Copy to dev does not carry the tag, and a copy can't be shown. Make live and Bring back leave the tag as it is.

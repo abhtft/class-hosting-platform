@@ -12,9 +12,8 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { Input, Select } from '@/components/ui/input';
 import { Empty, ErrorState, Skeleton } from '@/components/ui/states';
 import { Segmented } from '@/components/ui/segmented';
-import { api } from '@/lib/api';
 import { useCommands } from '@/lib/commands';
-import { collectExport, saveCsv } from '@/lib/exports';
+import { collectExport, collectPages, saveCsv } from '@/lib/exports';
 import { ago, day, num } from '@/lib/format';
 import { useTeacher } from '@/lib/teacher-data';
 import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
@@ -33,8 +32,7 @@ const L = S.leads;
 
 async function exportAll(slug: string, status: string, q: string) {
   try {
-    const qs = new URLSearchParams(Object.entries({ slug, status, q }).filter(([, v]) => v)).toString();
-    const { csv, rows } = await api<{ csv: string; rows: number }>(`/api/admin/leads/export${qs ? `?${qs}` : ''}`, { role: 'teacher' });
+    const { csv, rows } = await collectPages('/api/admin/leads/export', { slug, status, q }, (n, total) => { if (total > n) toast(L.toast.collecting(n, total), { ms: 1500 }); });
     if (!rows) { toast(L.toast.nothing); return; }
     saveCsv('leads', csv);
     toast(L.toast.exported(rows), { ms: 6000 });

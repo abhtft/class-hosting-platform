@@ -8,8 +8,8 @@ import { dateTime, day } from '@/lib/format';
 import { studentPortalUrl } from '@/lib/projects';
 import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
+import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
-import { kitStatus } from '@/lib/updates';
 import { openUserView } from '@/lib/user-view';
 import { Act, Buttons, Facts, Section, Small, teacherCall, useOnce, type Ctx } from './parts';
 
@@ -25,12 +25,22 @@ function noTokenReason(t: Ctx['t']) {
   return null;
 }
 
-function TokenRow({ t }: { t: Ctx['t'] }) {
+function TokenRow({ ctx }: { ctx: Ctx }) {
+  const { t, live, post } = ctx;
   const [shown, setShown] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const reason = noTokenReason(t);
-  if (reason) return <span className="text-sm text-muted">{t.kind === 'personal' ? reason : `…${String(t.hint ?? '')} · ${reason}`}</span>;
+  const owner = useTeacher().data?.staff.role !== 'admin';
+  const reason = noTokenReason(t) ?? (owner ? null : D.token.ownerOnly);
+  // the old token ends with the press, so it asks first; a project of Google sign-ins has no shared token to renew
+  const renew = async () => {
+    if (await ask({ title: D.token.renewTitle(t.slug), text: D.token.renewText, confirm: D.token.renewOk, danger: true })) {
+      setShown(null);
+      await post(`/api/admin/tokens/${t.id}/token/new`, {}, D.token.renewed);
+    }
+  };
+  const renewButton = owner && live && t.kind !== 'personal' ? <Button size="sm" variant="ghost" onClick={renew}>{D.token.renew}</Button> : null;
+  if (reason) return <span className="flex flex-wrap items-center gap-2 text-sm text-muted">{t.kind === 'personal' ? reason : `…${String(t.hint ?? '')} · ${reason}`}{renewButton}</span>;
   const fetchToken = async () => (await teacherCall<{ token: string }>(`/api/admin/tokens/${t.id}/token`, 'POST')).token;
   const failed = (e: unknown) => toast((e as Error).message || D.token.failed, { tone: 'danger' });
   const name = t.student_name || t.slug;
@@ -46,23 +56,19 @@ function TokenRow({ t }: { t: Ctx['t'] }) {
         <Button size="sm" variant="ghost" onClick={async () => {
           try { await copy(D.token.userMessage(await fetchToken(), studentPortalUrl(), String(t.url ?? ''), day(t.expires_at)), D.token.messageCopied); } catch (e) { failed(e); }
         }}>{D.token.message}</Button>
+        {renewButton}
       </div>
       {t.token_shown_at ? <Small>{D.token.lastShown(day(t.token_shown_at as number))}</Small> : null}
     </div>
   );
 }
 
-export function TokenSection({ ctx, newest }: { ctx: Ctx; newest: string }) {
+export function TokenSection({ ctx }: { ctx: Ctx }) {
   const { t, live } = ctx;
   return (
     <Section title={D.token.title} aside={live ? <Button size="sm" variant="outline" title={D.userView.title} onClick={() => openUserView(t)}><Eye />{D.userView.button}</Button> : null}>
       <Facts rows={[
-        [D.token.label, <TokenRow key="t" t={t} />],
-        [D.token.created, day(t.created_at)],
-        [D.token.expires, day(t.expires_at)],
-        [D.token.offline, day(t.offline_at as number)],
-        [D.token.deploy, t.last_deploy_at ? day(t.last_deploy_at) : D.token.never],
-        [D.token.kit, kitStatus(t.kit, newest).text],
+        [D.token.label, <TokenRow key="t" ctx={ctx} />],
       ]} />
       {!live ? <Small>{D.revokedNote}</Small> : null}
     </Section>

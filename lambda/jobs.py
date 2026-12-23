@@ -326,7 +326,7 @@ def _execute(job, now):
     except ValueError:
         return _fail("The job returned something that is not JSON.")
     if len(raw) > RESULT_MAX_BYTES:
-        return _fail(f"The job's result is larger than {RESULT_MAX_BYTES // 1024} KB. Save big results with class storage and return a reference.")
+        return _fail(f"The job's result is larger than {RESULT_MAX_BYTES // 1024} KB. Save big results with platform storage and return a reference.")
     return {"status": "done", "result": raw.decode("utf-8")}
 
 

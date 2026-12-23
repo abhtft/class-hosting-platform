@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
+import { ask } from '@/lib/ask';
 import { num } from '@/lib/format';
+import { S } from '@/lib/strings';
 import type { Token } from '@/lib/teacher-data';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
@@ -74,12 +76,17 @@ export function Section({ title, hint, children, aside }: { title: string; hint?
   );
 }
 
-/** A feature with its switch: the body shows only while it is on. The switch waits for the server, then the list reloads. */
-export function Feature({ title, hint, on, disabled, onToggle, children }: { title: string; hint: ReactNode; on: boolean; disabled?: boolean; onToggle?: () => Promise<unknown> | void; children?: ReactNode }) {
+/** A feature with its switch: the body shows only while it is on. The switch waits for the server, then the list reloads.
+ * `stops` says what ends for the live site: switching off asks first. Switching on needs no question. */
+export function Feature({ title, hint, on, disabled, onToggle, stops, children }: { title: string; hint: ReactNode; on: boolean; disabled?: boolean; onToggle?: () => Promise<unknown> | void; stops: string; children?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   return (
     <Section title={title} hint={hint} aside={onToggle ? (
-      <Switch aria-label={title} checked={on} disabled={disabled || busy} onCheckedChange={async () => { setBusy(true); try { await onToggle(); } finally { setBusy(false); } }} />
+      <Switch aria-label={title} checked={on} disabled={disabled || busy} onCheckedChange={async () => {
+        if (on && !(await ask({ title: S.details.stop.title(title), text: stops, confirm: S.details.stop.ok, danger: true }))) return;
+        setBusy(true);
+        try { await onToggle(); } finally { setBusy(false); }
+      }} />
     ) : null}>
       {on && children ? <div className="flex flex-col gap-3">{children}</div> : null}
     </Section>

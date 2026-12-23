@@ -2,13 +2,17 @@
 // mark so Excel reads UTF-8 (Hindi names, rupee signs) and saves the file. The same steps as web/exports.js.
 import { api } from './api';
 
-export async function collectExport(name: string, params: Record<string, string | undefined> = {}, onProgress: (n: number, total: number) => void = () => {}) {
+export const collectExport = (name: string, params: Record<string, string | undefined> = {}, onProgress?: (n: number, total: number) => void) =>
+  collectPages(`/api/admin/exports/${name}`, params, onProgress);
+
+/** Every page of a CSV route that answers {csv, rows, total, next}, joined. */
+export async function collectPages(path: string, params: Record<string, string | undefined> = {}, onProgress: (n: number, total: number) => void = () => {}) {
   let csv = '';
   let rows = 0;
   let offset = 0;
   for (;;) {
     const q = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).filter(([, v]) => v)), offset: String(offset) } as Record<string, string>);
-    const page = await api<{ csv: string; rows: number; total: number; next: number | null }>(`/api/admin/exports/${name}?${q}`, { role: 'teacher' });
+    const page = await api<{ csv: string; rows: number; total: number; next: number | null }>(`${path}?${q}`, { role: 'teacher' });
     csv += page.csv;
     rows += page.rows;
     onProgress(rows, page.total);

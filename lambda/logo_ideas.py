@@ -49,11 +49,11 @@ def offered(item):
 def refusal(item):
     s = ai.settings(item)
     if not ai.available() or not ai.is_on(item):
-        return "Logo ideas use your class AI, which is switched off for you. Ask your teacher, or draw the ideas without it (LOGO.md)."
+        return "Logo ideas use your platform AI, which is switched off for you. Ask an admin, or draw the ideas without it (LOGO.md)."
     if ai.provider(item) != "openrouter":
-        return "Logo ideas need the class AI on OpenRouter; yours uses another provider. Draw the ideas without it (LOGO.md), or ask your teacher."
+        return "Logo ideas need the platform AI on OpenRouter; yours uses another provider. Draw the ideas without it (LOGO.md), or ask an admin."
     if not s.get("logo_ideas"):
-        return "Logo ideas are switched off for you. Your teacher can switch them on in the Class AI card. Draw the ideas without them (LOGO.md)."
+        return "Logo ideas are switched off for you. An admin can switch them on in the Platform AI card. Draw the ideas without them (LOGO.md)."
     return ""
 
 

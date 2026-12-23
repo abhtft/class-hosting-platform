@@ -36,6 +36,12 @@ Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
 ### `POST /api/admin/tokens/{id}/token`
 Teacher session required. Shows the project's master token again: `200 { "token": "mds_…", "shown_at": <epoch> }` with `cache-control: no-store`. Sets `token_shown_at` on the project and logs `master_token_shown` (teacher, slug, request id; never the token). `404` for an unknown project, a project made before tokens were kept, or a Google-made project (none has a master token); `409` if the project is revoked, or the platform's signing secret changed since the token was made (the token still signs in but cannot be shown); `429` after `tokens.revealsPerHour` shows in one clock hour. A student session cannot call it (`401`). The token list (`GET /api/admin/tokens`) never carries a token.
 
+### `POST /api/admin/tokens/{id}/token/new`
+Owner only. Gives the project a new master token: `200 { "token": <token view> }`; the new token itself is shown by the route above. The old token stops at once, and so does every session and Claude connector sign-in made with it (`401`, "This project has a new token."). The site, its settings, its members' own tokens and the project's id stay as they are. It also gives a project made before tokens were kept a token that can be shown. `409` for a revoked project, or one people open with Google (each person has their own token). It is in Settings, Activity.
+
+### `GET /api/admin/tokens/{id}/backend/logs?minutes=&limit=&errors=1`
+Owner only (a log line can hold what a visitor typed). The same answer as `GET /api/student/backend/logs` for that project, `cache-control: no-store`. The project's Overview uses it with `errors=1` for the last 24 hours.
+
 ### `GET /api/admin/feedback`
 Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ { "token_id", "slug", "student_name", "count", "messages": [ { "id", "message", "created_at", "visitor" } ] } ] }`. Lists portal feedback (from student tokens and `fb#` portal items, open first then newest first) and a read-only summary of each storage-enabled student app's `feedback` collection (skipping `class_quality` thumbs records).
 
@@ -133,7 +139,7 @@ Body, any of:
 
 → `200 { "token": <view> }`. `400` invalid value; `503` backends are not set up on this server.
 
-`GET /api/admin/tokens/{id}/backend/env` and `PUT /api/admin/tokens/{id}/backend/env/all` are the keys editor for the owner and admins (not owner-only), with the same body and answers as the user's routes under Backend below. A save shows in Settings, Activity without its values.
+`GET /api/admin/tokens/{id}/backend/env` and `PUT /api/admin/tokens/{id}/backend/env/all` are the keys editor for the owner and admins (not owner-only), with the same body and answers as the user's routes under Backend below. Opening the editor and saving both show in Settings, Activity (who, when, which project), never a value.
 
 ### `POST /api/admin/tokens/{id}/ai`
 Class AI connector (needs `AiEnabled`; see AI_CONNECTOR.md). Body, any of:
@@ -617,14 +623,14 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 | `GET`, `POST`, `DELETE /api/admin/leads/clients/<id>` | the same fields, any of them | Read, change or delete one client. Deleting removes access, never leads. An admin may `GET`, and `POST` `sites` only; other changes and `DELETE` are the platform owner's |
 | `GET /api/client/login/config` | | The client app's sign-in settings: `{enabled, host, client_id, redirect_uri, scopes}` (public; PKCE, no secret), or `{enabled: false}` |
 | `POST /api/client/login` | `{code, verifier}` (Google's one-time code) | `{session, expires_at, email, clients: [{id, name, role}]}`: a **client** session (12 hours) for an address named on a client; 403 for any other address. No portal user is made |
-| `GET /api/client/leads?client=&site=&status=&level=&via=&interest=&q=&view=today&offset=` | (client session) | The person's business: `{client: {id, name, sites, role, site_info}, clients, leads, total, offset, cut, statuses, counts, channels, levels, todo: {hot, reply, overdue}, overview: {total, week, week_before, created: [times, last 31 days]}, today, retention_days}`; 100 leads a page, newest activity first; `view=today` is who to call now |
+| `GET /api/client/leads?client=&site=&status=&level=&via=&interest=&q=&view=today&offset=` | (client session) | The person's business: `{client: {id, name, sites, role, site_info}, clients, leads, total, offset, cut, statuses, counts, channels, levels, todo: {hot, reply, overdue}, overview: {total, week, week_before, created: [times, last 31 days]}, today, retention_days}`; 100 leads a page, newest activity first; a lead's tags are never sent (they are the platform team's own); `view=today` is who to call now |
 | `POST /api/client/leads?client=` | `{site, phone or email, name?, interest?, note?, level?, how?}` (client session) | Owner or staff: add a call, e-mail or visit by hand; `{id, outcome: "new" or "merged"}` (201 when new) |
 | `POST /api/client/leads/<lead id>?client=` | `{status?, notes?, level?, needs_reply?}` (client session) | Owner or staff: change one of the business's leads; 404 for any other lead |
 | `GET /api/client/leads/export?client=` (and the list's filters) | | Owner only: `{csv, rows}` (created, site, name, phone, email, interest, status, channel, source, notes, level, last_message) |
 | `GET /api/client/insights?client=&site=&days=7\|30\|180` | (client session) | Owner or staff: `{days, periods, leads, hot, won, waiting, by_source, by_interest, by_site, unanswered: {people, messages, interests}}`; counts only |
 | `GET /api/client/members?client=` | (client session) | Business owner only: `{members: [{email, role}], max}` |
 | `POST /api/client/members?client=`, `POST /api/client/members/remove?client=` | `{email}` | Business owner only: add a person as `staff`, or remove a staff member. The owner is changed by the platform owner only. Returns the new list |
-| `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
+| `GET /api/admin/leads/export?slug=&status=&q=&offset=` | | `{csv, rows, total, next}`: one page of up to `leads.listMax` leads; ask again with `offset` = `next` until it is `null` (the heading is only on the first page). Formula-like cells are prefixed with `'` |
 | `POST /api/admin/leads/forget` | `{phone}` or `{email}` | `{deleted}`: every lead of that person on every site |
 | `GET /api/admin/exports` | | `{exports: [{name, title, about, personal, columns, last: {at, rows}}], limits}`: the files the teacher can download ([EXPORTS.md](EXPORTS.md)) |
 | `GET /api/admin/exports/{sites-status\|leads-short\|leads-sites}?offset=&limit=&live=0&slug=&status=&q=` | | One page: `{name, csv, rows, total, next}`. `csv` carries the header only on the first page; `next` is the next offset or `null`. `sites-status` checks each site live unless `live=0`. `409` when lead analytics is not installed, `429` over `exports.perHour`. `no-store` |

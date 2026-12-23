@@ -93,4 +93,6 @@ export const studentState = (t: StudentToken, now = nowSeconds()) => projectStat
 
 /** This tab is the owner's user view (sessionStorage, this tab only; set when the admin console hands the session over). */
 export const PREVIEW_KEY = 'portal-preview';
+/** Which User view press this tab's session came from (the `open` value in its address), so an older project's session is never shown for a new press. */
+export const PREVIEW_OPEN_KEY = 'portal-preview-open';
 export const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };

@@ -1,5 +1,6 @@
-// One project's popup dialog (#/admin/projects/<id>): who and where, its state and dates, the common actions, then its token, public
-// address, Make live, build levels, people and every feature switch and limit (native since retiring the classic portal, phase 4).
+// One project's popup dialog (#/admin/projects/<id>): who and where, its state and the common actions, then four parts: Overview (dates,
+// store tag, backend errors, public address, build levels), Access (token, user view, people), Features (every switch and limit) and Versions
+// (Make live and Bring back, only while previews are on).
 import { CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
 import { useState } from 'react';
 import { CopiedFrom, CopyToDevButton, type CopyView } from '@/components/project/CopyToDev';
@@ -7,19 +8,22 @@ import { ReleaseSection } from '@/components/project/ReleaseSection';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Empty, ErrorState, Loading } from '@/components/ui/states';
-import { ago, day, num } from '@/lib/format';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ago, day } from '@/lib/format';
 import { S, VERBS } from '@/lib/strings';
 import { useTeacher, type Token } from '@/lib/teacher-data';
-import { usePortalUpdates } from '@/lib/updates';
+import { kitStatus, usePortalUpdates } from '@/lib/updates';
 import { setOffline } from './actions';
 import { ExtendDialog, RevokeDialog } from './dialogs';
 import { Features, StateBadge, lifeLine } from './parts';
 import { FeatureList } from './details/features';
 import { useCtx } from './details/parts';
 import { BuildLevelsSection, PeopleSection, PublicNameSection, TokenSection } from './details/sections';
+import { ErrorsSection } from './details/errors';
 import { StoreSection } from './details/store';
 
 const P = S.projects;
+const T = S.details.tabs;
 
 export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }) {
   const teacher = useTeacher();
@@ -39,8 +43,9 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
     const facts: [string, string][] = [
       [P.page.facts.created, day(t.created_at)],
       [P.page.facts.ends, `${day(t.expires_at)} (${lifeLine(t)})`],
+      [P.page.facts.offline, day(t.offline_at as number)],
       [P.page.facts.deploy, t.last_deploy_at ? ago(t.last_deploy_at) : P.neverDeployed],
-      [P.page.facts.deploys, num(t.deploys ?? 0)],
+      [P.page.facts.kit, kitStatus(t.kit, newest).text],
     ];
     toolbar = (
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -56,19 +61,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
         </div>
       </div>
     );
-    body = (
-      <div className="flex flex-col gap-5">
-        <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {facts.map(([k, v]) => (
-            <div key={k} className="rounded-lg border border-border bg-surface-2/40 p-3">
-              <dt className="text-xs text-muted">{k}</dt><dd className="m-0 mt-0.5 text-sm font-medium">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <CopiedFrom copy={t.copy as CopyView} />
-        <Details t={t} newest={newest} />
-      </div>
-    );
+    body = <Details t={t} facts={facts} owner={teacher.data.staff.role !== 'admin'} />;
   }
 
   return (
@@ -84,19 +77,40 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
   );
 }
 
-/** Everything under the facts; a component of its own so its hooks run only for a project that exists. */
-function Details({ t, newest }: { t: Token; newest: string }) {
+/** The project in four parts; a component of its own so its hooks run only for a project that exists. */
+function Details({ t, facts, owner }: { t: Token; facts: [string, string][]; owner: boolean }) {
   const ctx = useCtx(t);
+  const release = t.release as { available?: boolean } | null | undefined;
   return (
-    <section className="flex flex-col gap-4" aria-label={P.page.details}>
-      <TokenSection ctx={ctx} newest={newest} />
-      <PublicNameSection ctx={ctx} />
-      <StoreSection ctx={ctx} />
-      <ReleaseSection release={t.release as never} base={`/api/admin/tokens/${t.id}`} role="teacher" who="admin" onChanged={() => ctx.reload()} />
-      <BuildLevelsSection ctx={ctx} />
-      <PeopleSection ctx={ctx} />
-      <FeatureList ctx={ctx} />
-    </section>
+    <Tabs defaultValue="overview">
+      <TabsList aria-label={T.label} className="flex-wrap">
+        <TabsTrigger value="overview">{T.overview}</TabsTrigger>
+        <TabsTrigger value="access">{T.access}</TabsTrigger>
+        <TabsTrigger value="features">{T.features}</TabsTrigger>
+        {release?.available ? <TabsTrigger value="versions">{T.versions}</TabsTrigger> : null}
+      </TabsList>
+      <TabsContent value="overview" className="flex flex-col gap-4">
+        <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {facts.map(([k, v]) => (
+            <div key={k} className="rounded-lg border border-border bg-surface-2/40 p-3">
+              <dt className="text-xs text-muted">{k}</dt><dd className="m-0 mt-0.5 text-sm font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <CopiedFrom copy={t.copy as CopyView} />
+        <StoreSection ctx={ctx} />
+        {owner ? <ErrorsSection ctx={ctx} /> : null}
+        <PublicNameSection ctx={ctx} />
+        <BuildLevelsSection ctx={ctx} />
+      </TabsContent>
+      <TabsContent value="access" className="flex flex-col gap-4">
+        <TokenSection ctx={ctx} />
+        <PeopleSection ctx={ctx} />
+      </TabsContent>
+      <TabsContent value="features"><FeatureList ctx={ctx} /></TabsContent>
+      {release?.available ? (
+        <TabsContent value="versions"><ReleaseSection release={t.release as never} base={`/api/admin/tokens/${t.id}`} role="teacher" who="admin" onChanged={() => ctx.reload()} /></TabsContent>
+      ) : null}
+    </Tabs>
   );
 }
-

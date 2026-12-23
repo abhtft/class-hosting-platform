@@ -29,7 +29,9 @@ export async function openUserView(t: { id: string; status: string }) {
   try {
     const { session, token } = await api<{ session: string; token: unknown }>(`/api/admin/tokens/${t.id}/student-session`, { method: 'POST', body: {}, role: 'teacher' });
     waiting = [...waiting.filter((p) => !p.win.closed), { win, session, token }];
-    win.location.href = new URL('index.html#/workspace?preview=1', location.href).href;
+    // `open` is new for every press: a tab that already holds another project's view (its storage is copied to the new tab) waits for this one
+    const open = Math.random().toString(36).slice(2, 12);
+    win.location.href = new URL(`index.html#/workspace?preview=1&open=${open}`, location.href).href;
   } catch (e) {
     win.close();
     toast((e as Error).message, { tone: 'danger' });

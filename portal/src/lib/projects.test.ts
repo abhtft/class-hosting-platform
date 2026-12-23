@@ -30,9 +30,14 @@ describe('projects', () => {
     expect(shownProjects(d, { sort: 'name' }, now).map((t) => t.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('filters by tag; a project without a store block is a test', () => {
+    const d = { tokens: [tk({ slug: 'a' }), tk({ slug: 'b', store: { tag: 'client' } }), tk({ slug: 'c', store: { tag: 'template' } })], limitRequests: [], extras: [] } as unknown as TeacherData;
+    const names = (tag: string) => shownProjects(d, { tag }).map((t) => t.slug).sort();
+    expect([names(''), names('test'), names('client'), names('template')]).toEqual([['a', 'b', 'c'], ['a'], ['b'], ['c']]);
+  });
   it('exports a CSV with no token and guards cells that a spreadsheet would run', () => {
     const csv = projectsCsv([tk({ slug: 'asha', student_name: '=SUM(1)', url: 'https://asha.example.com', token: 'secret' })], now);
-    expect(csv.split('\n')[0]).toBe('user,site,address,state,ends,last_deploy,switched_on');
+    expect(csv.split('\n')[0]).toBe('user,site,address,state,ends,last_deploy,switched_on,tag');
     expect(csv).toContain(`"'=SUM(1)"`);
     expect(csv).not.toContain('secret');
   });

@@ -208,7 +208,20 @@ lines = data["csv"].splitlines()
 assert lines[0].startswith("created,site,name,phone,email") and any("'=HYPERLINK(1)" in line for line in lines)
 assert any(",+919876543210," in line for line in lines), "a phone number is not mistaken for a formula"
 assert "leads_export" in logs and "Riya" not in logs
-print("  ok  CSV export, formula cells defused, the export is logged without contents")
+assert data["total"] == count() and data["next"] is None, "everything fits in one page"
+# more leads than one page: the next pages carry on without a second heading, and nothing is missed or repeated
+page, leads.LIST_MAX = leads.LIST_MAX, 2
+rows, offset, pages = [], 0, 0
+while offset is not None:
+    status, part, _, _ = call("GET", "/api/admin/leads/export", session=admin, query={"offset": str(offset)})
+    assert status == 200 and part["total"] == count() and part["rows"] <= 2
+    assert part["csv"].startswith("created,site,name") == (offset == 0)
+    rows += part["csv"].splitlines()
+    offset, pages = part["next"], pages + 1
+leads.LIST_MAX = page
+assert rows == lines and pages == -(-count() // 2), (pages, len(rows))
+assert call("GET", "/api/admin/leads/export", session=admin, query={"offset": "x"})[0] == 400
+print("  ok  CSV export, formula cells defused, all leads in pages, the export is logged without contents")
 
 # ---- the student's view: numbers and masked contacts unless the teacher unmasks ----
 status, mine, _, _ = call("GET", "/api/student/leads", session=student)

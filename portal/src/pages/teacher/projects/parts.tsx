@@ -31,10 +31,10 @@ export const Features = ({ t, newest = '' }: { t: Token; newest?: string }) => {
   const kit = kitStatus(t.kit, newest);
   const showKit = kit.state === 'behind' || kit.state === 'development';
   const store = storeOf(t);
-  if (!f.length && !showKit && store.tag === 'test') return null;
+  if (!f.length && !showKit && !t.store) return null;
   return (
     <span className="flex flex-wrap gap-1">
-      {store.tag !== 'test' ? <Badge tone="neutral">{P.tags[store.tag]}</Badge> : null}
+      {t.store ? <Badge tone={store.tag === 'test' ? 'outline' : 'neutral'} title={P.tagFilter}>{P.tags[store.tag]}</Badge> : null}
       {store.listed ? <Badge tone="success">{P.onStore}</Badge> : null}
       {f.map((k) => <Badge key={k} tone="outline">{P.features[k]}</Badge>)}
       {kit.state === 'behind' ? <Badge tone="warning" title={kit.text}>{S.updates.kitBehind}</Badge> : null}
