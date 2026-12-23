@@ -2603,6 +2603,7 @@ Resources:
           LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the script line a publish adds
           SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)
           CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)
+          LEADS_NEXT_STEP_FUNCTION: !If [UseLeadsSync, !Ref LeadsFunction, ''] # a lead moved to its site's next-step status: the leads function makes the job (lead_sync.handle_next_step)
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
@@ -2748,6 +2749,12 @@ Resources:
                 Condition:
                   ForAllValues:StringLike:
                     dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
+              - !Ref AWS::NoValue
+            - !If # next-step bots: ask the leads function (that one function, nothing else) to make the job; this function never touches the job queue
+              - UseLeadsSync
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
               - !Ref AWS::NoValue
             - !If # traces: the teacher's list, one trace and delete (reads and deletes only; steps are written by the AI and knowledge functions)
               - UseTraces

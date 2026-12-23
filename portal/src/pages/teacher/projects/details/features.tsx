@@ -1,8 +1,11 @@
 // The Features part of a project's details (the classic panel's feature switches): All features, Custom domain, Backend, Background
 // jobs, Platform AI, storage, knowledge, Traces, Playground, Lead card, Feedback button and Studio chat. Every change goes through the
 // same admin routes as before.
+import { EnvEditor } from '@/components/project/EnvEditor';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { ask } from '@/lib/ask';
+import type { Own, Split } from '@/lib/env-json';
 import { usd } from '@/lib/format';
 import { clientsForSite, loadLeadClients, ownerOf, removeSiteStaff, setSiteOwner, type LeadClient } from '@/lib/lead-clients';
 import { masterState, planFor, projectSwitches, runPlan } from '@/lib/project-switches';
@@ -10,7 +13,7 @@ import { navigate } from '@/lib/router';
 import { S, VERBS } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Act, Buttons, Facts, Feature, MB, Meter, Section, Small, mb, n, teacherCall, useOnce, type Ctx } from './parts';
 
 const D = S.details;
@@ -72,11 +75,22 @@ function BackendFeature({ ctx }: { ctx: Ctx }) {
     if (r) await post(path, { runs_limit: Number(r.runs_limit), runs_period: r.runs_period, inflight_per_student: Number(r.inflight) }, B.saved);
   };
   const add = () => { const limit = Math.min((u?.limit ?? 5000) + 1000, 1000000); return post(path, { runs_limit: limit }, B.added(t.slug, n(limit))); };
+  const [keys, setKeys] = useState(false);
+  const E = S.student.backend.env;
+  // the keys editor (F-env-json): the same editor and rights as the user, through the admin routes (not owner-only)
+  const loadKeys = useCallback(() => teacherCall<{ env: Split }>(`${path}/env`).then((r) => r.env), [path]);
+  const saveKeys = useCallback((variables: Own) => teacherCall<{ env: Split }>(`${path}/env/all`, 'PUT', { variables }).then((r) => r.env), [path]);
   return (
     <Feature title={S.student.backend.title} hint={b.enabled ? B.onHint(b.state) : B.offHint} on={Boolean(b.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !b.enabled }, b.enabled ? B.offDone(t.slug) : B.on(t.slug))}>
       {u ? <Meter label={B.runs} used={u.used} limit={u.limit} text={B.runsText(n(u.used), n(u.limit), per(u.period))} /> : null}
-      <Buttons><Act onClick={edit}>{B.edit}</Act><Act onClick={add}>{B.add}</Act></Buttons>
+      <Buttons><Act onClick={edit}>{B.edit}</Act><Act onClick={add}>{B.add}</Act>
+        {b.state === 'ready' || b.state === 'failed' ? <Act onClick={() => setKeys(true)}>{E.open}</Act> : null}</Buttons>
+      <Dialog open={keys} onOpenChange={setKeys}>
+        <DialogContent title={E.dialogTitle(t.slug)} description={E.text}>
+          {keys ? <EnvEditor load={loadKeys} save={saveKeys} onSaved={ctx.reload} /> : null}
+        </DialogContent>
+      </Dialog>
     </Feature>
   );
 }

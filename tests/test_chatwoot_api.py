@@ -1268,6 +1268,32 @@ quiet = tr_mod.check_drift(day, numbers, {"total": {"answers": 100, "refused": 0
 assert quiet is None, "a business's bot with 100 percent refusals sends no email"
 print("  ok  one trace per answered message: owner cw:<tenant> (never a student slug), masked text, numbers only when switched off, one batch, links from the message item, a broken store never stops a reply, bots stay out of the class numbers and the drift email")
 
+# ---- books check: the worker finds the book passages a correction contradicts ----
+f = Fakes()
+CHECK = {"kind": "book_check", "tenant_id": "acme", "agent_id": "shop", "config": {**LIVE_CONFIG, "extras": [{"text": "We open at ten.", "at": 200}, {"text": "Closed Sundays.", "at": 100}]}}
+f.llm_answer = {"text": '[{"passage": "1.1", "quote": "open from nine", "why": "The correction says ten."}, {"passage": "1.1", "quote": "not there", "why": "x"}]', "model": "m", "tokens": 9, "cost_micro": 50}
+out = api.worker(CHECK, None, now=NOW + 30, deps=f.wdeps)["result"]
+assert out["findings"] == [{"correction": "We open at ten.", "title": "Faq handbook", "page": 1, "shelf": "faq", "quote": "open from nine", "why": "The correction says ten."}], out
+assert out["checked"] == 2 and out["spent_micro"] == 3 + 3 + 50 and f.store.usage(MONTH) == 56, "two searches and one model call, all counted"
+assert [q for _, _, q in f.searches] == ["We open at ten.", "Closed Sundays."] and all(c == ["faq"] for _, c, _ in f.searches), "the newest correction first, in the version's own shelves"
+assert len(f.llm_calls) == 1 and f.llm_calls[-1][1] == api.bookcheck.MAX_TOKENS
+f.llm_calls.clear()
+f.searches.clear()
+assert api.worker({**CHECK, "config": LIVE_CONFIG}, None, now=NOW + 31, deps=f.wdeps)["result"] == {"findings": [], "checked": 0, "spent_micro": 0} and not f.searches and not f.llm_calls, "no correction: nothing searched, nothing paid"
+f.found = {"hits": [], "confident": False, "tokens": 0, "cost_micro": 1, "missing": []}
+assert api.worker(CHECK, None, now=NOW + 32, deps=f.wdeps)["result"]["findings"] == [] and not f.llm_calls, "no passage found: no model call"
+f.found = {"hits": [HIT], "confident": True, "tokens": 20, "cost_micro": 3, "missing": []}
+f.llm_answer = {"text": "no json", "tokens": 1, "cost_micro": 1}
+assert api.worker(CHECK, None, now=NOW + 33, deps=f.wdeps) == {"error": "bad_answer"}
+f.llm_error = RuntimeError("down")
+assert api.worker(CHECK, None, now=NOW + 34, deps=f.wdeps) == {"error": "model_unavailable"}
+f.llm_error = None
+f.search_error = RuntimeError("down")
+assert api.worker(CHECK, None, now=NOW + 35, deps=f.wdeps) == {"error": "model_unavailable"}
+f.search_error = None
+assert api.worker({**CHECK, "agent_id": "nobody"}, None, now=NOW + 36, deps=f.wdeps).get("error"), "only a business's own agent"
+print("  ok  books check: the newest corrections are searched in the version's shelves, one model call, findings read safely, every search and call counted, failures plain")
+
 # ---- consistency: the worker finds the places of a version that disagree ----
 f = Fakes()
 DRAFT = {**LIVE_CONFIG, "instructions": "We are open Mon-Sat, 9 AM to 6 PM.", "fallback_text": "Sorry, a person will help (9 AM to 6 PM).", "extras": ["Office opens at 10 AM."]}

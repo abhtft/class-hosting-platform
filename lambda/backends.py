@@ -1,6 +1,7 @@
 """Student backends: one Lambda function per student, called through the gateway (gateway.py).
 
-State lives on the token item (item["backend"]); nothing here ever stores or returns environment-variable values.
+State lives on the token item (item["backend"]); nothing here stores environment-variable values. Only env_split returns the user's
+own values (for the keys editor, F-env-json); the platform's values are never returned.
 
   teacher:  enabled (on/off), runs_limit, runs_period (day | month | total), inflight_per_student (requests at once; 0 = platform default)
   student:  state  none -> creating -> ready   (or failed),  runtime, function_name, env_names, error
@@ -123,6 +124,7 @@ def view(item, now):
         "jobs": jobs.view(item, now),
         "available": True, "enabled": bool(b.get("enabled")), "state": b.get("state", "none"), "runtime": b.get("runtime", ""),
         "deployed_at": b.get("deployed_at"), "env_names": b.get("env_names", []), "error": b.get("error", ""),
+        "platform_env_names": platform_env_names(item, b.get("env_names", [])),  # names only: the keys editor shows these locked
         "limits": {"memory_mb": MEMORY_MB, "timeout_seconds": TIMEOUT_SECONDS, "zip_mb": MAX_ZIP_BYTES // 1048576},
         "inflight_per_student": int(b.get("inflight_per_student") or 0),  # 0: the platform's default
         "usage": usage(item, now) if b.get("enabled") or b.get("state", "none") != "none" else None,
@@ -403,23 +405,48 @@ def _current_env(name):
     return dict((config.get("Environment") or {}).get("Variables") or {})
 
 
+def platform_kind(item, name):
+    """Why the platform owns this variable name for this app, or None when it is the user's own.
+
+    The same rule as the refusals in set_env and delete_env: a connector's names only while that connector is on, the sign-in
+    names always, a granted resource's names, and AWS_*, LAMBDA_*, _* and TZ."""
+    import ai
+    import knowledge
+    import storage
+    if ai.reserved_name(item, name) or storage.reserved_name(item, name) or knowledge.reserved_name(item, name):
+        return "connector"
+    import auth
+    if auth.reserved_name(item, name):
+        return "signin"
+    import capabilities
+    if capabilities.reserved_name(item, name):
+        return "resource"
+    if name.startswith(ENV_RESERVED) or name in ENV_RESERVED_NAMES:
+        return "reserved"
+    return None
+
+
+def is_platform_name(item, name):
+    return platform_kind(item, str(name)) is not None
+
+
+def platform_env_names(item, names):
+    return sorted(n for n in names if is_platform_name(item, n))
+
+
 def set_env(item, var, value, now):
     _require_can_deploy(item, now)
     name = _require_ready(item)
     # Strip the name: a space or newline picked up when pasting is invisible in the box but fails the check.
     var, value = str(var or "").strip(), str(value if value is not None else "")
-    import ai
-    import knowledge
-    import storage
-    if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
+    kind = platform_kind(item, var)
+    if kind == "connector":
         raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) while it is on for you. Ask an admin to switch it off to use your own.")
-    import auth
-    if auth.reserved_name(item, var):
+    if kind == "signin":
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in on or off instead (npm run signin).")
-    import capabilities
-    if capabilities.reserved_name(item, var):
+    if kind == "resource":
         raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
-    if not ENV_NAME_RE.match(var) or var.startswith(ENV_RESERVED) or var in ENV_RESERVED_NAMES:
+    if not ENV_NAME_RE.match(var) or kind == "reserved":
         raise PortalError(400, "Use a name with letters, digits and underscores, starting with a letter (not AWS_*, LAMBDA_* or TZ).")
     if len(value) > 1024:
         raise PortalError(400, "A value can be up to 1024 characters.")
@@ -433,19 +460,77 @@ def set_env(item, var, value, now):
 def delete_env(item, var, now):
     _require_can_deploy(item, now)
     name = _require_ready(item)
-    import ai
-    import knowledge
-    import storage
-    if ai.reserved_name(item, var) or storage.reserved_name(item, var) or knowledge.reserved_name(item, var):
+    kind = platform_kind(item, var)
+    if kind == "connector":
         raise PortalError(400, f"{var} is set by a platform connector (AI, storage or knowledge) and cannot be removed while it is on for you.")
-    import auth
-    if auth.reserved_name(item, var):
+    if kind == "signin":
         raise PortalError(400, f"{var} is set by the platform's sign-in. Turn sign-in off instead (npm run signin -- off).")
-    import capabilities
-    if capabilities.reserved_name(item, var):
+    if kind == "resource":
         raise PortalError(400, f"{var} names a resource an admin granted this app. It is set by the platform.")
     variables = _current_env(name)
     variables.pop(var, None)
+    return _write_env(item, name, variables)
+
+
+# ---------- the keys editor (F-env-json): the user's own keys with values, the platform's by name only ----------
+WHY = {
+    "connector": "is set by a platform connector (AI, storage or knowledge) while it is on",
+    "signin": "is set by the platform's sign-in",
+    "resource": "names a resource an admin granted this app",
+    "reserved": "is kept for AWS and the platform (not AWS_*, LAMBDA_*, _* or TZ)",
+}
+
+
+def env_split(item):
+    """{"ready", "platform": [names], "own": {name: value}}. Platform values never leave this function."""
+    b = settings(item)
+    if not b.get("function_name") or b.get("state") not in ("ready", "failed"):
+        return {"ready": False, "platform": [], "own": {}}
+    current = _current_env(b["function_name"])
+    platform = platform_env_names(item, current)
+    own = {k: v for k, v in sorted(current.items()) if k not in platform}
+    return {"ready": True, "platform": platform, "own": own}
+
+
+def check_own_env(item, own):
+    """Every problem with a set of the user's own keys, as [{"name", "why"}] (at most 10). Names and values are not trimmed.
+    The value limit is Lambda's own per-value check that set_env uses too (1024 characters)."""
+    if not isinstance(own, dict):
+        return [{"name": "", "why": "The keys must be one JSON object, like {\"KEY\": \"value\"}."}]
+    problems = []
+    for key, value in own.items():
+        if len(problems) >= 10:
+            break
+        name = str(key)
+        kind = platform_kind(item, name)
+        if kind and kind != "reserved":
+            problems.append({"name": name, "why": f"{WHY[kind]}, so it can't be set here"})
+        elif kind == "reserved" or not ENV_NAME_RE.match(name):
+            problems.append({"name": name, "why": "is not a valid name: use 2 to 64 letters, digits and underscores, starting with a letter (not AWS_*, LAMBDA_* or TZ)"})
+        elif not isinstance(value, str):
+            problems.append({"name": name, "why": "must be text: put the value in quotes"})
+        elif len(value) > 1024:
+            problems.append({"name": name, "why": "is longer than 1024 characters"})
+    return problems
+
+
+def replace_own_env(item, own, now):
+    """Make the user's own keys exactly `own`: keys left out are deleted, the platform's keys keep their values.
+    Any problem refuses the whole save and writes nothing."""
+    _require_can_deploy(item, now)
+    name = _require_ready(item)
+    problems = check_own_env(item, own)
+    if problems:
+        listed = "; ".join(f"{p['name']} {p['why']}" if p["name"] else p["why"] for p in problems)
+        raise PortalError(400, f"Nothing was saved. {listed}.", problems=problems)
+    current = _current_env(name)
+    platform = set(platform_env_names(item, current))
+    variables = {k: v for k, v in current.items() if k in platform}
+    variables.update(own)
+    if len(variables) > MAX_ENV_VARS or sum(len(k) + len(v) for k, v in variables.items()) > MAX_ENV_BYTES:
+        raise PortalError(400, f"Nothing was saved. Too many or too large: at most {MAX_ENV_VARS} keys and {MAX_ENV_BYTES} bytes in total, the platform's keys included.")
+    if variables == current:
+        return item
     return _write_env(item, name, variables)
 
 

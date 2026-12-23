@@ -118,4 +118,64 @@ engine.default_store = lambda: (_ for _ in ()).throw(RuntimeError("table down"))
 outcome, logs = chat_lead("Ritu Kumari", "9876505678")
 assert outcome == "new" and "Ritu" not in logs and "9876505678" not in logs and "error" in logs, logs
 print("  ok  a queue or table failure never stops the lead from being kept, and the failed job asks for attention")
+
+# ---- next-step bots: a lead that reaches the site's status makes one next_step job ----
+engine.default_store = lambda: jobs
+invoked = []
+
+
+class FakeLambda:
+    def invoke(self, FunctionName, InvocationType, Payload):
+        assert FunctionName == "leads-fn" and InvocationType == "Event"
+        event = json.loads(Payload)
+        invoked.append(event)
+        invoked_answers.append(leads_api.handler(event, now=T0 + 100))
+
+
+invoked_answers = []
+leads._lambda_client["c"] = FakeLambda()
+with contextlib.redirect_stdout(io.StringIO()):
+    assert leads.start_next_step({"slug": slug, "status": "won"}, "x") == "not_installed", "without the template's function name, nothing is asked"
+os.environ["LEADS_NEXT_STEP_FUNCTION"] = "leads-fn"
+sent.clear()
+for bad in ({"agent": "Bad Name", "kind": "reminder", "on": "won"}, {"agent": "fees", "kind": "spam", "on": "won"}, {"agent": "fees", "kind": "reminder", "on": "new"},
+            {"agent": "fees", "kind": "reminder", "on": "won", "extra": 1}, "fees"):
+    assert call("POST", f"/api/admin/tokens/{pid}/leads", {"next_step": bad}, admin)[0] == 400, bad
+assert leads.settings(leads.site_item(slug))["next_step"] is None, "off until set"
+aman = leads.lead_id(lead["pk"])
+assert call("POST", f"/api/admin/leads/{aman}", {"status": "won"}, admin)[0] == 200 and not sent, "no next step set: no job"
+assert call("POST", f"/api/admin/tokens/{pid}/leads", {"next_step": {"agent": "fees-reminder", "kind": "reminder", "on": "won"}}, admin)[0] == 200
+item = leads.site_item(slug)
+assert leads.settings(item)["next_step"] == {"agent": "fees-reminder", "kind": "reminder", "on": "won"} and "next_step" not in leads.public_config(item, T0)
+n = len(invoked)
+call("POST", f"/api/admin/leads/{aman}", {"status": "contacted"}, admin)
+assert not sent and len(invoked) == n, "another status: nothing asked, no job"
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    status, _ = call("POST", f"/api/admin/leads/{aman}", {"status": "won"}, admin)
+assert status == 200 and len(sent) == 1, sent
+message = sent[0]
+assert message["type"] == "next_step" and message["tenant"] == f"site-{slug}" and message["idem_key"] == "next:" + aman.replace("~", ":") + ":won"
+assert message["input"]["agent"] == "fees-reminder" and message["input"]["kind"] == "reminder" and message["input"]["status"] == "won" and message["input"]["phone"] == "+919988776655"
+assert "Aman" not in json.dumps(jobs.get("job#" + message["job_id"]))
+assert invoked[-1] == {"kind": "next_step", "lead": aman} and invoked_answers[-1] == {"outcome": "made"}, "the portal names only the lead; the leads function makes the job"
+assert "Aman" not in out.getvalue() and "9988776655" not in out.getvalue()
+with contextlib.redirect_stdout(io.StringIO()):
+    assert leads_api.handler({"kind": "next_step", "lead": "../x"}, now=T0) == {"outcome": "bad_event"}
+    assert leads_api.handler({"kind": "next_step", "lead": slug + "~0000000001~deadbeef"}, now=T0) == {"outcome": "not_found"}
+    assert leads_api.handler({"kind": "next_step", "lead": aman, "rawPath": "/v1/lead"}, now=T0)["statusCode"] == 404, "an HTTP request is never the direct invoke"
+call("POST", f"/api/admin/leads/{aman}", {"status": "contacted"}, admin)
+call("POST", f"/api/admin/leads/{aman}", {"status": "won"}, admin)
+assert len(sent) == 1, "back to the same status: no second job"
+print("  ok  next step: off until set, odd settings refused, one next_step job when a lead reaches the status, details only in the queue message, never twice")
+
+# ---- a next offer is marketing: it needs the marketing tick ----
+call("POST", f"/api/admin/tokens/{pid}/leads", {"next_step": {"agent": "next-course", "kind": "upsell", "on": "qualified"}}, admin)
+call("POST", f"/api/admin/leads/{aman}", {"status": "qualified"}, admin)
+assert len(sent) == 1 and invoked_answers[-1] == {"outcome": "no_consent"}, "a chat lead has no marketing tick: no next offer"
+assert lead_sync.consented({"consent": {"version": "v1", "marketing": True}}, "upsell") and not lead_sync.consented({"consent": {"version": "v1", "marketing": False}}, "upsell")
+assert lead_sync.consented({"consent": {"version": "chat_message"}}, "feedback") and not lead_sync.consented({}, "reminder")
+assert not lead_sync.consented({"consent": {"version": "added_by_business", "marketing": False}}, "reminder"), "a lead the business typed in gave no consent"
+assert call("POST", f"/api/admin/tokens/{pid}/leads", {"next_step": None}, admin)[0] == 200 and leads.settings(leads.site_item(slug))["next_step"] is None
+print("  ok  a next offer needs the marketing tick; a reminder or feedback needs consent; null switches the next step off")
 print("lead sync: all checks passed")
