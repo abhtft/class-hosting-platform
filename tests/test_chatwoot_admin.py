@@ -637,6 +637,26 @@ for code, http in (("model_unavailable", 502), ("bad_answer", 502), ("cap_reache
     assert status == http and body["error"] == code, (code, status, body)
 print("  ok  consistency check: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses")
 
+# ---- books check: the book passages a correction contradicts ----
+def checked(payload):
+    asked.append(payload)
+    return {"result": {"findings": [{"correction": "Fee 1200", "title": "Brochure", "page": 2, "shelf": "faq", "quote": "Fee 1000", "why": "y"}], "checked": 1, "spent_micro": 7}}
+
+
+BOOK_CHECK_PATH = "/admin/agents/shop/book-check"
+status, out = teach_call("POST", BOOK_CHECK_PATH, {"version": 1}, invoke=checked)
+assert status == 200 and out["findings"][0]["quote"] == "Fee 1000" and asked[-1] == {"kind": "book_check", "tenant_id": "acme", "agent_id": "shop", "version": 1}
+status, _ = teach_call("POST", BOOK_CHECK_PATH, {"config": {"collections": ["faq"]}}, invoke=checked)
+assert status == 200 and asked[-1]["kind"] == "book_check" and asked[-1]["config"] == {"collections": ["faq"]}
+for bad in ({}, {"version": 1, "config": {}}, {"version": 0}, {"config": "text"}, {"version": 1, "extra": 1}):
+    assert teach_call("POST", BOOK_CHECK_PATH, bad, invoke=checked)[0] == 400, bad
+assert teach_call("POST", "/admin/agents/nope/book-check", {"version": 1}, invoke=checked)[0] == 404
+assert teach_call("GET", BOOK_CHECK_PATH)[0] == 405
+for code, http in (("model_unavailable", 502), ("bad_answer", 502), ("cap_reached", 429), ("version_not_found", 404)):
+    status, body = teach_call("POST", BOOK_CHECK_PATH, {"version": 1}, invoke=lambda payload, code=code: {"error": code})
+    assert status == http and body["error"] == code, (code, status, body)
+print("  ok  books check: a version or a draft, odd fields refused, the worker's errors mapped to plain statuses")
+
 # ---- Fill with AI: drafts of a form's empty fields ----
 def assisted(payload):
     asked.append(payload)
@@ -724,3 +744,34 @@ finally:
     else:
         os.environ["CHATWOOT_TABLE"] = previous_table
 print("  ok  the admin function makes one AWS client per service and one table object per table name")
+
+# ---- the book list of a version's own shelves when it is published ----
+shelf_store = cs.MemoryStore()
+make_tenant(shelf_store, "acme")
+assert call(shelf_store, "PUT", "/admin/agents/shelfbot", SETTINGS)[0] in (200, 201)
+shelf_store.put(admin.books.index_key("acme"), {"shelves": {
+    "faq": {"title": "FAQ", "passages": 3, "docs": [{"id": "a1", "name": "fees.pdf", "added": NOW - 100}, {"id": "a2", "name": "hours.md", "added": NOW - 50}]},
+    "other": {"docs": [{"id": "b1", "added": NOW - 10}]}}})
+status, _ = call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq", "library/maths"]}})
+assert status == 201
+got = call(shelf_store, "GET", "/admin/agents/shelfbot/versions/1")[1]
+assert got["books"] == {"faq": [{"id": "a1", "added": NOW - 100}, {"id": "a2", "added": NOW - 50}]}, "only the version's own shelves, ids and dates only; the class library has no entry"
+assert shelf_store.get("agent#shelfbot#v1")["config"] == {"instructions": "Hi.", "collections": ["faq", "library/maths"]}, "the book list is kept beside the configuration, not in it"
+assert call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq", "library/maths"]}})[0] == 200, "a repeat is still a harmless repeat"
+status, _ = call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/2", {"config": {"instructions": "No shelves."}})
+assert status == 201 and "books" not in call(shelf_store, "GET", "/admin/agents/shelfbot/versions/2")[1], "a version without shelves has no book list"
+
+
+class FailingIndex(cs.MemoryStore):
+    def get(self, key, *rest, **more):
+        if key == admin.books.index_key("acme"):
+            raise RuntimeError("table unavailable")
+        return super().get(key, *rest, **more)
+
+
+failing = FailingIndex()
+make_tenant(failing, "acme")
+assert call(failing, "PUT", "/admin/agents/shelfbot", SETTINGS)[0] in (200, 201)
+status, _ = call(failing, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq"]}})
+assert status == 201 and "books" not in call(failing, "GET", "/admin/agents/shelfbot/versions/1")[1], "a books index that cannot be read never stops a publish"
+print("  ok  a version keeps the book list of its own shelves when it is published (ids and dates), and a missing or failing books index never stops a publish")

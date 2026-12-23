@@ -30,6 +30,12 @@ assert re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: sqs:SendMessag
 assert fn.count("ChatwootTable") == 2 and "UpdateItem\n                Resource: !GetAtt ChatwootTable" not in fn and "sqs:ReceiveMessage" not in fn
 print("  ok  lead sync: job records and one queue, only when lead analytics and the engine are both installed")
 
+deploy_start = template.index("\n  DeployFunction:")
+deploy = template[deploy_start:template.index("\n  # ----------", deploy_start)]
+assert "LEADS_NEXT_STEP_FUNCTION: !If [UseLeadsSync, !Ref LeadsFunction, '']" in deploy
+assert re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt LeadsFunction\.Arn", deploy), "next step: the portal may only ask the leads function"
+print("  ok  next step: the portal may ask the leads function, only when lead sync is installed, and never touches the job queue")
+
 # ---- lead clients (lead_clients.py): the portal may write only client records and memberships in the leads table ----
 portal_start = template.index("\n  DeployFunction:\n")  # the portal API (portal.py)
 portal_fn = template[portal_start:template.index("\n  # ----------", portal_start)]

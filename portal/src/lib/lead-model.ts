@@ -13,6 +13,7 @@ export type Lead = {
   id: string; slug: string; created_at: number; updated_at?: number; name: string; phone?: string; email?: string;
   interest?: string; interests?: string[]; note?: string; page?: string; ref?: string;
   utm?: Record<string, string>; click?: Record<string, string>; status: Status; tags?: string[]; notes?: string; visits?: number; marketing?: boolean;
+  level?: string; channel?: string; needs_reply?: boolean;
 };
 /** Where a lead came from, in the same words as the classic tab: campaign, ad click, referring site or direct. */
 export function sourceOf(lead: Pick<Lead, 'utm' | 'click' | 'ref'>) {

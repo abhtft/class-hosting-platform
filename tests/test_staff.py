@@ -264,7 +264,7 @@ for method, path in (
     ("POST", f"/api/admin/tokens/{TID}/storage/clear"), ("POST", f"/api/admin/tokens/{TID}/knowledge/clear"),
     ("POST", f"/api/admin/tokens/{TID}/traces/clear"), ("POST", f"/api/admin/tokens/{TID}/playground/delete"),
     ("POST", f"/api/admin/tokens/{TID}/extras-cap"), ("POST", f"/api/admin/tokens/{TID}/extras/ses/revoke"),
-    ("POST", "/api/admin/extras/class-cap"), ("POST", "/api/admin/extras/email-sender"), ("POST", "/api/admin/leads/forget"),
+    ("POST", "/api/admin/extras/class-cap"), ("POST", "/api/admin/extras/email-sender"), ("POST", "/api/admin/leads/forget"), ("DELETE", "/api/admin/leads/0123456789abcdef"),
     ("GET", "/api/admin/leads/export"), ("GET", "/api/admin/exports"), ("GET", "/api/admin/exports/tokens"), ("GET", "/api/admin/identity"),
     ("POST", "/api/admin/identity"), ("GET", "/api/admin/traces/export"), ("DELETE", "/api/admin/traces/ann/tr_0123456789abcdef"),
     ("DELETE", "/api/admin/knowledge/library/collections/x"), ("POST", "/api/admin/worker/start"), ("POST", "/api/admin/worker/stop"),

@@ -2735,6 +2735,70 @@
       ]
     },
     {
+      "key": "chatwoot.bookCheckMaxCorrections",
+      "group": "chatwoot",
+      "title": "Corrections checked against the books",
+      "help": "How many of a version's newest corrections Studio's books check compares with the books. Each one costs one search of the version's shelves.",
+      "unit": "corrections",
+      "default": 10,
+      "min": 1,
+      "max": 40,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.MAX_CORRECTIONS"
+      ]
+    },
+    {
+      "key": "chatwoot.bookCheckHits",
+      "group": "chatwoot",
+      "title": "Book passages per correction in the books check",
+      "help": "How many of the best-matching book passages each correction is compared with. More finds more old text and makes the one model call longer.",
+      "unit": "passages",
+      "default": 2,
+      "min": 1,
+      "max": 5,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.HITS"
+      ]
+    },
+    {
+      "key": "chatwoot.bookCheckMaxTokens",
+      "group": "chatwoot",
+      "title": "Longest answer of the books check",
+      "help": "The most tokens the model may write for the books check's list of findings.",
+      "unit": "tokens",
+      "default": 800,
+      "min": 200,
+      "max": 2000,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.MAX_TOKENS"
+      ]
+    },
+    {
+      "key": "chatwoot.shareCorrections",
+      "group": "chatwoot",
+      "title": "Front desk corrections reach its departments",
+      "help": "1 adds a front desk's corrections (extras) to those of the department that answers, so a fact taught once on the front desk reaches every desk; the newest still wins and a text the desk already has is not repeated. 0 keeps each department to its own corrections, as before.",
+      "unit": "0 or 1",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "choices": [
+        0,
+        1
+      ],
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_api.SHARE_CORRECTIONS"
+      ]
+    },
+    {
       "key": "chatwoot.extraChars",
       "group": "chatwoot",
       "title": "Longest extra fact",
@@ -5414,6 +5478,7 @@
     {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineNextStepSeconds", "group": "engine", "title": "Deadline of a next-step job", "help": "How long a next-step job (a lead reached the status that starts the site's next-step bot) may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {
       "key": "staff.enabled",
       "group": "staff",
@@ -5637,6 +5702,10 @@
     {
       "code": "chatwoot_books.ORIGINAL_TEXT_BYTES",
       "reason": "The largest text, Markdown or HTML original also sent as text (400 KB): keeps the answer well under the 1 MB a Studio response may carry; bigger files still open by their address."
+    },
+    {
+      "code": "chatwoot_bookcheck.PASSAGE_CHARS",
+      "reason": "A book passage is cut to about the length of one stored passage (about 300 words) before the model reads it: the size of the passages themselves, not a separate choice."
     },
     {
       "code": "chatwoot_consistency.FIELD_CHARS",

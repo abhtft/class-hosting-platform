@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ago, dateTime } from '@/lib/format';
 import { STATUSES, sourceOf, type Lead } from '@/lib/lead-model';
-import { LEAD_WORDS } from '@/lib/lead-words';
+import { LEAD_WORDS, LEVEL } from '@/lib/lead-words';
 import { StatusBadge } from './StatusBadge';
 
 const C = LEAD_WORDS.columns;
@@ -33,6 +33,7 @@ export function LeadsTable({ leads, selection, onSelection, onOpen, siteLabel = 
       cell: ({ row }) => (
         <button type="button" className="cursor-pointer text-left font-medium hover:underline" onClick={() => onOpen(row.original.id)}>
           {row.original.name}
+          {row.original.needs_reply ? <span className="ml-2 text-xs font-normal text-danger">{C.needsReply}</span> : null}
           {(row.original.tags ?? []).length ? <span className="ml-2 text-xs font-normal text-muted">{row.original.tags!.map((t) => `#${t}`).join(' ')}</span> : null}
         </button>
       ),
@@ -40,6 +41,7 @@ export function LeadsTable({ leads, selection, onSelection, onOpen, siteLabel = 
     { id: 'slug', header: siteHeader, accessorFn: siteLabel },
     { id: 'contact', header: C.contact, accessorFn: (l) => l.phone || l.email || '', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.phone || row.original.email}</span> },
     { id: 'interests', header: C.interests, accessorFn: (l) => (l.interests ?? []).join(', ') },
+    { id: 'level', header: C.level, accessorFn: (l) => LEVEL[l.level ?? ''] ?? '' },
     { id: 'source', header: C.source, accessorFn: sourceLabel, cell: ({ getValue }) => <span className="text-muted">{String(getValue())}</span> },
     { accessorKey: 'status', header: C.status, sortingFn: (a, b) => STATUSES.indexOf(a.original.status) - STATUSES.indexOf(b.original.status), cell: ({ row }) => <StatusBadge status={row.original.status} /> },
   ], [onOpen, siteLabel, sourceLabel, siteHeader]);

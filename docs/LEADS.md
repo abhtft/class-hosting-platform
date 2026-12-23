@@ -77,6 +77,15 @@ With the workflow engine installed ([WORKFLOW_ENGINE.md](WORKFLOW_ENGINE.md)) an
 - The job's business is `site-<site name>`, so it never mixes with a Studio business.
 - Template: `UseLeadsSync` (lead analytics and the engine both on) gives the leads function the job keys in the Chatwoot table and `sqs:SendMessage` on the engine's queue, and nothing else.
 
+
+## Next-step bots (off by default)
+
+Studio 2.0 Phase 3b. A site's lead setting `next_step` (`POST /api/admin/tokens/{id}/leads` with `{"next_step": {"agent": "fees-reminder", "kind": "reminder", "on": "won"}}`, or `null` to switch it off) names a next-step bot made in Studio, what it is for (`reminder`, `feedback` or `upsell`) and the lead status that starts it (`contacted`, `qualified` or `won`). When the team moves a lead to that status, the platform makes one `next_step` job on the engine's queue (once per lead and status), with the lead's details only in the queue message. n8n then writes to the person through that bot, with the channel's own rules: on WhatsApp, an approved template and the person's opt-in.
+
+- A reminder or feedback request needs the person's own consent to be contacted about their enquiry; a lead the business typed in has none.
+- A next offer (`upsell`) is marketing and needs the marketing tick.
+- Needs the same stack switch as lead sync (lead analytics and the workflow engine both installed).
+
 ## Level and interest (every chat person is a lead)
 
 A bot with a live **Save lead** tool keeps everyone who writes to it as a lead of the site the tool names (an orchestrator: the answering department's tool first). No tool, no capture. One lead per phone number (else e-mail, else chat contact) on a site; a repeat from any source updates it and keeps it for the retention time from then.

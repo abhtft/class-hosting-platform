@@ -89,7 +89,7 @@ function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: str
       </div>
       {lead.needs_reply ? <Button variant="outline" onClick={() => onChange(lead.id, { needs_reply: false })}>{WORDS.markReplied}</Button> : null}
       <Label>Notes
-        <Textarea value={notes} maxLength={1000} placeholder="Only your business sees these" onChange={(e) => setNotes(e.target.value)} />
+        <Textarea value={notes} maxLength={1000} placeholder="Your team and the platform team can see these" onChange={(e) => setNotes(e.target.value)} />
       </Label>
       <Button variant="primary" onClick={() => onChange(lead.id, { notes })}>Save notes</Button>
     </div>
