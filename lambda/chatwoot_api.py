@@ -78,6 +78,7 @@ SUITE_RUN_DAYS = platform_settings.value("chatwoot.suiteRunDays")  # how long th
 SUITE_BUDGET_SECONDS = platform_settings.value("chatwoot.suiteBudgetSeconds")  # no new case is started after this long: the worker has 120 seconds
 MEDIA_TIMEOUT_SECONDS = platform_settings.value("chatwoot.mediaSendTimeoutSeconds")  # one file uploaded into the chat
 MEDIA_CAPTION_CHARS = platform_settings.value("chatwoot.mediaCaptionMaxChars")  # the answer travels as the file's caption up to this long (WhatsApp takes about 1,000)
+SHARE_CORRECTIONS = platform_settings.value("chatwoot.shareCorrections") == 1  # a front desk's corrections also reach the department that answers
 AUTH_STYLE = platform_settings.value("chatwoot.authStyle")  # bearer, or api_access_token for a Chatwoot older than 4.19
 SECRET_PREFIX = os.environ.get("CHATWOOT_SECRET_PREFIX") or "chatwoot/"  # the secret of agent <id> is <prefix><id>: chatwoot/ for the first platform, its own prefix for another stack (template: ChatwootSecretPrefix); the template lets the functions read exactly this prefix
 ROUTE = re.compile(r"/hooks/chatwoot/([^/]+)")
@@ -448,6 +449,19 @@ def department_config(department, tenant_id, deps):
     return config, agent["live_version"]
 
 
+def with_front_desk_extras(part, config):
+    """A department's live configuration with its front desk's corrections added (chatwoot.shareCorrections), so a fact taught once on the front desk reaches every desk.
+    They are one list: the relevance and newest-first rules of the answer decide between them as for a desk's own, and a text the desk already has is not repeated.
+    With the setting off, or a front desk without corrections, the department's own configuration is returned unchanged."""
+    shared = config.get("extras") or []
+    if not SHARE_CORRECTIONS or not shared:
+        return part
+    own = part.get("extras") or []
+    known = {e["text"] for e in own}
+    added = [dict(e) for e in shared if e["text"] not in known]
+    return {**part, "extras": own + added} if added else part
+
+
 def books_search(event, deps, now):
     """Which passages the given shelves of this business find for a question, with their scores and whether the books are sure: for the owner to see why an agent knows or does not know
     something. Only the embedding of the question is paid for (counted against the business's month). Returns {"result": {...}} or {"error": code}."""
@@ -644,6 +658,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
     if picked["kind"] == "department":
         department = picked["department"]
         part, live = department_config(department, tenant_id, deps)
+        part = with_front_desk_extras(part, config)
         if pending:  # the earlier question, answered by the desk the customer chose; the ask turn itself is left out of what the desk sees
             reply, metrics, reason = answer_text(part, pending, history[:-1], {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain, store=deps.store)  # media_owner: the files are the department's own
             picked = {**picked, "layer": picked["layer"] + "_pending"}

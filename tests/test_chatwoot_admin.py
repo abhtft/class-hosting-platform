@@ -724,3 +724,34 @@ finally:
     else:
         os.environ["CHATWOOT_TABLE"] = previous_table
 print("  ok  the admin function makes one AWS client per service and one table object per table name")
+
+# ---- the book list of a version's own shelves when it is published ----
+shelf_store = cs.MemoryStore()
+make_tenant(shelf_store, "acme")
+assert call(shelf_store, "PUT", "/admin/agents/shelfbot", SETTINGS)[0] in (200, 201)
+shelf_store.put(admin.books.index_key("acme"), {"shelves": {
+    "faq": {"title": "FAQ", "passages": 3, "docs": [{"id": "a1", "name": "fees.pdf", "added": NOW - 100}, {"id": "a2", "name": "hours.md", "added": NOW - 50}]},
+    "other": {"docs": [{"id": "b1", "added": NOW - 10}]}}})
+status, _ = call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq", "library/maths"]}})
+assert status == 201
+got = call(shelf_store, "GET", "/admin/agents/shelfbot/versions/1")[1]
+assert got["books"] == {"faq": [{"id": "a1", "added": NOW - 100}, {"id": "a2", "added": NOW - 50}]}, "only the version's own shelves, ids and dates only; the class library has no entry"
+assert shelf_store.get("agent#shelfbot#v1")["config"] == {"instructions": "Hi.", "collections": ["faq", "library/maths"]}, "the book list is kept beside the configuration, not in it"
+assert call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq", "library/maths"]}})[0] == 200, "a repeat is still a harmless repeat"
+status, _ = call(shelf_store, "PUT", "/admin/agents/shelfbot/versions/2", {"config": {"instructions": "No shelves."}})
+assert status == 201 and "books" not in call(shelf_store, "GET", "/admin/agents/shelfbot/versions/2")[1], "a version without shelves has no book list"
+
+
+class FailingIndex(cs.MemoryStore):
+    def get(self, key, *rest, **more):
+        if key == admin.books.index_key("acme"):
+            raise RuntimeError("table unavailable")
+        return super().get(key, *rest, **more)
+
+
+failing = FailingIndex()
+make_tenant(failing, "acme")
+assert call(failing, "PUT", "/admin/agents/shelfbot", SETTINGS)[0] in (200, 201)
+status, _ = call(failing, "PUT", "/admin/agents/shelfbot/versions/1", {"config": {"instructions": "Hi.", "collections": ["faq"]}})
+assert status == 201 and "books" not in call(failing, "GET", "/admin/agents/shelfbot/versions/1")[1], "a books index that cannot be read never stops a publish"
+print("  ok  a version keeps the book list of its own shelves when it is published (ids and dates), and a missing or failing books index never stops a publish")

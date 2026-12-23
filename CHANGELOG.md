@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Answer sources: shared corrections and the book list of each version (Lambda; no AWS resource change; no kit change).** With the new setting `chatwoot.shareCorrections` at 1, a front desk's corrections also reach the department that answers, so a fact is taught once; it is 0 (off) by default. Every newly published agent version also keeps the book list (ids and dates) of its own shelves, returned as `books` by `GET /admin/agents/{name}/versions/{n}`, so Studio can show which books changed since a version was published.
+- **What you must do:** `plan` and `apply`. To share corrections, set `chatwoot.shareCorrections` to 1 in Settings. Versions published before this keep no book list.
+- **Tests:** `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_orchestrator.py`.
+
 **Client app: Insights (Lambda and client app; no AWS resource change; no kit change).** Leads by source, interest and project with how many are hot or won, and how many people the bot could not answer (counted from now on; no message text is kept).
 - **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entries below.
 - **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_capture.py`.
