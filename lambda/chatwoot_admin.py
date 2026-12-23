@@ -8,6 +8,7 @@
   GET    /admin/agents/{name}
   DELETE /admin/agents/{name}                    switch the agent off (nothing is deleted)
   PUT    /admin/agents/{name}/versions/{n}       publish version n (must be the next number): {"config": {...}}; a version never changes
+  GET    /admin/agents/{name}/versions           every version still published, newest first, in one answer: {"versions": [...], "retired": [n]}
   GET    /admin/agents/{name}/versions/{n}       {"version", "config", "published_at", "live", "books"?}: "books" is the book list of its own shelves when it was published
   POST   /admin/agents/{name}/live               {"version": n} chooses the live version (0 = none)
   GET    /admin/agents/{name}/suite              the agent's test suite: {"rev", "cases"}
@@ -61,6 +62,8 @@ _NAME = core.AGENT_ID.pattern
 LIST = re.compile(r"/admin/agents")
 AGENT = re.compile(rf"/admin/agents/({_NAME})")
 VERSION = re.compile(rf"/admin/agents/({_NAME})/versions/([0-9]{{1,6}})")
+VERSIONS = re.compile(rf"/admin/agents/({_NAME})/versions")
+VERSIONS_BYTES = 500_000  # configs sent in one answer (the caller has a 1 MB limit); older ones past this are listed without theirs
 LIVE = re.compile(rf"/admin/agents/({_NAME})/live")
 TEST = re.compile(rf"/admin/agents/({_NAME})/test")
 MEDIA_UPLOAD = re.compile(rf"/admin/agents/({_NAME})/media/upload-url")
@@ -460,6 +463,25 @@ def media_link(store, tenant, name, body, files, now):
         raise reg.Invalid(str(error)) from None
     log("media_link", tenant=tenant["tenant_id"], agent=name, kind=link["kind"])  # never the key or the address
     return 200, link
+
+
+def list_versions(store, tenant, name):
+    """Every published version of one agent in one answer, newest first, so a page does not ask for them one at a time."""
+    agent = owned(store, tenant, name)
+    if agent is None:
+        return problem(404, "not_found", "No such agent.")
+    versions, retired, size = [], [], 0
+    for number in range(agent.get("versions") or 0, 0, -1):
+        version = store.get(reg.version_key(name, number))
+        if not version:
+            retired.append(number)
+            continue
+        entry = {"version": number, "published_at": version.get("published_at"), "live": agent.get("live_version") == number}
+        size += len(json.dumps(version["config"], default=str).encode("utf-8"))
+        if size <= VERSIONS_BYTES or not versions:
+            entry["config"] = version["config"]
+        versions.append(entry)
+    return 200, {"versions": versions, "retired": retired}
 
 
 def retire_version(store, tenant, name, number):
@@ -1941,6 +1963,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
                 return problem(404, "not_found", "No such agent.")
             return put_agent(store, tenant, name, {"enabled": False}, now)
         return problem(405, "method_not_allowed", "Use GET, PUT or DELETE.")
+    found = VERSIONS.fullmatch(path)
+    if found:
+        return list_versions(store, tenant, found.group(1)) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     found = VERSION.fullmatch(path)
     if found:
         name, number = found.group(1), int(found.group(2))

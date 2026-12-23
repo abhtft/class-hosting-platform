@@ -1815,13 +1815,13 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*', 'medialib#*', 'tcache#*']
             - Effect: Allow # a suite run writes its progress and verdict (suiterun#...) and what it found (suitestate#...): nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*']
+                  dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*', 'tcache#*']
             - Effect: Allow # the consistency check remembers its answer for the same texts (consistchk#<tenant>#<hash>, with a ttl), so Publish does not pay twice for one question
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootTable.Arn
@@ -2164,7 +2164,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'media#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'media#*', 'medialib#*']
             - Effect: Allow # write a ledger (media#...), nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -2253,7 +2253,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'medialib#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow

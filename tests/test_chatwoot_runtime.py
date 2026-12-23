@@ -240,6 +240,15 @@ for stub, reason in ((Stub(search_error=RuntimeError("secret text 4111 in an err
         assert failure.reason == reason and str(failure) == reason and "4111" not in str(failure) and "4111" not in json.dumps(failure.metrics), "no detail, no words"
         assert failure.metrics["route"] == "fallback" and isinstance(failure.metrics["cost_micro"], int)
 print("  ok  a search error, a model error and a missing shelf are failures with a short code and numbers only (an error's own text is never kept)")
+# A bot built by chat has corrections but no shelf yet: it answers from them, and never invents when none of them fits
+no_books = {"hits": [], "confident": False, "tokens": 0, "cost_micro": 0, "missing": ["faq", "prices"]}
+taught = rt.clean_config({**GOOD, "extras": ["Checkup costs Rs 300."]})
+for score, route, calls in ((0.99, "rag", 1), (0.0, "fallback", 0)):
+    stub = Stub(no_books, {"text": "Checkup is Rs 300.", "model": "m", "tokens": 1, "cost_micro": 1})
+    runtime = rt.Runtime(stub.search, stub.llm, extras=lambda texts, query, score=score: {"scores": [score] * len(texts), "tokens": 1, "cost_micro": 1})
+    out = rt.respond(taught, "Kitna paisa lagega bhai?", "acme", runtime)
+    assert out["route"] == route and len(stub.llm_calls) == calls, (score, out["route"])
+print("  ok  with no shelf yet, the corrections answer; a question none of them fits gets the fallback text")
 
 # ---- the agent hook: only for mode auto, only when the books are not sure ----
 calls = []
