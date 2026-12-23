@@ -4,9 +4,15 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Versions of Make live, with Bring back (Lambda, portal and setup tool; no AWS resource or permission change; no kit change).** Step 2 of the plan "Fixing bugs on live projects". Each project lists its last 10 live versions with the date and the person's name, and **Bring back** makes any of them live again as a new version; it replaces Undo. The site that is live today becomes version 1 before the first Make live can replace it.
+- **New in the setup tool:** `node setup.mjs save-live` saves today's live site of every project, right after previews are switched on; `save-live list` only names the ones left. A backup and a move now include the versions.
+- **What you must do:** nothing while previews are off. When you switch them on, run `save-live` once (docs/PREVIEW.md, "Switching it on").
+- **Behaviour change (only with previews on):** `.../live/undo` is gone; use `.../live/bring-back`. The version list shows names and no longer the account id.
+- **Tests:** `tests/test_releases.py`, `tests/test_save_live.mjs`, `tests/test_data.mjs`, portal unit tests.
+
 **With previews on, a live site changes only by Make live (Lambda, portal and setup tool; one permission line changes; no new resource; no kit change).** Step 1 of the plan "Fixing bugs on live projects". With `PreviewEnabled` on, every live publish by a token is refused for every project, also with an older kit, which is told to update and to press Make live. Old deploy keys are refused, the portal's Upload page and Backend upload go to the preview, and "Turn off preview first" is gone. Google sign-in works on a preview address: the missing permission is in the template.
 - **New in the setup tool:** `plan --enable preview` switches previews on. It checks first that an issued certificate covers both names, and prints the exact command when none does. `--certificate-arn <arn>` names a certificate. A plan now keeps the live platform's certificate, whatever an older state file remembers.
-- **What you must do:** nothing for platforms with previews off, where nothing changes. To switch them on, follow docs/PREVIEW.md. Wait for the versions step first where people have live sites: until then a project's first Make live replaces its live site and keeps no copy of it.
+- **What you must do:** nothing for platforms with previews off, where nothing changes. To switch them on, follow docs/PREVIEW.md.
 - **Behaviour change (only with previews on):** the switch per project is gone, a deploy key from before tokens stops working (its site stays up), and a live backend can't be removed, or change between Python and Node.
 - **Tests:** `tests/test_releases.py`, `tests/test_preview.py`, `tests/test_portal_cli_preview.mjs`, `tests/test_installer.mjs`, `tests/test_transfer.mjs`, `tests/test_verify.mjs`, portal unit tests.
 

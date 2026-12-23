@@ -7,7 +7,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
 | Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
 
-The preview was built as steps 1 to 4 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** and **Undo** in the portal, the kit (2.23.0) that makes `npm run deploy` go to the preview, and an optional teacher approval of Make live. The rule that live changes only by Make live is from the plan "Fixing bugs on live projects" (23 Dec).
+The preview was built as steps 1 to 4 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** in the portal, the kit (2.23.0) that makes `npm run deploy` go to the preview, and an optional teacher approval of Make live. The rule that live changes only by Make live, and the versions, are from the plan "Fixing bugs on live projects" (23 Dec).
 
 ## What a preview is
 
@@ -54,7 +54,14 @@ It is off for the whole platform until you switch it on. Off changes nothing.
 
    The plan finds an issued certificate that covers both names, or takes the one you name with `--certificate-arn <arn>`. When none fits, it plans nothing and prints the command for step 1. Later plans keep the switch and the certificate.
 
-**Before you switch it on where people have live sites:** the first Make live of a project replaces its live site, and today's version is not kept, so there is nothing to undo to. Keep previews off there until the versions step (which saves the live site as version 1) is in.
+5. Right after the apply, keep today's live site of every project as its version 1 (it publishes nothing, and running it again only does what is left):
+
+   ```bash
+   node setup.mjs save-live list --profile <profile>
+   node setup.mjs save-live --profile <profile>
+   ```
+
+   A project it could not save is named. Nothing is lost: until a project's live site is saved, its Make live saves it first on the same press, or stops.
 
 **Tell the people on your projects:** a deploy then shows on the preview address, and live waits for Make live. They sign in to the portal with Google to press it. A person who only has a token needs their Google address added to the project, or an admin presses it for them. A project with an older kit runs `npm run kit update` once.
 
@@ -84,15 +91,22 @@ A project whose backend is switched on can also publish a backend to its preview
 
 Portal routes (the same student session): `POST /api/student/backend/preview/upload-url` (the zip goes to `uploads/<slug>-backend-preview.zip`), `POST /api/student/backend/preview/publish`, `GET /api/student/backend/preview` (checks progress), `DELETE /api/student/backend/preview`. All answer 404 while `PreviewEnabled` is off.
 
-## Make live and Undo
+## Make live, versions and Bring back
 
-Every preview publish keeps a private copy of what it published (`releases/<slug>/candidate/`, never served). **Make live** publishes that copy to the live side through the usual live publish, so the live site gets its lead card, chat bubble and public name as before, and never the Preview label. The backend goes first: if the live backend refuses it, the live site stays as it was. **Undo** puts back the version before the last Make live. The last 5 versions are kept.
+Every preview publish keeps a private copy of what it published (`releases/<slug>/candidate/`, never served). **Make live** publishes that copy to the live side through the usual live publish, so the live site gets its lead card, chat bubble and public name as before, and never the Preview label. The backend goes first: if the live backend refuses it, the live site stays as it was.
 
 **Who can press them.** A person on the project signed in to the portal with Google (the buttons are on the project card), or the teacher (the project drawer). Never the portal token, so an editor's AI that holds the token can publish previews but can't change the live site.
 
 **The token's live publishes** answer 403: website upload and publish, and the live backend's upload, publish and removal ("Live only by Make live" above). The view's `preview_first` is always true with previews on. `POST .../release-mode` stays for kits from 2.23.0, which may ask for `true`; asking for `false` answers 403 for everybody. On a platform where Google sign-in is off, only the owner or an admin can make live.
 
-What Undo can't do: the first Make live has no earlier version, and versions published with the token before previews were on are not kept. Variables of the live backend (set in the portal) are not part of a version.
+**Versions.** Every Make live is a numbered version with its date and the name of the person who pressed it (and who approved it). The project card and the admin's project details list the last 10 under **Versions**, with **Live now** on the current one. **Bring back** on an older one asks first, then publishes it again as a new version: bringing back version 3 while version 5 is live makes version 6, a copy of version 3, and 4 and 5 stay in the list. The preview does not change, so it can go live again.
+
+- **Code only.** The website files and the backend's code come back. The backend's keys, books, leads, stored data, sign-in and the domain stay as they are today.
+- **The backend.** A version without a backend leaves the live backend as it is. While Backend is switched off for a project, only the website comes back.
+- **Token.** It needs an active token, like Make live. With approval on, a person's Bring back does not wait (the version was live before).
+- **Version 1 is today's site.** What was published before previews were on is in no version. It is saved first, from the live files (without the lines the platform adds to pages) and the live backend's package: by `node setup.mjs save-live` for every project at once, or on the same press as the first Make live. The same happens when previews were off for a while and something was published live meanwhile. A live site over the upload limit (50 MB as a zip) can't be saved, and its Make live stops with that reason.
+- **Half-way.** If a Make live put the backend live and the website failed, no version says **Live now**. Press Make live again, or bring back the newest version.
+- **Backups.** `node setup.mjs export` and `transfer` include the versions. Each one is a private zip, so 10 versions take up to 10 times the site's and backend's size in S3.
 
 What Make live can't do: change the language of a live backend (Python to Node or back). It is refused before anything changes, and because the live backend can't be removed from the portal either, such a project keeps its language or starts again as a new project.
 
@@ -103,7 +117,7 @@ A per-project switch in the teacher's project drawer, **Approve every Make live*
 - **A student presses "Ask to make live".** Nothing live changes. The platform keeps an exact copy of the preview at that moment (`releases/<slug>/request/`), and the request shows in the teacher's **Inbox** as "Make live". Pressing again replaces the request with the newer preview.
 - **The teacher presses Approve.** That copy goes live, the same way as Make live. A preview the student published after asking stays waiting for the next Make live. The history shows who approved and who asked.
 - **The teacher presses Decline**, with an optional note (up to 300 characters) that the student sees on their project card. The live site does not change.
-- **Not waiting:** the teacher's own Make live (it also answers a waiting request) and a student's Undo (it only puts back a version that was already live).
+- **Not waiting:** the teacher's own Make live (it also answers a waiting request) and a student's Bring back (it only puts back a version that was already live).
 - The portal token can't reach any of this.
 
 ## Names

@@ -669,7 +669,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `ai_router.PAUSE_CAP` | Longest pause before a busy route is tried again (4 s), and the longest Retry-After kept: more would leave no time for the next route. |
 | `ai_router.RESERVE_SECONDS` | Seconds kept free at the end of an AI call (1) for the caller's own work after the answer: part of the time limit's design, not a tuning knob. |
 | `ai_router.MIN_TRY_SECONDS` | Shortest try worth making (2 s): a model cannot answer faster, so the call stops instead of a try that is sure to time out. |
-| `releases.KEEP` | Versions of a project kept for Make live and Undo (5): the history the portal shows, private zips under releases/, not a limit an admin tunes. |
+| `releases.KEEP` | Versions of a project kept for Make live and Bring back (10): the versions the portal lists, private zips under releases/, not a limit an admin tunes. |
 | `site_chat_switch.MAX_SITE_JSON_BYTES` | Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit an admin tunes. |
 | `chatwoot_registry.MAX_WEBSITES` | Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit an admin tunes. |
 | `leads.GONE_KEEP_DAYS` | Days a "deleted on request" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details. |

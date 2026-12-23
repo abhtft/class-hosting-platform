@@ -10,6 +10,7 @@
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
 //                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
 //   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
+//   node admin.mjs save-live [list]   keep today's live site of every project as a version, right after previews are switched on (releases.py)
 //   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
 // STACK_NAME (default "student-hosting") selects the deployed stack.
@@ -276,8 +277,41 @@ if (command === 'add') {
     const lists = JSON.parse(readFileSync(arg, 'utf8'));
     show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
   } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
+} else if (command === 'save-live') {
+  // Keep today's live site of every project as a version (releases.py, docs/PREVIEW.md), once, right after previews are switched on. One project per
+  // call; nothing is published or changed on any live site, and running it again only does what is left.
+  if (!outputs.DeployFunctionName) {
+    console.log('This stack has no DeployFunctionName output yet: update the platform first (plan, then apply).');
+    process.exit(1);
+  }
+  const call = (ask) => {
+    const dir = mkdtempSync(join(tmpdir(), 'save-live-'));
+    try {
+      const out = join(dir, 'out.json');
+      aws('lambda', 'invoke', '--function-name', outputs.DeployFunctionName, '--cli-binary-format', 'raw-in-base64-out', '--payload', JSON.stringify({ releases: ask }), out);
+      const answer = JSON.parse(readFileSync(out, 'utf8'));
+      if (answer.errorMessage) return { ok: false, error: /timed out/i.test(answer.errorMessage) ? 'It took too long. Run the command again.' : 'The platform could not do it. Its log has the reason.' };
+      return typeof answer.ok === 'boolean' ? answer : { ok: false, error: 'This platform is older than this command. Update it first (plan, then apply).' };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const list = call({ action: 'list' });
+  if (!list.ok) { console.error(list.error); process.exit(1); }
+  if (!list.waiting.length) console.log(`Nothing to save: every live site of the ${list.projects} projects is already kept as a version.`);
+  else if (names[0] === 'list') console.log(`${list.waiting.length} live site(s) not saved yet:\n  ${list.waiting.join('\n  ')}\nSave them: node setup.mjs save-live`);
+  else {
+    const failed = [];
+    for (const slug of list.waiting) {
+      const r = call({ action: 'save', slug });
+      if (r.ok) console.log(`  ${slug}: ${r.version ? `saved as version ${r.version}` : 'nothing published, nothing to save'}`);
+      else { failed.push(slug); console.log(`  ${slug}: NOT saved. ${r.error}`); }
+    }
+    console.log(`${list.waiting.length - failed.length} of ${list.waiting.length} done.${failed.length ? ` Run it again for: ${failed.join(', ')}. Until then these projects save it on their first Make live.` : ''}`);
+    if (failed.length) process.exit(1);
+  }
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset | save-live [list]');
 }
 
 function readPlainTeacher() {
