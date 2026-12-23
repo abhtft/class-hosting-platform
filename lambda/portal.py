@@ -21,7 +21,7 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
-  POST /api/admin/tokens/{id}/live {confirm}, .../live/undo {confirm}, .../release-mode {preview_first}   Make live and Undo; release-mode is kept for older clients: "preview first" is always on (releases.py)
+  POST /api/admin/tokens/{id}/live {confirm}, .../live/save, .../live/bring-back {version, confirm}, .../release-mode {preview_first}   Make live, save what is live as a version, Bring back; release-mode is kept for older clients: "preview first" is always on (releases.py)
   POST /api/admin/tokens/{id}/release-approval {required}, .../live/approve {confirm}, .../live/decline {note?}   teacher approval of a student's Make live
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
@@ -311,6 +311,7 @@ _store = None
 legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
+pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site as a zip, for releases.save_live)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
@@ -929,8 +930,8 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
-        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|live/approve|live/decline|release-mode|release-approval)", path)
-        if method == "POST" and release_route:  # the teacher's Make live, Undo, approval of a student's request and its switch (releases.py)
+        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/save|live/bring-back|live/approve|live/decline|release-mode|release-approval)", path)
+        if method == "POST" and release_route:  # the teacher's Make live, Bring back, approval of a student's request and its switch (releases.py)
             import releases
             item, action = get_token(release_route.group(1)), release_route.group(2)
             if action == "release-mode":
@@ -939,8 +940,11 @@ def dispatch(method, path, body, event, now, site_url):
                 return reply(200, token=view(releases.set_approval(item, body, now, teacher), now, site_url))
             if action == "live/decline":
                 return reply(200, token=view(releases.decline(item, body, now, f"teacher:{teacher}"), now, site_url))
-            run = {"live": releases.make_live, "live/undo": releases.undo, "live/approve": releases.approve}[action]
-            item, out = run(item, body, now, f"teacher:{teacher}")
+            if action == "live/save":  # keep the site that is live now as a version, before the first Make live
+                item, version = releases.save_live_press(item, now, f"teacher:{teacher}", teacher)
+                return reply(200, token=view(item, now, site_url), saved=version)
+            run = {"live": releases.make_live, "live/bring-back": releases.bring_back, "live/approve": releases.approve}[action]
+            item, out = run(item, body, now, f"teacher:{teacher}", teacher)
             return reply(200, token=view(item, now, site_url), published=out)
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)

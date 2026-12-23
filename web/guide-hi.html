@@ -6,7 +6,7 @@
 <meta name="description" content="Margdarshak Apps user guide: a short, illustrated walk-through for admins and users, with a practice Make live, checklists, troubleshooting and a glossary.">
 <meta name="color-scheme" content="dark light">
 <title>User guide (हिंदी) · Margdarshak Apps</title>
-<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Undo demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
+<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Bring back demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="guide.css">
 </head>
@@ -57,7 +57,7 @@
     <div class="kick">बस एक बात समझ लें</div>
     <h2>पहले preview, फिर Make live</h2>
     <div class="flow"><div class="st"><b>बनाएँ</b><span class="small">phone या computer</span></div><span class="ar">→</span><div class="st"><b>Publish</b><span class="small">preview पर</span></div><span class="ar">→</span><div class="st"><b>जाँचें</b><span class="small">हर page</span></div><span class="ar">→</span><div class="st"><b>Make live</b><span class="small">visitors को दिखेगा</span></div></div>
-    <p>नया काम पहले एक private preview address पर जाता है। असली site तभी बदलती है जब कोई <b>Make live</b> दबाता है, और <b>Undo</b> पिछला version वापस ले आता है।</p>
+    <p>नया काम पहले एक private preview address पर जाता है। असली site तभी बदलती है जब कोई <b>Make live</b> दबाता है, और <b>Bring back</b> पुराना version वापस ले आता है।</p>
     <p class="small">दाईं तरफ (phone पर नीचे) के buttons आज़माएँ। इससे किसी असली site पर कोई असर नहीं होता।</p>
     <span class="tag">इसके लिए previews चालू होने चाहिए। बंद हों तो publish सीधे live address पर जाता है।</span>
   </div>
@@ -66,8 +66,8 @@
       <div class="site"><div class="hd"><span>Preview address</span><span class="c y">private</span></div><div class="pg"><b data-sim-preview>Version 1</b><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><span class="lbl">Preview</span></div></div>
       <div class="site"><div class="hd"><span>Live address</span><span class="c g">visitors see this</span></div><div class="pg"><b data-sim-live>Nothing yet</b><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div></div></div>
     </div>
-    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Undo</button></div>
-    <div class="simlog" data-sim-log aria-live="polite">Publish करें, जाँचें, live करें, फिर Undo आज़माएँ।</div>
+    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Bring back</button></div>
+    <div class="simlog" data-sim-log aria-live="polite">Publish करें, जाँचें, live करें, फिर Bring back आज़माएँ।</div>
   </div>
 </section>
 
@@ -453,7 +453,7 @@
       <li><b>जाँचें:</b> preview खोलें और हर page देखें, phone पर भी।</li>
       <li><b>Make live:</b> Publish page पर दबाएँ। अब आपका असली address यही दिखाता है।</li>
     </ol>
-    <p>गलती हो गई? <b>Undo</b> पिछला version वापस लाता है।</p>
+    <p>गलती हो गई? <b>Versions</b> खोलें और जो version चाहिए उस पर <b>Bring back</b> दबाएँ।</p>
     <div class="note">अगर admin हर बदलाव जाँचता है, तो button पर <b>Ask to make live</b> लिखा होता है। Decline होने पर उनका note आपके page पर दिखता है।</div>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the Publish page with three steps">
@@ -532,7 +532,7 @@
         <tr><td><b>Site address</b></td><td>Public web address। Visitors को यहाँ live version दिखता है।</td></tr>
         <tr><td><b>Preview address</b></td><td>एक private दूसरा address जहाँ नया काम पहले आता है, छोटे Preview label के साथ।</td></tr>
         <tr><td><b>Make live</b></td><td>Preview को site address पर copy करता है। इसे सिर्फ sign in किया हुआ व्यक्ति दबा सकता है।</td></tr>
-        <tr><td><b>Undo</b></td><td>पहले वाला live version वापस लाता है। आखिरी पाँच रखे जाते हैं।</td></tr>
+        <tr><td><b>Bring back</b></td><td>पुराना version फिर से live करता है। आखिरी दस versions रखे जाते हैं।</td></tr>
         <tr><td><b>Inbox</b></td><td>Admin की list जिसमें सब pending चीज़ें हैं: more time, extras, नए projects, Make live, feedback।</td></tr>
         <tr><td><b>Extend</b></td><td>Project की आखिरी तारीख में दिन जोड़ता है।</td></tr>
         <tr><td><b>Take offline</b></td><td>Site को delete किए बिना visitors से छिपाता है। Bring online वापस लाता है।</td></tr>

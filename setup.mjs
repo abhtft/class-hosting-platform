@@ -9,6 +9,7 @@
 //   node setup.mjs secrets              save the AI keys in AWS Secrets Manager (asks, hidden)
 //   node setup.mjs publish              publish the portal pages, the student kit and the MCP package again
 //   node setup.mjs ai-routes list|set <file.json>|test <priority>|reset   the central AI route list (docs/AI_CONNECTOR.md, section 14)
+//   node setup.mjs save-live [list]    right after previews are switched on: keep today's live site of every project as a version (docs/PREVIEW.md)
 //   node setup.mjs export <folder>      back up everything the class made (tokens, stored student data, published files, teacher login) to a new private folder
 //   node setup.mjs import <folder>      restore such a backup into a freshly installed platform (replaces the teacher login; refuses a platform with other students unless --merge)
 //   node setup.mjs transfer --from <profile> --to <profile>   move the class to another AWS account, with a CSV of the DNS changes; the old account is only read
@@ -319,6 +320,10 @@ export async function main(argv, overrides = {}) {
         engine.adminScript(ctx, ['ai-routes', ...args], { inherit: true });
         return { ok: true };
       }
+      case 'save-live':
+        if (args.length && args[0] !== 'list') throw new engine.InstallError('Usage: node setup.mjs save-live [list]');
+        engine.adminScript(ctx, ['save-live', ...args], { inherit: true });
+        return { ok: true };
       case 'check': return finish(engine.checkEnvironment(ctx));
       case 'plan': {
         const feature = flags.enable ?? flags.disable;

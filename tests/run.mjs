@@ -232,8 +232,13 @@ await step('preview backend: off unless preview sites are on, its own function w
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('make live and undo: the preview keeps a private candidate, with preview sites on every live publish by token or old deploy key is refused and nobody can switch that off, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
+await step('make live and versions: the preview keeps a private candidate, with preview sites on every live publish by token or old deploy key is refused and nobody can switch that off, Make live and Bring back only for a Google member or the teacher, the exact previewed files and backend through the live path, today\'s live site saved as version 1 first, an older version brought back as a new one, the last ten versions kept', () => {
   const r = spawnSync(python, [join(here, 'test_releases.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('save-live: the owner\'s command keeps today\'s live site of every project as a version, one call per project', () => {
+  const r = spawnSync('node', [join(here, 'test_save_live.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

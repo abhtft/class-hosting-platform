@@ -411,6 +411,48 @@ describe('the app renders', () => {
     root.unmount();
   });
 
+  it('lists the versions, saves today’s live site first, and brings an older version back', async () => {
+    const { ReleaseSection } = await import('@/components/project/ReleaseSection');
+    const calls: [string, unknown][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push([String(url), JSON.parse(String(init?.body || '{}'))]);
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const release = { available: true, preview_url: 'https://preview.example.com', candidate: { site: NOW }, can_make_live: true, keeps: 10, history: [
+      { id: 'c', version: 3, at: NOW - 60, who: 'Asha', parts: ['site', 'backend'], live: true, from: 1 },
+      { id: 'b', version: 2, at: NOW - 120, who: 'Asha', approved_by: 'ravi', parts: ['site'], live: false },
+      { id: 'a', version: 1, at: NOW - 180, who: 'Asha', parts: ['site'], live: false, saved: true }] };
+    const el = document.createElement('div');
+    document.body.append(el);
+    const root = createRoot(el);
+    const show = (r: object) => act(async () => { root.render(<ReleaseSection release={r as never} base="/api/student/google/sites/s1" role="user" who="user" onChanged={() => {}} />); });
+    const press = async (label: string) => {
+      const button = [...document.querySelectorAll('button')].reverse().find((b) => b.getAttribute('aria-label') === label || b.textContent === label);
+      expect(button, label).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    await show(release);
+    expect(el.textContent).not.toContain('Undo');
+    await press('Versions (3)');
+    expect(el.textContent).toContain('Version 3Live now');
+    for (const words of ['copy of version 1', 'approved by ravi', 'the live site as it was', 'website and backend', 'The last 10 versions are kept']) expect(el.textContent).toContain(words);
+    expect([...el.querySelectorAll('button')].filter((b) => b.textContent === 'Bring back')).toHaveLength(2);
+    await press('Bring back version 1');
+    expect(calls).toHaveLength(0);
+    expect(document.body.textContent).toContain('Only the code changes');
+    await press('Bring back');
+    expect(calls).toEqual([['/api/student/google/sites/s1/live/bring-back', { version: 'a', confirm: true }]]);
+    calls.length = 0;
+    await show({ ...release, history: [], save_first: true });
+    expect(el.textContent).not.toContain('Versions (');
+    await press('Make live');
+    expect(document.body.textContent).toContain('saved as a version first');
+    await press('Make live');
+    expect(calls.map(([u]) => u.split('/').slice(-2).join('/'))).toEqual(['live/save', 's1/live']);
+    root.unmount();
+    el.remove();
+  });
+
   it('with previews on, the upload page and the backend upload send to the preview; without them, to the live site as before', async () => {
     const puts: string[] = [];
     vi.stubGlobal('XMLHttpRequest', class {
