@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Studio agents: missing permissions, and a bot with no books can answer from its corrections (Lambda and IAM; no new resource, no kit change).** The shared Media library (`medialib#`) and the books-topic answer cache (`tcache#`) were never allowed by the template: the library did not load and the cache never worked. The media cleanup job could not read the business either, so it skipped every business with stored files.
+- **What you must do:** `plan` and `apply`. After the first cleanup run, read its log: it may now delete a backlog of files that no version or library lists (older than the grace period).
+- **What changes for customers:** a books topic's answer is now reused for a while instead of being asked again.
+- **Tests:** `tests/test_template_chatwoot.py` (every key prefix in the code is allowed), `tests/test_chatwoot_runtime.py`.
+
 **Leads: only the owner deletes a lead; the portal shows level, channel and Needs reply (Lambda and portal; no AWS resource change; no kit change).** Deleting a lead also takes it from the business, so admins can no longer do it. The client app's note box now says the platform team can see notes too.
 - **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
 
