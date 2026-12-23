@@ -305,7 +305,7 @@ def _pick(user, query_client):
 
 
 PAGE = 100  # leads in one page of the client app; "Show more" asks for the next
-OVERDUE = 2 * leads.DAY  # an interested lead nobody has called for this long
+OVERDUE = 2 * leads.DAY  # a new lead nobody has called for this long
 
 
 def _business_rows(client, slug):
@@ -321,16 +321,19 @@ def _last(lead):
 
 
 def _todo(lead, now):
-    """Why this lead is on the Today list: (priority, word), or None."""
+    """Why this lead is on the Follow up now list: (priority, word), or None. Every new lead is on it."""
     status, level = lead.get("status", "new"), leads.level_of(lead)
     if status == "spam":
         return None
-    if level == "hot" and (status == "new" or lead.get("returned_at")):
+    waiting = status == "new" or bool(lead.get("returned_at"))  # not contacted yet, or won or lost and back again
+    if level == "hot" and waiting:
         return 0, "hot"
     if lead.get("needs_reply"):
         return 1, "reply"
-    if level == "interested" and status == "new" and now - _last(lead) > OVERDUE:
+    if status == "new" and now - _last(lead) > OVERDUE:
         return 2, "overdue"
+    if waiting:
+        return 3, "new"
     return None
 
 
@@ -405,7 +408,7 @@ def client_list(user, query, now):
             "cut": offset + len(page) < len(shown), "statuses": list(leads.STATUSES),
             "counts": {**{s: 0 for s in leads.STATUSES}, **_count(rows, lambda r: r.get("status", "new"))},
             "channels": _count(rows, lambda r: r.get("channel") or "form"), "levels": _count(rows, leads.level_of),
-            "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("hot", "reply", "overdue")},
+            "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("hot", "reply", "overdue", "new")},
             "today": sum(1 for r in rows if r.get("created_at", 0) >= now - leads.DAY), "overview": _overview(rows, now),
             "retention_days": leads.RETENTION_DAYS}
 

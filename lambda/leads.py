@@ -387,12 +387,16 @@ def keep_lead(item, *, name, phone, email, interest, note, source, consent, chan
     if channel != "chat" and not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
         return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
 
+    import lead_intent
+    # Hot is for someone who asks for a call or wants to buy or visit. A chat bot saves a lead only when the person agreed to be
+    # contacted; a form is Interested unless its message says so (the team's Follow up now list shows every new lead either way).
+    level = "hot" if channel == "chat" or lead_intent.read(note)["level"] == "hot" else "interested"
     existing = find_person(item["slug"], person_key(phone, email), now)
     if existing:
-        merge_lead(existing, now, channel=channel, level="hot", interest=interest, note=note, name=name, email=email, consent=consent)
+        merge_lead(existing, now, channel=channel, level=level, interest=interest, note=note, name=name, email=email, consent=consent)
         return 200, {"ok": True}, "merged"
     lead = new_lead(item, person_key(phone, email), now, name=name, phone=phone, email=email, interest=interest, note=note, source=source,
-                    consent=consent, channel=channel, level="hot")
+                    consent=consent, channel=channel, level=level)
     alert_new_lead(item, lead, now)
     return 201, {"ok": True}, "new"
 

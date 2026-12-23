@@ -3,6 +3,7 @@
 @source "./";
 @source "../components/ui";
 @source "../components/charts";
+@source "../components/leads";
 @source "../pages/teacher/leads/LeadsBoard.tsx";
 @source "../pages/teacher/leads/LeadsTable.tsx";
 @source "../pages/teacher/leads/StatusBadge.tsx";
