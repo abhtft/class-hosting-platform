@@ -57,7 +57,7 @@ CLICK_KEYS = ("fbclid", "gclid")
 CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
-            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False}
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False, "next_step": None}
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
@@ -124,6 +124,12 @@ def validate_settings(body):
         changes["unmask"] = body["unmask"] is True
     if "sync" in body:  # new leads of this site also go to the workflow engine as lead_sync jobs (lead_sync.py)
         changes["sync"] = body["sync"] is True
+    if "next_step" in body:  # a lead that reaches a status starts the site's next-step bot through the workflow engine (lead_sync.send_next_step)
+        import lead_sync
+        try:
+            changes["next_step"] = lead_sync.clean_next_step(body["next_step"])
+        except ValueError as problem:
+            raise PortalError(400, str(problem)) from None
     for key in ("business", "heading", "intro"):
         value = _text(body, key)
         if value is not None:
@@ -688,7 +694,33 @@ def update_lead(lid, body, now):
     fields = leads_summary.stamp(current, fields, now)
     item = store().update(pk, fields)
     log("lead_updated", lead=lid, fields=sorted(k for k in fields if k != "updated_at"))
+    if fields.get("status") and fields["status"] != current.get("status"):
+        start_next_step(item, lid)
     return _lead_view(item)
+
+
+_lambda_client = {}
+
+
+def start_next_step(lead, lid):
+    """A lead moved to the status its site's next step starts on: ask the leads function (which may make workflow-engine jobs; this function may not)
+    to make the `next_step` job, without waiting. Off unless the template gave this function the leads function's name (UseLeadsSync). Never fatal."""
+    name = os.environ.get("LEADS_NEXT_STEP_FUNCTION")
+    if not name:
+        return "not_installed"
+    try:
+        site = site_item(lead.get("slug"))
+        step = settings(site).get("next_step") if site else None
+        if not step or step.get("on") != lead.get("status"):
+            return "off"
+        if "c" not in _lambda_client:
+            import boto3
+            _lambda_client["c"] = boto3.client("lambda")
+        _lambda_client["c"].invoke(FunctionName=name, InvocationType="Event", Payload=json.dumps({"kind": "next_step", "lead": lid}).encode("utf8"))
+        return "asked"
+    except Exception as error:  # noqa: BLE001 -- the lead's change is kept whatever happens here
+        log("next_step", slug=lead.get("slug"), outcome="error", error=type(error).__name__)
+        return "error"
 
 
 def delete_lead(lid):
