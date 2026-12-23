@@ -645,6 +645,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 
 | Where | Why it is not a setting |
 |---|---|
+| `chatwoot_admin.VERSIONS_BYTES` | Configurations sent in one list of versions (500 KB): Studio's own answer limit is 1 MB, so this is a transport limit, not a setting. |
 | `lead_clients.PAGE` | Leads in one page of the client app (100); Show more reads the next, so it limits no one. |
 | `lead_clients.PERIODS` | The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept. |
 | `lead_clients.OVERDUE` | An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md). |

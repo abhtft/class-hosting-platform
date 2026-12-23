@@ -76,8 +76,8 @@ assert "VpcConfig" not in worker, "it must reach Chatwoot and Google, so it is n
 assert "CHATWOOT_TABLE: !Ref ChatwootTable" in worker and "CHATWOOT_MEMORY_TABLE: !Ref ChatwootMemoryTable" in worker
 assert "CHATWOOT_BASE_URL: !Ref ChatwootBaseUrl" in worker and "CHATWOOT_AUTH_STYLE: !Ref ChatwootAuthStyle" in worker, "the one Chatwoot address and the header style come from parameters"
 assert re.search(r"Action: dynamodb:UpdateItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['msg#\*', 'usage#\*'\]", worker), "it updates message items and spend counters only"
-assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*', 'usage#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'suitecentral#\*', 'repeat#\*', 'repeatstate#\*', 'tool#\*', 'toolconn#\*'\]", worker), "and reads the registry, tools, connections, spend counters and, for a suite run, the suite, its runs and its state"
-assert re.search(r"Action: dynamodb:PutItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['suiterun#\*', 'suitestate#\*', 'repeat#\*', 'repeatstate#\*'\]", worker), "and writes a suite run's progress and what it found, nothing else"
+assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*', 'usage#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'suitecentral#\*', 'repeat#\*', 'repeatstate#\*', 'tool#\*', 'toolconn#\*', 'medialib#\*', 'tcache#\*'\]", worker), "and reads the registry, tools, connections, spend counters and, for a suite run, the suite, its runs and its state"
+assert re.search(r"Action: dynamodb:PutItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['suiterun#\*', 'suitestate#\*', 'repeat#\*', 'repeatstate#\*', 'tcache#\*'\]", worker), "and writes a suite run's progress and what it found, nothing else"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['sheetown#\*', 'sheetpend#\*'\]", worker), "sheet linking: it reads and writes the one-time code and the ownership records, and never deletes them"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['toolcap#\*'\]", worker), "durable daily tool cap: reads and bumps toolcap#* only"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['intentagg#\*', 'lead#\*', 'leadidx#\*', 'leadsalt#\*'\]", worker), "lead and intent analytics: single items only"
@@ -137,7 +137,7 @@ assert "Handler: chatwoot_janitor.handler" in janitor and "CodeUri: lambda/" in 
 assert re.search(r"Type: Schedule\n\s+Properties:\n\s+Schedule: rate\(1 day\)", janitor) and janitor.count("Type: Schedule") == 1, "a daily schedule, nothing on the internet"
 jcode = re.sub(r"#[^\n]*", "", janitor)
 assert sorted(re.findall(r"Action: ([\w:]+)", jcode)) == ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Scan", "s3:DeleteObject"], "exactly these permissions"
-assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'media#\*'\]", janitor), "it reads agents, their versions and the ledgers"
+assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*', 'media#\*', 'medialib#\*'\]", janitor), "it reads agents, their versions and the ledgers"
 assert re.search(r"Action: dynamodb:PutItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['media#\*'\]", janitor), "and writes ledgers only"
 assert re.search(r"Action: s3:DeleteObject\n\s+Resource: !Sub '\$\{SitesBucket\.Arn\}/chatwoot-media/\*'", janitor) and re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", jcode) == ["${SitesBucket.Arn}/chatwoot-media/*"], "it deletes media files only"
 for forbidden in ("secretsmanager:", "lambda:", "dynamodb:Query", "dynamodb:DeleteItem", "dynamodb:UpdateItem", "s3:PutObject", "s3:GetObject", "s3:*", "dynamodb:*", "kms:", "iam:", "ssm:", "Resource: '*'", "Action: '*'", "ChatwootMemoryTable", "TokensTable"):
@@ -167,7 +167,7 @@ assert "/hooks/chatwoot" not in admin and "BackendApi" not in admin and "Gateway
 assert "CHATWOOT_TABLE: !Ref ChatwootTable" in admin and "CHATWOOT_BASE_URL" not in admin and "CHATWOOT_AUTH_STYLE" not in admin and "CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction" in admin and "CHATWOOT_MEMORY_TABLE" not in admin
 assert re.search(r"Timeout: 29", admin), "it waits for the worker's dry run"
 assert re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn", admin) and admin.count("lambda:InvokeFunction") == 2 and re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootBooksFunction\.Arn", admin), "it may start the one worker and the books function, nothing else"
-assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*', 'site#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics, Studio's project items and client site links, one at a time"
+assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'medialib#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*', 'site#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics, Studio's project items and client site links, one at a time"
 assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['usage#\*'\]", admin), "Studio's spending view reads the usage counters, read only"
 assert "dynamodb:Scan" not in admin, "the admin function never scans a table"
 assert re.search(r"UseChatwootAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic\n", admin) and "ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']" in admin, "it may publish to the alert topic only, when there is one"
@@ -240,3 +240,21 @@ for alarm, metric, namespace, who in (("ChatwootWorkerErrorsAlarm", "Errors", "A
     assert (f"Value: !Ref {who}" in text) if who else "Dimensions" not in text, alarm
 assert re.search(r"UseChatwootAlerts: !And \[!Condition UseChatwoot, !Condition UseAlerts\]", template), "only with the adapter and an alert address"
 print("  ok  the agents' alarms: worker, receiver, admin and books errors and failed answers, each only with the adapter and an alert address, all telling the one alert topic")
+
+# ---- every key prefix the code builds must be allowed somewhere, and the shared Media library to the three functions that read it ----
+def leading_keys(text):
+    return [key for group in re.findall(r"dynamodb:LeadingKeys: \[([^\]]*)\]", text) for key in re.findall(r"'([^']+)'", group)]
+
+
+for function in ("ChatwootAdminFunction", "ChatwootWorkerFunction", "ChatwootJanitorFunction"):
+    assert "medialib#*" in leading_keys(block(function)), f"{function} must be allowed to read medialib#"
+assert {"agent#*", "tenant#*", "media#*"} <= set(leading_keys(block("ChatwootJanitorFunction"))), "the janitor reads the business to find its agents"
+lambda_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lambda")
+prefixes = set()
+for name in os.listdir(lambda_dir):
+    if name.startswith(("chatwoot_", "tool_library")) and name.endswith(".py"):
+        with open(os.path.join(lambda_dir, name), encoding="utf-8") as handle:
+            prefixes.update(re.findall(r'return f"([a-z]+)#\{', handle.read()))
+unlisted = sorted(p for p in prefixes if f"{p}#*" not in leading_keys(template))
+assert not unlisted, f"the code builds keys that no policy allows: {unlisted}"
+print("  ok  the key prefixes in the code are allowed by the template")

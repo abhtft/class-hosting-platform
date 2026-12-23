@@ -10,6 +10,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 **Start page: "I am a client" (web only; no AWS or sign-in setting change).** A third door goes to the client app and straight on to Google sign-in; a saved sign-in opens the leads. An e-mail that is on no business is still refused.
 - **What you must do:** `portal-publish`.
 
+**Studio agents: missing permissions, and a bot with no books can answer from its corrections (Lambda and IAM; no new resource, no kit change).** The shared Media library (`medialib#`) and the books-topic answer cache (`tcache#`) were never allowed by the template: the library did not load and the cache never worked. The media cleanup job could not read the business either, so it skipped every business with stored files.
+- Chatwoot admin API: `GET /admin/agents/{name}/versions` returns every version in one answer (Studio asks once instead of once per version).
+- **What you must do:** `plan` and `apply`. After the first cleanup run, read its log: it may now delete a backlog of files that no version or library lists (older than the grace period).
+- **What changes for customers:** a books topic's answer is now reused for a while instead of being asked again.
+- **Tests:** `tests/test_template_chatwoot.py` (every key prefix in the code is allowed), `tests/test_chatwoot_runtime.py`.
 **Client app opens on Home with the numbers and graphs, and Hot now means something (Lambda and web; no AWS resource change; no kit change).** Home shows **Follow up now** (every new lead is on it) and under it the funnel, new leads per day and where leads come from; the owner's and admins' Leads screen uses the same parts. The app reloads every minute. A form lead is now **Interested**, and Hot only when its message asks for a call or to buy; leads already stored keep their level.
 - **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
 

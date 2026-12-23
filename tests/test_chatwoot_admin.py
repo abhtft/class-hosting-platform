@@ -90,7 +90,7 @@ for bad, why in (({}, "required"), ({"account_id": 1}, "required"), ({**SETTINGS
     status, body = call(store, "PUT", "/admin/agents/other", bad)
     assert status == 400 and body["error"] == "bad_request" and why in body["message"], (bad, status, body)
 assert store.get("agent#other") is None and store.get("tenant#acme")["agents"] == ["shop"], "a refused create leaves nothing"
-for path in ("/admin/agents/Shop", "/admin/agents/" + "a" * 41, "/admin/agents/a_b", "/admin/agents/shop/extra", "/admin/other", "/admin", "/admin/agents/shop/versions", "/admin/agents/shop/versions/x"):
+for path in ("/admin/agents/Shop", "/admin/agents/" + "a" * 41, "/admin/agents/a_b", "/admin/agents/shop/extra", "/admin/other", "/admin", "/admin/agents/shop/versions/x"):
     assert call(store, "GET", path)[0] == 404, path
 print("  ok  an agent is created with its account and inboxes, listed, read and updated by its own business; odd bodies and names are refused and leave nothing behind")
 
@@ -169,6 +169,8 @@ status, body = call(store, "PUT", "/admin/agents/shop/versions/1", {"config": CO
 assert status == 201 and body["version"] == 1 and body["agent"]["versions"] == 1 and body["agent"]["live_version"] == 0
 assert store.get("agent#shop#v1")["config"] == CONFIG and store.get("agent#shop#v1")["tenant_id"] == "acme"
 assert call(store, "GET", "/admin/agents/shop/versions/1")[1] == {"version": 1, "config": CONFIG, "published_at": NOW, "live": False}
+assert call(store, "GET", "/admin/agents/shop/versions")[1] == {"versions": [{"version": 1, "published_at": NOW, "live": False, "config": CONFIG}], "retired": []}, "every version in one answer"
+assert call(store, "PUT", "/admin/agents/shop/versions")[0] == 405 and call(store, "GET", "/admin/agents/nobody/versions")[0] == 404
 assert call(store, "PUT", "/admin/agents/shop/versions/1", {"config": CONFIG}) == (200, {"version": 1, "unchanged": True}), "the same configuration again is a harmless repeat"
 status, body = call(store, "PUT", "/admin/agents/shop/versions/1", {"config": {"instructions": "Changed."}})
 assert status == 409 and body["error"] == "version_exists" and body["expected"] == 2 and store.get("agent#shop#v1")["config"] == CONFIG, "a published version never changes"
