@@ -15,7 +15,7 @@ const list = (role: 'owner' | 'staff', today: boolean) => ({
   client: { id: 'bright', name: 'Bright Classes', sites: ['coaching', 'library'], role, site_info: [{ slug: 'coaching', name: 'Coaching', interests: ['Class 10 maths'] }, { slug: 'library', name: 'Library', interests: ['Library seat'] }] },
   clients: [{ id: 'bright', name: 'Bright Classes' }], leads: today ? LEADS.slice(0, 5) : LEADS, total: today ? 5 : 12, cut: false,
   statuses: ['new', 'contacted', 'qualified', 'won', 'lost', 'spam'], counts: { new: 4, contacted: 2, qualified: 2, won: 2, lost: 2, spam: 0 },
-  channels: { whatsapp: 5, form: 4, meta_ad: 2, manual: 1 }, levels: { hot: 4, interested: 4, neutral: 4 }, todo: { hot: 3, reply: 2, overdue: 1 },
+  channels: { whatsapp: 5, form: 4, meta_ad: 2, manual: 1 }, levels: { hot: 4, interested: 4, neutral: 4 }, todo: { hot: 3, reply: 2, overdue: 1, new: 2 },
   overview: { total: 12, week: 7, week_before: 3, created: LEADS.map((l, i) => l.created_at - i * 90000) }, retention_days: 180,
 });
 const group = (key: string, leads: number) => ({ key, leads, hot: 1, won: 1 });
@@ -49,11 +49,13 @@ test('a signed-out visitor sees only the sign-in', async ({ page, isMobile }) =>
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`today, leads and insights in ${scheme}`, async ({ page, isMobile }) => {
+  test(`home, leads and insights in ${scheme}`, async ({ page, isMobile }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const sent = await open(page);
     await expect(page.getByText('Asha Verma').first()).toBeVisible();
-    await shot(page, `${scheme}-today`, isMobile);
+    await expect(page.getByRole('heading', { name: 'Follow up now' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where leads come from' })).toBeVisible();
+    await shot(page, `${scheme}-home`, isMobile);
     await expectAccessible(page);
 
     await page.getByRole('button', { name: 'Leads', exact: true }).click();
