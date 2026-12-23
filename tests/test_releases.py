@@ -1,5 +1,5 @@
-"""Make live and Undo (docs/PREVIEW.md, step 2): a preview publish keeps a private candidate; "preview first" makes the token's live publishes
-(website and backend) refuse; the token may switch it on but never off; Make live and Undo work for a project member signed in with Google and
+"""Make live and Undo (docs/PREVIEW.md): a preview publish keeps a private candidate; with preview sites on, the token's live publishes (website and
+backend) are refused for every project, old deploy keys are refused, and nobody can turn that off; Make live and Undo work for a project member signed in with Google and
 for the teacher, never with the token; Make live publishes exactly the previewed files through the live path (lead card and public name, no
 preview markers) and the previewed backend to the live function; Undo goes back one version; only the last KEEP versions are kept.
 S3, Lambda and CloudFront are in-memory fakes."""
@@ -25,6 +25,7 @@ import releases  # noqa: E402
 from fakes import FakeCloudFront, FakeLambda, FakeLogs, FakeS3, FakeSSM, store  # noqa: E402
 
 app.s3, app.ssm, app.cloudfront = FakeS3(), FakeSSM(), FakeCloudFront()
+app._keys.update(loaded_at=10**12, value={"oldkey": "s3cretpart"})  # a deploy key from before tokens
 lam = FakeLambda(FakeLogs())
 backends._clients.update({"lambda": lam, "logs": FakeLogs(), "s3": FakeS3()})
 salt = b"saltsaltsaltsalt"
@@ -75,24 +76,57 @@ assert upload(student, "first live")[0] == 200 and b"first live" in live_page(sl
 assert call("GET", "/api/student/me", session=student)[1]["token"]["release"] == {"available": False}
 assert call("POST", "/api/student/release-mode", {"preview_first": True}, student)[0] == 404
 assert call("POST", f"/api/admin/tokens/{pid}/live", {"confirm": True}, admin)[0] == 404
+
+
+def with_key(route, key="oldkey.s3cretpart"):
+    result = app.handler({"rawPath": route.split(" ")[1], "routeKey": route, "headers": {"x-deploy-key": key}, "requestContext": {"http": {"method": "POST"}}}, None)
+    return result["statusCode"], json.loads(result["body"])
+
+
+def key_publish(html):
+    status, body = with_key("POST /upload-url")
+    if status != 200:
+        return status, body
+    store["uploads/oldkey.zip"] = {"Body": make_zip({"index.html": f"<body>{html}</body>"})}
+    return with_key("POST /publish")
+
+
+assert key_publish("by key")[0] == 200 and b"by key" in live_page("oldkey"), "off: an old deploy key publishes as before"
+assert upload(student, "second live")[0] == 200 and b"second live" in live_page(slug), "off: the token publishes live as before"
+assert upload(student, "first live")[0] == 200
 os.environ["PREVIEW_ENABLED"] = "true"
-print("  ok  off unless the platform has preview sites on")
+print("  ok  off unless the platform has preview sites on: the token and old deploy keys publish live exactly as before")
+
+# ---- the platform rule: with preview sites on, no project's code reaches live with a token or a key, also one that never used a preview ----
+before = {k: store[k]["Body"] for k in store if k.startswith("sites/")}
+assert "release" not in db().get(f"tok#{pid}"), "a project from before, with nothing switched on"
+for path in ("upload-url", "publish", "backend/upload-url", "backend/publish"):
+    status, body = call("POST", f"/api/student/{path}", session=student)
+    assert status == 403 and "Make live" in body["error"] and "npm run kit update" in body["error"] and "did not change" in body["error"], (path, body)
+status, body = call("DELETE", "/api/student/backend", session=student)
+assert status == 403 and "admin" in body["error"] and "kit" not in body["error"], body
+for route in ("POST /upload-url", "POST /publish"):
+    status, body = with_key(route)
+    assert status == 403 and "Deploy keys no longer work" in body["error"], (route, body)
+assert with_key("POST /publish", "oldkey.wrong")[0] == 401, "a wrong key still learns nothing"
+assert {k: store[k]["Body"] for k in store if k.startswith("sites/")} == before, "every live site is as it was"
+print("  ok  with preview sites on, every live publish by token or old deploy key is refused, with what to do next")
 
 # ---- a preview publish keeps a private candidate; the live site is untouched ----
 assert upload(student, "preview one", side="/preview")[0] == 200
 assert b"preview one" in zipfile.ZipFile(io.BytesIO(store[releases.candidate_key(slug, "site")]["Body"])).read("index.html")
 assert b"first live" in live_page(slug)
 view = call("GET", "/api/student/me", session=student)[1]["token"]["release"]
-assert view["available"] and view["preview_is_newer"] and view["can_make_live"] and not view["can_undo"] and not view["preview_first"], view
+assert view["available"] and view["preview_is_newer"] and view["can_make_live"] and not view["can_undo"] and view["preview_first"], view
 assert view["preview_url"] == preview.site_url(slug)
 assert not any(k.startswith("previews/") for k in store if k.startswith(releases.PREFIX)), "releases never live under the public previews/ folder"
 print("  ok  a preview publish keeps a private candidate and leaves the live site alone")
 
-# ---- "preview first": the token may switch it on, never off; then its live publishes are refused ----
+# ---- "preview first" is always on: a kit from 2.23.0 on may ask for it, and nobody can turn it off ----
 status, body = call("POST", "/api/student/release-mode", {"preview_first": True}, student)
 assert status == 200 and body["token"]["release"]["preview_first"], body
 status, body = call("POST", "/api/student/release-mode", {"preview_first": False}, student)
-assert status == 403 and "Google" in body["error"], body
+assert status == 403 and "can't be turned off" in body["error"], body
 assert call("POST", "/api/student/release-mode", {"preview_first": "yes"}, student)[0] == 400
 status, body = upload(student, "sneaky live")
 assert status == 403 and "Make live" in body["error"], body
@@ -101,7 +135,7 @@ assert call("POST", "/api/student/backend/upload-url", session=student)[0] == 40
 assert call("POST", "/api/student/backend/publish", session=student)[0] == 403
 assert call("DELETE", "/api/student/backend", session=student)[0] == 403
 assert upload(student, "preview two", side="/preview")[0] == 200, "previews still publish"
-print("  ok  the token switches preview first on, never off, and can't change the live site while it is on")
+print("  ok  a kit may ask for preview first, nobody can turn it off, and the token can't change the live site")
 
 # ---- the token can't make live or undo, by any route ----
 for path in ("/api/student/live", f"/api/student/google/sites/{pid}/live", f"/api/admin/tokens/{pid}/live", f"/api/student/google/sites/{pid}/live/undo"):
@@ -151,12 +185,14 @@ assert kept == {h["id"] for h in history}, (kept, history)
 assert history[0]["by"].startswith("teacher:")
 print("  ok  the teacher can make live too, and only the last five versions are kept")
 
-# ---- Google member and teacher may switch preview first off ----
-status, body = call("POST", route("release-mode"), {"preview_first": False}, dana)
-assert status == 200 and not body["token"]["release"]["preview_first"]
-assert upload(student, "token live again")[0] == 200 and b"token live again" in live_page(slug)
-assert call("POST", f"/api/admin/tokens/{pid}/release-mode", {"preview_first": True}, admin)[1]["token"]["release"]["preview_first"]
-print("  ok  only a person signed in with Google, or the teacher, switches preview first off")
+# ---- a member and the teacher can't switch preview first off either, also when an older portal left it off ----
+for path, who in ((route("release-mode"), dana), (f"/api/admin/tokens/{pid}/release-mode", admin)):
+    status, body = call("POST", path, {"preview_first": False}, who)
+    assert status == 403 and "Make live" in body["error"], body
+db().update(f"tok#{pid}", {"release": {**db().get(f"tok#{pid}")["release"], "preview_first": False}})
+assert call("GET", "/api/student/me", session=student)[1]["token"]["release"]["preview_first"], "a saved 'off' from before counts for nothing"
+assert upload(student, "token live again")[0] == 403 and b"version 6" in live_page(slug)
+print("  ok  nobody switches preview first off, and an older saved 'off' counts for nothing")
 
 # ---- the preview backend goes live too ----
 assert call("POST", f"/api/admin/tokens/{pid}/backend", {"enabled": True}, admin)[0] == 200
@@ -174,14 +210,22 @@ assert b"previewed backend" in live_zip
 assert lam.functions[f"sd-{slug}"]["config"]["Role"], "published with the live backend's own role"
 print("  ok  Make live publishes the previewed backend to the live function")
 
+# ---- a version whose backend changed language stops before anything live changes ----
+assert upload(student, "with a node backend", side="/preview")[0] == 200
+store[releases.candidate_key(slug, "backend")] = {"Body": make_zip({"index.mjs": "export const handler = async () => ({ statusCode: 200 });"})}
+releases.note_candidate(db().get(f"tok#{pid}"), "backend", T0)
+page = live_page(slug)
+status, body = call("POST", route("live"), {"confirm": True}, dana)
+assert status == 400 and "another language" in body["error"] and "Remove the backend" not in body["error"], body
+assert live_page(slug) == page and b"previewed backend" in zipfile.ZipFile(io.BytesIO(lam.functions[f"sd-{slug}"]["zip"])).read("app.py")
+db().update(f"tok#{pid}", {"release": {**db().get(f"tok#{pid}")["release"], "fresh": []}})
+print("  ok  a backend that changed language is refused in plain words and the live site stays as it was")
+
 # ---- teacher approval (step 4): a member's Make live waits as a request; Approve publishes exactly that copy ----
 status, body = call("POST", f"/api/admin/tokens/{pid}/release-approval", {"required": "yes"}, admin)
 assert status == 400, body
-assert call("POST", route("release-mode"), {"preview_first": False}, dana)[0] == 200, "switch off first, to see approval switch it on again"
 status, body = call("POST", f"/api/admin/tokens/{pid}/release-approval", {"required": True}, admin)
-assert status == 200 and body["token"]["release"]["approval_required"] and body["token"]["release"]["preview_first"], "approval switches preview first on"
-status, body = call("POST", route("release-mode"), {"preview_first": False}, dana)
-assert status == 403 and "teacher" in body["error"], "while the teacher approves, a member can't switch preview first off"
+assert status == 200 and body["token"]["release"]["approval_required"] 
 for path in (f"/api/admin/tokens/{pid}/release-approval", f"/api/admin/tokens/{pid}/live/approve", f"/api/admin/tokens/{pid}/live/decline"):
     assert call("POST", path, {"required": False, "confirm": True}, student)[0] in (401, 404), path
     assert call("POST", path, {"required": False, "confirm": True}, dana)[0] in (401, 404), path

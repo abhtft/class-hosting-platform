@@ -405,6 +405,59 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('Preview and live');
     expect(el.textContent).toContain('The preview has changes that are not live yet.');
     expect(el.textContent).toContain('How to build and publish');
+    // only Make live changes the live site: there is no switch to turn that off
+    expect(el.textContent).toContain('The live site changes only with Make live.');
+    expect(el.textContent).not.toMatch(/Turn (on|off) preview first/);
     root.unmount();
+  });
+
+  it('with previews on, the upload page and the backend upload send to the preview; without them, to the live site as before', async () => {
+    const puts: string[] = [];
+    vi.stubGlobal('XMLHttpRequest', class {
+      upload: { onprogress?: unknown } = {}; status = 200; onload?: () => void; url = '';
+      open(_m: string, url: string) { this.url = url; }
+      send() { puts.push(this.url); this.onload?.(); }
+    });
+    const choose = async (el: Element, n: number) => {
+      const input = el.querySelectorAll<HTMLInputElement>('input[type="file"][accept]')[n];
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['zip'], 'site.zip')] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    };
+    const press = async (el: Element, text: string) => {
+      const button = [...el.querySelectorAll('button')].find((b) => b.textContent === text);
+      expect(button, text).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    for (const previews of [true, false]) {
+      const posts: string[] = [];
+      const me = { ...ME, can_deploy: true, release: previews ? ME.release : { available: false }, backend: { ...ME.backend, ...(previews ? { preview: { state: 'ready', runtime: 'python3.12' } } : {}) } };
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') { puts.push(url); return new Response('', { status: 200 }); }
+        if (init?.method === 'POST') posts.push(url);
+        const body = url.includes('upload-url') ? { uploadUrl: 'https://bucket.example.com/x' } : url.includes('/backend') ? { token: me }
+          : url.endsWith('/publish') ? { files: 3, url: 'https://where.example.com' } : { token: me };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }));
+      sessionStorage.setItem('session-student', 'x');
+      let { el, root } = await render('#/workspace/publish');
+      await until(() => el.querySelector('input[type="file"][accept]'));
+      await choose(el, 0);
+      await press(el, previews ? 'Upload to the preview' : 'Upload and publish');
+      const side = previews ? '/preview' : '';
+      await until(() => el.textContent?.includes('Published 3 files'));
+      expect(posts.map((u) => u.replace(/^.*\/api/, '/api'))).toEqual([`/api/student${side}/upload-url`, `/api/student${side}/publish`]);
+      expect(el.textContent?.includes('Your live site has not changed')).toBe(previews);
+      root.unmount();
+      posts.length = 0;
+      ({ el, root } = await render('#/workspace/settings'));
+      await until(() => el.textContent?.includes('Choose backend folder'));
+      expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Remove backend')).toBe(!previews);
+      await choose(el, 0);
+      await press(el, previews ? 'Upload a new preview version' : 'Upload new version');
+      await until(() => posts.length === 2);
+      expect(posts.map((u) => u.replace(/^.*\/api/, '/api'))).toEqual([`/api/student/backend${side}/upload-url`, `/api/student/backend${side}/publish`]);
+      root.unmount();
+    }
+    expect(puts).toHaveLength(4);
   });
 });

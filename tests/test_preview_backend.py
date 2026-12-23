@@ -100,6 +100,16 @@ def gw(path, side=None, method="GET", at=None):
 
 
 def deploy_live(session, slug, source):
+    """A live backend as projects made it before the platform had preview sites (with them on, the token can't publish live)."""
+    was = os.environ.pop("PREVIEW_ENABLED", None)
+    try:
+        _deploy_live(session, slug, source)
+    finally:
+        if was is not None:
+            os.environ["PREVIEW_ENABLED"] = was
+
+
+def _deploy_live(session, slug, source):
     lam.polls_until_active = 1
     assert call("POST", "/api/student/backend/upload-url", session=session)[0] == 200
     store[f"uploads/{slug}-backend.zip"] = {"Body": zip_bytes({"app.py": source})}
@@ -299,7 +309,10 @@ print("  ok  a sign-in problem never blocks a preview publish")
 status, body = call("DELETE", "/api/student/backend/preview", session=dave)
 assert status == 200 and body["token"]["backend"]["preview"]["state"] == "none"
 assert f"sd-{d_slug}_preview" not in lam.functions and f"sd-{d_slug}" not in lam.functions, "dave never had a live function"
+assert call("DELETE", "/api/student/backend", session=alice)[0] == 403, "with preview sites on, the token can't remove the live backend"
+os.environ.pop("PREVIEW_ENABLED")
 assert call("DELETE", "/api/student/backend", session=alice)[0] == 200
+os.environ["PREVIEW_ENABLED"] = "true"
 assert name not in lam.functions and f"sd-{a_slug}" not in lam.functions, "removing the live backend removes the preview too"
 assert "preview" not in backends.settings(item_of(alice_id))
 assert gw(f"/b/{a_slug}/x", side="preview")[1]["error"] == "no_backend"

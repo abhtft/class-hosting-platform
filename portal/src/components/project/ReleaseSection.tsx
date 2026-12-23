@@ -1,6 +1,7 @@
 // Make live and Undo (docs/PREVIEW.md), native (the classic web/releases.js). One section in two places: a user's project in My projects
 // (base /api/student/google/sites/{id}, role 'user') and the owner's project details (base /api/admin/tokens/{id}, role 'teacher').
-// The portal token never reaches these routes: an editor's AI can publish previews, only a person makes them live.
+// The portal token never reaches these routes: an editor's AI can publish previews, only a person makes them live. With previews on this is the only
+// way a live site's code changes, so there is no switch to turn it off.
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
@@ -44,7 +45,7 @@ export function ReleaseSection({ release, base, role, who, onChanged }: { releas
     <section className="flex flex-col gap-1.5 border-t border-border pt-3 text-sm" aria-label={R.title}>
       <span className="text-xs font-medium text-muted">{R.title}</span>
       <span>{R.preview} <a href={r.preview_url} target="_blank" rel="noopener" className="text-fg">{shown(r.preview_url)}</a></span>
-      <span className="text-xs text-muted">{r.preview_first ? R.firstOn : R.firstOff}</span>
+      <span className="text-xs text-muted">{R.rule}</span>
       {last ? <span className="text-xs text-muted">{R.last(when(last.at))}</span> : null}
       {r.preview_is_newer ? <span>{R.newer}</span> : null}
       {r.approval_required ? <span className="text-xs text-muted">{admin ? R.approvalAdmin : R.approvalUser}</span> : null}
@@ -62,11 +63,6 @@ export function ReleaseSection({ release, base, role, who, onChanged }: { releas
           {asks ? (r.request ? R.askAgain : R.ask) : R.makeLive}
         </Button>
         <Button size="sm" variant="outline" disabled={!r.can_undo} onClick={() => open({ key: 'undo', path: '/live/undo', body: { confirm: true }, text: C.undo.text, danger: true })}>{R.undo}</Button>
-        {admin || !r.approval_required ? (
-          <Button size="sm" variant="ghost" onClick={() => open(r.preview_first
-            ? { key: 'firstOff', path: '/release-mode', body: { preview_first: false }, text: C.firstOff.text, danger: true }
-            : { key: 'firstOn', path: '/release-mode', body: { preview_first: true }, text: C.firstOn.text })}>{r.preview_first ? R.firstTurnOff : R.firstTurnOn}</Button>
-        ) : null}
         {admin ? (
           <Button size="sm" variant="ghost" onClick={() => open(r.approval_required
             ? { key: 'approvalOff', path: '/release-approval', body: { required: false }, text: C.approvalOff.text }

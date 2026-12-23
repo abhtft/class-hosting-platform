@@ -1,4 +1,4 @@
-"""Make live and Undo: the only ways a project with "preview first" switched on reaches its live address (docs/PREVIEW.md, step 2).
+"""Make live and Undo: the only ways a project's code reaches its live address once the platform has preview sites on (docs/PREVIEW.md).
 
 A preview publish (app.publish with preview=True, preview_backend.publish) also keeps a private copy of what it published, the candidate:
 
@@ -9,9 +9,10 @@ Make live copies the candidate into a numbered release (releases/<slug>/<id>/) a
 live publish, so the live site gets its lead card, chat bubble, public name and share tags as before, and the preview's markers never reach it.
 The last KEEP releases are kept; Undo publishes the one before the newest and drops the newest. releases/ is private: the CDN never reads it.
 
-Who may press it: the student signed in with Google in the portal (a member of the project), or the teacher. Never the portal token: a token
-session can switch "preview first" on, never off, and the token's live publishes (website and backend) are refused while it is on, so an editor's
-AI that holds the token can publish previews but can never change the live site.
+Who may press it: the student signed in with Google in the portal (a member of the project), or the teacher. Never the portal token: with preview
+sites on, the token's live publishes (website and backend) are refused for every project, so an editor's AI that holds the token can publish
+previews but can never change the live site. "Preview first" used to be a switch per project; it is now a rule of the platform (PreviewEnabled),
+and nobody can turn it off for one project. With preview sites off, nothing here applies and the token publishes live as it always did.
 
 Teacher approval (step 4, per project, off by default): when the teacher switches it on, a member's Make live does not publish. It keeps a copy of
 the candidate as the request (releases/<slug>/request/) and the request waits in the teacher's Inbox. The teacher's Approve publishes exactly that
@@ -28,13 +29,15 @@ from portal import PortalError, db
 KEEP = 5
 PREFIX = "releases/"
 PARTS = ("site", "backend")
-TURN_OFF_REFUSED = ("Turning off preview first needs your Google sign-in in the portal (or your teacher), "
-                    "so that only a person can change the live site.")
-LIVE_REFUSED = ("This project goes live from the portal: publish to the preview, then press Make live on your project card "
-                "(signed in with Google), or ask your teacher.")
-
-
-APPROVAL_KEEPS_PREVIEW = "Your teacher approves this project's Make live, so preview first stays on. Ask your teacher to change it."
+ALWAYS_ON = "Preview first can't be turned off: on this platform a live site changes only with Make live in the portal."
+# What a kit older than 2.23.0 (or an old copy of the upload page) prints when it tries to publish live: what happened, then what to do.
+LIVE_REFUSED = ("Nothing was published, and the live site did not change. On this platform a live site changes only with Make live in the portal. "
+                "Update your kit (npm run kit update) and deploy again, or upload on the portal's Publish page: both go to your preview. "
+                "Then press Make live on your project card (signed in with Google), or ask an admin.")
+LIVE_BACKEND_STAYS = ("The live backend can't be removed from here: on this platform the live site changes only with Make live in the portal. "
+                      "To stop it, ask an admin to switch Backend off.")
+KEY_REFUSED = ("Nothing was published. Deploy keys no longer work on this platform: a live site changes only with Make live in the portal. "
+               "Ask an admin for a project with a token.")
 
 
 def _s3():
@@ -63,8 +66,8 @@ def state(item):
 
 
 def preview_first(item):
-    """True when this project goes live only through Make live. Off unless the platform has preview sites on."""
-    return preview_mod.enabled() and bool(state(item).get("preview_first"))
+    """True when this project goes live only through Make live: every project, as soon as the platform has preview sites on."""
+    return preview_mod.enabled()
 
 
 def view(item):
@@ -74,7 +77,7 @@ def view(item):
     cand = r.get("candidate") or {}
     history = r.get("history") or []
     newer = bool(r.get("fresh"))
-    return {"available": True, "preview_first": bool(r.get("preview_first")), "preview_url": preview_mod.site_url(item["slug"]),
+    return {"available": True, "preview_first": True, "preview_url": preview_mod.site_url(item["slug"]),
             "candidate": {p: cand.get(p) for p in PARTS if cand.get(p)}, "preview_is_newer": newer,
             "can_make_live": bool(cand) and newer, "can_undo": len(history) > 1,
             "history": [{"id": h["id"], "at": h["at"], "by": h.get("by", ""), "parts": h.get("parts", [])} for h in history],
@@ -110,24 +113,24 @@ def note_candidate(item, part, now):
 
 # ---------- "preview first" ----------
 def set_preview_first(item, body, now, by):
-    """by: "token" (the portal token: may only switch it on), "user" (Google sign-in) or "teacher"."""
+    """Kept for kits from 2.23.0 on, which ask for it on a project's first preview deploy: asking for true is always fine and changes nothing.
+    Nobody can turn it off. by: "token", "user" (Google sign-in) or "teacher"."""
     if not preview_mod.enabled():
         raise PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
     wanted = (body or {}).get("preview_first")
     if not isinstance(wanted, bool):
         raise PortalError(400, "Send preview_first: true or false.")
-    if not wanted and by == "token":
-        raise PortalError(403, TURN_OFF_REFUSED)
-    if not wanted and by != "teacher" and state(item).get("approval"):
-        raise PortalError(403, APPROVAL_KEEPS_PREVIEW)
-    portal.log("release_preview_first", slug=item["slug"], on=wanted, by=by)
-    return _save(item, preview_first=wanted, preview_first_at=now)
+    if not wanted:
+        portal.log("release_preview_first_off_refused", slug=item["slug"], by=by)
+        raise PortalError(403, ALWAYS_ON)
+    return item
 
 
-def refuse_live_publish(item):
-    """The token's live publishes (website and backend) while "preview first" is on."""
+def refuse_live_publish(item, message=LIVE_REFUSED):
+    """The token's live publishes (website and backend, whichever tool sends them) while the platform has preview sites on."""
     if preview_first(item):
-        raise PortalError(403, LIVE_REFUSED)
+        portal.log("release_live_publish_refused", slug=item["slug"])
+        raise PortalError(403, message)
 
 
 # ---------- Make live and Undo ----------
@@ -219,7 +222,7 @@ def set_approval(item, body, now, teacher):
     wanted = (body or {}).get("required")
     if not isinstance(wanted, bool):
         raise PortalError(400, "Send required: true or false.")
-    item = _save(item, approval=wanted, **({"preview_first": True} if wanted else {}))  # approval means nothing while the token can still publish live
+    item = _save(item, approval=wanted)
     portal.log("release_approval_set", slug=item["slug"], required=wanted, by="teacher")
     return db().get(item["pk"]) or item
 

@@ -279,6 +279,10 @@ def publish(item, now):
     try:
         if b.get("function_name"):
             if b.get("runtime") and b["runtime"] != runtime:
+                import preview
+                if preview.enabled():  # reached by Make live only: the live backend can't be removed there (releases.py)
+                    raise PortalError(400, "This version's backend uses another language (Python or Node) than the live one, and Make live can't change that. "
+                                           "Nothing changed on the live site. Keep the live backend's language, or ask an admin for a new project.")
                 raise PortalError(400, "You switched runtime. Remove the backend first, then upload again.")
             lam.update_function_code(FunctionName=name, S3Bucket=bucket, S3Key=key)
         else:

@@ -1,8 +1,9 @@
 // End to end for the preview side of student/portal-deploy.mjs (kit 2.23.0): the real CLI -> the dev server with PreviewEnabled on.
-// A deploy publishes to the preview address only, switches "preview first" on once, and never changes the live site.
+// A deploy publishes to the preview address only and never changes the live site. "Preview first" is a rule of the platform: always on there.
+// An older kit, which publishes live, is refused with a message that says what to do.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,9 +40,9 @@ try {
   const check = (name, fn) => { try { fn(); console.log(`  ok  ${name}`); } catch (e) { console.log(`  FAIL ${name}`); throw e; } };
 
   const before = await me();
-  check('the platform offers the preview side and preview first starts off', () => {
+  check('the platform offers the preview side, and preview first is on from the start', () => {
     assert.equal(before.release.available, true);
-    assert.equal(before.release.preview_first, false);
+    assert.equal(before.release.preview_first, true);
   });
 
   const first = run('--skip-build');
@@ -53,7 +54,6 @@ try {
     assert.match(first.stdout, /The live site has NOT changed/);
     assert.match(first.stdout, /Make live/);
   });
-  check('the first preview deploy switches preview first on and says so', () => assert.match(first.stdout, /now publishes to its preview first/));
 
   const after = await me();
   check('the portal shows a preview that is newer than live, and nothing was made live', () => {
@@ -64,10 +64,9 @@ try {
   });
 
   const again = run('--skip-build', '--only', 'frontend');
-  check('a second deploy goes to the preview again without switching anything', () => {
+  check('a second deploy goes to the preview again', () => {
     assert.equal(again.status, 0, again.stdout + again.stderr);
     assert.match(again.stdout, /Frontend preview at/);
-    assert.doesNotMatch(again.stdout, /now publishes to its preview first/);
   });
 
   const status = run('status');
@@ -76,6 +75,23 @@ try {
     assert.match(status.stdout, /a deploy publishes to the preview \(https:\/\/alice\.preview\.example\.edu\/\)/);
     assert.match(status.stdout, /changes that are not live yet/);
   });
+
+  // an older kit doesn't know the preview side: the same command with that part taken out stands in for one
+  const source = readFileSync(join(root, 'student', 'portal-deploy.mjs'), 'utf8');
+  const line = "const side = token.release?.available ? 'preview' : 'live';";
+  assert.ok(source.includes(line), 'the command decides the side in one place');
+  writeFileSync(join(dir, 'old-deploy.mjs'), source.replace(line, "const side = 'live';"));
+  const old = spawnSync('node', [join(dir, 'old-deploy.mjs'), '--skip-build', '--only', 'frontend'], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PORTAL_URL: URL, PORTAL_TOKEN: tokens.Alice, CLASS_PLATFORM_HOME: join(work, 'no-home') },
+  });
+  check('an older kit is refused, and told that nothing changed and what to do', () => {
+    assert.notEqual(old.status, 0, old.stdout);
+    assert.match(old.stdout + old.stderr, /the live site did not change/);
+    assert.match(old.stdout + old.stderr, /npm run kit update/);
+    assert.match(old.stdout + old.stderr, /Make live/);
+  });
+  const end = await me();
+  check('after all of it, nothing was made live', () => assert.deepEqual(end.release.history, []));
   console.log('portal-deploy CLI (preview side): all passed');
 } finally {
   server.kill();

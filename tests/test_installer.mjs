@@ -67,7 +67,7 @@ function fakeAws(world = {}) {
     if (svc === 's3api') return '';
     if (svc === 'acm' && op === 'list-certificates') return JSON.stringify({ CertificateSummaryList: w.certs.map((c) => ({ DomainName: c.name, CertificateArn: c.arn })) });
     if (svc === 'acm' && op === 'request-certificate') { const c = { name: opt('--domain-name'), arn: 'arn:aws:acm:us-east-1:1:certificate/new', status: 'PENDING_VALIDATION' }; w.certs.push(c); return JSON.stringify({ CertificateArn: c.arn }); }
-    if (svc === 'acm' && op === 'describe-certificate') { const c = w.certs.find((x) => x.arn === opt('--certificate-arn')); return JSON.stringify({ Certificate: { Status: c.status, DomainValidationOptions: [{ ResourceRecord: { Type: 'CNAME', Name: '_abc.apps.example.com.', Value: '_xyz.acm-validations.aws.' } }] } }); }
+    if (svc === 'acm' && op === 'describe-certificate') { const c = w.certs.find((x) => x.arn === opt('--certificate-arn')); if (!c) throw new Error('ResourceNotFoundException'); return JSON.stringify({ Certificate: { Status: c.status, DomainName: c.name, SubjectAlternativeNames: [c.name, ...(c.alt ?? [])], DomainValidationOptions: [{ ResourceRecord: { Type: 'CNAME', Name: '_abc.apps.example.com.', Value: '_xyz.acm-validations.aws.' } }] } }); }
     if (svc === 'cloudformation' && op === 'describe-stacks') {
       if (!w.stack) throw new Error('Stack does not exist');
       return JSON.stringify({ Stacks: [{ StackStatus: w.stack, Outputs: Object.entries(w.outputs).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue })),
@@ -121,7 +121,7 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   assert.throws(() => engine.normalise({ features: ['teleport'] }), /Unknown feature/);
   assert.throws(() => engine.normalise({ stack: '1bad' }), /stack name/);
   const config = engine.normalise({ features: ['ai'], domain: 'apps.example.com', certificateArn: 'arn:x' });
-  assert.deepEqual(engine.parametersFor(config), ['RootDomain=apps.example.com', 'CertificateArn=arn:x', 'PortalAlias=false', 'BackendEnabled=true', 'AiEnabled=true', 'AiGeminiEnabled=false', 'StorageEnabled=false', 'KnowledgeEnabled=false', 'TracesEnabled=false', 'WorkerEnabled=false', 'ConnectorEnabled=false', 'LeadsEnabled=false', 'TenantDistributionId=', 'ConnectionGroupId=', 'RoutingEndpoint=']);
+  assert.deepEqual(engine.parametersFor(config), ['RootDomain=apps.example.com', 'CertificateArn=arn:x', 'PortalAlias=false', 'BackendEnabled=true', 'AiEnabled=true', 'AiGeminiEnabled=false', 'StorageEnabled=false', 'KnowledgeEnabled=false', 'TracesEnabled=false', 'WorkerEnabled=false', 'ConnectorEnabled=false', 'LeadsEnabled=false', 'PreviewEnabled=false', 'TenantDistributionId=', 'ConnectionGroupId=', 'RoutingEndpoint=']);
   assert.ok(engine.parametersFor(config, { aliasOn: true }).includes('PortalAlias=true'));
   assert.ok(engine.parametersFor(engine.normalise({})).includes('PortalAlias=false') && engine.parametersFor(engine.normalise({})).includes('RootDomain='), 'try mode: no domain, no alias');
   assert.deepEqual(parseArgs(['install', '--profile', 'p', '--dry-run', '--features', 'ai']), { command: 'install', args: [], flags: { profile: 'p', 'dry-run': true, features: 'ai' } });
@@ -936,6 +936,59 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   engine.awsCall(dry, ['cloudformation', 'deploy', '--parameter-overrides', 'RootDomain=', `OriginSecret=${made}`]);
   assert.ok(dry.would.at(-1).includes('OriginSecret=(hidden)') && !dry.would.at(-1).includes(made), dry.would.at(-1));
   console.log('  ok  origin secret: made once at install, encrypted, passed on install and every plan, never on a command line, in the state or in a dry run');
+}
+
+// ---------- preview addresses: a switch of their own, and a certificate that covers their name ----------
+{
+  const change = [{ Action: 'Modify', LogicalResourceId: 'Distribution', ResourceType: 'AWS::CloudFront::Distribution', Replacement: 'False' }];
+  const arn = (id) => ['arn:aws:acm:us-east-1', '1'.repeat(12), `certificate/${id}`].join(':'); // built from parts: no account id is written in the repository
+  const one = { name: '*.apps.example.com', arn: arn('one-name'), status: 'ISSUED' };
+  const both = { name: '*.apps.example.com', alt: ['*.preview.apps.example.com'], arn: arn('both-names'), status: 'ISSUED' };
+  const live = { RootDomain: 'apps.example.com', CertificateArn: one.arn, BackendEnabled: 'true', PreviewEnabled: 'false' };
+  const setup = (certs, parameters = live) => { reset(); const fake = fakeAws({ stack: 'UPDATE_COMPLETE', parameters, certs, nextChanges: change }); return { fake, ctx: context(fake).ctx }; };
+  const lastParams = (fake) => fake.w.changeSets.at(-1).params;
+  const planned = (fake) => fake.w.changeSets.length;
+
+  assert.ok(!engine.ALL_FEATURES.includes('preview'), 'a normal install leaves it off');
+  await fails(() => engine.install(context(fakeAws()).ctx, { domain: 'apps.example.com', features: ['preview'] }), /after the install.*plan --enable preview/s);
+  { const { ctx, fake } = setup([], { RootDomain: '', BackendEnabled: 'true' }); await fails(() => engine.featurePlan(ctx, ['preview'], true), /its own domain/); assert.equal(planned(fake), 0); }
+
+  // an ordinary plan stays exactly as it was: off, the live certificate, and no certificate looked at
+  { const { ctx, fake } = setup([one]);
+    const p = await engine.plan(ctx);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=false') && lastParams(fake).includes(`CertificateArn=${one.arn}`));
+    assert.ok(!fake.calls.some((a) => a[0] === 'acm') && !p.records && !p.next, 'nothing about previews'); }
+
+  // no certificate for the second name: nothing is planned, and the error holds the command
+  { const { ctx, fake } = setup([one]);
+    const e = await fails(() => engine.featurePlan(ctx, ['preview'], true), /No certificate covers \*\.apps\.example\.com and \*\.preview\.apps\.example\.com/);
+    assert.match(e.hint, /aws acm request-certificate --region us-east-1 --profile new --domain-name "\*\.apps\.example\.com" --subject-alternative-names "\*\.preview\.apps\.example\.com" --validation-method DNS/);
+    assert.equal(planned(fake), 0);
+    assert.ok(!fake.calls.some((a) => a[1] === 'request-certificate'), 'the tool never requests one itself'); }
+  { const { ctx, fake } = setup([one, { ...both, status: 'PENDING_VALIDATION' }]); await fails(() => engine.featurePlan(ctx, ['preview'], true), /not issued yet.*validation records/s); assert.equal(planned(fake), 0); }
+
+  // the new certificate is found by itself, or named; the plan says which DNS record to add and what the switch means
+  for (const extra of [{}, { certificateArn: both.arn }]) {
+    const { ctx, fake } = setup([one, both]);
+    const p = await engine.featurePlan(ctx, ['preview'], true, extra);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${both.arn}`), lastParams(fake).join(' '));
+    assert.deepEqual([p.records[0].type, p.records[0].name], ['CNAME', '*.preview.apps.example.com']);
+    assert.match(p.next, /EVERY live site.*Make live/);
+    await engine.apply(ctx, p.planId);
+    // later plans keep both, also from a computer whose saved state still remembers the old certificate, and say nothing more about it
+    const file = join(repo, '.class-platform', 'install.json');
+    writeFileSync(file, JSON.stringify({ ...stateOf(), certificateArn: one.arn }));
+    const again = await engine.plan(ctx);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${both.arn}`), 'the live certificate wins over an old state file');
+    assert.ok(!again.records && !again.next);
+    await engine.featurePlan(ctx, ['preview'], false);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=false') && lastParams(fake).includes(`CertificateArn=${both.arn}`), 'switching off keeps the certificate');
+    await fails(() => engine.plan(ctx, { certificateArn: one.arn }), /does not cover \*\.preview/);
+  }
+  { const { ctx } = setup([one, both]);
+    await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: one.arn }), /does not cover \*\.preview\.apps\.example\.com/);
+    await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: 'arn:aws:acm:ap-south-1:1:certificate/x' }), /not the ARN of a certificate in us-east-1/); }
+  console.log('  ok  preview addresses: off by default and after an ordinary plan; switched on only with an issued certificate for both names; an old state file never puts the old certificate back');
 }
 
 rmSync(repo, { recursive: true, force: true });

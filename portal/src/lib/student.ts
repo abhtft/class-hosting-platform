@@ -8,7 +8,7 @@ import { useResource, type Resource } from './resource';
 import type { Token } from './teacher-data';
 
 export type Release = {
-  available?: boolean; preview_first?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
+  available?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
   can_make_live?: boolean; approval_required?: boolean; request?: { at?: number } | null; declined?: { at?: number; note?: string } | null;
 };
 export type StudentToken = Token & {

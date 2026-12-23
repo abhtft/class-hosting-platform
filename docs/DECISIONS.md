@@ -208,6 +208,11 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Why.** Classes that run without preview subdomains can still build and update sites directly from Claude while preserving explicit user confirmation and conflict guards, and students with backends switched on can iterate on `/api/...` routes and debug errors inside the same chat.
 - **Limit.** Plain pages and single-file Python 3.12 backends only. A personal project with computer-kit files (`package.json`, Node backends, pictures) stays read-only from chat.
 
+## 2026-12-23: With previews on, a live site's code changes only by Make live
+- **Decision.** "Preview first" is no longer a switch per project. With `PreviewEnabled` every live publish by a token is refused, old deploy keys are refused, and the portal's uploads go to the preview. Only a person signed in to the portal presses Make live. Each user presses it for their own project; the admin's approval stays optional and off.
+- **Why.** The owner wants no sudden changes on live sites. A switch per project left the door open for older kits, the Upload page and deploy keys, so an AI editor with the token could still change a live site.
+- **Cost/limits.** A backend's keys, books and the domain are not part of a publish and still reach live at once. A live backend can't change between Python and Node. With `PreviewEnabled` off nothing changes.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.
