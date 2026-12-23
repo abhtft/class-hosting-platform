@@ -5,6 +5,7 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 ## Unreleased (3.1.0-dev)
 
 **Studio agents: missing permissions, and a bot with no books can answer from its corrections (Lambda and IAM; no new resource, no kit change).** The shared Media library (`medialib#`) and the books-topic answer cache (`tcache#`) were never allowed by the template: the library did not load and the cache never worked. The media cleanup job could not read the business either, so it skipped every business with stored files.
+- Chatwoot admin API: `GET /admin/agents/{name}/versions` returns every version in one answer (Studio asks once instead of once per version).
 - **What you must do:** `plan` and `apply`. After the first cleanup run, read its log: it may now delete a backlog of files that no version or library lists (older than the grace period).
 - **What changes for customers:** a books topic's answer is now reused for a while instead of being asked again.
 - **Tests:** `tests/test_template_chatwoot.py` (every key prefix in the code is allowed), `tests/test_chatwoot_runtime.py`.
