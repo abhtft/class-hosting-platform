@@ -101,6 +101,7 @@ ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
 CONSISTENCY = re.compile(rf"/admin/agents/({_NAME})/consistency")
+BOOK_CHECK = re.compile(rf"/admin/agents/({_NAME})/book-check")
 ASSIST = re.compile(rf"/admin/agents/({_NAME})/assist")
 SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
@@ -1416,8 +1417,9 @@ def run_routing(store, tenant, name, body, invoke):
     return problem(status, str(code), message)
 
 
-def check_consistency(store, tenant, name, body, invoke):
-    """Ask the worker which places of a version (or of the editor's draft) disagree. Nothing is saved: Studio shows each suggested change and the owner accepts or ignores it."""
+def check_consistency(store, tenant, name, body, invoke, kind="consistency"):
+    """Ask the worker which places of a version (or of the editor's draft) disagree (kind `consistency`), or which book passages its corrections contradict (kind `book_check`).
+    Nothing is saved: Studio shows each finding and the owner decides."""
     unknown = sorted(set(body) - {"version", "config"})
     if unknown:
         raise reg.Invalid(f"Unknown field: {unknown[0]}.")
@@ -1425,7 +1427,7 @@ def check_consistency(store, tenant, name, body, invoke):
         return problem(404, "not_found", "No such agent.")
     if ("version" in body) == ("config" in body):
         raise reg.Invalid("Send either version (a published version) or config (a draft), not both and not neither.")
-    payload = {"kind": "consistency", "tenant_id": tenant["tenant_id"], "agent_id": name}
+    payload = {"kind": kind, "tenant_id": tenant["tenant_id"], "agent_id": name}
     if "config" in body:
         if not isinstance(body["config"], dict) or len(json.dumps(body["config"]).encode("utf8")) > reg.MAX_VERSION_BYTES:
             raise reg.Invalid(f"config must be a JSON object of at most {reg.MAX_VERSION_BYTES // 1024} KB.")
@@ -1438,7 +1440,7 @@ def check_consistency(store, tenant, name, body, invoke):
     try:
         answer = (invoke or invoke_worker)(payload)
     except Exception as error:
-        log("consistency_unavailable", error=type(error).__name__)
+        log(f"{kind}_unavailable", error=type(error).__name__)
         return problem(502, "test_failed", "The check could not be run. Try again.")
     if not isinstance(answer, dict):
         return problem(502, "test_failed", "The check could not be run. Try again.")
@@ -2034,6 +2036,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONSISTENCY.fullmatch(path)
     if found:
         return check_consistency(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = BOOK_CHECK.fullmatch(path)
+    if found:
+        return check_consistency(store, tenant, found.group(1), parse_body(event), invoke, "book_check") if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     found = ASSIST.fullmatch(path)
     if found:
         return assist_fields(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")

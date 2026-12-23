@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Books check: book passages that contradict a correction (Lambda; no AWS resource change; no kit change).** `POST /admin/agents/{name}/book-check` with `{"version"}` or `{"config"}` searches the version's own shelves for each of its newest corrections (`chatwoot.bookCheckMaxCorrections`, 10) and asks the model once which passages say something a correction contradicts. Nothing is changed; Studio shows the findings so the owner can fix the book or move the correction into it. The searches and the call count against the business's month, like the consistency check.
+- **What you must do:** `plan` and `apply`.
+- **Tests:** `tests/test_chatwoot_bookcheck.py`, `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_api.py`.
+
 **Answer sources: shared corrections and the book list of each version (Lambda; no AWS resource change; no kit change).** With the new setting `chatwoot.shareCorrections` at 1, a front desk's corrections also reach the department that answers, so a fact is taught once; it is 0 (off) by default. Every newly published agent version also keeps the book list (ids and dates) of its own shelves, returned as `books` by `GET /admin/agents/{name}/versions/{n}`, so Studio can show which books changed since a version was published.
 - **What you must do:** `plan` and `apply`. To share corrections, set `chatwoot.shareCorrections` to 1 in Settings. Versions published before this keep no book list.
 - **Tests:** `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_orchestrator.py`.
