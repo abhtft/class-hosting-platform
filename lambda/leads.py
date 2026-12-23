@@ -868,6 +868,16 @@ def student_view(item, now):
     for lead in leads:
         key = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
         sources[key] = sources.get(key, 0) + 1
+    real = [lead for lead in leads if lead.get("status") != "spam"]  # the same counting as a client's numbers and graphs
+    channels = {}
+    for lead in leads:
+        key = lead.get("channel") or "form"
+        channels[key] = channels.get(key, 0) + 1
+    made = [lead.get("created_at", 0) for lead in real]
+    overview = {"total": len(real), "week": sum(1 for t in made if t >= now - 7 * DAY),
+                "week_before": sum(1 for t in made if now - 14 * DAY <= t < now - 7 * DAY),
+                "created": [t for t in made if t >= now - 31 * DAY]}
     return {"enabled": True, "unmasked": s["unmask"], "total": len(leads), "statuses": statuses, "sources": sources,
+            "channels": channels, "overview": overview,
             "last14": [days.get(d, 0) for d in range(13, -1, -1)],
             "leads": [_lead_view(lead, masked=not s["unmask"]) for lead in leads[:50]]}

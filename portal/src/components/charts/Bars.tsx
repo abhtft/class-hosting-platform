@@ -33,24 +33,21 @@ export function BarList({ bars, max, onPick }: { bars: Bar[]; max?: number; onPi
 
 /** A funnel: centred bars that narrow step by step, each with its count and its share of the first step. */
 export function Funnel({ steps, onPick }: { steps: { key: string; label: string; count: number; share: number; display: string }[]; onPick?: (key: string) => void }) {
+  const Step = onPick ? 'button' : 'div'; // nothing to press where there is no list to open
   return (
     <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
       {steps.map((s, i) => (
         <li key={s.key} className="grid grid-cols-[6.5rem_1fr_4.5rem] items-center gap-3 text-sm">
           <span className="truncate text-muted">{s.label}</span>
-          <button
-            type="button"
-            aria-label={`${s.label}: ${s.count} (${s.display})`}
-            onClick={() => onPick?.(s.key)}
-            className="flex h-8 cursor-pointer justify-center rounded-md hover:bg-surface-2"
-          >
+          <Step {...(onPick ? { type: 'button' as const, 'aria-label': `${s.label}: ${s.count} (${s.display})`, onClick: () => onPick(s.key) } : {})}
+            className={cn('flex h-8 justify-center rounded-md', onPick && 'cursor-pointer hover:bg-surface-2')}>
             <span
               className={cn('flex h-full items-center justify-center rounded-md text-xs font-semibold tabular-nums text-[var(--ui-bg)]', i === steps.length - 1 ? 'bg-[var(--chart-good)]' : 'bg-[var(--chart-1)]')}
               style={{ width: `${Math.max(8, s.share * 100)}%` }} // inline-style-ok: the bar's width is the data
             >
               {s.count}
             </span>
-          </button>
+          </Step>
           <span className="text-right tabular-nums text-muted">{s.display}</span>
         </li>
       ))}

@@ -1,8 +1,9 @@
 // The student workspace (decision 6): what the student's own page loads (GET /api/student/me) and the pure helpers its screens use.
 // The same calls as the classic page (web/student.js), so nothing changes on the server.
+import type { Lead } from './lead-model';
 import { createContext, useContext } from 'react';
 import { api } from './api';
-import { dayKey, nowSeconds } from './format';
+import { nowSeconds } from './format';
 import { projectState } from './projects';
 import { useResource, type Resource } from './resource';
 import type { Token } from './teacher-data';
@@ -22,7 +23,8 @@ export type StudentToken = Token & {
 };
 export type StudentLeads = {
   enabled: boolean; total: number; statuses: Record<string, number>; last14: number[]; sources: Record<string, number>; unmasked?: boolean;
-  leads: { name?: string; phone?: string; email?: string; interests?: string[]; status: string; created_at: number }[];
+  channels: Record<string, number>; overview: { total: number; week: number; week_before: number; created: number[] };
+  leads: Lead[];
 };
 
 const call = <T,>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}) => api<T>(path, { role: 'student', ...opts });
@@ -85,12 +87,6 @@ export function nextSteps(t: StudentToken): NextStep[] {
   if (t.release?.available) out.push({ key: 'live', done: Boolean(t.last_deploy_at) && !t.release.preview_is_newer, path: '/workspace/publish' });
   if (t.custom_domain?.available && t.custom_domain.enabled) out.push({ key: 'domain', done: t.custom_domain.state === 'active', path: '/workspace/settings' });
   return out;
-}
-
-/** The 14 daily counts the server sends (oldest first, today last) as chart points. */
-export function leadPoints(last14: number[], now = nowSeconds()) {
-  const n = last14.length;
-  return last14.map((count, i) => ({ day: dayKey(now - (n - 1 - i) * 86400), count }));
 }
 
 export const studentState = (t: StudentToken, now = nowSeconds()) => projectState(t, now);

@@ -402,8 +402,6 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
     leads: {
       description: 'People who contacted you through your site, and what visitors told you about it.',
       off: 'The lead card is off for your site', offText: 'An admin can switch it on. It adds a contact card to your site.',
-      kpi: { total: 'Leads so far', new: 'New', contacted: 'Contacted', won: 'Won' },
-      chart: 'Leads per day', chartText: 'The last 14 days.', sources: 'Where they came from', sourcesHint: 'Add ?utm_source= to the links you share to see which one works.',
       list: 'Latest leads', none: 'No leads yet. The card shows in the corner of your site.', noChoice: 'no choice',
       masked: 'Contacts are partly hidden. Only the admin team sees them in full.', unmasked: 'Contacts are shown in full. Keep them private.',
       followUp: 'The admin team follows them up.', feedback: 'Feedback from visitors',
