@@ -160,7 +160,7 @@ Paste the OpenRouter management key and/or the Google Gemini key (press Enter to
 <package> apply <plan id>                  # runs exactly that plan
 <package> plan --disable storage           # and the same for removing one
 ```
-Dependencies: `ai`, `storage`, `knowledge` and `traces` need `backend`; `gemini` needs `ai`; custom domains need `backend`. The feature names are `backend`, `ai`, `gemini`, `storage`, `knowledge`, `traces`, `customdomains` and `worker`; **`worker` is never part of the default** (it costs money while it exists): ask for it with `plan --enable worker`.
+Dependencies: `ai`, `storage`, `knowledge` and `traces` need `backend`; `gemini` needs `ai`; custom domains need `backend`. The feature names are `backend`, `ai`, `gemini`, `storage`, `knowledge`, `traces`, `customdomains` and `worker`; **`worker` is never part of the default** (it costs money while it exists): ask for it with `plan --enable worker`. `connector`, `leads` and `preview` are asked for the same way. `preview` (a private preview address for every project) needs your own domain and a certificate for a second name first: [PREVIEW.md](PREVIEW.md).
 
 ## 7. Custom domains for students
 
@@ -409,7 +409,7 @@ Pages cached by CloudFront show the restored file after the cache expires or an 
 | `teacher <name>` | set or reset the teacher login (password typed twice, hidden) |
 | `secrets` | save your OpenRouter and/or Gemini keys in AWS Secrets Manager (hidden) |
 | `status` | the version the account runs, features, portal address, whether a newer release exists |
-| `plan [--enable a,b] [--disable a]` | show what an update or a feature change would do; changes nothing |
+| `plan [--enable a,b] [--disable a] [--certificate-arn <arn>]` | show what an update or a feature change would do; changes nothing. `--certificate-arn` uses another certificate from then on (it must be issued and cover your names) |
 | `apply <plan id>` | run exactly that plan, then republish the portal, student kit and editor tools |
 | `upgrade` | plan, show, ask, apply |
 | `verify [--no-login]` | the full outside-in check with a sample site |

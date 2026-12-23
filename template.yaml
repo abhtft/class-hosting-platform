@@ -36,7 +36,8 @@ Parameters:
     Description: >
       A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
       Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
-      DistributionDomain. CloudFront refuses the alias otherwise. Off ('false') changes nothing.
+      DistributionDomain. CloudFront refuses the alias otherwise. While 'true', the code of a live site changes only with Make live in the portal.
+      Use the setup tool, which checks the certificate: node setup.mjs plan --enable preview. Off ('false') changes nothing.
   LeadsSummaryEnabled:
     Type: String
     Default: 'false'
@@ -2677,7 +2678,7 @@ Resources:
               Action: [ssm:GetParameter, ssm:DeleteParameter]
               Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${BackendEnvParameterPrefix}/*'
             - Effect: Allow # sign-in for student apps (docs/AUTH_PLAN.md): the one shared user pool and each app's client. Cognito has no resource-level limits on creating pools, so this is account-wide
-              Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateIdentityProvider]
+              Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateUserPoolClient, cognito-idp:UpdateIdentityProvider]
               Resource: '*'
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]

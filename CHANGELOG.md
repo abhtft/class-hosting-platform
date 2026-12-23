@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**With previews on, a live site changes only by Make live (Lambda, portal and setup tool; one permission line changes; no new resource; no kit change).** Step 1 of the plan "Fixing bugs on live projects". With `PreviewEnabled` on, every live publish by a token is refused for every project, also with an older kit, which is told to update and to press Make live. Old deploy keys are refused, the portal's Upload page and Backend upload go to the preview, and "Turn off preview first" is gone. Google sign-in works on a preview address: the missing permission is in the template.
+- **New in the setup tool:** `plan --enable preview` switches previews on. It checks first that an issued certificate covers both names, and prints the exact command when none does. `--certificate-arn <arn>` names a certificate. A plan now keeps the live platform's certificate, whatever an older state file remembers.
+- **What you must do:** nothing for platforms with previews off, where nothing changes. To switch them on, follow docs/PREVIEW.md. Wait for the versions step first where people have live sites: until then a project's first Make live replaces its live site and keeps no copy of it.
+- **Behaviour change (only with previews on):** the switch per project is gone, a deploy key from before tokens stops working (its site stays up), and a live backend can't be removed, or change between Python and Node.
+- **Tests:** `tests/test_releases.py`, `tests/test_preview.py`, `tests/test_portal_cli_preview.mjs`, `tests/test_installer.mjs`, `tests/test_transfer.mjs`, `tests/test_verify.mjs`, portal unit tests.
+
 **Client app: Insights (Lambda and client app; no AWS resource change; no kit change).** Leads by source, interest and project with how many are hot or won, and how many people the bot could not answer (counted from now on; no message text is kept).
 - **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entries below.
 - **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_capture.py`.

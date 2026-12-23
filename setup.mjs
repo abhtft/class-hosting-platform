@@ -18,6 +18,7 @@
 //   node setup.mjs custom-domains       set up what students need to use their own domain (the install does this; use it to retry or on an older platform); --disable removes it again
 //   node setup.mjs status               what is installed, which version, which features
 //   node setup.mjs plan                 show what an update (or a feature switch: --enable ai / --disable ai) would change, change nothing
+//                                       --enable preview: a preview address for every project (docs/PREVIEW.md); --certificate-arn <arn> uses that certificate from now on
 //   node setup.mjs apply <plan-id>      run exactly that plan, then publish the portal
 //   node setup.mjs upgrade              plan, show, ask, apply (after `git pull`)
 //   node setup.mjs check                is this computer and AWS account ready
@@ -321,7 +322,8 @@ export async function main(argv, overrides = {}) {
       case 'check': return finish(engine.checkEnvironment(ctx));
       case 'plan': {
         const feature = flags.enable ?? flags.disable;
-        return finish(feature ? await engine.featurePlan(ctx, parseFeatures(feature), Boolean(flags.enable)) : await engine.plan(ctx));
+        const change = flags['certificate-arn'] ? { certificateArn: flags['certificate-arn'] } : {}; // another certificate, for example one that also covers the preview addresses
+        return finish(feature ? await engine.featurePlan(ctx, parseFeatures(feature), Boolean(flags.enable), change) : await engine.plan(ctx, change));
       }
       case 'apply': return finish(await engine.apply(ctx, args[0]));
       case 'upgrade': {

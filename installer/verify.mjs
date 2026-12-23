@@ -140,7 +140,7 @@ export async function runVerify({ portal, login = null, features = [], repo, fet
         const c = await get(`${base}/.well-known/oauth-authorization-server`);
         add('The feature "connector" is enabled', c.status === 200, `it is switched on in the stack but /.well-known/oauth-authorization-server returned HTTP ${c.status}`);
       } else {
-        const offered = { backend: view.backend?.available, ai: view.ai?.available, gemini: view.ai?.providers?.includes('gemini'), storage: view.storage?.available, knowledge: view.knowledge?.available, traces: view.traces?.available, leads: view.leads?.available, customdomains: view.custom_domain?.available }[feature];
+        const offered = { backend: view.backend?.available, ai: view.ai?.available, gemini: view.ai?.providers?.includes('gemini'), storage: view.storage?.available, knowledge: view.knowledge?.available, traces: view.traces?.available, leads: view.leads?.available, preview: view.release?.available, customdomains: view.custom_domain?.available }[feature];
         add(`The feature "${feature}" is offered to students`, offered, 'it is switched on but the portal does not offer it');
       }
     }

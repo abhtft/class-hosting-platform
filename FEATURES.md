@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 23 Dec | **F-preview** A live site changes only by Make live: with previews on, every live publish by token or old deploy key is refused and portal uploads go to the preview; `plan --enable preview` in the setup tool; Google sign-in on previews. Step 1 of 3 of the plan "Fixing bugs on live projects" (then versions, then Copy to dev) | PR open | #PRNUM (Claude) | Merge; keep previews off on live until the versions PR is in, then follow docs/PREVIEW.md on dev |
 | 22 Dec | **F-lead-intent** Every chat person is a lead with a level and an interest; client Today list, add by hand, insights | PR open | four stacked branches merged in this PR (Claude) | Dev `plan`, `apply`; add a Save lead tool to a bot |
 | 22 Dec | **F-alias-signin** Google sign-in on a site's public name: one sign-in address per site (the public name when set), the gateway sends a login on the other address there; no kit change (plan: [docs/plans/F-alias-signin.md](docs/plans/F-alias-signin.md)) | Planned | #163 (Claude) | Tonight's night run builds CP1 as a draft PR |
 | 22 Dec | **F-env-json** A website's backend keys as editable JSON: platform keys listed by name only and locked, the user's own keys with values in a form or a JSON box to copy or paste over; owner, admins and users alike (plan: [docs/plans/F-env-json.md](docs/plans/F-env-json.md)) | Planned | #162 (Claude) | Tonight's night run builds CP1 as a draft PR |

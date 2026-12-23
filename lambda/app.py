@@ -4,7 +4,7 @@ POST /upload-url  -> presigned S3 PUT URL for uploads/<student>.zip
 POST /publish     -> unzip into sites/<student>/, remove stale files, invalidate CloudFront
 
 Auth: header `x-deploy-key: <student>.<secret>`, checked against the
-{"student": "secret"} JSON map stored in SSM Parameter Store.
+{"student": "secret"} JSON map stored in SSM Parameter Store. With preview sites on (PreviewEnabled) these keys are refused (docs/PREVIEW.md).
 """
 import hmac
 import io
@@ -95,6 +95,10 @@ def handler(event, context):
     name = authenticate(event)
     if not name:
         return reply(401, error="Invalid or missing x-deploy-key. Ask an admin for your deploy key.")
+    if preview_mod.enabled():  # a deploy key from before tokens has no project, so no preview and no Make live: it can't publish at all
+        import releases
+        print(json.dumps({"deploy_key_refused": name}))
+        return reply(403, error=releases.KEY_REFUSED)
 
     route = event.get("routeKey", "")
     try:
@@ -129,7 +133,7 @@ def portal_deploy(portal, event, publish_now, side="live"):
             result.pop("kept", None)
             return result
         import releases
-        releases.refuse_live_publish(item)  # "preview first": the token publishes previews only; Make live is in the portal
+        releases.refuse_live_publish(item)  # with preview sites on, the token publishes previews only; Make live is in the portal
         if not publish_now:
             return upload_url(item["slug"])
         result = live_publish(item)

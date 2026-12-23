@@ -232,7 +232,7 @@ await step('preview backend: off unless preview sites are on, its own function w
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('make live and undo: the preview keeps a private candidate, preview first refuses the token\'s live publishes and can\'t be switched off with the token, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
+await step('make live and undo: the preview keeps a private candidate, with preview sites on every live publish by token or old deploy key is refused and nobody can switch that off, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
   const r = spawnSync(python, [join(here, 'test_releases.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
@@ -705,7 +705,7 @@ await step('student CLI: portal-deploy.mjs publishes backend and frontend with a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only, switches "preview first" on once, never changes the live site; status says so', () => {
+await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only and never changes the live site; status says so; an older kit is refused with what to do', () => {
   const r = spawnSync('node', [join(here, 'test_portal_cli_preview.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });

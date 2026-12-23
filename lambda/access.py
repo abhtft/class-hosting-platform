@@ -610,7 +610,7 @@ def student_route(method, path, body, user, level, now, site_url, request_id=Non
         import playground  # the Playground: the student's GitHub account and a project's repo (playground.py)
         return playground.student_route(method, path, body, user, level, now, site_url)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(live|live/undo|release-mode)", path)
-    if found and method == "POST":  # Make live, Undo and "preview first": a person signed in with Google, never the token (releases.py)
+    if found and method == "POST":  # Make live and Undo: a person signed in with Google, never the token (releases.py)
         return release_route(user, level, found.group(1), found.group(2), body, now, site_url, request_id)
     found = re.fullmatch(r"/api/student/google/sites/([0-9a-f]{64})/(token|token/new|open)", path)
     if found and method == "POST":

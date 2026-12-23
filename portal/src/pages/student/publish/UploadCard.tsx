@@ -58,6 +58,8 @@ function put(url: string, blob: Blob, onProgress: (f: number) => void) {
   });
 }
 
+/** With previews on (`t.release.available`) an upload goes to the preview address, like every other publish; the live site changes only with Make live.
+ * `preview` is something else: this tab is the owner's user view, so a publish asks first. */
 export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t: StudentToken; preview: boolean; folded: boolean; onPublished: () => void }) {
   const [folded, setFolded] = useState(startFolded);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -69,6 +71,9 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
   const folderInput = useRef<HTMLInputElement>(null);
   const zipInput = useRef<HTMLInputElement>(null);
   const busy = progress !== null;
+  const toPreview = Boolean(t.release?.available);
+  const words = toPreview ? U.side : U;
+  const base = toPreview ? '/api/student/preview' : '/api/student';
 
   const choose = async (value: Picked) => { setDone(null); setError(''); setPicked(value); };
   const fromInput = async (input: HTMLInputElement) => {
@@ -105,10 +110,10 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
       if (picked.mode === 'zip') blob = picked.file;
       else blob = await buildZip(picked.result.files, (d, total) => step(U.zipping(d, total), (d / total) * 0.2));
       if (blob.size > LIMITS.zipBytes) throw new Error(U.tooBig(mb(blob.size, 0)));
-      const { uploadUrl } = await api<{ uploadUrl: string }>('/api/student/upload-url', { method: 'POST', role: 'student' });
+      const { uploadUrl } = await api<{ uploadUrl: string }>(`${base}/upload-url`, { method: 'POST', role: 'student' });
       await put(uploadUrl, blob, (f) => step(U.uploading(Math.round(f * 100)), 0.2 + f * 0.7));
-      step(U.publishing, 0.95);
-      const result = await api<Done>('/api/student/publish', { method: 'POST', role: 'student' });
+      step(words.publishing, 0.95);
+      const result = await api<Done>(`${base}/publish`, { method: 'POST', role: 'student' });
       setPicked(null);
       setDone(result);
       onPublished();
@@ -135,7 +140,7 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
   const canUpload = picked ? (picked.mode === 'zip' ? picked.file.size <= LIMITS.zipBytes : picked.result.ok) : false;
   return (
     <Card>
-      <CardHeader><CardTitle>{U.title}</CardTitle><CardDescription>{U.hint}</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{U.title}</CardTitle><CardDescription>{words.hint}</CardDescription></CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div onDragEnter={(e) => { e.preventDefault(); setOver(true); }} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
           className={cn('flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border p-6 text-center', over && 'border-fg bg-surface-2')}>
@@ -157,7 +162,7 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
             {picked.result.ok ? <p className="m-0 text-xs text-muted">{U.count(picked.result.count)}</p> : null}
           </>
         ) : null}
-        {picked ? <div><Button variant="primary" disabled={!canUpload || busy} onClick={() => (preview ? setConfirm(true) : upload())}>{U.publish}</Button></div> : null}
+        {picked ? <div><Button variant="primary" disabled={!canUpload || busy} onClick={() => (preview ? setConfirm(true) : upload())}>{words.publish}</Button></div> : null}
         {progress ? (
           <div className="flex flex-col gap-1.5" role="status">
             <progress className="h-2 w-full overflow-hidden rounded-full accent-[var(--ui-accent)]" max={1} value={progress.fraction} aria-label={progress.text} />
@@ -168,8 +173,9 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
         {done ? (
           <div className="flex flex-col gap-2" role="status">
             <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm">
-              {U.done(done.files)}<a href={done.url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-fg">{U.open}<ExternalLink className="size-3" aria-hidden="true" /></a>
+              {words.done(done.files)}<a href={done.url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-fg">{words.open}<ExternalLink className="size-3" aria-hidden="true" /></a>
             </p>
+            {toPreview ? <p className="m-0 text-sm">{U.side.next}</p> : null}
             {done.warning ? <p className="m-0 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">{done.warning}</p> : null}
             <p className="m-0 text-xs text-muted">{U.cache}</p>
           </div>
@@ -180,7 +186,7 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
         </details>
       </CardContent>
       <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent title={U.previewTitle} description={U.previewText(t.student_name || t.slug || '')}>
+        <DialogContent title={toPreview ? U.side.confirmTitle : U.previewTitle} description={(toPreview ? U.side.confirmText : U.previewText)(t.student_name || t.slug || '')}>
           <div className="flex justify-end gap-2">
             <DialogClose asChild><Button variant="ghost">{VERBS.cancel}</Button></DialogClose>
             <Button variant="primary" onClick={upload}>{U.previewConfirm}</Button>

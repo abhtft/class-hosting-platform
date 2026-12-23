@@ -254,7 +254,7 @@ Served directly by the Deploy API (not through the portal). Auth header `x-deplo
 | `POST /upload-url` | `200 { "uploadUrl": "...", "maxBytes": ... }` |
 | `POST /publish` | `200 { "url": "...", "files": n, "removed": n }` |
 
-`401` for a missing or wrong key. Keys are managed with `node admin.mjs add|remove|list`.
+`401` for a missing or wrong key; `403` for every key while preview sites are on (`PreviewEnabled`, [PREVIEW.md](PREVIEW.md)): a live site then changes only with Make live. Keys are managed with `node admin.mjs add|remove|list`.
 
 ---
 
