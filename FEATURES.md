@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 23 Dec | **F-book-check** Studio 2.0 Phase 2: the books check, book passages that contradict a correction (`POST /admin/agents/{name}/book-check`; plan: [docs/plans/F-book-check.md](docs/plans/F-book-check.md)) | PR open | this PR (Claude); Studio button in the Studio repo | Review and merge; dev `plan`, `apply`; press Check the books in Studio on an agent with corrections |
 | 22 Dec | **F-lead-intent** Every chat person is a lead with a level and an interest; client Today list, add by hand, insights | PR open | four stacked branches merged in this PR (Claude) | Dev `plan`, `apply`; add a Save lead tool to a bot |
 | 22 Dec | **F-alias-signin** Google sign-in on a site's public name: one sign-in address per site (the public name when set), the gateway sends a login on the other address there; no kit change (plan: [docs/plans/F-alias-signin.md](docs/plans/F-alias-signin.md)) | Planned | #163 (Claude) | Tonight's night run builds CP1 as a draft PR |
 | 22 Dec | **F-env-json** A website's backend keys as editable JSON: platform keys listed by name only and locked, the user's own keys with values in a form or a JSON box to copy or paste over; owner, admins and users alike (plan: [docs/plans/F-env-json.md](docs/plans/F-env-json.md)) | Planned | #162 (Claude) | Tonight's night run builds CP1 as a draft PR |

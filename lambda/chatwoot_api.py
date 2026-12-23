@@ -36,6 +36,7 @@ import urllib.request
 
 import ai_router
 import chatwoot_assist as assist_forms
+import chatwoot_bookcheck as bookcheck
 import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
@@ -1101,6 +1102,51 @@ def consistency_check(event, deps, now):
     return {"result": {"conflicts": conflicts, "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
 
 
+def book_check(event, deps, now):
+    """Which book passages contradict a correction (started by the admin function and nobody else: Studio's "Check the books"): the version's newest corrections are each searched in its own
+    shelves, then the model reads the pairs ONCE. Nothing is stored or changed (Studio shows each finding; the owner fixes the book or moves the correction into it); searches and the call
+    count against the business's month. Returns {"result": {"findings": [...], "checked": n, "spent_micro": n}} or {"error": code}."""
+    pair, problem = owned_pair(event, deps)
+    if problem:
+        return problem
+    agent, tenant = pair
+    config, used = dry_target(event["agent_id"], tenant, event, deps)
+    if used is None:
+        return config
+    corrections = bookcheck.newest(config)
+    shelves = [c for c in config.get("collections") or [] if isinstance(c, str)]
+    if not corrections or not shelves:  # nothing to compare: no correction, or no shelf
+        return {"result": {"findings": [], "checked": 0, "spent_micro": 0}}
+    key = usage_key(event["tenant_id"], now)
+    if deps.store.usage(key) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    found, spent = [], 0
+    for text in corrections:
+        try:
+            searched = deps.runtime.search(event["tenant_id"], shelves, text)
+        except Exception as error:
+            log("book_check_search_failed", error=type(error).__name__)
+            return {"error": "model_unavailable"}
+        spent += int(searched.get("cost_micro") or 0)
+        found.append(searched.get("hits") or [])
+    pairs = bookcheck.items(corrections, found)
+    if not pairs:
+        spend(deps, key, {"cost_micro": spent}, now)
+        return {"result": {"findings": [], "checked": len(corrections), "spent_micro": spent}}
+    try:
+        answer = deps.runtime.llm(bookcheck.messages(engine.LANGUAGES[config["language"]], pairs), bookcheck.MAX_TOKENS, **{k: config[k] for k in ("provider", "model") if config.get(k)})
+    except Exception as error:
+        log("book_check_failed", error=type(error).__name__)
+        spend(deps, key, {"cost_micro": spent}, now)
+        return {"error": "model_unavailable"}
+    spent += int(answer.get("cost_micro") or 0)
+    spend(deps, key, {"cost_micro": spent}, now)
+    text = answer.get("text")
+    if not isinstance(text, str) or "[" not in text:
+        return {"error": "bad_answer"}
+    return {"result": {"findings": bookcheck.parse(text, pairs), "checked": len(corrections), "spent_micro": spent}}
+
+
 def assist(event, deps, now):
     """Fill with AI (started by the admin function and nobody else: Studio's sparkle button): draft the EMPTY fields the page names, of the agent's texts or of one department of an
     orchestrator, from what the owner already wrote. The editor's draft is read leniently (it is unfinished: a missing fallback or shelf is normal here); only its language, provider and model
@@ -1752,6 +1798,8 @@ def worker(event, context=None, now=None, deps=None):
         return route_run(event, deps, now)
     if event.get("kind") == "consistency":  # from the admin function: the places of a version that disagree, for the owner to review
         return consistency_check(event, deps, now)
+    if event.get("kind") == "book_check":  # from the admin function: the book passages a correction contradicts, for the owner to review
+        return book_check(event, deps, now)
     if event.get("kind") == "brand_logo":  # from the admin function: one logo idea drawn as SVG for Studio's Logo card
         return brand_logo(event, deps, now)
     if event.get("kind") == "assist":  # from the admin function: Fill with AI, drafts of a form's empty fields for the owner to review
