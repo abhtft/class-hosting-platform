@@ -678,7 +678,18 @@ def get_token(tid):
 
 # ---------- routing ----------
 # Who is behind the admin request being handled (staff.py): set by the admin routes, cleared for every request.
-_actor = {"now": None}
+class _PerRequest(threading.local):
+    """One value per thread: Lambda answers one request at a time, but the dev server answers several, and one ending must not clear another's."""
+    now = None
+
+    def __getitem__(self, key):
+        return getattr(self, key)
+
+    def __setitem__(self, key, value):
+        setattr(self, key, value)
+
+
+_actor = _PerRequest()
 
 
 def actor_by():

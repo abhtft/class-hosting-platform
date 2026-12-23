@@ -348,6 +348,14 @@ import access  # noqa: E402
 portal._actor["now"] = {"role": "admin", "name": addr("cal"), "label": "cal"}
 assert portal.actor_by() == "admin:" + addr("cal")
 portal._actor["now"] = None
+# two requests at once (the dev server answers in threads): one ending never makes the other forget who asked, which would drop the project's tag
+import threading  # noqa: E402
+portal._actor["now"] = {"role": "owner", "name": "teacher", "label": "teacher"}
+other = threading.Thread(target=lambda: portal._actor.__setitem__("now", None))
+other.start()
+other.join()
+assert portal._actor["now"] and portal.store_view(db().get("tok#" + TID), T0), "each request has its own"
+portal._actor["now"] = None
 r = {"id": "r1", "kind": "new_site", "state": "rejected", "requested": {}, "created_at": T0, "requester": "sub-x", "decided_by": "admin:" + addr("cal")}
 assert access.request_view(r, True)["decided_by"] == "admin:" + addr("cal")
 assert "decided_by" not in access.request_view(r, False), "a student never sees who on the teacher's side decided"
