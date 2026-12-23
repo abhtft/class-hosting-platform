@@ -45,3 +45,33 @@ test('the table extends selected projects and opens one', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/admin\/projects\?view=table/);
 });
+
+test('a project is tagged, gets a card and goes on the store and off it again', async ({ page, request, baseURL }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/projects?q=alice');
+  await page.getByRole('list', { name: 'Projects' }).getByRole('link').first().click();
+  const store = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Store', exact: true }) }).last();
+  await expect(store.getByRole('button', { name: 'Test' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(store.getByRole('switch')).toHaveCount(0); // a test has nothing to show
+  await store.getByRole('button', { name: 'Client' }).click();
+  await expect(store.getByRole('switch', { name: 'Show on store' })).toBeDisabled();
+  await store.getByRole('button', { name: 'Edit card…' }).click();
+  const form = page.getByRole('dialog', { name: /Store card/ });
+  await form.getByLabel('Name on the card').fill('Alice Studio site');
+  await form.getByLabel('Business category').fill('Services and agencies');
+  await form.getByLabel('One line about it').fill('Shows the studio and takes enquiries');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(store).toContainText('Tick that the business agreed to be shown.');
+  await store.getByLabel('The business agreed to be shown').click();
+  const show = store.getByRole('switch', { name: 'Show on store' });
+  await expect(show).toBeEnabled();
+  await show.click();
+  await expect(show).toBeChecked();
+  const list = async () => (await (await request.get(new URL('/api/store-list', baseURL).href)).json()) as { items: unknown[]; clients: { name: string }[] };
+  expect((await list()).clients.map((c) => c.name)).toEqual(['Alice Studio site']);
+  await expectAccessible(page);
+  await store.getByRole('button', { name: 'Test' }).click(); // a new tag asks first, then takes it off
+  await page.getByRole('dialog', { name: /off the store/ }).getByRole('button', { name: 'Change the tag' }).click();
+  await expect(store.getByRole('button', { name: 'Test' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await list()).clients).toEqual([]);
+});

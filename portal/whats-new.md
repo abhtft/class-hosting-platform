@@ -5,6 +5,7 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- The owner can tag a project as Test, Template or Client and tick Show on store. A store site can then show it by itself. Every project starts as Test and hidden.
 - Copy to dev, when the owner sets it up, makes a copy of a live project on the dev platform to fix a bug on. Customer data stays on live.
 - Each project lists its last 10 live versions, with the date and who pressed Make live. Bring back makes an older one live again.
 - When previews are on, a live site changes only when a person presses Make live. The Upload page and the Backend upload send to the preview.
