@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Start page: "I am a client" (web only; no AWS or sign-in setting change).** A third door goes to the client app and straight on to Google sign-in; a saved sign-in opens the leads. An e-mail that is on no business is still refused.
+- **What you must do:** `portal-publish`.
+
 **Studio agents: missing permissions, and a bot with no books can answer from its corrections (Lambda and IAM; no new resource, no kit change).** The shared Media library (`medialib#`) and the books-topic answer cache (`tcache#`) were never allowed by the template: the library did not load and the cache never worked. The media cleanup job could not read the business either, so it skipped every business with stored files.
 - Chatwoot admin API: `GET /admin/agents/{name}/versions` returns every version in one answer (Studio asks once instead of once per version).
 - **What you must do:** `plan` and `apply`. After the first cleanup run, read its log: it may now delete a backlog of files that no version or library lists (older than the grace period).

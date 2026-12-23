@@ -48,6 +48,14 @@ test('a signed-out visitor sees only the sign-in', async ({ page, isMobile }) =>
   await expectAccessible(page);
 });
 
+test('the start page\'s client door goes straight to Google sign-in', async ({ page }) => {
+  await page.route('**/api/client/login/config', (route) => route.fulfill({ json: { enabled: true, host: 'https://signin.example.test', client_id: 'abc', redirect_uri: 'https://deploy.example.test/student.html', scopes: ['openid', 'email'] } }));
+  await page.route('https://signin.example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' }));
+  await page.goto('#/');
+  await page.getByRole('link', { name: /I am a client/ }).click();
+  await page.waitForURL(/signin\.example\.test\/oauth2\/authorize\?.*identity_provider=Google.*state=leads-p-/);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`home, leads and insights in ${scheme}`, async ({ page, isMobile }) => {
     await page.emulateMedia({ colorScheme: scheme });
