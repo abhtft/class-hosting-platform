@@ -380,6 +380,14 @@ def _sites_info(sites):
     return out
 
 
+def _overview(rows, now):
+    """The numbers on top of the client app and its per-day graph, over every lead of the chosen project, not one page. Spam is left out."""
+    real = [r.get("created_at", 0) for r in rows if r.get("status") != "spam"]
+    return {"total": len(real), "week": sum(1 for t in real if t >= now - 7 * leads.DAY),
+            "week_before": sum(1 for t in real if now - 14 * leads.DAY <= t < now - 7 * leads.DAY),
+            "created": [t for t in real if t >= now - 31 * leads.DAY]}  # times only: the browser groups them by the viewer's own days
+
+
 def client_list(user, query, now):
     client, role = _pick(user, query.get("client"))
     sites = list(client.get("sites") or [])
@@ -398,7 +406,8 @@ def client_list(user, query, now):
             "counts": {**{s: 0 for s in leads.STATUSES}, **_count(rows, lambda r: r.get("status", "new"))},
             "channels": _count(rows, lambda r: r.get("channel") or "form"), "levels": _count(rows, leads.level_of),
             "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("hot", "reply", "overdue")},
-            "today": sum(1 for r in rows if r.get("created_at", 0) >= now - leads.DAY), "retention_days": leads.RETENTION_DAYS}
+            "today": sum(1 for r in rows if r.get("created_at", 0) >= now - leads.DAY), "overview": _overview(rows, now),
+            "retention_days": leads.RETENTION_DAYS}
 
 
 def _client_lead(lead):

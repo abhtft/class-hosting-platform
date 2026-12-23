@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { useCommands } from '@/lib/commands';
 import { collectExport, saveCsv } from '@/lib/exports';
 import { ago, day, num, pct } from '@/lib/format';
+import { useTeacher } from '@/lib/teacher-data';
 import { STATUSES, funnel, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { navigate, setQuery, useRoute } from '@/lib/router';
@@ -125,6 +126,7 @@ export function LeadsPage() {
   const q = route.query.get('q') ?? '';
   const openId = route.parts[2];
   const clientsOpen = route.query.get('clients') === '1';
+  const platformOwner = useTeacher().data?.staff.role === 'owner';
   const res = useResource((signal) => loadLeads({ slug, status: view === 'table' ? status : '' }, signal), [slug, status, view]);
   const [search, setSearch] = useState(q);
   const [selection, setSelection] = useState<RowSelectionState>({});
@@ -213,7 +215,7 @@ export function LeadsPage() {
               </MenuContent>
             </Menu>
             <Button size="sm" onClick={() => setDialog('tag')}><Tag />{L.bulk.addTag}</Button>
-            <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(res, selected, () => setSelection({}))}><Trash2 />{L.bulk.delete}</Button>
+            {platformOwner ? <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(res, selected, () => setSelection({}))}><Trash2 />{L.bulk.delete}</Button> : null}
             <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelection({})}>{L.bulk.clear}</Button>
           </div>
         ) : null}
@@ -247,7 +249,7 @@ export function LeadsPage() {
         <LeadDrawer
           lead={lead} open={!!openId} onClose={close}
           onStatus={(s) => lead && setStatus(res, [lead.id], s)}
-          onDelete={() => lead && remove(res, [lead.id], close)}
+          onDelete={platformOwner ? () => lead && remove(res, [lead.id], close) : undefined}
           onSave={(tags, notes) => (lead ? saveNotes(res, lead.id, tags, notes) : Promise.resolve())}
         />
         <TagDialog open={dialog === 'tag'} onOpenChange={(v) => setDialog(v ? 'tag' : '')} count={selected.length} onTag={(t) => { addTag(res, selected, t); setSelection({}); }} />

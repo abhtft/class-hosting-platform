@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,107 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="lead-widget" content="off">
 <title>Your leads · Margdarshak</title>
-<link rel="stylesheet" href="leads-app.css">
-<script src="leads-app.js" defer></script>
+<!-- The client app (docs/LEADS.md, "The client app"): a business's own leads. `npm run build` writes it to web/leads.html, web/leads-app.js and
+     web/leads-app.css. Served under the portal at /leads and, published as the site "leads", at leads.<domain>. It talks only to /api/client/*. -->
+  <script type="module" crossorigin src="./leads-app.js"></script>
+  <link rel="stylesheet" crossorigin href="./leads-app.css">
 </head>
 <body>
-<!-- The client app (docs/LEADS.md, "The client app"): a business's own leads. Served under the portal at /leads and, published as the site
-     "leads" (this file as index.html, with leads-app.js and leads-app.css), at leads.<domain>. It talks only to the platform's /api/client/* routes. -->
-<header class="bar">
-  <div class="brand"><span class="dot" aria-hidden="true"></span><span id="title">Your leads</span></div>
-  <div class="who" id="who" hidden>
-    <label class="sr" for="business">Business</label>
-    <select id="business"></select>
-    <button type="button" id="signout" class="ghost">Sign out</button>
-  </div>
-</header>
-
-<main id="signin" class="card narrow" hidden>
-  <h1>See your business's leads</h1>
-  <p class="muted">Sign in with the Google account that Margdarshak added for your business.</p>
-  <button type="button" id="google" class="primary">Sign in with Google</button>
-  <p id="signin-msg" class="msg" role="alert" hidden></p>
-</main>
-
-<main id="dash" hidden>
-  <section class="tiles" aria-label="Summary">
-    <div class="tile warn"><span class="num" id="t-hot">0</span><span class="lbl">Hot: call today</span></div>
-    <div class="tile warn"><span class="num" id="t-reply">0</span><span class="lbl">Needs reply</span></div>
-    <div class="tile"><span class="num" id="t-overdue">0</span><span class="lbl">Waiting over 2 days</span></div>
-    <div class="tile"><span class="num" id="t-today">0</span><span class="lbl">New today</span></div>
-  </section>
-  <p class="muted small" id="channels"></p>
-
-  <nav class="tabs" aria-label="View">
-    <button type="button" id="tab-today" aria-pressed="true">Today</button>
-    <button type="button" id="tab-all" aria-pressed="false">All leads</button>
-    <button type="button" id="tab-insights" aria-pressed="false">Insights</button>
-  </nav>
-
-  <section id="insights" hidden>
-    <div class="filters">
-      <select id="i-days" aria-label="Period"></select>
-      <select id="i-site" aria-label="Project for insights"></select>
-    </div>
-    <p id="i-total" class="total"></p>
-    <div id="i-tables"></div>
-  </section>
-
-  <p id="dash-msg" class="msg" role="status" hidden></p>
-  <div id="listview">
-  <section class="filters" aria-label="Filters">
-    <input id="q" type="search" placeholder="Search name or number" maxlength="80">
-    <select id="level" aria-label="Level"><option value="">Every level</option></select>
-    <select id="via" aria-label="Source"><option value="">Every source</option></select>
-    <select id="interest" aria-label="Interest"><option value="">Every interest</option></select>
-    <select id="status" aria-label="Status"><option value="">Every status</option></select>
-    <select id="site" aria-label="Project"><option value="">Every project</option></select>
-    <button type="button" id="export" class="ghost" hidden>Download CSV</button>
-    <button type="button" id="refresh" class="ghost">Refresh</button>
-  </section>
-
-  <details id="add" class="team">
-    <summary>Add a lead (call, e-mail or visit)</summary>
-    <form id="add-form">
-      <select id="add-site" aria-label="Project"></select>
-      <select id="add-how" aria-label="How they got in touch">
-        <option value="call">Phone call</option>
-        <option value="email">E-mail</option>
-        <option value="walk_in">Walk-in</option>
-        <option value="other">Other</option>
-      </select>
-      <input id="add-name" aria-label="Name" placeholder="Name" maxlength="80">
-      <input id="add-phone" type="tel" aria-label="Phone" placeholder="Phone number" maxlength="20">
-      <input id="add-email" type="email" aria-label="E-mail" placeholder="E-mail" maxlength="120">
-      <input id="add-interest" aria-label="Interest" placeholder="Interested in" maxlength="40" list="add-interests">
-      <datalist id="add-interests"></datalist>
-      <select id="add-level" aria-label="Level">
-        <option value="hot">Hot: call today</option>
-        <option value="interested" selected>Interested</option>
-        <option value="neutral">Neutral</option>
-      </select>
-      <input id="add-note" aria-label="Note" placeholder="What they asked" maxlength="300">
-      <button type="submit">Add lead</button>
-    </form>
-    <p class="muted small">Give a phone number or an e-mail. Someone already in this project is updated, not added twice.</p>
-    <p id="add-msg" class="msg" role="status" hidden></p>
-  </details>
-  <details id="team" class="team" hidden>
-    <summary>Team: who can see these leads</summary>
-    <ul id="team-list"></ul>
-    <form id="team-add">
-      <label class="sr" for="team-email">Google e-mail to add</label>
-      <input id="team-email" type="email" placeholder="Staff member's Google e-mail" maxlength="120" required>
-      <button type="submit">Add</button>
-    </form>
-    <p class="muted small">Staff see your leads and can set status and notes. They cannot download them or change the team.</p>
-    <p id="team-msg" class="msg" role="status" hidden></p>
-  </details>
-  <ul id="list" class="list"></ul>
-  <p id="empty" class="muted" hidden>No leads match.</p>
-  <button type="button" id="more" class="ghost" hidden>Show more</button>
-  <p class="muted small" id="foot"></p>
-  </div>
-</main>
+<div id="root"></div>
+<noscript>This page needs JavaScript. Turn it on in your browser and reload.</noscript>
 </body>
 </html>

@@ -10,7 +10,7 @@ const repo = join(portalDir, '..');
 
 /** Files outside portal/ that are bundled into the app. */
 const SHARED = ['web/inbox.js', 'web/cards.js', 'web/updates.js', 'web/check.js', 'web/zip.js', 'web/backend-check.js', 'starter/template/frontend/src/platform/tokens.css'];
-const TOP = ['index.html', 'vite.config.ts', 'tsconfig.json', 'package.json', 'package-lock.json', 'whats-new.md'];
+const TOP = ['index.html', 'client.html', 'vite.config.ts', 'vite.client.config.ts', 'tsconfig.json', 'package.json', 'package-lock.json', 'whats-new.md'];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

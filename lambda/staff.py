@@ -47,6 +47,7 @@ OWNER_ONLY = [
     (r"POST", r"/api/admin/extras/(class-cap|email-sender)"),
     (r"POST", r"/api/admin/leads/forget"),
     (r"GET", r"/api/admin/leads/export"),
+    (r"DELETE", r"/api/admin/leads/[A-Za-z0-9_-]+"),  # deleting a lead takes it from the business too
     (r"POST", r"/api/admin/leads/clients"),  # making a business (and naming its owner) and deleting one
     (r"DELETE", r"/api/admin/leads/clients/[a-z0-9-]+"),
     (r"[A-Z]+", r"/api/admin/exports(/.*)?"),

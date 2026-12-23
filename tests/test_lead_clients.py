@@ -206,6 +206,13 @@ assert call("GET", "/api/client/insights", session=owner, query={"site": chai})[
 assert call("GET", "/api/client/insights", session=stranger)[0] == 403
 print("  ok  insights count by source, interest and project, for the person's own business only")
 
+# ---- the numbers on top and the per-day graph ----
+body = call("GET", "/api/client/leads", session=owner)[1]
+over = body["overview"]
+assert over["total"] == len(over["created"]) == over["week"] == 7 and over["week_before"] == 0 and all(isinstance(t, int) for t in over["created"]), over
+assert lead_clients._overview([{"created_at": T0 - 8 * leads.DAY}, {"created_at": T0, "status": "spam"}], T0) == {"total": 1, "week": 0, "week_before": 1, "created": [T0 - 8 * leads.DAY]}
+print("  ok  totals, this week, the week before and the days cover every lead, without spam or contacts")
+
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
 assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"

@@ -82,7 +82,7 @@ assert call("POST", "/api/student/release-mode", {"preview_first": True}, studen
 assert call("POST", f"/api/admin/tokens/{pid}/live", {"confirm": True}, admin)[0] == 404
 
 
-def with_key(route, key="oldkey.s3cretpart"):
+def with_key(route, key="oldkey.s3cretpart"):  # gitleaks:allow
     result = app.handler({"rawPath": route.split(" ")[1], "routeKey": route, "headers": {"x-deploy-key": key}, "requestContext": {"http": {"method": "POST"}}}, None)
     return result["statusCode"], json.loads(result["body"])
 

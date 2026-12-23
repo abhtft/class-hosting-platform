@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { dateTime } from '@/lib/format';
+import { CHANNEL, LEAD_WORDS, LEVEL } from '@/lib/lead-words';
 import { STATUSES, parseTags, sourceOf, whatsappLink, type Lead, type Status } from '@/lib/leads';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -21,7 +22,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: {
-  lead: Lead | undefined; open: boolean; onClose: () => void; onStatus: (s: Status) => void; onDelete: () => void; onSave: (tags: string[], notes: string) => Promise<void>;
+  lead: Lead | undefined; open: boolean; onClose: () => void; onStatus: (s: Status) => void; onDelete?: () => void; onSave: (tags: string[], notes: string) => Promise<void>;
 }) {
   const [tags, setTags] = useState('');
   const [notes, setNotes] = useState('');
@@ -64,6 +65,9 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               <Fact label={D.contact}>{[lead.phone, lead.email].filter(Boolean).join(' · ')}</Fact>
               {(lead.interests ?? []).length ? <Fact label={D.interests}>{lead.interests!.join(', ')}</Fact> : null}
               {lead.note ? <Fact label={D.message}>“{lead.note}”</Fact> : null}
+              {lead.level ? <Fact label={LEAD_WORDS.columns.level}>{LEVEL[lead.level] ?? lead.level}</Fact> : null}
+              {lead.channel ? <Fact label={LEAD_WORDS.columns.channel}>{CHANNEL[lead.channel] ?? lead.channel}</Fact> : null}
+              {lead.needs_reply ? <Fact label={LEAD_WORDS.columns.needsReply}>✓</Fact> : null}
               <Fact label={D.source}>{sourceOf(lead)}</Fact>
               {lead.page ? <Fact label={D.page}>{lead.page}</Fact> : null}
               <Fact label={D.visits}>{lead.visits ?? 1}</Fact>
@@ -85,7 +89,7 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               </Label>
               <div className="flex items-center justify-between gap-2">
                 <Button type="submit" variant="primary" disabled={!dirty || busy}>{VERBS.save}</Button>
-                <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}><Trash2 />{D.delete}</Button>
+                {onDelete ? <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}><Trash2 />{D.delete}</Button> : null}
               </div>
             </form>
           </div>

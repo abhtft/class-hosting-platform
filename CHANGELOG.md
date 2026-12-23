@@ -4,6 +4,13 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Leads: only the owner deletes a lead; the portal shows level, channel and Needs reply (Lambda and portal; no AWS resource change; no kit change).** Deleting a lead also takes it from the business, so admins can no longer do it. The client app's note box now says the platform team can see notes too.
+- **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
+
+**Client app rebuilt to look like the Leads screen (Lambda and web; no AWS resource change; no kit change).** A business's app at `leads.<your domain>` now has the portal's look: Leads, New, This week and Win rate on top, Today, a Board and Table on a laptop (a list on a phone), and a funnel, leads-per-day and sources graph. It is built from `portal/src/client/` and carries none of the admin screens or calls.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads.html` (as `index.html`), `web/leads-app.js` and `web/leads-app.css` to the `leads` project. Publish all three together.
+- **Tests:** `portal/e2e/client.spec.ts`, `portal/src/client/api.test.ts`, `tests/test_lead_app.mjs`, `tests/test_lead_clients.py`.
+
 **Copy to dev: a copy of a live project on the dev platform, without customer data (Lambda, portal and setup tool; two new parameters, both empty by default; no new resource or permission; no kit change).** Step 3 of the plan "Fixing bugs on live projects". The live project is only read. The copy gets the live code, switches and limits as `zz-<project>` for 7 days, and a backend key's value only when it was ticked.
 - **New in the setup tool:** `plan --copy-to <portal address>` on live and `plan --copy-from <portal address>` on dev.
 - **What you must do:** nothing, and then nothing changes. To use it, follow docs/COPY_TO_DEV.md, "Setting it up".
