@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Start page: "I am a client" (web only; no AWS or sign-in setting change).** A third door goes to the client app and straight on to Google sign-in; a saved sign-in opens the leads. An e-mail that is on no business is still refused.
+- **What you must do:** `portal-publish`.
+
 **Client app opens on Home with the numbers and graphs, and Hot now means something (Lambda and web; no AWS resource change; no kit change).** Home shows **Follow up now** (every new lead is on it) and under it the funnel, new leads per day and where leads come from; the owner's and admins' Leads screen uses the same parts. The app reloads every minute. A form lead is now **Interested**, and Hot only when its message asks for a call or to buy; leads already stored keep their level.
 - **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
 

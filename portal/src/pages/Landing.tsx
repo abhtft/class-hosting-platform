@@ -1,5 +1,6 @@
-// The first page (decision S21): two clear doors, teacher or student, and the classic pages for anyone who prefers them.
-import { ArrowRight, BookOpen, GraduationCap, UserRound } from 'lucide-react';
+// The first page (decision S21): clear doors for who runs the platform, who builds on it, and a business that only follows its leads. The
+// last goes to the client app (/leads.html), which starts Google sign-in at once for #start.
+import { ArrowRight, BookOpen, Briefcase, GraduationCap, UserRound } from 'lucide-react';
 import { GUIDE, LOGO } from '@/lib/brand';
 import { S } from '@/lib/strings';
 import { ThemeMenu } from '@/components/shell/ThemeMenu';
@@ -29,6 +30,7 @@ export function Landing() {
         <div className="flex flex-col gap-3">
           <Door href="#/admin" icon={<GraduationCap />} title={S.landing.teacher} hint={S.landing.teacherHint} />
           <Door href="#/workspace" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
+          <Door href="../leads.html#start" icon={<Briefcase />} title={S.landing.client} hint={S.landing.clientHint} />
         </div>
         <a href={GUIDE} className="flex items-start gap-3 text-sm text-muted no-underline hover:text-fg">
           <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

@@ -30,6 +30,8 @@ export const S = {
     teacherHint: 'For the owner and admins: create projects, give people access, answer requests and see leads.',
     student: 'I build an app or site',
     studentHint: 'For users: sign in with Google or your token, publish your site and see who got in touch.',
+    client: 'I am a client',
+    clientHint: 'For businesses we work for: sign in with Google and follow your leads.',
     guide: 'New here? Open the user guide',
     guideHint: 'A 10-minute illustrated walk-through for admins and users.',
   },

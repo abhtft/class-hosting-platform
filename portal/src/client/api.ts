@@ -61,6 +61,11 @@ async function restore(): Promise<boolean> {
     const s = JSON.parse(localStorage.getItem(KEY_SESSION) || 'null');
     if (s?.session && s.expires_at > Date.now() / 1000 + 60) session = s.session;
   } catch { /* nothing saved */ }
+  // The portal's "I am a client" door: straight on to Google. The mark is taken out first, so Back from Google shows the sign-in card.
+  if (location.hash === '#start') {
+    history.replaceState(null, '', location.pathname);
+    if (!session) await startGoogle();
+  }
   return !!session;
 }
 
