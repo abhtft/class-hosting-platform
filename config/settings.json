@@ -2780,6 +2780,25 @@
       ]
     },
     {
+      "key": "chatwoot.shareCorrections",
+      "group": "chatwoot",
+      "title": "Front desk corrections reach its departments",
+      "help": "1 adds a front desk's corrections (extras) to those of the department that answers, so a fact taught once on the front desk reaches every desk; the newest still wins and a text the desk already has is not repeated. 0 keeps each department to its own corrections, as before.",
+      "unit": "0 or 1",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "choices": [
+        0,
+        1
+      ],
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_api.SHARE_CORRECTIONS"
+      ]
+    },
+    {
       "key": "chatwoot.extraChars",
       "group": "chatwoot",
       "title": "Longest extra fact",

@@ -176,6 +176,7 @@ SETTINGS = {
     "chatwoot.bookCheckMaxCorrections": {"type": "int", "default": 10, "min": 1, "max": 40, "env": None},
     "chatwoot.bookCheckHits": {"type": "int", "default": 2, "min": 1, "max": 5, "env": None},
     "chatwoot.bookCheckMaxTokens": {"type": "int", "default": 800, "min": 200, "max": 2000, "env": None},
+    "chatwoot.shareCorrections": {"type": "int", "default": 0, "min": 0, "max": 1, "env": None},
     "chatwoot.extraChars": {"type": "int", "default": 400, "min": 50, "max": 1000, "env": None},
     "chatwoot.teachCompareQuestions": {"type": "int", "default": 6, "min": 1, "max": 10, "env": None},
     "chatwoot.teachProposalFacts": {"type": "int", "default": 25, "min": 1, "max": 60, "env": None},
