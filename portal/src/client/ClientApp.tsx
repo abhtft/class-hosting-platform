@@ -17,6 +17,7 @@ import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead, type ListData } fr
 import { AddLead, Team } from './dialogs';
 import { Insights } from './Insights';
 import { LeadDialog, LeadRow } from './parts';
+import { WORDS } from './words';
 
 const POLL_MS = 60_000;
 const FIRST = 6; // follow-ups shown on Home before "Show all", so the graphs stay in reach
@@ -213,7 +214,7 @@ function Dashboard() {
       {tab === 'home' ? (
         <div className="flex flex-col gap-3">
           <section aria-labelledby="follow-up" className="flex flex-col gap-2">
-            <h2 id="follow-up" className="m-0 text-base font-semibold">Follow up now</h2>
+            <h2 id="follow-up" className="m-0 text-base font-semibold">{WORDS.followUp}</h2>
             <p className="m-0 text-sm"><b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days · <b>{todo.new}</b> other new</p>
             {data.leads.length ? rows : empty}
             {!every && data.leads.length > FIRST ? <Button size="sm" variant="outline" className="self-center" onClick={() => setEvery(true)}>Show all {data.total}</Button> : null}

@@ -45,7 +45,7 @@ export function LeadGraphs({ counts, points, channels, links, onStatus, note }: 
   const [by, setBy] = useState<'channel' | 'link'>('channel');
   const steps = funnel([], counts);
   const sources = by === 'link' && links ? links : channelCounts(channels);
-  const bars = sources.length ? <BarList bars={sources.map((s) => ({ ...s, display: num(s.value) }))} /> : <p className="m-0 text-sm text-muted">No leads yet.</p>;
+  const bars = sources.length ? <BarList bars={sources.map((s) => ({ ...s, display: num(s.value) }))} /> : <p className="m-0 text-sm text-muted">{LEAD_WORDS.none}</p>;
   return (
     <div className="grid gap-3 lg:grid-cols-3">
       <ChartCard interactive={!!onStatus} title="Funnel" description={`How far leads have moved${onStatus ? '; tap a step to see them' : ''}. Lost and spam are left out.`}
