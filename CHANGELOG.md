@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Client app opens on Home with the numbers and graphs, and Hot now means something (Lambda and web; no AWS resource change; no kit change).** Home shows **Follow up now** (every new lead is on it) and under it the funnel, new leads per day and where leads come from; the owner's and admins' Leads screen uses the same parts. The app reloads every minute. A form lead is now **Interested**, and Hot only when its message asks for a call or to buy; leads already stored keep their level.
+- **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
+
 **Leads: only the owner deletes a lead; the portal shows level, channel and Needs reply (Lambda and portal; no AWS resource change; no kit change).** Deleting a lead also takes it from the business, so admins can no longer do it. The client app's note box now says the platform team can see notes too.
 - **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
 

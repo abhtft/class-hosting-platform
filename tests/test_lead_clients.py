@@ -149,12 +149,13 @@ print("  ok  only the business's owner exports, and the export is logged without
 
 # ---- levels, Needs reply, the Today list, filters and pages ----
 body = call("GET", "/api/client/leads", session=owner)[1]
-assert body["levels"] == {"hot": 6} and body["todo"]["hot"] == 5, body["todo"]  # site-form leads are hot; one is already contacted
+assert body["levels"] == {"interested": 6}, body["levels"]  # a form is Interested unless its message asks for a call or to buy
+assert body["todo"] == {"hot": 0, "reply": 0, "overdue": 0, "new": 5}, body["todo"]  # every new lead is listed; one is already contacted
 status, got, _, _ = call("POST", f"/api/client/leads/{asha_lead}", {"level": "interested", "needs_reply": True}, staff)
 assert status == 200 and got["lead"]["level"] == "interested" and got["lead"]["needs_reply"] is True
 body = call("GET", "/api/client/leads", session=owner, query={"view": "today"})[1]
-assert body["total"] == 6 and body["leads"][-1]["id"] == asha_lead and body["leads"][-1]["todo"] == "reply", "hot first, then replies"
-assert call("GET", "/api/client/leads", session=owner, query={"level": "interested"})[1]["total"] == 1
+assert body["total"] == 6 and body["leads"][0]["id"] == asha_lead and body["leads"][0]["todo"] == "reply", "replies before other new leads"
+assert call("GET", "/api/client/leads", session=owner, query={"level": "interested"})[1]["total"] == 6
 assert call("GET", "/api/client/leads", session=owner, query={"via": "form"})[1]["total"] == 6
 assert call("GET", "/api/client/leads", session=owner, query={"via": "whatsapp"})[1]["total"] == 0
 assert call("GET", "/api/client/leads", session=owner, query={"interest": "Nothing"})[1]["total"] == 0
@@ -173,6 +174,10 @@ later = T0 + 3 * leads.DAY
 assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) == (2, "overdue")
 call("POST", f"/api/client/leads/{asha_lead}", {"status": "contacted"}, staff)
 assert lead_clients._todo(leads._store.get(leads.pk_for(asha_lead)), later) is None
+# a form whose message asks for a call or to buy is Hot
+for words, level in (("please call me in the evening", "hot"), ("I want to visit on Sunday", "hot"), ("", "interested"), ("Asked about timings", "interested")):
+    import lead_intent
+    assert ("hot" if lead_intent.read(words)["level"] == "hot" else "interested") == level, words
 print("  ok  level and Needs reply, the Today list, filters and pages")
 
 # ---- a lead added by hand ----

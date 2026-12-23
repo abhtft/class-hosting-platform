@@ -1,15 +1,15 @@
 // The client app: a business's own leads and nothing else (docs/LEADS.md, "The client app"). It looks like the portal's Leads screen and
 // shares its charts, board and table; its data comes only from /api/client/*, which the server limits to the signed-in person's business.
 import { Download, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Kpi } from '@/components/charts/ChartCard';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
-import { num, pct } from '@/lib/format';
 import { LEAD_WORDS } from '@/lib/lead-words';
-import type { Lead, Status } from '@/lib/lead-model';
+import { trend, type Lead, type Status } from '@/lib/lead-model';
+import { useWide } from '@/lib/use-wide';
 import { LeadsBoard } from '@/pages/teacher/leads/LeadsBoard';
 import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
 import { call, restoreOnce, signOut, startGoogle, whenSignedOut } from './api';
@@ -18,8 +18,8 @@ import { AddLead, Team } from './dialogs';
 import { Insights } from './Insights';
 import { LeadDialog, LeadRow } from './parts';
 
-const wide = window.matchMedia('(min-width: 1024px)');
-const useWide = () => useSyncExternalStore((fn) => { wide.addEventListener('change', fn); return () => wide.removeEventListener('change', fn); }, () => wide.matches);
+const POLL_MS = 60_000;
+const FIRST = 6; // follow-ups shown on Home before "Show all", so the graphs stay in reach
 
 export function ClientApp() {
   const [state, setState] = useState<'checking' | 'out' | 'in'>('checking');
@@ -44,11 +44,11 @@ export function ClientApp() {
 
 type Filters = { site: string; level: string; via: string; interest: string; status: string };
 const NONE: Filters = { site: '', level: '', via: '', interest: '', status: '' };
-type Tab = 'today' | 'all' | 'insights';
+type Tab = 'home' | 'all' | 'insights';
 
 function Dashboard() {
   const [client, setClient] = useState('');
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>('home');
   const [view, setView] = useState<'board' | 'table'>('board');
   const [filters, setFilters] = useState<Filters>(NONE);
   const [search, setSearch] = useState('');
@@ -60,6 +60,10 @@ function Dashboard() {
   const [dialog, setDialog] = useState<'' | 'add' | 'team'>('');
   const [version, setVersion] = useState(0);
   const asked = useRef(0);
+  const loaded = useRef(0); // how many leads are on screen, so a refresh keeps the pages already asked for
+  const [updated, setUpdated] = useState<Date | null>(null);
+  const [every, setEvery] = useState(false);
+  const kept = useRef<ClientLead | undefined>(undefined);
   const big = useWide();
 
   useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(t); }, [search]);
@@ -67,25 +71,41 @@ function Dashboard() {
   const query = useCallback((offset = 0) => {
     // Insights uses only the chosen project; the list filters apply to the two lists
     const used = tab === 'insights' ? { site: filters.site } : { ...filters, q };
-    return new URLSearchParams(Object.entries({ client, ...used, view: tab === 'today' ? 'today' : '', offset: offset ? String(offset) : '' }).filter(([, v]) => v) as [string, string][]).toString();
+    return new URLSearchParams(Object.entries({ client, ...used, view: tab === 'home' ? 'today' : '', offset: offset ? String(offset) : '' }).filter(([, v]) => v) as [string, string][]).toString();
   }, [client, filters, q, tab]);
 
   const load = useCallback(async (offset = 0) => {
     const mine = ++asked.current;
     try {
-      const next = await call<ListData>(`/api/client/leads?${query(offset)}`);
+      let next = await call<ListData>(`/api/client/leads?${query(offset)}`);
+      // a refresh asks again for every page that is on screen
+      while (!offset && next.cut && next.leads.length < loaded.current) {
+        const more = await call<ListData>(`/api/client/leads?${query(next.leads.length)}`);
+        if (!more.leads.length) break;
+        next = { ...more, leads: [...next.leads, ...more.leads] };
+      }
       if (mine !== asked.current) return; // an older answer than the one on screen
       setData((old) => (offset && old ? { ...next, leads: [...old.leads, ...next.leads] } : next));
+      setUpdated(new Date());
     } catch (e) {
       if (mine === asked.current) setMessage((e as Error).message);
     }
   }, [query]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { loaded.current = 0; load(); }, [load]);
+  useEffect(() => { loaded.current = data?.leads.length ?? 0; }, [data]);
+  // The same freshness as the portal: every minute while the tab is visible, and on coming back to it
+  useEffect(() => {
+    const again = () => { if (!document.hidden) load(); };
+    const timer = setInterval(again, POLL_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, [load]);
 
   const change = useCallback(async (id: string, fields: Record<string, unknown>) => {
     try {
       await call(`/api/client/leads/${encodeURIComponent(id)}?client=${encodeURIComponent(data?.client.id ?? '')}`, fields);
       setMessage('Saved.');
+      if (kept.current?.id === id) kept.current = { ...kept.current, ...(fields as Partial<ClientLead>) };
       await load();
       setVersion((v) => v + 1);
       return true;
@@ -106,7 +126,10 @@ function Dashboard() {
   const interests = [...new Set(data.client.site_info.flatMap((s) => s.interests))];
   const active = Object.values(filters).filter(Boolean).length;
   const set = (key: keyof Filters) => (e: { target: { value: string } }) => setFilters((f) => ({ ...f, [key]: e.target.value }));
-  const lead = data.leads.find((l) => l.id === openId);
+  // The open lead stays open when a change or a refresh takes it off the list on screen
+  const found = data.leads.find((l) => l.id === openId);
+  if (found) kept.current = found;
+  const lead = openId ? found ?? (kept.current?.id === openId ? kept.current : undefined) : undefined;
 
   async function exportCsv() {
     try {
@@ -131,15 +154,16 @@ function Dashboard() {
   );
   const rows = (
     <ul className="m-0 grid list-none gap-2 p-0 lg:grid-cols-2 xl:grid-cols-3">
-      {data.leads.map((l) => <LeadRow key={l.id} lead={l} site={siteName(l.slug)} onOpen={() => setOpenId(l.id)} />)}
+      {(tab === 'home' && !every ? data.leads.slice(0, FIRST) : data.leads).map((l) => <LeadRow key={l.id} lead={l} site={siteName(l.slug)} onOpen={() => setOpenId(l.id)} />)}
     </ul>
   );
-  const empty = <Card className="p-6 text-center text-sm text-muted">{tab === 'today' ? 'Nothing waiting. See All leads for the rest.' : active || q ? 'No leads match.' : 'No leads yet.'}</Card>;
+  const empty = <Card className="p-6 text-center text-sm text-muted">{tab === 'home' ? 'Nothing waiting. See Leads for the rest.' : active || q ? 'No leads match.' : 'No leads yet.'}</Card>;
 
   return (
     <div className="mx-auto max-w-7xl px-3 pb-10 sm:px-6">
       <header className="flex flex-wrap items-center gap-2 py-3">
         <h1 className="m-0 min-w-0 flex-1 truncate text-lg font-semibold">{data.client.name || 'Your leads'}</h1>
+        {updated ? <span className="text-xs text-muted">Updated {updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span> : null}
         {data.clients.length > 1 ? (
           <Select aria-label="Business" className="w-auto" value={data.client.id}
             onChange={(e) => { setClient(e.target.value); setFilters(NONE); setSearch(''); setData(null); }}>
@@ -150,24 +174,12 @@ function Dashboard() {
         <Button size="sm" variant="ghost" aria-label="Sign out" onClick={signOut}><LogOut /></Button>
       </header>
 
-      <section aria-label="Summary" className="grid grid-cols-4 gap-2 lg:hidden">
-        {[['Leads', num(overview.total)], ['New', num(counts.new)], ['This week', num(overview.week)], ['Win rate', pct(counts.won ?? 0, closed)]].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-border bg-surface px-2 py-1.5">
-            <div className="text-lg font-semibold tabular-nums">{value}</div>
-            <div className="truncate text-[11px] text-muted">{label}</div>
-          </div>
-        ))}
-      </section>
-      <section aria-label="Summary" className="hidden grid-cols-4 gap-3 lg:grid">
-        <Kpi label="Leads" value={num(overview.total)} sub={`${data.client.sites.length} project${data.client.sites.length === 1 ? '' : 's'}`} />
-        <Kpi label="New" value={num(counts.new)} sub="not contacted yet" tone={counts.new ? 'warn' : undefined} />
-        <Kpi label="This week" value={num(overview.week)} sub={`${overview.week_before} the week before`} />
-        <Kpi label="Win rate" value={pct(counts.won ?? 0, closed)} sub={`${counts.won ?? 0} won of ${closed} closed`} tone={counts.won ? 'good' : undefined} />
-      </section>
+      <LeadKpis total={overview.total} totalSub={`${data.client.sites.length} project${data.client.sites.length === 1 ? '' : 's'}`}
+        fresh={counts.new ?? 0} week={overview.week} weekBefore={overview.week_before} won={counts.won ?? 0} closed={closed} />
 
-      <div className="my-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented label="Screen" value={tab} onChange={(v) => { setTab(v as Tab); setMessage(''); }}
-          options={[{ value: 'today', label: 'Today' }, { value: 'all', label: 'Leads' }, { value: 'insights', label: 'Insights' }]} />
+          options={[{ value: 'home', label: 'Home' }, { value: 'all', label: 'Leads' }, { value: 'insights', label: 'Insights' }]} />
         <span className="flex-1" />
         <Button size="sm" variant="primary" onClick={() => setDialog('add')}><Plus />Add lead</Button>
         {tab !== 'insights' ? (
@@ -198,11 +210,17 @@ function Dashboard() {
       ) : null}
       <p role="status" className="m-0 mb-2 text-sm text-muted empty:hidden">{message}</p>
 
-      {tab === 'today' ? (
-        <>
-          <p className="m-0 mb-2 text-sm"><b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days</p>
-          {data.leads.length ? rows : empty}
-        </>
+      {tab === 'home' ? (
+        <div className="flex flex-col gap-3">
+          <section aria-labelledby="follow-up" className="flex flex-col gap-2">
+            <h2 id="follow-up" className="m-0 text-base font-semibold">Follow up now</h2>
+            <p className="m-0 text-sm"><b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days · <b>{todo.new}</b> other new</p>
+            {data.leads.length ? rows : empty}
+            {!every && data.leads.length > FIRST ? <Button size="sm" variant="outline" className="self-center" onClick={() => setEvery(true)}>Show all {data.total}</Button> : null}
+          </section>
+          <LeadGraphs counts={counts} points={trend(overview.created.map((created_at) => ({ created_at })))} channels={data.channels}
+            onStatus={(status) => { setFilters((f) => ({ ...f, status })); setShowFilters(true); setTab('all'); }} />
+        </div>
       ) : null}
       {tab === 'all' ? (
         <>
@@ -219,10 +237,9 @@ function Dashboard() {
           )}
         </>
       ) : null}
-      {tab === 'insights' ? <Insights data={data} site={filters.site} siteName={siteName} version={version}
-        onStatus={(status) => { setFilters((f) => ({ ...f, status })); setShowFilters(true); setTab('all'); }} /> : null}
+      {tab === 'insights' ? <Insights data={data} site={filters.site} siteName={siteName} version={version} /> : null}
 
-      {tab !== 'insights' ? (
+      {tab === 'all' || (tab === 'home' && every) ? (
         <div className="mt-3 flex flex-col items-center gap-2 text-xs text-muted">
           {data.cut ? <Button size="sm" variant="outline" onClick={() => load(data.leads.length)}>Show more</Button> : null}
           <p className="m-0">Showing {data.leads.length} of {data.total}. Leads are kept {data.retention_days} days after the last message.</p>

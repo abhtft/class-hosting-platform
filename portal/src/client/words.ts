@@ -3,5 +3,4 @@ export const WORDS = {
   markReplied: 'Mark as replied',
   how: 'How they got in touch',
   asked: 'What they asked',
-  noLeads: 'No leads yet.',
 };

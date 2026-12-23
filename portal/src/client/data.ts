@@ -4,12 +4,12 @@ import type { Lead } from '@/lib/lead-model';
 
 export type Level = 'hot' | 'interested' | 'neutral';
 export type ClientLead = Lead & {
-  level: Level; channel: string; channels: string[]; needs_reply: boolean; last_at: number; returned: boolean; how: string; unanswered: number; bot: string; todo: '' | 'hot' | 'reply' | 'overdue';
+  level: Level; channel: string; channels: string[]; needs_reply: boolean; last_at: number; returned: boolean; how: string; unanswered: number; bot: string; todo: '' | 'hot' | 'reply' | 'overdue' | 'new';
 };
 export type ListData = {
   client: { id: string; name: string; sites: string[]; role: 'owner' | 'staff'; site_info: { slug: string; name: string; interests: string[] }[] };
   clients: { id: string; name: string }[]; leads: ClientLead[]; total: number; cut: boolean; statuses: string[];
-  counts: Record<string, number>; channels: Record<string, number>; levels: Record<string, number>; todo: { hot: number; reply: number; overdue: number };
+  counts: Record<string, number>; channels: Record<string, number>; levels: Record<string, number>; todo: { hot: number; reply: number; overdue: number; new: number };
   overview: { total: number; week: number; week_before: number; created: number[] }; retention_days: number;
 };
 type Group = { key: string; leads: number; hot: number; won: number };
