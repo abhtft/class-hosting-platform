@@ -11,6 +11,8 @@ const code = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'l
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 
+const focused = []; // every element the script put the keyboard in
+
 class Node {
   constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {}; this.style = {}; this._text = ''; this.parent = null; this.value = ''; this.checked = false; this.disabled = false; this.offsetHeight = 0; }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
@@ -22,7 +24,7 @@ class Node {
   replaceChildren(...kids) { this.children = []; kids.forEach((k) => this.appendChild(k)); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   attachShadow() { return this; }
-  focus() {}
+  focus() { focused.push(this); }
   closest(sel) { const attr = sel.match(/^\[([\w-]+)\]$/)[1]; let n = this; while (n) { if (n.hasAttribute && n.hasAttribute(attr)) return n; n = n.parent; } return null; }
   querySelector(sel) { return this.all().find((n) => n !== this && sel === 'input[name=name]' && n.tagName === 'INPUT' && n.attrs.name === 'name') || null; }
   set textContent(v) { this._text = String(v); this.children = []; }
@@ -69,7 +71,7 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
     (docListeners.click || []).forEach((fn) => fn(e));
     return prevented;
   };
-  return { body, posts, window, click, timers, local };
+  return { body, posts, window, document, click, timers, local };
 }
 
 const pillOf = (b) => b.body.find((n) => n.attrs.class === 'pill');
@@ -177,6 +179,34 @@ const say = (m) => console.log(`  ok  ${m}`);
   await settle();
   assert.equal(pillOf(b).style.display, 'none');
   say('<meta name="lead-widget" content="button-off"> hides the pill on that page');
+}
+
+// ---- a card that opens by itself does not take the keyboard, and waits while the visitor types ----
+{
+  const b = browser({ config: { trigger: 'time' } });
+  await settle();
+  const timer = b.timers.find((t) => t.ms === 20000);
+  focused.length = 0;
+  b.document.activeElement = new Node('input'); // the visitor is in the page's own search or sign-in field
+  timer.fn();
+  assert.equal(cardOf(b), undefined, 'the card stays away while the visitor types');
+  timer.fn();
+  const again = b.timers.filter((t) => t.ms === 5000);
+  assert.equal(again.length, 1, 'it looks again later, once');
+  b.document.activeElement = b.body;
+  again[0].fn();
+  await settle();
+  assert.ok(cardOf(b), 'it opens when they are done');
+  assert.equal(focused.length, 0, 'and leaves the keyboard where it was');
+  say('a card that opens by itself waits while the visitor types and never takes the keyboard');
+
+  const c = browser();
+  await settle();
+  pillOf(c).listeners.click[0]();
+  await settle();
+  assert.equal(focused.length, 1, 'a card the visitor opened starts in the name field');
+  assert.equal(focused[0].attrs.name, 'name');
+  say('a card the visitor opened still starts in the name field');
 }
 
 console.log('test_lead_widget.mjs: the Enquire button can sit anywhere; the card and its backend are the same');
