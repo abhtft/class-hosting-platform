@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Backend keys as JSON (Lambda and portal; no AWS resource change; no kit change).** A website's backend keys now show in two parts: **Platform keys** (set by the platform, such as the AI, storage, knowledge, sign-in and granted-resource keys) by name only and locked, and **Your keys** with their values, editable in a form or, with the **Edit as JSON** switch, as one flat JSON object to copy, edit or paste over. A save makes the user's own keys exactly what is shown; keys left out are deleted, the platform's are never touched. The owner and admins get the same editor from a project's details (Backend, **Keys…**). The server refuses any save that names a platform key, a bad name, a value that is not text, or too much, and writes nothing. New routes: `GET /api/student/backend/env`, `PUT /api/student/backend/env/all`, and the same under `/api/admin/tokens/{id}/backend/env` (not owner-only). The token view gains `platform_env_names`. This replaces the old rule that values are write-only (R9): only the user's own values are readable, only through these never-cached routes.
+- **What you must do:** `plan` and `apply` (Lambda code), then `portal-publish`.
+- **Tests:** `tests/test_backend.py` (keys editor block), `portal/src/lib/env-json.test.ts`, `portal/src/App.test.tsx`.
+
 **Client app: Insights (Lambda and client app; no AWS resource change; no kit change).** Leads by source, interest and project with how many are hot or won, and how many people the bot could not answer (counted from now on; no message text is kept).
 - **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entries below.
 - **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_capture.py`.
