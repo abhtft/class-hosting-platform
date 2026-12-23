@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 23 Dec 2026, through PR #164 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 23 Dec 2026, through PR #171 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 23 Dec | **F-copy-to-dev** Copy to dev: a button on a live project packs its code, switches and key names, and the dev portal brings it in as a `zz-` copy for 7 days, without customer data ([docs/COPY_TO_DEV.md](docs/COPY_TO_DEV.md)). Step 3 of 3 of the plan "Fixing bugs on live projects" | Merged | #170 (Claude), on top of #168 | On dev, set both addresses to dev itself and copy one `zz-` project; then live |
 | 23 Dec | **F-preview** Versions of Make live: the last 10 with date and name, Bring back on any of them, today's live site saved as version 1 (`node setup.mjs save-live`), versions in backups and moves. Step 2 of 3 of the plan "Fixing bugs on live projects" | Merged | #168 (Claude), on top of #167 | On dev, switch previews on, run `save-live`, then Make live twice and bring version 1 back |
 | 23 Dec | **F-preview** A live site changes only by Make live: with previews on, every live publish by token or old deploy key is refused and portal uploads go to the preview; `plan --enable preview` in the setup tool; Google sign-in on previews. Step 1 of 3 of the plan "Fixing bugs on live projects" (then versions, then Copy to dev) | Merged | #167 (Claude) | Keep previews off on live until the versions PR (#168) is in, then follow docs/PREVIEW.md on dev |
 | 23 Dec | **F-next-step** Studio 2.0 Phase 3b: a lead's status starts the site's next-step bot through the workflow engine (lead setting `next_step`; plan: [docs/plans/F-next-step.md](docs/plans/F-next-step.md)) | Merged | #171 (Claude) | Dev `plan`, `apply`; an n8n flow for `next_step` jobs |

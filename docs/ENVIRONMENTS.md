@@ -35,6 +35,8 @@ The real domain never goes into this repository. One AWS budget (about $15 a mon
 
 **Same account, so names matter.** The per-stack parameter and AI secret names come from one installer change ([#71](https://github.com/abhtft/class-hosting-platform/pull/71), merged 2026-12-14). Student backends (`sd-<site>` functions, queues, tables, buckets and roles) still share one name space in the account, so every dev site name starts with `zz-` and the live platform never uses that prefix. A dev site with a live site's name would overwrite the live site's backend.
 
+**A copy of a live project on dev** (to find a bug): [COPY_TO_DEV.md](COPY_TO_DEV.md). It is always a `zz-` project and brings no customer data.
+
 ## 3. The weekly loop
 
 1. **Monday to Saturday:** feature branches open pull requests to `develop`; CI runs; they merge.

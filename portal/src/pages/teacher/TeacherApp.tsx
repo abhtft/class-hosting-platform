@@ -4,6 +4,7 @@ import { BarChart3, BookOpen, FolderKanban, Home, Inbox, Settings, Users } from 
 import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { AppShell, type NavItem } from '@/components/shell/AppShell';
 import { useCommands } from '@/lib/commands';
+import { rememberTicket } from '@/lib/copies';
 import { navigate, useRoute } from '@/lib/router';
 import { setSession, useSession } from '@/lib/session';
 import { S } from '@/lib/strings';
@@ -18,6 +19,7 @@ const ProjectsPage = lazy(() => import('./projects/ProjectsPage').then((m) => ({
 const LibraryPage = lazy(() => import('./library/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const InsightsPage = lazy(() => import('./insights/InsightsPage').then((m) => ({ default: m.InsightsPage })));
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const BringInPage = lazy(() => import('./bring-in/BringInPage').then((m) => ({ default: m.BringInPage })));
 const LeadsPage = lazy(() => import('./leads/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 import { NotFound } from '../NotFound';
 
@@ -27,7 +29,7 @@ function accountLabel(staff?: StaffInfo) {
   return S.app.owner;
 }
 
-const SECTIONS = ['home', 'inbox', 'projects', 'leads', 'insights', 'library', 'settings'] as const;
+const SECTIONS = ['home', 'inbox', 'projects', 'leads', 'insights', 'library', 'settings', 'bring-in'] as const; // bring-in has no menu entry: Copy to dev on the other platform opens it
 
 function TeacherSignedIn() {
   const route = useRoute();
@@ -66,6 +68,8 @@ function TeacherSignedIn() {
         return <LibraryPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'bring-in':
+        return <BringInPage />;
       default:
         return <NotFound />;
     }
@@ -83,5 +87,7 @@ function TeacherSignedIn() {
 
 export function TeacherApp() {
   const session = useSession('teacher');
+  const route = useRoute();
+  if (!session && route.parts[1] === 'bring-in' && route.query.get('code')) rememberTicket({ from: route.query.get('from') ?? '', code: route.query.get('code') ?? '' }); // for the way back from Google
   return session ? <TeacherSignedIn /> : <TeacherLogin />;
 }

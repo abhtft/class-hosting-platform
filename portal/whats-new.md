@@ -5,6 +5,7 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- Copy to dev, when the owner sets it up, makes a copy of a live project on the dev platform to fix a bug on. Customer data stays on live.
 - Each project lists its last 10 live versions, with the date and who pressed Make live. Bring back makes an older one live again.
 - When previews are on, a live site changes only when a person presses Make live. The Upload page and the Backend upload send to the preview.
 - A website's backend keys show their values and can be edited as JSON, to copy them or paste a set from another website. The platform's own keys stay locked and show by name only.

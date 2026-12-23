@@ -811,6 +811,36 @@
       ]
     },
     {
+      "key": "tokens.copyDays",
+      "group": "tokens",
+      "title": "Days a copy from another platform lives",
+      "help": "How many days the token of a project made with Copy to dev is valid. Copying the project again starts the days again. After that the copy goes offline like any project.",
+      "unit": "days",
+      "default": 7,
+      "min": 1,
+      "max": 60,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "copies.COPY_DAYS"
+      ]
+    },
+    {
+      "key": "tokens.copyCodeMinutes",
+      "group": "tokens",
+      "title": "Minutes a Copy to dev code works",
+      "help": "How long the one-time code of Copy to dev works. Whoever has the code in that time can fetch the packed project and the ticked keys once.",
+      "unit": "minutes",
+      "default": 10,
+      "min": 2,
+      "max": 30,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "copies.CODE_SECONDS"
+      ]
+    },
+    {
       "key": "tokens.revealsPerHour",
       "group": "tokens",
       "title": "Times per hour the admin can show a master token",
@@ -4991,6 +5021,28 @@
       "template": "Parameter:PortalAlias"
     },
     {
+      "key": "install.copyToPortal",
+      "group": "install",
+      "title": "Copy to dev: where a copy goes",
+      "help": "The portal address of the platform that Copy to dev sends a copy of a project to, for example https://deploy.dev.example.com (docs/COPY_TO_DEV.md). Empty means there is no such button.",
+      "unit": "address",
+      "default": "",
+      "scope": "deploy",
+      "risk": "security",
+      "template": "Parameter:CopyToPortal"
+    },
+    {
+      "key": "install.copyFromPortals",
+      "group": "install",
+      "title": "Copy to dev: whose copies are taken",
+      "help": "The portal addresses this platform takes copies from, up to 3 with commas between them (docs/COPY_TO_DEV.md). It never fetches from any other address. Empty means it takes none.",
+      "unit": "addresses",
+      "default": "",
+      "scope": "deploy",
+      "risk": "security",
+      "template": "Parameter:CopyFromPortals"
+    },
+    {
       "key": "install.previewEnabled",
       "group": "install",
       "title": "Preview addresses for projects",
@@ -5554,6 +5606,8 @@
     {"code": "ai_router.PAUSE_CAP", "reason": "Longest pause before a busy route is tried again (4 s), and the longest Retry-After kept: more would leave no time for the next route."},
     {"code": "ai_router.RESERVE_SECONDS", "reason": "Seconds kept free at the end of an AI call (1) for the caller's own work after the answer: part of the time limit's design, not a tuning knob."},
     {"code": "ai_router.MIN_TRY_SECONDS", "reason": "Shortest try worth making (2 s): a model cannot answer faster, so the call stops instead of a try that is sure to time out."},
+    {"code": "copies.FORMAT", "reason": "Version of the package two platforms exchange with Copy to dev (1): part of the format, not a limit."},
+    {"code": "copies.MAX_ANSWER_BYTES", "reason": "Largest answer read from the other platform's server (512 KB): a guard on one read, not a limit an admin tunes."},
     {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Bring back (10): the versions the portal lists, private zips under releases/, not a limit an admin tunes."},
     {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit an admin tunes."},
     {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit an admin tunes."},

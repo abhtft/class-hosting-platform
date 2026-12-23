@@ -711,6 +711,21 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   console.log('  ok  plan changes nothing; apply runs only the plan shown, once; data-holding replacements and changed plans are refused');
 }
 
+// ---------- Copy to dev's two addresses ----------
+{
+  const run = async (change) => { const f = fakeAws({ stack: 'UPDATE_COMPLETE' }); await engine.plan(context(f).ctx, change); return f.calls.find((a) => a.includes('deploy') && a.includes('--no-execute-changeset')); };
+  assert.ok(!(await run({})).some((x) => /^Copy(To|From)Portal/.test(x)), 'a plan that names none passes none, so the stack keeps its own');
+  const set = await run({ copyTo: 'https://Deploy.Dev.Example/', copyFrom: 'https://deploy.live.example, https://deploy.dev.example' });
+  assert.ok(set.includes('CopyToPortal=https://deploy.dev.example') && set.includes('CopyFromPortals=https://deploy.live.example,https://deploy.dev.example'), JSON.stringify(set));
+  assert.ok((await run({ copyTo: 'none' })).includes('CopyToPortal='), 'none clears it');
+  for (const bad of ['http://deploy.dev.example', 'deploy.dev.example', 'https://a.example/path', 'https://a.example,https://b.example', '', 'https://a.example:8443']) {
+    const f = fakeAws({ stack: 'UPDATE_COMPLETE' });
+    await fails(() => engine.plan(context(f).ctx, { copyTo: bad }), /--copy-to takes one portal address/);
+    assert.ok(!f.calls.some((a) => a.includes('--no-execute-changeset')), `${bad}: nothing is planned`);
+  }
+  console.log('  ok  plan --copy-to and --copy-from set, keep or clear the two addresses of Copy to dev');
+}
+
 // ---------- after an upgrade from a release package the teacher is told how to update the editor tools ----------
 {
   writeFileSync(join(repo, 'release.json'), JSON.stringify({ repo: 'someone/class-platform', version: '1.2.0', tag: 'v1.2.0', url: 'https://github.com/someone/class-platform/releases/download/v1.2.0/class-platform-teacher-1.2.0.tgz' }));

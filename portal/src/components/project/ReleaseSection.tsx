@@ -19,7 +19,7 @@ type Full = Release & { request?: { at?: number; parts?: string[] } | null };
 type Ask = { key: keyof typeof C; path: string; body: Record<string, unknown>; text: string; note?: boolean; danger?: boolean; live?: boolean }; // live: it changes the live site
 const when = (s?: number) => (s ? new Date(s * 1000).toLocaleString('en-IN') : '');
 const partList = (v: ReleaseVersion) => (v.parts || []).map((p) => R.partNames[p] ?? p).join(R.and);
-const about = (v: ReleaseVersion) => [when(v.at), v.who ? R.by(v.who) : '', v.approved_by ? R.approvedBy(v.approved_by) : '', partList(v), v.from ? R.copyOf(v.from) : '', v.saved ? R.savedAsIs : ''].filter(Boolean).join(' · ');
+const about = (v: ReleaseVersion) => [when(v.at), v.who ? R.by(v.who) : '', v.approved_by ? R.approvedBy(v.approved_by) : '', partList(v), v.from ? R.copyOf(v.from) : '', v.saved ? R.savedAsIs : '', v.copied ? R.broughtIn : ''].filter(Boolean).join(' · ');
 const shown = (url?: string) => String(url || '').replace('https://', '').replace(/\/$/, '');
 
 export function ReleaseSection({ release, base, role, who, onChanged }: { release?: Full | null; base: string; role: Role; who: 'user' | 'admin'; onChanged: () => void }) {

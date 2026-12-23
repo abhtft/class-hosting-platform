@@ -242,6 +242,11 @@ await step('save-live: the owner\'s command keeps today\'s live site of every pr
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('copy to dev: the live side packs code, switches and key names and is only read, a one-time code, the dev side makes a zz- copy, ticked values only and never logged, nothing that is not the copy is touched', () => {
+  const r = spawnSync(python, [join(here, 'test_copies.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('background jobs: teacher limits, the job function, start and read through the gateway, runner, failures, limits, removal', () => {
   const r = spawnSync(python, [join(here, 'test_jobs.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

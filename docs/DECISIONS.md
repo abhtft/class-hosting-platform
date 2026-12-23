@@ -216,3 +216,8 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.
+
+## 2026-12-23: A live bug is worked on in a copy on dev, handed over with a one-time code
+- **Decision.** Copy to dev packs a project on live and brings it in on dev, each step pressed by a person signed in there. The two servers share no key: a code that works once, for 10 minutes, is the whole permission. Key values go only when ticked.
+- **Why.** Most bugs are expected in the platform, and a copy beside `develop` shows them without touching customers. A standing link between the platforms would let a break-in on dev reach live.
+- **Cost/limits.** No customer data comes along, so a bug that depends on it may not show. Nothing is copied back: a platform fix is released, a site fix is deployed and made live on the live project.

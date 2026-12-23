@@ -247,6 +247,8 @@ export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
   p.RoutingEndpoint = config.tenant?.routingEndpoint ?? '';
   for (const [k, v] of Object.entries(config.capacity ?? {})) if (CAPACITY_DEFAULTS[k] !== v) p[k] = v; // only what differs from the defaults
   for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // a first install sets these; an update passes only a name the live stack does not have yet (plan)
+  if (config.copyTo !== undefined) p.CopyToPortal = config.copyTo; // Copy to dev's two addresses: only a plan that names one passes it; without it the stack keeps its own
+  if (config.copyFrom !== undefined) p.CopyFromPortals = config.copyFrom;
   if (config.alertParam) p.AlertEmailParameter = config.alertParam; // only when set: a stack that has one keeps it, and an empty value would switch the alarms off
   return Object.entries(p).map(([k, v]) => `${k}=${v}`);
 }
@@ -690,12 +692,24 @@ const summarise = (changes) => changes.map((c) => c.ResourceChange).filter(Boole
 
 export const planId = (changeSetId, items) => createHash('sha256').update(JSON.stringify([changeSetId, items])).digest('hex').slice(0, 16);
 
+/** One portal address, or a few with commas between them, as the template takes them; "none" clears the setting. */
+export function portalAddresses(text, flag, most) {
+  if (String(text).trim() === 'none') return '';
+  const list = String(text).split(',').map((a) => a.trim().toLowerCase().replace(/\/+$/, '')).filter(Boolean);
+  if (!list.length || list.length > most || list.some((a) => !/^https:\/\/[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(a))) {
+    throw new InstallError(`${flag} takes ${most === 1 ? 'one portal address' : `up to ${most} portal addresses, with commas between them`}, for example https://deploy.example.com, or "none".`);
+  }
+  return list.join(',');
+}
+
 /** Describe what a deploy would change, in plain words, without changing anything. `change` edits the stored configuration (for example turning a feature on). */
 export async function plan(ctx, change = {}) {
   const state = currentState(ctx);
   if (!state) throw new InstallError('Nothing is installed from this folder yet.', `Run \`${cli(ctx)} install\` first.`);
   if (state.phase !== 'ready') throw new InstallError(`The install is not finished (step: ${state.phase}).`, 'Finish the install first.');
   const config = normalise({ ...state, ...change, features: change.features ?? state.features, stack: state.stack, profile: ctx.profile || state.profile });
+  config.copyTo = change.copyTo === undefined ? undefined : portalAddresses(change.copyTo, '--copy-to', 1);
+  config.copyFrom = change.copyFrom === undefined ? undefined : portalAddresses(change.copyFrom, '--copy-from', 3);
   const found = preflight({ ...ctx, stack: config.stack });
   const live = stackOutputs({ ...ctx, stack: config.stack });
   config.tenant = tenantFromParameters(live.parameters); // the live stack is the truth: an update must never clear the ids it already has

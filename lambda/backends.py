@@ -243,7 +243,8 @@ def inspect_zip(archive):
     return ENTRY_FILES[found[0]]
 
 
-def publish(item, now):
+def publish(item, now, own_env=None):
+    """own_env: a new function's own variables (a copy from another platform, copies.py); by default the ones a move left for it."""
     _require_can_deploy(item, now)
     bucket, slug = os.environ["BUCKET"], item["slug"]
     key = f"uploads/{slug}-backend.zip"
@@ -271,7 +272,7 @@ def publish(item, now):
     import auth
     import capabilities  # resources the teacher granted this app (resource_requests.py): their names, and the app's own role
     ai_vars = {**ai.env_for(item), **storage.env_for(item), **knowledge.env_for(item), **auth.env_for(item), **capabilities.env_for(item)}
-    saved, saved_param = ({}, None) if b.get("function_name") else _moved_env(slug)
+    saved, saved_param = ({}, None) if b.get("function_name") else (own_env, None) if own_env is not None else _moved_env(slug)
     variables = {**saved, **ai_vars}  # what the platform sets wins over what was saved
     if saved and (len(variables) > MAX_ENV_VARS or sum(len(k) + len(v) for k, v in variables.items()) > MAX_ENV_BYTES):
         portal.log("backend_moved_env_too_large", slug=slug)
