@@ -155,4 +155,6 @@ grants = re.findall(r"Resource: !Sub '\$\{SitesBucket\.Arn\}/previews/\*'\n\s+Co
 assert grants == ["arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"], "only the main distribution reads previews"
 assert policy.count("/previews/*") == 1 and re.search(r"- !If\n            - UsePreview\n            - Sid: CloudFrontReadsPreviews", policy)
 assert template.count("- !Sub '${SitesBucket.Arn}/previews/*'") == 2, "the portal and the sweeper may write and move previews"
+cognito = re.search(r"Action: \[(cognito-idp:[^\]]+)\]", template).group(1)
+assert "cognito-idp:UpdateUserPoolClient" in cognito, "sign-in on the preview adds its address to the app's client (auth.ensure_preview_addresses)"
 print("test_preview.py: preview side off by default, private, separate from the live site, marked noindex, offline with the site")

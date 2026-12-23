@@ -4,7 +4,7 @@ POST /upload-url  -> presigned S3 PUT URL for uploads/<student>.zip
 POST /publish     -> unzip into sites/<student>/, remove stale files, invalidate CloudFront
 
 Auth: header `x-deploy-key: <student>.<secret>`, checked against the
-{"student": "secret"} JSON map stored in SSM Parameter Store.
+{"student": "secret"} JSON map stored in SSM Parameter Store. With preview sites on (PreviewEnabled) these keys are refused (docs/PREVIEW.md).
 """
 import hmac
 import io
@@ -71,6 +71,11 @@ def handler(event, context):
     if isinstance(event.get("ai_routes"), dict) and "rawPath" not in event and "requestContext" not in event:
         import ai_routes  # the terminal's direct call (node setup.mjs ai-routes): only an invoke with AWS credentials has this shape
         return ai_routes.admin_command(event)
+    if isinstance(event.get("releases"), dict) and "rawPath" not in event and "requestContext" not in event:
+        import portal  # the same kind of direct call: node setup.mjs save-live
+        import releases
+        portal.pack_site = pack_site
+        return releases.owner_command(event["releases"], int(time.time()))
     path = event.get("rawPath", "")
     if path.startswith("/api/"):
         import portal
@@ -80,6 +85,7 @@ def handler(event, context):
         portal.apply_site_chat = apply_site_chat
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         portal.publish_live = live_publish  # Make live (releases.py) publishes through the same live path as a token publish
+        portal.pack_site = pack_site
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         if path in ("/api/student/preview/upload-url", "/api/student/preview/publish") and event["requestContext"]["http"]["method"] == "POST":
@@ -95,6 +101,10 @@ def handler(event, context):
     name = authenticate(event)
     if not name:
         return reply(401, error="Invalid or missing x-deploy-key. Ask an admin for your deploy key.")
+    if preview_mod.enabled():  # a deploy key from before tokens has no project, so no preview and no Make live: it can't publish at all
+        import releases
+        print(json.dumps({"deploy_key_refused": name}))
+        return reply(403, error=releases.KEY_REFUSED)
 
     route = event.get("routeKey", "")
     try:
@@ -129,7 +139,7 @@ def portal_deploy(portal, event, publish_now, side="live"):
             result.pop("kept", None)
             return result
         import releases
-        releases.refuse_live_publish(item)  # "preview first": the token publishes previews only; Make live is in the portal
+        releases.refuse_live_publish(item)  # with preview sites on, the token publishes previews only; Make live is in the portal
         if not publish_now:
             return upload_url(item["slug"])
         result = live_publish(item)
@@ -262,6 +272,46 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
     if preview:
         response["kept"] = kept  # read (and removed) by portal_deploy; never part of the answer's body
     return response
+
+
+def pack_site(name, alias=None):
+    """The opposite of publish: the site's live files (or, for a site taken offline, its archived ones) as a zip that publish takes again. The lines
+    the platform added to the pages (lead card, chat bubble) and the robots.txt and sitemap.xml it made are left out: publishing adds today's again.
+    None when there is no site."""
+    import leads
+    import site_baseline
+    import site_chat_switch
+    prefix, keys = "", []
+    for prefix in (f"sites/{name}/", f"archive/{name}/"):
+        keys = list_keys(prefix)
+        if keys:
+            break
+    if not keys:
+        return None
+
+    def read(key):
+        path = key[len(prefix):]
+        data = s3.get_object(Bucket=BUCKET, Key=key)["Body"].read()
+        if path.lower().endswith((".html", ".htm")):
+            data = site_chat_switch.inject(leads.inject(data, None), None)
+        return path, data
+
+    made, buffer = {}, io.BytesIO()
+    with ThreadPoolExecutor(max_workers=16) as pool, zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for start in range(0, len(keys), 64):  # in groups, so a big site is never in memory twice
+            for path, data in pool.map(read, keys[start:start + 64]):
+                if path in ("robots.txt", "sitemap.xml", "index.html", "_routes.json"):
+                    made[path] = data
+                if path not in ("robots.txt", "sitemap.xml"):
+                    archive.writestr(path, data)
+        added = site_baseline.extra_files(site_url(alias or name), made.get("index.html", b""), site_baseline.parse_routes(made.get("_routes.json")), set())
+        for path in ("robots.txt", "sitemap.xml"):
+            if path in made and made[path] != added.get(path):
+                archive.writestr(path, made[path])
+    if buffer.tell() > MAX_ZIP_BYTES:
+        import portal
+        raise portal.PortalError(400, f"The live site is {buffer.tell() // 1048576} MB as a zip, over the limit of {MAX_ZIP_BYTES // 1048576} MB, so it can't be saved as a version. Ask an admin.")
+    return buffer.getvalue()
 
 
 def page_bytes(path, data, leads_tag, chat_tag=None, preview=False):

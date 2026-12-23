@@ -1,9 +1,10 @@
-// The user's Backend card (the classic page's backend.js, native): upload, state, run meter, environment variables, platform AI and
+// The user's Backend card (the classic page's backend.js, native): upload, state, run meter, environment variables (the keys editor), platform AI and
 // storage, logs and removal. Deploying moves one step per status call, so the card polls while the function is being created.
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { BACKEND_LIMITS, analyzeBackend } from '@web/backend-check.js';
 import { buildZip } from '@web/zip.js';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { EnvEditor } from '@/components/project/EnvEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,17 +12,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { Input, Select } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import type { Own, Split } from '@/lib/env-json';
 import { day, num, usd } from '@/lib/format';
 import type { StudentToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
-import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 const B = S.student.backend;
 const MB = 1048576;
 type Usage = { used: number; limit: number; period: string; resets_at?: number };
 type Backend = { available?: boolean; enabled?: boolean; state?: string; error?: string; runtime?: string; deployed_at?: number; env_names: string[];
-  limits: { timeout_seconds: number; memory_mb: number; zip_mb: number }; usage?: Usage };
+  limits: { timeout_seconds: number; memory_mb: number; zip_mb: number }; usage?: Usage; preview?: { state?: string; error?: string; runtime?: string; deployed_at?: number } };
 type Ai = { available?: boolean; enabled?: boolean; provider?: string; model?: string; env_names: string[]; limit_usd: number; used_usd: number; period: string;
   approx_calls?: number; key_active?: boolean; timeout_seconds?: number };
 type StorageLimits = { files_mb: number; max_files: number; data_mb: number; max_items: number; ops_limit: number; ops_period: string; max_value_kb: number; max_file_mb: number };
@@ -69,7 +70,10 @@ function RunMeter({ u }: { u?: Usage }) {
   );
 }
 
-function Uploader({ b, onToken, setError }: { b: Backend; onToken: OnToken; setError: (e: string) => void }) {
+/** With previews on, an upload goes to the preview backend (`side`); the live backend changes only with Make live. */
+function Uploader({ b, side, onToken, setError }: { b: Backend; side: boolean; onToken: OnToken; setError: (e: string) => void }) {
+  const base = side ? '/api/student/backend/preview' : '/api/student/backend';
+  const words = side ? B.side : B.upload;
   const [picked, setPicked] = useState<Picked | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -94,12 +98,12 @@ function Uploader({ b, onToken, setError }: { b: Backend; onToken: OnToken; setE
       setStatus(B.upload.preparing);
       const blob = picked.mode === 'zip' ? picked.file : await buildZip(picked.result.files);
       if (blob.size > BACKEND_LIMITS.zipBytes) throw new Error(B.upload.tooBig((blob.size / MB).toFixed(1), BACKEND_LIMITS.zipBytes / MB));
-      const { uploadUrl } = await call<{ uploadUrl: string }>('/api/student/backend/upload-url', 'POST');
+      const { uploadUrl } = await call<{ uploadUrl: string }>(`${base}/upload-url`, 'POST');
       setStatus(B.upload.uploading);
       const put = await fetch(uploadUrl, { method: 'PUT', body: blob });
       if (!put.ok) throw new Error(B.upload.rejected(put.status));
       setStatus(B.upload.deploying);
-      const { token } = await call('/api/student/backend/publish', 'POST');
+      const { token } = await call(`${base}/publish`, 'POST');
       setPicked(null);
       setStatus('');
       onToken(token);
@@ -122,40 +126,24 @@ function Uploader({ b, onToken, setError }: { b: Backend; onToken: OnToken; setE
           {checks.map((c, i) => <li key={i} className="flex gap-2 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0"><span aria-hidden="true">{ICONS[c.level]}</span><span>{c.text}</span></li>)}
         </ul>
       ) : null}
-      <div><Button variant="primary" disabled={!ok || busy} onClick={upload}>{b.state === 'ready' ? B.upload.again : B.upload.first}</Button></div>
+      <div><Button variant="primary" disabled={!ok || busy} onClick={upload}>{(side ? b.preview?.state : b.state) === 'ready' ? words.again : words.first}</Button></div>
       {status ? <p className="m-0 text-sm text-muted" role="status">{status}</p> : null}
     </div>
   );
 }
 
-function EnvSection({ b, onToken, setError }: { b: Backend; onToken: OnToken; setError: (e: string) => void }) {
-  const [name, setName] = useState('');
-  const [value, setValue] = useState('');
-  const save = async () => {
-    setError('');
-    try {
-      const { token } = await call('/api/student/backend/env', 'PUT', { name: name.trim(), value });
-      toast(B.env.saved, { tone: 'success' });
-      setName('');
-      setValue('');
-      onToken(token);
-    } catch (e) { setError((e as Error).message); }
-  };
-  const remove = async (n: string) => {
-    try { onToken((await call(`/api/student/backend/env/${encodeURIComponent(n)}`, 'DELETE')).token); } catch (e) { setError((e as Error).message); }
-  };
+function EnvSection({ onToken }: { onToken: OnToken }) {
+  // the keys editor (F-env-json): the user's own values, the platform's names only; one save replaces the user's keys
+  const load = useCallback(() => call<{ env: Split }>('/api/student/backend/env').then((r) => r.env), []);
+  const save = useCallback(async (variables: Own) => {
+    const r = await call<{ env: Split; token: StudentToken }>('/api/student/backend/env/all', 'PUT', { variables });
+    onToken(r.token);
+    return r.env;
+  }, [onToken]);
   return (
     <Section title={B.env.title}>
       <p className="m-0 text-xs text-muted">{B.env.text}</p>
-      {b.env_names.length ? b.env_names.map((n) => (
-        <div key={n} className="flex items-center gap-2 text-sm"><code>{n}</code><span className="text-muted" aria-hidden="true">••••••</span>
-          <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(n)}>{B.env.remove}</Button></div>
-      )) : <p className="m-0 text-sm text-muted">{B.env.none}</p>}
-      <form className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <Input placeholder={B.env.name} aria-label={B.env.nameLabel} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-        <Input type="password" placeholder={B.env.value} aria-label={B.env.valueLabel} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
-        <Button type="submit" size="sm" variant="primary">{B.env.save}</Button>
-      </form>
+      <EnvEditor load={load} save={save} />
     </Section>
   );
 }
@@ -235,19 +223,28 @@ export function BackendCard({ t, onToken }: { t: StudentToken; onToken: OnToken 
   const b = t.backend as Backend | undefined;
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const side = Boolean(t.release?.available); // previews are on: uploads and removal here are the preview backend's
   const creating = b?.state === 'creating';
+  const previewCreating = side && b?.preview?.state === 'creating';
+  const polling = creating || previewCreating;
   useEffect(() => {
-    if (!creating) return;
+    if (!polling) return;
+    const path = previewCreating ? '/api/student/backend/preview' : '/api/student/backend';
     let id = 0;
     const poll = async (wait: number) => {
       id = window.setTimeout(async () => {
-        try { const out = await call('/api/student/backend'); onToken(out.token); if ((out.token.backend as Backend | undefined)?.state === 'creating') poll(3000); }
+        try {
+          const out = await call(path);
+          onToken(out.token);
+          const now = out.token.backend as Backend | undefined;
+          if ((previewCreating ? now?.preview?.state : now?.state) === 'creating') poll(3000);
+        }
         catch { poll(8000); }
       }, wait);
     };
     poll(3000);
     return () => window.clearTimeout(id);
-  }, [creating, onToken]);
+  }, [polling, previewCreating, onToken]);
   if (!b || !b.available) return null;
   const site = t.url.replace(/\/$/, '');
   const node = b.runtime === 'nodejs22.x';
@@ -255,7 +252,7 @@ export function BackendCard({ t, onToken }: { t: StudentToken; onToken: OnToken 
   const st = t.storage as Storage | undefined;
   const remove = async () => {
     setConfirm(false);
-    try { onToken((await call('/api/student/backend', 'DELETE')).token); } catch (e) { setError((e as Error).message); }
+    try { onToken((await call(side ? '/api/student/backend/preview' : '/api/student/backend', 'DELETE')).token); } catch (e) { setError((e as Error).message); }
   };
   if (!b.enabled && b.state === 'none') {
     return (
@@ -282,18 +279,29 @@ export function BackendCard({ t, onToken }: { t: StudentToken; onToken: OnToken 
                 <p className="m-0 text-sm">{B.tryIt} <a href={`${site}/api/health`} target="_blank" rel="noopener" className="text-fg">{`${site}/api/health`}</a> {B.oneRun}</p>
               </>
             ) : null}
-            {!creating ? <Uploader b={b} onToken={onToken} setError={setError} /> : null}
-            {b.state === 'ready' ? <EnvSection b={b} onToken={onToken} setError={setError} /> : null}
+            {side ? (
+              <>
+                <p className="m-0 text-sm">{B.side.text}</p>
+                {previewCreating ? <Note tone="info">{B.side.creating}</Note> : null}
+                {b.preview?.state === 'failed' ? <Note tone="bad">{B.side.failed(b.preview.error ?? '')}</Note> : null}
+                {b.preview?.state === 'ready' ? (
+                  <div className="flex items-center gap-2 text-sm"><Badge tone="outline">{B.side.ready}</Badge>
+                    <span className="text-muted">{B.runtime(b.preview.runtime === 'nodejs22.x')}{b.preview.deployed_at ? ` · ${B.deployed(day(b.preview.deployed_at))}` : ''}</span></div>
+                ) : null}
+              </>
+            ) : null}
+            {!polling ? <Uploader b={b} side={side} onToken={onToken} setError={setError} /> : null}
+            {b.state === 'ready' ? <EnvSection onToken={onToken} /> : null}
             {a?.available ? <AiSection a={a} node={node} onToken={onToken} /> : null}
             {st?.available ? <StorageSection s={st} node={node} /> : null}
             {b.state === 'ready' ? <Logs /> : null}
           </>
         ) : null}
-        {b.state !== 'none' ? <div><Button size="sm" variant="outline" className="text-danger" onClick={() => setConfirm(true)}>{B.remove}</Button></div> : null}
+        {(side ? (b.preview?.state ?? 'none') : b.state) !== 'none' ? <div><Button size="sm" variant="outline" className="text-danger" onClick={() => setConfirm(true)}>{side ? B.side.remove : B.remove}</Button></div> : null}
         {error ? <p className="m-0 text-sm text-danger" role="alert">{error}</p> : null}
       </CardContent>
       <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent title={B.removeTitle} description={B.removeText}>
+        <DialogContent title={side ? B.side.removeTitle : B.removeTitle} description={side ? B.side.removeText : B.removeText}>
           <div className="flex justify-end gap-2">
             <DialogClose asChild><Button variant="ghost">{VERBS.cancel}</Button></DialogClose>
             <Button variant="danger" onClick={remove}>{B.removeOk}</Button>

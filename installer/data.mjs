@@ -22,7 +22,7 @@ import { awsCall, InstallError, repoVersion, stackOutputs } from './engine.mjs';
 
 export const FORMAT = 1;
 const BATCH = 25;
-const FOLDERS = ['sites', 'archive', 'userdata', 'knowledge', 'projects', 'chatwoot-media', 'feedback']; // the bucket's prefixes that hold a class's files, books, project source files, Chatwoot media and feedback screenshots (portal/ is republished, uploads/ is temporary, worker/ is rebuilt)
+const FOLDERS = ['sites', 'archive', 'userdata', 'knowledge', 'projects', 'chatwoot-media', 'feedback', 'releases']; // the bucket's prefixes that hold a class's files, books, project source files, Chatwoot media, feedback screenshots and the kept versions of Make live (portal/ is republished, uploads/ is temporary, worker/ is rebuilt)
 // the two optional tables: the stack output that names them, the CloudFormation resource to ask for when an older stack has no such output, and the file in the backup
 const EXTRA_TABLES = [
   { key: 'chatwoot', output: 'ChatwootTableName', resource: 'ChatwootTable', file: 'chatwoot.json', feature: 'ChatwootEnabled', hint: 'Switch the Chatwoot adapter on first (ChatwootEnabled), then import.' },
@@ -156,7 +156,7 @@ export function exportData(ctx, folder, { say = () => {} } = {}) {
     writeFileSync(join(folder, 'manifest.json'), text(manifest));
   }
   return { ok: true, folder, counts: manifest.counts, manifest,
-    message: `Backed up ${tokens.length} token records, ${stored.length} stored student items${extra.chatwoot ? `, ${extra.chatwoot.length} Chatwoot items` : ''}${extra.leads ? `, ${extra.leads.length} leads` : ''}, the published files, the class knowledge (books and the class library), the project source files and the teacher login to ${folder}. Traces are not included (download them from the Traces tab if you want to keep them). It holds student AI keys and the teacher login hash: keep it private and delete it when you no longer need it.` };
+    message: `Backed up ${tokens.length} token records, ${stored.length} stored student items${extra.chatwoot ? `, ${extra.chatwoot.length} Chatwoot items` : ''}${extra.leads ? `, ${extra.leads.length} leads` : ''}, the published files and their kept versions, the class knowledge (books and the class library), the project source files and the teacher login to ${folder}. Traces are not included (download them from the Traces tab if you want to keep them). It holds student AI keys and the teacher login hash: keep it private and delete it when you no longer need it.` };
 }
 
 /** Students already in the target that the backup does not contain, and those among them that use the same site name as a student in the backup.
@@ -229,5 +229,5 @@ export function importData(ctx, folder, { forTransfer = false, merge = false, sa
   if (o.DistributionId) awsCall(ctx, ['cloudfront', 'create-invalidation', '--distribution-id', o.DistributionId, '--paths', '/*']);
   const booksNote = manifest.features?.includes('KnowledgeEnabled') && found.parameters.KnowledgeEnabled !== 'true' ? ' The backup holds class knowledge (books), but it is not switched on in this platform: run plan --enable knowledge, then apply, and the books are used again.' : '';
   return { ok: true, counts: { tokens: items.length, storedItems: stored.length, ...extraCounts }, domains, signin,
-    message: `Imported ${items.length} token records and ${stored.length} stored student items, the published files, the class knowledge and the teacher login into ${ctx.stack}.${booksNote}${domains.length ? ` ${domains.length} student custom domain${domains.length === 1 ? '' : 's'} must be added again (see the DNS file).` : ''}` };
+    message: `Imported ${items.length} token records and ${stored.length} stored student items, the published files and their kept versions, the class knowledge and the teacher login into ${ctx.stack}.${booksNote}${domains.length ? ` ${domains.length} student custom domain${domains.length === 1 ? '' : 's'} must be added again (see the DNS file).` : ''}` };
 }

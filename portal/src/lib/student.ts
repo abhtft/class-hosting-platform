@@ -7,9 +7,12 @@ import { projectState } from './projects';
 import { useResource, type Resource } from './resource';
 import type { Token } from './teacher-data';
 
+/** One kept version of the live site, newest first (lambda/releases.py). `from`: the version it copies; `saved`: kept as it was, before the first Make live. */
+export type ReleaseVersion = { id: string; version: number; at: number; who?: string; approved_by?: string; parts?: string[]; live?: boolean; from?: number; saved?: boolean; copied?: boolean };
 export type Release = {
-  available?: boolean; preview_first?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
+  available?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
   can_make_live?: boolean; approval_required?: boolean; request?: { at?: number } | null; declined?: { at?: number; note?: string } | null;
+  history?: ReleaseVersion[]; keeps?: number; save_first?: boolean;
 };
 export type StudentToken = Token & {
   url: string; offline_at?: number; can_deploy?: boolean; can_request_regen?: boolean;

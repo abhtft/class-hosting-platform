@@ -85,7 +85,8 @@ const studentFetch = vi.fn(async (url: string) => {
   const body = url.includes('/api/student/me') ? { token: ME }
     : url.includes('/api/student/leads') ? { enabled: true, total: 2, statuses: { new: 1, contacted: 1, won: 0 }, last14: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], sources: { instagram: 2 },
       leads: [{ name: 'Riya S.', phone: '+91 98•••01', status: 'new', created_at: NOW - 60 }] }
-    : url.includes('/api/student/site-feedback') ? { enabled: false, open: 1, items: [{ id: 'f1', type: 'bug', summary: 'Menu breaks on phones', created_at: NOW - 60 }] } : {};
+    : url.includes('/api/student/site-feedback') ? { enabled: false, open: 1, items: [{ id: 'f1', type: 'bug', summary: 'Menu breaks on phones', created_at: NOW - 60 }] }
+    : url.includes('/api/student/backend/env') ? { env: { ready: true, platform: ['CLASS_AUTH_HOST'], own: { DB_URL: 'postgres://example' } } } : {};
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
@@ -362,7 +363,10 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('d1.cloudfront.net');
     expect(el.querySelector('li[aria-current="step"]')?.textContent).toContain('Add the DNS record');
     expect(el.textContent).toContain('You have used most of your run allowance');
-    expect(el.textContent).toContain('DB_URL');
+    await until(() => el.textContent?.includes('Platform keys'));
+    expect(el.textContent).toContain('CLASS_AUTH_HOST'); // the keys editor (F-env-json): platform names only, the user's own keys with values
+    expect([...el.querySelectorAll('input')].map((i) => i.value)).toEqual(expect.arrayContaining(['DB_URL', 'postgres://example']));
+    expect(el.textContent).toContain('Edit as JSON');
     expect(el.querySelector('[role="meter"][aria-label="Runs used"]')?.getAttribute('aria-valuenow')).toBe('90');
     root.unmount();
     sessionStorage.removeItem('session-student');
@@ -401,6 +405,165 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('Preview and live');
     expect(el.textContent).toContain('The preview has changes that are not live yet.');
     expect(el.textContent).toContain('How to build and publish');
+    // only Make live changes the live site: there is no switch to turn that off
+    expect(el.textContent).toContain('The live site changes only with Make live.');
+    expect(el.textContent).not.toMatch(/Turn (on|off) preview first/);
     root.unmount();
+  });
+
+  it('lists the versions, saves today’s live site first, and brings an older version back', async () => {
+    const { ReleaseSection } = await import('@/components/project/ReleaseSection');
+    const calls: [string, unknown][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push([String(url), JSON.parse(String(init?.body || '{}'))]);
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const release = { available: true, preview_url: 'https://preview.example.com', candidate: { site: NOW }, can_make_live: true, keeps: 10, history: [
+      { id: 'c', version: 3, at: NOW - 60, who: 'Asha', parts: ['site', 'backend'], live: true, from: 1 },
+      { id: 'b', version: 2, at: NOW - 120, who: 'Asha', approved_by: 'ravi', parts: ['site'], live: false },
+      { id: 'a', version: 1, at: NOW - 180, who: 'Asha', parts: ['site'], live: false, saved: true }] };
+    const el = document.createElement('div');
+    document.body.append(el);
+    const root = createRoot(el);
+    const show = (r: object) => act(async () => { root.render(<ReleaseSection release={r as never} base="/api/student/google/sites/s1" role="user" who="user" onChanged={() => {}} />); });
+    const press = async (label: string) => {
+      const button = [...document.querySelectorAll('button')].reverse().find((b) => b.getAttribute('aria-label') === label || b.textContent === label);
+      expect(button, label).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    await show(release);
+    expect(el.textContent).not.toContain('Undo');
+    await press('Versions (3)');
+    expect(el.textContent).toContain('Version 3Live now');
+    for (const words of ['copy of version 1', 'approved by ravi', 'the live site as it was', 'website and backend', 'The last 10 versions are kept']) expect(el.textContent).toContain(words);
+    expect([...el.querySelectorAll('button')].filter((b) => b.textContent === 'Bring back')).toHaveLength(2);
+    await press('Bring back version 1');
+    expect(calls).toHaveLength(0);
+    expect(document.body.textContent).toContain('Only the code changes');
+    await press('Bring back');
+    expect(calls).toEqual([['/api/student/google/sites/s1/live/bring-back', { version: 'a', confirm: true }]]);
+    calls.length = 0;
+    await show({ ...release, history: [], save_first: true });
+    expect(el.textContent).not.toContain('Versions (');
+    await press('Make live');
+    expect(document.body.textContent).toContain('saved as a version first');
+    await press('Make live');
+    expect(calls.map(([u]) => u.split('/').slice(-2).join('/'))).toEqual(['live/save', 's1/live']);
+    root.unmount();
+    el.remove();
+  });
+
+  it('Copy to dev packs a project with only the ticked keys, and Bring it in makes the copy on the other portal', async () => {
+    const { CopyToDevButton } = await import('@/components/project/CopyToDev');
+    const { takeTicket } = await import('@/lib/copies');
+    const calls: [string, unknown][] = [];
+    const answers: Record<string, unknown> = {
+      '/tokens/t1/copy': { to: 'https://deploy.dev.example', minutes: 10, keys: [{ name: 'MAIL_KEY' }, { name: 'SUPABASE_URL', outside: true }], code: 'the-code', expires_at: NOW + 600 },
+      '/copies/look': { slug: 'asha-shop', name: 'zz-asha-shop', parts: ['site', 'backend'], features: ['backend', 'signin'], days: 7,
+        keys: [{ name: 'MAIL_KEY', value: true }, { name: 'SUPABASE_URL', value: false, outside: true }], replaces: { id: 'z', at: NOW - 86400 } },
+      '/copies/bring': { token: { id: 'z', slug: 'zz-asha-shop', url: 'https://zz-asha-shop.dev.example/' }, notes: ['AI: not set up'], parts: ['site', 'backend'], replaced: true },
+      '/copies/z/publish': { token: { id: 'z', slug: 'zz-asha-shop', url: 'https://zz-asha-shop.dev.example/' }, missing: ['SUPABASE_URL'] },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const key = Object.keys(answers).find((k) => String(url).endsWith(k));
+      if (key) calls.push([`${init?.method ?? 'GET'} ${key}`, init?.body ? JSON.parse(String(init.body)) : null]);
+      return key ? new Response(JSON.stringify(answers[key]), { status: 200, headers: { 'content-type': 'application/json' } }) : busyFetch(url, init);
+    }));
+    const press = async (label: string) => {
+      const button = [...document.querySelectorAll('button')].reverse().find((b) => b.textContent === label);
+      expect(button, label).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    const box = document.createElement('div');
+    document.body.append(box);
+    const live = createRoot(box);
+    await act(async () => { live.render(<CopyToDevButton id="t1" slug="asha-shop" />); });
+    await press('Copy to dev…');
+    const text = () => document.body.textContent ?? '';
+    expect(text()).toContain('MAIL_KEY');
+    expect(text()).toContain('looks like an outside database');
+    expect(text()).not.toContain('your real data');
+    const ticks = [...document.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]')];
+    await act(async () => { ticks[1].click(); });
+    expect(text()).toContain('your real data');
+    await act(async () => { ticks[1].click(); ticks[0].click(); });
+    await press('Pack it');
+    expect(calls[calls.length - 1]).toEqual(['POST /tokens/t1/copy', { keys: ['MAIL_KEY'] }]);
+    const link = document.querySelector<HTMLAnchorElement>('a[href^="https://deploy.dev.example/"]')!;
+    expect(link.getAttribute('href')).toBe(`https://deploy.dev.example/#/admin/bring-in?from=${encodeURIComponent(location.origin)}&code=the-code`);
+    await act(async () => { live.unmount(); });
+    box.remove();
+
+    // the other portal: signed out first, so the link is kept for the way back from Google
+    const at = '#/admin/bring-in?from=https%3A%2F%2Fdeploy.live.example&code=the-code';
+    let { root } = await render(at);
+    expect(takeTicket()).toEqual({ from: 'https://deploy.live.example', code: 'the-code' });
+    expect(takeTicket()).toBeNull();
+    root.unmount();
+    sessionStorage.setItem('session-teacher', 't');
+    calls.length = 0;
+    let el;
+    ({ el, root } = await render(at));
+    await until(() => el.textContent?.includes('zz-asha-shop'));
+    for (const words of ['website and backend', 'Backend, Google sign-in', 'Keys to fill in later', 'This replaces zz-asha-shop', '7 days', 'Not copied: leads']) expect(el.textContent).toContain(words);
+    expect(calls.map(([c]) => c)).toEqual(['POST /copies/look']);
+    await press('Bring it in');
+    await until(() => el.textContent?.includes('zz-asha-shop is ready.'));
+    expect(calls.map(([c]) => c)).toEqual(['POST /copies/look', 'POST /copies/bring', 'POST /copies/z/publish']);
+    expect(calls[2][1]).toEqual({ from: 'https://deploy.live.example', code: 'the-code' });
+    expect(location.hash).toBe('#/admin/bring-in');
+    expect(el.textContent).toContain('SUPABASE_URL');
+    expect(el.textContent).toContain('AI: not set up');
+    root.unmount();
+  });
+
+  it('with previews on, the upload page and the backend upload send to the preview; without them, to the live site as before', async () => {
+    const puts: string[] = [];
+    vi.stubGlobal('XMLHttpRequest', class {
+      upload: { onprogress?: unknown } = {}; status = 200; onload?: () => void; url = '';
+      open(_m: string, url: string) { this.url = url; }
+      send() { puts.push(this.url); this.onload?.(); }
+    });
+    const choose = async (el: Element, n: number) => {
+      const input = el.querySelectorAll<HTMLInputElement>('input[type="file"][accept]')[n];
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['zip'], 'site.zip')] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    };
+    const press = async (el: Element, text: string) => {
+      const button = [...el.querySelectorAll('button')].find((b) => b.textContent === text);
+      expect(button, text).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    for (const previews of [true, false]) {
+      const posts: string[] = [];
+      const me = { ...ME, can_deploy: true, release: previews ? ME.release : { available: false }, backend: { ...ME.backend, ...(previews ? { preview: { state: 'ready', runtime: 'python3.12' } } : {}) } };
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') { puts.push(url); return new Response('', { status: 200 }); }
+        if (init?.method === 'POST') posts.push(url);
+        const body = url.includes('upload-url') ? { uploadUrl: 'https://bucket.example.com/x' } : url.includes('/backend') ? { token: me }
+          : url.endsWith('/publish') ? { files: 3, url: 'https://where.example.com' } : { token: me };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }));
+      sessionStorage.setItem('session-student', 'x');
+      let { el, root } = await render('#/workspace/publish');
+      await until(() => el.querySelector('input[type="file"][accept]'));
+      await choose(el, 0);
+      await press(el, previews ? 'Upload to the preview' : 'Upload and publish');
+      const side = previews ? '/preview' : '';
+      await until(() => el.textContent?.includes('Published 3 files'));
+      expect(posts.map((u) => u.replace(/^.*\/api/, '/api'))).toEqual([`/api/student${side}/upload-url`, `/api/student${side}/publish`]);
+      expect(el.textContent?.includes('Your live site has not changed')).toBe(previews);
+      root.unmount();
+      posts.length = 0;
+      ({ el, root } = await render('#/workspace/settings'));
+      await until(() => el.textContent?.includes('Choose backend folder'));
+      expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Remove backend')).toBe(!previews);
+      await choose(el, 0);
+      await press(el, previews ? 'Upload a new preview version' : 'Upload new version');
+      await until(() => posts.length === 2);
+      expect(posts.map((u) => u.replace(/^.*\/api/, '/api'))).toEqual([`/api/student/backend${side}/upload-url`, `/api/student/backend${side}/publish`]);
+      root.unmount();
+    }
+    expect(puts).toHaveLength(4);
   });
 });

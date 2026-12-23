@@ -2,6 +2,7 @@
 // address, Make live, build levels, people and every feature switch and limit (native since retiring the classic portal, phase 4).
 import { CalendarPlus, ExternalLink, Power, PowerOff, Ban } from 'lucide-react';
 import { useState } from 'react';
+import { CopiedFrom, CopyToDevButton, type CopyView } from '@/components/project/CopyToDev';
 import { ReleaseSection } from '@/components/project/ReleaseSection';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -45,6 +46,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
         <div className="flex flex-wrap items-center gap-2"><StateBadge t={t} /><Features t={t} newest={newest} /></div>
         <div className="flex flex-wrap items-center gap-2">
           {t.url ? <Button asChild size="sm" variant="ghost"><a href={String(t.url)} target="_blank" rel="noopener noreferrer"><ExternalLink />{P.page.visit}</a></Button> : null}
+          {!revoked && (t.copy as CopyView)?.can_send ? <CopyToDevButton id={t.id} slug={t.slug} /> : null}
           {!revoked ? <Button size="sm" onClick={() => setExtending(true)}><CalendarPlus />{VERBS.extend}…</Button> : null}
           {!revoked ? (t.archived
             ? <Button size="sm" onClick={() => setOffline(teacher, [t], false)}><Power />{VERBS.bringOnline}</Button>
@@ -62,6 +64,7 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
             </div>
           ))}
         </dl>
+        <CopiedFrom copy={t.copy as CopyView} />
         <Details t={t} newest={newest} />
       </div>
     );

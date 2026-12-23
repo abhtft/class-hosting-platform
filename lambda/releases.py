@@ -1,40 +1,53 @@
-"""Make live and Undo: the only ways a project with "preview first" switched on reaches its live address (docs/PREVIEW.md, step 2).
+"""Make live and Bring back: the only ways a project's code reaches its live address once the platform has preview sites on (docs/PREVIEW.md).
 
 A preview publish (app.publish with preview=True, preview_backend.publish) also keeps a private copy of what it published, the candidate:
 
   releases/<slug>/candidate/site.zip       the website zip the preview shows
   releases/<slug>/candidate/backend.zip    the backend zip the preview backend runs
 
-Make live copies the candidate into a numbered release (releases/<slug>/<id>/) and publishes that release to the live side through the usual
+Make live copies the candidate into a numbered version (releases/<slug>/<id>/) and publishes that version to the live side through the usual
 live publish, so the live site gets its lead card, chat bubble, public name and share tags as before, and the preview's markers never reach it.
-The last KEEP releases are kept; Undo publishes the one before the newest and drops the newest. releases/ is private: the CDN never reads it.
+The last KEEP versions are kept, newest first; the newest is what is live. releases/ is private: the CDN never reads it.
 
-Who may press it: the student signed in with Google in the portal (a member of the project), or the teacher. Never the portal token: a token
-session can switch "preview first" on, never off, and the token's live publishes (website and backend) are refused while it is on, so an editor's
-AI that holds the token can publish previews but can never change the live site.
+Bring back publishes an older version again. It never deletes the newer ones: bringing back version 3 while version 5 is live makes version 6, a
+copy of version 3. Code only: the backend's keys, books, stored data, sign-in and the domain stay as they are.
+
+Live code no version holds (a site published before previews were on, or while they were off) is saved as a version first (save_live): Make live and
+Bring back refuse until it is, so the site people have today can always be brought back. The portal does it on the same press, and the owner's
+`node setup.mjs save-live` does it for every project at once.
+
+Who may press it: the student signed in with Google in the portal (a member of the project), or the teacher. Never the portal token: with preview
+sites on, the token's live publishes (website and backend) are refused for every project, so an editor's AI that holds the token can publish
+previews but can never change the live site. "Preview first" used to be a switch per project; it is now a rule of the platform (PreviewEnabled),
+and nobody can turn it off for one project. With preview sites off, nothing here applies and the token publishes live as it always did.
 
 Teacher approval (step 4, per project, off by default): when the teacher switches it on, a member's Make live does not publish. It keeps a copy of
 the candidate as the request (releases/<slug>/request/) and the request waits in the teacher's Inbox. The teacher's Approve publishes exactly that
-copy, even if the student published more previews since; Decline drops it with an optional note. The teacher's own Make live and a member's Undo
-(which only puts back a version that was live before) do not wait.
+copy, even if the student published more previews since; Decline drops it with an optional note. The teacher's own Make live and a member's Bring
+back (which only puts back a version that was live before) do not wait.
 """
 import json
 import os
+
+from botocore.exceptions import ClientError
 
 import portal
 import preview as preview_mod
 from portal import PortalError, db
 
-KEEP = 5
+KEEP = 10
 PREFIX = "releases/"
 PARTS = ("site", "backend")
-TURN_OFF_REFUSED = ("Turning off preview first needs your Google sign-in in the portal (or your teacher), "
-                    "so that only a person can change the live site.")
-LIVE_REFUSED = ("This project goes live from the portal: publish to the preview, then press Make live on your project card "
-                "(signed in with Google), or ask your teacher.")
-
-
-APPROVAL_KEEPS_PREVIEW = "Your teacher approves this project's Make live, so preview first stays on. Ask your teacher to change it."
+ALWAYS_ON = "Preview first can't be turned off: on this platform a live site changes only with Make live in the portal."
+# What a kit older than 2.23.0 (or an old copy of the upload page) prints when it tries to publish live: what happened, then what to do.
+LIVE_REFUSED = ("Nothing was published, and the live site did not change. On this platform a live site changes only with Make live in the portal. "
+                "Update your kit (npm run kit update) and deploy again, or upload on the portal's Publish page: both go to your preview. "
+                "Then press Make live on your project card (signed in with Google), or ask an admin.")
+LIVE_BACKEND_STAYS = ("The live backend can't be removed from here: on this platform the live site changes only with Make live in the portal. "
+                      "To stop it, ask an admin to switch Backend off.")
+SAVE_FIRST = "Nothing changed. The site that is live now is not saved as a version yet. Reload the portal and press again: it saves it first, so you can bring it back."
+KEY_REFUSED = ("Nothing was published. Deploy keys no longer work on this platform: a live site changes only with Make live in the portal. "
+               "Ask an admin for a project with a token.")
 
 
 def _s3():
@@ -63,8 +76,29 @@ def state(item):
 
 
 def preview_first(item):
-    """True when this project goes live only through Make live. Off unless the platform has preview sites on."""
-    return preview_mod.enabled() and bool(state(item).get("preview_first"))
+    """True when this project goes live only through Make live: every project, as soon as the platform has preview sites on."""
+    return preview_mod.enabled()
+
+
+def _backend_mark(item):
+    """Names the code the live backend runs: changes with every publish; "" without a live backend."""
+    b = item.get("backend") or {}
+    return b.get("pending_sha") or b.get("function_name") or ""
+
+
+def unsaved(item):
+    """True when the live side holds code that no version holds: published before previews were on, or while they were off."""
+    r = state(item)
+    return int(item.get("last_deploy_at") or 0) > int(r.get("last_live_at") or 0) or _backend_mark(item) != r.get("live_mark", "")
+
+
+def _version(h, live):
+    """One line of the version list. Names only: never the account id behind a press."""
+    out = {"id": h["id"], "version": h["n"], "at": h["at"], "who": h.get("who", ""), "parts": h.get("stored", []), "live": live}
+    for k in ("approved_by", "from", "saved", "copied"):
+        if h.get(k):
+            out[k] = h[k]
+    return out
 
 
 def view(item):
@@ -74,10 +108,10 @@ def view(item):
     cand = r.get("candidate") or {}
     history = r.get("history") or []
     newer = bool(r.get("fresh"))
-    return {"available": True, "preview_first": bool(r.get("preview_first")), "preview_url": preview_mod.site_url(item["slug"]),
+    return {"available": True, "preview_first": True, "preview_url": preview_mod.site_url(item["slug"]),
             "candidate": {p: cand.get(p) for p in PARTS if cand.get(p)}, "preview_is_newer": newer,
-            "can_make_live": bool(cand) and newer, "can_undo": len(history) > 1,
-            "history": [{"id": h["id"], "at": h["at"], "by": h.get("by", ""), "parts": h.get("parts", [])} for h in history],
+            "can_make_live": bool(cand) and newer, "save_first": unsaved(item), "keeps": KEEP,
+            "history": [_version(h, i == 0 and not r.get("partial") and not unsaved(item)) for i, h in enumerate(history)],
             "approval_required": bool(r.get("approval")),
             "request": ({k: r["request"].get(k) for k in ("at", "by", "parts")} if r.get("request") else None),
             "declined": ({k: r["declined"].get(k) for k in ("at", "note")} if r.get("declined") else None)}
@@ -110,27 +144,27 @@ def note_candidate(item, part, now):
 
 # ---------- "preview first" ----------
 def set_preview_first(item, body, now, by):
-    """by: "token" (the portal token: may only switch it on), "user" (Google sign-in) or "teacher"."""
+    """Kept for kits from 2.23.0 on, which ask for it on a project's first preview deploy: asking for true is always fine and changes nothing.
+    Nobody can turn it off. by: "token", "user" (Google sign-in) or "teacher"."""
     if not preview_mod.enabled():
         raise PortalError(404, "Preview sites are not switched on for this platform. Ask an admin.")
     wanted = (body or {}).get("preview_first")
     if not isinstance(wanted, bool):
         raise PortalError(400, "Send preview_first: true or false.")
-    if not wanted and by == "token":
-        raise PortalError(403, TURN_OFF_REFUSED)
-    if not wanted and by != "teacher" and state(item).get("approval"):
-        raise PortalError(403, APPROVAL_KEEPS_PREVIEW)
-    portal.log("release_preview_first", slug=item["slug"], on=wanted, by=by)
-    return _save(item, preview_first=wanted, preview_first_at=now)
+    if not wanted:
+        portal.log("release_preview_first_off_refused", slug=item["slug"], by=by)
+        raise PortalError(403, ALWAYS_ON)
+    return item
 
 
-def refuse_live_publish(item):
-    """The token's live publishes (website and backend) while "preview first" is on."""
+def refuse_live_publish(item, message=LIVE_REFUSED):
+    """The token's live publishes (website and backend, whichever tool sends them) while the platform has preview sites on."""
     if preview_first(item):
-        raise PortalError(403, LIVE_REFUSED)
+        portal.log("release_live_publish_refused", slug=item["slug"])
+        raise PortalError(403, message)
 
 
-# ---------- Make live and Undo ----------
+# ---------- Make live and Bring back ----------
 def _exists(key):
     try:
         _s3().head_object(Bucket=_bucket(), Key=key)
@@ -157,14 +191,14 @@ def _require(item, now, body):
         raise PortalError(400, "Confirm first: this changes the live site that visitors see.")
 
 
-def _publish_release(item, rid, parts, now):
+def _publish_release(item, rid, parts, now, own_env=None):
     """Publish the release's parts to the live side: the backend first (a refused backend leaves the live site as it was), then the website."""
     slug, out = item["slug"], {}
     if "backend" in parts:
         import backends
         backends._require_can_deploy(item, now)
         _copy(release_key(slug, rid, "backend"), f"uploads/{slug}-backend.zip")
-        item = backends.publish(item, now)
+        item = backends.publish(item, now, own_env)
         out["backend"] = (item.get("backend") or {}).get("state", "creating")
     if "site" in parts:
         _copy(release_key(slug, rid, "site"), f"uploads/{slug}.zip")
@@ -176,8 +210,9 @@ def _publish_release(item, rid, parts, now):
     return db().get(item["pk"]) or item, out
 
 
-def make_live(item, body, now, by):
-    """Publish the preview's candidate to the live side as a new release. by: "user:<account id>" or "teacher:<name>".
+def make_live(item, body, now, by, who=""):
+    """Publish the preview's candidate to the live side as a new release. by: "user:<account id>" or "teacher:<name>"; who: the
+    name the version list shows.
     With teacher approval on, a member's press keeps the candidate as a request instead and returns ({...}, {"requested": True})."""
     _require(item, now, body)
     slug, r = item["slug"], state(item)
@@ -186,20 +221,20 @@ def make_live(item, body, now, by):
     if not changed:
         raise PortalError(409, "Nothing new to make live. Publish to the preview first.")
     if r.get("approval") and not by.startswith("teacher:"):
-        return _ask(item, changed, now, by), {"requested": True}
-    item, out = _release(item, changed, lambda p: candidate_key(slug, p), now, by, fresh)
+        return _ask(item, changed, now, by, who), {"requested": True}
+    item, out = _release(item, changed, lambda p: candidate_key(slug, p), now, by, fresh, who=who)
     if state(item).get("request"):  # the teacher made the preview live themselves: an older request is answered by it
         _drop_request(slug)
         item = _save(item, request=None)
     return item, out
 
 
-def _ask(item, changed, now, by):
+def _ask(item, changed, now, by, who=""):
     slug = item["slug"]
     for p in PARTS:  # the request is a copy, so Approve publishes what the student saw even if they publish more previews meanwhile
         if p in changed:
             _copy(candidate_key(slug, p), request_key(slug, p))
-    item = _save(item, request={"at": now, "by": by, "parts": changed, "same": changed}, declined=None)
+    item = _save(item, request={"at": now, "by": by, "who": who, "parts": changed, "same": changed}, declined=None)
     portal.log("release_requested", slug=slug, parts=changed, by=by.split(":", 1)[0])
     return db().get(item["pk"]) or item
 
@@ -219,12 +254,12 @@ def set_approval(item, body, now, teacher):
     wanted = (body or {}).get("required")
     if not isinstance(wanted, bool):
         raise PortalError(400, "Send required: true or false.")
-    item = _save(item, approval=wanted, **({"preview_first": True} if wanted else {}))  # approval means nothing while the token can still publish live
+    item = _save(item, approval=wanted)
     portal.log("release_approval_set", slug=item["slug"], required=wanted, by="teacher")
     return db().get(item["pk"]) or item
 
 
-def approve(item, body, now, by):
+def approve(item, body, now, by, who=""):
     """Teacher: publish the waiting request (the copy kept when the student pressed Make live) as a new release."""
     _require(item, now, body)
     slug, r = item["slug"], state(item)
@@ -238,7 +273,8 @@ def approve(item, body, now, by):
     fresh = set(r.get("fresh") or [])
     same = set(request.get("same") or [])
     still_fresh = {p for p in fresh if p not in parts or p not in same}  # a preview published after the request stays new
-    item, out = _release(item, parts, lambda p: request_key(slug, p), now, f"{by} for {request['by']}", fresh, keep_fresh=still_fresh)
+    item, out = _release(item, parts, lambda p: request_key(slug, p), now, f"{by} for {request['by']}", fresh, keep_fresh=still_fresh,
+                         who=request.get("who", ""), approved_by=who)
     _drop_request(slug)
     item = _save(item, request=None, declined=None)
     portal.log("release_approved", slug=slug, parts=parts, by="teacher")
@@ -258,49 +294,185 @@ def decline(item, body, now, by):
     return db().get(item["pk"]) or item
 
 
-def _release(item, changed, source, now, by, fresh, keep_fresh=None):
-    """Copy the changed parts (from source(part)) and the rest of the previous release into a new release, publish it and record it."""
+def _record(item, entry, now, seq, **fields):
+    """Put a version on top of the list, drop what is beyond KEEP, and note that the live side is exactly this version."""
+    history = [entry] + list(state(item).get("history") or [])
+    for old in history[KEEP:]:
+        _drop_release(item["slug"], old["id"])
+    _save(item, history=history[:KEEP], last_live_at=now, live_mark=_backend_mark(item), seq=seq, partial=False, **fields)
+    return db().update(item["pk"], {"last_deploy_at": now})
+
+
+def _release(item, changed, source, now, by, fresh, keep_fresh=None, own_env=None, replace=False, **notes):
+    """Copy the changed parts (from source(part)) and the rest of the version before into a new version, publish it and record it.
+    replace: what is live now may be lost (a copy from another platform, brought in again). notes: who, approved_by, from (the version number it copies)."""
     slug, r = item["slug"], state(item)
-    history = list(r.get("history") or [])
+    if not replace and (unsaved(item) or (not r.get("history") and _site_is_live(slug))):
+        raise PortalError(409, SAVE_FIRST)
+    history = r.get("history") or []
     seq = int(r.get("seq") or 0) + 1
     rid = f"{now}-{seq}"
     stored = []
-    for p in PARTS:  # every release holds a full set, so Undo can go back to it alone
+    for p in PARTS:  # every version holds a full set, so it can be brought back alone
         if p in changed:
             _copy(source(p), release_key(slug, rid, p))
             stored.append(p)
-        elif history and p in history[0].get("stored", []):
+        elif not replace and history and p in history[0].get("stored", []):
             _copy(release_key(slug, history[0]["id"], p), release_key(slug, rid, p))
             stored.append(p)
+    before = _backend_mark(item)
     try:
-        item, out = _publish_release(item, rid, changed, now)
+        item, out = _publish_release(item, rid, changed, now, own_env)
     except Exception:
-        _drop_release(slug, rid)  # nothing was recorded; the live side is as it was (or, for a failed website step, has the new backend)
+        _drop_release(slug, rid)
+        current = db().get(item["pk"]) or item
+        if _backend_mark(current) != before:  # the backend went live and the website didn't: the newest version is not all that is live any more
+            _save(current, live_mark=_backend_mark(current), partial=True)
         raise
-    history.insert(0, {"id": rid, "at": now, "by": by, "parts": changed, "stored": stored})
+    left = keep_fresh if keep_fresh is not None else fresh - set(changed)
+    entry = {"id": rid, "n": seq, "at": now, "by": by, "parts": changed, "stored": stored, **{k: v for k, v in notes.items() if v}}
+    item = _record(item, entry, now, seq, fresh=sorted(left))
+    portal.log("release_made_live", slug=slug, release=rid, version=seq, parts=changed, by=by.split(":", 1)[0])
+    return item, out
+
+
+def bring_back(item, body, now, by, who=""):
+    """Publish an older version again, as a new version on top; the versions in between stay. A version's backend is skipped while Backend is off
+    for the project, and a version without a backend leaves the live backend as it is."""
+    _require(item, now, body)
+    slug, r = item["slug"], state(item)
+    history = r.get("history") or []
+    wanted = str((body or {}).get("version") or "")
+    found = next((h for h in history if h["id"] == wanted), None)
+    if not found:
+        raise PortalError(404, "That version is not kept any more. Reload the page and pick another one.")
+    if found is history[0] and not r.get("partial") and not unsaved(item):
+        raise PortalError(409, "That version is live already.")
+    backend_on = bool((item.get("backend") or {}).get("enabled"))
+    parts = [p for p in found.get("stored", []) if (p != "backend" or backend_on) and _exists(release_key(slug, found["id"], p))]
+    if not parts:
+        raise PortalError(409, "That version's files are gone, so it can't be brought back.")
+    fresh = set(r.get("fresh") or []) | {p for p in parts if (r.get("candidate") or {}).get(p)}  # the preview now differs from live: it can go live again
+    return _release(item, parts, lambda p: release_key(slug, found["id"], p), now, by, fresh, keep_fresh=fresh, who=who, **{"from": found["n"]})
+
+
+# ---------- saving what is live today ----------
+def _site_is_live(slug):
+    return bool(_s3().list_objects_v2(Bucket=_bucket(), Prefix=f"sites/{slug}/", MaxKeys=1).get("Contents"))
+
+
+def _live_backend_zip(name):
+    """The package the live backend runs, from AWS's own short-lived download address (it is never logged)."""
+    import backends
+    import urllib.request
+    try:
+        address = backends.client("lambda").get_function(FunctionName=name)["Code"]["Location"]
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ResourceNotFoundException":  # removed by hand in AWS: there is no backend to keep
+            return None
+        raise
+    if not address.startswith("https://"):
+        raise PortalError(502, "The live backend's package could not be read. Try again in a minute.")
+    with urllib.request.urlopen(address, timeout=20) as answer:  # noqa: S310 https only, checked above
+        return answer.read()
+
+
+def settle_backend(item, now):
+    """A live backend that is still being updated has no package to read yet. Nobody may have looked since it was published, so ask AWS first."""
+    if (item.get("backend") or {}).get("state") == "creating":
+        import backends
+        item = backends.advance(item, now)
+        if (item.get("backend") or {}).get("state") == "creating":
+            raise PortalError(409, "The live backend is still being updated. Try again in a minute.")
+    return item
+
+
+def pack_live(item, key_for):
+    """Write the code that is live now to key_for("site") and key_for("backend"); returns the parts there were."""
+    stored = []
+    site = portal.pack_site(item["slug"], item.get("alias"))
+    if site:
+        _s3().put_object(Bucket=_bucket(), Key=key_for("site"), Body=site, ContentType="application/zip")
+        stored.append("site")
+    name = (item.get("backend") or {}).get("function_name")
+    package = _live_backend_zip(name) if name else None
+    if package:
+        _s3().put_object(Bucket=_bucket(), Key=key_for("backend"), Body=package, ContentType="application/zip")
+        stored.append("backend")
+    return stored
+
+
+def copy_live(item, key_for):
+    """Like pack_live, from the version marked Live now when there is one (a plain copy, so also fast for a big site)."""
+    r = state(item)
+    history = r.get("history") or []
+    if not history or r.get("partial") or unsaved(item):
+        return pack_live(item, key_for)
+    parts = [p for p in PARTS if p in history[0].get("stored", [])]
+    for p in parts:
+        _copy(release_key(item["slug"], history[0]["id"], p), key_for(p))
+    return parts
+
+
+def publish_incoming(item, parts, now, by, who, own_env=None):
+    """Publish what copies.py put at releases/<slug>/incoming/ to the live side: a version like any other with previews on, a plain publish without."""
+    slug = item["slug"]
+    if preview_mod.enabled():
+        fresh = set(state(item).get("fresh") or [])
+        item, out = _release(item, parts, lambda p: release_key(slug, "incoming", p), now, by, fresh, own_env=own_env, replace=True, who=who, copied=True)
+    else:
+        item, out = _publish_release(item, "incoming", parts, now, own_env)
+        item = db().update(item["pk"], {"last_deploy_at": now})
+    _drop_release(slug, "incoming")
+    return item, out
+
+
+def save_live(item, now, by, who=""):
+    """Keep what is live now as a version, without publishing anything. Returns (item, the version's number or None when nothing needed saving)."""
+    slug, r = item["slug"], state(item)
+    if not unsaved(item) and (r.get("history") or not _site_is_live(slug)):
+        return item, None
+    item = settle_backend(item, now)
+    seq = int(r.get("seq") or 0) + 1
+    rid = f"{now}-{seq}"
+    try:
+        stored = pack_live(item, lambda p: release_key(slug, rid, p))
+    except Exception as e:
+        _drop_release(slug, rid)
+        portal.log("release_save_live_failed", slug=slug, error=type(e).__name__)
+        if isinstance(e, PortalError):
+            raise
+        raise PortalError(502, "The site that is live now could not be saved, so nothing changed. Try again in a minute.")
+    at = max(now, int(item.get("last_deploy_at") or 0))
+    if not stored:  # the site was removed since: nothing to keep, and nothing to lose
+        return _save(item, last_live_at=at, live_mark=_backend_mark(item)), None
+    history = [{"id": rid, "n": seq, "at": now, "by": by, "who": who, "saved": True, "parts": stored, "stored": stored}] + list(r.get("history") or [])
     for old in history[KEEP:]:
         _drop_release(slug, old["id"])
-    left = keep_fresh if keep_fresh is not None else fresh - set(changed)
-    item = _save(item, history=history[:KEEP], last_live_at=now, seq=seq, fresh=sorted(left))
-    db().update(item["pk"], {"last_deploy_at": now})
-    portal.log("release_made_live", slug=slug, release=rid, parts=changed, by=by.split(":", 1)[0])
-    return db().get(item["pk"]) or item, out
+    item = _save(item, history=history[:KEEP], last_live_at=at, live_mark=_backend_mark(item), seq=seq, partial=False)
+    portal.log("release_live_saved", slug=slug, release=rid, version=seq, parts=stored, by=by.split(":", 1)[0])
+    return item, seq
 
 
-def undo(item, body, now, by):
-    """Publish the release before the newest one again and forget the newest."""
-    _require(item, now, body)
-    slug, history = item["slug"], list(state(item).get("history") or [])
-    if len(history) < 2:
-        raise PortalError(409, "There is no earlier version to go back to.")
-    newest, previous = history[0], history[1]
-    parts = [p for p in newest.get("parts", []) if p in previous.get("stored", [])]
-    if not parts:
-        raise PortalError(409, "The earlier version has nothing to put back.")
-    item, out = _publish_release(item, previous["id"], parts, now)
-    _drop_release(slug, newest["id"])
-    fresh = sorted(set(state(item).get("fresh") or []) | set(parts))  # the undone preview can go live again
-    item = _save(item, history=history[1:], last_live_at=now, fresh=fresh)
-    portal.log("release_undone", slug=slug, back_to=previous["id"], parts=parts, by=by.split(":", 1)[0])
-    return db().get(item["pk"]) or item, out
+def save_live_press(item, now, by, who=""):
+    """The portal's call right before Make live or Bring back."""
+    _require(item, now, {"confirm": True})
+    return save_live(item, now, by, who)
 
+
+def owner_command(ask, now):
+    """`node setup.mjs save-live` (a direct call with AWS credentials, app.handler): list the projects whose live site no version holds, or save one."""
+    if not preview_mod.enabled():
+        return {"ok": False, "error": "Preview sites are off on this platform. Switch them on first; then no live site changes between saving it and the first Make live."}
+    projects = [i for i in db().list_prefix("tok#") if not i.get("revoked")]
+    if ask.get("action") == "list":
+        waiting = [i["slug"] for i in projects if unsaved(i) or (not state(i).get("history") and _site_is_live(i["slug"]))]
+        return {"ok": True, "projects": len(projects), "waiting": sorted(waiting)}
+    item = next((i for i in projects if i["slug"] == ask.get("slug")), None)
+    if ask.get("action") != "save" or not item:
+        return {"ok": False, "error": "Unknown request."}
+    try:
+        item, version = save_live(item, now, "teacher:setup", "Saved by the owner")
+    except PortalError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "slug": item["slug"], "version": version}

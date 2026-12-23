@@ -21,7 +21,10 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
-  POST /api/admin/tokens/{id}/live {confirm}, .../live/undo {confirm}, .../release-mode {preview_first}   Make live, Undo and "preview first" (releases.py)
+  GET  /api/admin/tokens/{id}/copy   POST {keys}   Copy to dev (copies.py): what would go, and the one-time code for the other platform
+  POST /api/admin/copies/look | bring | {id}/publish {from, code}   the other platform's side: bring the packed project in as a zz- copy
+  POST /api/copy/look | files | keys {code}   between the two servers, with the one-time code only
+  POST /api/admin/tokens/{id}/live {confirm}, .../live/save, .../live/bring-back {version, confirm}, .../release-mode {preview_first}   Make live, save what is live as a version, Bring back; release-mode is kept for older clients: "preview first" is always on (releases.py)
   POST /api/admin/tokens/{id}/release-approval {required}, .../live/approve {confirm}, .../live/decline {note?}   teacher approval of a student's Make live
   GET  /api/admin/requests               pending regeneration requests
   POST /api/admin/tokens/{id}/approve    {days}      new duration counted from now; brings an offline site back
@@ -54,8 +57,9 @@ Student (the token itself is the login -> signed session, 12 h):
   POST /api/student/github-deploy        {id_token}  a Playground repo's GitHub OIDC token -> a short deploy token mdg_... (playground.py)
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
+  GET .../backend/env and PUT .../backend/env/all (the keys editor; also under /api/admin/tokens/{id}/backend/env),
   POST .../backend/preview/upload-url|publish, GET/DELETE .../backend/preview (the preview side, preview_backend.py; 404 unless PreviewEnabled),
-  POST /api/student/release-mode {preview_first: true}   switch "preview first" on (the token can't switch it off; releases.py),
+  POST /api/student/release-mode {preview_first: true}   kept for kits from 2.23.0: "preview first" is always on with PreviewEnabled, so it changes nothing (releases.py),
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
   GET  /api/student/ai                   refresh the AI usage numbers (ai.py)
   POST /api/student/logo-ideas           {prompt, colors?}   one logo idea as SVG from a vector image model, on the student's own AI key (logo_ideas.py)
@@ -105,9 +109,10 @@ DAY = 86400
 
 
 class PortalError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, **extra):
         super().__init__(message)
         self.status = status
+        self.extra = extra  # more fields for the error reply, such as the keys editor's "problems" list
 
 
 # ---------- storage ----------
@@ -309,6 +314,7 @@ _store = None
 legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
+pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site as a zip, for releases.save_live)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
@@ -463,6 +469,7 @@ def view(item, now, site_url):
         "build_levels": build_levels_view(item),
         "kit": kit_view(item),
         "release": release_view(item),
+        "copy": copy_view(item),
         **master_token_view(item),
     }
 
@@ -470,6 +477,11 @@ def view(item, now, site_url):
 def release_view(item):
     import releases
     return releases.view(item)
+
+
+def copy_view(item):
+    import copies
+    return copies.view(item)
 
 
 def master_token_view(item):
@@ -681,7 +693,7 @@ def handle(event, site_url, now=None):
                 staff.record_route(actor, method, path, now)  # the owner's and admins' changes, in Settings, Activity
         return result
     except PortalError as e:
-        return reply(e.status, error=str(e))
+        return reply(e.status, error=str(e), **getattr(e, "extra", {}))
     finally:
         _actor["now"] = None
 
@@ -706,6 +718,11 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("POST", "/api/student/github-deploy"):  # a Playground repo's workflow trades GitHub's OIDC token for a short deploy token
         import playground
         return reply(200, **playground.deploy_token(body, now))
+    if path.startswith("/api/copy/"):  # Copy to dev: the other platform's server fetches a packed project with its one-time code (copies.py)
+        import copies
+        result = reply(200, **copies.public_route(method, path, body, now))
+        result["headers"]["cache-control"] = "no-store"
+        return result
     if (method, path) == ("POST", "/api/site-report"):  # anyone may report a student site; the teacher reads it in the Feedback tab (site_reports.py)
         import site_reports
         code, data = site_reports.submit(event, body, now)
@@ -729,7 +746,7 @@ def dispatch(method, path, body, event, now, site_url):
         import feedback
         code, data = feedback.portal_upload_form(event, body, now)
         return reply(code, **data)
-    if (method, path) == ("POST", "/api/student/release-mode"):  # "preview first": the token may switch it on, never off (releases.py)
+    if (method, path) == ("POST", "/api/student/release-mode"):  # kept for kits from 2.23.0; "preview first" can't be turned off (releases.py)
         import releases
         return reply(200, token=view(releases.set_preview_first(student_token(event, now), body, now, "token"), now, site_url))
     if (method, path) == ("POST", "/api/student/regen-request"):
@@ -927,8 +944,25 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
-        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/undo|live/approve|live/decline|release-mode|release-approval)", path)
-        if method == "POST" and release_route:  # the teacher's Make live, Undo, approval of a student's request and the two switches (releases.py)
+        copy_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/copy", path)
+        if copy_route and method in ("GET", "POST"):  # Copy to dev: what would go, and the one-time code for the other platform (copies.py)
+            import copies
+            item = get_token(copy_route.group(1))
+            result = reply(200, **(copies.offer(item) if method == "GET" else copies.start(item, body, now, teacher)))
+            result["headers"]["cache-control"] = "no-store"
+            return result
+        incoming = re.fullmatch(r"/api/admin/copies/(look|bring|([0-9a-f]{64})/publish)", path)
+        if incoming and method == "POST":  # the Bring it in page: a project another platform packed becomes a zz- copy here
+            import copies
+            if incoming.group(1) == "look":
+                return reply(200, **copies.look(body, now))
+            if incoming.group(1) == "bring":
+                item, out = copies.bring(body, now, teacher, site_url)
+            else:
+                item, out = copies.publish(get_token(incoming.group(2)), body, now, teacher)
+            return reply(200, token=view(item, now, site_url), **out)
+        release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/save|live/bring-back|live/approve|live/decline|release-mode|release-approval)", path)
+        if method == "POST" and release_route:  # the teacher's Make live, Bring back, approval of a student's request and its switch (releases.py)
             import releases
             item, action = get_token(release_route.group(1)), release_route.group(2)
             if action == "release-mode":
@@ -937,8 +971,11 @@ def dispatch(method, path, body, event, now, site_url):
                 return reply(200, token=view(releases.set_approval(item, body, now, teacher), now, site_url))
             if action == "live/decline":
                 return reply(200, token=view(releases.decline(item, body, now, f"teacher:{teacher}"), now, site_url))
-            run = {"live": releases.make_live, "live/undo": releases.undo, "live/approve": releases.approve}[action]
-            item, out = run(item, body, now, f"teacher:{teacher}")
+            if action == "live/save":  # keep the site that is live now as a version, before the first Make live
+                item, version = releases.save_live_press(item, now, f"teacher:{teacher}", teacher)
+                return reply(200, token=view(item, now, site_url), saved=version)
+            run = {"live": releases.make_live, "live/bring-back": releases.bring_back, "live/approve": releases.approve}[action]
+            item, out = run(item, body, now, f"teacher:{teacher}", teacher)
             return reply(200, token=view(item, now, site_url), published=out)
         name_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/public-name", path)
         if method == "POST" and name_set:  # a second, public name for the same site (alias.py)
@@ -980,6 +1017,13 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
+        backend_env = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend/env(/all)?", path)
+        if backend_env and (method, backend_env.group(2) or "") in (("GET", ""), ("PUT", "/all")):  # the keys editor for the owner and admins (F-env-json)
+            import backends
+            item = get_token(backend_env.group(1))
+            if method == "PUT":
+                item = backends.replace_own_env(item, body.get("variables"), now)
+            return env_reply(backends, item, now, site_url, with_token=method == "PUT")
         backend = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend", path)
         if method == "POST" and backend:
             import backends
@@ -1156,12 +1200,17 @@ def student_backend(method, path, body, event, now, site_url):
         item = backends.advance(item, now)  # setup advances one step per call, like the custom-domain poll
     elif (method, sub) == ("POST", "/upload-url"):
         import releases
-        releases.refuse_live_publish(item)  # "preview first": the live backend changes only through Make live
+        releases.refuse_live_publish(item)  # with preview sites on, the live backend changes only through Make live
         return reply(200, **backends.upload_url(item, now))
     elif (method, sub) == ("POST", "/publish"):
         import releases
         releases.refuse_live_publish(item)
         item = backends.publish(item, now)
+    elif (method, sub) == ("GET", "/env"):  # the keys editor (F-env-json): the user's own values, the platform's names only
+        return env_reply(backends, item, now, site_url, with_token=False)
+    elif (method, sub) == ("PUT", "/env/all"):  # the keys editor's save: the user's own keys become exactly these
+        item = backends.replace_own_env(item, body.get("variables"), now)
+        return env_reply(backends, item, now, site_url, with_token=True)
     elif (method, sub) == ("PUT", "/env"):
         item = backends.set_env(item, body.get("name"), body.get("value"), now)
     elif method == "DELETE" and env_name:
@@ -1171,7 +1220,7 @@ def student_backend(method, path, body, event, now, site_url):
         return reply(200, **backends.logs(item, now, minutes=query.get("minutes"), limit=query.get("limit"), errors=query.get("errors") in ("1", "true")))
     elif (method, sub) == ("DELETE", ""):
         import releases
-        releases.refuse_live_publish(item)  # removing the live backend changes the live site too
+        releases.refuse_live_publish(item, releases.LIVE_BACKEND_STAYS)  # removing the live backend changes the live site too
         item = backends.remove(item, now)
     elif sub.startswith("/preview"):  # the preview side's backend (preview_backend.py)
         import preview_backend
@@ -1188,6 +1237,16 @@ def student_backend(method, path, body, event, now, site_url):
     else:
         return reply(404, error="Unknown route.")
     return reply(200, token=view(item, now, site_url))
+
+
+def env_reply(backends, item, now, site_url, with_token):
+    """The keys editor's answer: never cached, because it carries the user's own values."""
+    out = {"env": backends.env_split(item)}
+    if with_token:
+        out["token"] = view(item, now, site_url)
+    result = reply(200, **out)
+    result["headers"]["cache-control"] = "no-store"
+    return result
 
 
 def parse_body(event):
