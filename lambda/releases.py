@@ -317,7 +317,7 @@ def _release(item, changed, source, now, by, fresh, keep_fresh=None, own_env=Non
         if p in changed:
             _copy(source(p), release_key(slug, rid, p))
             stored.append(p)
-        elif history and p in history[0].get("stored", []):
+        elif not replace and history and p in history[0].get("stored", []):
             _copy(release_key(slug, history[0]["id"], p), release_key(slug, rid, p))
             stored.append(p)
     before = _backend_mark(item)

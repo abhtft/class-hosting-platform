@@ -718,7 +718,7 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   const set = await run({ copyTo: 'https://Deploy.Dev.Example/', copyFrom: 'https://deploy.live.example, https://deploy.dev.example' });
   assert.ok(set.includes('CopyToPortal=https://deploy.dev.example') && set.includes('CopyFromPortals=https://deploy.live.example,https://deploy.dev.example'), JSON.stringify(set));
   assert.ok((await run({ copyTo: 'none' })).includes('CopyToPortal='), 'none clears it');
-  for (const bad of ['http://deploy.dev.example', 'deploy.dev.example', 'https://a.example/path', 'https://a.example,https://b.example', '', 'https://x@y.example']) {
+  for (const bad of ['http://deploy.dev.example', 'deploy.dev.example', 'https://a.example/path', 'https://a.example,https://b.example', '', 'https://a.example:8443']) {
     const f = fakeAws({ stack: 'UPDATE_COMPLETE' });
     await fails(() => engine.plan(context(f).ctx, { copyTo: bad }), /--copy-to takes one portal address/);
     assert.ok(!f.calls.some((a) => a.includes('--no-execute-changeset')), `${bad}: nothing is planned`);
