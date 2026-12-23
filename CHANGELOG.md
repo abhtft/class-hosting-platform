@@ -4,6 +4,11 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Copy to dev: a copy of a live project on the dev platform, without customer data (Lambda, portal and setup tool; two new parameters, both empty by default; no new resource or permission; no kit change).** Step 3 of the plan "Fixing bugs on live projects". The live project is only read. The copy gets the live code, switches and limits as `zz-<project>` for 7 days, and a backend key's value only when it was ticked.
+- **New in the setup tool:** `plan --copy-to <portal address>` on live and `plan --copy-from <portal address>` on dev.
+- **What you must do:** nothing, and then nothing changes. To use it, follow docs/COPY_TO_DEV.md, "Setting it up".
+- **Tests:** `tests/test_copies.py`, `tests/test_installer.mjs`, portal unit tests.
+
 **Versions of Make live, with Bring back (Lambda, portal and setup tool; no AWS resource or permission change; no kit change).** Step 2 of the plan "Fixing bugs on live projects". Each project lists its last 10 live versions with the date and the person's name, and **Bring back** makes any of them live again as a new version; it replaces Undo. The site that is live today becomes version 1 before the first Make live can replace it.
 - **New in the setup tool:** `node setup.mjs save-live` saves today's live site of every project, right after previews are switched on; `save-live list` only names the ones left. A backup and a move now include the versions.
 - **What you must do:** nothing while previews are off. When you switch them on, run `save-live` once (docs/PREVIEW.md, "Switching it on").

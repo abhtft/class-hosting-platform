@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loading } from '@/components/ui/states';
+import { takeTicket } from '@/lib/copies';
 import { finishGoogle, forgetReturn, GoogleReturnError } from '@/lib/google';
 import { navigate, SIDE_PATH } from '@/lib/router';
 import { setSession } from '@/lib/session';
@@ -22,7 +23,9 @@ export function GoogleReturn() {
       .then(({ purpose, session }) => {
         // the owner and admins: the admin console; a user: their Google home (My projects), as on the classic page (session-user)
         setSession(purpose === 'admin' ? 'teacher' : 'user', session);
-        navigate(purpose === 'admin' ? SIDE_PATH.teacher : SIDE_PATH.student, undefined, { replace: true });
+        const ticket = purpose === 'admin' ? takeTicket() : null; // a Copy to dev link was open before the sign-in: go on with it
+        if (ticket) navigate('/admin/bring-in', ticket, { replace: true });
+        else navigate(purpose === 'admin' ? SIDE_PATH.teacher : SIDE_PATH.student, undefined, { replace: true });
       })
       .catch((e: GoogleReturnError) => setError(e.kind === 'server' ? e.message || S.errors.generic : G[e.kind]));
   }, []);

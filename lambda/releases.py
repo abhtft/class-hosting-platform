@@ -95,7 +95,7 @@ def unsaved(item):
 def _version(h, live):
     """One line of the version list. Names only: never the account id behind a press."""
     out = {"id": h["id"], "version": h["n"], "at": h["at"], "who": h.get("who", ""), "parts": h.get("stored", []), "live": live}
-    for k in ("approved_by", "from", "saved"):
+    for k in ("approved_by", "from", "saved", "copied"):
         if h.get(k):
             out[k] = h[k]
     return out
@@ -191,14 +191,14 @@ def _require(item, now, body):
         raise PortalError(400, "Confirm first: this changes the live site that visitors see.")
 
 
-def _publish_release(item, rid, parts, now):
+def _publish_release(item, rid, parts, now, own_env=None):
     """Publish the release's parts to the live side: the backend first (a refused backend leaves the live site as it was), then the website."""
     slug, out = item["slug"], {}
     if "backend" in parts:
         import backends
         backends._require_can_deploy(item, now)
         _copy(release_key(slug, rid, "backend"), f"uploads/{slug}-backend.zip")
-        item = backends.publish(item, now)
+        item = backends.publish(item, now, own_env)
         out["backend"] = (item.get("backend") or {}).get("state", "creating")
     if "site" in parts:
         _copy(release_key(slug, rid, "site"), f"uploads/{slug}.zip")
@@ -303,11 +303,11 @@ def _record(item, entry, now, seq, **fields):
     return db().update(item["pk"], {"last_deploy_at": now})
 
 
-def _release(item, changed, source, now, by, fresh, keep_fresh=None, **notes):
+def _release(item, changed, source, now, by, fresh, keep_fresh=None, own_env=None, replace=False, **notes):
     """Copy the changed parts (from source(part)) and the rest of the version before into a new version, publish it and record it.
-    notes: who, approved_by, from (the version number it copies)."""
+    replace: what is live now may be lost (a copy from another platform, brought in again). notes: who, approved_by, from (the version number it copies)."""
     slug, r = item["slug"], state(item)
-    if unsaved(item) or (not r.get("history") and _site_is_live(slug)):
+    if not replace and (unsaved(item) or (not r.get("history") and _site_is_live(slug))):
         raise PortalError(409, SAVE_FIRST)
     history = r.get("history") or []
     seq = int(r.get("seq") or 0) + 1
@@ -322,7 +322,7 @@ def _release(item, changed, source, now, by, fresh, keep_fresh=None, **notes):
             stored.append(p)
     before = _backend_mark(item)
     try:
-        item, out = _publish_release(item, rid, changed, now)
+        item, out = _publish_release(item, rid, changed, now, own_env)
     except Exception:
         _drop_release(slug, rid)
         current = db().get(item["pk"]) or item
@@ -377,29 +377,66 @@ def _live_backend_zip(name):
         return answer.read()
 
 
+def settle_backend(item, now):
+    """A live backend that is still being updated has no package to read yet. Nobody may have looked since it was published, so ask AWS first."""
+    if (item.get("backend") or {}).get("state") == "creating":
+        import backends
+        item = backends.advance(item, now)
+        if (item.get("backend") or {}).get("state") == "creating":
+            raise PortalError(409, "The live backend is still being updated. Try again in a minute.")
+    return item
+
+
+def pack_live(item, key_for):
+    """Write the code that is live now to key_for("site") and key_for("backend"); returns the parts there were."""
+    stored = []
+    site = portal.pack_site(item["slug"], item.get("alias"))
+    if site:
+        _s3().put_object(Bucket=_bucket(), Key=key_for("site"), Body=site, ContentType="application/zip")
+        stored.append("site")
+    name = (item.get("backend") or {}).get("function_name")
+    package = _live_backend_zip(name) if name else None
+    if package:
+        _s3().put_object(Bucket=_bucket(), Key=key_for("backend"), Body=package, ContentType="application/zip")
+        stored.append("backend")
+    return stored
+
+
+def copy_live(item, key_for):
+    """Like pack_live, from the version marked Live now when there is one (a plain copy, so also fast for a big site)."""
+    r = state(item)
+    history = r.get("history") or []
+    if not history or r.get("partial") or unsaved(item):
+        return pack_live(item, key_for)
+    parts = [p for p in PARTS if p in history[0].get("stored", [])]
+    for p in parts:
+        _copy(release_key(item["slug"], history[0]["id"], p), key_for(p))
+    return parts
+
+
+def publish_incoming(item, parts, now, by, who, own_env=None):
+    """Publish what copies.py put at releases/<slug>/incoming/ to the live side: a version like any other with previews on, a plain publish without."""
+    slug = item["slug"]
+    if preview_mod.enabled():
+        fresh = set(state(item).get("fresh") or [])
+        item, out = _release(item, parts, lambda p: release_key(slug, "incoming", p), now, by, fresh, own_env=own_env, replace=True, who=who, copied=True)
+    else:
+        item, out = _publish_release(item, "incoming", parts, now, own_env)
+        item = db().update(item["pk"], {"last_deploy_at": now})
+    _drop_release(slug, "incoming")
+    return item, out
+
+
 def save_live(item, now, by, who=""):
     """Keep what is live now as a version, without publishing anything. Returns (item, the version's number or None when nothing needed saving)."""
     slug, r = item["slug"], state(item)
     if not unsaved(item) and (r.get("history") or not _site_is_live(slug)):
         return item, None
-    if (item.get("backend") or {}).get("state") == "creating":  # nobody may have looked since it was published: ask AWS whether it is ready
-        import backends
-        item = backends.advance(item, now)
-    b = item.get("backend") or {}
-    if b.get("state") == "creating":
-        raise PortalError(409, "The live backend is still being updated. Try again in a minute.")
+    item = settle_backend(item, now)
     seq = int(r.get("seq") or 0) + 1
-    rid, stored = f"{now}-{seq}", []
+    rid = f"{now}-{seq}"
     try:
-        site = portal.pack_site(slug, item.get("alias"))
-        if site:
-            _s3().put_object(Bucket=_bucket(), Key=release_key(slug, rid, "site"), Body=site, ContentType="application/zip")
-            stored.append("site")
-        if b.get("function_name"):
-            package = _live_backend_zip(b["function_name"])
-            if package:
-                _s3().put_object(Bucket=_bucket(), Key=release_key(slug, rid, "backend"), Body=package, ContentType="application/zip")
-                stored.append("backend")
+        stored = pack_live(item, lambda p: release_key(slug, rid, p))
     except Exception as e:
         _drop_release(slug, rid)
         portal.log("release_save_live_failed", slug=slug, error=type(e).__name__)

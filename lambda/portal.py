@@ -21,6 +21,9 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
+  GET  /api/admin/tokens/{id}/copy   POST {keys}   Copy to dev (copies.py): what would go, and the one-time code for the other platform
+  POST /api/admin/copies/look | bring | {id}/publish {from, code}   the other platform's side: bring the packed project in as a zz- copy
+  POST /api/copy/look | files | keys {code}   between the two servers, with the one-time code only
   POST /api/admin/tokens/{id}/live {confirm}, .../live/save, .../live/bring-back {version, confirm}, .../release-mode {preview_first}   Make live, save what is live as a version, Bring back; release-mode is kept for older clients: "preview first" is always on (releases.py)
   POST /api/admin/tokens/{id}/release-approval {required}, .../live/approve {confirm}, .../live/decline {note?}   teacher approval of a student's Make live
   GET  /api/admin/requests               pending regeneration requests
@@ -464,6 +467,7 @@ def view(item, now, site_url):
         "build_levels": build_levels_view(item),
         "kit": kit_view(item),
         "release": release_view(item),
+        "copy": copy_view(item),
         **master_token_view(item),
     }
 
@@ -471,6 +475,11 @@ def view(item, now, site_url):
 def release_view(item):
     import releases
     return releases.view(item)
+
+
+def copy_view(item):
+    import copies
+    return copies.view(item)
 
 
 def master_token_view(item):
@@ -707,6 +716,11 @@ def dispatch(method, path, body, event, now, site_url):
     if (method, path) == ("POST", "/api/student/github-deploy"):  # a Playground repo's workflow trades GitHub's OIDC token for a short deploy token
         import playground
         return reply(200, **playground.deploy_token(body, now))
+    if path.startswith("/api/copy/"):  # Copy to dev: the other platform's server fetches a packed project with its one-time code (copies.py)
+        import copies
+        result = reply(200, **copies.public_route(method, path, body, now))
+        result["headers"]["cache-control"] = "no-store"
+        return result
     if (method, path) == ("POST", "/api/site-report"):  # anyone may report a student site; the teacher reads it in the Feedback tab (site_reports.py)
         import site_reports
         code, data = site_reports.submit(event, body, now)
@@ -928,6 +942,23 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
+        copy_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/copy", path)
+        if copy_route and method in ("GET", "POST"):  # Copy to dev: what would go, and the one-time code for the other platform (copies.py)
+            import copies
+            item = get_token(copy_route.group(1))
+            result = reply(200, **(copies.offer(item) if method == "GET" else copies.start(item, body, now, teacher)))
+            result["headers"]["cache-control"] = "no-store"
+            return result
+        incoming = re.fullmatch(r"/api/admin/copies/(look|bring|([0-9a-f]{64})/publish)", path)
+        if incoming and method == "POST":  # the Bring it in page: a project another platform packed becomes a zz- copy here
+            import copies
+            if incoming.group(1) == "look":
+                return reply(200, **copies.look(body, now))
+            if incoming.group(1) == "bring":
+                item, out = copies.bring(body, now, teacher, site_url)
+            else:
+                item, out = copies.publish(get_token(incoming.group(2)), body, now, teacher)
+            return reply(200, token=view(item, now, site_url), **out)
         release_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/(live|live/save|live/bring-back|live/approve|live/decline|release-mode|release-approval)", path)
         if method == "POST" and release_route:  # the teacher's Make live, Bring back, approval of a student's request and its switch (releases.py)
             import releases

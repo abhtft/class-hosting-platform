@@ -449,6 +449,70 @@ describe('the app renders', () => {
     el.remove();
   });
 
+  it('Copy to dev packs a project with only the ticked keys, and Bring it in makes the copy on the other portal', async () => {
+    const { CopyToDevButton } = await import('@/components/project/CopyToDev');
+    const { takeTicket } = await import('@/lib/copies');
+    const calls: [string, unknown][] = [];
+    const answers: Record<string, unknown> = {
+      '/tokens/t1/copy': { to: 'https://deploy.dev.example', minutes: 10, keys: [{ name: 'MAIL_KEY' }, { name: 'SUPABASE_URL', outside: true }], code: 'the-code', expires_at: NOW + 600 },
+      '/copies/look': { slug: 'asha-shop', name: 'zz-asha-shop', parts: ['site', 'backend'], features: ['backend', 'signin'], days: 7,
+        keys: [{ name: 'MAIL_KEY', value: true }, { name: 'SUPABASE_URL', value: false, outside: true }], replaces: { id: 'z', at: NOW - 86400 } },
+      '/copies/bring': { token: { id: 'z', slug: 'zz-asha-shop', url: 'https://zz-asha-shop.dev.example/' }, notes: ['AI: not set up'], parts: ['site', 'backend'], replaced: true },
+      '/copies/z/publish': { token: { id: 'z', slug: 'zz-asha-shop', url: 'https://zz-asha-shop.dev.example/' }, missing: ['SUPABASE_URL'] },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const key = Object.keys(answers).find((k) => String(url).endsWith(k));
+      if (key) calls.push([`${init?.method ?? 'GET'} ${key}`, init?.body ? JSON.parse(String(init.body)) : null]);
+      return key ? new Response(JSON.stringify(answers[key]), { status: 200, headers: { 'content-type': 'application/json' } }) : busyFetch(url, init);
+    }));
+    const press = async (label: string) => {
+      const button = [...document.querySelectorAll('button')].reverse().find((b) => b.textContent === label);
+      expect(button, label).toBeTruthy();
+      await act(async () => { button!.click(); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    const box = document.createElement('div');
+    document.body.append(box);
+    const live = createRoot(box);
+    await act(async () => { live.render(<CopyToDevButton id="t1" slug="asha-shop" />); });
+    await press('Copy to dev…');
+    const text = () => document.body.textContent ?? '';
+    expect(text()).toContain('MAIL_KEY');
+    expect(text()).toContain('looks like an outside database');
+    expect(text()).not.toContain('your real data');
+    const ticks = [...document.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]')];
+    await act(async () => { ticks[1].click(); });
+    expect(text()).toContain('your real data');
+    await act(async () => { ticks[1].click(); ticks[0].click(); });
+    await press('Pack it');
+    expect(calls[calls.length - 1]).toEqual(['POST /tokens/t1/copy', { keys: ['MAIL_KEY'] }]);
+    const link = document.querySelector<HTMLAnchorElement>('a[href^="https://deploy.dev.example/"]')!;
+    expect(link.getAttribute('href')).toBe(`https://deploy.dev.example/#/admin/bring-in?from=${encodeURIComponent(location.origin)}&code=the-code`);
+    await act(async () => { live.unmount(); });
+    box.remove();
+
+    // the other portal: signed out first, so the link is kept for the way back from Google
+    const at = '#/admin/bring-in?from=https%3A%2F%2Fdeploy.live.example&code=the-code';
+    let { root } = await render(at);
+    expect(takeTicket()).toEqual({ from: 'https://deploy.live.example', code: 'the-code' });
+    expect(takeTicket()).toBeNull();
+    root.unmount();
+    sessionStorage.setItem('session-teacher', 't');
+    calls.length = 0;
+    let el;
+    ({ el, root } = await render(at));
+    await until(() => el.textContent?.includes('zz-asha-shop'));
+    for (const words of ['website and backend', 'Backend, Google sign-in', 'Keys to fill in later', 'This replaces zz-asha-shop', '7 days', 'Not copied: leads']) expect(el.textContent).toContain(words);
+    expect(calls.map(([c]) => c)).toEqual(['POST /copies/look']);
+    await press('Bring it in');
+    await until(() => el.textContent?.includes('zz-asha-shop is ready.'));
+    expect(calls.map(([c]) => c)).toEqual(['POST /copies/look', 'POST /copies/bring', 'POST /copies/z/publish']);
+    expect(calls[2][1]).toEqual({ from: 'https://deploy.live.example', code: 'the-code' });
+    expect(location.hash).toBe('#/admin/bring-in');
+    expect(el.textContent).toContain('SUPABASE_URL');
+    expect(el.textContent).toContain('AI: not set up');
+    root.unmount();
+  });
+
   it('with previews on, the upload page and the backend upload send to the preview; without them, to the live site as before', async () => {
     const puts: string[] = [];
     vi.stubGlobal('XMLHttpRequest', class {
