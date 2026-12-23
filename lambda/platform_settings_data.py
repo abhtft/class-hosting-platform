@@ -402,6 +402,7 @@ SETTINGS = {
     "engine.deadlineFollowupSeconds": {"type": "int", "default": 86400, "min": 60, "max": 1209600, "env": None},
     "engine.deadlineReviewSeconds": {"type": "int", "default": 259200, "min": 60, "max": 1209600, "env": None},
     "engine.deadlineLeadSyncSeconds": {"type": "int", "default": 21600, "min": 60, "max": 1209600, "env": None},
+    "engine.deadlineNextStepSeconds": {"type": "int", "default": 86400, "min": 60, "max": 1209600, "env": None},
     "staff.enabled": {"type": "text", "default": "false", "min": None, "max": None, "env": "STAFF_ENABLED"},
     "staff.maxAdmins": {"type": "int", "default": 5, "min": 1, "max": 20, "env": None},
     "staff.activityDays": {"type": "int", "default": 365, "min": 30, "max": 730, "env": None},

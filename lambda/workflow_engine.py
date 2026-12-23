@@ -43,6 +43,7 @@ JOB_TYPES = {
     "followup_batch": {"deadline_seconds": platform_settings.value("engine.deadlineFollowupSeconds"), "fallback": "owner_alert", "about": "Follow-up Desk: an owner-approved WhatsApp batch to a list (first real flow, E5)."},
     "review_request": {"deadline_seconds": platform_settings.value("engine.deadlineReviewSeconds"), "fallback": "owner_alert", "about": "Ask customers for a Google review, then draft replies (later)."},
     "lead_sync": {"deadline_seconds": platform_settings.value("engine.deadlineLeadSyncSeconds"), "fallback": "owner_alert", "about": "Send a new lead to a sheet, CRM or e-mail (later)."},
+    "next_step": {"deadline_seconds": platform_settings.value("engine.deadlineNextStepSeconds"), "fallback": "owner_alert", "about": "A lead reached a status: the site's next-step bot (reminder, feedback or next offer) writes to the person."},
 }
 ACTION_KINDS = {"owner_note"}
 

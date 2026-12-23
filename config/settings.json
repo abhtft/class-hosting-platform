@@ -5478,6 +5478,7 @@
     {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineNextStepSeconds", "group": "engine", "title": "Deadline of a next-step job", "help": "How long a next-step job (a lead reached the status that starts the site's next-step bot) may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {
       "key": "staff.enabled",
       "group": "staff",

@@ -45,6 +45,13 @@ def handler(event, context=None, now=None):
         except Exception:  # noqa: BLE001 -- the worker only needs to know it was not kept
             portal.log("lead_chat", outcome="error")
             return {"outcome": "error"}
+    import lead_sync
+    if lead_sync.is_next_step_event(event):  # a direct invoke from the portal: a lead reached its site's next-step status (Studio 2.0 Phase 3b)
+        try:
+            return lead_sync.handle_next_step(event, now)
+        except Exception:  # noqa: BLE001 -- the portal does not wait for an answer
+            portal.log("next_step", outcome="error")
+            return {"outcome": "error"}
     http = (event.get("requestContext") or {}).get("http") or {}
     method, path = http.get("method", ""), event.get("rawPath", "")
     headers = {str(k).lower(): v for k, v in (event.get("headers") or {}).items()}

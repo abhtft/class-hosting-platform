@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**Next-step bots: a lead's status starts a follow-up through the workflow engine (Lambda and template; off by default; no kit change).** A site's new lead setting `next_step` (`{"agent", "kind", "on"}`, or `null`) names a next-step bot made in Studio, what it is for (`reminder`, `feedback`, `upsell`) and the lead status that starts it (`contacted`, `qualified`, `won`). When the team moves a lead to that status, the portal asks the leads function (one async invoke) to make one `next_step` job on the engine's queue, once per lead and status; n8n writes to the person through the bot. A reminder or feedback request needs the person's own consent; a next offer needs the marketing tick. New setting `engine.deadlineNextStepSeconds` (24 hours). Template: under `UseLeadsSync`, the portal function gets the leads function's name and `lambda:InvokeFunction` on that one function; it never touches the job queue.
+- **What you must do:** `plan` and `apply` (template change). Nothing happens until a site's `next_step` is set and n8n has a flow for `next_step` jobs.
+- **Tests:** `tests/test_lead_sync.py`, `tests/test_template_leads_meta.py`, `tests/test_template_backend.py`, `tests/test_leads.py`.
+
 **Books check: book passages that contradict a correction (Lambda; no AWS resource change; no kit change).** `POST /admin/agents/{name}/book-check` with `{"version"}` or `{"config"}` searches the version's own shelves for each of its newest corrections (`chatwoot.bookCheckMaxCorrections`, 10) and asks the model once which passages say something a correction contradicts. Nothing is changed; Studio shows the findings so the owner can fix the book or move the correction into it. The searches and the call count against the business's month, like the consistency check.
 - **What you must do:** `plan` and `apply`.
 - **Tests:** `tests/test_chatwoot_bookcheck.py`, `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_api.py`.
