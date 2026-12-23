@@ -12,6 +12,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 **A user's Leads page matches the other lead screens (Lambda and portal; no AWS resource change; no kit change).** The same four numbers and three graphs as the owner's and a client's screens, and the leads as a table on a laptop (a list on a phone) with level and channel. It stays read only, and contacts stay masked unless an admin allowed them.
 - **What you must do:** `plan` and `apply`, then `portal-publish`.
 
+**The lead card no longer interrupts someone who is typing (Lambda only; no AWS resource change; no kit change).** A card that opens by itself used to move the keyboard into its own "Your name" field, even while the visitor was typing in a search or sign-in box. It now leaves the keyboard alone and waits until they are done. A card the visitor opens still starts in the name field.
+- **What you must do:** `plan` and `apply`.
+- **Tests:** `tests/test_lead_widget.mjs`.
+
 **Start page: "I am a client" (web only; no AWS or sign-in setting change).** A third door goes to the client app and straight on to Google sign-in; a saved sign-in opens the leads. An e-mail that is on no business is still refused.
 - **What you must do:** `portal-publish`.
 

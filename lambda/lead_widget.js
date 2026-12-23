@@ -66,6 +66,7 @@
   var ACCENT = 'var(--ui-accent,#4b5563)', ON_ACCENT = 'var(--ui-accent-text,#fff)', SURFACE = 'var(--ui-surface,#fff)', TEXT = 'var(--ui-text,#111827)',
     MUTED = 'var(--ui-text-muted,#4b5563)', LINE = 'var(--ui-border,#d1d5db)', FIELD = 'var(--ui-bg,#fff)', FOCUS = 'var(--ui-focus,#111827)';
   var INTRO_MS = 6000;
+  var TYPING_MS = 5000; // how long a card that opens by itself waits before looking again whether the visitor is still typing
   var CSS = ':host{all:initial}*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
     '.pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;border:0;border-radius:999px;padding:0 13px;background:' + ACCENT + ';color:' + ON_ACCENT + ';font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}' +
     '.pill svg{flex:none;width:22px;height:22px}.pill span{max-width:0;overflow:hidden;white-space:nowrap}' +
@@ -238,8 +239,8 @@
           .catch(function () { err.textContent = 'Could not send. Check your connection and try again.'; send.disabled = false; });
       });
       root.appendChild(card);
-      focusOnShow = true;
       cardByVisitor = byVisitor === true;
+      focusOnShow = cardByVisitor; // a card that opened by itself never takes the keyboard from what the visitor is doing
       want();
     }
     want();
@@ -272,8 +273,17 @@
     // Open by itself at most once a week, and not for 90 days after a form was sent.
     var seen = +store.get('seen') || 0, sent = +store.get('sent') || 0;
     if (cfg.trigger === 'button' || Date.now() - seen < 7 * DAY || Date.now() - sent < 90 * DAY) return;
-    var fired = false;
-    function auto() { if (!fired) { fired = true; open(); } }
+    var fired = false, holding = false;
+    function typing() { // the visitor is in one of the page's own fields: a card now would interrupt them
+      var a = document.activeElement;
+      return !!a && (a.isContentEditable === true || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''));
+    }
+    function auto() {
+      if (fired || holding) return;
+      if (typing()) { holding = true; setTimeout(function () { holding = false; auto(); }, TYPING_MS); return; }
+      fired = true;
+      open();
+    }
     var delay = Math.max(5, +cfg.delay || 20) * 1000;
     var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (cfg.trigger === 'time') setTimeout(auto, delay);
