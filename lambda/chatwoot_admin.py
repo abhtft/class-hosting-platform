@@ -8,7 +8,7 @@
   GET    /admin/agents/{name}
   DELETE /admin/agents/{name}                    switch the agent off (nothing is deleted)
   PUT    /admin/agents/{name}/versions/{n}       publish version n (must be the next number): {"config": {...}}; a version never changes
-  GET    /admin/agents/{name}/versions/{n}
+  GET    /admin/agents/{name}/versions/{n}       {"version", "config", "published_at", "live", "books"?}: "books" is the book list of its own shelves when it was published
   POST   /admin/agents/{name}/live               {"version": n} chooses the live version (0 = none)
   GET    /admin/agents/{name}/suite              the agent's test suite: {"rev", "cases"}
   PUT    /admin/agents/{name}/suite              replace it: {"cases": [...], "expected_rev"?}
@@ -101,6 +101,7 @@ ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
 CONSISTENCY = re.compile(rf"/admin/agents/({_NAME})/consistency")
+BOOK_CHECK = re.compile(rf"/admin/agents/({_NAME})/book-check")
 ASSIST = re.compile(rf"/admin/agents/({_NAME})/assist")
 SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
@@ -492,6 +493,24 @@ def check_departments(store, tenant, agent, config):
             raise reg.Invalid(f"Department {department['id']}: {department['agent']} must be a department agent of this business (create it with type department).")
 
 
+def books_snapshot(store, tenant_id, collections):
+    """The books on each of a version's own shelves when it is published, as {shelf: [{"id", "added"}]}, so a later look can tell which books were added or replaced since
+    (books are shared and change live; a version keeps only the shelf names). Read from the business's books index: a shelf the index does not hold (the class library, or an
+    index never built) gets no entry, and a read that fails gives {} and never stops the publish."""
+    try:
+        index = store.get(books.index_key(tenant_id)) or {}
+    except Exception as error:
+        log("books_snapshot_unavailable", error=type(error).__name__)
+        return {}
+    shelves = index.get("shelves") or {}
+    found = {}
+    for shelf in collections:
+        entry = shelves.get(shelf)
+        if isinstance(entry, dict):
+            found[shelf] = [{"id": d["id"], "added": d.get("added")} for d in (entry.get("docs") or []) if isinstance(d, dict) and isinstance(d.get("id"), str)][:books.MAX_BOOKS]
+    return found
+
+
 def put_version(store, tenant, name, number, body, now, files=None):
     agent = owned(store, tenant, name)
     if agent is None:
@@ -517,6 +536,9 @@ def put_version(store, tenant, name, number, body, now, files=None):
     if number != versions + 1:
         return problem(409, "out_of_order", "Versions are published in order, one at a time.", expected=versions + 1)
     item = {"agent_id": name, "tenant_id": tenant["tenant_id"], "version": number, "config": config, "published_at": now}
+    snapshot = books_snapshot(store, tenant["tenant_id"], config.get("collections") or [])
+    if snapshot:  # which books the version's shelves held when it was published (see books_snapshot)
+        item["books"] = snapshot
     if not store.claim(key, item):
         found = store.get(key)  # left by an earlier call that did not move the pointer: carry on if it is the same configuration
         if not found or found.get("config") != config:
@@ -1395,8 +1417,9 @@ def run_routing(store, tenant, name, body, invoke):
     return problem(status, str(code), message)
 
 
-def check_consistency(store, tenant, name, body, invoke):
-    """Ask the worker which places of a version (or of the editor's draft) disagree. Nothing is saved: Studio shows each suggested change and the owner accepts or ignores it."""
+def check_consistency(store, tenant, name, body, invoke, kind="consistency"):
+    """Ask the worker which places of a version (or of the editor's draft) disagree (kind `consistency`), or which book passages its corrections contradict (kind `book_check`).
+    Nothing is saved: Studio shows each finding and the owner decides."""
     unknown = sorted(set(body) - {"version", "config"})
     if unknown:
         raise reg.Invalid(f"Unknown field: {unknown[0]}.")
@@ -1404,7 +1427,7 @@ def check_consistency(store, tenant, name, body, invoke):
         return problem(404, "not_found", "No such agent.")
     if ("version" in body) == ("config" in body):
         raise reg.Invalid("Send either version (a published version) or config (a draft), not both and not neither.")
-    payload = {"kind": "consistency", "tenant_id": tenant["tenant_id"], "agent_id": name}
+    payload = {"kind": kind, "tenant_id": tenant["tenant_id"], "agent_id": name}
     if "config" in body:
         if not isinstance(body["config"], dict) or len(json.dumps(body["config"]).encode("utf8")) > reg.MAX_VERSION_BYTES:
             raise reg.Invalid(f"config must be a JSON object of at most {reg.MAX_VERSION_BYTES // 1024} KB.")
@@ -1417,7 +1440,7 @@ def check_consistency(store, tenant, name, body, invoke):
     try:
         answer = (invoke or invoke_worker)(payload)
     except Exception as error:
-        log("consistency_unavailable", error=type(error).__name__)
+        log(f"{kind}_unavailable", error=type(error).__name__)
         return problem(502, "test_failed", "The check could not be run. Try again.")
     if not isinstance(answer, dict):
         return problem(502, "test_failed", "The check could not be run. Try again.")
@@ -1926,7 +1949,8 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
             version = store.get(reg.version_key(name, number)) if agent and 1 <= number <= (agent.get("versions") or 0) else None
             if not version:
                 return problem(404, "not_found", "No such version.")
-            return 200, {"version": number, "config": version["config"], "published_at": version.get("published_at"), "live": agent.get("live_version") == number}
+            return 200, {"version": number, "config": version["config"], "published_at": version.get("published_at"), "live": agent.get("live_version") == number,
+                         **({"books": version["books"]} if version.get("books") else {})}
         if method == "PUT" and number >= 1:
             return put_version(store, tenant, name, number, parse_body(event), now, files)
         if method == "DELETE" and number >= 1:
@@ -2012,6 +2036,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONSISTENCY.fullmatch(path)
     if found:
         return check_consistency(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = BOOK_CHECK.fullmatch(path)
+    if found:
+        return check_consistency(store, tenant, found.group(1), parse_body(event), invoke, "book_check") if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     found = ASSIST.fullmatch(path)
     if found:
         return assist_fields(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")

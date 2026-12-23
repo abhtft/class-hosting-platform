@@ -68,7 +68,7 @@ Not supported: WebSockets, background or scheduled jobs, files that persist betw
 
 ## 6. Secrets: environment variables
 
-Never put passwords or API keys in your code or in a `.env` file (uploads containing `.env` are refused). In the Backend card, **Environment variables**, add a name and a value. Your function reads it with `process.env.NAME` (Node) or `os.environ["NAME"]` (Python). Values are **write-only**: the portal can never show them again, so keep a copy yourself. Names cannot start with `AWS_` or `LAMBDA_`.
+Never put passwords or API keys in your code or in a `.env` file (uploads containing `.env` are refused). In the Backend card, **Environment variables**, add a name and a value. Your function reads it with `process.env.NAME` (Node) or `os.environ["NAME"]` (Python). Your own keys show their values in the portal, and the **Edit as JSON** switch shows them as one JSON object to copy, edit or paste over (saving makes your keys exactly what is in the box). Keys the platform sets (for example the AI or sign-in keys) show by name only and can't be changed there. Names cannot start with `AWS_` or `LAMBDA_`.
 
 ## 7. Run allowance
 

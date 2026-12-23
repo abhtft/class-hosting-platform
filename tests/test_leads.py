@@ -83,7 +83,7 @@ status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": 
 assert status == 200, body
 assert body["pages"] == 3 and applied == [("asha", True)]
 assert body["token"]["leads"] == {"available": True, "enabled": True, "business": "Asha Coaching", "heading": "Join our next batch",
-                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False, "sync": False}
+                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False, "sync": False, "next_step": None}
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "Changed"}, admin)
 assert applied == [("asha", True)], "texts alone do not rewrite the pages"
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "see http://x"}, admin)

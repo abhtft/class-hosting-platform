@@ -127,6 +127,8 @@ Body, any of:
 
 → `200 { "token": <view> }`. `400` invalid value; `503` backends are not set up on this server.
 
+`GET /api/admin/tokens/{id}/backend/env` and `PUT /api/admin/tokens/{id}/backend/env/all` are the keys editor for the owner and admins (not owner-only), with the same body and answers as the user's routes under Backend below. A save shows in Settings, Activity without its values.
+
 ### `POST /api/admin/tokens/{id}/ai`
 Class AI connector (needs `AiEnabled`; see AI_CONNECTOR.md). Body, any of:
 
@@ -238,6 +240,8 @@ Public, no sign-in. Body `{ "site": "alice.apps.example.edu", "reason": "harmful
 | `POST /api/student/backend/publish` | none | validates the uploaded zip and creates or updates `sd-<slug>`; `200 { "token": <view> }` (state `creating`) |
 | `PUT /api/student/backend/env` | `{ "name": "API_KEY", "value": "..." }` | `200 { "token": <view> }`; the view lists **names only** |
 | `DELETE /api/student/backend/env/{NAME}` | none | `200 { "token": <view> }` |
+| `GET /api/student/backend/env` | none | the keys editor: `200 { "env": { "ready": true, "platform": ["OPENAI_API_KEY"], "own": { "DB_URL": "..." } } }`, `cache-control: no-store`. Platform keys by name only; the user's own keys with values. `ready: false` and empty lists until the function is ready |
+| `PUT /api/student/backend/env/all` | `{ "variables": { "DB_URL": "..." } }` | the user's own keys become exactly `variables` (keys left out are deleted, the platform's keep their values); `200 { "env": ..., "token": <view> }`, no-store. `400 { "error": "Nothing was saved. ...", "problems": [ { "name", "why" } ] }` for a platform key, a bad name, a value that is not text or is over 1,024 characters, a body that is not one object, or too many keys or bytes counting the platform's; nothing is written |
 | `GET /api/student/backend/logs?minutes=&limit=&errors=1` | none | `200 { "lines": [ { "t": 1792600000, "message": "..." } ], "minutes": 60, "truncated": false }`: the **newest** `limit` lines (default 50, at most 100) of the last `minutes` (default 60, at most 180), oldest first. START/END lines are left out, a long message keeps its end, values of the student's own variables are shown as `***`, and `errors=1` keeps only errors and tracebacks. The log group is the student's own function; it never comes from the request |
 | `DELETE /api/student/backend` | none | removes the function and its log group; the teacher's settings stay |
 
