@@ -57,6 +57,7 @@ Student (the token itself is the login -> signed session, 12 h):
   POST /api/student/github-deploy        {id_token}  a Playground repo's GitHub OIDC token -> a short deploy token mdg_... (playground.py)
   PUT/DELETE /api/student/domain, GET /api/student/domain/status   custom domain (see domains.py)
   GET/DELETE /api/student/backend, POST .../backend/upload-url|publish, PUT .../backend/env, DELETE .../backend/env/<NAME>,
+  GET .../backend/env and PUT .../backend/env/all (the keys editor; also under /api/admin/tokens/{id}/backend/env),
   POST .../backend/preview/upload-url|publish, GET/DELETE .../backend/preview (the preview side, preview_backend.py; 404 unless PreviewEnabled),
   POST /api/student/release-mode {preview_first: true}   kept for kits from 2.23.0: "preview first" is always on with PreviewEnabled, so it changes nothing (releases.py),
   GET .../backend/logs?minutes=&limit=&errors=1                     the newest log lines of the student's backend (see backends.py)
@@ -108,9 +109,10 @@ DAY = 86400
 
 
 class PortalError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, **extra):
         super().__init__(message)
         self.status = status
+        self.extra = extra  # more fields for the error reply, such as the keys editor's "problems" list
 
 
 # ---------- storage ----------
@@ -691,7 +693,7 @@ def handle(event, site_url, now=None):
                 staff.record_route(actor, method, path, now)  # the owner's and admins' changes, in Settings, Activity
         return result
     except PortalError as e:
-        return reply(e.status, error=str(e))
+        return reply(e.status, error=str(e), **getattr(e, "extra", {}))
     finally:
         _actor["now"] = None
 
@@ -1015,6 +1017,13 @@ def dispatch(method, path, body, event, now, site_url):
             if routed is None:
                 return reply(404, error="Unknown route.")
             return reply(routed[0], **routed[1])
+        backend_env = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend/env(/all)?", path)
+        if backend_env and (method, backend_env.group(2) or "") in (("GET", ""), ("PUT", "/all")):  # the keys editor for the owner and admins (F-env-json)
+            import backends
+            item = get_token(backend_env.group(1))
+            if method == "PUT":
+                item = backends.replace_own_env(item, body.get("variables"), now)
+            return env_reply(backends, item, now, site_url, with_token=method == "PUT")
         backend = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend", path)
         if method == "POST" and backend:
             import backends
@@ -1197,6 +1206,11 @@ def student_backend(method, path, body, event, now, site_url):
         import releases
         releases.refuse_live_publish(item)
         item = backends.publish(item, now)
+    elif (method, sub) == ("GET", "/env"):  # the keys editor (F-env-json): the user's own values, the platform's names only
+        return env_reply(backends, item, now, site_url, with_token=False)
+    elif (method, sub) == ("PUT", "/env/all"):  # the keys editor's save: the user's own keys become exactly these
+        item = backends.replace_own_env(item, body.get("variables"), now)
+        return env_reply(backends, item, now, site_url, with_token=True)
     elif (method, sub) == ("PUT", "/env"):
         item = backends.set_env(item, body.get("name"), body.get("value"), now)
     elif method == "DELETE" and env_name:
@@ -1223,6 +1237,16 @@ def student_backend(method, path, body, event, now, site_url):
     else:
         return reply(404, error="Unknown route.")
     return reply(200, token=view(item, now, site_url))
+
+
+def env_reply(backends, item, now, site_url, with_token):
+    """The keys editor's answer: never cached, because it carries the user's own values."""
+    out = {"env": backends.env_split(item)}
+    if with_token:
+        out["token"] = view(item, now, site_url)
+    result = reply(200, **out)
+    result["headers"]["cache-control"] = "no-store"
+    return result
 
 
 def parse_body(event):
