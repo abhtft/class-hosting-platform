@@ -133,7 +133,7 @@ A managed policy attached to a role that sets the *maximum* permissions it can e
 Study: [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html).
 
 **Q63 [I] How do student environment variables stay secret?**
-They are write-only: `PUT /backend/env` sets values, the API only ever returns *names*. `npm run logs` masks values (min length 6) so a leaked traceback doesn't reveal them. The student's secret is stored in the Lambda's configuration, not in the repo.
+`PUT /backend/env` sets values and the token view only returns *names*; since 3.1.0 the keys editor reads the user's own values through `GET /backend/env` (never cached), never the platform's. `npm run logs` masks values (min length 6) so a leaked traceback doesn't reveal them. The student's secret is stored in the Lambda's configuration, not in the repo.
 Repo: `lambda/backends.py` (`env_names`), `config/settings.json` `backend.logMinSecretChars`.
 
 **Q64 [I] How are student logs read, and why is "errors only" tricky?**

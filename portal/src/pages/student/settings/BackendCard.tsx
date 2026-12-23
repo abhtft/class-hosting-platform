@@ -1,9 +1,10 @@
-// The user's Backend card (the classic page's backend.js, native): upload, state, run meter, environment variables, platform AI and
+// The user's Backend card (the classic page's backend.js, native): upload, state, run meter, environment variables (the keys editor), platform AI and
 // storage, logs and removal. Deploying moves one step per status call, so the card polls while the function is being created.
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { BACKEND_LIMITS, analyzeBackend } from '@web/backend-check.js';
 import { buildZip } from '@web/zip.js';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { EnvEditor } from '@/components/project/EnvEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,10 +12,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { Input, Select } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import type { Own, Split } from '@/lib/env-json';
 import { day, num, usd } from '@/lib/format';
 import type { StudentToken } from '@/lib/student';
 import { S, VERBS } from '@/lib/strings';
-import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 const B = S.student.backend;
@@ -128,34 +129,18 @@ function Uploader({ b, onToken, setError }: { b: Backend; onToken: OnToken; setE
   );
 }
 
-function EnvSection({ b, onToken, setError }: { b: Backend; onToken: OnToken; setError: (e: string) => void }) {
-  const [name, setName] = useState('');
-  const [value, setValue] = useState('');
-  const save = async () => {
-    setError('');
-    try {
-      const { token } = await call('/api/student/backend/env', 'PUT', { name: name.trim(), value });
-      toast(B.env.saved, { tone: 'success' });
-      setName('');
-      setValue('');
-      onToken(token);
-    } catch (e) { setError((e as Error).message); }
-  };
-  const remove = async (n: string) => {
-    try { onToken((await call(`/api/student/backend/env/${encodeURIComponent(n)}`, 'DELETE')).token); } catch (e) { setError((e as Error).message); }
-  };
+function EnvSection({ onToken }: { onToken: OnToken }) {
+  // the keys editor (F-env-json): the user's own values, the platform's names only; one save replaces the user's keys
+  const load = useCallback(() => call<{ env: Split }>('/api/student/backend/env').then((r) => r.env), []);
+  const save = useCallback(async (variables: Own) => {
+    const r = await call<{ env: Split; token: StudentToken }>('/api/student/backend/env/all', 'PUT', { variables });
+    onToken(r.token);
+    return r.env;
+  }, [onToken]);
   return (
     <Section title={B.env.title}>
       <p className="m-0 text-xs text-muted">{B.env.text}</p>
-      {b.env_names.length ? b.env_names.map((n) => (
-        <div key={n} className="flex items-center gap-2 text-sm"><code>{n}</code><span className="text-muted" aria-hidden="true">••••••</span>
-          <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(n)}>{B.env.remove}</Button></div>
-      )) : <p className="m-0 text-sm text-muted">{B.env.none}</p>}
-      <form className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <Input placeholder={B.env.name} aria-label={B.env.nameLabel} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-        <Input type="password" placeholder={B.env.value} aria-label={B.env.valueLabel} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
-        <Button type="submit" size="sm" variant="primary">{B.env.save}</Button>
-      </form>
+      <EnvEditor load={load} save={save} />
     </Section>
   );
 }
@@ -283,7 +268,7 @@ export function BackendCard({ t, onToken }: { t: StudentToken; onToken: OnToken 
               </>
             ) : null}
             {!creating ? <Uploader b={b} onToken={onToken} setError={setError} /> : null}
-            {b.state === 'ready' ? <EnvSection b={b} onToken={onToken} setError={setError} /> : null}
+            {b.state === 'ready' ? <EnvSection onToken={onToken} /> : null}
             {a?.available ? <AiSection a={a} node={node} onToken={onToken} /> : null}
             {st?.available ? <StorageSection s={st} node={node} /> : null}
             {b.state === 'ready' ? <Logs /> : null}

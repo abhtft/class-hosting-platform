@@ -85,7 +85,8 @@ const studentFetch = vi.fn(async (url: string) => {
   const body = url.includes('/api/student/me') ? { token: ME }
     : url.includes('/api/student/leads') ? { enabled: true, total: 2, statuses: { new: 1, contacted: 1, won: 0 }, last14: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], sources: { instagram: 2 },
       leads: [{ name: 'Riya S.', phone: '+91 98•••01', status: 'new', created_at: NOW - 60 }] }
-    : url.includes('/api/student/site-feedback') ? { enabled: false, open: 1, items: [{ id: 'f1', type: 'bug', summary: 'Menu breaks on phones', created_at: NOW - 60 }] } : {};
+    : url.includes('/api/student/site-feedback') ? { enabled: false, open: 1, items: [{ id: 'f1', type: 'bug', summary: 'Menu breaks on phones', created_at: NOW - 60 }] }
+    : url.includes('/api/student/backend/env') ? { env: { ready: true, platform: ['CLASS_AUTH_HOST'], own: { DB_URL: 'postgres://example' } } } : {};
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
@@ -362,7 +363,10 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('d1.cloudfront.net');
     expect(el.querySelector('li[aria-current="step"]')?.textContent).toContain('Add the DNS record');
     expect(el.textContent).toContain('You have used most of your run allowance');
-    expect(el.textContent).toContain('DB_URL');
+    await until(() => el.textContent?.includes('Platform keys'));
+    expect(el.textContent).toContain('CLASS_AUTH_HOST'); // the keys editor (F-env-json): platform names only, the user's own keys with values
+    expect([...el.querySelectorAll('input')].map((i) => i.value)).toEqual(expect.arrayContaining(['DB_URL', 'postgres://example']));
+    expect(el.textContent).toContain('Edit as JSON');
     expect(el.querySelector('[role="meter"][aria-label="Runs used"]')?.getAttribute('aria-valuenow')).toBe('90');
     root.unmount();
     sessionStorage.removeItem('session-student');

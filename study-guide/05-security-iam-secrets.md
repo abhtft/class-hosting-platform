@@ -72,7 +72,7 @@ Platform OpenRouter management key and Google key → Secrets Manager (Deploy an
 Repo: `docs/AI_CONNECTOR.md` section 5.
 
 **Q152 [I] Why are Lambda environment variables "write-only" for students?**
-So a stolen read-only dashboard/API call can't leak secrets, and AI-editor chat output never contains them. The API returns names only, and logs mask any value of 6+ chars.
+So a stolen read-only dashboard/API call can't leak secrets, and AI-editor chat output never contains them. The API returns names only, and logs mask any value of 6+ chars. (Changed in 3.1.0: the portal's keys editor now shows a user's own values through one no-store route; the platform's keys are still names only.)
 
 **Q153 [I] How does the MCP server avoid putting secrets in an AI's context?**
 Output is scrubbed: ANSI codes removed, anything shaped like a token (`mds_...`) becomes `mds_***`, and the teacher MCP also masks `sk-or-...`, `AKIA...`, `AIza...` before the model sees the text. The token is never placed in editor settings.
