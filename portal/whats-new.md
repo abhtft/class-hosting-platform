@@ -7,6 +7,7 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 - Each project lists its last 10 live versions, with the date and who pressed Make live. Bring back makes an older one live again.
 - When previews are on, a live site changes only when a person presses Make live. The Upload page and the Backend upload send to the preview.
+- A website's backend keys show their values and can be edited as JSON, to copy them or paste a set from another website. The platform's own keys stay locked and show by name only.
 - Signing in, with a password or with Google, now opens this portal straight away.
 - The portal's own address opens it too, and every old link still works.
 - Send feedback and Help are in the account menu on every screen. Users can also see their earlier feedback and the replies.

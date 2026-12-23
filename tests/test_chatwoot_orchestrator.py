@@ -659,3 +659,23 @@ for bad in ([{"id": "x", "label": "A", "mode": "fixed", "text": "t", "media": ["
         pass
 print("  ok  a topic's own files are sent first and always, the model's choice follows within the limit, a not-sure answer sends nothing, and a topic may only name its own version's media")
 
+
+# ---- shared corrections (chatwoot.shareCorrections): a front desk's corrections reach the department that answers ----
+desk = {"instructions": "Desk.", "extras": [{"text": "Fees are 1200 from January.", "at": NOW - 100}, {"text": "Closed on Sunday.", "at": NOW - 50}]}
+part = {"instructions": "Library.", "extras": [{"text": "Closed on Sunday.", "at": NOW - 10}, {"text": "Seats: 40.", "at": NOW - 20}]}
+saved = api.SHARE_CORRECTIONS
+try:
+    api.SHARE_CORRECTIONS = False
+    assert api.with_front_desk_extras(part, desk) is part, "off (the default): each department keeps only its own corrections"
+    api.SHARE_CORRECTIONS = True
+    merged = api.with_front_desk_extras(part, desk)
+    assert [e["text"] for e in merged["extras"]] == ["Closed on Sunday.", "Seats: 40.", "Fees are 1200 from January."], "the desk's own first, the front desk's added once"
+    assert merged["extras"][0]["at"] == NOW - 10, "a text the desk already has keeps the desk's own record"
+    assert part["extras"] == [{"text": "Closed on Sunday.", "at": NOW - 10}, {"text": "Seats: 40.", "at": NOW - 20}] and merged["instructions"] == "Library.", "the department's configuration is not changed in place"
+    assert api.with_front_desk_extras(part, {"instructions": "Desk."}) is part, "a front desk without corrections changes nothing"
+    assert api.with_front_desk_extras({"instructions": "New desk."}, desk)["extras"] == desk["extras"], "a department without corrections gets the front desk's"
+    chosen = rt.relevant_extras(merged["extras"], [0.1, 0.1, 0.95], "fees")
+    assert [e["text"] for e in chosen] == ["Fees are 1200 from January."], "a shared correction is picked by the same relevance rule as the desk's own"
+finally:
+    api.SHARE_CORRECTIONS = saved
+print("  ok  with chatwoot.shareCorrections on, a front desk's corrections reach its departments once each; off (the default), nothing changes")
