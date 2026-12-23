@@ -17,6 +17,7 @@ import { Features, StateBadge, lifeLine } from './parts';
 import { FeatureList } from './details/features';
 import { useCtx } from './details/parts';
 import { BuildLevelsSection, PeopleSection, PublicNameSection, TokenSection } from './details/sections';
+import { StoreSection } from './details/store';
 
 const P = S.projects;
 
@@ -90,6 +91,7 @@ function Details({ t, newest }: { t: Token; newest: string }) {
     <section className="flex flex-col gap-4" aria-label={P.page.details}>
       <TokenSection ctx={ctx} newest={newest} />
       <PublicNameSection ctx={ctx} />
+      <StoreSection ctx={ctx} />
       <ReleaseSection release={t.release as never} base={`/api/admin/tokens/${t.id}`} role="teacher" who="admin" onChanged={() => ctx.reload()} />
       <BuildLevelsSection ctx={ctx} />
       <PeopleSection ctx={ctx} />
