@@ -2,7 +2,8 @@
 // (base /api/student/google/sites/{id}, role 'user') and the owner's project details (base /api/admin/tokens/{id}, role 'teacher').
 // The portal token never reaches these routes: an editor's AI can publish previews, only a person makes them live. With previews on this is the only
 // way a live site's code changes, so there is no switch to turn it off. When no version holds what is live today, the same press saves it first.
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { Copy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
@@ -46,13 +47,39 @@ export function ReleaseSection({ release, base, role, who, onChanged }: { releas
     } catch (e) { toast((e as Error).message || S.errors.generic, { tone: 'danger' }); } finally { setBusy(false); }
   };
   const ask = (a: Ask) => { setNote(''); setAsking(a); };
+  const openPreview = async (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!r.preview_url || !r.has_live || r.has_preview) return;
+    e.preventDefault();
+    if (busy) return;
+    const tab = typeof window.open === 'function' ? window.open('about:blank', '_blank') : null;
+    setBusy(true);
+    toast(R.seedingPreview);
+    try {
+      await api(`${base}/live/save`, { method: 'POST', body: {}, role });
+      onChanged();
+      if (tab) { tab.opener = null; tab.location.href = r.preview_url; } else { window.open?.(r.preview_url, '_blank', 'noopener'); }
+    } catch (err) {
+      tab?.close();
+      toast((err as Error).message || S.errors.generic, { tone: 'danger' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copyPreview = async () => {
+    if (!r.preview_url) return;
+    try { await navigator.clipboard.writeText(r.preview_url); toast(R.copied, { ms: 1800 }); }
+    catch (err) { toast((err as Error).message || S.errors.generic, { tone: 'danger' }); }
+  };
   const versions = r.history || [];
   const last = versions[0];
   const dialog = asking ? C[asking.key] : null;
   return (
     <section className="flex flex-col gap-1.5 border-t border-border pt-3 text-sm" aria-label={R.title}>
       <span className="text-xs font-medium text-muted">{R.title}</span>
-      <span>{R.preview} <a href={r.preview_url} target="_blank" rel="noopener" className="text-fg">{shown(r.preview_url)}</a></span>
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span>{R.preview} <a href={r.preview_url} target="_blank" rel="noopener" className="text-fg" onClick={openPreview}>{shown(r.preview_url)}</a></span>
+        {r.preview_url ? <Button size="sm" variant="ghost" aria-label={R.copyPreview} onClick={copyPreview}><Copy className="size-3.5" aria-hidden="true" /></Button> : null}
+      </span>
       <span className="text-xs text-muted">{R.rule}</span>
       {last ? <span className="text-xs text-muted">{R.last(when(last.at))}</span> : null}
       {r.preview_is_newer ? <span>{R.newer}</span> : null}

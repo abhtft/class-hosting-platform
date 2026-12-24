@@ -131,7 +131,8 @@ export const S = {
       },
     },
     release: {
-      title: 'Preview and live', preview: 'Preview:', rule: 'Every publish goes to the preview. The live site changes only with Make live.',
+      title: 'Preview and live', preview: 'Preview:', copyPreview: 'Copy preview link', copied: 'Preview link copied', seedingPreview: 'Copying the live site to the preview…',
+      rule: 'Every publish goes to the preview. The live site changes only with Make live.',
       last: (when: string) => `Last made live ${when}.`,
       newer: 'The preview has changes that are not live yet.', approvalUser: 'An admin approves each Make live.', approvalAdmin: 'You approve every Make live of this project.',
       askedUser: (when: string) => `You asked to make it live on ${when}. Waiting for an admin.`, askedAdmin: (when: string) => `The user asked to make it live on ${when}.`,

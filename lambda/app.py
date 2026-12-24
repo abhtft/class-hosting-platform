@@ -75,6 +75,7 @@ def handler(event, context):
         import portal  # the same kind of direct call: node setup.mjs save-live
         import releases
         portal.pack_site = pack_site
+        portal.seed_preview = seed_preview
         return releases.owner_command(event["releases"], int(time.time()))
     path = event.get("rawPath", "")
     if path.startswith("/api/"):
@@ -86,6 +87,7 @@ def handler(event, context):
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         portal.publish_live = live_publish  # Make live (releases.py) publishes through the same live path as a token publish
         portal.pack_site = pack_site
+        portal.seed_preview = seed_preview
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         if path in ("/api/student/preview/upload-url", "/api/student/preview/publish") and event["requestContext"]["http"]["method"] == "POST":
@@ -224,7 +226,13 @@ def upload_url(name, preview=False):
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, preview=False):
+def seed_preview(name, site_zip_key):
+    """Copy a saved live website zip into previews/<name>/ without touching releases/<name>/candidate/."""
+    s3.copy_object(Bucket=BUCKET, Key=preview_mod.upload_key(name), CopySource={"Bucket": BUCKET, "Key": site_zip_key})
+    return publish(name, preview=True, keep=False)
+
+
+def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, preview=False, keep=True):
     """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
     the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed. `chat_tag` does the same for
     the Studio chat bubble (site_chat_switch.tag_for and .inject).
@@ -275,7 +283,7 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
             print(f"public name copy failed for {name} -> {alias}: {e}")
             alias_note = f"Your site is published at {site_url(name)}, but the copy for {site_url(alias)} could not be refreshed. Publish again in a few minutes."
     kept = False
-    if preview:  # keep what the preview shows, so Make live publishes exactly this (releases.py); never fails the preview publish
+    if preview and keep:  # keep what the preview shows, so Make live publishes exactly this (releases.py); never fails the preview publish
         import releases
         kept = releases.keep_candidate(name, "site", zip_key)
     s3.delete_object(Bucket=BUCKET, Key=zip_key)
