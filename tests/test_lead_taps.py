@@ -103,7 +103,7 @@ assert leads.follow_up({**leads.DEFAULTS, "trigger": "button"}) is False and lea
 say("the site's own numbers and the follow-up choice are checked; a button-only card asks nobody unless told to")
 
 # ---- contact links in the published files ----
-html = f'<a href="tel:+91{NUMBER}">Call</a> <a href="https://wa.me/91{NUMBER}">Chat</a> <input type="tel"> <a href="mailto:hello@site.test">Mail</a>'.encode()
+html = f'<a href="tel:+91{NUMBER}">Call</a> <a href="https://wa.me/91{NUMBER}">Chat</a> <input type="tel"> <a href="mailto:hello@localhost">Mail</a>'.encode()
 script = b'x({href:`tel:${a}`}),y("mailto:"+b),z({tel:"12"}),"https://api.whatsapp.com/send?phone="+c'
 assert taps.count_links([html, script]) == {"call": 2, "whatsapp": 2, "email": 2}
 assert taps.count_links([b"tel: 99 mailto: us <input inputmode=tel>"]) == {"call": 0, "whatsapp": 0, "email": 0}

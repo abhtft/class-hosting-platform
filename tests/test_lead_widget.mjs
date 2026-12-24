@@ -219,7 +219,7 @@ const link = (href) => { const a = new Node('a'); a.setAttribute('href', href); 
 const taps = (b) => b.posts.filter((p) => p.url.endsWith('/v1/tap'));
 {
   const kinds = { [`tel:+91${NUMBER}`]: 'call', [`https://wa.me/91${NUMBER}?text=Hi`]: 'whatsapp', [`https://api.whatsapp.com/send?phone=91${NUMBER}`]: 'whatsapp',
-    [`whatsapp://send?phone=91${NUMBER}`]: 'whatsapp', 'mailto:hello@site.test': 'email' };
+    [`whatsapp://send?phone=91${NUMBER}`]: 'whatsapp', 'mailto:hello@localhost': 'email' };
   const b = browser({ search: '?utm_source=test&utm_campaign=lead1' });
   await settle();
   for (const [href, kind] of Object.entries(kinds)) {
@@ -250,7 +250,7 @@ const taps = (b) => b.posts.filter((p) => p.url.endsWith('/v1/tap'));
     b.timers.filter((t) => t.ms === 1000).forEach((t) => t.fn());
     assert.equal(a.getAttribute('href'), href, 'the page keeps its own link');
   }
-  for (const href of [`tel:${NUMBER}`, 'https://wa.me/message/ABC', 'mailto:hello@site.test']) {
+  for (const href of [`tel:${NUMBER}`, 'https://wa.me/message/ABC', 'mailto:hello@localhost']) {
     const a = link(href);
     b.click(a.icon);
     assert.ok(a.getAttribute('href') === href && !('code' in taps(b).at(-1).body), href);

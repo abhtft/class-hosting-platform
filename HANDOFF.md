@@ -93,3 +93,23 @@ Everything merged to `develop` since 3.0.1. The batch before this one (old secti
 - [ ] Leads, Clients: a business made earlier with two owners, or a site on two businesses, is put right.
 - [ ] The media clean-up's first log: it may delete files that no version or library lists.
 - [ ] Studio: Media opens, a bot answers from its corrections, Publish and Make live work, What's new says 3.1.0.
+
+## 8. F-lead-capture (built 25 Dec 2026, for the 3.2.0 batch)
+
+Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs/plans/F-lead-capture.md](docs/plans/F-lead-capture.md). Not in it: P4 (real caller numbers), Meta's coexistence setup, switching anything on in a live project, an import of real data.
+
+**New AWS resources:** none. **New permission:** `StorageFunction` may call `lambda:InvokeFunction` on `LeadsFunction`, that one function only, and only with lead analytics on. **Also new in the plan:** the environment variable `LEADS_FUNCTION` on `StorageFunction` and the output `LeadsFunctionName`. No new parameter.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. **Stop** if it removes or replaces anything that holds data, or shows a permission other than the one above for this feature.
+3. `node setup.mjs apply <plan id> --profile <dev>`, which also publishes the portal pages and the kit. `clients.<domain>` follows with it; a project named `leads` needs its three `web/leads*` files published by hand, as before.
+4. Prod later, with the 3.2.0 release.
+
+**Check after the apply**
+- [ ] A site with the card on: tap **Call**, cancel, come back. Taps go up by one, and the card asks once.
+- [ ] Leads, **Coverage**: a client site with the card off and contact links shows the warning (publish the site once first).
+- [ ] The Contact form of a kit site with the new kit and class storage on: one lead, channel site form.
+- [ ] `STACK_NAME=<stack> node admin.mjs leads-import <file> --site <zz site>` without `--write`: counts only, and nothing new in Leads.
+- [ ] An admin (not the owner) gets a refusal when saving **Outside sites**.
+- [ ] Then the full test: [docs/learning/testing/LEAD_CAPTURE_TESTING.md](docs/learning/testing/LEAD_CAPTURE_TESTING.md). Its WhatsApp rows need a connected number on the same platform.

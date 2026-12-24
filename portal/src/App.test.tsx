@@ -24,6 +24,11 @@ const LEADS = {
   ],
 };
 
+const COVERAGE = {
+  available: true, days: 30, warnings: 1,
+  sites: [{ slug: 'alice', id: 'a1', name: 'Alice', tag: 'client', enabled: false, links: { call: 2, whatsapp: 1, email: 0 }, links_at: 1, taps: { call: 0, whatsapp: 0, email: 0 },
+    leads: 0, last_lead: 0, chat_at: 0, warn: true }],
+};
 const CLIENTS_DATA = {
   app_url: 'https://leads.example.com',
   clients: [{ id: 'alice-shop', name: 'Alice Shop', sites: ['alice'], members: [{ email: 'client@example.com', role: 'owner' }] }],
@@ -31,6 +36,7 @@ const CLIENTS_DATA = {
 
 const fetchMock = vi.fn(async (url: string) => {
   const body = url.includes('/api/admin/leads/clients') ? CLIENTS_DATA
+    : url.includes('/api/admin/leads/coverage') ? COVERAGE
     : url.includes('/api/admin/leads') ? LEADS
     : url.includes('/api/admin/tokens') ? { tokens: [{ id: 't1', slug: 'alice', student_name: 'Alice', status: 'active' }] }
     : url.includes('/api/admin/requests') ? { requests: [], limit_requests: [] }
@@ -68,7 +74,7 @@ const BUSY: Record<string, unknown> = {
 };
 const busyFetch = vi.fn(async (url: string, init?: RequestInit) => {
   const key = Object.keys(BUSY).find((k) => url.includes(k) && !url.includes(`${k}/`));
-  const body = init?.method === 'POST' ? { ok: true } : url.includes('/api/admin/leads/clients') ? CLIENTS_DATA : url.includes('/api/admin/leads') ? LEADS : key ? BUSY[key] : {};
+  const body = init?.method === 'POST' ? { ok: true } : url.includes('/api/admin/leads/clients') ? CLIENTS_DATA : url.includes('/api/admin/leads/coverage') ? COVERAGE : url.includes('/api/admin/leads') ? LEADS : key ? BUSY[key] : {};
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 });
 
@@ -147,6 +153,9 @@ describe('the app renders', () => {
     expect(el.textContent).toContain('Funnel');
     expect(el.querySelectorAll('section[aria-label="New"] li')).toHaveLength(1);
     expect(el.querySelector('section[aria-label="Spam"]')).toBeNull();
+    await until(() => el.textContent?.includes('Coverage'));
+    expect(el.textContent).toContain('1 site has contact links that nobody captures');
+    expect(el.textContent).toContain('Not captured');
     root.unmount();
     ({ el, root } = await render('#/admin/leads?view=table&q=kabir'));
     expect(el.querySelectorAll('tr[data-selected]')).toHaveLength(1);

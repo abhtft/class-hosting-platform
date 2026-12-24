@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead capture test page (old style)</title>
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 640px; padding: 16px; }
+  a.big { display: block; margin: 8px 0; padding: 14px; border: 1px solid #888; border-radius: 8px; color: inherit; }
+  label { display: block; margin: 8px 0; } input, textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px; }
+  main { min-height: 130vh; } footer { border-top: 1px solid #888; padding: 16px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Test Coaching</h1>
+  <p>A plain page like an old site: no kit, no Enquire button of its own. For the owner's lead capture test.</p>
+  <a class="big" href="tel:+__PHONE__">Call us</a>
+  <a class="big" href="https://wa.me/__PHONE__?text=Hi%2C%20I%20want%20to%20know%20the%20fees">WhatsApp us</a>
+  <a class="big" href="mailto:__EMAIL__">E-mail us</a>
+  <h2>Our own form</h2>
+  <form id="own">
+    <label>Name <input name="name" autocomplete="name"></label>
+    <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+    <label>Message <textarea name="message" rows="3"></textarea></label>
+    <button>Send</button>
+    <p id="answer" role="status"></p>
+  </form>
+</main>
+<footer>Site made by <a href="tel:+__MADE_BY__">a web designer</a></footer>
+<script src="form.js"></script>
+</body>
+</html>

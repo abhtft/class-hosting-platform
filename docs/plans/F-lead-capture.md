@@ -1,6 +1,6 @@
 # F-lead-capture: every enquiry reaches the Leads tab
 
-Status: **Approved (2026-12-24). Build: CP1 to CP3 in the night of 24 to 25 December. P4 is not in this build.**
+Status: **CP1 to CP3 built in the night of 24 to 25 December 2026, waiting for the owner's review and test. P4 is not in this build.** How it works now: [../LEADS.md](../LEADS.md).
 Testing guide for the owner: [../learning/testing/LEAD_CAPTURE_TESTING.md](../learning/testing/LEAD_CAPTURE_TESTING.md).
 Builds on [../LEADS.md](../LEADS.md). No client names, domains or numbers in this file: the repo is public.
 

@@ -6,7 +6,7 @@ About 45 minutes, on a phone and a laptop. Plan: [F-lead-capture.md](../../plans
 
 ## Before you start
 
-- **Site A (old style):** a `zz-` project with the plain test page from `tests/fixtures/lead-capture-site/`.
+- **Site A (old style):** a `zz-` project with the plain test page. Make it with your own numbers: `node tests/fixtures/lead-capture-site/make.mjs --phone <yours> --made-by <another> --email <yours> --out <a new folder>`, zip the contents of `site` and of `backend`, and publish both. Backend and class storage must be on (row 8 needs them).
 - **Site B (new):** a `zz-` project made with the current kit.
 - On both: tag **internal**, lead card **on**, your own number as the site's number.
 - Use a private window for each new visitor. Use names like `Test 01`, `Test 02`, and phone numbers you own.
