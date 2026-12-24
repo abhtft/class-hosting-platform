@@ -408,7 +408,7 @@ sequenceDiagram
 </details>
 <!-- /diagram -->
 
-- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden preview previews`), not used by a legacy CLI student, unique through the `slug#` lock.
+- **Slug** (site name): teacher-set, else derived from the student name, else random (`s-` plus 6 hex); 1 to 30 characters of `a-z0-9-`, not reserved (`sites uploads archive deploy www api admin mail ftp app apps static assets bs lenden preview previews clients leads chat`), not used by a legacy CLI student, unique through the `slug#` lock.
 - **Teacher actions** (`POST /api/admin/tokens/{id}/...`): `revoke` (student cannot sign in or deploy; the live site is unchanged), `extend {days}` (adds to the current expiry, or counts from now if lapsed, and restores an archived site; refused if revoked), `offline` (archives the site now), `approve {days}` and `deny {reason}` for regeneration requests, plus the switches in 4.5 to 4.8. Revoke, extend, approve and offline also **sync the student's AI key** (4.9).
 - **Daily sweeper** (`cron(0 3 * * ? *)` UTC): archives the site of every token past expiry plus grace (moves `sites/<slug>/` to `archive/<slug>/`, never deletes), finishes pending custom-domain removals, and corrects any AI key whose state does not match the token (`ai_keys_changed`). One bad record never stops the rest; a failure raises an error that trips the sweeper alarm, and everything is retried the next day.
 
@@ -1209,7 +1209,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "deployedParameters": { "BackendEnabled": "true", "AiEnabled": "true", "StorageEnabled": "true", "PortalAlias": "true" },
   "sweeperCron": "cron(0 3 * * ? *)",
   "s3Lifecycle": { "uploadsExpireDays": 1, "noncurrentVersionDays": 30 },
-  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"],
+  "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews", "clients", "leads", "chat"],
   "kitVersion": "3.1.0-dev",
   "mcpPackage": { "version": "3.1.0-dev" },
   "testSteps": 137,

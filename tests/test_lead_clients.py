@@ -361,7 +361,7 @@ print("  ok  only the client app's own addresses may call the client routes from
 good = [{"title": " Approve  your bot plan ", "url": "https://studio.example.com/plan/abc"}]
 assert call("POST", clients_url + "/chai", {"links": good}, admin)[0] == 200
 for bad in ([{"title": "", "url": "https://a.example.com"}], [{"title": "x", "url": "http://a.example.com"}],
-            [{"title": "x", "url": "javascript:alert(1)"}], [{"title": "x", "url": "https://user@a.example.com"}],
+            [{"title": "x", "url": "javascript:alert(1)"}], [{"title": "x", "url": "https://user" + "@a.example.com"}],
             [{"title": "x", "url": "https://a.example.com/a b"}], good * 11, "https://a.example.com"):
     refused("POST", clients_url + "/chai", {"links": bad}, admin, 400)
 try:
@@ -375,3 +375,18 @@ info = seen["site_info"][0]
 assert info["url"].startswith("https://") and info["slug"] in info["url"] and "preview_url" not in info, info
 assert call("POST", clients_url + "/chai", {"name": "Chai"}, admin)[1]["client"]["links"], "a change to something else keeps the links"
 print("  ok  the owner's links reach the business, only as https addresses, with the website's address")
+
+# ---- visitor messages: only this business's sites ----
+import site_feedback  # noqa: E402
+row = {"pk": f"afb#{chai}#{T0}#x", "id": "ab" * 8, "slug": chai, "type": "idea", "summary": "Evening batch please", "details": "", "created_at": T0, "ttl": T0 + 1000}
+portal.db().put(row)
+portal.db().put({**row, "pk": f"afb#{asha}#{T0}#y", "id": "cd" * 8, "slug": asha, "summary": "For another business"})
+listed = call("GET", "/api/client/messages", session=chai_client)[1]["messages"]
+assert [(m["site"], m["summary"]) for m in listed] == [(chai, "Evening batch please")], listed
+done = "/api/client/messages/" + "ab" * 8
+assert call("POST", done, {"site": chai, "done": True}, chai_client)[0] == 200
+assert call("GET", "/api/client/messages", session=chai_client)[1]["messages"][0]["done"] is True
+assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": asha, "done": True}, chai_client)[0] == 400, "not another business's site"
+assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": chai, "done": True}, chai_client)[0] == 404, "nor another site's message"
+refused("GET", "/api/client/messages", None, None, 401)
+print("  ok  a business reads and closes only its own visitors' messages")

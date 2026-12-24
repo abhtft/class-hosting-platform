@@ -7,6 +7,8 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **One address for everything a client gets**, instead of a link per feature: the owner asked for it. `leads.<domain>` said "leads only".
 - **`portal-publish` writes it to `sites/clients/`**, so no new AWS resource and no project to make by hand. The price: `clients`, `leads` and `chat` are reserved names, and a project that already holds `clients` is left untouched (the app then stays under the portal only).
 - **Links instead of a screen per feature:** a title and an `https` address on the business covers plans, teach sessions, the inbox and reports without joining Studio's records to the portal's. Only the owner sets them, since a link may be a key.
+- **A tester sees a bot's counts, never its conversations:** four totals help a client judge the bot; questions and contacts stay in Studio.
+- **Visitor messages reuse the site Feedback rows**, so the client, the user and the owner close the same message.
 - **`leads.<domain>` stays trusted** (CORS, sign-in return) for copies published by hand before.
 
 ## 2026-12-24: A client tries their bot in the client app, gated by a list on the bot

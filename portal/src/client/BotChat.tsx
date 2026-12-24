@@ -9,7 +9,7 @@ import { call, leave } from './api';
 import { readSpeechLang, saveSpeechLang, speechSupported, useSpeech } from './speech';
 import { WORDS } from './words';
 
-export type Bot = { id: string; name: string; live: boolean };
+export type Bot = { id: string; name: string; live: boolean; numbers?: { messages: number; answered: number; handover: number; lead_signals: number } };
 export type Turn = { c: string; b: string; d?: string; o?: string };
 type Answer = { reply: string; handover?: boolean; department?: string; offered?: string };
 
@@ -97,6 +97,7 @@ export function BotChat({ email, bots, footer }: { email: string; bots: Bot[]; f
         <Button size="icon" variant="ghost" aria-label="Sign out" onClick={leave}><LogOut /></Button>
       </header>
       <p className="m-0 bg-surface-2 px-3 py-1.5 text-center text-xs text-muted">{WORDS.testNote}</p>
+      {bot?.numbers ? <p className="m-0 border-b border-border px-3 py-1.5 text-center text-xs">{WORDS.numbers(bot.numbers)}</p> : null}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3" role="log" aria-label="Conversation" tabIndex={0}>
         {!bot.live ? <p className="m-0 text-center text-sm text-muted">{WORDS.notLive}</p>

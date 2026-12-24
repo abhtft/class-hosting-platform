@@ -213,7 +213,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
         <Button size="sm" variant="ghost" aria-label="Sign out" onClick={leave}><LogOut /></Button>
       </header>
 
-      {section === 'website' ? <Websites sites={data.client.site_info} /> : (<>
+      {section === 'website' ? <Websites key={data.client.id} client={data.client.id} sites={data.client.site_info} /> : (<>
       <LeadKpis total={overview.total} totalSub={`${data.client.sites.length} project${data.client.sites.length === 1 ? '' : 's'}`}
         fresh={counts.new ?? 0} week={overview.week} weekBefore={overview.week_before} won={counts.won ?? 0} closed={closed} />
 

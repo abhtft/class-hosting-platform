@@ -25,6 +25,7 @@ import urllib.parse
 import leads
 import portal
 import preview
+import site_feedback
 from portal import PortalError
 
 ROLES = ("owner", "staff")
@@ -641,9 +642,31 @@ def team_change(user, query_client, body, remove, now):
     return {"members": client_view(client)["members"], "max": MAX_MEMBERS}
 
 
+def client_messages(user, query_client, now):
+    """What visitors wrote with the Feedback form on this business's sites (site_feedback.py): this business's sites only."""
+    client, _ = _pick(user, query_client)
+    out = []
+    for slug in client.get("sites") or []:
+        item = leads.site_item(slug)
+        for row in site_feedback.student_list(item, now)["items"] if item else []:
+            out.append({k: row[k] for k in ("id", "type", "area", "summary", "details", "created_at", "done")} | {"site": slug})
+    out.sort(key=lambda m: (m["done"], -m["created_at"]))
+    return {"messages": out[:PAGE], "total": len(out)}
+
+
+def client_message_done(user, query_client, mid, body, now):
+    client, _ = _pick(user, query_client)
+    slug = (body or {}).get("site") if isinstance(body, dict) else None
+    if slug not in (client.get("sites") or []) or not isinstance((body or {}).get("done"), bool):
+        raise PortalError(400, "Say which site, and done true or false.")
+    site_feedback.mark_done(mid, now, slug=slug, done=body["done"])
+    portal.log("lead_client_message_done", client=client["id"], user=user.get("sub", ""), done=body["done"])
+    return {"id": mid, "done": body["done"]}
+
+
 def client_route(method, path, body, query, event, now):
     """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/insights (GET), /api/client/leads/export (GET),
-    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST), /api/client/bots (GET), /api/client/chat (POST: try a bot, client_chat.py). Everything but the two login routes needs a client session. Returns (status, data) or None."""
+    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST), /api/client/messages (GET, and POST <id>), /api/client/bots (GET), /api/client/chat (POST: try a bot, client_chat.py). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
     if (method, path) == ("GET", "/api/client/login/config"):
@@ -668,6 +691,11 @@ def client_route(method, path, body, query, event, now):
     if (method, path) == ("POST", "/api/client/chat"):
         import client_chat
         return 200, client_chat.chat(user, body, now)
+    if (method, path) == ("GET", "/api/client/messages"):
+        return 200, client_messages(user, query.get("client"), now)
+    message = re.fullmatch(r"/api/client/messages/([0-9a-f]{16})", path)
+    if message and method == "POST":
+        return 200, client_message_done(user, query.get("client"), message.group(1), body, now)
     if (method, path) == ("GET", "/api/client/members"):
         return 200, team_list(user, query.get("client"))
     if method == "POST" and path in ("/api/client/members", "/api/client/members/remove"):

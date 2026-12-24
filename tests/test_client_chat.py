@@ -5,6 +5,7 @@ import io
 import json
 import os
 import sys
+import time
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(root, "lambda"))
@@ -69,6 +70,10 @@ assert names(ASHA) == ["desk", "shop"], "sorted by the name people see"
 assert api.preview_bots({"email": ASHA}, deps, NOW)["result"]["bots"][1] == {"id": "shop", "name": "Shop helper", "live": False}
 assert names(RAVI) == ["shop"] and names(OUT) == []
 assert api.preview_bots({"email": "nope"}, deps, NOW) == {"error": "bad_event"}
+store.put(api.leads.intent_month_key("acme", "desk", time.strftime("%Y%m", time.gmtime(NOW))), {"tenant_id": "acme",
+           "days": {time.strftime("%Y-%m-%d", time.gmtime(NOW)): {"messages": 4, "answered": 3, "handover": 1, "lead_signals": 2}}})
+counted = {b["id"]: b.get("numbers") for b in api.preview_bots({"email": ASHA}, deps, NOW)["result"]["bots"]}
+assert counted == {"desk": {"messages": 4, "answered": 3, "handover": 1, "lead_signals": 2}, "shop": None}, counted
 print("  ok  a bot lists who may try it; each address sees only its own bots")
 
 # ---- the worker answers only a listed address, from the live version, as a dry run ----

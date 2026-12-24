@@ -8,6 +8,12 @@ export const WORDS = {
   signInHelp: 'Sign in with the Google account that was added for your business, to see your leads or try your bot.',
   nav: { home: 'Home', leads: 'Leads', bot: 'Bot', website: 'Website' },
   links: 'For you',
+  numbers: (n: { messages: number; answered: number; handover: number; lead_signals: number }) =>
+    `Customers, last 30 days: ${n.messages} messages · ${n.answered} answered · ${n.handover} passed to a person · ${n.lead_signals} showed interest`,
+  visitorMessages: 'Messages from visitors',
+  noMessages: 'No messages from visitors yet.',
+  markDone: 'Mark as done',
+  reopen: 'Open again',
   openSite: 'Open the website',
   openPreview: 'Open the preview (next version)',
   allLeads: 'All leads',

@@ -881,6 +881,12 @@ def tester_agent(email, agent_id, deps):
     return agent, tenant
 
 
+def preview_numbers(tenant_id, agent_id, deps, now):
+    """What the bot did with real customers in the last 30 days, as counts only: no words, no people. None when there was nothing."""
+    totals = leads.get_analytics(deps.store, tenant_id, agent_id, days=30, now=now)["totals"]
+    return {name: totals[name] for name in ("messages", "answered", "handover", "lead_signals")} if totals["messages"] else None
+
+
 def preview_bots(event, deps, now):
     """The agents an address may try (asked by the portal for a signed-in client, never by a browser directly): {"result": {"bots": [{id, name, live}]}}.
     The address comes from a verified sign-in; it is not logged."""
@@ -893,7 +899,9 @@ def preview_bots(event, deps, now):
         pair = tester_agent(email, entry.get("agent_id"), deps)
         if pair and pair[1]["tenant_id"] == entry.get("tenant_id"):
             agent = pair[0]
-            bots.append({"id": agent["agent_id"], "name": agent.get("display_name") or agent["agent_id"], "live": int(agent.get("live_version") or 0) > 0})
+            numbers = preview_numbers(pair[1]["tenant_id"], agent["agent_id"], deps, now)
+            bots.append({"id": agent["agent_id"], "name": agent.get("display_name") or agent["agent_id"], "live": int(agent.get("live_version") or 0) > 0,
+                         **({"numbers": numbers} if numbers else {})})
     return {"result": {"bots": sorted(bots, key=lambda b: (b["name"].lower(), b["id"]))}}
 
 

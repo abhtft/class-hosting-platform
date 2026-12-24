@@ -1,6 +1,6 @@
 # F-client-app: one address for everything a client gets
 
-Status: **draft for the owner's approval. Nothing in this plan is built.** Written 2026-12-24. Platform and Studio.
+Status: **approved and built on `claude/F-client-chat` (2026-12-24); local commits, not pushed or applied.** Phases 1 and 2 as below. Of phase 3, visitor messages and bot numbers are built; plan approval and teaching stay as links. Still to do: apply on dev and one real Google sign-in on a phone.
 
 ## 1. Goal
 

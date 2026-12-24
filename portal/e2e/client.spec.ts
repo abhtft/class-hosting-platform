@@ -144,7 +144,7 @@ test('a person who only tries a bot chats with it on one screen, and switches be
 });
 
 test('a person with leads and a bot moves between them with the buttons at the bottom', async ({ page, isMobile }) => {
-  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, website: true, bots: [{ id: 'desk', name: 'Front desk', live: true }] } }));
+  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, website: true, bots: [{ id: 'desk', name: 'Front desk', live: true, numbers: { messages: 42, answered: 38, handover: 3, lead_signals: 5 } }] } }));
   await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
   const data = list('owner', true);
   const client = { ...data.client, links: [{ title: 'Approve your bot plan', url: 'https://studio.example.com/plan/abc' }],
@@ -155,13 +155,18 @@ test('a person with leads and a bot moves between them with the buttons at the b
   await expect(page.getByRole('heading', { name: 'Bright Classes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Approve your bot plan' })).toHaveAttribute('href', 'https://studio.example.com/plan/abc');
   await shot(page, 'nav-home', isMobile);
+  await page.route('**/api/client/messages**', (route) => route.fulfill({ json: route.request().method() === 'POST' ? { done: true }
+    : { messages: [{ id: 'aaaaaaaaaaaaaaaa', site: 'bright', type: 'idea', area: '', summary: 'Please add evening batches', details: '', created_at: now, done: false }], total: 1 } }));
   await nav.getByRole('button', { name: 'Website' }).click();
+  await expect(page.getByText('Please add evening batches')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as done' }).click();
   await expect(page.getByRole('link', { name: 'Open the website' })).toHaveAttribute('href', 'https://bright.example.com/');
   await expect(page.getByRole('link', { name: 'Open the preview (next version)' })).toBeVisible();
   await expectAccessible(page);
   await shot(page, 'nav-website', isMobile);
   await nav.getByRole('button', { name: 'Bot' }).click();
   await expect(page.getByRole('heading', { name: 'Front desk' })).toBeVisible();
+  await expect(page.getByText('42 messages', { exact: false })).toBeVisible();
   await shot(page, 'nav-bot', isMobile);
   await expectAccessible(page);
   await nav.getByRole('button', { name: 'Leads' }).click();
