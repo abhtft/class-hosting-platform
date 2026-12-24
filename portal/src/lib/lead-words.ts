@@ -17,5 +17,5 @@ export const TAP_WORDS = {
 };
 export const LEVEL: Record<string, string> = { hot: 'Hot', interested: 'Interested', neutral: 'Neutral' };
 export const CHANNEL: Record<string, string> = {
-  form: 'Website form', meta_ad: 'Meta ad', chat: 'Chat', whatsapp: 'WhatsApp', web_chat: 'Website chat', messenger: 'Messenger', instagram: 'Instagram', manual: 'Added by hand',
+  form: 'Website form', site_form: 'Site’s own form', meta_ad: 'Meta ad', chat: 'Chat', whatsapp: 'WhatsApp', web_chat: 'Website chat', messenger: 'Messenger', instagram: 'Instagram', manual: 'Added by hand',
 };

@@ -1039,6 +1039,8 @@ def dispatch(method, path, body, event, now, site_url):
         leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads
+            if "origins" in body and actor["role"] != "owner":  # another site's address: the owner's own decision
+                raise PortalError(403, "Only the owner can let an outside site use the lead card.")
             item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads, links_of=contact_links)
             return reply(200, token=view(item, now, site_url), pages=pages)
         chat_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/studio-chat", path)

@@ -65,6 +65,13 @@ await step('contact taps and Coverage: what is counted and what is not, rate lim
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('leads from a site\'s own form, the import of old enquiries, outside sites: the site from the key, a dry run by default, the same person once, only counts printed', () => {
+  let r = spawnSync(python, [join(here, 'test_lead_intake.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  r = spawnSync('node', [join(here, 'test_leads_import.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('leads summary: off by default, status times, exact counts, site chat counters', () => {
   const r = spawnSync(python, [join(here, 'test_leads_summary.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

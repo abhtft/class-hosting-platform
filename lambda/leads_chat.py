@@ -30,11 +30,11 @@ def enabled():
     return bool(os.environ.get("LEADS_FUNCTION"))
 
 
-def _lambda():
+def _lambda(seconds=INVOKE_TIMEOUT):
     if "c" not in _client:
         import boto3
         from botocore.config import Config
-        _client["c"] = boto3.client("lambda", config=Config(connect_timeout=2, read_timeout=INVOKE_TIMEOUT, retries={"max_attempts": 1}))
+        _client["c"] = boto3.client("lambda", config=Config(connect_timeout=2, read_timeout=seconds, retries={"max_attempts": 1}))
     return _client["c"]
 
 
@@ -59,11 +59,11 @@ def seen(*, site, tenant_id, agent_id, contact_id, name, phone, email, channel, 
     return True
 
 
-def _invoke(payload):
+def _invoke(payload, seconds=INVOKE_TIMEOUT):
     if not enabled():
         return "not_installed"
     try:
-        answer = _lambda().invoke(FunctionName=os.environ["LEADS_FUNCTION"], InvocationType="RequestResponse",
+        answer = _lambda(seconds).invoke(FunctionName=os.environ["LEADS_FUNCTION"], InvocationType="RequestResponse",
                                   Payload=json.dumps(payload).encode("utf8"))
         body = json.loads(answer["Payload"].read() or b"{}")
     except Exception:  # noqa: BLE001 -- any failure is one outcome for the model: not saved

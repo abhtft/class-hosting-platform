@@ -48,6 +48,7 @@ TEXT_MAX = {"heading": 80, "intro": 200, "business": 80, "interest": 40, "instit
 MAX_INTERESTS = 8
 MAX_TAGS = 10
 MAX_NUMBERS = 5  # the site's own phone numbers whose taps count
+MAX_ORIGINS = 5  # sites hosted elsewhere that may use this project's card
 MAX_BODY_BYTES = 8192
 MAX_HTML_BYTES = 5 * 1024 * 1024
 
@@ -60,10 +61,11 @@ CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
             "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False, "next_step": None,
-            "numbers": [], "followup": None}  # numbers: the site's own ones (empty: every number counts); followup None: on, except on a card that opens from the button only
+            "numbers": [], "followup": None, "origins": []}  # numbers: the site's own ones (empty: every number counts); followup None: on, except on a card that opens from the button only
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
+ORIGIN_RE = re.compile(r"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
 LINK_RE = re.compile(r"(https?:|www\.|<|>)", re.I)
 MARK_START = b"<!-- class-platform-leads -->"
 MARK_END = b"<!-- /class-platform-leads -->"
@@ -102,7 +104,7 @@ def settings(item):
 
 def view(item):
     """The project's lead settings for the portal pages (no lead data)."""
-    return {"available": available(), **settings(item)}
+    return {"available": available(), **settings(item), "script": script_tag(item.get("slug")).decode()}  # script: the line an outside site adds
 
 
 def _text(body, key, limit=None, required=False):
@@ -163,6 +165,8 @@ def validate_settings(body):
         if body["followup"] not in (True, False, None):
             raise PortalError(400, "followup is true, false, or null for the usual choice.")
         changes["followup"] = body["followup"]
+    if "origins" in body:
+        changes["origins"] = _origins(body["origins"])
     if "trigger" in body:
         if body["trigger"] not in TRIGGERS:
             raise PortalError(400, f"trigger is one of {', '.join(TRIGGERS)}.")
@@ -201,6 +205,26 @@ def _numbers(raw):
             out.append(number)
     if len(out) > MAX_NUMBERS:
         raise PortalError(400, f"Give at most {MAX_NUMBERS} numbers.")
+    return out
+
+
+def _origins(raw):
+    """Sites hosted elsewhere that may use this project's card: exact https addresses, nothing after the host name."""
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    if not isinstance(raw, list) or not all(isinstance(entry, str) for entry in raw):
+        raise PortalError(400, "origins is a list of https addresses.")
+    out = []
+    for entry in (e.strip().lower() for e in raw):
+        if not entry:
+            continue
+        entry = entry[:-1] if entry.endswith("/") else entry
+        if len(entry) > 200 or not ORIGIN_RE.match(entry):
+            raise PortalError(400, "Give each outside site as https:// and its exact name, with nothing after it. www and no www are two addresses.")
+        if entry not in out:
+            out.append(entry)
+    if len(out) > MAX_ORIGINS:
+        raise PortalError(400, f"Give at most {MAX_ORIGINS} outside sites.")
     return out
 
 
@@ -303,7 +327,7 @@ def allowed_origins(item):
         out.add(f"https://{dist}".lower())
     if item.get("domain"):
         out.add(f"https://{item['domain']}".lower())
-    return out
+    return out | set(settings(item)["origins"])  # sites hosted elsewhere, named by the owner
 
 
 def live(item, now):
@@ -467,7 +491,8 @@ def find_person(slug, who, now):
     return lead if lead and lead.get("kind") == "lead" else None
 
 
-def new_lead(item, who, now, *, name, phone, email, interest, note, source, consent, channel, level, **more):
+def new_lead(item, who, now, *, name, phone, email, interest, note, source, consent, channel, level, quiet=False, **more):
+    """`quiet`: an imported old enquiry (lead_intake.py); `now` is then its own date, and it is not sent to the workflow engine."""
     pk = f"lead#{item['slug']}#{now:010d}#{secrets.token_hex(4)}"
     ttl = now + RETENTION_DAYS * DAY
     lead = {
@@ -479,6 +504,8 @@ def new_lead(item, who, now, *, name, phone, email, interest, note, source, cons
     store().put(lead)
     store().put({"pk": f"person#{item['slug']}#{who}", "lead": pk, "ttl": ttl})
     log("lead_new", slug=item["slug"], lead=lead_id(pk), channel=channel)
+    if quiet:
+        return lead
     try:
         import lead_sync
         lead_sync.send(item, lead, now)  # to the workflow engine, when the site asks for it; never fatal
@@ -500,7 +527,7 @@ def merge_lead(existing, now, *, channel, level, interest="", note="", name="", 
     ttl = now + RETENTION_DAYS * DAY
     fields = {"updated_at": now, "last_at": now, "ttl": ttl, "interests": interests[-MAX_INTERESTS:], "channels": channels,
               "level": lead_intent.higher(level_of(existing), level), **more}
-    if channel in ("form", "meta_ad") or now - last > DAY:  # each form counts; chat messages count once a day
+    if channel in ("form", "meta_ad", "site_form") or now - last > DAY:  # each form counts; chat messages count once a day
         fields["visits"] = int(existing.get("visits", 1)) + 1
         if existing.get("status") in ("won", "lost"):
             fields["returned_at"] = now
@@ -512,7 +539,7 @@ def merge_lead(existing, now, *, channel, level, interest="", note="", name="", 
         fields["name"] = name
     if email and not existing.get("email"):
         fields["email"] = email
-    if existing.get("channel") == "chat" and channel not in ("chat", "form", "meta_ad"):
+    if existing.get("channel") == "chat" and channel not in ("chat", "form", "meta_ad", "site_form"):
         fields["channel"] = channel  # the chat's own word (WhatsApp...) says more than "chat"
         fields["channels"] = [c for c in channels if c != "chat"]
     if needs_reply:
@@ -527,10 +554,10 @@ def merge_lead(existing, now, *, channel, level, interest="", note="", name="", 
 
 def level_of(lead):
     """Leads kept before levels came from someone who left their details to be called: hot."""
-    return lead.get("level") or ("hot" if (lead.get("channel") or "form") in ("form", "meta_ad", "chat") else "neutral")
+    return lead.get("level") or ("hot" if (lead.get("channel") or "form") in ("form", "meta_ad", "chat", "site_form") else "neutral")
 
 
-CHANNEL_WORDS = {"form": "the site's form", "meta_ad": "a Meta lead ad", "chat": "a chat with the business's assistant", "whatsapp": "WhatsApp",
+CHANNEL_WORDS = {"form": "the site's form", "site_form": "the site's own form", "meta_ad": "a Meta lead ad", "chat": "a chat with the business's assistant", "whatsapp": "WhatsApp",
                  "web_chat": "the website chat", "messenger": "Messenger", "instagram": "Instagram", "manual": "the team's own entry"}
 
 

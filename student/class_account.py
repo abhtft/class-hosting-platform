@@ -44,6 +44,11 @@ _config = {"under_18": False, "scan": SCAN_DEFAULT}
 _floors = {}  # user id -> (time read, value): "sign out everywhere" is read at most every 30 seconds per visitor
 
 
+def is_under_18():
+    """What the app said in configure(): people under 18 may use it. class_forms asks before it sends a contact entry on."""
+    return _config["under_18"]
+
+
 def configure(under_18=False, scan_collections=SCAN_DEFAULT):
     """Call once at the top of your backend. `under_18=True` when people under 18 may use the app (it then keeps the least).
 

@@ -46,7 +46,7 @@ function Privacy({ site }: { site: SiteConfig }) {
       ) : (
         <p>This app does not keep personal information about you on a server.</p>
       )}
-      {site.contactForm && <p>If you send a message through the contact form, your name, your message and the way to answer you are kept so the owner can reply (and your account id, if you are signed in).</p>}
+      {site.contactForm && <p>If you send a message through the contact form, your name, your message and the way to answer you are kept so the owner can reply (and your account id, if you are signed in). They may also reach the team’s list of enquiries, so somebody can call or write to you.</p>}
       <ul>
         <li>Your colour theme choice is kept in your own browser and never leaves it.</li>
         <li>If you press Feedback or Report this problem, the message you write is kept so the owner can read it. Do not put private details in it.</li>

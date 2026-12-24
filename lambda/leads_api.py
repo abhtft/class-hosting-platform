@@ -6,7 +6,8 @@
   POST /v1/tap               one tap on a call, WhatsApp or e-mail link (lead_taps.count); always answered 204, counted or not
   GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
   POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
-  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); not reachable over HTTP
+  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); an entry of a site's own form, sent by the
+                             storage function; the owner's import of old enquiries (lead_intake.py). Not reachable over HTTP
 
 Its own API with a low throttle (template LeadsApi), so a flood of fake forms cannot slow the portal. It reads the tokens table and writes only
 to the leads table. A form's contents are never logged: one line per form with the site and an outcome code.
@@ -16,6 +17,7 @@ import json
 import os
 import time
 
+import lead_intake
 import lead_taps
 import leads
 import leads_chat
@@ -47,6 +49,12 @@ def handler(event, context=None, now=None):
         except Exception:  # noqa: BLE001 -- the worker only needs to know it was not kept
             portal.log("lead_chat", outcome="error")
             return {"outcome": "error"}
+    if lead_intake.is_intake_event(event):  # a direct invoke from the storage function (a site's own form) or the owner's import command
+        try:
+            return lead_intake.handle(event, now)
+        except Exception as error:  # noqa: BLE001 -- the site keeps its own entry; the import command says it failed
+            portal.log("lead_intake", outcome="error", error=type(error).__name__)
+            return {"ok": False, "outcome": "error", "error": "The leads function could not do it. Its log has the reason."}
     import lead_sync
     if lead_sync.is_next_step_event(event):  # a direct invoke from the portal: a lead reached its site's next-step status (Studio 2.0 Phase 3b)
         try:

@@ -97,3 +97,22 @@ test('taps show beside the leads, Coverage warns, and tagging a site offers its 
   await expect(page.getByRole('row', { name: /frank/ }).first()).toContainText('On');
   await expect(page.getByText('nobody captures')).toHaveCount(0);
 });
+
+test('the owner names an outside site and copies its script line', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signInTeacher(page);
+  await page.goto('#/admin/projects?q=alice');
+  await page.getByRole('list', { name: 'Projects' }).getByRole('listitem').first().getByRole('link').first().click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Features' }).click();
+  const card = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Lead card', exact: true }) }).last();
+  await expect(card.getByRole('button', { name: 'Copy script line' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Outside sites…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Outside sites for alice' });
+  await dialog.getByLabel('Addresses').fill('https://www.old-site.example/');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(card.getByText('https://www.old-site.example', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Copy script line' }).click();
+  await expect(page.getByText('Script line copied').first()).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site="alice"');
+});

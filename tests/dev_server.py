@@ -156,6 +156,7 @@ traces.record(_alice, None, "llm", "llm", {"model": "gemini-3.5-flash-lite", "pr
 # Lead analytics with demo leads, so the Leads screens have something to show (any lead seen here is made up)
 import leads  # noqa: E402
 os.environ["LEADS_TABLE"] = "leads"
+os.environ["LEADS_URL"] = "https://leads.example.com"  # the script line of the lead card
 leads._store = portal.MemoryStore()
 
 

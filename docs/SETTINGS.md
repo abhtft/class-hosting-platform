@@ -851,6 +851,12 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `leads.FIELD_MAX` | Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes. |
 | `leads.TEXT_MAX` | Length caps of the texts the admin types (heading 80, intro 200, notes 1000 ...): bound the item size. |
 | `leads.MAX_INTERESTS` | The most "interested in" choices on one card (8): a longer list is a worse form. |
+| `leads.MAX_ORIGINS` | The plan's answer for outside sites (docs/plans/F-lead-capture.md, CP2): a handful of named addresses, not a way to open the card to any site. |
+| `lead_intake.SEND_FIELDS` | How much of each field the storage function passes on; the leads function then applies the lead card's own limits. |
+| `lead_intake.SEND_SECONDS` | The storage function's wait for the leads function: it must end before the kit helper's own 8 seconds and the function's 10. |
+| `lead_intake.IMPORT_DAYS` | The plan's answer L5: an import never reaches further back than 180 days, even when leads.retentionDays is longer. |
+| `lead_intake.IMPORT_ROWS` | A sanity bound on one call of the import, so it ends within the function's 10 seconds; the command sends smaller parts. |
+| `lead_intake.MARKS` | How many imported rows one lead remembers so a second run skips them: a bound on the record's size, not a choice. |
 | `leads.MAX_NUMBERS` | The most own numbers in a site's lead settings (5): a business has one or two. |
 | `lead_taps.SHOW_DAYS` | The taps and the leads beside them cover the last 30 days: one fixed window, so the two numbers can be compared. |
 | `lead_taps.TOP` | The most pages and campaigns listed beside the taps (10): a longer list is not read. |
