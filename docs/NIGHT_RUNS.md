@@ -4,7 +4,7 @@
 
 ## The sheet
 
-The Google Sheet **"Night runs - features for Claude Code"** in your Drive lists the features of the platform and Studio:
+The Google Sheet **"Night runs - features for Claude Code"** in your Drive lists the features of the platform and Studio. It is also the tracker of all work: every feature has a row, and a row without Order and Model is only tracked, never run:
 
 | Column | Who fills it | What it means |
 |---|---|---|

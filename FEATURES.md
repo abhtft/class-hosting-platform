@@ -2,11 +2,11 @@
 
 Every feature and plan, newest first, whichever tool did the work (Claude, Antigravity, Claude Code or by hand). Each feature has one **label** like `F-preview`. The same label goes on every branch and pull request for that feature, and the pull request that changes a feature also updates its row here. The rule for AI tools is in [AGENTS.md](AGENTS.md).
 
-Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
+Ani's tracker sheet in Drive is "Night runs - features for Claude Code": one row for every feature of the platform (tab `deploy`) and Studio (tab `studio`), kept current with this table. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
 **Last checked:** 24 Dec 2026, through PR #187 plus `F-preview` (`-preview` host) (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
 
-**Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
+**Night runs:** Ani picks what Claude Code builds at night in that same sheet, not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
 **States:** Planned (plan only) · In progress · PR open · Merged (on `develop`) · Released (on `main`, with the version) · Live (applied to prod) · Tested (checked live). GitHub does not show applies, so a Released row may already be Live: change it when you apply.
 
@@ -54,7 +54,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 | 18 Dec | **F-teacher-signin** Teacher sign-in hardening: random origin secret made by the installer, teacher routes refuse calls that skip CloudFront, account slowdown after five wrong passwords with one alert e-mail an hour, teacher login kept encrypted (`admin.mjs teacher-migrate`) | Merged | #115 (Claude) | Apply dev, run `teacher-migrate`, then the CP1 to CP3 dev tests in the PR |
 | 17 Dec | **F-night-script** Night runs: `npm run night` builds the rows Ani picks in the night sheet with Claude Code, one checkpoint each, as draft PRs | Merged | #108 (Claude), plan files #110 | Publish the sheet, add `night.config.json`, run `npm run night -- --dry-run`, then the 11:55 PM task |
 | 17 Dec | **F-brand-logo** New platform logo in the Studio logo's style: the guiding star over a tech stack (tab icon, install icons, and the new portal's sidebar and start page) | Merged | #107 (Claude) | `portal-publish` |
-| 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | Merged | #96 (Claude) | Every tool follows `AGENTS.md` |
+| 16 Dec | **F-feature-tracker** This list, feature labels on every branch and PR, and the PR template that asks for them | Merged; 24 Dec: the night sheet is the one tracker of all work (rule 6 in `AGENTS.md`) | #96 (Claude) | Every tool follows `AGENTS.md` |
 | 16 Dec | **F-ai-retries** One central model priority list (Priority 1, Fallback 1, Fallback 2) and the same retry rules for every AI call; site chat falls back to OpenRouter | Step 0 Merged (Bedrock off by a setting); the rest Planned | #106 (Claude) | Test step 0 on dev, then say go for step 1 |
 | 16 Dec | **F-portal-ui** Teacher and student portal UI upgrade: React, Vite and TypeScript now default (`web/portal-default.js` = `new`), sidebar, leads funnel, project detail popup, student workspace, home/version update cards, admin Google login + settings, kit badges, classic UI links hidden | Merged (default on `develop`) | #97, #98, #99, #100, #101, #102, #105, #122, #123, #124; #103 server lead summaries; hide classic UI (Antigravity) | Apply/publish to dev and promote `v2.23.0` |
 | 16 Dec | **F-error-pages** Proper error pages for student sites (missing, offline, not found) behind an `ErrorPagesEnabled` switch | Planned (all 11 picks taken) | none yet | Say go; dev proof first |
