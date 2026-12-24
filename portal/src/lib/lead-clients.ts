@@ -1,10 +1,11 @@
-// Lead clients (businesses that see their own leads on leads.<domain>): API calls and pure helpers (docs/LEADS.md, "The client app").
+// Lead clients (businesses that see their own leads on clients.<domain>): API calls and pure helpers (docs/LEADS.md, "The client app").
 import { api } from './api';
 
 export type ClientRole = 'owner' | 'staff';
 export type LeadClientMember = { email: string; role: ClientRole };
+export type ClientLink = { title: string; url: string };
 export type LeadClient = {
-  id: string; name: string; sites: string[]; members: LeadClientMember[];
+  id: string; name: string; sites: string[]; members: LeadClientMember[]; links?: ClientLink[];
   created_at?: number; updated_at?: number;
 };
 export type LeadClientsData = { clients: LeadClient[]; app_url?: string };
@@ -12,10 +13,10 @@ export type LeadClientsData = { clients: LeadClient[]; app_url?: string };
 export const loadLeadClients = (signal?: AbortSignal) =>
   api<LeadClientsData>('/api/admin/leads/clients', { role: 'teacher', signal });
 
-export const saveLeadClient = (body: { id: string; name: string; sites: string[]; members: LeadClientMember[] }) =>
+export const saveLeadClient = (body: { id: string; name: string; sites: string[]; members: LeadClientMember[]; links?: ClientLink[] }) =>
   api<{ client: LeadClient }>('/api/admin/leads/clients', { method: 'POST', body, role: 'teacher' });
 
-export const updateLeadClient = (id: string, body: Partial<{ name: string; sites: string[]; members: LeadClientMember[] }>) =>
+export const updateLeadClient = (id: string, body: Partial<{ name: string; sites: string[]; members: LeadClientMember[]; links: ClientLink[] }>) =>
   api<{ client: LeadClient }>(`/api/admin/leads/clients/${encodeURIComponent(id)}`, { method: 'POST', body, role: 'teacher' });
 
 export const deleteLeadClient = (id: string) =>

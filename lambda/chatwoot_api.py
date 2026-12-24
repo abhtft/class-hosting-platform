@@ -869,6 +869,72 @@ def site(event, deps, now):
     return {"result": {"reply": reply_text, "route": metrics.get("route") or "answer", **({"handover": True} if reason else {})}}
 
 
+def tester_agent(email, agent_id, deps):
+    """(agent, tenant) when this address may try this agent in the client app right now, else None. Read from the store, not the registry's cache, so a
+    removed address loses access at once."""
+    agent = deps.store.get(registry.agent_key(agent_id)) if core.AGENT_ID.fullmatch(str(agent_id)) else None
+    if not isinstance(agent, dict) or agent.get("enabled") is not True or agent.get("archived_at") or email not in (agent.get("testers") or []):
+        return None
+    tenant = deps.store.get(registry.tenant_key(agent.get("tenant_id")))
+    if not isinstance(tenant, dict) or tenant.get("enabled") is not True or tenant.get("tenant_id") != agent.get("tenant_id"):
+        return None
+    return agent, tenant
+
+
+def preview_numbers(tenant_id, agent_id, deps, now):
+    """What the bot did with real customers in the last 30 days, as counts only: no words, no people. None when there was nothing."""
+    totals = leads.get_analytics(deps.store, tenant_id, agent_id, days=30, now=now)["totals"]
+    return {name: totals[name] for name in ("messages", "answered", "handover", "lead_signals")} if totals["messages"] else None
+
+
+def preview_bots(event, deps, now):
+    """The agents an address may try (asked by the portal for a signed-in client, never by a browser directly): {"result": {"bots": [{id, name, live}]}}.
+    The address comes from a verified sign-in; it is not logged."""
+    email = str(event.get("email") or "")
+    if not registry.TESTER_EMAIL.fullmatch(email):
+        return {"error": "bad_event"}
+    link = deps.store.get(registry.tester_key(email)) or {}
+    bots = []
+    for entry in link.get("bots") or []:
+        pair = tester_agent(email, entry.get("agent_id"), deps)
+        if pair and pair[1]["tenant_id"] == entry.get("tenant_id"):
+            agent = pair[0]
+            numbers = preview_numbers(pair[1]["tenant_id"], agent["agent_id"], deps, now)
+            bots.append({"id": agent["agent_id"], "name": agent.get("display_name") or agent["agent_id"], "live": int(agent.get("live_version") or 0) > 0,
+                         **({"numbers": numbers} if numbers else {})})
+    return {"result": {"bots": sorted(bots, key=lambda b: (b["name"].lower(), b["id"]))}}
+
+
+def preview(event, deps, now):
+    """A tester's message from the client app (docs/CLIENT_CHAT.md), asked by the portal in the same invocation. Answered from the agent's live version as a
+    dry run, like Studio's test chat: nothing is posted to Chatwoot, nothing is handed over, no lead is kept, no message or memory is written; the
+    conversation lives on the tester's phone and comes back as `history`. What it spends counts against the business's month. Words and addresses are never
+    logged. Returns {"result": {"reply", "route", "handover"?}} or {"error": code}."""
+    text, email = event.get("text"), str(event.get("email") or "")
+    if not isinstance(text, str) or not text.strip() or not registry.TESTER_EMAIL.fullmatch(email):
+        return {"error": "bad_event"}
+    pair = tester_agent(email, event.get("agent_id"), deps)
+    if not pair:
+        return {"error": "not_found"}
+    agent, tenant = pair
+    number = int(agent.get("live_version") or 0)
+    if number < 1:
+        return {"error": "no_live"}
+    config, used = dry_target(agent["agent_id"], tenant, {"version": number}, deps)
+    if used is None:
+        log("preview_refused", agent=agent["agent_id"], reason=config.get("error"))
+        return {"error": "failed"}
+    key = usage_key(tenant["tenant_id"], now)
+    if deps.store.usage(key) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    history = memory.clean(event.get("history"))
+    context = {**context_of({"channel": "web_widget", "agent_id": agent["agent_id"]}, now), "media_owner": agent["agent_id"], "sent_media": memory.sent_from_history(history)}
+    out = dry_turn(config, text.strip()[:core.MAX_QUESTION_CHARS], history, context, tenant["tenant_id"], deps, key, now)
+    log("preview_replied", agent=agent["agent_id"], route=out.get("route") or "")
+    return {"result": {"reply": out.get("text") or "", "route": out.get("route") or "answer", **({"handover": True} if out.get("route") == "handover" else {}),
+                       **{name: out[name] for name in ("department", "offered") if out.get(name)}}}  # sent back with the history, so a reply to a numbered list is understood
+
+
 def interview(event, deps, now):
     """The interviewer of a teach session (started by the admin function and nobody else): `kind` "interview" asks the model for the next question about `topic`, `kind` "summary"
     for the plain list of what was learned. The model is the version's provider and model when it names them, else the platform's choice. No search, no Chatwoot, nothing stored here;
@@ -1807,6 +1873,10 @@ def worker(event, context=None, now=None, deps=None):
         return test(event, deps, now)
     if event.get("kind") == "site":  # from the site chat function (sitechat/): a visitor on a client's site, answered in the same invocation
         return site(event, deps, now)
+    if event.get("kind") == "preview_bots":  # from the portal: which agents may this signed-in client try (docs/CLIENT_CHAT.md)
+        return preview_bots(event, deps, now)
+    if event.get("kind") == "preview":  # from the portal: a tester's message in the client app, answered as a dry run
+        return preview(event, deps, now)
     if event.get("kind") == "books_search":  # from the admin function: what the shelves would find for a question (no model is asked)
         return books_search(event, deps, now)
     if event.get("kind") == "route_run":  # from the admin function: where would each message of an orchestrator's routing table go

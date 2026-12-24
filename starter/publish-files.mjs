@@ -28,6 +28,37 @@ import { compareVersions } from './template/tools/update-notice.mjs';
  * Every static file `portal-publish` uploads besides the built ones: the pages in web/ and the student downloads (portal-downloads.json maps the
  * published name to its source file). Returns [[published name, absolute path]]. The real publish and the local dev portal both use it.
  */
+/** The client app's own address, clients.<domain>, from the stack's site address pattern; null when the platform has no domain. */
+export function clientAppUrl(siteUrlPattern) {
+  const found = /^https:\/\/<student>\.([a-z0-9.-]+)\/$/.exec(String(siteUrlPattern || ''));
+  return found ? `https://clients.${found[1]}/` : null;
+}
+
+/** The three files of the client app, as [name under sites/clients/, source file under web/, content type]. */
+export const CLIENT_APP_FILES = [
+  ['index.html', 'leads.html', 'text/html; charset=utf-8'],
+  ['leads-app.js', 'leads-app.js', 'text/javascript; charset=utf-8'],
+  ['leads-app.css', 'leads-app.css', 'text/css; charset=utf-8'],
+];
+
+/**
+ * Publish the client app to sites/clients/, where clients.<domain> is served from. Returns its address, or null when the platform has no domain
+ * or a project already holds the name (`taken`): that project's files are never overwritten.
+ */
+export function publishClientApp({ root, outputs, aws, taken, say = console.log }) {
+  const url = clientAppUrl(outputs.SiteUrlPattern);
+  if (!url) return null;
+  if (taken) {
+    say(`Note: a project named "clients" already exists, so the client app was NOT published at ${url}. Rename or remove that project, then publish again. The app still works at the portal's /clients.`);
+    return null;
+  }
+  for (const [name, source, type] of CLIENT_APP_FILES) {
+    aws('s3', 'cp', join(root, 'web', source), `s3://${outputs.BucketName}/sites/clients/${name}`, '--content-type', type, '--cache-control', 'no-cache');
+  }
+  aws('cloudfront', 'create-invalidation', '--distribution-id', outputs.DistributionId, '--paths', '/sites/clients/*', '/clients/*');
+  return url;
+}
+
 export function portalPageFiles(root) {
   const web = join(root, 'web');
   const downloads = JSON.parse(readFileSync(join(root, 'portal-downloads.json'), 'utf8'));

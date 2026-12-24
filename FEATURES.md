@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 24 Dec 2026, through PR #179 (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 24 Dec 2026, through PR #180 plus the F-client-chat branch (#181) (`main` is at release `v3.0.1`, `develop` is at `3.1.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,8 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 24 Dec | **F-client-app** One address, `clients.<domain>`, for everything a client gets: leads, bot trial, website and visitor messages, links we send them; the owner copies an invite (plan: [docs/plans/F-client-app.md](docs/plans/F-client-app.md)) | PR open | #181 (Claude Code) | Merge, apply on dev, `portal-publish`, then sign in once from a phone |
+| 24 Dec | **F-client-chat** Clients try their bot on their phone before WhatsApp: listed Google addresses per bot, type or speak (English, Hindi), dry run ([docs/CLIENT_CHAT.md](docs/CLIENT_CHAT.md), plan: [docs/plans/F-client-chat.md](docs/plans/F-client-chat.md)) | PR open | #181 (Claude Code) | Merge and apply on dev before the Studio PR, then try a bot by voice on a phone |
 | 24 Dec | **F-user-guide** Documents ready for 3.1.0: the user guide in both languages covers clients, tags, tabs and New token and says what only the owner can do; STATUS, HANDOFF and the deploy log brought up to date | PR open | this PR (Claude) | Merge before the 3.1.0 release |
 | 24 Dec | **F-portal-polish** Portal clean-up before 3.1.0: 18 fixes from the dev review, the project tag on every card, and a New token button (plan: [docs/plans/F-portal-polish.md](docs/plans/F-portal-polish.md)). Holds #177 and #178 | Merged | #179 (Claude) | Dev `plan`, `apply`, `portal-publish`, publish the `web/leads*` files, then say "test" |
 | 23 Dec | **F-project-tag** Tag a project as test, template or client; the owner's "Show on store" tick puts it in one public list that the template store reads ([docs/STORE_LIST.md](docs/STORE_LIST.md)). Everything starts as test and hidden | Merged | #177, in #179 (Claude) | Dev `plan`, `apply`, `portal-publish`, then tag one project and open `/api/store-list` |

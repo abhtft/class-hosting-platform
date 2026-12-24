@@ -2,7 +2,23 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
-## 2026-12-24: A project can get a new master token without being remade
+## 2026-12-24: One client address, clients.<domain>, published by the platform
+
+- **One address for everything a client gets**, instead of a link per feature: the owner asked for it. `leads.<domain>` said "leads only".
+- **`portal-publish` writes it to `sites/clients/`**, so no new AWS resource and no project to make by hand. The price: `clients`, `leads` and `chat` are reserved names, and a project that already holds `clients` is left untouched (the app then stays under the portal only).
+- **Links instead of a screen per feature:** a title and an `https` address on the business covers plans, teach sessions, the inbox and reports without joining Studio's records to the portal's. Only the owner sets them, since a link may be a key.
+- **A tester sees a bot's counts, never its conversations:** four totals help a client judge the bot; questions and contacts stay in Studio.
+- **Visitor messages reuse the site Feedback rows**, so the client, the user and the owner close the same message.
+- **`leads.<domain>` stays trusted** (CORS, sign-in return) for copies published by hand before.
+
+## 2026-12-24: A client tries their bot in the client app, gated by a list on the bot
+
+- **The list is on the agent** (`testers`, Studio), not on the lead client: the owner asked to map e-mails per bot, and a tester need not see leads. The `tester#` item only says where to look; the agent's list is read on every request, so removal is immediate.
+- **A dry run, not the site chat's path:** the answer must create no lead, hand nobody over and store nothing, so it uses the same dry turn as Studio's test chat.
+- **Voice is the browser's own recognition:** no audio reaches the platform, no cost, no new permission. It is only a way to type.
+- **No installable app (no manifest):** the home-screen icon opens the browser, where Google sign-in and speech work; an iPhone standalone window has trouble with both.
+
+ a new master token without being remade
 
 - **What.** **New token** on a project's Access tab (`POST /api/admin/tokens/{id}/token/new`, owner only). The project keeps its id, which is the hash of its FIRST token and is what everything hangs on; the item gains `token_hash`, the hash of its token now, and one record `mtok#<hash[:32]>` says which project a newer token opens (`lambda/master_token.py`).
 - **Why.** Projects made before 9 December have no token that can be shown, and a token that leaked could only be ended by revoking the project and making another. This replaces "rotation stays revoke and remake" below.

@@ -66,7 +66,7 @@ await step('leads summary: off by default, status times, exact counts, site chat
 });
 
 await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
-  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_client_chat.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
   }

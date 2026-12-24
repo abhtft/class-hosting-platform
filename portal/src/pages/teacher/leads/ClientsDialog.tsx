@@ -32,6 +32,7 @@ function ClientForm({ initial, existing, sites, sitesOnly, onCancel, onSaved }: 
   const [selectedSites, setSelectedSites] = useState<string[]>(initial?.sites ?? []);
   const [owner, setOwner] = useState(initial ? ownerOf(initial) : '');
   const [staff, setStaff] = useState(initial?.members.filter((m) => m.role === 'staff') ?? []);
+  const [links, setLinks] = useState(initial?.links ?? []);
   const [busy, setBusy] = useState(false);
 
   const onNameChange = (value: string) => {
@@ -43,6 +44,8 @@ function ClientForm({ initial, existing, sites, sitesOnly, onCancel, onSaved }: 
     setSelectedSites((prev) => (checked ? [...prev.filter((s) => s !== slug), slug] : prev.filter((s) => s !== slug)));
   };
 
+  const editLink = (at: number, part: Partial<{ title: string; url: string }>) => setLinks((prev) => prev.map((l, i) => (i === at ? { ...l, ...part } : l)));
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
@@ -52,11 +55,12 @@ function ClientForm({ initial, existing, sites, sitesOnly, onCancel, onSaved }: 
     const cleanOwner = owner.trim().toLowerCase();
     if (!sitesOnly && !cleanOwner.includes('@')) { toast(C.needOwner, { tone: 'danger' }); return; }
     const members = withOwner(staff, cleanOwner);
+    const filled = links.filter((l) => l.title.trim() || l.url.trim()); // an untouched row is not a link
     setBusy(true);
     try {
-      if (isNew) await saveLeadClient({ id: cleanId, name: cleanName, sites: selectedSites, members });
+      if (isNew) await saveLeadClient({ id: cleanId, name: cleanName, sites: selectedSites, members, links: filled });
       else if (sitesOnly) await updateLeadClient(initial.id, { sites: selectedSites });
-      else await updateLeadClient(initial.id, { name: cleanName, sites: selectedSites, members });
+      else await updateLeadClient(initial.id, { name: cleanName, sites: selectedSites, members, links: filled });
       toast(C.saved(cleanName), { tone: 'success' });
       onSaved();
     } catch (err) {
@@ -125,6 +129,25 @@ function ClientForm({ initial, existing, sites, sitesOnly, onCancel, onSaved }: 
         </div>
       )}
 
+      {sitesOnly ? null : (
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{C.links}</span>
+          <span className="text-xs text-muted">{C.linksHint}</span>
+          {links.map((l, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <Input className="flex-1" aria-label={C.linkTitle} placeholder={C.linkTitle} maxLength={80} value={l.title} onChange={(e) => editLink(i, { title: e.target.value })} />
+              <Input className="flex-[2]" aria-label={C.linkUrl} placeholder={C.linkUrl} type="url" maxLength={500} value={l.url} onChange={(e) => editLink(i, { url: e.target.value })} />
+              <Button type="button" size="sm" variant="ghost" aria-label={C.removeLink} onClick={() => setLinks((prev) => prev.filter((_, n) => n !== i))}>
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          ))}
+          {links.length < 10 ? (
+            <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLinks((prev) => [...prev, { title: '', url: '' }])}><Plus />{C.addLink}</Button>
+          ) : null}
+        </div>
+      )}
+
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>{VERBS.cancel}</Button>
         <Button type="submit" disabled={busy}>{VERBS.save}</Button>
@@ -163,6 +186,11 @@ export function ClientsDialog({ open, onOpenChange, sites }: { open: boolean; on
   const copyLink = async () => {
     await navigator.clipboard.writeText(link);
     toast(C.linkCopied, { ms: 2000 });
+  };
+
+  const copyInvite = async (client: LeadClient) => {
+    await navigator.clipboard.writeText(C.invite(client.name, link, ownerOf(client)));
+    toast(C.inviteCopied, { ms: 3000 });
   };
 
   const remove = async (client: LeadClient) => {
@@ -224,11 +252,13 @@ export function ClientsDialog({ open, onOpenChange, sites }: { open: boolean; on
                           {c.sites.map((s) => <Badge key={s} tone="outline">{s}</Badge>)}
                         </div>
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {ownerOf(c) ? <Button type="button" size="sm" variant="outline" onClick={() => copyInvite(c)}><Copy />{C.copyInvite}</Button> : null}
                         <Button type="button" size="sm" variant="outline" onClick={() => setMode({ kind: 'edit', editing: c })}>{C.edit}</Button>
                         {platformOwner ? <Button type="button" size="sm" variant="ghost" className="text-danger" onClick={() => remove(c)}>{C.remove}</Button> : null}
                       </div>
                     </div>
+                    <p className="m-0 mt-2 text-xs text-muted">{ownerOf(c) ? C.ready(c.sites.length, (c.links ?? []).length) : C.noOwner}</p>
                     {c.members.length ? (
                       <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-2 border-t border-border pt-2 p-0 text-xs">
                         {c.members.map((m) => (

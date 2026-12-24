@@ -1,4 +1,4 @@
-// The client app (/leads.html, leads.<domain>): a business's own leads. The /api/client/* answers are played here; the server's side is
+// The client app (/leads.html, clients.<domain>): a business's own leads. The /api/client/* answers are played here; the server's side is
 // tested in tests/test_lead_clients.py.
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './helpers';
@@ -114,4 +114,62 @@ test('staff see no team and no CSV; the owner does', async ({ page }) => {
   await expect(page.getByLabel('Status')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Team' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'CSV' })).toHaveCount(0);
+});
+
+test('a person who only tries a bot chats with it on one screen, and switches between bots', async ({ page, isMobile }) => {
+  const asked: { bot: string; text: string; history: { c: string; b: string }[] }[] = [];
+  await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
+  await page.route('**/api/**', (route) => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.pathname === '/api/client/chat') {
+      asked.push(req.postDataJSON());
+      return route.fulfill({ json: { reply: 'A 1 kg cake costs 500 rupees.', route: 'rag' } });
+    }
+    return route.fulfill({ json: { email: 'tester@example.com', leads: false, bots: [{ id: 'bakery', name: 'Sunrise Bakery', live: true }, { id: 'desk', name: 'Front desk', live: false }] } });
+  });
+  await page.goto('/leads.html');
+  await page.getByRole('textbox', { name: 'Message' }).fill('How much is a cake?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('A 1 kg cake costs 500 rupees.')).toBeVisible();
+  await shot(page, 'trybot', isMobile);
+  await expectAccessible(page);
+  await page.getByRole('textbox', { name: 'Message' }).fill('And half?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toMatchObject({ bot: 'bakery', text: 'And half?', history: [{ c: 'How much is a cake?', b: 'A 1 kg cake costs 500 rupees.' }] });
+
+  await page.getByRole('combobox', { name: 'Bot' }).selectOption('desk');
+  await expect(page.getByText('This bot is not ready to try yet.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+});
+
+test('a person with leads and a bot moves between them with the buttons at the bottom', async ({ page, isMobile }) => {
+  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, website: true, bots: [{ id: 'desk', name: 'Front desk', live: true, numbers: { messages: 42, answered: 38, handover: 3, lead_signals: 5 } }] } }));
+  await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
+  const data = list('owner', true);
+  const client = { ...data.client, links: [{ title: 'Approve your bot plan', url: 'https://studio.example.com/plan/abc' }],
+    site_info: [{ slug: 'bright', name: 'Bright Classes', interests: [], url: 'https://bright.example.com/', preview_url: 'https://bright.preview.example.com/' }] };
+  await page.route(/\/api\/client\/leads/, (route) => route.fulfill({ json: { ...data, client } }));
+  await page.goto('/leads.html');
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  await expect(page.getByRole('heading', { name: 'Bright Classes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Approve your bot plan' })).toHaveAttribute('href', 'https://studio.example.com/plan/abc');
+  await shot(page, 'nav-home', isMobile);
+  await page.route('**/api/client/messages**', (route) => route.fulfill({ json: route.request().method() === 'POST' ? { done: true }
+    : { messages: [{ id: 'aaaaaaaaaaaaaaaa', site: 'bright', type: 'idea', area: '', summary: 'Please add evening batches', details: '', created_at: now, done: false }], total: 1 } }));
+  await nav.getByRole('button', { name: 'Website' }).click();
+  await expect(page.getByText('Please add evening batches')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(page.getByRole('link', { name: 'Open the website' })).toHaveAttribute('href', 'https://bright.example.com/');
+  await expect(page.getByRole('link', { name: 'Open the preview (next version)' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'nav-website', isMobile);
+  await nav.getByRole('button', { name: 'Bot' }).click();
+  await expect(page.getByRole('heading', { name: 'Front desk' })).toBeVisible();
+  await expect(page.getByText('42 messages', { exact: false })).toBeVisible();
+  await shot(page, 'nav-bot', isMobile);
+  await expectAccessible(page);
+  await nav.getByRole('button', { name: 'Leads' }).click();
+  await expect(page.getByRole('button', { name: 'Insights' })).toBeVisible();
+  await shot(page, 'nav-leads', isMobile);
 });

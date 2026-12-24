@@ -27,9 +27,12 @@ TENANT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # always used with fullmatch
 MAX_DISPLAY_NAME = 60
 _LABEL = re.compile(r"[a-z][a-z_]{0,39}")  # a short lowercase word such as chatbot or lead_collection: Studio's own words, the platform only stores them
 _KEY = re.compile(r"cs_([a-z0-9][a-z0-9-]{0,29})\.([A-Za-z0-9_-]{32,64})")
-AGENT_FIELDS = ("account_id", "inbox_ids", "enabled", "type", "purpose", "expected_rev", "archived", "display_name", "websites")
+AGENT_FIELDS = ("account_id", "inbox_ids", "enabled", "type", "purpose", "expected_rev", "archived", "display_name", "websites", "testers")
 SITE_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # a client site's name on the platform (Studio chat on client sites); always used with fullmatch
 MAX_WEBSITES = 10
+MAX_TESTERS = 10  # people who may try one agent in the client app (docs/CLIENT_CHAT.md)
+MAX_TESTER_BOTS = 20  # agents one address is remembered for
+TESTER_EMAIL = re.compile(r"[^@\s,;<>\"']{1,64}@[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,63}")  # lower case; always used with fullmatch
 _NO_KEY = hashlib.sha256(b"no such tenant").hexdigest()  # compared against when the tenant does not exist, so a wrong tenant and a wrong secret take the same path
 
 
@@ -49,6 +52,12 @@ def site_key(slug):
     """The link from a client site to the agent that answers its chat bubble: {tenant_id, agent_id, display_name}. Written only by put_agent; read by the
     site chat function (sitechat/) and the portal's switch. One agent per site, so the key is the site alone."""
     return f"site#{slug}"
+
+
+def tester_key(email):
+    """The agents an address may try in the client app: {bots: [{tenant_id, agent_id}], rev}. Keyed by a hash, so the key holds no address. Written only by
+    put_agent. It only says where to look: the agent's own `testers` list decides who gets an answer."""
+    return "tester#" + hashlib.sha256(email.encode("utf8")).hexdigest()
 
 
 def teach_key(agent, sid):
@@ -166,6 +175,14 @@ def clean_agent(body, creating):
         if not isinstance(sites, list) or len(sites) > MAX_WEBSITES or not all(isinstance(x, str) and SITE_SLUG.fullmatch(x) for x in sites) or len(set(sites)) != len(sites):
             raise Invalid(f"websites must be a list of up to {MAX_WEBSITES} different site names (lowercase letters, digits and dashes), or an empty list.")
         out["websites"] = list(sites)
+    if "testers" in body:  # the people who may try this agent in the client app, by the address they sign in with
+        people = body["testers"]
+        if not isinstance(people, list) or len(people) > MAX_TESTERS or not all(isinstance(x, str) for x in people):
+            raise Invalid(f"testers must be a list of up to {MAX_TESTERS} e-mail addresses, or an empty list.")
+        people = [x.strip().lower() for x in people]
+        if not all(TESTER_EMAIL.fullmatch(x) for x in people) or len(set(people)) != len(people):
+            raise Invalid("testers must be different, complete e-mail addresses.")
+        out["testers"] = people
     if "archived" in body:
         if not isinstance(body["archived"], bool):
             raise Invalid("archived must be true (archive the agent) or false (restore it).")

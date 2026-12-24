@@ -2,7 +2,7 @@
 
 The platform owner makes a client record that groups the business's sites and names its one owner; that owner adds and removes the business's
 staff in the client app. A site belongs to one business only. Admins see the records and may change a business's sites, nothing else. A named person is a CLIENT: a role
-of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at leads.<domain>),
+of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at clients.<domain>),
 get a "client" session that opens /api/client/* and nothing else, and never become a portal user. Records in the leads table:
 
   leadbiz#<id>         the client: id, name, sites (site names), members {e-mail: owner | staff}, created_at, updated_at
@@ -20,9 +20,12 @@ import hashlib
 import os
 import re
 import secrets
+import urllib.parse
 
 import leads
 import portal
+import preview
+import site_feedback
 from portal import PortalError
 
 ROLES = ("owner", "staff")
@@ -30,6 +33,8 @@ MAX_SITES = 20
 MAX_MEMBERS = 20
 MAX_CLIENTS_PER_PERSON = 10
 NAME_MAX = 80
+MAX_LINKS = 10  # links shown to a business on the client app's Home
+URL_MAX = 500
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
 EMAIL_RE = re.compile(r"^[^@\s,;<>\"']{1,64}@[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,63}$")
 CLIENT_SESSION_SECONDS = 12 * 3600  # a client signs in again after half a day (fixed: a shared office computer should not stay signed in for days)
@@ -66,11 +71,30 @@ def get_client(client_id):
 def client_view(item):
     return {"id": item["id"], "name": item.get("name", ""), "sites": list(item.get("sites") or []),
             "members": [{"email": e, "role": r} for e, r in sorted((item.get("members") or {}).items())],
+            "links": list(item.get("links") or []),
             "created_at": item.get("created_at"), "updated_at": item.get("updated_at")}
 
 
 def list_clients():
     return sorted((client_view(i) for i in leads.store().list_prefix(CLIENT_PREFIX)), key=lambda c: c["name"].lower())
+
+
+def _links(value):
+    """The links we send a business: a title and an https address each. Only the platform owner sets them (admin_route)."""
+    if not isinstance(value, list) or len(value) > MAX_LINKS:
+        raise PortalError(400, f"links is a list of at most {MAX_LINKS} links.")
+    out = []
+    for link in value:
+        link = link if isinstance(link, dict) else {}
+        title = " ".join(str(link.get("title", "")).split())
+        url = str(link.get("url", "")).strip()
+        parsed = urllib.parse.urlsplit(url) if len(url) <= URL_MAX else None
+        if not title or len(title) > NAME_MAX:
+            raise PortalError(400, f"Each link needs a title of at most {NAME_MAX} characters.")
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or "@" in parsed.netloc or any(c.isspace() or c < " " for c in url):
+            raise PortalError(400, f"The address of {title[:40]!r} must be a full https:// address of at most {URL_MAX} characters.")
+        out.append({"title": title, "url": url})
+    return out
 
 
 def _clean(body, existing=None):
@@ -152,12 +176,13 @@ def save_client(client_id, body, now):
     stored = leads.store().get(key)
     existing = None if (stored or {}).get("deleted_at") else stored
     name, sites, members = _clean(body, existing)
+    links = _links(body.get("links", (existing or {}).get("links") or []))
     before = (existing or {}).get("members") or {}
     _check_sites_free(client_id, [s for s in sites if s not in ((existing or {}).get("sites") or [])])
     for email in set(members) - set(before):  # checked before anything is written
         if len((leads.store().get(_member_key(email)) or {}).get("clients") or []) >= MAX_CLIENTS_PER_PERSON:
             raise PortalError(409, f"{email} already belongs to {MAX_CLIENTS_PER_PERSON} clients.")
-    item = {"pk": key, "id": client_id, "name": name, "sites": sites, "members": members,
+    item = {"pk": key, "id": client_id, "name": name, "sites": sites, "members": members, "links": links,
             "created_at": (existing or {}).get("created_at", now), "updated_at": now}
     _write(item, stored)
     _follow_members(client_id, before, members, now)
@@ -224,10 +249,11 @@ def login_config():
     return {"enabled": True, "host": info["host"], "client_id": info["client_id"], "redirect_uri": info["redirect_uri"], "scopes": auth.SCOPES}
 
 
-def login(body, event, now, post=None, fetch=None):
-    """Google's one-time code (and the PKCE verifier) for a client session. Only an address named on a client gets one; the portal's own
-    admission rules do not apply and no portal user is made."""
+def login(body, event, now, post=None, fetch=None, ask=None):
+    """Google's one-time code (and the PKCE verifier) for a client session. Only an address named on a client, or on a bot it may try
+    (client_chat.py), gets one; the portal's own admission rules do not apply and no portal user is made."""
     import auth
+    import client_chat
     import identity
     import jwtcheck
     if identity.too_many(event, now):
@@ -247,7 +273,7 @@ def login(body, event, now, post=None, fetch=None):
         raise PortalError(403, "Google did not confirm this e-mail address.")
     email = str(claims.get("email") or "").strip().lower()
     found = memberships({"email": email})
-    if not found:
+    if not found and not client_chat.bots(email, ask):  # someone who only tries a bot has no business record
         portal.log("lead_client_login_refused", person=person_id(email) if email else "")
         raise PortalError(403, "This Google account is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
     portal.log("lead_client_login", person=person_id(email), clients=len(found))
@@ -263,15 +289,21 @@ def current_client(event, now):
     return {"email": email, "sub": person_id(email)}
 
 
-# Cross-site calls: only the client app's own address (leads.<domain>) may call /api/client/* from another origin.
+# Cross-site calls: only the client app's own addresses may call /api/client/* from another origin. clients.<domain> is where
+# portal-publish puts the app; leads.<domain> is where owners published it by hand before. Both names are reserved (portal.RESERVED).
 def app_origin():
     root = os.environ.get("ROOT_DOMAIN", "")
-    return f"https://leads.{root}" if root else ""
+    return f"https://clients.{root}" if root else ""
+
+
+def app_origins():
+    root = os.environ.get("ROOT_DOMAIN", "")
+    return {f"https://{name}.{root}" for name in ("clients", "leads")} if root else set()
 
 
 def cors_headers(event):
     origin = str({str(k).lower(): v for k, v in (event.get("headers") or {}).items()}.get("origin") or "")
-    if not origin or origin != app_origin():
+    if origin not in app_origins():
         return {}
     return {"access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type",
             "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-max-age": "600", "vary": "Origin"}
@@ -375,11 +407,21 @@ def _filtered(client, user, query, now):
     return rows, shown
 
 
+def _site_urls(item):
+    """Where the business's website is, and its preview when one has been published: the addresses anyone can open."""
+    name, root = portal.public_slug(item), os.environ.get("ROOT_DOMAIN", "")
+    urls = {"url": f"https://{name}.{root}/" if root else f"https://{os.environ.get('DISTRIBUTION_DOMAIN', '')}/{name}/"}
+    if preview.enabled() and item.get("last_preview_at"):
+        urls["preview_url"] = preview.site_url(item["slug"])
+    return urls
+
+
 def _sites_info(sites):
     out = []
     for slug in sites:
         item = leads.site_item(slug)
-        out.append({"slug": slug, "name": leads.business_name(item) if item else slug, "interests": leads.settings(item)["interests"] if item else []})
+        info = {"slug": slug, "name": leads.business_name(item) if item else slug, "interests": leads.settings(item)["interests"] if item else []}
+        out.append({**info, **_site_urls(item)} if item else info)
     return out
 
 
@@ -402,7 +444,8 @@ def client_list(user, query, now):
     page = shown[offset:offset + PAGE]
     todo = [_todo(r, now) for r in rows]
     portal.log("lead_client_list", client=client["id"], user=user.get("sub", ""), rows=len(page))
-    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role, "site_info": _sites_info(sites)},
+    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role, "site_info": _sites_info(sites),
+                       "links": list(client.get("links") or [])},
             "clients": [{"id": c["id"], "name": c.get("name", "")} for c, _ in memberships(user)],
             "leads": [dict(_client_lead(r), todo=(_todo(r, now) or (None, ""))[1]) for r in page], "total": len(shown), "offset": offset,
             "cut": offset + len(page) < len(shown), "statuses": list(leads.STATUSES),
@@ -599,9 +642,31 @@ def team_change(user, query_client, body, remove, now):
     return {"members": client_view(client)["members"], "max": MAX_MEMBERS}
 
 
+def client_messages(user, query_client, now):
+    """What visitors wrote with the Feedback form on this business's sites (site_feedback.py): this business's sites only."""
+    client, _ = _pick(user, query_client)
+    out = []
+    for slug in client.get("sites") or []:
+        item = leads.site_item(slug)
+        for row in site_feedback.student_list(item, now)["items"] if item else []:
+            out.append({k: row[k] for k in ("id", "type", "area", "summary", "details", "created_at", "done")} | {"site": slug})
+    out.sort(key=lambda m: (m["done"], -m["created_at"]))
+    return {"messages": out[:PAGE], "total": len(out)}
+
+
+def client_message_done(user, query_client, mid, body, now):
+    client, _ = _pick(user, query_client)
+    slug = (body or {}).get("site") if isinstance(body, dict) else None
+    if slug not in (client.get("sites") or []) or not isinstance((body or {}).get("done"), bool):
+        raise PortalError(400, "Say which site, and done true or false.")
+    site_feedback.mark_done(mid, now, slug=slug, done=body["done"])
+    portal.log("lead_client_message_done", client=client["id"], user=user.get("sub", ""), done=body["done"])
+    return {"id": mid, "done": body["done"]}
+
+
 def client_route(method, path, body, query, event, now):
     """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/insights (GET), /api/client/leads/export (GET),
-    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
+    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST), /api/client/messages (GET, and POST <id>), /api/client/bots (GET), /api/client/chat (POST: try a bot, client_chat.py). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
     if (method, path) == ("GET", "/api/client/login/config"):
@@ -612,6 +677,25 @@ def client_route(method, path, body, query, event, now):
     query = query or {}
     if query.get("client") and not ID_RE.match(str(query["client"])):
         raise PortalError(400, "That business id is not valid.")
+    if (method, path) == ("GET", "/api/client/bots"):
+        import client_chat
+        mine = memberships(user)
+        member = bool(mine)
+        try:
+            found = client_chat.bots(user["email"])
+        except PortalError:
+            if not member:
+                raise
+            found = []  # the leads screen must open even when the chat worker does not answer
+        return 200, {"email": user["email"], "bots": found, "leads": member, "website": any(c.get("sites") for c, _ in mine)}
+    if (method, path) == ("POST", "/api/client/chat"):
+        import client_chat
+        return 200, client_chat.chat(user, body, now)
+    if (method, path) == ("GET", "/api/client/messages"):
+        return 200, client_messages(user, query.get("client"), now)
+    message = re.fullmatch(r"/api/client/messages/([0-9a-f]{16})", path)
+    if message and method == "POST":
+        return 200, client_message_done(user, query.get("client"), message.group(1), body, now)
     if (method, path) == ("GET", "/api/client/members"):
         return 200, team_list(user, query.get("client"))
     if method == "POST" and path in ("/api/client/members", "/api/client/members/remove"):
