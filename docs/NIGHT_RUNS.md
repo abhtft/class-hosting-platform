@@ -99,6 +99,10 @@ Limits per night: 4 rows, no new row after 06:00, and per row 80 turns, 90 minut
 
 ## In the morning
 
+Press **Run now** on the "Morning check" task in the Claude app. It tests the night's pull requests on dev, fixes small problems once, and leaves you a report and a short test list before anything merges: [plans/F-morning-check.md](plans/F-morning-check.md).
+
+After a run of the laptop script you also have:
+
 - **Report:** `../night/reports/<date>.md`, one line per row with the PR link, and questions from the run.
 - **Logs:** `../night/runs/<date>-<repo>-<label>/` keeps the brief, Claude Code's JSON result, the test output and the PR text.
 - A run that stopped early keeps its worktree in `../night/worktrees/` so you can look. Remove it with `git worktree remove <path>` when done.

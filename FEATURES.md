@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive is "Night runs - features for Claude Code": one row for every feature of the platform (tab `deploy`) and Studio (tab `studio`), kept current with this table. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 24 Dec 2026, through PR #188 plus `F-preview` (default on) (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 24 Dec 2026, through PR #191 (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in that same sheet, not here. A row runs when its Model and Effort are both filled (dropdowns); Order only sorts. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive is "Night runs - features for Claude Code": one row
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 24 Dec | **F-morning-check** One button tests the night's pull requests on dev, reports what passed, and leaves Ani a short test list before anything merges; AI sessions on the laptop may apply dev (plan: [docs/plans/F-morning-check.md](docs/plans/F-morning-check.md)) | PR open | this PR (Claude Code) | Merge #190, then this; press Run now after the first night |
 | 24 Dec | **F-preview** `PreviewEnabled` defaults to `true` for platforms with a domain (template, new installs, and account transfers; inactive without `RootDomain`) | PR open | this PR (Antigravity) | Apply dev (`plan --enable preview`), then release 3.2.0 |
 | 24 Dec | **F-preview** Preview addresses use `<slug>-preview.<domain>` so the existing `*.<domain>` certificate and DNS record cover them with no second wildcard (`*-preview` slugs and public names refused) | Merged | #188 (Antigravity) | Release 3.2.0 |
 | 24 Dec | **F-client-app** One address, `clients.<domain>`, for everything a client gets: leads, bot trial, website and visitor messages, links we send them; the owner copies an invite (plan: [docs/plans/F-client-app.md](docs/plans/F-client-app.md)) | Merged (`develop`, on dev) | #181 (Claude Code) | Owner tests on dev, then release 3.1.0 |
