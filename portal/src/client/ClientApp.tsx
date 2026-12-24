@@ -1,6 +1,6 @@
 // The client app: a business's own leads and nothing else (docs/LEADS.md, "The client app"). It looks like the portal's Leads screen and
 // shares its charts, board and table; its data comes only from /api/client/*, which the server limits to the signed-in person's business.
-import { Bot as BotIcon, Download, House, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { Bot as BotIcon, Download, Globe, House, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
 import { call, leave, restoreOnce, startGoogle, whenSignedOut } from './api';
 import { BotChat, type Bot } from './BotChat';
 import { NavBar, type NavItem } from './Nav';
+import { LinkCards, Websites } from './Extras';
 import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead, type ListData } from './data';
 import { AddLead, Team } from './dialogs';
 import { Insights } from './Insights';
@@ -45,7 +46,7 @@ export function ClientApp() {
   );
 }
 
-type Who = { email: string; bots: Bot[]; leads: boolean };
+type Who = { email: string; bots: Bot[]; leads: boolean; website: boolean };
 
 /** What this person has: their business's leads, bots to try, or both. A person who only tries a bot sees only the chat. */
 function Home() {
@@ -55,7 +56,7 @@ function Home() {
   const load = useCallback(() => {
     setError('');
     call<Partial<Who>>('/api/client/bots')
-      .then((d) => setWho({ email: d.email ?? '', bots: d.bots ?? [], leads: d.leads === true }))
+      .then((d) => setWho({ email: d.email ?? '', bots: d.bots ?? [], leads: d.leads === true, website: d.website === true }))
       .catch((e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
@@ -71,18 +72,19 @@ function Home() {
     { key: 'home', label: WORDS.nav.home, icon: <House /> },
     { key: 'leads', label: WORDS.nav.leads, icon: <Users /> },
     ...(who.bots.length ? [{ key: 'bot' as const, label: WORDS.nav.bot, icon: <BotIcon /> }] : []),
+    ...(who.website ? [{ key: 'website' as const, label: WORDS.nav.website, icon: <Globe /> }] : []),
   ];
   const nav = <NavBar items={items} current={section} onPick={setSection} />;
   if (section === 'bot') return <BotChat email={who.email} bots={who.bots} footer={nav} />;
   return <Dashboard section={section} onSection={setSection} nav={nav} />;
 }
 
-type Section = 'home' | 'leads' | 'bot';
+type Section = 'home' | 'leads' | 'bot' | 'website';
 type Filters = { site: string; level: string; via: string; interest: string; status: string };
 const NONE: Filters = { site: '', level: '', via: '', interest: '', status: '' };
 type Tab = 'home' | 'all' | 'insights'; // 'home' is its own section; 'all' and 'insights' are the two screens of Leads
 
-function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads'; onSection: (next: Section) => void; nav: ReactNode }) {
+function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'website'; onSection: (next: Section) => void; nav: ReactNode }) {
   const [client, setClient] = useState('');
   const [screen, setScreen] = useState<'all' | 'insights'>('all');
   const tab: Tab = section === 'home' ? 'home' : screen;
@@ -211,6 +213,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads'; onS
         <Button size="sm" variant="ghost" aria-label="Sign out" onClick={leave}><LogOut /></Button>
       </header>
 
+      {section === 'website' ? <Websites sites={data.client.site_info} /> : (<>
       <LeadKpis total={overview.total} totalSub={`${data.client.sites.length} project${data.client.sites.length === 1 ? '' : 's'}`}
         fresh={counts.new ?? 0} week={overview.week} weekBefore={overview.week_before} won={counts.won ?? 0} closed={closed} />
 
@@ -251,6 +254,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads'; onS
 
       {tab === 'home' ? (
         <div className="flex flex-col gap-3">
+          <LinkCards links={data.client.links ?? []} />
           <section aria-labelledby="follow-up" className="flex flex-col gap-2">
             <h2 id="follow-up" className="m-0 text-base font-semibold">{WORDS.followUp}</h2>
             <p className="m-0 text-sm"><b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days · <b>{todo.new}</b> other new</p>
@@ -284,6 +288,8 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads'; onS
           <p className="m-0">Showing {data.leads.length} of {data.total}. Leads are kept {data.retention_days} days after the last message.</p>
         </div>
       ) : null}
+
+      </>)}
 
       <div className="fixed inset-x-0 bottom-0 z-10">{nav}</div>
 

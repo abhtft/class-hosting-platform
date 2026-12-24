@@ -356,3 +356,22 @@ assert "access-control-allow-origin" not in headers
 status, _, headers, _ = call("GET", "/api/client/leads", origin=app)
 assert status == 401 and headers["access-control-allow-origin"] == app, "an error reaches the app too, so it can ask to sign in again"
 print("  ok  only the client app's own addresses may call the client routes from another site")
+
+# ---- links we send a business, and its website addresses ----
+good = [{"title": " Approve  your bot plan ", "url": "https://studio.example.com/plan/abc"}]
+assert call("POST", clients_url + "/chai", {"links": good}, admin)[0] == 200
+for bad in ([{"title": "", "url": "https://a.example.com"}], [{"title": "x", "url": "http://a.example.com"}],
+            [{"title": "x", "url": "javascript:alert(1)"}], [{"title": "x", "url": "https://user@a.example.com"}],
+            [{"title": "x", "url": "https://a.example.com/a b"}], good * 11, "https://a.example.com"):
+    refused("POST", clients_url + "/chai", {"links": bad}, admin, 400)
+try:
+    lead_clients_admin("POST", clients_url + "/chai", {"links": []})
+    raise AssertionError("an admin changed the links")
+except portal.PortalError as error:
+    assert error.status == 403
+seen = call("GET", "/api/client/leads", session=chai_client)[1]["client"]
+assert seen["links"] == [{"title": "Approve your bot plan", "url": "https://studio.example.com/plan/abc"}], seen["links"]
+info = seen["site_info"][0]
+assert info["url"].startswith("https://") and info["slug"] in info["url"] and "preview_url" not in info, info
+assert call("POST", clients_url + "/chai", {"name": "Chai"}, admin)[1]["client"]["links"], "a change to something else keeps the links"
+print("  ok  the owner's links reach the business, only as https addresses, with the website's address")

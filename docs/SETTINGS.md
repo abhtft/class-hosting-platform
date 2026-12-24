@@ -680,6 +680,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `lead_clients.MAX_SITES` | Sites in one lead client (20): a bound on one record and one request, not an admin's knob. |
 | `lead_clients.MAX_MEMBERS` | People named on one lead client (20): a bound on one record. |
 | `lead_clients.MAX_CLIENTS_PER_PERSON` | Lead clients one person can belong to (10): a bound on one membership record. |
+| `lead_clients.MAX_LINKS` | Links shown to one business on its client app Home (10): a short list a phone can show, not an admin's knob. |
+| `lead_clients.URL_MAX` | Longest address of such a link (500 characters): a bound on one record. |
 | `lead_clients.NAME_MAX` | Longest business name on a lead client (80 characters), the same as the lead card's business name. |
 | `leads_meta.SECRET_CACHE_SECONDS` | How long the leads function keeps the Meta secret it read (300 s), so a burst of notices reads it once; not an admin's knob. |
 | `leads_meta.MAX_CHANGES` | Leads handled from one Meta notice (20); Meta batches only a few, so this only bounds a malformed or hostile body. |

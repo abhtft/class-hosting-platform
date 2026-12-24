@@ -20,9 +20,11 @@ import hashlib
 import os
 import re
 import secrets
+import urllib.parse
 
 import leads
 import portal
+import preview
 from portal import PortalError
 
 ROLES = ("owner", "staff")
@@ -30,6 +32,8 @@ MAX_SITES = 20
 MAX_MEMBERS = 20
 MAX_CLIENTS_PER_PERSON = 10
 NAME_MAX = 80
+MAX_LINKS = 10  # links shown to a business on the client app's Home
+URL_MAX = 500
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
 EMAIL_RE = re.compile(r"^[^@\s,;<>\"']{1,64}@[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\.[a-z]{2,63}$")
 CLIENT_SESSION_SECONDS = 12 * 3600  # a client signs in again after half a day (fixed: a shared office computer should not stay signed in for days)
@@ -66,11 +70,30 @@ def get_client(client_id):
 def client_view(item):
     return {"id": item["id"], "name": item.get("name", ""), "sites": list(item.get("sites") or []),
             "members": [{"email": e, "role": r} for e, r in sorted((item.get("members") or {}).items())],
+            "links": list(item.get("links") or []),
             "created_at": item.get("created_at"), "updated_at": item.get("updated_at")}
 
 
 def list_clients():
     return sorted((client_view(i) for i in leads.store().list_prefix(CLIENT_PREFIX)), key=lambda c: c["name"].lower())
+
+
+def _links(value):
+    """The links we send a business: a title and an https address each. Only the platform owner sets them (admin_route)."""
+    if not isinstance(value, list) or len(value) > MAX_LINKS:
+        raise PortalError(400, f"links is a list of at most {MAX_LINKS} links.")
+    out = []
+    for link in value:
+        link = link if isinstance(link, dict) else {}
+        title = " ".join(str(link.get("title", "")).split())
+        url = str(link.get("url", "")).strip()
+        parsed = urllib.parse.urlsplit(url) if len(url) <= URL_MAX else None
+        if not title or len(title) > NAME_MAX:
+            raise PortalError(400, f"Each link needs a title of at most {NAME_MAX} characters.")
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or "@" in parsed.netloc or any(c.isspace() or c < " " for c in url):
+            raise PortalError(400, f"The address of {title[:40]!r} must be a full https:// address of at most {URL_MAX} characters.")
+        out.append({"title": title, "url": url})
+    return out
 
 
 def _clean(body, existing=None):
@@ -152,12 +175,13 @@ def save_client(client_id, body, now):
     stored = leads.store().get(key)
     existing = None if (stored or {}).get("deleted_at") else stored
     name, sites, members = _clean(body, existing)
+    links = _links(body.get("links", (existing or {}).get("links") or []))
     before = (existing or {}).get("members") or {}
     _check_sites_free(client_id, [s for s in sites if s not in ((existing or {}).get("sites") or [])])
     for email in set(members) - set(before):  # checked before anything is written
         if len((leads.store().get(_member_key(email)) or {}).get("clients") or []) >= MAX_CLIENTS_PER_PERSON:
             raise PortalError(409, f"{email} already belongs to {MAX_CLIENTS_PER_PERSON} clients.")
-    item = {"pk": key, "id": client_id, "name": name, "sites": sites, "members": members,
+    item = {"pk": key, "id": client_id, "name": name, "sites": sites, "members": members, "links": links,
             "created_at": (existing or {}).get("created_at", now), "updated_at": now}
     _write(item, stored)
     _follow_members(client_id, before, members, now)
@@ -382,11 +406,21 @@ def _filtered(client, user, query, now):
     return rows, shown
 
 
+def _site_urls(item):
+    """Where the business's website is, and its preview when one has been published: the addresses anyone can open."""
+    name, root = portal.public_slug(item), os.environ.get("ROOT_DOMAIN", "")
+    urls = {"url": f"https://{name}.{root}/" if root else f"https://{os.environ.get('DISTRIBUTION_DOMAIN', '')}/{name}/"}
+    if preview.enabled() and item.get("last_preview_at"):
+        urls["preview_url"] = preview.site_url(item["slug"])
+    return urls
+
+
 def _sites_info(sites):
     out = []
     for slug in sites:
         item = leads.site_item(slug)
-        out.append({"slug": slug, "name": leads.business_name(item) if item else slug, "interests": leads.settings(item)["interests"] if item else []})
+        info = {"slug": slug, "name": leads.business_name(item) if item else slug, "interests": leads.settings(item)["interests"] if item else []}
+        out.append({**info, **_site_urls(item)} if item else info)
     return out
 
 
@@ -409,7 +443,8 @@ def client_list(user, query, now):
     page = shown[offset:offset + PAGE]
     todo = [_todo(r, now) for r in rows]
     portal.log("lead_client_list", client=client["id"], user=user.get("sub", ""), rows=len(page))
-    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role, "site_info": _sites_info(sites)},
+    return {"client": {"id": client["id"], "name": client.get("name", ""), "sites": sites, "role": role, "site_info": _sites_info(sites),
+                       "links": list(client.get("links") or [])},
             "clients": [{"id": c["id"], "name": c.get("name", "")} for c, _ in memberships(user)],
             "leads": [dict(_client_lead(r), todo=(_todo(r, now) or (None, ""))[1]) for r in page], "total": len(shown), "offset": offset,
             "cut": offset + len(page) < len(shown), "statuses": list(leads.STATUSES),
@@ -621,14 +656,15 @@ def client_route(method, path, body, query, event, now):
         raise PortalError(400, "That business id is not valid.")
     if (method, path) == ("GET", "/api/client/bots"):
         import client_chat
-        member = bool(memberships(user))
+        mine = memberships(user)
+        member = bool(mine)
         try:
             found = client_chat.bots(user["email"])
         except PortalError:
             if not member:
                 raise
             found = []  # the leads screen must open even when the chat worker does not answer
-        return 200, {"email": user["email"], "bots": found, "leads": member}
+        return 200, {"email": user["email"], "bots": found, "leads": member, "website": any(c.get("sites") for c, _ in mine)}
     if (method, path) == ("POST", "/api/client/chat"):
         import client_chat
         return 200, client_chat.chat(user, body, now)

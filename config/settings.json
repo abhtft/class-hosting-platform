@@ -5645,6 +5645,8 @@
     {"code": "lead_clients.MAX_SITES", "reason": "Sites in one lead client (20): a bound on one record and one request, not an admin's knob."},
     {"code": "lead_clients.MAX_MEMBERS", "reason": "People named on one lead client (20): a bound on one record."},
     {"code": "lead_clients.MAX_CLIENTS_PER_PERSON", "reason": "Lead clients one person can belong to (10): a bound on one membership record."},
+    {"code": "lead_clients.MAX_LINKS", "reason": "Links shown to one business on its client app Home (10): a short list a phone can show, not an admin's knob."},
+    {"code": "lead_clients.URL_MAX", "reason": "Longest address of such a link (500 characters): a bound on one record."},
     {"code": "lead_clients.NAME_MAX", "reason": "Longest business name on a lead client (80 characters), the same as the lead card's business name."},
     {"code": "leads_meta.SECRET_CACHE_SECONDS", "reason": "How long the leads function keeps the Meta secret it read (300 s), so a burst of notices reads it once; not an admin's knob."},
     {"code": "leads_meta.MAX_CHANGES", "reason": "Leads handled from one Meta notice (20); Meta batches only a few, so this only bounds a malformed or hostile body."},

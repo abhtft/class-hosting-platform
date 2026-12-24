@@ -144,12 +144,22 @@ test('a person who only tries a bot chats with it on one screen, and switches be
 });
 
 test('a person with leads and a bot moves between them with the buttons at the bottom', async ({ page, isMobile }) => {
-  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, bots: [{ id: 'desk', name: 'Front desk', live: true }] } }));
+  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, website: true, bots: [{ id: 'desk', name: 'Front desk', live: true }] } }));
   await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
-  await page.route(/\/api\/client\/leads/, (route) => route.fulfill({ json: list('owner', true) }));
+  const data = list('owner', true);
+  const client = { ...data.client, links: [{ title: 'Approve your bot plan', url: 'https://studio.example.com/plan/abc' }],
+    site_info: [{ slug: 'bright', name: 'Bright Classes', interests: [], url: 'https://bright.example.com/', preview_url: 'https://bright.preview.example.com/' }] };
+  await page.route(/\/api\/client\/leads/, (route) => route.fulfill({ json: { ...data, client } }));
   await page.goto('/leads.html');
   const nav = page.getByRole('navigation', { name: 'Sections' });
   await expect(page.getByRole('heading', { name: 'Bright Classes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Approve your bot plan' })).toHaveAttribute('href', 'https://studio.example.com/plan/abc');
+  await shot(page, 'nav-home', isMobile);
+  await nav.getByRole('button', { name: 'Website' }).click();
+  await expect(page.getByRole('link', { name: 'Open the website' })).toHaveAttribute('href', 'https://bright.example.com/');
+  await expect(page.getByRole('link', { name: 'Open the preview (next version)' })).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'nav-website', isMobile);
   await nav.getByRole('button', { name: 'Bot' }).click();
   await expect(page.getByRole('heading', { name: 'Front desk' })).toBeVisible();
   await shot(page, 'nav-bot', isMobile);
