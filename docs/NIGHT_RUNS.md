@@ -8,6 +8,7 @@ The Google Sheet **"Night runs - features for Claude Code"** in your Drive lists
 
 | Column | Who fills it | What it means |
 |---|---|---|
+| Date | the AI tools | the day the row's work last moved; the newest rows are at the top |
 | Order | you, optional | 1 runs first, then 2, and so on. Numbered rows go before the rest, which run in sheet order. |
 | Model | you, dropdown | `Opus 5.6`, `Sonnet 5.6` or `Haiku 5.5`. Blank: the row does not run. |
 | Effort | you, dropdown | `low`, `medium`, `high`, `xhigh` or `max`. Blank: the row does not run. |

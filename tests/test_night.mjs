@@ -44,6 +44,8 @@ say('CSV: quotes, commas and line breaks inside cells, BOM, CRLF, blank lines');
 // ---------- the sheet ----------
 const HEAD = 'Order,Model,Effort,Repo,Label,Feature,State,Plan,Next for Ani';
 const sheet = (...lines) => rowsFromTable(parseCsv([HEAD, ...lines].join('\n')));
+const [dated] = rowsFromTable(parseCsv(`Date,${HEAD}\n24 Dec 2026,,Opus 5.6,high,platform,F-a,A,Planned,docs/plans/F-a.md,`));
+assert.deepEqual([dated.model, dated.effort, dated.label], ['opus 5.6', 'high', 'F-a'], 'a Date column in front does not shift the others');
 const rows = sheet(
   ',,,platform,F-idle,Not picked,Planned,,',
   '2,Sonnet,medium,platform,F-b,"Second, with a comma",Planned,,',

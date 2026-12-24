@@ -8,7 +8,7 @@
  *   npm run night -- --sheet rows.csv --dry-run          # read a downloaded CSV in place of the published link
  *
  * The sheet: a Google Sheet ("Night runs") published to the web as CSV, one link per tab. It tracks all work; its columns are
- *   Order | Model | Effort | Repo | Label | Feature | State | Plan | Next for Ani
+ *   Date | Order | Model | Effort | Repo | Label | Feature | State | Plan | Next for Ani
  *   - A row runs when Model (dropdown: Opus 5.6, Sonnet 5.6, Haiku 5.5) and Effort (low, medium, high, xhigh, max) are both filled.
  *   - Order (1, 2, 3...) is optional: numbered rows go first, the rest follow in sheet order.
  *   - A row whose State says nothing is left to build (Released, Deployed, PR open...) is skipped and reported.
