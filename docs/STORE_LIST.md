@@ -2,11 +2,11 @@
 
 > **Zone: Reference.** Feature F-project-tag (23 Dec 2026). Nothing shows until the owner ticks a project.
 
-Every project has a tag: **test**, **template** or **client**. The owner can tick **Show on store** on a template or client project. The ticked projects are in one public list that a store or portfolio site reads by itself, so a new template or client shows there without editing the store.
+Every project has a tag: **test**, **internal**, **client** or **template**. The owner can tick **Show on store** on a template or client project. The ticked projects are in one public list that a store or portfolio site reads by itself, so a new template or client shows there without editing the store.
 
 ## Using it (owner)
 
-1. Open the project in the portal and find **Store**.
+1. Open the project in the portal and find **Tag and store**.
 2. Choose the tag. Every project starts as Test.
 3. Fill in the card: the name, the business category and one line are needed. The Hindi words, the points, the languages, the picture and the place are optional.
 4. For a client, tick **The business agreed to be shown** once it has said yes.
@@ -17,6 +17,7 @@ The list changes within about a minute. The store site may keep its own copy a l
 | Tag | What it means | On the store |
 |---|---|---|
 | Test (every project at first) | Trying something out | Never |
+| Internal | Our own in-house project | Never |
 | Template | A ready site or bot to sell | After the tick |
 | Client | Work delivered for a business | After the agreement and the tick |
 

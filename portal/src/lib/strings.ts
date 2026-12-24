@@ -465,7 +465,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
     states: { active: 'Active', ending: 'Expiring soon', expired: 'Expired (read-only)', offline: 'Offline', revoked: 'Revoked' } as Record<string, string>,
     life: { ends: (when: string) => `ends ${when}`, ended: (when: string) => `ended ${when}`, revoked: 'revoked', offline: (when: string) => `offline since ${when}` },
     features: { backend: 'Backend', ai: 'AI', storage: 'Storage', books: 'Books', domain: 'Domain' } as Record<string, string>,
-    tags: { test: 'Test', template: 'Template', client: 'Client' } as Record<string, string>, onStore: 'On store',
+    tags: { test: 'Test', internal: 'Internal', client: 'Client', template: 'Template' } as Record<string, string>, onStore: 'On store',
     lastDeploy: (when: string) => `deployed ${when}`, neverDeployed: 'never deployed', waiting: 'waiting for you',
     columns: { select: 'Select', selectAll: 'Select every project shown', name: 'User', site: 'Site', status: 'Status', ends: 'Ends', deploy: 'Last deploy', features: 'Switched on', tag: 'Tag' },
     tagFilter: 'Tag', anyTag: 'Any tag',
@@ -532,7 +532,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       removeText: (a: string, real: string) => `${a} stops working. The real address ${real} keeps working.`, removed: 'Public name removed', removeOk: 'Remove', copied: 'Link copied',
     },
     store: {
-      title: 'Store', hint: 'What this project is, and whether your store site shows it. Every project starts as Test, which never shows.',
+      title: 'Tag and store', hint: 'Pick a tag to say what this project is. Every project starts as Test. Only Client and Template can show on your store site.',
       ownerOnly: 'Only the owner can change this.', tag: 'Tag', tagged: (slug: string, tag: string) => `${slug} is now tagged ${tag}`,
       retagTitle: (slug: string) => `Take ${slug} off the store?`, retagText: 'It is on the store now. A new tag takes it off until you tick Show on store again.', retagOk: 'Change the tag',
       name: 'Name', category: 'Category', line: 'One line', kind: 'What it is', address: 'Address shown', notYet: 'not filled in yet', edit: 'Edit card…',

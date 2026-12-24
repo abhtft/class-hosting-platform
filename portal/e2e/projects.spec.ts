@@ -52,7 +52,7 @@ test('a project is tagged, gets a card and goes on the store and off it again', 
   await signInTeacher(page);
   await page.goto('#/admin/projects?q=alice');
   await page.getByRole('list', { name: 'Projects' }).getByRole('link').first().click();
-  const store = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Store', exact: true }) }).last();
+  const store = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Tag and store', exact: true }) }).last();
   await expect(store.getByRole('button', { name: 'Test' })).toHaveAttribute('aria-pressed', 'true');
   await expect(store.getByRole('switch')).toHaveCount(0); // a test has nothing to show
   await store.getByRole('button', { name: 'Client' }).click();

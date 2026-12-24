@@ -23,7 +23,7 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
-  POST /api/admin/tokens/{id}/store {tag?, show?, agreed?, card?}   the project tag (test, template, client) and its place on the store (store_list.py)
+  POST /api/admin/tokens/{id}/store {tag?, show?, agreed?, card?}   the project tag (test, internal, client, template) and its place on the store (store_list.py)
   GET  /api/store-list               public: the template and client projects the owner ticked "Show on store", as cards
   GET  /api/admin/tokens/{id}/copy   POST {keys}   Copy to dev (copies.py): what would go, and the one-time code for the other platform
   POST /api/admin/copies/look | bring | {id}/publish {from, code}   the other platform's side: bring the packed project in as a zz- copy

@@ -109,6 +109,12 @@ assert code == 200 and not data["token"]["store"]["show"] and public()["clients"
 assert put(shop, {"agreed": True})[1]["token"]["store"]["show"] is False  # agreeing again does not show it by itself
 assert put(shop, {"show": True})[0] == 200
 
+# ---- 4b. internal: our own project, never on the store
+code, data = put(shop, {"tag": "internal"})
+assert code == 200 and data["token"]["store"]["tag"] == "internal" and not data["token"]["store"]["show"], data
+assert put(shop, {"show": True})[0] == 409
+assert put(shop, {"tag": "client", "card": work, "agreed": True, "show": True})[0] == 200  # back to where section 5 starts
+
 # ---- 5. a new tag always hides, and asks for the agreement again ----
 code, data = put(shop, {"tag": "test"})
 assert data["token"]["store"]["show"] is False and public()["clients"] == [] and len(public()["items"]) == 1

@@ -5,6 +5,7 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- A new tag, Internal, is for your own projects. The section where you pick a tag is now called Tag and store.
 - A project's details are in tabs: Overview, Access, Features and Versions. Switching a feature off now asks first and says what stops.
 - The owner can press New token on a project. The old token, and everyone signed in with it, stops at once.
 - What you type in a lead's notes or in the notice stays while the page reloads, and closing with unsaved text asks first.

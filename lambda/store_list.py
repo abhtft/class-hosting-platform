@@ -1,6 +1,6 @@
 """The project tag and the store list (docs/STORE_LIST.md, feature F-project-tag).
 
-Every project carries a tag: test (the default), template or client. A template or client project that the owner also ticks "Show on store" is in
+Every project carries a tag: test (the default), internal, client or template. A template or client project that the owner also ticks "Show on store" is in
 one public JSON list, which a store or portfolio site reads to draw its cards. Nothing is in that list until the owner ticks a project.
 
   POST /api/admin/tokens/{id}/store  {tag?, show?, agreed?, card?}   the owner's change (staff.OWNER_ONLY); admins read it in the project view
@@ -22,7 +22,8 @@ import platform_settings
 import portal
 from portal import PortalError, db
 
-TAGS = ("test", "template", "client")
+TAGS = ("test", "internal", "client", "template")
+SHOWABLE = ("client", "template")  # test and internal projects are never on the store
 KINDS = ("website", "bot", "website and bot")
 INDEX = "storelist#index"
 FORMAT = 1
@@ -43,7 +44,7 @@ _cache = {"at": 0.0, "data": None}
 def settings(item):
     s = item.get("store") or {}
     tag = s.get("tag") if s.get("tag") in TAGS else "test"
-    return {"tag": tag, "show": tag != "test" and s.get("show") is True, "agreed": s.get("agreed") is True, "card": dict(s.get("card") or {})}
+    return {"tag": tag, "show": tag in SHOWABLE and s.get("show") is True, "agreed": s.get("agreed") is True, "card": dict(s.get("card") or {})}
 
 
 def view(item, now):
@@ -64,7 +65,7 @@ def _site_blocked(item, now):
 
 def _card_blocked(s):
     """What about the tag, the agreement or the card keeps it off. Only the owner changes these."""
-    if s["tag"] == "test":
+    if s["tag"] not in SHOWABLE:
         return "Tag it Template or Client first."
     if s["tag"] == "client" and not s["agreed"]:
         return "Tick that the business agreed to be shown."
@@ -136,7 +137,7 @@ def set_store(item, body, now):
     if unknown or not body:
         raise PortalError(400, "Send any of tag, show, agreed and card.")
     if "tag" in body and body["tag"] not in TAGS:
-        raise PortalError(400, "tag must be test, template or client.")
+        raise PortalError(400, "tag must be test, internal, client or template.")
     for tick in ("show", "agreed"):
         if tick in body and not isinstance(body[tick], bool):
             raise PortalError(400, f"{tick} must be true or false.")
