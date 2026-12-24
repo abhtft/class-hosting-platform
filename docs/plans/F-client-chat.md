@@ -1,99 +1,66 @@
-# F-client-chat: clients try their bot in a simple app before connecting WhatsApp or Facebook
+# F-client-chat: clients test their bot on a phone, by text or voice
 
-Status: **draft for the owner's approval. Nothing is built.** Written 2026-12-24. Platform (`class-hosting-platform`) and Studio (`margdarshak-sites/Studio`).
+Status: **draft for the owner's approval. Nothing is built.** Written 2026-12-24, version 2 (cut down after the owner's reply: a mobile chat with text and audio input is enough). Platform (`class-hosting-platform`) and Studio (`margdarshak-sites/Studio`).
 
 ## 1. Goal
 
-A client installs a very small app on their phone, signs in with their e-mail, and chats with their own bot the way their customers will on WhatsApp. They use it for a few days, say what is wrong, and only then is the bot connected to WhatsApp or Facebook. The client never sees Studio or the portal.
+A client opens one simple screen on their phone, signs in with their e-mail and talks to their own bot, by typing or by speaking. WhatsApp or Facebook is connected later, by hand, once they are happy.
 
-## 2. What already exists
-
-| Need | Already built | Gap |
-|---|---|---|
-| A small app for clients | `leads.<domain>` (`portal/src/client/`, served as `web/leads.html`): own role, own Google sign-in and 12 hour session, `/api/client/*` | Shows leads only; no chat; no install manifest, so it cannot be installed as an app |
-| Get an answer from a bot outside WhatsApp | Site chat: the Chatwoot worker's `site` kind answers from the bot's live version, stores nothing, counts cost against the business's month (`lambda/chatwoot_api.py`) | Only for the public bubble on a website |
-| Say which bot belongs where | The agent's **Show on websites** field and the `site#<slug>` link | Nothing links a bot to a person's e-mail |
-
-So this is mostly wiring. It needs no new AWS resource, only new routes, a few DynamoDB items and two permissions.
-
-## 3. Recommendation
-
-**Add chat to the existing client app. Do not build a second app.** One sign-in, one thing to install, and the client who trials a bot later finds their leads in the same place.
-
-**Map the e-mail on the bot, in Studio.** A card **Who can try this bot** next to **Show on websites**, holding up to 10 e-mail addresses. A person with no business record and no website can then try a bot.
+## 2. The screen
 
 ```
-Studio: add e-mail on the bot
-        │
-Client: install app → Google sign-in → sees the bot → chats
-        │                                   │
-        │                        worker answers from the live version
-        │
-Client: 👍 / 👎 "it should have said …" → owner fixes it in Studio (Teach)
-        │
-Client: "Connect to WhatsApp" → request to the owner → connected by hand, as today
+┌──────────────────────────┐
+│  (logo)  Sunrise Bakery  │
+├──────────────────────────┤
+│ Hello! How can I help?   │
+│            Cake price?   │
+│ A 1 kg cake is ...       │
+│                          │
+├──────────────────────────┤
+│ [ Type a message ] 🎤  ➤ │
+└──────────────────────────┘
 ```
 
-## 4. What the client sees
+- Designed for a phone first; works on a computer too.
+- **Text:** type and send.
+- **Voice:** tap the mic and speak in English or Hindi. The words appear in the box, the client checks them and presses send.
+- A person with more than one bot picks one first. Nothing else is on the screen.
+- It can be added to the phone's home screen like an app.
 
-- A chat screen that looks like a messaging app: their bot's name and logo, bubbles, a typing indicator, a few starter questions.
-- With more than one bot: a list first, like a list of chats.
-- Under each answer: 👍 and 👎. On 👎, a box "What should it have said?".
-- A banner: "This is a trial. Your customers do not see this chat."
-- A button **Connect to WhatsApp / Facebook**. It only sends a request; nothing connects by itself.
-- A **Leads** tab only when their business has a website.
+## 3. How it is built
 
-The bot needs a **live version**. Making a version live does not connect any channel, so it is safe during a trial.
-
-## 5. Rules and limits
-
-| Topic | Rule |
+| Part | How |
 |---|---|
-| Who gets in | A business member (as today) **or** an address listed on a bot. Removing the address ends access on the next request |
-| What a tester reaches | Only the bots that list their address. The bot is taken from their own link record, never trusted from the request |
-| Cost | A limit per person per day (default 50 messages) and the business's monthly cap, which already applies |
-| Trial length | The link expires after 14 days; the owner can renew it |
-| Chat history | Kept on the client's phone only. Nothing a client types is stored or logged on the platform, the same as site chat |
-| Feedback | The one question and answer are stored only when the client presses 👎 and sends; the box says so. Kept 90 days |
-| Test leads | A trial chat must not create real leads or real handovers. Tools that write run as a dry run, as Studio's Try does |
+| Sign-in | The client app's Google sign-in (`/api/client/*`), which already exists |
+| Which bot | A card on the bot in Studio, **Who can try this bot**: up to 10 e-mail addresses |
+| The answer | The same path as the website chat: the bot's live version answers |
+| Voice | The browser's own speech recognition, copied from Studio (`frontend/src/speech.ts`). No server work and no cost to us |
+| The screen | A chat page in the client app (`portal/src/client/`) |
 
-The last row matters: the `site` path saves leads for real. The trial path needs its own flag, and a test that proves it.
+No new AWS resource is expected: new routes, a few DynamoDB items and two permissions for the portal function.
 
-## 6. Phases
+## 4. Rules that stay, even in the small version
 
-Each phase is built, smoke checked and tried on the dev stack before the next.
+- Only a listed address reaches a bot; removing it ends access on the next request.
+- 50 messages a day per person (a setting). The business's monthly cap applies as well.
+- A test chat never creates a real lead, sheet row or hand-over: tools that write run as a dry run. The website chat path runs them for real, so this needs its own flag and a test.
+- The chat stays on the phone. The platform stores and logs none of it.
 
-| Phase | Work | Done when |
-|---|---|---|
-| **0. Prove the base** | One real Google sign-in to the client app on dev, on a phone. It has not been tried yet | A named address sees the app on a phone |
-| **1. Chat works** | Platform: agent field `testers`, `tester#<hashed e-mail>` link, sign-in accepts testers, `GET /api/client/bots`, `POST /api/client/chat` (worker kind `preview`, dry-run tools), per person limit. Studio: the card. App: a plain chat screen | On dev, an added address gets an answer on a phone; a removed one is refused; another business's bot is refused; no lead is created |
-| **2. Feels like WhatsApp** | Installable app (manifest, icon), list of bots, typing indicator, starter questions, history on the phone, 👍 👎, Connect button, trial expiry | The app is on the home screen of an Android phone and an iPhone, and a 👎 reaches the owner |
-| **3. Owner's view** | Studio shows per bot: who tried, how many messages, the 👎 list with "Teach the right answer" | A reported answer is fixed from that list and the client gets the new answer |
-| **4. Only if a client asks** | Photos and files in answers, e-mail code sign-in for addresses without Google, history across devices | Decided after the first pilots |
+## 5. Steps
 
-Full live testing runs once after phase 3. Sign-in and access rules are tested immediately in phase 1.
-
-## 7. Where the changes go
-
-| Repo | Files |
+| Step | Done when |
 |---|---|
-| Platform | `lambda/chatwoot_registry.py`, `chatwoot_admin.py`, `chatwoot_api.py`, `lead_clients.py`, `portal.py`, `template.yaml` (the portal function may read `tester#*` and invoke the chat worker), `config/settings.json`, `portal/src/client/`, tests, `docs/` |
-| Studio | The **Who can try this bot** card, then the feedback list |
+| 1. Check the client app's Google sign-in on dev with a real account (never tried) | A named address gets in on a phone |
+| 2. Platform: the address list on the bot, sign-in for listed people, the chat route with limits and dry run | Tests pass; on dev a listed address gets an answer, a removed one and another business's bot are refused, no lead appears |
+| 3. The phone screen with text and mic; the Studio card | It works on an Android phone and an iPhone, in English and Hindi |
 
-## 8. Risks
+## 6. Know before building
 
-- **Answer time.** The portal function and the HTTP API stop at 29 to 30 seconds. A slow model or a long tool call would show as an error. Phase 1 measures it on dev.
-- **A trial that writes real data.** Covered by the dry-run rule and its test.
-- **Google sign-in only.** A client whose address is not a Google account cannot enter until phase 4. They can make a Google account with any address.
-- **Other work on the client app.** It changed several times this week (`F-lead-app`, `F-lead-views`). Start from a fresh `develop` and check the board first.
+- **Voice notes differ from WhatsApp.** Here speech becomes text before it is sent. On WhatsApp the bot does not listen to a voice note today; it only knows that one arrived. Tell clients, or plan voice-note reading as separate work.
+- **The browser vendor does the listening.** Chrome sends the audio to Google and Safari to Apple.
+- **iPhone home-screen mode** may not offer speech recognition. Step 3 checks it on a real phone. Where it is missing, the mic button is hidden and the keyboard's own mic still works.
+- **Google accounts only** at first.
 
-## 9. Decisions for the owner
+## 7. Left out on purpose
 
-| # | Question | Recommended |
-|---|---|---|
-| D1 | Extend the client app, or a separate chat app? | Extend |
-| D2 | Where is the e-mail mapped? | On the bot, in Studio |
-| D3 | Sign-in in the first version | Google only |
-| D4 | Chat history | On the phone only |
-| D5 | Trial limits | 50 messages a day, 14 days |
-| D6 | Address of the app | Keep `leads.<domain>` for the first pilot, rename later |
+Thumbs up and down, a Connect button, trial expiry, usage view for the owner, photos and files, e-mail code sign-in, spoken replies. Add one when a client asks.
