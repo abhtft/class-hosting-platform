@@ -37,6 +37,7 @@
       <button type="button" data-go="admin"><b>I run the platform</b><span>Owner or admin. About 10 minutes.</span></button>
       <button type="button" data-go="user"><b>I build an app or site</b><span>User. About 10 minutes.</span></button>
     </div>
+    <p class="small">A business we work for? Choose <b>I am a client</b> on the start page and sign in with Google to follow your own leads.</p>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the portal's start page with two choices">
     <div class="mk-top"><i></i><i></i><i></i><span>your portal address</span></div>
@@ -46,6 +47,7 @@
       <div class="mk-grid">
         <div class="mk-card tap"><b>I run the platform</b><div class="small">For the owner and admins.</div></div>
         <div class="mk-card tap"><b>I build an app or site</b><div class="small">For users: Google or your token.</div></div>
+        <div class="mk-card"><b>I am a client</b><div class="small">For businesses: follow your leads.</div></div>
       </div>
       <span class="tapnote">Tap the one that fits you</span>
     </div></div>
@@ -213,12 +215,13 @@
   <div>
     <div class="kick">Admin · projects</div>
     <h2>Look after a project</h2>
-    <p>Tap a project to open its details:</p>
+    <p>Tap a project to open its details. They are in tabs: <b>Overview</b>, <b>Access</b>, <b>Features</b>, and <b>Versions</b> when previews are on.</p>
     <ul class="ticks">
       <li><b>Extend</b> adds days. <b>Take offline</b> hides the site without deleting it.</li>
-      <li><b>User view</b> opens their page for an hour. What you change there is real.</li>
+      <li><b>Access</b> (owner): <b>User view</b> opens their page for an hour, and what you change there is real. <b>New token…</b> replaces a lost or leaked token; the old one stops at once.</li>
       <li><b>Revoke</b> stops the token for good. The live site stays as it is.</li>
-      <li><b>Features:</b> switch on Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button and more. <b>All features</b> does them all and shows what will change first.</li>
+      <li><b>Features:</b> switch on Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button and more. <b>All features</b> does them all and shows what will change first. Switching one off asks first and says what stops.</li>
+      <li><b>Test, Template or Client:</b> the owner tags each project in <b>Store</b> on Overview. The tag shows on its card, and you can filter by it.</li>
     </ul>
     <p class="small">In the Table view, tick several projects to extend, take offline or export them at once.</p>
   </div>
@@ -271,9 +274,10 @@
     <p>With a site's <b>Lead card</b> on, visitors can leave their name and phone or e-mail. Every site's leads meet here.</p>
     <ul class="ticks">
       <li><b>Board:</b> drag a card from New to Contacted, Qualified, Won, Lost or Spam.</li>
-      <li><b>A lead's panel:</b> Call, WhatsApp and E-mail buttons, plus your own notes and tags.</li>
-      <li><b>Export CSV</b> holds names and numbers: keep the file safe.</li>
-      <li><b>Delete a person…</b> removes someone's details from every site when they ask.</li>
+      <li><b>A lead's panel:</b> Call, WhatsApp and E-mail buttons, plus notes and tags. A client's team sees the notes; only the platform team sees tags.</li>
+      <li><b>Level and Needs reply:</b> each lead is Hot, Interested or Neutral, and a mark shows who is waiting for an answer.</li>
+      <li><b>Clients:</b> connect a business to its sites, so its people see their own leads in the client app.</li>
+      <li><b>Only the owner</b> can <b>Export CSV</b> (it holds names and numbers: keep it safe), delete a lead, or use <b>Delete a person…</b> when someone asks.</li>
     </ul>
     <span class="tag">Needs leads switched on</span>
   </div>
@@ -504,8 +508,8 @@
   <div>
     <div class="kick">Help</div>
     <h2>Something went wrong?</h2>
-    <details><summary>I lost my token</summary><p>Admin: open the project and press Copy on its card. User: ask an admin. Google sign-in avoids tokens altogether.</p></details>
-    <details><summary>"That token did not work"</summary><p>It was mistyped, has expired or was replaced. Copy it again from the admin's message, or ask for a new one.</p></details>
+    <details><summary>I lost my token</summary><p>Owner: open the project, then <b>Access</b>, and press Copy. If it cannot be shown, or someone else may have it, press <b>New token…</b>: the old one stops at once and the site stays online. User: ask an admin. Google sign-in avoids tokens altogether.</p></details>
+    <details><summary>"That token did not work"</summary><p>It was mistyped, has expired or was replaced. Copy it again from the newest message you were sent, or ask for a new one.</p></details>
     <details><summary>I published but the live site did not change</summary><p>With previews on, your work went to the preview address. Open it, check it and press Make live.</p></details>
     <details><summary>The site still shows the old version</summary><p>Wait about 30 seconds, then refresh hard (Ctrl+Shift+R, or pull down on a phone).</p></details>
     <details><summary>Make live is waiting</summary><p>An admin checks every change on this project. Your request is in their Inbox.</p></details>
@@ -536,12 +540,15 @@
         <tr><td><b>Inbox</b></td><td>The admin's list of everything waiting: more time, extras, new projects, Make live, feedback.</td></tr>
         <tr><td><b>Extend</b></td><td>Adds days to a project's end date.</td></tr>
         <tr><td><b>Take offline</b></td><td>Hides a site from visitors without deleting it. Bring online puts it back.</td></tr>
+        <tr><td><b>New token</b></td><td>Replaces a project's token. The old one stops at once, and the site stays online.</td></tr>
         <tr><td><b>Revoke</b></td><td>Stops a token for good. The live site is not changed. Cannot be undone.</td></tr>
         <tr><td><b>Feature switch</b></td><td>A per-project switch such as Backend, Platform AI, Platform storage, Platform knowledge, Custom domain or Lead card. All start off.</td></tr>
         <tr><td><b>Backend</b></td><td>A small function behind the site at /api/…, with a monthly allowance of runs.</td></tr>
         <tr><td><b>Platform AI</b></td><td>AI answers inside an app, up to a spending cap the admin sets.</td></tr>
         <tr><td><b>Platform knowledge</b></td><td>Books an app answers from, naming the source. The Library is the shared shelf.</td></tr>
         <tr><td><b>Lead card</b></td><td>An Enquire card on a site that collects a visitor's contact.</td></tr>
+        <tr><td><b>Client</b></td><td>A business whose people sign in to the client app and see only their own leads.</td></tr>
+        <tr><td><b>Test, Template, Client</b></td><td>The tag that says what a project is for. Every project starts as Test.</td></tr>
         <tr><td><b>Starter kit</b></td><td>The project folder for building on a computer, with the npm run commands.</td></tr>
         <tr><td><b>Connector</b></td><td>Adds the portal to the Claude app, so you can build by chatting.</td></tr>
         <tr><td><b>Admin console, My workspace</b></td><td>The admin side and the user side of the portal.</td></tr>

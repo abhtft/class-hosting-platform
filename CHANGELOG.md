@@ -6,6 +6,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **Clients can try their bot on their phone (Lambda, portal and template; no new AWS resources, no new parameters).** Needs Leads and the chat adapter. In Studio, "Who can try this bot" names up to 10 Google addresses per agent; they sign in to the client app and type or speak to the live version. A dry run: no lead, no hand-over, no words kept. 50 messages a person a day (`clientChat.perPersonDay`), counted in the business's monthly cap. Guide: [docs/CLIENT_CHAT.md](docs/CLIENT_CHAT.md). After applying, publish the three `web/leads*` files again if a `leads` site was published by hand.
 
+**User guide for 3.1.0, in English and Hindi (web only; no AWS change; no kit change).** The guide now covers the client door, a project's tabs and tag, New token, lead levels and Clients, and it says which steps only the owner can do (seeing a token, exporting or deleting leads).
+- **What you must do:** `portal-publish`.
+
 **Portal clean-up before 3.1.0: eighteen fixes, tags on every card, and a New token button (Lambda, portal and template; four alarms, one CloudFront headers policy and two log permissions; no new parameter; no kit change).** The plan is [docs/plans/F-portal-polish.md](docs/plans/F-portal-polish.md).
 - The client app's **Website** screen lists visitor messages (mark as done), and the **Bot** screen shows the last 30 days of customer traffic as counts.
 - **Delivering a client.** On a business (Leads → Clients) the owner can add links that show on the client's Home, sees what is ready, and copies an invite message. The client app has a **Website** button with the live and preview addresses.
