@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**A fourth project tag, Internal (Lambda and portal; no new AWS resources or parameters).** A project can be tagged Test, Internal, Client or Template. Internal is for your own projects and, like Test, can never be shown on the store. The project section "Store" is now "Tag and store", so the tag buttons are easier to find.
+- **What you must do:** `plan` and `apply`, then `portal-publish`.
+
 **Clients can try their bot on their phone (Lambda, portal and template; no new AWS resources, no new parameters).** Needs Leads and the chat adapter. In Studio, "Who can try this bot" names up to 10 Google addresses per agent; they sign in to the client app and type or speak to the live version. A dry run: no lead, no hand-over, no words kept. 50 messages a person a day (`clientChat.perPersonDay`), counted in the business's monthly cap. Guide: [docs/CLIENT_CHAT.md](docs/CLIENT_CHAT.md). After applying, publish the three `web/leads*` files again if a `leads` site was published by hand.
 
 **User guide for 3.1.0, in English and Hindi (web only; no AWS change; no kit change).** The guide now covers the client door, a project's tabs and tag, New token, lead levels and Clients, and it says which steps only the owner can do (seeing a token, exporting or deleting leads).

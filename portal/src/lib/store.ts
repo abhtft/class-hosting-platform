@@ -3,7 +3,7 @@
 import type { AskAnswer, AskField } from './ask';
 import type { Token } from './teacher-data';
 
-export const TAGS = ['test', 'template', 'client'] as const;
+export const TAGS = ['test', 'internal', 'client', 'template'] as const;
 export type Tag = (typeof TAGS)[number];
 export type Card = {
   name?: string; name_hi?: string; category?: string; line?: string; line_hi?: string; languages?: string[]; features?: string[]; features_hi?: string[];

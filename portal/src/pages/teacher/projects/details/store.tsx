@@ -40,7 +40,7 @@ export function StoreSection({ ctx }: { ctx: Ctx }) {
       {owner && live
         ? <Segmented label={W.tag} value={s.tag} onChange={retag} options={TAGS.map((v) => ({ value: v, label: TAG[v] }))} className="self-start" />
         : <Facts rows={[[W.tag, TAG[s.tag]]]} />}
-      {s.tag === 'test' ? null : (
+      {s.tag === 'test' || s.tag === 'internal' ? null : (
         <>
           <Facts rows={[[W.name, s.card.name || W.notYet], [W.kind, kind], [W.category, s.card.category || W.notYet], [W.line, s.card.line || W.notYet], [W.address, String(t.url ?? '')]]} />
           {owner && live ? <Buttons><Act onClick={edit} disabled={busy}>{W.edit}</Act></Buttons> : null}
