@@ -507,7 +507,7 @@ def check_access(site, user, now):
         if e.status != 404:
             return {**view(site), "access": "unknown", "message": "GitHub did not answer. Try again in a minute."}
         msg = (f"GitHub has no repo {p.get('full_name')} any more: it was deleted, or moved out of {org}. "
-               "Nothing to fix on your side: ask your teacher to restore it on GitHub, or to delete this playground so a new one can be made.")
+               "Nothing to fix on your side: ask an admin to restore it on GitHub, or to delete this playground so a new one can be made.")
         site = _save(site, error=msg[:300], updated_at=now)
         log("access_checked", site_id=site["id"], github_login=login, result="repo_missing")
         return {**view(site), "access": "repo_missing", "message": msg}
@@ -531,7 +531,7 @@ def check_access(site, user, now):
                    if state == "invited" else f"{login} now has access to {full}.")
     except GitHubError as e:
         log("access_check_failed", level="warning", site_id=site["id"], status=e.status)
-        return {**view(site), "access": "unknown", "message": "GitHub did not let the platform check or fix your access. Ask your teacher."}
+        return {**view(site), "access": "unknown", "message": "GitHub did not let the platform check or fix your access. Ask an admin."}
     log("access_checked", site_id=site["id"], github_login=login, result=result)
     return {**view(site), "access": result, "message": msg}
 

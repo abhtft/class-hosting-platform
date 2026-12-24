@@ -93,7 +93,7 @@ export function RequestsArea() {
               {(data.audit ?? []).length ? (
                 <details className="rounded-lg border border-border bg-surface p-4">
                   <summary className="cursor-pointer text-sm">{R.history}</summary>
-                  <ul className="m-0 mt-2 flex flex-col gap-0.5 pl-5 text-xs">
+                  <ul className="m-0 mt-2 flex list-disc flex-col gap-0.5 pl-5 text-xs">
                     {(data.audit as Any[]).slice(0, 15).map((e, i) => <li key={i}>{`${dateTime(e.at)} · ${e.slug || R.platform} · ${e.event}${e.capability ? ` ${e.capability}` : ''}${e.reason ? ` (${e.reason})` : ''} · ${R.by(byLabel(e.by))}`}</li>)}
                   </ul>
                 </details>

@@ -25,7 +25,7 @@ FOLDER_ACTIONS = ("folder_code", "folder_confirm")
 READ_PROBLEMS = {
     "sheet_not_shared": "The sheet cannot be opened. Share it with the service account as a viewer, then try again.",
     "http_400": "The tab or range was not found. For linking, add a tab named 'Studio check' and write the code in cell A1.",
-    "google_auth": "Google sign-in from the platform failed. Ask the teacher to look at the worker's log.",
+    "google_auth": "Google sign-in from the platform failed. Ask an admin to look at the worker's log.",
     "network": "Google could not be reached. Try again in a moment.",
     "retries_exhausted": "Google could not be reached. Try again in a moment.",
     "sheet_not_bound": "This sheet is not linked to your business yet. Get a code and confirm it first.",

@@ -93,6 +93,23 @@ def contact_id_of(payload):
     return None
 
 
+def contact_of(payload):
+    """The customer's own name, phone and e-mail as the chat system knows them (only what is there). Never stored in the adapter's table or logged."""
+    if not isinstance(payload, dict):
+        return {}
+    conversation = payload.get("conversation") if isinstance(payload.get("conversation"), dict) else {}
+    meta = conversation.get("meta") if isinstance(conversation.get("meta"), dict) else {}
+    out = {}
+    for who in (payload.get("sender"), meta.get("sender")):
+        if not isinstance(who, dict) or who.get("type") not in (None, "contact"):
+            continue
+        for key, source, limit in (("name", "name", 80), ("phone", "phone_number", 24), ("email", "email", 120)):
+            value = who.get(source)
+            if key not in out and isinstance(value, str) and value.strip():
+                out[key] = value.strip()[:limit]
+    return out
+
+
 def channel_of(payload):
     """The kind of channel the message came on, as a short lowercase word ("whatsapp", "web_widget", "facebook_page", "instagram"...), or ''. Chatwoot names it in the
     conversation as "Channel::Whatsapp". A word the operator's own system supplies, not the customer's: it may travel to the worker and into the prompt."""

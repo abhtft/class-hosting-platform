@@ -8,7 +8,8 @@
   GET    /admin/agents/{name}
   DELETE /admin/agents/{name}                    switch the agent off (nothing is deleted)
   PUT    /admin/agents/{name}/versions/{n}       publish version n (must be the next number): {"config": {...}}; a version never changes
-  GET    /admin/agents/{name}/versions/{n}
+  GET    /admin/agents/{name}/versions           every version still published, newest first, in one answer: {"versions": [...], "retired": [n]}
+  GET    /admin/agents/{name}/versions/{n}       {"version", "config", "published_at", "live", "books"?}: "books" is the book list of its own shelves when it was published
   POST   /admin/agents/{name}/live               {"version": n} chooses the live version (0 = none)
   GET    /admin/agents/{name}/suite              the agent's test suite: {"rev", "cases"}
   PUT    /admin/agents/{name}/suite              replace it: {"cases": [...], "expected_rev"?}
@@ -50,6 +51,7 @@ import chatwoot_teach as teach
 import chatwoot_runtime as engine
 import platform_settings
 import sheet_ownership
+import builtin_tools
 import tool_library
 import workflow_engine
 from chatwoot_store import DynamoStore
@@ -60,6 +62,8 @@ _NAME = core.AGENT_ID.pattern
 LIST = re.compile(r"/admin/agents")
 AGENT = re.compile(rf"/admin/agents/({_NAME})")
 VERSION = re.compile(rf"/admin/agents/({_NAME})/versions/([0-9]{{1,6}})")
+VERSIONS = re.compile(rf"/admin/agents/({_NAME})/versions")
+VERSIONS_BYTES = 500_000  # configs sent in one answer (the caller has a 1 MB limit); older ones past this are listed without theirs
 LIVE = re.compile(rf"/admin/agents/({_NAME})/live")
 TEST = re.compile(rf"/admin/agents/({_NAME})/test")
 MEDIA_UPLOAD = re.compile(rf"/admin/agents/({_NAME})/media/upload-url")
@@ -100,6 +104,7 @@ ROUTING_TESTS = re.compile(rf"/admin/agents/({_NAME})/routing-tests")
 ROUTING_RUN = re.compile(rf"/admin/agents/({_NAME})/routing-run")
 CONNECTION = re.compile(rf"/admin/agents/({_NAME})/connection")
 CONSISTENCY = re.compile(rf"/admin/agents/({_NAME})/consistency")
+BOOK_CHECK = re.compile(rf"/admin/agents/({_NAME})/book-check")
 ASSIST = re.compile(rf"/admin/agents/({_NAME})/assist")
 SUITE_SUGGEST = re.compile(rf"/admin/agents/({_NAME})/suite/suggest")
 SUITE_RUNS = re.compile(rf"/admin/agents/({_NAME})/suite/runs")
@@ -172,6 +177,8 @@ def view(agent):
         shown["display_name"] = agent["display_name"]
     if agent.get("websites"):  # client sites whose chat bubble it answers (Studio chat on client sites); none listed: no field
         shown["websites"] = list(agent["websites"])
+    if agent.get("testers"):  # the addresses that may try it in the client app; none listed: no field
+        shown["testers"] = list(agent["testers"])
     if agent.get("archived_at"):  # archived: switched off, kept for the archive days, can be restored
         shown["archived_at"] = agent["archived_at"]
     if agent.get("overrides"):  # the reasons the owner gave for making a version live although the safety suite failed it
@@ -230,6 +237,7 @@ def put_agent(store, tenant, name, body, now):
             return problem(409, "agent_limit", "The agent could not be added to the business. Try again, or remove an agent first.")
         log("agent_created", tenant=tenant["tenant_id"], agent=name)
         link_sites(store, tenant, item, [], now)
+        link_testers(store, tenant, item, [], now)
         return 201, view(item)
     if "expected_rev" in body and body["expected_rev"] != existing["rev"]:
         return problem(409, "changed", "The agent was changed since you read it.", rev=existing["rev"])
@@ -251,6 +259,8 @@ def put_agent(store, tenant, name, body, now):
         log("agent_archived" if archived else "agent_restored", tenant=tenant["tenant_id"], agent=name)
     if "websites" in settings or "display_name" in settings:
         link_sites(store, tenant, updated, existing.get("websites") or [], now)
+    if "testers" in settings:
+        link_testers(store, tenant, updated, existing.get("testers") or [], now)
     log("agent_updated", tenant=tenant["tenant_id"], agent=name)
     return 200, view(updated)
 
@@ -295,6 +305,31 @@ def drop_site(store, tenant, name, slug, now):
         if store.replace_if(reg.agent_key(name), moved, "rev", other["rev"]):
             log("site_moved", tenant=tenant["tenant_id"], agent=name, site=slug)
             return
+
+
+def link_testers(store, tenant, agent, before, now):
+    """Make each address's tester# item match the agent's testers: add this agent for a listed address, take it off for a removed one. Best effort after
+    the agent is saved; logged, never raised. A stale entry gives nobody access: the worker reads the agent's own list before every answer."""
+    name, people = agent["agent_id"], list(agent.get("testers") or [])
+    mine = {"tenant_id": tenant["tenant_id"], "agent_id": name}
+    for email in sorted(set(before) | set(people)):
+        key = reg.tester_key(email)
+        try:
+            for _ in range(3):
+                item = store.get(key)
+                others = [b for b in (item or {}).get("bots") or [] if b.get("agent_id") != name]
+                bots = (others + [mine])[-reg.MAX_TESTER_BOTS:] if email in people else others
+                if item is None:
+                    if not bots or store.claim(key, {"bots": bots, "rev": 1, "updated_at": now}):
+                        break
+                    continue
+                grown = {**item, "bots": bots, "rev": item["rev"] + 1, "updated_at": now}
+                if store.replace_if(key, grown, "rev", item["rev"]):
+                    break
+            else:
+                log("tester_link_failed", tenant=tenant["tenant_id"], agent=name, error="Conflict")
+        except Exception as error:
+            log("tester_link_failed", tenant=tenant["tenant_id"], agent=name, error=type(error).__name__)
 
 
 def vault_failed(error, tenant, name, what):
@@ -460,6 +495,25 @@ def media_link(store, tenant, name, body, files, now):
     return 200, link
 
 
+def list_versions(store, tenant, name):
+    """Every published version of one agent in one answer, newest first, so a page does not ask for them one at a time."""
+    agent = owned(store, tenant, name)
+    if agent is None:
+        return problem(404, "not_found", "No such agent.")
+    versions, retired, size = [], [], 0
+    for number in range(agent.get("versions") or 0, 0, -1):
+        version = store.get(reg.version_key(name, number))
+        if not version:
+            retired.append(number)
+            continue
+        entry = {"version": number, "published_at": version.get("published_at"), "live": agent.get("live_version") == number}
+        size += len(json.dumps(version["config"], default=str).encode("utf-8"))
+        if size <= VERSIONS_BYTES or not versions:
+            entry["config"] = version["config"]
+        versions.append(entry)
+    return 200, {"versions": versions, "retired": retired}
+
+
 def retire_version(store, tenant, name, number):
     """Take a published version away (its files are removed by the janitor when no other version lists them). Never the live version, never the last one."""
     agent = owned(store, tenant, name)
@@ -491,6 +545,24 @@ def check_departments(store, tenant, agent, config):
             raise reg.Invalid(f"Department {department['id']}: {department['agent']} must be a department agent of this business (create it with type department).")
 
 
+def books_snapshot(store, tenant_id, collections):
+    """The books on each of a version's own shelves when it is published, as {shelf: [{"id", "added"}]}, so a later look can tell which books were added or replaced since
+    (books are shared and change live; a version keeps only the shelf names). Read from the business's books index: a shelf the index does not hold (the class library, or an
+    index never built) gets no entry, and a read that fails gives {} and never stops the publish."""
+    try:
+        index = store.get(books.index_key(tenant_id)) or {}
+    except Exception as error:
+        log("books_snapshot_unavailable", error=type(error).__name__)
+        return {}
+    shelves = index.get("shelves") or {}
+    found = {}
+    for shelf in collections:
+        entry = shelves.get(shelf)
+        if isinstance(entry, dict):
+            found[shelf] = [{"id": d["id"], "added": d.get("added")} for d in (entry.get("docs") or []) if isinstance(d, dict) and isinstance(d.get("id"), str)][:books.MAX_BOOKS]
+    return found
+
+
 def put_version(store, tenant, name, number, body, now, files=None):
     agent = owned(store, tenant, name)
     if agent is None:
@@ -516,6 +588,9 @@ def put_version(store, tenant, name, number, body, now, files=None):
     if number != versions + 1:
         return problem(409, "out_of_order", "Versions are published in order, one at a time.", expected=versions + 1)
     item = {"agent_id": name, "tenant_id": tenant["tenant_id"], "version": number, "config": config, "published_at": now}
+    snapshot = books_snapshot(store, tenant["tenant_id"], config.get("collections") or [])
+    if snapshot:  # which books the version's shelves held when it was published (see books_snapshot)
+        item["books"] = snapshot
     if not store.claim(key, item):
         found = store.get(key)  # left by an earlier call that did not move the pointer: carry on if it is the same configuration
         if not found or found.get("config") != config:
@@ -823,6 +898,8 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
         _, definition = tool_library.clean_definition(body["definition"], require_id=False)
     if definition.get("type") == "drive_media":
         return _photo_test(store, tenant, tid, definition, rev_num, now, invoke)
+    if definition.get("type") in tool_library.NO_CONNECTION_TYPES:
+        return _builtin_test(store, tenant, tid, definition, rev_num, now, invoke)
     query = body.get("query")
     if not isinstance(query, str) or not query.strip() or len(query.strip()) > 60:
         raise reg.Invalid("query is required (up to 60 characters).")
@@ -835,6 +912,18 @@ def tool_action_route(store, tenant, tid, action, method, body, now, invoke):
                                          "sheet": conn["sheet"], "definition": definition, "query": query.strip()})
     if status != 200:
         return status, res
+    return _record_test(store, tenant, tid, rev_num, res, now)
+
+
+def _builtin_test(store, tenant, tid, definition, rev_num, now, invoke):
+    """Test a built-in tool. Hours: the answer for this moment, worked out here. Save lead: the worker asks the leads function whether the site
+    collects leads (nothing is kept)."""
+    def check(site, tenant_id):
+        answer = (invoke or invoke_worker)({"kind": "lead_check", "site": site, "tenant_id": tenant_id})
+        result = answer.get("result") if isinstance(answer, dict) else None
+        return str((result or {}).get("outcome") or "error")
+
+    res = builtin_tools.test_result(definition, tenant["tenant_id"], int(now), check=check)
     return _record_test(store, tenant, tid, rev_num, res, now)
 
 
@@ -1380,8 +1469,9 @@ def run_routing(store, tenant, name, body, invoke):
     return problem(status, str(code), message)
 
 
-def check_consistency(store, tenant, name, body, invoke):
-    """Ask the worker which places of a version (or of the editor's draft) disagree. Nothing is saved: Studio shows each suggested change and the owner accepts or ignores it."""
+def check_consistency(store, tenant, name, body, invoke, kind="consistency"):
+    """Ask the worker which places of a version (or of the editor's draft) disagree (kind `consistency`), or which book passages its corrections contradict (kind `book_check`).
+    Nothing is saved: Studio shows each finding and the owner decides."""
     unknown = sorted(set(body) - {"version", "config"})
     if unknown:
         raise reg.Invalid(f"Unknown field: {unknown[0]}.")
@@ -1389,7 +1479,7 @@ def check_consistency(store, tenant, name, body, invoke):
         return problem(404, "not_found", "No such agent.")
     if ("version" in body) == ("config" in body):
         raise reg.Invalid("Send either version (a published version) or config (a draft), not both and not neither.")
-    payload = {"kind": "consistency", "tenant_id": tenant["tenant_id"], "agent_id": name}
+    payload = {"kind": kind, "tenant_id": tenant["tenant_id"], "agent_id": name}
     if "config" in body:
         if not isinstance(body["config"], dict) or len(json.dumps(body["config"]).encode("utf8")) > reg.MAX_VERSION_BYTES:
             raise reg.Invalid(f"config must be a JSON object of at most {reg.MAX_VERSION_BYTES // 1024} KB.")
@@ -1402,7 +1492,7 @@ def check_consistency(store, tenant, name, body, invoke):
     try:
         answer = (invoke or invoke_worker)(payload)
     except Exception as error:
-        log("consistency_unavailable", error=type(error).__name__)
+        log(f"{kind}_unavailable", error=type(error).__name__)
         return problem(502, "test_failed", "The check could not be run. Try again.")
     if not isinstance(answer, dict):
         return problem(502, "test_failed", "The check could not be run. Try again.")
@@ -1903,6 +1993,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
                 return problem(404, "not_found", "No such agent.")
             return put_agent(store, tenant, name, {"enabled": False}, now)
         return problem(405, "method_not_allowed", "Use GET, PUT or DELETE.")
+    found = VERSIONS.fullmatch(path)
+    if found:
+        return list_versions(store, tenant, found.group(1)) if method == "GET" else problem(405, "method_not_allowed", "Use GET.")
     found = VERSION.fullmatch(path)
     if found:
         name, number = found.group(1), int(found.group(2))
@@ -1911,7 +2004,8 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
             version = store.get(reg.version_key(name, number)) if agent and 1 <= number <= (agent.get("versions") or 0) else None
             if not version:
                 return problem(404, "not_found", "No such version.")
-            return 200, {"version": number, "config": version["config"], "published_at": version.get("published_at"), "live": agent.get("live_version") == number}
+            return 200, {"version": number, "config": version["config"], "published_at": version.get("published_at"), "live": agent.get("live_version") == number,
+                         **({"books": version["books"]} if version.get("books") else {})}
         if method == "PUT" and number >= 1:
             return put_version(store, tenant, name, number, parse_body(event), now, files)
         if method == "DELETE" and number >= 1:
@@ -1997,6 +2091,9 @@ def route(store, tenant, method, path, event, now, invoke=None, files=None, trac
     found = CONSISTENCY.fullmatch(path)
     if found:
         return check_consistency(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
+    found = BOOK_CHECK.fullmatch(path)
+    if found:
+        return check_consistency(store, tenant, found.group(1), parse_body(event), invoke, "book_check") if method == "POST" else problem(405, "method_not_allowed", "Use POST.")
     found = ASSIST.fullmatch(path)
     if found:
         return assist_fields(store, tenant, found.group(1), parse_body(event), invoke) if method == "POST" else problem(405, "method_not_allowed", "Use POST.")

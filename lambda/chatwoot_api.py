@@ -36,9 +36,11 @@ import urllib.request
 
 import ai_router
 import chatwoot_assist as assist_forms
+import chatwoot_bookcheck as bookcheck
 import chatwoot_consistency as consistency
 import chatwoot_core as core
 import chatwoot_handover as handover
+import leads_chat
 import chatwoot_leads as leads
 import chatwoot_media as media
 import chatwoot_media_describe as mcaption
@@ -77,6 +79,7 @@ SUITE_RUN_DAYS = platform_settings.value("chatwoot.suiteRunDays")  # how long th
 SUITE_BUDGET_SECONDS = platform_settings.value("chatwoot.suiteBudgetSeconds")  # no new case is started after this long: the worker has 120 seconds
 MEDIA_TIMEOUT_SECONDS = platform_settings.value("chatwoot.mediaSendTimeoutSeconds")  # one file uploaded into the chat
 MEDIA_CAPTION_CHARS = platform_settings.value("chatwoot.mediaCaptionMaxChars")  # the answer travels as the file's caption up to this long (WhatsApp takes about 1,000)
+SHARE_CORRECTIONS = platform_settings.value("chatwoot.shareCorrections") == 1  # a front desk's corrections also reach the department that answers
 AUTH_STYLE = platform_settings.value("chatwoot.authStyle")  # bearer, or api_access_token for a Chatwoot older than 4.19
 SECRET_PREFIX = os.environ.get("CHATWOOT_SECRET_PREFIX") or "chatwoot/"  # the secret of agent <id> is <prefix><id>: chatwoot/ for the first platform, its own prefix for another stack (template: ChatwootSecretPrefix); the template lets the functions read exactly this prefix
 ROUTE = re.compile(r"/hooks/chatwoot/([^/]+)")
@@ -298,8 +301,9 @@ def handler(event, context=None, now=None, deps=None):
         return reply(200, ok=True, duplicate=True)
     try:
         cid = core.contact_id_of(payload)
+        contact = core.contact_of(payload)
         deps.invoke({"agent_id": agent_id, "delivery_id": delivery, "text": core.message_text(payload), "channel": core.channel_of(payload), "attachments": core.attachment_kinds(payload),
-                     **({"contact_id": cid} if cid is not None else {}), **fields})  # the text goes to the worker in this event only
+                     **({"contact_id": cid} if cid is not None else {}), **({"contact": contact} if contact else {}), **fields})  # the text goes to the worker in this event only
     except Exception as error:  # remove the item so Chatwoot's retry is accepted instead of being taken for a repeat
         deps.store.forget(key)
         log("hand_over_failed", agent=agent_id, error=type(error).__name__)
@@ -393,7 +397,8 @@ def context_of(event, now=None):
     kinds = [k for k in event.get("attachments") or [] if isinstance(k, str) and re.fullmatch(r"[a-z_]{1,20}", k)] if isinstance(event.get("attachments"), list) else []
     page = page_of(event)
     return {"channel": channel if isinstance(channel, str) and re.fullmatch(r"[a-z_]{1,40}", channel) else "", "inbox_id": event.get("inbox_id"), "facts": teach.clean_facts(event.get("facts")),
-            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {}), **({"page": page} if page else {})}
+            "attachments": kinds[:5], **({"now": int(now)} if now is not None else {}), **({"page": page} if page else {}),
+            **({"agent_id": event["agent_id"]} if isinstance(event.get("agent_id"), str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", event["agent_id"]) else {})}
 
 
 def page_of(event):
@@ -443,6 +448,19 @@ def department_config(department, tenant_id, deps):
         log("department_unavailable", department=department["id"], agent=department["agent"])
         raise engine.RuntimeFailure("department_unavailable", problem)
     return config, agent["live_version"]
+
+
+def with_front_desk_extras(part, config):
+    """A department's live configuration with its front desk's corrections added (chatwoot.shareCorrections), so a fact taught once on the front desk reaches every desk.
+    They are one list: the relevance and newest-first rules of the answer decide between them as for a desk's own, and a text the desk already has is not repeated.
+    With the setting off, or a front desk without corrections, the department's own configuration is returned unchanged."""
+    shared = config.get("extras") or []
+    if not SHARE_CORRECTIONS or not shared:
+        return part
+    own = part.get("extras") or []
+    known = {e["text"] for e in own}
+    added = [dict(e) for e in shared if e["text"] not in known]
+    return {**part, "extras": own + added} if added else part
 
 
 def books_search(event, deps, now):
@@ -641,6 +659,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
     if picked["kind"] == "department":
         department = picked["department"]
         part, live = department_config(department, tenant_id, deps)
+        part = with_front_desk_extras(part, config)
         if pending:  # the earlier question, answered by the desk the customer chose; the ask turn itself is left out of what the desk sees
             reply, metrics, reason = answer_text(part, pending, history[:-1], {**(context or {}), "media_owner": department["agent"]}, tenant_id, deps.runtime, explain, store=deps.store)  # media_owner: the files are the department's own
             picked = {**picked, "layer": picked["layer"] + "_pending"}
@@ -848,6 +867,72 @@ def site(event, deps, now):
     write_trace(traced, {"status": "replied", "metrics": metrics}, deps, now)
     log("site_replied", agent=event["agent_id"], site=slug, route=metrics.get("route") or "")
     return {"result": {"reply": reply_text, "route": metrics.get("route") or "answer", **({"handover": True} if reason else {})}}
+
+
+def tester_agent(email, agent_id, deps):
+    """(agent, tenant) when this address may try this agent in the client app right now, else None. Read from the store, not the registry's cache, so a
+    removed address loses access at once."""
+    agent = deps.store.get(registry.agent_key(agent_id)) if core.AGENT_ID.fullmatch(str(agent_id)) else None
+    if not isinstance(agent, dict) or agent.get("enabled") is not True or agent.get("archived_at") or email not in (agent.get("testers") or []):
+        return None
+    tenant = deps.store.get(registry.tenant_key(agent.get("tenant_id")))
+    if not isinstance(tenant, dict) or tenant.get("enabled") is not True or tenant.get("tenant_id") != agent.get("tenant_id"):
+        return None
+    return agent, tenant
+
+
+def preview_numbers(tenant_id, agent_id, deps, now):
+    """What the bot did with real customers in the last 30 days, as counts only: no words, no people. None when there was nothing."""
+    totals = leads.get_analytics(deps.store, tenant_id, agent_id, days=30, now=now)["totals"]
+    return {name: totals[name] for name in ("messages", "answered", "handover", "lead_signals")} if totals["messages"] else None
+
+
+def preview_bots(event, deps, now):
+    """The agents an address may try (asked by the portal for a signed-in client, never by a browser directly): {"result": {"bots": [{id, name, live}]}}.
+    The address comes from a verified sign-in; it is not logged."""
+    email = str(event.get("email") or "")
+    if not registry.TESTER_EMAIL.fullmatch(email):
+        return {"error": "bad_event"}
+    link = deps.store.get(registry.tester_key(email)) or {}
+    bots = []
+    for entry in link.get("bots") or []:
+        pair = tester_agent(email, entry.get("agent_id"), deps)
+        if pair and pair[1]["tenant_id"] == entry.get("tenant_id"):
+            agent = pair[0]
+            numbers = preview_numbers(pair[1]["tenant_id"], agent["agent_id"], deps, now)
+            bots.append({"id": agent["agent_id"], "name": agent.get("display_name") or agent["agent_id"], "live": int(agent.get("live_version") or 0) > 0,
+                         **({"numbers": numbers} if numbers else {})})
+    return {"result": {"bots": sorted(bots, key=lambda b: (b["name"].lower(), b["id"]))}}
+
+
+def preview(event, deps, now):
+    """A tester's message from the client app (docs/CLIENT_CHAT.md), asked by the portal in the same invocation. Answered from the agent's live version as a
+    dry run, like Studio's test chat: nothing is posted to Chatwoot, nothing is handed over, no lead is kept, no message or memory is written; the
+    conversation lives on the tester's phone and comes back as `history`. What it spends counts against the business's month. Words and addresses are never
+    logged. Returns {"result": {"reply", "route", "handover"?}} or {"error": code}."""
+    text, email = event.get("text"), str(event.get("email") or "")
+    if not isinstance(text, str) or not text.strip() or not registry.TESTER_EMAIL.fullmatch(email):
+        return {"error": "bad_event"}
+    pair = tester_agent(email, event.get("agent_id"), deps)
+    if not pair:
+        return {"error": "not_found"}
+    agent, tenant = pair
+    number = int(agent.get("live_version") or 0)
+    if number < 1:
+        return {"error": "no_live"}
+    config, used = dry_target(agent["agent_id"], tenant, {"version": number}, deps)
+    if used is None:
+        log("preview_refused", agent=agent["agent_id"], reason=config.get("error"))
+        return {"error": "failed"}
+    key = usage_key(tenant["tenant_id"], now)
+    if deps.store.usage(key) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    history = memory.clean(event.get("history"))
+    context = {**context_of({"channel": "web_widget", "agent_id": agent["agent_id"]}, now), "media_owner": agent["agent_id"], "sent_media": memory.sent_from_history(history)}
+    out = dry_turn(config, text.strip()[:core.MAX_QUESTION_CHARS], history, context, tenant["tenant_id"], deps, key, now)
+    log("preview_replied", agent=agent["agent_id"], route=out.get("route") or "")
+    return {"result": {"reply": out.get("text") or "", "route": out.get("route") or "answer", **({"handover": True} if out.get("route") == "handover" else {}),
+                       **{name: out[name] for name in ("department", "offered") if out.get(name)}}}  # sent back with the history, so a reply to a numbered list is understood
 
 
 def interview(event, deps, now):
@@ -1096,6 +1181,51 @@ def consistency_check(event, deps, now):
         except Exception as error:
             log("consistency_cache_unwritten", error=type(error).__name__)
     return {"result": {"conflicts": conflicts, "checked": len(found), "spent_micro": int(answer.get("cost_micro") or 0)}}
+
+
+def book_check(event, deps, now):
+    """Which book passages contradict a correction (started by the admin function and nobody else: Studio's "Check the books"): the version's newest corrections are each searched in its own
+    shelves, then the model reads the pairs ONCE. Nothing is stored or changed (Studio shows each finding; the owner fixes the book or moves the correction into it); searches and the call
+    count against the business's month. Returns {"result": {"findings": [...], "checked": n, "spent_micro": n}} or {"error": code}."""
+    pair, problem = owned_pair(event, deps)
+    if problem:
+        return problem
+    agent, tenant = pair
+    config, used = dry_target(event["agent_id"], tenant, event, deps)
+    if used is None:
+        return config
+    corrections = bookcheck.newest(config)
+    shelves = [c for c in config.get("collections") or [] if isinstance(c, str)]
+    if not corrections or not shelves:  # nothing to compare: no correction, or no shelf
+        return {"result": {"findings": [], "checked": 0, "spent_micro": 0}}
+    key = usage_key(event["tenant_id"], now)
+    if deps.store.usage(key) >= monthly_cap_micro(tenant):
+        return {"error": "cap_reached"}
+    found, spent = [], 0
+    for text in corrections:
+        try:
+            searched = deps.runtime.search(event["tenant_id"], shelves, text)
+        except Exception as error:
+            log("book_check_search_failed", error=type(error).__name__)
+            return {"error": "model_unavailable"}
+        spent += int(searched.get("cost_micro") or 0)
+        found.append(searched.get("hits") or [])
+    pairs = bookcheck.items(corrections, found)
+    if not pairs:
+        spend(deps, key, {"cost_micro": spent}, now)
+        return {"result": {"findings": [], "checked": len(corrections), "spent_micro": spent}}
+    try:
+        answer = deps.runtime.llm(bookcheck.messages(engine.LANGUAGES[config["language"]], pairs), bookcheck.MAX_TOKENS, **{k: config[k] for k in ("provider", "model") if config.get(k)})
+    except Exception as error:
+        log("book_check_failed", error=type(error).__name__)
+        spend(deps, key, {"cost_micro": spent}, now)
+        return {"error": "model_unavailable"}
+    spent += int(answer.get("cost_micro") or 0)
+    spend(deps, key, {"cost_micro": spent}, now)
+    text = answer.get("text")
+    if not isinstance(text, str) or "[" not in text:
+        return {"error": "bad_answer"}
+    return {"result": {"findings": bookcheck.parse(text, pairs), "checked": len(corrections), "spent_micro": spent}}
 
 
 def assist(event, deps, now):
@@ -1525,6 +1655,56 @@ def combined_message(event, deps, ready, text, items, owner=None):
     return {"request": request, "first": first, "inline": inline}
 
 
+LEAD_NOTICE = ("We may save your number to follow up on your enquiry. To remove it, just ask.\n"
+               "आपकी पूछताछ पर संपर्क करने के लिए हम आपका नंबर रख सकते हैं।")
+
+
+def lead_site(event, deps, department=None):
+    """The site this bot's customers become leads of: the one its Save lead tool names (the answering department's first), or None.
+    A bot with no live Save lead tool keeps nothing about who wrote."""
+    if not leads_chat.enabled():
+        return None
+    try:
+        agent, tenant = deps.registry.load(event["agent_id"])
+        tenant_id = agent["tenant_id"]
+        config = (deps.store.get(registry.version_key(event["agent_id"], agent["live_version"])) or {}).get("config") or {}
+        parts = sorted(config.get("departments") or [], key=lambda d: d.get("id") != department)
+        for name in [None] + [d.get("agent") for d in parts]:
+            if name is not None:
+                other, _ = deps.registry.load(name)
+                if not other or other.get("tenant_id") != tenant_id:
+                    continue
+                refs = ((deps.store.get(registry.version_key(name, other["live_version"])) or {}).get("config") or {}).get("tool_refs")
+            else:
+                refs = config.get("tool_refs")
+            for tool_rec, _conn in tool_library.load_agent_tools(deps.store, tenant_id, refs or []):
+                if tool_rec["live"].get("type") == "save_lead":
+                    return {"site": tool_rec["live"]["settings"]["site"], "tenant_id": tenant_id}
+    except Exception as error:  # capturing a lead must never stop an answer
+        log("lead_site_failed", agent=event.get("agent_id"), error=type(error).__name__)
+    return None
+
+
+def _bot_missed(metrics):
+    """Whether the bot had no answer for this message: the fallback reply, or a hand-over that is not one of the chosen triggers."""
+    reason = metrics.get("handover")
+    return metrics.get("route") == "fallback" or bool(reason) and reason not in ("distress", "person_asked", "complaint", "warm_lead", "customer_media")
+
+
+def capture_contact(event, metrics, deps):
+    """Keep the person who wrote as a lead, whether or not the answer could be made. Never raises."""
+    found = lead_site(event, deps, metrics.get("department"))
+    if not found:
+        return
+    contact = event.get("contact") if isinstance(event.get("contact"), dict) else {}
+    try:
+        leads_chat.seen(site=found["site"], tenant_id=found["tenant_id"], agent_id=event["agent_id"], contact_id=event.get("contact_id"),
+                        name=contact.get("name", ""), phone=contact.get("phone", ""), email=contact.get("email", ""),
+                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"), missed=_bot_missed(metrics))
+    except Exception as error:
+        log("lead_capture_failed", agent=event.get("agent_id"), error=type(error).__name__)
+
+
 def answer(event, deps, now=None):
     """What the worker does with an accepted message: answer from the books and post the reply, or hand the conversation to a person. Returns {"status": "replied",
     "reply_id": n or None, "metrics": {...}} or {"status": "failed", "reason": code, "metrics": {...}}. Every refusal before the answer is made happens before anything is
@@ -1541,6 +1721,9 @@ def answer(event, deps, now=None):
             return failed(refusal.reason, refusal.metrics)
         sentence = (refusal.config or {}).get("handover_text")  # an answer that could not be made: the customer must not be left in silence
         return hand_over_outcome(event, deps, ready, refusal.reason, sentence, history, refusal.metrics, now)
+    contact = event.get("contact") or {}
+    if deps.memory is not None and not history and (contact.get("phone") or contact.get("email")) and lead_site(event, deps, metrics.get("department")):
+        text += "\n\n" + LEAD_NOTICE  # the first reply of a conversation says that the number may be kept
     items = metrics.pop("media_items", None) or []
     owner = metrics.pop("media_owner", None)  # an orchestrator's department answered: its files are stored under its own name
     if reason:
@@ -1680,6 +1863,8 @@ def worker(event, context=None, now=None, deps=None):
     deps = deps or default_worker_deps()
     sheet_ownership.use_table(deps.store)  # which business may read which sheet is kept in the adapter's table
     sheets_tool.use_table(deps.store)  # durable daily read cap per business (toolcap#...)
+    if event.get("kind") == "lead_check":  # from the admin function: does the site a save_lead tool names collect leads? (asks the leads function; nothing is kept)
+        return {"result": {"outcome": leads_chat.check(event.get("site"), event.get("tenant_id"))}}
     if event.get("kind") == "sheet":  # from the admin function: link a Google Sheet to a business, or try a read (sheet_actions.py)
         return sheet_actions.run(event)
     if event.get("kind") == "sweep":  # from the sweeper: a stuck message item, not a customer message
@@ -1688,12 +1873,18 @@ def worker(event, context=None, now=None, deps=None):
         return test(event, deps, now)
     if event.get("kind") == "site":  # from the site chat function (sitechat/): a visitor on a client's site, answered in the same invocation
         return site(event, deps, now)
+    if event.get("kind") == "preview_bots":  # from the portal: which agents may this signed-in client try (docs/CLIENT_CHAT.md)
+        return preview_bots(event, deps, now)
+    if event.get("kind") == "preview":  # from the portal: a tester's message in the client app, answered as a dry run
+        return preview(event, deps, now)
     if event.get("kind") == "books_search":  # from the admin function: what the shelves would find for a question (no model is asked)
         return books_search(event, deps, now)
     if event.get("kind") == "route_run":  # from the admin function: where would each message of an orchestrator's routing table go
         return route_run(event, deps, now)
     if event.get("kind") == "consistency":  # from the admin function: the places of a version that disagree, for the owner to review
         return consistency_check(event, deps, now)
+    if event.get("kind") == "book_check":  # from the admin function: the book passages a correction contradicts, for the owner to review
+        return book_check(event, deps, now)
     if event.get("kind") == "brand_logo":  # from the admin function: one logo idea drawn as SVG for Studio's Logo card
         return brand_logo(event, deps, now)
     if event.get("kind") == "assist":  # from the admin function: Fill with AI, drafts of a form's empty fields for the owner to review
@@ -1729,6 +1920,7 @@ def worker(event, context=None, now=None, deps=None):
         raise
     metrics_snapshot = dict(outcome.get("metrics") or {})
     trace = write_trace(event, outcome, deps, now)  # one trace per message that reached the model's side; never raises
+    capture_contact(event, metrics_snapshot, deps)
     if outcome["status"] == "replied":
         if outcome["metrics"].get("handover") in handover.FAILURE_REASONS:  # the customer got a person instead of an answer because the answer could not be made
             emit_metric("FailedAnswers", reason=outcome["metrics"]["handover"], agent=agent_id)

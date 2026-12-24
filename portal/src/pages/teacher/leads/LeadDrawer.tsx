@@ -1,10 +1,12 @@
 // One lead in a side panel (address #/admin/leads/<id>): how to reach them, their status, where they came from, and your tags and notes.
 import { Mail, MessageCircle, Phone, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { ask } from '@/lib/ask';
 import { dateTime } from '@/lib/format';
+import { CHANNEL, LEAD_WORDS, LEVEL } from '@/lib/lead-words';
 import { STATUSES, parseTags, sourceOf, whatsappLink, type Lead, type Status } from '@/lib/leads';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -21,19 +23,33 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: {
-  lead: Lead | undefined; open: boolean; onClose: () => void; onStatus: (s: Status) => void; onDelete: () => void; onSave: (tags: string[], notes: string) => Promise<void>;
+  lead: Lead | undefined; open: boolean; onClose: () => void; onStatus: (s: Status) => void; onDelete?: () => void; onSave: (tags: string[], notes: string) => Promise<void>;
 }) {
-  const [tags, setTags] = useState('');
-  const [notes, setNotes] = useState('');
+  const stored = { id: lead?.id, tags: (lead?.tags ?? []).join(', '), notes: lead?.notes ?? '' };
+  const [tags, setTags] = useState(stored.tags);
+  const [notes, setNotes] = useState(stored.notes);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setTags((lead?.tags ?? []).join(', ')); setNotes(lead?.notes ?? ''); }, [lead?.id, lead?.tags, lead?.notes]);
-  const dirty = !!lead && (tags !== (lead.tags ?? []).join(', ') || notes !== (lead.notes ?? ''));
+  const seen = useRef(stored);
+  // the list refreshes every minute: another lead refills the boxes, a refresh of the same lead changes only a box nobody has typed in
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = stored;
+    setTags((v) => (was.id !== stored.id || v === was.tags ? stored.tags : v));
+    setNotes((v) => (was.id !== stored.id || v === was.notes ? stored.notes : v));
+  }, [stored.id, stored.tags, stored.notes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = !!lead && (tags !== stored.tags || notes !== stored.notes);
+  const close = async () => {
+    if (dirty && !(await ask({ title: D.unsavedTitle, text: D.unsavedText, confirm: D.unsavedOk, danger: true }))) return;
+    onClose();
+  };
   const wa = lead ? whatsappLink(lead, D.greeting(lead.name, lead.interests?.[0] ?? lead.interest ?? '')) : null;
 
   const save = async () => {
     setBusy(true);
     try {
-      await onSave(parseTags(tags), notes);
+      const list = parseTags(tags);
+      await onSave(list, notes);
+      setTags(list.join(', '));
       toast(S.leads.toast.saved, { tone: 'success' });
     } catch (e) {
       toast((e as Error).message, { tone: 'danger' });
@@ -43,7 +59,7 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) close(); }}>
       <DialogContent side="right" title={lead?.name ?? S.leads.title} description={lead ? `${lead.slug} · ${dateTime(lead.created_at)}` : undefined}>
         {!lead ? <p className="m-0 text-sm text-muted">{D.notFound}</p> : (
           <div className="flex flex-col gap-6">
@@ -64,6 +80,9 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               <Fact label={D.contact}>{[lead.phone, lead.email].filter(Boolean).join(' · ')}</Fact>
               {(lead.interests ?? []).length ? <Fact label={D.interests}>{lead.interests!.join(', ')}</Fact> : null}
               {lead.note ? <Fact label={D.message}>“{lead.note}”</Fact> : null}
+              {lead.level ? <Fact label={LEAD_WORDS.columns.level}>{LEVEL[lead.level] ?? lead.level}</Fact> : null}
+              {lead.channel ? <Fact label={LEAD_WORDS.columns.channel}>{CHANNEL[lead.channel] ?? lead.channel}</Fact> : null}
+              {lead.needs_reply ? <Fact label={LEAD_WORDS.columns.needsReply}>✓</Fact> : null}
               <Fact label={D.source}>{sourceOf(lead)}</Fact>
               {lead.page ? <Fact label={D.page}>{lead.page}</Fact> : null}
               <Fact label={D.visits}>{lead.visits ?? 1}</Fact>
@@ -85,7 +104,7 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               </Label>
               <div className="flex items-center justify-between gap-2">
                 <Button type="submit" variant="primary" disabled={!dirty || busy}>{VERBS.save}</Button>
-                <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}><Trash2 />{D.delete}</Button>
+                {onDelete ? <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}><Trash2 />{D.delete}</Button> : null}
               </div>
             </form>
           </div>

@@ -38,6 +38,11 @@
       "help": "Who may sign in to the portal with Google, and how many addresses the admin may list. The user sign-in with a token keeps working whatever is set here."
     },
     {
+      "id": "store",
+      "title": "Store list",
+      "help": "The public list of template and client projects that a store site reads. Empty until the owner ticks Show on store."
+    },
+    {
       "id": "tokens",
       "title": "User tokens",
       "help": "How long a token can live and what happens when it runs out."
@@ -808,6 +813,62 @@
       "env": "WARN_DAYS",
       "code": [
         "portal.WARN_DAYS"
+      ]
+    },
+    {
+      "key": "store.maxShown",
+      "group": "store",
+      "title": "Projects on the store",
+      "help": "How many projects may have Show on store ticked at once. Each one is read from the table when the public list is made again.",
+      "unit": "projects",
+      "default": 60,
+      "min": 1,
+      "max": 200,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["store_list.MAX_SHOWN"]
+    },
+    {
+      "key": "store.cacheSeconds",
+      "group": "store",
+      "title": "Seconds the public store list is kept",
+      "help": "How long the platform answers the public store list from memory before it reads the projects again. A project taken off the store is gone from the list within this time.",
+      "unit": "seconds",
+      "default": 60,
+      "min": 5,
+      "max": 600,
+      "scope": "runtime",
+      "risk": "low",
+      "code": ["store_list.CACHE_SECONDS"]
+    },
+    {
+      "key": "tokens.copyDays",
+      "group": "tokens",
+      "title": "Days a copy from another platform lives",
+      "help": "How many days the token of a project made with Copy to dev is valid. Copying the project again starts the days again. After that the copy goes offline like any project.",
+      "unit": "days",
+      "default": 7,
+      "min": 1,
+      "max": 60,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "copies.COPY_DAYS"
+      ]
+    },
+    {
+      "key": "tokens.copyCodeMinutes",
+      "group": "tokens",
+      "title": "Minutes a Copy to dev code works",
+      "help": "How long the one-time code of Copy to dev works. Whoever has the code in that time can fetch the packed project and the ticked keys once.",
+      "unit": "minutes",
+      "default": 10,
+      "min": 2,
+      "max": 30,
+      "scope": "runtime",
+      "risk": "security",
+      "code": [
+        "copies.CODE_SECONDS"
       ]
     },
     {
@@ -2735,6 +2796,70 @@
       ]
     },
     {
+      "key": "chatwoot.bookCheckMaxCorrections",
+      "group": "chatwoot",
+      "title": "Corrections checked against the books",
+      "help": "How many of a version's newest corrections Studio's books check compares with the books. Each one costs one search of the version's shelves.",
+      "unit": "corrections",
+      "default": 10,
+      "min": 1,
+      "max": 40,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.MAX_CORRECTIONS"
+      ]
+    },
+    {
+      "key": "chatwoot.bookCheckHits",
+      "group": "chatwoot",
+      "title": "Book passages per correction in the books check",
+      "help": "How many of the best-matching book passages each correction is compared with. More finds more old text and makes the one model call longer.",
+      "unit": "passages",
+      "default": 2,
+      "min": 1,
+      "max": 5,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.HITS"
+      ]
+    },
+    {
+      "key": "chatwoot.bookCheckMaxTokens",
+      "group": "chatwoot",
+      "title": "Longest answer of the books check",
+      "help": "The most tokens the model may write for the books check's list of findings.",
+      "unit": "tokens",
+      "default": 800,
+      "min": 200,
+      "max": 2000,
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_bookcheck.MAX_TOKENS"
+      ]
+    },
+    {
+      "key": "chatwoot.shareCorrections",
+      "group": "chatwoot",
+      "title": "Front desk corrections reach its departments",
+      "help": "1 adds a front desk's corrections (extras) to those of the department that answers, so a fact taught once on the front desk reaches every desk; the newest still wins and a text the desk already has is not repeated. 0 keeps each department to its own corrections, as before.",
+      "unit": "0 or 1",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "choices": [
+        0,
+        1
+      ],
+      "scope": "runtime",
+      "risk": "low",
+      "code": [
+        "chatwoot_api.SHARE_CORRECTIONS"
+      ]
+    },
+    {
       "key": "chatwoot.extraChars",
       "group": "chatwoot",
       "title": "Longest extra fact",
@@ -4277,6 +4402,22 @@
       "template": "Parameter:AlertEmailParameter"
     },
     {
+      "key": "alerts.platformLogDays",
+      "group": "alerts",
+      "title": "How long the platform's own logs are kept",
+      "help": "Days the log lines of the platform's own functions stay in AWS. The nightly clean-up sets it on every log that has no end date yet, and AWS then deletes older lines. A log whose time was set by hand is left alone. 0 keeps everything for ever. User backends have their own setting.",
+      "unit": "days",
+      "default": 90,
+      "min": 0,
+      "max": 365,
+      "scope": "runtime",
+      "risk": "low",
+      "cost": "Logs are billed per stored GB.",
+      "code": [
+        "platform_logs.RETENTION_DAYS"
+      ]
+    },
+    {
       "key": "apiThrottles.backendRate",
       "group": "apiThrottles",
       "title": "Backend API: requests per second",
@@ -4826,6 +4967,22 @@
       "risk": "careful",
       "template": "Parameter:LeadsEnabled"
     },
+    {"key": "features.leadsFollowup", "group": "features", "title": "Morning follow-up e-mail for waiting leads", "help": "Once a day, one e-mail to the alerts address with how many leads are still new on each site after leads.followupAfterHours (no names or numbers). Needs lead analytics and the alerts e-mail.", "unit": "true or false", "default": "false", "choices": ["false", "true"], "scope": "deploy", "risk": "low", "template": "Parameter:LeadsFollowupEnabled"},
+    {
+      "key": "features.leadsMeta",
+      "group": "features",
+      "title": "Leads from Meta lead ads",
+      "help": "The public leads API answers Meta's lead ad webhook at /v1/meta and keeps each lead on the site named for its Facebook Page. Everything Meta-specific is in the secret leads-meta/<stack name>. Needs lead analytics.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Parameter:LeadsMetaEnabled"
+    },
     {
       "key": "features.worker",
       "group": "features",
@@ -4909,6 +5066,28 @@
       "scope": "deploy",
       "risk": "low",
       "template": "Parameter:PortalAlias"
+    },
+    {
+      "key": "install.copyToPortal",
+      "group": "install",
+      "title": "Copy to dev: where a copy goes",
+      "help": "The portal address of the platform that Copy to dev sends a copy of a project to, for example https://deploy.dev.example.com (docs/COPY_TO_DEV.md). Empty means there is no such button.",
+      "unit": "address",
+      "default": "",
+      "scope": "deploy",
+      "risk": "security",
+      "template": "Parameter:CopyToPortal"
+    },
+    {
+      "key": "install.copyFromPortals",
+      "group": "install",
+      "title": "Copy to dev: whose copies are taken",
+      "help": "The portal addresses this platform takes copies from, up to 3 with commas between them (docs/COPY_TO_DEV.md). It never fetches from any other address. Empty means it takes none.",
+      "unit": "addresses",
+      "default": "",
+      "scope": "deploy",
+      "risk": "security",
+      "template": "Parameter:CopyFromPortals"
     },
     {
       "key": "install.previewEnabled",
@@ -5374,9 +5553,14 @@
     {"key": "leads.summaryMaxDays", "group": "leads", "title": "Longest lead summary", "help": "The new portal's lead summary (LeadsSummaryEnabled) counts new leads per day for at most this many days.", "unit": "days", "default": 90, "min": 7, "max": 730, "scope": "runtime", "risk": "low", "code": ["leads_summary.MAX_DAYS"]},
     {"key": "leads.cardDelaySeconds", "group": "leads", "title": "Default wait before the lead card shows", "help": "Seconds the card waits on a new project with the \"time\" trigger, and the latest it waits with the \"scroll\" trigger. The admin can change it per project within this range.", "unit": "seconds", "default": 20, "min": 5, "max": 120, "scope": "runtime", "risk": "low", "code": ["leads.CARD_DELAY"]},
     {"key": "leads.buttonLiftPx", "group": "leads", "title": "How far the Enquire button can be raised", "help": "The admin can raise a project's floating Enquire button (and its card) by up to this many pixels, so it clears the site's own bottom bars, such as a sticky offer bar or a WhatsApp button. New projects start at the default.", "unit": "pixels", "default": 0, "min": 0, "max": 200, "scope": "runtime", "risk": "low", "code": ["leads.BUTTON_LIFT"]},
+    {"key": "leads.alertPerSiteDay", "group": "leads", "title": "Lead alert e-mails per site per day", "help": "An e-mail to the alerts address for each new lead (from the site's form or a Meta lead ad), with the site, the source and a masked name and phone, so someone can call quickly. At most this many per site per day (UTC); 0 sends none. Needs the alerts e-mail set at install.", "unit": "e-mails", "default": 0, "min": 0, "max": 200, "scope": "runtime", "risk": "low", "code": ["leads.ALERT_PER_SITE_DAY"]},
+    {"key": "leads.followupAfterHours", "group": "leads", "title": "Hours before a lead counts as waiting", "help": "The morning follow-up e-mail lists leads still marked new after this many hours, per site (no names or numbers). Only with LeadsFollowupEnabled='true'.", "unit": "hours", "default": 24, "min": 1, "max": 168, "scope": "runtime", "risk": "low", "code": ["leads_followup.AFTER_HOURS"]},
+    {"key": "leads.followupCron", "group": "leads", "title": "Morning follow-up e-mail time", "help": "When the follow-up list is e-mailed (AWS cron format, in UTC). The default is 09:00 in India.", "unit": "cron", "default": "cron(30 3 * * ? *)", "scope": "deploy", "risk": "low", "template": "Schedule:LeadsFollowupFunction"},
+    {"key": "leads.metaFetchTimeoutSeconds", "group": "leads", "title": "Wait for a Meta lead's details", "help": "When Meta says a lead ad form was sent, the leads function asks Meta for the lead's answers and waits at most this many seconds. Meta sends the notice again later if this fails.", "unit": "seconds", "default": 5, "min": 1, "max": 8, "scope": "runtime", "risk": "low", "code": ["leads_meta.FETCH_TIMEOUT"]},
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
+    {"key": "clientChat.perPersonDay", "group": "siteChat", "title": "Test messages one client may send per day", "help": "A signed-in client trying their bot in the client app may send at most this many messages in one day (UTC), across their bots. The business's monthly cap still applies.", "unit": "messages", "default": 50, "min": 1, "max": 500, "scope": "runtime", "risk": "low", "code": ["client_chat.PER_PERSON_DAY"]},
     {"key": "siteChat.historyTurns", "group": "siteChat", "title": "Earlier turns the bot sees", "help": "How many earlier question-and-answer pairs of the conversation (kept in the visitor's browser tab only) go with each message, so the bot can follow it.", "unit": "turns", "default": 6, "min": 1, "max": 20, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_HISTORY_TURNS", "template": "Env:SITE_CHAT_HISTORY_TURNS"},
     {"key": "engine.name", "group": "engine", "title": "The engine's name", "help": "The engine's short name, shown in Studio. Its signing secret is workflow-engine/<stack name>/<name> in Secrets Manager.", "unit": "name", "default": "laptop", "scope": "deploy", "risk": "careful", "env": "WORKFLOW_ENGINE_NAME", "template": "Parameter:WorkflowEngineName"},
     {"key": "engine.timestampToleranceSeconds", "group": "engine", "title": "How old a signed engine call may be", "help": "A call from the engine whose signed time differs from the platform's clock by more than this is refused, so a captured call cannot be replayed later.", "unit": "seconds", "default": 300, "min": 30, "max": 3600, "scope": "runtime", "risk": "security", "code": ["workflow_engine.SKEW_SECONDS"]},
@@ -5394,6 +5578,7 @@
     {"key": "engine.deadlineFollowupSeconds", "group": "engine", "title": "Deadline of a follow-up batch", "help": "How long a Follow-up Desk batch may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineReviewSeconds", "group": "engine", "title": "Deadline of a review request", "help": "How long a review request job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 259200, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {"key": "engine.deadlineLeadSyncSeconds", "group": "engine", "title": "Deadline of a lead sync", "help": "How long a lead sync job may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 21600, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
+    {"key": "engine.deadlineNextStepSeconds", "group": "engine", "title": "Deadline of a next-step job", "help": "How long a next-step job (a lead reached the status that starts the site's next-step bot) may wait for the engine before the owner is alerted.", "unit": "seconds", "default": 86400, "min": 60, "max": 1209600, "scope": "runtime", "risk": "low", "code": ["workflow_engine.JOB_TYPES"]},
     {
       "key": "staff.enabled",
       "group": "staff",
@@ -5436,6 +5621,35 @@
     }
   ],
   "fixed": [
+    {"code": "chatwoot_admin.VERSIONS_BYTES", "reason": "Configurations sent in one list of versions (500 KB): Studio's own answer limit is 1 MB, so this is a transport limit, not a setting."},
+    {"code": "chatwoot_registry.MAX_TESTERS", "reason": "People who may try one bot in the client app (10): a bound on one record; it is for the business's own people, not for customers."},
+    {"code": "chatwoot_registry.MAX_TESTER_BOTS", "reason": "Bots one address is remembered for in the client app (20): a bound on one record."},
+    {"code": "client_chat.MAX_CHARS", "reason": "Longest message a client may send to their bot (1000 characters): the same size a phone screen is made for; not an admin's knob."},
+    {"code": "client_chat.HISTORY_TURNS", "reason": "Earlier question and answer pairs sent with a test message (6), as the site chat does."},
+    {"code": "client_chat.DAY", "reason": "Seconds in a day (86400): a unit, not a setting."},
+    {"code": "client_chat.ERRORS", "reason": "The words and HTTP status codes a client sees when their bot cannot answer."},
+    {"code": "lead_clients.PAGE", "reason": "Leads in one page of the client app (100); Show more reads the next, so it limits no one."},
+    {"code": "lead_clients.PERIODS", "reason": "The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept."},
+    {"code": "lead_clients.OVERDUE", "reason": "An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md)."},
+    {"code": "lead_clients.CLIENT_SESSION_SECONDS", "reason": "How long a client stays signed in on the client app (12 hours): a shared office computer should not stay signed in for days."},
+    {"code": "leads_followup.HOUR", "reason": "Seconds in an hour (3600): a unit, not a setting."},
+    {"code": "leads_followup.LOOK_BACK_DAYS", "reason": "How far back the follow-up e-mail looks (30 days): an older new lead is a clean-up, not a follow-up."},
+    {"code": "leads_followup.MAX_SITES_LISTED", "reason": "Sites named in one follow-up e-mail (25); the rest are counted, so the e-mail stays short."},
+    {"code": "builtin_tools.LOOK_AHEAD_DAYS", "reason": "How far the hours tool looks for the next opening (8 days): a full week and one day, so any weekly pattern is found."},
+    {"code": "leads_chat.INVOKE_TIMEOUT", "reason": "Seconds the chat worker waits for the leads function (8): a chat turn has little time left after the model; the call is one table write."},
+    {"code": "tool_library.MAX_SPANS_PER_DAY", "reason": "Opening spans per weekday in the hours tool (3): morning, afternoon and evening; a bound on one definition."},
+    {"code": "tool_library.MAX_CLOSED_DATES", "reason": "Holidays one hours tool can list (30): a bound on one definition and on what the model is shown."},
+    {"code": "tool_library.MAX_ADDRESS", "reason": "Characters in the hours tool's address (200): a bound on one definition."},
+    {"code": "tool_library.MAX_MAP_LINK", "reason": "Characters in the hours tool's map link (300): a bound on one definition."},
+    {"code": "tool_library.MAX_INTEREST_HINT", "reason": "Characters in the save_lead tool's interest hint (80): a bound on what the model is shown."},
+    {"code": "lead_clients.MAX_SITES", "reason": "Sites in one lead client (20): a bound on one record and one request, not an admin's knob."},
+    {"code": "lead_clients.MAX_MEMBERS", "reason": "People named on one lead client (20): a bound on one record."},
+    {"code": "lead_clients.MAX_CLIENTS_PER_PERSON", "reason": "Lead clients one person can belong to (10): a bound on one membership record."},
+    {"code": "lead_clients.MAX_LINKS", "reason": "Links shown to one business on its client app Home (10): a short list a phone can show, not an admin's knob."},
+    {"code": "lead_clients.URL_MAX", "reason": "Longest address of such a link (500 characters): a bound on one record."},
+    {"code": "lead_clients.NAME_MAX", "reason": "Longest business name on a lead client (80 characters), the same as the lead card's business name."},
+    {"code": "leads_meta.SECRET_CACHE_SECONDS", "reason": "How long the leads function keeps the Meta secret it read (300 s), so a burst of notices reads it once; not an admin's knob."},
+    {"code": "leads_meta.MAX_CHANGES", "reason": "Leads handled from one Meta notice (20); Meta batches only a few, so this only bounds a malformed or hostile body."},
     {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter user's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
     {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not an admin's knob."},
     {"code": "ai_health.PROBE_SECONDS", "reason": "A red AI route is tried again after a quiet minute (60 s): part of the health rule."},
@@ -5449,7 +5663,9 @@
     {"code": "ai_router.PAUSE_CAP", "reason": "Longest pause before a busy route is tried again (4 s), and the longest Retry-After kept: more would leave no time for the next route."},
     {"code": "ai_router.RESERVE_SECONDS", "reason": "Seconds kept free at the end of an AI call (1) for the caller's own work after the answer: part of the time limit's design, not a tuning knob."},
     {"code": "ai_router.MIN_TRY_SECONDS", "reason": "Shortest try worth making (2 s): a model cannot answer faster, so the call stops instead of a try that is sure to time out."},
-    {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Undo (5): the history the portal shows, private zips under releases/, not a limit an admin tunes."},
+    {"code": "copies.FORMAT", "reason": "Version of the package two platforms exchange with Copy to dev (1): part of the format, not a limit."},
+    {"code": "copies.MAX_ANSWER_BYTES", "reason": "Largest answer read from the other platform's server (512 KB): a guard on one read, not a limit an admin tunes."},
+    {"code": "releases.KEEP", "reason": "Versions of a project kept for Make live and Bring back (10): the versions the portal lists, private zips under releases/, not a limit an admin tunes."},
     {"code": "site_chat_switch.MAX_SITE_JSON_BYTES", "reason": "Largest site.json the portal reads to see whether a site is for people under 18 (64 KB): a guard on one read, not a limit an admin tunes."},
     {"code": "chatwoot_registry.MAX_WEBSITES", "reason": "Client sites one agent may answer the chat bubble of (10): a guard on the size of the agent item, not a limit an admin tunes."},
     {"code": "leads.GONE_KEEP_DAYS", "reason": "Days a \"deleted on request\" line stays in the Leads tab (180): the same as the leads it replaces, and it holds no contact details."},
@@ -5597,6 +5813,10 @@
     {
       "code": "chatwoot_books.ORIGINAL_TEXT_BYTES",
       "reason": "The largest text, Markdown or HTML original also sent as text (400 KB): keeps the answer well under the 1 MB a Studio response may carry; bigger files still open by their address."
+    },
+    {
+      "code": "chatwoot_bookcheck.PASSAGE_CHARS",
+      "reason": "A book passage is cut to about the length of one stored passage (about 300 words) before the model reads it: the size of the passages themselves, not a separate choice."
     },
     {
       "code": "chatwoot_consistency.FIELD_CHARS",
@@ -5999,9 +6219,17 @@
     {"code": "workflow_engine.SWEEP_HOURS", "reason": "How far back a sweeper with no cursor looks (15 days): one day more than SQS keeps a message, so no job is missed; not a limit an admin tunes."},
     {"code": "workflow_engine.LIST_WRITE_TRIES", "reason": "Retries when two jobs are made at the same moment and both write the same list item (6): a guard, not a limit."},
     {"code": "workflow_engine.SECRET_CACHE_SECONDS", "reason": "How long a warm engine function keeps the engine's signing secret before reading it again (5 minutes): bounds Secrets Manager calls; a rotated secret is picked up within this time."},
+    {"code": "store_list.FORMAT", "reason": "Version of the public store list (1): part of its format, not a limit."},
+    {"code": "store_list.TEXT", "reason": "The longest name, category and line of a store card (60 to 160 characters): what fits on a card, the same as the store site's own checks."},
+    {"code": "store_list.LISTS", "reason": "Entries in a store card's lists (6 languages, 12 points) and their length: what fits on a card, the same as the store site's own checks."},
+    {"code": "store_list.MAX_ORDER", "reason": "The largest place number of a store card (9999): a guard on one field, not a limit."},
     {
       "code": "staff.PASS_SECONDS",
       "reason": "The pass the owner's password gives for one admin change lasts 5 minutes (plan decision 9): long enough to finish the change, not a limit an admin tunes."
+    },
+    {
+      "code": "platform_logs.ALLOWED",
+      "reason": "The numbers of days CloudWatch accepts for a log's end date (up to a year): AWS's list, not a choice. alerts.platformLogDays is the choice."
     }
   ]
 }

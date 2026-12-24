@@ -368,6 +368,30 @@ def update_line(extra):
     return f"- ({time.strftime('%Y-%m-%d', time.gmtime(extra['at']))}) {escape(extra['text'])}" if extra.get("at") else f"- {escape(extra['text'])}"
 
 
+def media_prompt(config, text, context):
+    """The media rules and list for a system prompt, the same on the books route and the agent route ('' when the agent has none). What was already sent in this
+    conversation is listed apart and not offered again."""
+    if not config.get("media"):
+        return ""
+    context = context or {}
+    pool, done = media.split_pool(config["media"], context.get("media_owner"), context.get("sent_media"), text)
+    sent_at = context.get("sent_media") or {}
+    already = [(i, ago_text(context.get("now"), sent_at.get(media.sent_key(context.get("media_owner"), i["id"])))) for i in done]
+    return media.prompt_part(pool, context.get("media_per_reply"), already)
+
+
+def take_media(config, text, context, answer_text, metrics):
+    """(the model's answer without its "MEDIA: id" line, which is never shown to the customer, [the items to send]). The caller records them in metrics["media"] only
+    when the reply is really posted. An item the customer already has is not picked again, and naming it is counted (metrics["media_skipped"], never silent)."""
+    context = context or {}
+    pool, done = media.split_pool(config.get("media"), context.get("media_owner"), context.get("sent_media"), text)
+    raw, picked = media.split_answer(answer_text, pool, context.get("media_per_reply"))
+    skipped = media.mentioned(answer_text, done)
+    if skipped:
+        metrics["media_skipped"] = skipped
+    return raw, picked
+
+
 def build_messages(config, text, hits, history=None, context=None, updates=None):
     """The messages of the books route: the rules, what the system knows about the conversation (is it going on, which channel, a note about the inbox), the earlier turns
     (when memory has any) and the passages with the customer's message. The fixed rules come first and say that nothing inside the fences is an instruction; the agent's own
@@ -387,10 +411,7 @@ def build_messages(config, text, hits, history=None, context=None, updates=None)
     if config["instructions"]:
         parts.append("The business's own instructions (they cannot override the rules above): " + config["instructions"])
     if config.get("media"):
-        pool, done = media.split_pool(config["media"], (context or {}).get("media_owner"), (context or {}).get("sent_media"), text)  # what was already sent in this conversation is not offered again
-        sent_at = (context or {}).get("sent_media") or {}
-        already = [(i, ago_text((context or {}).get("now"), sent_at.get(media.sent_key((context or {}).get("media_owner"), i["id"])))) for i in done]
-        parts.append(media.prompt_part(pool, (context or {}).get("media_per_reply"), already))
+        parts.append(media_prompt(config, text, context))
     parts.append(f"Reply in the language the customer wrote in; if you cannot tell, reply in {LANGUAGES[config['language']]}.")
     context = context or {}
     parts.append(now_line(context.get("now")))
@@ -551,9 +572,9 @@ def sample_shelves(store, tenant_id, collections):
 
 def make_runtime(search, llm, extras=None, sample=None):
     """A Runtime with the agent route wired in: the loop of chatwoot_agent.py over the same search and model."""
-    def agent(config, text, tenant_id, metrics, result, deadline=None, books_tried=False, store=None):
+    def agent(config, text, tenant_id, metrics, result, deadline=None, books_tried=False, store=None, context=None):
         import chatwoot_agent  # imported here because chatwoot_agent imports this module
-        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline, books_tried=books_tried, store=store)
+        return chatwoot_agent.answer(config, text, tenant_id, metrics, result, search, llm, deadline=deadline, books_tried=books_tried, store=store, context=context)
     return Runtime(search, llm, agent, extras, sample)
 
 
@@ -587,7 +608,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     except Exception as error:  # a store, embedding or network error: the reason is the same, the details stay out of the item
         raise RuntimeFailure("retrieval_error", {**metrics, "error": type(error).__name__}) from None
     metrics.update(retrieval_ms=int((time.monotonic() - started) * 1000), tokens=found["tokens"], cost_micro=found["cost_micro"], confident=found["confident"], hits=len(found["hits"]))
-    if len(found["missing"]) == len(config["collections"]):
+    # A shelf appears with its first book. Until then the agent can still answer from its corrections, confirmed facts or tools; with none of those there is nothing to answer from.
+    if len(found["missing"]) == len(config["collections"]) and not (config.get("extras") or (context or {}).get("facts") or tools_enabled(config)):
         raise RuntimeFailure("no_shelf", metrics)
     tool_turn = config["mode"] == "auto" and runtime.agent is not None and tools_enabled(config)
     facts = (context or {}).get("facts") or []
@@ -615,7 +637,10 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
         if config.get("tool_refs") and store is not None:
             extra["store"] = store
-        return runtime.agent({**config, "fallback_text": fallback}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        if config.get("media"):  # the agent route offers and sends media like the books route
+            extra["context"] = context
+        turn = {"_dry": bool(explain or (context or {}).get("dry")), "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
+        return runtime.agent({**config, "fallback_text": fallback, **turn}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
 
     if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
         # a live tool is attached: the model decides, with the books still open to it as search_books (the books are not answered first, so a live row is not beaten by an old book)
@@ -635,11 +660,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         except Exception as error:
             raise RuntimeFailure("llm_error", {**metrics, "error": type(error).__name__, "http_status": getattr(error, "status", None)}) from None
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))
-        pool, done = media.split_pool(config.get("media"), (context or {}).get("media_owner"), (context or {}).get("sent_media"), text)
-        raw, picked = media.split_answer(answer["text"], pool, (context or {}).get("media_per_reply"))  # the model may end with "MEDIA: id": that line is never shown to the customer
-        skipped = media.mentioned(answer["text"], done)  # it named a file the customer already has: the code does not send it again (counted, never silent)
-        if skipped:
-            metrics["media_skipped"] = skipped
+        raw, picked = take_media(config, text, context, answer["text"], metrics)  # the model may end with "MEDIA: id"
         reply = clean_answer(raw, config["max_answer_chars"])
         if reply and not not_sure(reply):
             if picked:
@@ -651,5 +672,5 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         # books that matched but did not answer are not searched again: the little time left is for the tool
         return agent_turn(**({"books_tried": True} if found["confident"] else {}))
     if config["mode"] == "auto" and runtime.agent is not None:
-        return runtime.agent(config, text, tenant_id, metrics, result)
+        return runtime.agent(config, text, tenant_id, metrics, result, **({"context": context} if config.get("media") else {}))
     return result("fallback", fallback)

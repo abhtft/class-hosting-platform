@@ -42,7 +42,7 @@ assert re.search(r"Action: \[dynamodb:PutItem, dynamodb:DeleteItem\]\n\s+Resourc
 leads_grants = re.findall(r"- UseLeads\n\s+- Effect: Allow\n\s+Action: (dynamodb:\w+)\n\s+Resource: !GetAtt LeadsTable\.Arn((?:\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \[[^\]]*\])?)", fn)
 assert [(a, re.sub(r"\s+", " ", c).strip()) for a, c in leads_grants] == [
     ("dynamodb:Scan", ""),
-    ("dynamodb:DeleteItem", "Condition: ForAllValues:StringLike: dynamodb:LeadingKeys: ['lead#*', 'dup#*']"),
+    ("dynamodb:DeleteItem", "Condition: ForAllValues:StringLike: dynamodb:LeadingKeys: ['lead#*', 'person#*']"),
     ("dynamodb:PutItem", "Condition: ForAllValues:StringLike: dynamodb:LeadingKeys: ['gone#*']"),
 ], leads_grants
 assert "LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, '']" in fn

@@ -1,0 +1,61 @@
+/* The look shared by the portal (styles.css) and the client app (client/client.css): the kit's tokens, neutral accent, never blue. */
+/* The kit's tokens go in the base layer: its plain-element styles (button and link colours, heading sizes) must not beat
+   the portal's own classes, which they would as unlayered rules (a dark button showed dark text). */
+@import "../../starter/template/frontend/src/platform/tokens.css" layer(base);
+
+:root {
+  --app-accent: light-dark(#27272a, #e4e4e7);
+  --ui-accent-text: light-dark(#fafafa, #18181b);
+  --ui-accent-soft: light-dark(#f4f4f5, #27272a);
+  --ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --app-radius: 10px;
+  --ui-focus: light-dark(#52525b, #a1a1aa);
+  /* status colours, darker in light mode so badge text on a soft tint passes 4.5:1 contrast */
+  --ui-success: light-dark(#166534, #4ade80);
+  --ui-warning: light-dark(#854d0e, #facc15);
+  --ui-danger: light-dark(#991b1b, #f87171);
+  /* chart series: greys plus two calm colours for "good" and "needs you"; never blue */
+  --chart-1: light-dark(#27272a, #e4e4e7);
+  --chart-2: light-dark(#71717a, #a1a1aa);
+  --chart-3: light-dark(#a1a1aa, #71717a);
+  --chart-4: light-dark(#d4d4d8, #52525b);
+  --chart-good: var(--ui-success);
+  --chart-warn: var(--ui-warning);
+}
+
+@theme inline {
+  --font-sans: var(--ui-font);
+  --font-mono: var(--ui-font-mono);
+  --color-bg: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-surface-2: var(--ui-surface-2);
+  --color-fg: var(--ui-text);
+  --color-muted: var(--ui-text-muted);
+  --color-border: var(--ui-border);
+  --color-primary: var(--ui-accent);
+  --color-primary-fg: var(--ui-accent-text);
+  --color-soft: var(--ui-accent-soft);
+  --color-success: var(--ui-success);
+  --color-warning: var(--ui-warning);
+  --color-danger: var(--ui-danger);
+  --color-danger-strong: var(--ui-danger-strong);
+  --color-focus: var(--ui-focus);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius);
+  --radius-lg: var(--ui-radius-lg);
+  --shadow-sm: var(--ui-shadow-sm);
+  --shadow-md: var(--ui-shadow-md);
+}
+
+@layer base {
+  * { border-color: var(--ui-border); }
+  html, body, #root { height: 100%; }
+  body { font-feature-settings: 'cv11', 'ss01'; }
+  :focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+  ::selection { background: light-dark(#e4e4e7, #3f3f46); }
+}
+
+/* People who ask their device for less motion get no slides, fades or chart animations (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

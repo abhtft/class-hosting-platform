@@ -178,6 +178,8 @@ def seed_leads():
                           "note": "Is there a weekend batch?" if n % 7 == 0 else "", "page": "/courses", "ref": "", "utm": sources[n % len(sources)], "click": {},
                           "consent": {"version": "demo", "adult": True, "marketing": n % 4 == 0, "at": created}, "status": statuses[n % len(statuses)],
                           "tags": ["hot"] if n % 9 == 0 else [], "notes": "", "visits": 1 + (n % 5 == 0), "ttl": created + 180 * DAY})
+    import lead_clients  # noqa: E402
+    lead_clients.save_client("alice-studio", {"name": "Alice Studio", "sites": ["alice"], "members": [{"email": "owner" + "@" + "example.com", "role": "owner"}]}, t0)
 
 
 seed_leads()

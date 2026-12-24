@@ -1,5 +1,7 @@
-// The first page (decision S21): two clear doors, teacher or student, and the classic pages for anyone who prefers them.
-import { ArrowRight, BookOpen, GraduationCap, UserRound } from 'lucide-react';
+// The first page (decision S21): clear doors for who runs the platform, who builds on it, and a business that only follows its leads. The
+// last goes to the client app (/leads.html), which starts Google sign-in at once for #start.
+import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Briefcase, GraduationCap, UserRound } from 'lucide-react';
 import { GUIDE, LOGO } from '@/lib/brand';
 import { S } from '@/lib/strings';
 import { ThemeMenu } from '@/components/shell/ThemeMenu';
@@ -16,7 +18,22 @@ function Door({ href, icon, title, hint }: { href: string; icon: React.ReactNode
   );
 }
 
+/** The client door: the app's own address when portal-publish put it there (client-app.json), else this portal's copy. */
+function useClientDoor() {
+  const [href, setHref] = useState('../leads.html#start');
+  useEffect(() => {
+    let alive = true;
+    fetch('../client-app.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && typeof d?.url === 'string' && d.url.startsWith('https://clients.')) setHref(`${d.url}#start`); })
+      .catch(() => { /* not published: the portal's copy */ });
+    return () => { alive = false; };
+  }, []);
+  return href;
+}
+
 export function Landing() {
+  const clientDoor = useClientDoor();
   return (
     <div className="min-h-full bg-bg">
       <div className="flex justify-end p-3"><ThemeMenu /></div>
@@ -29,6 +46,7 @@ export function Landing() {
         <div className="flex flex-col gap-3">
           <Door href="#/admin" icon={<GraduationCap />} title={S.landing.teacher} hint={S.landing.teacherHint} />
           <Door href="#/workspace" icon={<UserRound />} title={S.landing.student} hint={S.landing.studentHint} />
+          <Door href={clientDoor} icon={<Briefcase />} title={S.landing.client} hint={S.landing.clientHint} />
         </div>
         <a href={GUIDE} className="flex items-start gap-3 text-sm text-muted no-underline hover:text-fg">
           <BookOpen className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

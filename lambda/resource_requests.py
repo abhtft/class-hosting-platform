@@ -43,15 +43,15 @@ CATALOGUE = {
     "jobs": {"title": "Background jobs", "switch": "feature.jobs", "needs": ["backend"],
              "params": {"perDay": "jobs.perDay", "concurrent": "jobs.concurrent", "minutes": "jobs.minutes"},
              "what": "Work longer than a web request (up to 15 minutes), started by the backend."},
-    "ai": {"title": "Class AI", "switch": "feature.ai", "params": {"limitUsd": student_limits.AI_CAP},
+    "ai": {"title": "Platform AI", "switch": "feature.ai", "params": {"limitUsd": student_limits.AI_CAP},
            "what": "A capped AI key for the backend; the cap is the most it can spend."},
-    "storage": {"title": "Class storage", "switch": "feature.storage",
+    "storage": {"title": "Platform storage", "switch": "feature.storage",
                 "params": {"dataMB": "storage.dataMB", "filesMB": "storage.filesMB", "ops": "storage.ops"},
                 "what": "A small private database and file area with hard caps."},
-    "knowledge": {"title": "Class knowledge", "switch": "feature.knowledge", "params": {},
+    "knowledge": {"title": "Platform knowledge", "switch": "feature.knowledge", "params": {},
                   "what": "Books (PDF, text) the app answers from, with page and source."},
     "domain": {"title": "Own domain", "switch": "feature.domain", "params": {},
-               "what": "The student's own domain name for the site."},
+               "what": "The user's own domain name for the site."},
 }
 for _entry in CATALOGUE.values():
     _entry["kind"] = "feature"
@@ -60,7 +60,7 @@ for _cid, _entry in capabilities.AWS_CATALOGUE.items():
 # Phase R4: something the catalogue does not have. Free text the teacher reads; it never creates anything. A good idea becomes a
 # catalogue entry through a platform release, and is then asked for like any other.
 CATALOGUE["proposal"] = {"title": "Proposal (not in the catalogue)", "kind": "proposal", "params": {},
-                         "what": "Describe an AWS service the app would need that is not listed. The teacher reads it; nothing is created."}
+                         "what": "Describe an AWS service the app would need that is not listed. An admin reads it; nothing is created."}
 MAX_SERVICE = 80
 
 
@@ -203,9 +203,9 @@ def _items(raw, item, now, allowed=None):
                 raise _error(400, f"{cid} has no number called {str(name)[:40]!r}. It has: {', '.join(spec['params']) or 'none'}.")
             clean[name] = student_limits._checked_number(spec["params"][name], value)
         if spec["kind"] == "aws" and not capabilities.available():
-            raise _error(400, f"{cid} is not offered on this platform yet. Your teacher must update the platform first.")
+            raise _error(400, f"{cid} is not offered on this platform yet. The owner must update the platform first.")
         if not _offered(cid):
-            raise _error(400, f"{cid} is not offered yet: your teacher has not set up a sender address. Ask without it, or send a proposal.")
+            raise _error(400, f"{cid} is not offered yet: the owner has not set up a sender address. Ask without it, or send a proposal.")
         if _is_on(item, cid, rows) and not clean:
             raise _error(400, f"{spec['title']} is already on. Ask for a number to change, or leave it out.")
         out.append({"capability": cid, "params": {k: student_limits._to_store(spec["params"][k], v) for k, v in clean.items()},
@@ -362,13 +362,13 @@ def submit(item, body, now, by_teacher=False):
         raise _error(409, "This project is revoked, so nothing can be requested.")
     items = _items(body.get("items"), item, now)
     if by_teacher:
-        goal = _text((body.get("justification") or {}).get("goal") or "Added by the teacher", "a goal", True)
-        body = dict(body, justification={"goal": goal, "why_needed": "The teacher added it."})
+        goal = _text((body.get("justification") or {}).get("goal") or "Added by an admin", "a goal", True)
+        body = dict(body, justification={"goal": goal, "why_needed": "An admin added it."})
     justification = _justification(body)
     drafted_by = "teacher" if by_teacher else body.get("drafted_by") if body.get("drafted_by") in ("ai", "student") else "student"
     mine = _expire_old(_own(item["id"]), now)
     if any(e["state"] in OPEN + BUSY for e in mine):
-        raise _error(409, "A request is already waiting for your teacher. Wait for the answer, or withdraw it first.")
+        raise _error(409, "A request is already waiting for an admin. Wait for the answer, or withdraw it first.")
     if sum(1 for e in mine if e["created_at"] >= now - _day()) >= PER_DAY:
         raise _error(429, f"At most {PER_DAY} requests a day. Try again tomorrow.")
     request_id = secrets.token_hex(8)
@@ -548,7 +548,7 @@ def answer(item, request_id, body, now, to):
     entry = _open_for_teacher(item, request_id)
     reason = str(body.get("reason") or "").strip()[:MAX_REASON]
     if to == "changes_requested" and not reason:
-        raise _error(400, "Say what should change (the student and their AI read it).")
+        raise _error(400, "Say what should change (the user and their AI read it).")
     review = {"decision": to, "by": "teacher", "at": now, "reason": reason}
     if not _transition(entry, to, now, by="teacher", review=review):
         raise _error(409, "This request changed just now. Look again.")

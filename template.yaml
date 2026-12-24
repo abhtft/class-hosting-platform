@@ -29,6 +29,18 @@ Parameters:
       Attach deploy.<RootDomain> to the portal distribution. Keep 'false' on the first deploy: CloudFront refuses the alias while
       DNS (e.g. a *.<RootDomain> wildcard) still points deploy.<RootDomain> at another distribution. Create the DNS record
       deploy -> PortalDistributionDomain, then redeploy with 'true'.
+  CopyToPortal:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[a-z0-9][a-z0-9.-]*[a-z0-9]$'
+    Description: >
+      The portal address of the platform that Copy to dev sends a copy of a project to, usually the dev one (docs/COPY_TO_DEV.md). Empty: no such button.
+  CopyFromPortals:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[a-z0-9][a-z0-9.-]*[a-z0-9](,https://[a-z0-9][a-z0-9.-]*[a-z0-9]){0,2}$'
+    Description: >
+      The portal addresses this platform takes copies from, up to 3, with commas between them (docs/COPY_TO_DEV.md). Empty: it takes none.
   PreviewEnabled:
     Type: String
     Default: 'false'
@@ -36,7 +48,8 @@ Parameters:
     Description: >
       A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
       Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
-      DistributionDomain. CloudFront refuses the alias otherwise. Off ('false') changes nothing.
+      DistributionDomain. CloudFront refuses the alias otherwise. While 'true', the code of a live site changes only with Make live in the portal.
+      Use the setup tool, which checks the certificate: node setup.mjs plan --enable preview. Off ('false') changes nothing.
   LeadsSummaryEnabled:
     Type: String
     Default: 'false'
@@ -176,6 +189,23 @@ Parameters:
       Lead analytics: a small enquiry card on the sites of projects the teacher switches it on for, and one Leads tab with every site's leads.
       Creates the leads table, a small public API and its function. Does not need student backends. Off by default, and off for every project
       until the teacher switches it on; with it off nothing changes. See docs/LEADS.md.
+  LeadsFollowupEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      The morning follow-up e-mail: once a day a small function reads the leads table and, when leads are still "new" after
+      leads.followupAfterHours, e-mails the alerts address one list of how many wait on each site (no names or numbers). Needs
+      LeadsEnabled='true' and the alerts e-mail. Off by default; with it off nothing is made. See docs/LEADS.md.
+  LeadsMetaEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Leads from Meta lead ads: the public leads API answers Meta's lead ad webhook at /v1/meta, reads each lead's answers from Meta with the
+      Page's token, and keeps it on the site named for that Page. Everything Meta-specific (app secret, verify token, Page tokens and sites)
+      is in the secret leads-meta/<stack name>, which the owner writes. Needs LeadsEnabled='true'. Off by default; with it off nothing changes.
+      See docs/LEADS.md.
   BedrockKbEnabled:
     Type: String
     Default: 'false'
@@ -383,6 +413,10 @@ Conditions:
   UseKnowledge: !And [!Condition UseBackend, !Equals [!Ref KnowledgeEnabled, 'true']]
   UseTraces: !And [!Condition UseBackend, !Equals [!Ref TracesEnabled, 'true']]
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
+  UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
+  UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
+  UseLeadsFollowup: !And [!Condition UseLeadsAlerts, !Equals [!Ref LeadsFollowupEnabled, 'true']] # the morning follow-up e-mail (leads_followup.py)
+  UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine] # new leads to the workflow engine (lead_sync.py), per site with its sync setting
   UseChatwoot: !Equals [!Ref ChatwootEnabled, 'true']
   UseBedrockKb: !And [!Condition UseChatwoot, !Equals [!Ref BedrockKbEnabled, 'true']]
   UseWorker: !Equals [!Ref WorkerEnabled, 'true']
@@ -394,6 +428,7 @@ Conditions:
   UseAlerts: !Not [!Equals [!Ref AlertEmailParameter, '']]
   HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
   UseChatwootAlerts: !And [!Condition UseChatwoot, !Condition UseAlerts]
+  UseAiProxyAlerts: !And [!Condition UseGemini, !Condition UseAlerts]
   UseAiRouterAlerts: !And [!Condition UseAlerts, !Equals [!Ref AiRouterEnabled, 'true']]
   UseAlertsAndBackend: !And [!Condition UseAlerts, !Condition UseBackend]
   UseAlertsAndStorage: !And [!Condition UseAlerts, !Condition UseStorage]
@@ -1083,6 +1118,36 @@ Resources:
               Value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; base-uri 'self'; form-action 'self' https:; object-src 'none'"
               Override: false
 
+  # The portal's own security headers: what the managed SecurityHeadersPolicy sent, plus a content security policy in REPORT-ONLY form. It blocks nothing;
+  # the browser console shows what it would have blocked, so it can be switched to enforcing once it stays quiet.
+  PortalHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-portal'
+        Comment: the managed security headers plus a report-only CSP for the portal
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: false
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: false
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            Override: false
+          XSSProtection:
+            Protection: true
+            ModeBlock: true
+            Override: false
+        CustomHeadersConfig:
+          Items:
+            - Header: Content-Security-Policy-Report-Only
+              Value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+              Override: false
+
   # ---------- Student backends (docs/TECHNICAL_SPECIFICATION.md) ----------
   # <slug>.<RootDomain>/api/x  ->  CloudFront  ->  Backend API  ANY /b/{slug}/{proxy+}  ->  gateway Lambda  ->  student function sd-<slug>
   BackendRouteFunction:
@@ -1364,7 +1429,7 @@ Resources:
                 Resource: !GetAtt LeadsTable.Arn
                 Condition:
                   ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['lead#*', 'dup#*']
+                    dynamodb:LeadingKeys: ['lead#*', 'person#*']
               - !Ref AWS::NoValue
             - !If
               - UseLeads
@@ -1428,14 +1493,46 @@ Resources:
       Environment:
         Variables:
           LEADS_TABLE: !Ref LeadsTable
+          META_SECRET_NAME: !If [UseLeadsMeta, !Sub 'leads-meta/${AWS::StackName}', ''] # Meta lead ads (leads_meta.py)
+          ALERTS_TOPIC_ARN: !If [UseLeadsAlerts, !Ref AlertsTopic, ''] # an e-mail per new lead when leads.alertPerSiteDay is above 0
+          LEAD_SYNC_ENABLED: !If [UseLeadsSync, 'true', 'false'] # a site's new leads to the workflow engine as lead_sync jobs (lead_sync.py), when that site's sync setting is on
+          WORKFLOW_ENGINE_QUEUE_URL: !If [UseLeadsSync, !Ref EngineJobsQueue, '']
+          CHATWOOT_TABLE: !If [UseLeadsSync, !Ref ChatwootTable, ''] # the job records live with the engine's other jobs
       Policies:
         - Statement:
             - Effect: Allow # the project behind a site name (slug#, tok#) and the class notice settings (leadcfg#): reads only
               Action: dynamodb:GetItem
               Resource: !GetAtt TokensTable.Arn
-            - Effect: Allow # leads, consent texts, duplicate markers and rate counters; it never scans or deletes
+            - Effect: Allow # leads, consent texts, duplicate markers, Meta lead markers and rate counters; it never scans or deletes
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: !GetAtt LeadsTable.Arn
+            - !If # Meta lead ads: reads its one secret, written by the owner
+              - UseLeadsMeta
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:leads-meta/${AWS::StackName}-*'
+              - !Ref AWS::NoValue
+            - !If # lead alert e-mails: publishes to the alerts topic only
+              - UseLeadsAlerts
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: make a job (job#, jobkey#, jobidx#, jobdue#) like the admin function does; single items, no update, no engine heartbeat
+              - UseLeadsSync
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt ChatwootTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['job#*', 'jobkey#*', 'jobidx#*', 'jobdue#*']
+              - !Ref AWS::NoValue
+            - !If # new leads to the workflow engine: send to the engine's queue only
+              - UseLeadsSync
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt EngineJobsQueue.Arn
+              - !Ref AWS::NoValue
       Events:
         Any:
           Type: HttpApi
@@ -1443,6 +1540,36 @@ Resources:
             ApiId: !Ref LeadsApi
             Path: /{proxy+}
             Method: ANY
+
+  # ---------- The morning follow-up e-mail (leads_followup.py, docs/LEADS.md) ----------
+  # Once a day it reads the leads table and e-mails the alerts address how many leads are still new on each site. It may scan the leads table and publish to the alerts topic; it writes nothing and never sees a request.
+  LeadsFollowupFunction:
+    Type: AWS::Serverless::Function
+    Condition: UseLeadsFollowup
+    Properties:
+      CodeUri: lambda/
+      Handler: leads_followup.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          LEADS_TABLE: !Ref LeadsTable
+          ALERTS_TOPIC_ARN: !Ref AlertsTopic
+      Policies:
+        - Statement:
+            - Effect: Allow # read the leads to count the ones still new (no write, no delete)
+              Action: dynamodb:Scan
+              Resource: !GetAtt LeadsTable.Arn
+            - Effect: Allow # one e-mail to the alerts address
+              Action: sns:Publish
+              Resource: !Ref AlertsTopic
+      Events:
+        Morning:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 3 * * ? *)
 
   # ---------- Studio chat on client sites (sitechat/, docs/SITE_CHAT.md) ----------
   # A chat bubble on a client's site, answered by the business's Studio agent through the Chatwoot worker. Open to the whole internet, so it has its own API with
@@ -1705,6 +1832,7 @@ Resources:
           # e-mail addresses out of tracked files.
           GOOGLE_WIF_AUDIENCE: //iam.googleapis.com/projects/206432707829/locations/global/workloadIdentityPools/studio-aws-pool/providers/studio-aws-provider
           GOOGLE_SA_EMAIL: '{{resolve:ssm:/studio/google/sa-email}}'
+          LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, ''] # Studio's save_lead tool (leads_chat.py): a chat lead is sent to the leads function, which checks and keeps it
       Policies:
         - Statement:
             - Effect: Allow # claim the message and record the outcome (msg#...), and count what an answer cost against its business's month (usage#...)
@@ -1718,13 +1846,13 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'tester#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*', 'medialib#*', 'tcache#*']
             - Effect: Allow # a suite run writes its progress and verdict (suiterun#...) and what it found (suitestate#...): nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*']
+                  dynamodb:LeadingKeys: ['suiterun#*', 'suitestate#*', 'repeat#*', 'repeatstate#*', 'tcache#*']
             - Effect: Allow # the consistency check remembers its answer for the same texts (consistchk#<tenant>#<hash>, with a ttl), so Publish does not pay twice for one question
               Action: [dynamodb:GetItem, dynamodb:PutItem]
               Resource: !GetAtt ChatwootTable.Arn
@@ -1801,6 +1929,12 @@ Resources:
                 - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-haiku-5-5'
                 - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-sonnet-5-5'
+            - !If # Studio's save_lead tool: ask the leads function (that one function, nothing else) to check and keep a chat lead; it reads sites and writes leads, the worker never does
+              - UseLeads
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
+              - !Ref AWS::NoValue
 
   # Chatwoot sweeper (chatwoot_sweeper.py): every 10 minutes it finds message items the worker started but never finished (older than chatwoot.sweepStuckSeconds), marks each failed
   # with a conditional write and asks the worker, with an event of ids only, to hand that conversation to a person. It reads the adapter's own small table (a scan, because the table has
@@ -2061,7 +2195,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'media#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'media#*', 'medialib#*']
             - Effect: Allow # write a ledger (media#...), nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -2150,7 +2284,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'medialib#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*', 'tester#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow
@@ -2387,6 +2521,7 @@ Resources:
           if (uri === '/workspace' || uri === '/workspace/') return go('/app/#/workspace');
           if (uri.indexOf('/app/') === 0 && uri.charAt(uri.length - 1) === '/') { request.uri = uri + 'index.html'; return request; }
           if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
+          if (uri === '/clients') uri = '/leads'; // the client app's address under the portal (web/leads.html)
           if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /student -> /student.html (Google's return address)
           return request;
         }
@@ -2432,7 +2567,7 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+          ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2443,7 +2578,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2453,7 +2588,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2463,7 +2598,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2473,7 +2608,7 @@ Resources:
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader (forwards Authorization)
-            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+            ResponseHeadersPolicyId: !Ref PortalHeadersPolicy
             FunctionAssociations:
               - EventType: viewer-request
                 FunctionARN: !GetAtt PortalFunction.FunctionMetadata.FunctionARN
@@ -2512,13 +2647,23 @@ Resources:
           LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the script line a publish adds
           SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)
           CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)
+          CHATWOOT_WORKER_FUNCTION: !If [UseChatwoot, !Ref ChatwootWorkerFunction, ''] # a signed-in client tries their bot (client_chat.py)
+          LEADS_NEXT_STEP_FUNCTION: !If [UseLeadsSync, !Ref LeadsFunction, ''] # a lead moved to its site's next-step status: the leads function makes the job (lead_sync.handle_next_step)
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
+          COPY_TO_PORTAL: !Ref CopyToPortal # Copy to dev (copies.py): where a copy goes, and whose copies are taken; both empty by default
+          COPY_FROM_PORTALS: !Ref CopyFromPortals
           ALERTS_TOPIC_ARN: !If [UseAlerts, !Ref AlertsTopic, ''] # a student's resource request e-mails the teacher (resource_requests.py)
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # app stacks for teacher-approved AWS extras (provisioner.py)
           APP_BOUNDARY_ARN: !Ref StudentExtendedBoundary
           APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
       Policies:
         - Statement:
+            - !If # a signed-in client tries their bot: ask the chat worker and wait for its answer (client_chat.py)
+              - UseChatwoot
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ChatwootWorkerFunction.Arn
+              - !Ref AWS::NoValue
             - !If # Studio chat on client sites: the drawer shows which agent answers a site (site#...); reads only, nothing else in the Chatwoot table
               - UseChatwoot
               - Effect: Allow
@@ -2559,7 +2704,7 @@ Resources:
                 - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
-                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and its versions (releases.py): private, the CDN never reads it
             - Effect: Allow # project sync: upload forms and download links for the files of a project, the teacher's clean-up, and the Claude connector's saves and reads of a chat-built site (connector_site.py)
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
               Resource: !Sub '${SitesBucket.Arn}/projects/*'
@@ -2587,7 +2732,7 @@ Resources:
               Action: [ssm:GetParameter, ssm:DeleteParameter]
               Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${BackendEnvParameterPrefix}/*'
             - Effect: Allow # sign-in for student apps (docs/AUTH_PLAN.md): the one shared user pool and each app's client. Cognito has no resource-level limits on creating pools, so this is account-wide
-              Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateIdentityProvider]
+              Action: [cognito-idp:CreateUserPool, cognito-idp:CreateUserPoolDomain, cognito-idp:CreateIdentityProvider, cognito-idp:CreateUserPoolClient, cognito-idp:DeleteUserPoolClient, cognito-idp:DescribeUserPool, cognito-idp:DescribeUserPoolDomain, cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateUserPoolClient, cognito-idp:UpdateIdentityProvider]
               Resource: '*'
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
@@ -2648,6 +2793,21 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
                 Resource: !GetAtt LeadsTable.Arn
+              - !Ref AWS::NoValue
+            - !If # lead clients: the owner's client records and who belongs to them (lead_clients.py); writes only those two kinds of item
+              - UseLeads
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LeadsTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
+              - !Ref AWS::NoValue
+            - !If # next-step bots: ask the leads function (that one function, nothing else) to make the job; this function never touches the job queue
+              - UseLeadsSync
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
               - !Ref AWS::NoValue
             - !If # traces: the teacher's list, one trace and delete (reads and deletes only; steps are written by the AI and knowledge functions)
               - UseTraces
@@ -2734,6 +2894,7 @@ Resources:
           PROVISION_ROLE_ARN: !GetAtt StudentProvisionRole.Arn # granted AWS extras: pause, resume, remove (extras.py)
           APP_BOUNDARY_ARN: !Ref StudentExtendedBoundary
           APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
+          PLATFORM_STACK: !Ref AWS::StackName # whose log groups get an end date (platform_logs.py)
       Policies:
         - Statement:
             - !If # traces: once a month, when traces are about to expire, find the oldest one (a query on the day index) and send one alert email
@@ -2764,7 +2925,7 @@ Resources:
                 - !Sub '${SitesBucket.Arn}/previews/*'
                 - !Sub '${SitesBucket.Arn}/archive/*'
                 - !Sub '${SitesBucket.Arn}/uploads/*'
-                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and Undo (releases.py): private, the CDN never reads it
+                - !Sub '${SitesBucket.Arn}/releases/*' # Make live and its versions (releases.py): private, the CDN never reads it
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SitesBucket.Arn
@@ -2795,6 +2956,12 @@ Resources:
             - Effect: Allow # before a removal, an app's functions go back to the sandbox role (and lose the CLASS_RES_* variables)
               Action: [lambda:GetFunctionConfiguration, lambda:UpdateFunctionConfiguration]
               Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:sd-*'
+            - Effect: Allow # the platform's own logs get an end date (platform_logs.py); DescribeLogGroups takes no narrower resource
+              Action: logs:DescribeLogGroups
+              Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*'
+            - Effect: Allow
+              Action: logs:PutRetentionPolicy
+              Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*'
             - Effect: Allow
               Action: iam:PassRole
               Resource:
@@ -3102,6 +3269,75 @@ Resources:
       Namespace: AWS/Lambda
       MetricName: Errors
       Dimensions: [{Name: FunctionName, Value: !Ref GatewayFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  # The services visitors use without a person watching: an enquiry, a chat on a site, an AI answer or an approved workflow that stops working is an e-mail within minutes.
+  LeadsErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseLeadsAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-leads-errors'
+      AlarmDescription: The enquiry form's service crashed (an unhandled error in the platform code), so enquiries may be lost. Check the logs of LeadsFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref LeadsFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  SiteChatErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseChatwootAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-site-chat-errors'
+      AlarmDescription: The chat on users' websites crashed (an unhandled error in the platform code). Check the logs of SiteChatFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref SiteChatFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  AiProxyErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseAiProxyAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ai-proxy-errors'
+      AlarmDescription: The platform AI's front door crashed (an unhandled error in the platform code; a refused or capped call is not an error here). Check the logs of AiProxyFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref AiProxyFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  WorkflowEngineErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseWorkflowEngineAlerts
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-workflow-engine-errors'
+      AlarmDescription: The workflow engine's service crashed (an unhandled error in the platform code). Check the logs of WorkflowEngineFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref WorkflowEngineFunction}]
       Statistic: Sum
       Period: 300
       EvaluationPeriods: 1

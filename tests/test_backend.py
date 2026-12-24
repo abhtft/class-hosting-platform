@@ -181,6 +181,121 @@ assert call("PUT", "/api/student/backend/env", {"name": "BIG", "value": "x" * 10
 assert call("DELETE", "/api/student/backend/env/GREETING", session=alice)[1]["token"]["backend"]["env_names"] == []
 assert gw("/b/alice/")[1]["greeting"] is None
 
+# ===================== the keys editor (F-env-json) =====================
+import ai  # noqa: E402
+import staff  # noqa: E402
+
+
+def call_full(method, path, body=None, session=None, query=None):
+    event = {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": "1.1.1.1"}}, "queryStringParameters": query,
+             "headers": {"authorization": f"Bearer {session}"} if session else {}, "body": json.dumps(body or {})}
+    result = portal.handle(event, site_url, now=now)
+    return result["statusCode"], json.loads(result["body"]), result["headers"]
+
+
+def fn_env():
+    return dict(lam.functions["sd-alice"]["config"]["Environment"]["Variables"])
+
+
+def env_writes():
+    return len([c for c in lam.calls if c == ("update_function_configuration", "sd-alice")])
+
+
+# a platform key on the function: the sign-in names always belong to the platform
+lam.functions["sd-alice"]["config"]["Environment"] = {"Variables": {"CLASS_AUTH_HOST": "https://platform-only-value", "MINE": "mine-1"}}
+status, body, headers = call_full("GET", "/api/student/backend/env", session=alice)
+assert status == 200 and headers.get("cache-control") == "no-store", headers
+assert body["env"] == {"ready": True, "platform": ["CLASS_AUTH_HOST"], "own": {"MINE": "mine-1"}}, body
+assert "platform-only-value" not in json.dumps(body), "a platform value is never returned"
+print("  ok  keys editor: own values, platform names only, never cached")
+
+# replace: added, changed and removed land on the function; the platform key keeps its value; the view stays names only
+status, body, headers = call_full("PUT", "/api/student/backend/env/all", {"variables": {"GREETING": "hi there", "API_URL": "https://x"}}, alice)
+assert status == 200 and headers.get("cache-control") == "no-store", body
+assert fn_env() == {"CLASS_AUTH_HOST": "https://platform-only-value", "GREETING": "hi there", "API_URL": "https://x"}, fn_env()
+assert body["env"]["own"] == {"API_URL": "https://x", "GREETING": "hi there"} and body["env"]["platform"] == ["CLASS_AUTH_HOST"]
+assert body["token"]["backend"]["env_names"] == ["API_URL", "CLASS_AUTH_HOST", "GREETING"]
+assert body["token"]["backend"]["platform_env_names"] == ["CLASS_AUTH_HOST"]
+assert "hi there" not in json.dumps(body["token"]) and "platform-only-value" not in json.dumps(body), "the token view carries names only"
+assert gw("/b/alice/")[1]["greeting"] == "hi there", "the function sees it"
+assert "hi there" not in json.dumps(db().items if hasattr(db(), "items") else {}), "values are never stored in the table"
+print("  ok  keys editor: a save replaces the user's keys and keeps the platform's")
+
+# saving the same set again makes no Lambda call
+before = env_writes()
+assert call("PUT", "/api/student/backend/env/all", {"variables": {"GREETING": "hi there", "API_URL": "https://x"}}, alice)[0] == 200
+assert env_writes() == before, "an unchanged save does not touch the function"
+
+# refusals: nothing is written
+before, kept = env_writes(), fn_env()
+refused = [
+    {"CLASS_AUTH_HOST": "x"},  # a platform key, even pasted
+    {"OK_KEY": "x", "CLASS_AUTH_KEY": "y"},
+    {"AWS_X": "x"}, {"LAMBDA_X": "x"}, {"_X": "x"}, {"TZ": "x"},
+    {"N": "x"}, {"1BAD": "x"}, {"a-b": "x"}, {"HAS SPACE": "x"}, {" PADDED": "x"},
+    {"COUNT": 5}, {"FLAG": True}, {"NOTHING": None}, {"LIST": ["a"]}, {"NESTED": {"a": "b"}},
+    {"BIG": "x" * 1025},
+    {f"K{i:02d}": "v" for i in range(60)},  # too many, counting the platform key
+    {"HUGE1": "x" * 1000, "HUGE2": "x" * 1000, "HUGE3": "x" * 1000, "HUGE4": "x" * 1000, "HUGE5": "x" * 1000},  # too many bytes
+]
+for bad in refused:
+    status, body = call("PUT", "/api/student/backend/env/all", {"variables": bad}, alice)
+    assert status == 400 and body["error"].startswith("Nothing was saved."), (bad, body)
+for bad_body in ({"variables": ["A"]}, {"variables": "A=1"}, {"variables": None}, {}):
+    status, body = call("PUT", "/api/student/backend/env/all", bad_body, alice)
+    assert status == 400 and body["error"].startswith("Nothing was saved."), (bad_body, body)
+assert env_writes() == before and fn_env() == kept, "a refused save writes nothing"
+status, body = call("PUT", "/api/student/backend/env/all", {"variables": {"CLASS_AUTH_HOST": "x", "COUNT": 5}}, alice)
+assert [p["name"] for p in body["problems"]] == ["CLASS_AUTH_HOST", "COUNT"] and "CLASS_AUTH_HOST" in body["error"] and "quotes" in body["error"], body
+print("  ok  keys editor: platform keys, bad names, non-text values and too much are refused, nothing written")
+
+# with AI on, the AI names are the platform's; with it off, OPENAI_API_KEY is the user's own
+saved_available, saved_is_on = ai.available, ai.is_on
+ai.available, ai.is_on = (lambda: True), (lambda item: True)
+try:
+    assert call("PUT", "/api/student/backend/env/all", {"variables": {"OPENAI_API_KEY": "mine"}}, alice)[0] == 400
+finally:
+    ai.available, ai.is_on = saved_available, saved_is_on
+assert call("PUT", "/api/student/backend/env/all", {"variables": {"OPENAI_API_KEY": "my-own-key"}}, alice)[0] == 200
+assert fn_env() == {"CLASS_AUTH_HOST": "https://platform-only-value", "OPENAI_API_KEY": "my-own-key"}
+assert call("PUT", "/api/student/backend/env/all", {"variables": {}}, alice)[0] == 200
+assert fn_env() == {"CLASS_AUTH_HOST": "https://platform-only-value"}, "an empty set deletes every own key, never the platform's"
+print("  ok  keys editor: connector names are the platform's only while the connector is on")
+
+# the owner and admins: the same editor under the admin routes (not owner-only); a user session can't use them
+status, body, headers = call_full("PUT", f"/api/admin/tokens/{alice_id}/backend/env/all", {"variables": {"FROM_ADMIN": "yes"}}, admin)
+assert status == 200 and headers.get("cache-control") == "no-store" and body["env"]["own"] == {"FROM_ADMIN": "yes"}, body
+status, body, headers = call_full("GET", f"/api/admin/tokens/{alice_id}/backend/env", session=admin)
+assert status == 200 and body["env"] == {"ready": True, "platform": ["CLASS_AUTH_HOST"], "own": {"FROM_ADMIN": "yes"}} and headers.get("cache-control") == "no-store"
+assert call("GET", f"/api/admin/tokens/{alice_id}/backend/env", session=alice)[0] == 401
+assert call("PUT", f"/api/admin/tokens/{alice_id}/backend/env/all", {"variables": {}}, alice)[0] == 401
+assert call("DELETE", f"/api/admin/tokens/{alice_id}/backend/env", session=admin)[0] == 404
+for method, path in (("GET", f"/api/admin/tokens/{alice_id}/backend/env"), ("PUT", f"/api/admin/tokens/{alice_id}/backend/env/all")):
+    assert not staff.owner_only(method, path), "admins have the same keys editor as the owner"
+# opening the editor shows the values, so it is in the activity record like a change; other reads are not
+seen, on = [], staff.enabled
+staff.enabled, record = lambda: True, staff.record_route
+staff.record_route = lambda actor, method, path, at: seen.append((actor["role"], method, path))
+try:
+    import portal as _portal
+    _portal._actor["now"] = None
+    status = call("GET", f"/api/admin/tokens/{alice_id}/backend/env", session=admin)[0]
+    assert status == 200 and seen == [("owner", "GET", f"/api/admin/tokens/{alice_id}/backend/env")], (status, seen)
+finally:
+    staff.enabled, staff.record_route = on, record
+print("  ok  keys editor: the owner and admins use the same editor; opening it is recorded; users cannot call the admin routes")
+
+# the old single-key routes still work, a key named "all" included; a function not ready yet gives an empty editor
+assert call("PUT", "/api/student/backend/env", {"name": "all", "value": "x"}, alice)[0] == 200
+assert call("DELETE", "/api/student/backend/env/all", session=alice)[1]["token"]["backend"]["env_names"] == ["CLASS_AUTH_HOST", "FROM_ADMIN"]
+assert call("DELETE", "/api/student/backend/env/CLASS_AUTH_HOST", session=alice)[0] == 400, "a platform key can't be deleted one at a time either"
+assert call("PUT", "/api/student/backend/env/all", {"variables": {}}, alice)[0] == 200
+lam.functions["sd-alice"]["config"]["Environment"] = {"Variables": {}}
+call("PUT", "/api/student/backend/env/all", {"variables": {}}, alice)
+_, bob, _ = new_student("bob-keys")
+assert call("GET", "/api/student/backend/env", session=bob)[1]["env"] == {"ready": False, "platform": [], "own": {}}
+print("  ok  keys editor: single-key routes unchanged; no editor before the backend is ready")
+
 # ===================== logs =====================
 lines = call("GET", "/api/student/backend/logs", session=alice)[1]["lines"]
 assert lines and all(l["message"] == "hello log" for l in lines)
@@ -233,6 +348,13 @@ assert masked == "connecting with *** and abc", masked
 assert call("DELETE", "/api/student/backend/env/SECRETVAR", session=alice)[0] == 200 and call("DELETE", "/api/student/backend/env/SHORTVAR", session=alice)[0] == 200
 _, zed, _ = new_student("zed")
 assert call("GET", "/api/student/backend/logs", session=zed, query={"minutes": "180"})[1] == {"lines": [], "minutes": 180, "truncated": False}, "a student without a backend sees nothing; the group name never comes from the request"
+# the same lines for the owner on the project's Overview, newest errors only when asked, never cached
+status, body, headers = call_full("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=admin, query={"minutes": "180"})
+assert status == 200 and headers.get("cache-control") == "no-store" and body["lines"] == call("GET", "/api/student/backend/logs", session=alice, query={"minutes": "180"})[1]["lines"]
+errors = call("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=admin, query={"minutes": "180", "errors": "1"})[1]["lines"]
+assert errors and len(errors) < len(body["lines"]), "errors=1 asks CloudWatch for the errors only"
+assert call("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=alice)[0] == 401
+assert staff.owner_only("GET", f"/api/admin/tokens/{alice_id}/backend/logs") and call("GET", f"/api/admin/tokens/{'0' * 64}/backend/logs", session=admin)[0] == 404
 logs.groups[group] = []
 
 # ===================== run allowance =====================

@@ -52,3 +52,25 @@ test('a lead opens at its own address, and the address survives a reload', async
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/admin\/leads\?view=table/);
 });
+
+test('lead clients can be viewed and managed from the Leads screen', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/leads');
+  await page.getByRole('button', { name: 'Clients' }).click();
+  await expect(page).toHaveURL(/clients=1/);
+  const dialog = page.getByRole('dialog', { name: 'Lead clients' });
+  await expect(dialog.getByText('Alice Studio')).toBeVisible();
+  await expect(dialog.getByText('owner@example.com')).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('the client form asks for one owner and marks a site another business has', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/leads?clients=1');
+  const dialog = page.getByRole('dialog', { name: 'Lead clients' });
+  await dialog.getByRole('button', { name: 'Add client' }).click();
+  await expect(dialog.getByLabel('Owner’s Google e-mail')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add person' })).toHaveCount(0);
+  await expect(dialog.getByText('in Alice Studio').first()).toBeVisible();
+  await expectAccessible(page);
+});

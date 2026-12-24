@@ -219,14 +219,14 @@ const backup = join(work, 'backup');
   assert.deepEqual(JSON.parse(readFileSync(join(folder, 'leads.json'), 'utf8')).map((i) => i.pk.S), ['lead#alice#1#x'], 'expired leads are left behind');
   assert.equal(result.counts.chatwootItems, 3);
   assert.equal(result.counts.leadsItems, 1);
-  for (const f of ['s3/chatwoot-media/index.html', 's3/feedback/index.html']) assert.ok(existsSync(join(folder, f)), f);
+  for (const f of ['s3/chatwoot-media/index.html', 's3/feedback/index.html', 's3/releases/index.html']) assert.ok(existsSync(join(folder, f)), f);
   // import: both tables written; a target with the switch off is refused before anything is written
   const target = withTables({ tokens: [] });
   const imported = importData(context(target), folder);
   assert.deepEqual(target.writes.filter((w) => w.table === 'CwTable').flatMap((w) => w.items).map((i) => i.pk.S), ['tenant#shop', 'agent#shop#bot', 'usage#shop#2026-01']);
   assert.equal(target.writes.filter((w) => w.table === 'LeadTable').flatMap((w) => w.items).length, 1);
   assert.equal(imported.counts.chatwootItems, 3);
-  assert.ok(target.calls.some((a) => a[1] === 'sync' && a[3] === 's3://bkt/chatwoot-media') && target.calls.some((a) => a[1] === 'sync' && a[3] === 's3://bkt/feedback'), 'the new folders are restored');
+  assert.ok(target.calls.some((a) => a[1] === 'sync' && a[3] === 's3://bkt/chatwoot-media') && target.calls.some((a) => a[1] === 'sync' && a[3] === 's3://bkt/feedback') && target.calls.some((a) => a[1] === 'sync' && a[3] === 's3://bkt/releases'), 'the new folders are restored');
   const off = withTables({ tokens: [], chatwootOn: false });
   assert.throws(() => importData(context(off), folder), (e) => /Chatwoot items, but that switch is off/.test(e.message) && /ChatwootEnabled/.test(e.hint));
   assert.equal(off.writes.length + off.putValues.length, 0, 'nothing is written when a table is missing');
@@ -246,7 +246,7 @@ const backup = join(work, 'backup');
   assert.ok(!moved.items.some((i) => i.pk.S.startsWith('authpool#')), 'the old pool record is dropped');
   assert.ok(moved.items.every((i) => !i.auth), 'every app\'s old sign-in client is dropped');
   assert.deepEqual(moved.signin, ['carol'], 'apps that had sign-in on are listed for the report');
-  console.log('  ok  Chatwoot and leads tables, Chatwoot media and feedback folders: exported without per-message or expired items, imported, refused when the switch is off; older backups still import; sign-in pool and clients dropped on a transfer');
+  console.log('  ok  Chatwoot and leads tables, Chatwoot media, feedback and kept versions: exported without per-message or expired items, imported, refused when the switch is off; older backups still import; sign-in pool and clients dropped on a transfer');
 }
 
 // ---------- a dry run changes nothing ----------

@@ -80,14 +80,14 @@ function Extras({ w, onDone }: { w: Any; onDone: () => void }) {
     <div className="flex flex-col gap-3">
       <p className="m-0 text-xs text-muted">{`${w.slug} · ${E.drafted[w.drafted_by] ?? E.written} · ${dateTime(w.created_at)}`}</p>
       <Quote label={E.goal} text={j.goal} /><Quote label={E.why} text={j.why_needed} /><Quote label={E.considered} text={j.alternatives} /><Quote label={E.data} text={j.data_touched} />
-      <ul className="m-0 flex flex-col gap-1 pl-5 text-sm">{((w.items ?? []) as Any[]).map((it, i) => <li key={i}>{line(it)}</li>)}</ul>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">{((w.items ?? []) as Any[]).map((it, i) => <li key={i}>{line(it)}</li>)}</ul>
       {plan ? (
         plan.status === 'creating' ? <p className="m-0 text-sm text-muted">{E.planCreating}</p>
           : plan.status === 'failed' ? <p className="m-0 text-sm text-danger">{E.planFailed(plan.error)}</p>
           : (
             <div className="flex flex-col gap-1 text-sm">
               <strong>{E.planTitle(plan.plan_id ?? '', plan.stack)}</strong>
-              <ul className="m-0 pl-5">{plan.no_change ? <li>{E.noChange}</li> : (plan.changes as Any[]).map((c, i) => <li key={i}>{`${c.action} ${c.type} (${c.id})${c.replacement === 'True' ? E.replaces : ''}`}</li>)}</ul>
+              <ul className="m-0 list-disc pl-5">{plan.no_change ? <li>{E.noChange}</li> : (plan.changes as Any[]).map((c, i) => <li key={i}>{`${c.action} ${c.type} (${c.id})${c.replacement === 'True' ? E.replaces : ''}`}</li>)}</ul>
               {plan.permissions?.length ? <span className="text-muted">{E.mayThen(plan.permissions.join(' '))}</span> : null}
               {plan.problems?.length ? <span className="text-danger">{E.blocked(plan.problems.join('; '))}</span> : null}
             </div>

@@ -281,3 +281,15 @@ Each phase updates `docs/` and ends with the checks above; a full live test happ
 - Koha REST API (checkouts, holds, availability): https://api.koha-community.org/
 - Google Sheets API limits: https://developers.google.com/sheets/api/limits
 - Function-calling benchmark and its critique: https://gorilla.cs.berkeley.edu/leaderboard.html , https://epoch.ai/benchmarks/berkeley-function-calling-leaderboard/review
+
+
+## Built-in tools (Studio 2.0, steps S2 and S3)
+
+Two tool types need no Google file and no connection (`tool_library.NO_CONNECTION_TYPES`). They are made, revised, tested, made live and paused like the others, and attached to an agent the same way.
+
+| Type | What the owner sets | What the agent gets | Test button |
+|---|---|---|---|
+| `business_hours` | Opening spans per weekday (up to 3), holidays (`closed_dates`), the offset from UTC (330 for India), address, map link | A tool with no arguments that returns: open now, today's hours, closing time, next opening, the week, the place. Worked out by code with the clock; "quick", so the time check for slow tools does not apply | The answer for this moment |
+| `save_lead` | The site whose Leads tab gets the lead, an optional hint for the interest word | `name`, `phone`, `interest?`, `note?`, `consent` (true only after the customer's yes). Sends the lead to the leads function ([LEADS.md](../LEADS.md), "Leads from the chat agent"). In a test chat it keeps nothing | Whether that site collects leads |
+
+Code: `lambda/builtin_tools.py` (both runners and the test answers), `lambda/tool_library.py` (definitions), `lambda/chatwoot_agent.py` (`library_tools`), `lambda/chatwoot_admin.py` (`_builtin_test`). Tests: `tests/test_builtin_tools.py`.

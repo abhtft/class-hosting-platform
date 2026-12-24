@@ -43,6 +43,7 @@ function Overview() {
   if (teacher.error && !teacher.data) return <ErrorState error={teacher.error} onRetry={teacher.reload} />;
   if (!teacher.data) return <Loading />;
   const days = traces.data ?? [];
+  const waiting = traces.loading && !traces.data; // still loading: say so, not that traces are off
   const totals = traceTotals(days);
   const sites = recency.reduce((a, r) => a + r.count, 0);
   const active = states.find((s) => s.state === 'active')!.count + states.find((s) => s.state === 'ending')!.count;
@@ -52,8 +53,8 @@ function Overview() {
       <section aria-label={I.tabs.overview} className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label={I.kpi.projects} value={num(tokens.length)} sub={I.kpi.active(active)} />
         <Kpi label={I.kpi.deployed} value={num(recency[0].count)} sub={I.kpi.deployedSub(sites)} />
-        <Kpi label={I.kpi.answers} value={traces.data ? num(totals.answers) : '–'} sub={traces.data ? I.kpi.answersSub(days.length || 14) : I.kpi.off} />
-        <Kpi label={I.kpi.aiCost} value={traces.data ? usd(totals.costUsd) : '–'} sub={traces.data ? I.kpi.aiCostSub(days.length || 14) : I.kpi.off} />
+        <Kpi label={I.kpi.answers} value={traces.data ? num(totals.answers) : '–'} sub={traces.data ? I.kpi.answersSub(days.length || 14) : waiting ? S.empty.loading : I.kpi.off} />
+        <Kpi label={I.kpi.aiCost} value={traces.data ? usd(totals.costUsd) : '–'} sub={traces.data ? I.kpi.aiCostSub(days.length || 14) : waiting ? S.empty.loading : I.kpi.off} />
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard interactive title={I.states.title} description={I.states.description} rows={states.map((s) => ({ label: S.projects.states[s.state], value: String(s.count) }))}>
@@ -79,7 +80,7 @@ function Meter({ percent, text }: { percent: number; text: string }) {
     <div className="flex min-w-40 flex-col gap-1">
       <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={text}>
         <div className={cn('h-full rounded-full bg-[var(--chart-1)]', percent >= 80 && 'bg-[var(--chart-warn)]')}
-          style={{ width: `${Math.max(2, percent)}%` }} /* inline-style-ok: the meter's length is the data */ />
+          style={{ width: `${percent ? Math.max(2, percent) : 0}%` }} /* inline-style-ok: the meter's length is the data */ />
       </div>
       <span className="text-xs text-muted">{text}</span>
     </div>
@@ -110,7 +111,7 @@ function Usage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-border" data-flag={r.worst >= 80 || undefined}>
-                  <td className="px-3 py-2"><a className="font-medium text-fg underline-offset-4 hover:underline" href={`#/admin/projects/${r.id}`}>{r.name}</a></td>
+                  <td className="px-3 py-2"><a className="font-medium text-fg underline-offset-4 hover:underline" href={`#/admin/projects/${r.id}`}>{r.name}</a>{r.slug && r.slug !== r.name ? <span className="block text-xs text-muted">{r.slug}</span> : null}</td>
                   <td className="px-3 py-2">{r.runs ? <Meter percent={r.runs.percent} text={`${num(r.runs.used)} / ${num(r.runs.limit)} ${U.per[r.runs.period] ?? ''}`} /> : <span className="text-muted">{U.off}</span>}</td>
                   <td className="px-3 py-2">{r.ai ? <Meter percent={r.ai.percent} text={`${usd(r.ai.spent)} / ${usd(r.ai.cap)} ${U.per[r.ai.period] ?? ''}`} /> : <span className="text-muted">{U.off}</span>}</td>
                 </tr>

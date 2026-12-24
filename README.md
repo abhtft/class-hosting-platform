@@ -65,7 +65,7 @@ Student guide: [student/README.md](student/README.md) and [docs/STUDENT_KIT.md](
 
 - **Built for classes of a few dozen.** Tokens are created one at a time and features are switched on per student; there are no class-wide defaults.
 - **Backend capacity follows your AWS account:** a new account allows only 10 concurrent function executions, so about 3 student requests run at once until you ask AWS for more (free: Service Quotas, AWS Lambda, request 1000). The install reads the limit and sizes the caps; `verify` warns until the account can serve a class of 30. See [docs/TEACHER_SETUP.md](docs/TEACHER_SETUP.md) (section 13a).
-- **One teacher login** per platform; no co-teachers and no audit log.
+- **One owner** per platform, with up to five admins once admin sign-in is switched on ([docs/ADMINS.md](docs/ADMINS.md)).
 - **Student backends:** one Python 3.12 or Node 22 function, standard library only, 27 seconds per request, no SQL database.
 - **One class per platform.** Do not import a backup into a platform that already has students. A backup includes books but not traces (download those from the Traces tab).
 - **`transfer`** (moving a class to another AWS account) was only rehearsed with simulated accounts: experimental.

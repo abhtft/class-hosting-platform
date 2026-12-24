@@ -64,7 +64,7 @@ export function NoticeDialog({ open, onOpenChange, current, onDone }: { open: bo
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (open) { setInstitute(current?.institute ?? ''); setPrivacy(current?.privacy_url ?? ''); setMarketing(!!current?.marketing); }
-  }, [open, current]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- filled once when it opens: the minute's refresh must not wipe what is being typed
   const run = async () => {
     setBusy(true);
     try {

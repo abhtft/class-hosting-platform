@@ -9,6 +9,7 @@
 //   node setup.mjs secrets              save the AI keys in AWS Secrets Manager (asks, hidden)
 //   node setup.mjs publish              publish the portal pages, the student kit and the MCP package again
 //   node setup.mjs ai-routes list|set <file.json>|test <priority>|reset   the central AI route list (docs/AI_CONNECTOR.md, section 14)
+//   node setup.mjs save-live [list]    right after previews are switched on: keep today's live site of every project as a version (docs/PREVIEW.md)
 //   node setup.mjs export <folder>      back up everything the class made (tokens, stored student data, published files, teacher login) to a new private folder
 //   node setup.mjs import <folder>      restore such a backup into a freshly installed platform (replaces the teacher login; refuses a platform with other students unless --merge)
 //   node setup.mjs transfer --from <profile> --to <profile>   move the class to another AWS account, with a CSV of the DNS changes; the old account is only read
@@ -18,6 +19,8 @@
 //   node setup.mjs custom-domains       set up what students need to use their own domain (the install does this; use it to retry or on an older platform); --disable removes it again
 //   node setup.mjs status               what is installed, which version, which features
 //   node setup.mjs plan                 show what an update (or a feature switch: --enable ai / --disable ai) would change, change nothing
+//                                       --enable preview: a preview address for every project (docs/PREVIEW.md); --certificate-arn <arn> uses that certificate from now on
+//                                       --copy-to <portal address>, --copy-from <portal address>: Copy to dev between two platforms (docs/COPY_TO_DEV.md); "none" clears it
 //   node setup.mjs apply <plan-id>      run exactly that plan, then publish the portal
 //   node setup.mjs upgrade              plan, show, ask, apply (after `git pull`)
 //   node setup.mjs check                is this computer and AWS account ready
@@ -318,10 +321,16 @@ export async function main(argv, overrides = {}) {
         engine.adminScript(ctx, ['ai-routes', ...args], { inherit: true });
         return { ok: true };
       }
+      case 'save-live':
+        if (args.length && args[0] !== 'list') throw new engine.InstallError('Usage: node setup.mjs save-live [list]');
+        engine.adminScript(ctx, ['save-live', ...args], { inherit: true });
+        return { ok: true };
       case 'check': return finish(engine.checkEnvironment(ctx));
       case 'plan': {
         const feature = flags.enable ?? flags.disable;
-        return finish(feature ? await engine.featurePlan(ctx, parseFeatures(feature), Boolean(flags.enable)) : await engine.plan(ctx));
+        const change = { ...(flags['certificate-arn'] ? { certificateArn: flags['certificate-arn'] } : {}), // another certificate, for example one that also covers the preview addresses
+          ...('copy-to' in flags ? { copyTo: flags['copy-to'] ?? '' } : {}), ...('copy-from' in flags ? { copyFrom: flags['copy-from'] ?? '' } : {}) }; // Copy to dev: the other platform's portal address
+        return finish(feature ? await engine.featurePlan(ctx, parseFeatures(feature), Boolean(flags.enable), change) : await engine.plan(ctx, change));
       }
       case 'apply': return finish(await engine.apply(ctx, args[0]));
       case 'upgrade': {

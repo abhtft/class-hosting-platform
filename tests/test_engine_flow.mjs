@@ -52,3 +52,18 @@ console.log('  ok  a missing, wrong or reused signature is refused');
 const report = flow.nodes.find((n) => n.type === 'n8n-nodes-base.httpRequest').parameters;
 assert.match(report.url, /^=http:\/\/bridge:8080\/events\//, 'results go back through the bridge, never straight to the platform');
 console.log('test_engine_flow.mjs: the hello flow checks the bridge\'s signature and reports through the bridge');
+
+// The lead_sync starter flow (engine/flows/lead_sync.json): the same signature check, its own path, a step for the business, and the report through the bridge.
+const leadFlow = JSON.parse(readFileSync(join(root, 'engine/flows/lead_sync.json'), 'utf8'));
+assert.notEqual(leadFlow.id, flow.id, 'its own workflow id, so importing it does not replace the hello flow');
+assert.equal(leadFlow.nodes.find((n) => n.type === 'n8n-nodes-base.webhook').parameters.path, 'lead_sync', 'the webhook path is the job type');
+assert.equal(leadFlow.nodes.find((n) => n.type === 'n8n-nodes-base.code').parameters.jsCode, code, 'the same signature check as the hello flow');
+const leadReport = leadFlow.nodes.find((n) => n.type === 'n8n-nodes-base.httpRequest').parameters;
+assert.match(leadReport.url, /^=http:\/\/bridge:8080\/events\//, 'results go back through the bridge');
+assert.doesNotMatch(leadReport.jsonBody, /phone|email|\.name/, 'the owner note names the site, never the contact');
+const order = ['Job from the bridge', 'Check signature', 'Your step: sheet, CRM or message'];
+order.forEach((name, i) => {
+  const next = leadFlow.connections[name].main[0][0].node;
+  assert.equal(next, i + 1 < order.length ? order[i + 1] : leadFlow.nodes.find((n) => n.type === 'n8n-nodes-base.httpRequest').name);
+});
+console.log('test_engine_flow.mjs: the lead_sync flow checks the signature, leaves a step for the business and reports through the bridge');

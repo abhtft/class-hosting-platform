@@ -13,8 +13,8 @@ import { chatwootChecks, runVerify } from './verify.mjs';
 export const REGION = 'us-east-1'; // CloudFront certificates must live here, so the whole stack does
 export const STATEFUL = new Set(['AWS::DynamoDB::Table', 'AWS::S3::Bucket', 'AWS::SSM::Parameter', 'AWS::SecretsManager::Secret', 'AWS::CloudFront::Distribution']);
 // every feature is installed by default; each stays OFF for every student until the teacher switches it on for that student
-export const FEATURES = { backend: 'BackendEnabled', ai: 'AiEnabled', gemini: 'AiGeminiEnabled', storage: 'StorageEnabled', knowledge: 'KnowledgeEnabled', traces: 'TracesEnabled', worker: 'WorkerEnabled', connector: 'ConnectorEnabled', leads: 'LeadsEnabled' };
-export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 'traces', 'customdomains']; // the compute worker (a machine that costs money while on) is never part of "everything": it is asked for with --enable worker. The Claude connector is opt-in too (--enable connector): it is a new way to sign in. Lead analytics is opt-in (--enable leads): it is a public form endpoint.
+export const FEATURES = { backend: 'BackendEnabled', ai: 'AiEnabled', gemini: 'AiGeminiEnabled', storage: 'StorageEnabled', knowledge: 'KnowledgeEnabled', traces: 'TracesEnabled', worker: 'WorkerEnabled', connector: 'ConnectorEnabled', leads: 'LeadsEnabled', preview: 'PreviewEnabled' };
+export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 'traces', 'customdomains']; // the compute worker (a machine that costs money while on) is never part of "everything": it is asked for with --enable worker. The Claude connector is opt-in too (--enable connector): it is a new way to sign in. Lead analytics is opt-in (--enable leads): it is a public form endpoint. Preview addresses are opt-in (--enable preview, docs/PREVIEW.md): they need a certificate for a second name, and live sites then change only with Make live.
 export const FEATURE_NAMES = [...Object.keys(FEATURES), 'customdomains']; // customdomains has three parameters (ids), not one true/false
 const NEEDS = { ai: ['backend'], gemini: ['backend', 'ai'], storage: ['backend'], knowledge: ['backend'], traces: ['backend'], customdomains: ['backend'] };
 const STACK_RE = /^[A-Za-z][A-Za-z0-9-]{0,40}$/;
@@ -216,6 +216,7 @@ export function normalise(input) {
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
   const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
   if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
+  if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>.preview.<your domain>.');
   return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
 }
 
@@ -246,6 +247,8 @@ export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
   p.RoutingEndpoint = config.tenant?.routingEndpoint ?? '';
   for (const [k, v] of Object.entries(config.capacity ?? {})) if (CAPACITY_DEFAULTS[k] !== v) p[k] = v; // only what differs from the defaults
   for (const [k, v] of Object.entries(config.names ?? {})) p[k] = v; // a first install sets these; an update passes only a name the live stack does not have yet (plan)
+  if (config.copyTo !== undefined) p.CopyToPortal = config.copyTo; // Copy to dev's two addresses: only a plan that names one passes it; without it the stack keeps its own
+  if (config.copyFrom !== undefined) p.CopyFromPortals = config.copyFrom;
   if (config.alertParam) p.AlertEmailParameter = config.alertParam; // only when set: a stack that has one keeps it, and an empty value would switch the alarms off
   return Object.entries(p).map(([k, v]) => `${k}=${v}`);
 }
@@ -472,6 +475,40 @@ export async function ensureCertificate(ctx, domain) {
   return { arn, issued: cert?.Status === 'ISSUED', record: record ? { type: record.Type, name: record.Name, value: record.Value } : null };
 }
 
+/** The names a platform's certificate must cover. A wildcard covers one level only, so the preview addresses need a name of their own. */
+export const certificateNames = (domain, preview) => [`*.${domain}`, ...(preview ? [`*.preview.${domain}`] : [])];
+
+const ACM_ARN = /^arn:aws[\w-]*:acm:us-east-1:\d{12}:certificate\/[\w-]+$/;
+
+/**
+ * The certificate a plan uses, checked before anything is planned, because CloudFront would refuse a wrong one only in the middle of the apply.
+ * `given` is the teacher's choice (--certificate-arn): it must be issued and cover every name. Without one: the platform's own when it covers them,
+ * else an issued one in the account that does. It never requests a certificate: when none fits, the error holds the exact command.
+ */
+export function certificateFor(ctx, domain, { preview = false, given = '', current = '' } = {}) {
+  const wanted = certificateNames(domain, preview);
+  const look = (arn) => {
+    const c = call(ctx, ['acm', 'describe-certificate', '--certificate-arn', arn], { json: true }).Certificate ?? {};
+    const names = new Set([c.DomainName, ...(c.SubjectAlternativeNames ?? [])]);
+    return { arn, status: c.Status ?? 'unknown', missing: wanted.filter((n) => !names.has(n)) };
+  };
+  const request = `aws acm request-certificate --region ${REGION}${ctx.profile ? ` --profile ${ctx.profile}` : ''} --domain-name "${wanted[0]}"${preview ? ` --subject-alternative-names "${wanted[1]}"` : ''} --validation-method DNS`;
+  if (given) {
+    if (!ACM_ARN.test(given)) throw new InstallError(`"${given}" is not the ARN of a certificate in ${REGION}.`, `It looks like arn:aws:acm:${REGION}:<account>:certificate/<id>.`);
+    const found = look(given);
+    if (found.missing.length) throw new InstallError(`That certificate does not cover ${found.missing.join(' and ')}.`, `AWS can't add a name to a certificate. Request a new one:  ${request}`);
+    if (found.status !== 'ISSUED') throw new InstallError(`That certificate is not issued yet (${found.status}).`, 'Add the validation records AWS shows at your DNS host, wait until it says Issued, then plan again.');
+    return given;
+  }
+  if (current && !look(current).missing.length) return current;
+  const listed = call(ctx, ['acm', 'list-certificates', '--certificate-statuses', 'ISSUED', 'PENDING_VALIDATION'], { json: true }).CertificateSummaryList ?? [];
+  const fitting = listed.filter((c) => wanted.includes(c.DomainName)).map((c) => look(c.CertificateArn)).filter((c) => !c.missing.length);
+  const issued = fitting.find((c) => c.status === 'ISSUED');
+  if (issued) return issued.arn;
+  if (fitting.length) throw new InstallError(`The certificate for ${wanted.join(' and ')} is not issued yet (${fitting[0].status}).`, `Add the validation records AWS shows for ${fitting[0].arn} at your DNS host, wait until it says Issued, then plan again.`);
+  throw new InstallError(`No certificate covers ${wanted.join(' and ')}.`, `AWS can't add a name to a certificate you already have. Request a new one:  ${request}   Then add the validation records AWS shows, wait until it says Issued, and plan again.`);
+}
+
 export const dnsRecords = (domain, outputs) => [
   { name: `*.${domain}`, type: 'CNAME', value: outputs.DistributionDomain, for: 'student sites' },
   { name: `deploy.${domain}`, type: 'CNAME', value: outputs.PortalDistributionDomain, for: 'the portal' },
@@ -510,6 +547,7 @@ export async function smoke(ctx, portalUrl) {
 export async function install(ctx, input) {
   const say = ctx.progress ?? (() => {});
   const config = normalise({ ...input, profile: ctx.profile, stack: ctx.stack });
+  if (config.features.includes('preview')) throw new InstallError('Preview addresses are switched on after the install.', `Install first, then run:  ${cli(ctx)} plan --enable preview   (docs/PREVIEW.md)`);
   const alerts = validateAlerts(input);
   let found = preflight(ctx);
   if (found.stackStatus === 'CREATE_IN_PROGRESS') { // an earlier session was closed while AWS was still building the stack
@@ -654,16 +692,36 @@ const summarise = (changes) => changes.map((c) => c.ResourceChange).filter(Boole
 
 export const planId = (changeSetId, items) => createHash('sha256').update(JSON.stringify([changeSetId, items])).digest('hex').slice(0, 16);
 
+/** One portal address, or a few with commas between them, as the template takes them; "none" clears the setting. */
+export function portalAddresses(text, flag, most) {
+  if (String(text).trim() === 'none') return '';
+  const list = String(text).split(',').map((a) => a.trim().toLowerCase().replace(/\/+$/, '')).filter(Boolean);
+  if (!list.length || list.length > most || list.some((a) => !/^https:\/\/[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(a))) {
+    throw new InstallError(`${flag} takes ${most === 1 ? 'one portal address' : `up to ${most} portal addresses, with commas between them`}, for example https://deploy.example.com, or "none".`);
+  }
+  return list.join(',');
+}
+
 /** Describe what a deploy would change, in plain words, without changing anything. `change` edits the stored configuration (for example turning a feature on). */
 export async function plan(ctx, change = {}) {
   const state = currentState(ctx);
   if (!state) throw new InstallError('Nothing is installed from this folder yet.', `Run \`${cli(ctx)} install\` first.`);
   if (state.phase !== 'ready') throw new InstallError(`The install is not finished (step: ${state.phase}).`, 'Finish the install first.');
   const config = normalise({ ...state, ...change, features: change.features ?? state.features, stack: state.stack, profile: ctx.profile || state.profile });
+  config.copyTo = change.copyTo === undefined ? undefined : portalAddresses(change.copyTo, '--copy-to', 1);
+  config.copyFrom = change.copyFrom === undefined ? undefined : portalAddresses(change.copyFrom, '--copy-from', 3);
   const found = preflight({ ...ctx, stack: config.stack });
   const live = stackOutputs({ ...ctx, stack: config.stack });
   config.tenant = tenantFromParameters(live.parameters); // the live stack is the truth: an update must never clear the ids it already has
   config.alertParam = live.parameters.AlertEmailParameter || config.alertParam || '';
+  // the live stack's certificate wins over the one an older state file remembers (another computer may have changed it), unless this plan names one
+  config.certificateArn = live.parameters.CertificateArn || config.certificateArn;
+  const previewOn = config.features.includes('preview');
+  const previewNew = previewOn && live.parameters.PreviewEnabled !== 'true';
+  if (change.certificateArn && !config.domain) throw new InstallError('This platform has no domain of its own, so it uses no certificate.');
+  if (config.domain && (change.certificateArn || previewNew)) {
+    config.certificateArn = certificateFor({ ...ctx, stack: config.stack, profile: config.profile }, config.domain, { preview: previewOn, given: change.certificateArn, current: config.certificateArn });
+  }
   // a name the stack already has never changes (CloudFormation keeps it). A second platform installed before a name existed gets that name's own value
   // on this update, never the first platform's default (so the dev stack never shares the live stack's Chatwoot connections or saved backend settings)
   if (config.stack !== DEFAULT_STACK) config.names = Object.fromEntries(Object.entries(stackNames(config.stack)).filter(([k]) => !(k in live.parameters)));
@@ -688,6 +746,8 @@ export async function plan(ctx, change = {}) {
   const count = (a) => items.filter((i) => i.action === a).length;
   return { ok: true, planId: id, fromVersion: state.installedVersion, toVersion: repoVersion(ctx), adds: count('Add'), modifies: count('Modify'), removes: count('Remove'),
     replacements: items.filter((i) => i.replacement !== 'False').length, blocked: risky.length > 0, items,
+    ...(previewNew ? { records: [{ type: 'CNAME', name: `*.preview.${config.domain}`, value: live.outputs.DistributionDomain, for: 'the preview addresses: add it before you apply' }],
+      next: 'This plan switches preview addresses on. Once it is applied, the code of EVERY live site on this platform changes only with Make live in the portal: older kits and old deploy keys are refused (docs/PREVIEW.md).' } : {}),
     message: risky.length ? `Blocked: this change would replace or remove data-holding resources (${risky.map((r) => r.id).join(', ')}). Nothing was changed.`
       : `This update adds ${count('Add')}, modifies ${count('Modify')} and removes ${count('Remove')} resources and replaces no data. Apply it with plan id ${id}.` };
 }
@@ -727,13 +787,13 @@ export async function apply(ctx, id) {
 }
 
 /** Feature switch = a plan with that feature turned on or off. */
-export const featurePlan = (ctx, feature, on) => {
+export const featurePlan = (ctx, feature, on, change = {}) => {
   const state = currentState(ctx);
   const wanted = (Array.isArray(feature) ? feature : [feature]).filter(Boolean);
   for (const name of wanted) if (!FEATURES[name]) throw new InstallError(`Unknown feature "${name}".`, `Choose from: ${Object.keys(FEATURES).join(', ')}.`);
   const features = new Set(state?.features ?? []);
   for (const name of wanted) { if (on) features.add(name); else features.delete(name); }
-  return plan(ctx, { features: [...features] });
+  return plan(ctx, { ...change, features: [...features] });
 };
 
 /** `custom-domains`: set the custom-domain pieces up on an existing platform (the install does this itself; this is for a platform that has none, or a retry). */

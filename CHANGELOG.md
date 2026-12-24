@@ -2,6 +2,148 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## 3.1.0
+
+- **User guide: the client app.** A new slide, English and Hindi, on the one address for clients: leads, the bot trial, their website and visitor messages, links and the invite. Needs `portal-publish`.
+**A fourth project tag, Internal (Lambda and portal; no new AWS resources or parameters).** A project can be tagged Test, Internal, Client or Template. Internal is for your own projects and, like Test, can never be shown on the store. The project section "Store" is now "Tag and store", so the tag buttons are easier to find.
+- **What you must do:** `plan` and `apply`, then `portal-publish`.
+
+**Clients can try their bot on their phone (Lambda, portal and template; no new AWS resources, no new parameters).** Needs Leads and the chat adapter. In Studio, "Who can try this bot" names up to 10 Google addresses per agent; they sign in to the client app and type or speak to the live version. A dry run: no lead, no hand-over, no words kept. 50 messages a person a day (`clientChat.perPersonDay`), counted in the business's monthly cap. Guide: [docs/CLIENT_CHAT.md](docs/CLIENT_CHAT.md). After applying, publish the three `web/leads*` files again if a `leads` site was published by hand.
+
+**User guide for 3.1.0, in English and Hindi (web only; no AWS change; no kit change).** The guide now covers the client door, a project's tabs and tag, New token, lead levels and Clients, and it says which steps only the owner can do (seeing a token, exporting or deleting leads).
+- **What you must do:** `portal-publish`.
+
+**Portal clean-up before 3.1.0: eighteen fixes, tags on every card, and a New token button (Lambda, portal and template; four alarms, one CloudFront headers policy and two log permissions; no new parameter; no kit change).** The plan is [docs/plans/F-portal-polish.md](docs/plans/F-portal-polish.md).
+- The client app's **Website** screen lists visitor messages (mark as done), and the **Bot** screen shows the last 30 days of customer traffic as counts.
+- **Delivering a client.** On a business (Leads → Clients) the owner can add links that show on the client's Home, sees what is ready, and copies an invite message. The client app has a **Website** button with the live and preview addresses.
+- **One client address.** `portal-publish` puts the client app at `clients.<domain>` (also `/clients` under the portal), with buttons at the bottom for Home, Leads and Bot. The names `clients`, `leads` and `chat` are now reserved. A `leads.<domain>` published by hand keeps working.
+- **New token:** the owner can give a project a new master token. The old one and everything signed in with it stops at once. Projects made before tokens were kept get one that can be shown.
+- **Nothing typed is lost:** a lead's notes and a notice stay while the list reloads, and closing with unsaved text asks first. Switching a feature off asks first and says what stops.
+- **Easier to read:** project details in tabs, limits only for what is switched on, settings in a clearer order, Activity in plain words, the last day's backend errors on Overview, and the Test, Template or Client tag on every card with a filter.
+- **User view opens the project that was clicked**, also when another user view was open.
+- **Leads:** the export holds every lead, not only the first page. A business no longer receives the platform team's tags; the note box says that both sides see notes.
+- **Safety:** opening a project's backend keys is in Activity. The portal sends a report-only content security policy (it blocks nothing). The words "teacher" and "class" are gone from messages people see.
+- **Operations:** e-mail alarms when the enquiry form, site chat, platform AI proxy or workflow engine crashes (about $0.40 a month for the four). The platform's own logs are kept 90 days (`alerts.platformLogDays`), where they were kept for ever.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the `web/leads*` files. **The first nightly clean-up after it sets the 90 days, and AWS then deletes platform log lines older than that.** Set `alerts.platformLogDays` to 0 first to keep them.
+- **Behaviour change:** `GET /api/admin/leads/export` answers one page with `next`; a script of your own must ask again until `next` is null.
+- **Tests:** `tests/test_master_token.py`, `tests/test_platform_logs.py`, `tests/test_template_ops.py`, `tests/test_leads.py`, `tests/test_lead_clients.py`, `tests/test_staff.py`, `tests/test_backend.py`, portal unit tests.
+
+**Project tag and store list: mark a project as test, template or client, and choose what a store site may show (Lambda and portal; no new AWS resource, permission or parameter; no kit change).** Every project is a test and hidden until the owner tags it and ticks Show on store. A client also needs "The business agreed to be shown". The ticked projects are in one public list, `GET /api/store-list`, which holds only the card's words and the site's address ([docs/STORE_LIST.md](docs/STORE_LIST.md)).
+- **What you must do:** `plan` and `apply`, then `portal-publish`. Until a project is ticked, the list is empty and nothing else changes.
+- **Copies:** Copy to dev does not carry the tag, and a copy can't be shown. Make live and Bring back leave the tag as it is.
+- **Tests:** `tests/test_store_list.py`, `tests/test_copies.py`.
+
+**A user's Leads page matches the other lead screens (Lambda and portal; no AWS resource change; no kit change).** The same four numbers and three graphs as the owner's and a client's screens, and the leads as a table on a laptop (a list on a phone) with level and channel. It stays read only, and contacts stay masked unless an admin allowed them.
+- **What you must do:** `plan` and `apply`, then `portal-publish`.
+
+**The lead card no longer interrupts someone who is typing (Lambda only; no AWS resource change; no kit change).** A card that opens by itself used to move the keyboard into its own "Your name" field, even while the visitor was typing in a search or sign-in box. It now leaves the keyboard alone and waits until they are done. A card the visitor opens still starts in the name field.
+- **What you must do:** `plan` and `apply`.
+- **Tests:** `tests/test_lead_widget.mjs`.
+
+**Start page: "I am a client" (web only; no AWS or sign-in setting change).** A third door goes to the client app and straight on to Google sign-in; a saved sign-in opens the leads. An e-mail that is on no business is still refused.
+- **What you must do:** `portal-publish`.
+
+**Studio agents: missing permissions, and a bot with no books can answer from its corrections (Lambda and IAM; no new resource, no kit change).** The shared Media library (`medialib#`) and the books-topic answer cache (`tcache#`) were never allowed by the template: the library did not load and the cache never worked. The media cleanup job could not read the business either, so it skipped every business with stored files.
+- Chatwoot admin API: `GET /admin/agents/{name}/versions` returns every version in one answer (Studio asks once instead of once per version).
+- **What you must do:** `plan` and `apply`. After the first cleanup run, read its log: it may now delete a backlog of files that no version or library lists (older than the grace period).
+- **What changes for customers:** a books topic's answer is now reused for a while instead of being asked again.
+- **Tests:** `tests/test_template_chatwoot.py` (every key prefix in the code is allowed), `tests/test_chatwoot_runtime.py`.
+**Client app opens on Home with the numbers and graphs, and Hot now means something (Lambda and web; no AWS resource change; no kit change).** Home shows **Follow up now** (every new lead is on it) and under it the funnel, new leads per day and where leads come from; the owner's and admins' Leads screen uses the same parts. The app reloads every minute. A form lead is now **Interested**, and Hot only when its message asks for a call or to buy; leads already stored keep their level.
+- **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
+
+**Leads: only the owner deletes a lead; the portal shows level, channel and Needs reply (Lambda and portal; no AWS resource change; no kit change).** Deleting a lead also takes it from the business, so admins can no longer do it. The client app's note box now says the platform team can see notes too.
+- **What you must do:** `plan` and `apply`, `portal-publish`, and publish the `web/leads*` files.
+
+**Client app rebuilt to look like the Leads screen (Lambda and web; no AWS resource change; no kit change).** A business's app at `leads.<your domain>` now has the portal's look: Leads, New, This week and Win rate on top, Today, a Board and Table on a laptop (a list on a phone), and a funnel, leads-per-day and sources graph. It is built from `portal/src/client/` and carries none of the admin screens or calls.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads.html` (as `index.html`), `web/leads-app.js` and `web/leads-app.css` to the `leads` project. Publish all three together.
+- **Tests:** `portal/e2e/client.spec.ts`, `portal/src/client/api.test.ts`, `tests/test_lead_app.mjs`, `tests/test_lead_clients.py`.
+
+**Copy to dev: a copy of a live project on the dev platform, without customer data (Lambda, portal and setup tool; two new parameters, both empty by default; no new resource or permission; no kit change).** Step 3 of the plan "Fixing bugs on live projects". The live project is only read. The copy gets the live code, switches and limits as `zz-<project>` for 7 days, and a backend key's value only when it was ticked.
+- **New in the setup tool:** `plan --copy-to <portal address>` on live and `plan --copy-from <portal address>` on dev.
+- **What you must do:** nothing, and then nothing changes. To use it, follow docs/COPY_TO_DEV.md, "Setting it up".
+- **Tests:** `tests/test_copies.py`, `tests/test_installer.mjs`, portal unit tests.
+
+**Versions of Make live, with Bring back (Lambda, portal and setup tool; no AWS resource or permission change; no kit change).** Step 2 of the plan "Fixing bugs on live projects". Each project lists its last 10 live versions with the date and the person's name, and **Bring back** makes any of them live again as a new version; it replaces Undo. The site that is live today becomes version 1 before the first Make live can replace it.
+- **New in the setup tool:** `node setup.mjs save-live` saves today's live site of every project, right after previews are switched on; `save-live list` only names the ones left. A backup and a move now include the versions.
+- **What you must do:** nothing while previews are off. When you switch them on, run `save-live` once (docs/PREVIEW.md, "Switching it on").
+- **Behaviour change (only with previews on):** `.../live/undo` is gone; use `.../live/bring-back`. The version list shows names and no longer the account id.
+- **Tests:** `tests/test_releases.py`, `tests/test_save_live.mjs`, `tests/test_data.mjs`, portal unit tests.
+
+**With previews on, a live site changes only by Make live (Lambda, portal and setup tool; one permission line changes; no new resource; no kit change).** Step 1 of the plan "Fixing bugs on live projects". With `PreviewEnabled` on, every live publish by a token is refused for every project, also with an older kit, which is told to update and to press Make live. Old deploy keys are refused, the portal's Upload page and Backend upload go to the preview, and "Turn off preview first" is gone. Google sign-in works on a preview address: the missing permission is in the template.
+- **New in the setup tool:** `plan --enable preview` switches previews on. It checks first that an issued certificate covers both names, and prints the exact command when none does. `--certificate-arn <arn>` names a certificate. A plan now keeps the live platform's certificate, whatever an older state file remembers.
+- **What you must do:** nothing for platforms with previews off, where nothing changes. To switch them on, follow docs/PREVIEW.md.
+- **Behaviour change (only with previews on):** the switch per project is gone, a deploy key from before tokens stops working (its site stays up), and a live backend can't be removed, or change between Python and Node.
+- **Tests:** `tests/test_releases.py`, `tests/test_preview.py`, `tests/test_portal_cli_preview.mjs`, `tests/test_installer.mjs`, `tests/test_transfer.mjs`, `tests/test_verify.mjs`, portal unit tests.
+
+**Backend keys as JSON (Lambda and portal; no AWS resource change; no kit change).** A website's backend keys now show in two parts: **Platform keys** (set by the platform, such as the AI, storage, knowledge, sign-in and granted-resource keys) by name only and locked, and **Your keys** with their values, editable in a form or, with the **Edit as JSON** switch, as one flat JSON object to copy, edit or paste over. A save makes the user's own keys exactly what is shown; keys left out are deleted, the platform's are never touched. The owner and admins get the same editor from a project's details (Backend, **Keys…**). The server refuses any save that names a platform key, a bad name, a value that is not text, or too much, and writes nothing. New routes: `GET /api/student/backend/env`, `PUT /api/student/backend/env/all`, and the same under `/api/admin/tokens/{id}/backend/env` (not owner-only). The token view gains `platform_env_names`. This replaces the old rule that values are write-only (R9): only the user's own values are readable, only through these never-cached routes.
+- **What you must do:** `plan` and `apply` (Lambda code), then `portal-publish`.
+- **Tests:** `tests/test_backend.py` (keys editor block), `portal/src/lib/env-json.test.ts`, `portal/src/App.test.tsx`.
+
+**Next-step bots: a lead's status starts a follow-up through the workflow engine (Lambda and template; off by default; no kit change).** A site's new lead setting `next_step` (`{"agent", "kind", "on"}`, or `null`) names a next-step bot made in Studio, what it is for (`reminder`, `feedback`, `upsell`) and the lead status that starts it (`contacted`, `qualified`, `won`). When the team moves a lead to that status, the portal asks the leads function (one async invoke) to make one `next_step` job on the engine's queue, once per lead and status; n8n writes to the person through the bot. A reminder or feedback request needs the person's own consent; a next offer needs the marketing tick. New setting `engine.deadlineNextStepSeconds` (24 hours). Template: under `UseLeadsSync`, the portal function gets the leads function's name and `lambda:InvokeFunction` on that one function; it never touches the job queue.
+- **What you must do:** `plan` and `apply` (template change). Nothing happens until a site's `next_step` is set and n8n has a flow for `next_step` jobs.
+- **Tests:** `tests/test_lead_sync.py`, `tests/test_template_leads_meta.py`, `tests/test_template_backend.py`, `tests/test_leads.py`.
+
+**Books check: book passages that contradict a correction (Lambda; no AWS resource change; no kit change).** `POST /admin/agents/{name}/book-check` with `{"version"}` or `{"config"}` searches the version's own shelves for each of its newest corrections (`chatwoot.bookCheckMaxCorrections`, 10) and asks the model once which passages say something a correction contradicts. Nothing is changed; Studio shows the findings so the owner can fix the book or move the correction into it. The searches and the call count against the business's month, like the consistency check.
+- **What you must do:** `plan` and `apply`.
+- **Tests:** `tests/test_chatwoot_bookcheck.py`, `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_api.py`.
+
+**Answer sources: shared corrections and the book list of each version (Lambda; no AWS resource change; no kit change).** With the new setting `chatwoot.shareCorrections` at 1, a front desk's corrections also reach the department that answers, so a fact is taught once; it is 0 (off) by default. Every newly published agent version also keeps the book list (ids and dates) of its own shelves, returned as `books` by `GET /admin/agents/{name}/versions/{n}`, so Studio can show which books changed since a version was published.
+- **What you must do:** `plan` and `apply`. To share corrections, set `chatwoot.shareCorrections` to 1 in Settings. Versions published before this keep no book list.
+- **Tests:** `tests/test_chatwoot_admin.py`, `tests/test_chatwoot_orchestrator.py`.
+
+**Client app: Insights (Lambda and client app; no AWS resource change; no kit change).** Leads by source, interest and project with how many are hot or won, and how many people the bot could not answer (counted from now on; no message text is kept).
+- **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entries below.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_capture.py`.
+
+**Client app: add a lead by hand (Lambda and client app; no AWS resource change; no kit change).** The team records a phone call, e-mail or walk-in under **Add a lead**; a person already in that project is updated instead.
+- **What you must do:** the same `plan`, `apply`, `portal-publish` and `web/leads*` publish as the entry below.
+- **Tests:** `tests/test_lead_clients.py`.
+
+**Client app: a Today list, levels, sources and filters (Lambda and client app; no AWS resource change; no kit change).** The business's app opens on who to call today, filters by level, source, interest, status and project, shows where each lead came from, pages past 500 and lets the team change the level or clear Needs reply. The CSV adds level and last message.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads*` files to the `leads` project.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_lead_app.mjs`.
+
+**Every chat person is a lead, with a level and an interest (Lambda; one permission line changes; no new resource; no kit change).** A bot with a live Save lead tool keeps each person who writes as one lead of that site: neutral, interested or hot, with the interest taken from the site's list and a Needs reply mark. A repeat from any source (WhatsApp, form, Meta ad) updates the same lead and keeps it 180 days from then. The first reply of a conversation says the number may be kept. Message text is not stored.
+- **What you must do:** `plan` and `apply`. It starts only for bots that have a live Save lead tool: read the privacy line first (docs/LEADS.md, "Level and interest").
+- **Behaviour change:** the same person on a site no longer makes a new lead after a day.
+- **Tests:** `tests/test_lead_capture.py`.
+
+**One owner per lead client; owners manage their own staff (Lambda, portal and client app; no AWS resource change; no kit change).** A business now has exactly one `owner`, and a site belongs to one business. Only the platform owner makes or deletes a business or changes its name and people; admins may change its sites only (this takes away something admins could do before). The business's owner adds and removes staff under **Team** in the client app.
+- **What you must do:** `plan` and `apply`, then `portal-publish`, and publish the new `web/leads*` files to the `leads` project. Then open **Leads → Clients**: a business made earlier with two owners keeps working until its people are next saved, and a site already on two businesses stays on both until you remove it from one.
+- **Tests:** `tests/test_lead_clients.py`, `portal` unit tests.
+
+**Lead clients management in the Admin portal (portal UI + small API addition; no AWS resource change; no kit change).** Owners and admins can now add, edit, and remove lead client businesses and their Google e-mails (`owner` or `staff`) directly in **Leads → Clients** (`#/admin/leads?clients=1`) and per project under **Project → Features → Lead card → Client viewers**. `GET /api/admin/leads/clients` also returns `app_url` so the portal shows and copies the `https://leads.<domain>` link.
+- **What you must do:** `plan` and `apply` (or `portal-publish`).
+- **Tests:** `portal` unit & Playwright tests (`lead-clients.test.ts`, `e2e/leads.spec.ts`), `tests/test_portal_app.mjs`, `tests/test_lead_clients.py`.
+
+**Fix: an agent with a live tool now sends its photos, files and links (Lambda change; no AWS resource change; no kit change).** Messages answered through the agent loop (an agent with a library tool or the schedule tool, or mode `auto` when the books are not sure) never offered the version's media. They do now, with the same per-reply limit and no-repeat rule as answers from the books.
+- **What you must do:** your usual `plan` and `apply` (the Chatwoot functions). Existing versions need no republish.
+- **Tests:** `tests/test_chatwoot_media.py`.
+
+**Morning follow-up e-mail for waiting leads (new function, off by default; no kit change).** With `LeadsFollowupEnabled=true`, every morning at 09:00 in India one e-mail to the alerts address lists how many leads are still new on each site after `leads.followupAfterHours` (24), with the oldest wait and the channels, and no names or numbers. Guide: [docs/LEADS.md](docs/LEADS.md), "Morning follow-up e-mail".
+- **What you must do:** nothing unless you want it: set `LeadsFollowupEnabled=true`, then `plan` and `apply`.
+- **Tests:** `tests/test_leads_followup.py` (the list, the e-mail, the template guards).
+
+**New leads to n8n (Lambda change; new permissions only when the workflow engine is installed; no kit change).** With the workflow engine installed and a site's lead setting `sync` on, each new lead of that site (form, Meta lead ad or chat agent) becomes one `lead_sync` job, and a starter flow `engine/flows/lead_sync.json` receives it on n8n. Off by default for every site. Guide: [docs/LEADS.md](docs/LEADS.md), "Sending new leads to n8n".
+- **What you must do:** your usual `plan` and `apply`; then, per site, `{"sync": true}` on its lead settings, and import the flow on the laptop.
+- **Tests:** `tests/test_lead_sync.py`; guards in `tests/test_template_leads_meta.py`; the flow in `tests/test_engine_flow.mjs`.
+
+**Studio's built-in tools: opening hours and taking a lead in the chat (Lambda change; one new permission; no kit change).** Two new tool types for the tool library that need no Google file: **business_hours** (the week's opening hours, holidays and the address, answered by code with the clock, so "abhi khula hai?" is never guessed) and **save_lead** (after the customer says yes, their name and number go to a site's Leads tab with the channel chat). Studio 2.0 steps S2 and S3. Guides: [docs/LEADS.md](docs/LEADS.md), "Leads from the chat agent"; [docs/notes/TOOL-EXECUTION-PLAN.md](docs/notes/TOOL-EXECUTION-PLAN.md), "Built-in tools".
+- **What you must do:** your usual `plan` and `apply` (the chat worker may invoke the leads function, only when lead analytics is installed). Studio's Tools page shows the new types from its develop branch.
+- **Tests:** `tests/test_builtin_tools.py`; `tests/test_template_chatwoot.py` now allows exactly that one Lambda permission.
+
+**The client app at leads.<your domain> (Lambda and web change; no AWS change; no kit change).** A business's people are **clients**, a role of their own apart from the portal's owner, admin and user. They sign in with Google on a small app (`web/leads.html`, published as the site `leads`, or under the portal at `/leads`) and see only their business: new and waiting leads, where they came from, Call and WhatsApp links, status and notes, and a CSV for owners. This replaces the portal screen `#/leads` (no portal rebuild is needed). Guide: [docs/LEADS.md](docs/LEADS.md), "The client app".
+- **What you must do:** `portal-publish`; make a project named `leads` and publish `web/leads.html` (as `index.html`), `web/leads-app.js` and `web/leads-app.css` to it; make a client with `POST /api/admin/leads/clients`.
+- **Tests:** `tests/test_lead_clients.py` (the client role, sign-in, isolation, cross-site rule), `tests/test_portal_switch.mjs` (the Google hand-back), `tests/test_lead_app.mjs`.
+
+**Lead clients: a business sees its own leads (Lambda change; one new permission; no kit change).** The owner makes a client (`/api/admin/leads/clients`) that groups a business's sites and names its people (owner or staff). A named person signed in with Google reads only those sites' leads through `/api/client/leads`: full contacts, status and notes; owners also export. Access follows the person's own e-mail address on every request and ends at once when they are removed or disabled. Guide: [docs/LEADS.md](docs/LEADS.md), "Client access".
+- **What you must do:** your usual `plan` and `apply` (one `PutItem` on the leads table for the portal, limited to `leadbiz#` and `leadmember#` keys), and `portal-publish` when the client screen (next PR) lands.
+- **Tests:** `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`.
+
+**Leads from Meta lead ads, lead alert e-mails, and a channel on every lead (Lambda change; AWS change only with the new switch; no kit change).** With the new stack parameter `LeadsMetaEnabled=true` (off by default; needs `LeadsEnabled=true`), the public leads API answers Meta's lead ad webhook at `/v1/meta`: signed notices only, each lead read from Meta with its Page's token, kept once on the site named for that Page, everything Meta-specific in one secret `leads-meta/<stack name>`. Every lead now has a channel (`form` or `meta_ad`), shown in the Leads tab and a new last CSV column; the same person from both on one day stays one lead. A new setting `leads.alertPerSiteDay` (0 by default) sends one e-mail per new lead to the alerts address, with masked details only. Guide: [docs/LEADS.md](docs/LEADS.md).
+- **What you must do:** nothing. To use Meta lead ads: write the secret, set `LeadsMetaEnabled=true`, `plan` and `apply` (two environment variables and two conditional permissions on the leads function), then set up the webhook in your Meta app as the guide says.
+- **Tests:** `tests/test_leads_meta.py`, `tests/test_template_leads_meta.py`; `tests/test_leads.py` unchanged and passing.
+
 ## 3.0.1
 
 **Fix: night runs on Windows could run a command hidden in text (maintainer tool only; no AWS change; no kit change).** `tools/night.mjs` started `git` and `gh` through `cmd.exe`, so a pull request title or a Plan cell with `"` and `&` could run another command on the laptop. They now start without a shell. The other code scanning alerts of 3.0.0 were checked and are false alarms: [docs/CODEQL_TRIAGE.md](docs/CODEQL_TRIAGE.md).

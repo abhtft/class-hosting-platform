@@ -4,9 +4,7 @@
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarList, Funnel } from '@/components/charts/Bars';
-import { ChartCard, Kpi } from '@/components/charts/ChartCard';
-import { TrendChart } from '@/components/charts/TrendChart';
+import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,16 +12,17 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { Input, Select } from '@/components/ui/input';
 import { Empty, ErrorState, Skeleton } from '@/components/ui/states';
 import { Segmented } from '@/components/ui/segmented';
-import { api } from '@/lib/api';
 import { useCommands } from '@/lib/commands';
-import { collectExport, saveCsv } from '@/lib/exports';
-import { ago, day, num, pct } from '@/lib/format';
-import { STATUSES, funnel, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
+import { collectExport, collectPages, saveCsv } from '@/lib/exports';
+import { ago, day, num } from '@/lib/format';
+import { useTeacher } from '@/lib/teacher-data';
+import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { toast } from '@/lib/toast';
 import { addTag, remove, saveNotes, setStatus } from './actions';
+import { ClientsDialog } from './ClientsDialog';
 import { ForgetDialog, NoticeDialog, TagDialog } from './dialogs';
 import { LeadDrawer } from './LeadDrawer';
 import { LeadsBoard } from './LeadsBoard';
@@ -33,8 +32,7 @@ const L = S.leads;
 
 async function exportAll(slug: string, status: string, q: string) {
   try {
-    const qs = new URLSearchParams(Object.entries({ slug, status, q }).filter(([, v]) => v)).toString();
-    const { csv, rows } = await api<{ csv: string; rows: number }>(`/api/admin/leads/export${qs ? `?${qs}` : ''}`, { role: 'teacher' });
+    const { csv, rows } = await collectPages('/api/admin/leads/export', { slug, status, q }, (n, total) => { if (total > n) toast(L.toast.collecting(n, total), { ms: 1500 }); });
     if (!rows) { toast(L.toast.nothing); return; }
     saveCsv('leads', csv);
     toast(L.toast.exported(rows), { ms: 6000 });
@@ -58,29 +56,16 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
   // When the list was cut at its cap, ask the server for exact counts (only some platforms have them; null means count the list)
   const exact = useResource((signal) => (data.cut ? loadExactSummary(slug, signal) : Promise.resolve(null)), [slug, data.cut], { poll: false }).data;
   const sum = summary(data);
-  const steps = funnel(data.leads, exact?.statuses);
   const points = exact ? exact.days : trend(data.leads);
-  const sources = sourceRows(exact?.sources ?? data.sources);
+  const channels: Record<string, number> = {};
+  for (const l of data.leads) channels[l.channel || 'form'] = (channels[l.channel || 'form'] ?? 0) + 1;
+  const links = sourceRows(exact?.sources ?? data.sources).map((s) => ({ key: s.name, label: s.name, value: s.count }));
+  const statuses = exact?.statuses ?? countBy(data.leads);
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={L.kpi.total} value={num(sum.total)} sub={L.kpi.collecting(sum.collecting)} />
-        <Kpi label={L.kpi.new} value={num(sum.new)} sub={L.kpi.newSub} tone={sum.new ? 'warn' : undefined} />
-        <Kpi label={L.kpi.week} value={num(sum.week)} sub={L.kpi.weekSub(sum.lastWeek)} />
-        <Kpi label={L.kpi.winRate} value={pct(sum.wonShown, sum.closed)} sub={L.kpi.winSub(sum.wonShown, sum.closed)} tone={sum.wonShown ? 'good' : undefined} />
-      </div>
-      <div className="mb-6 grid gap-3 lg:grid-cols-3">
-        <ChartCard interactive title={L.funnel.title} description={L.funnel.description}
-          rows={steps.map((s) => ({ label: L.statuses[s.status], value: `${s.count} (${Math.round(s.share * 100)}%)` }))}>
-          <Funnel onPick={onStatus} steps={steps.map((s) => ({ key: s.status, label: L.statuses[s.status], count: s.count, share: s.share, display: `${Math.round(s.share * 100)}%` }))} />
-        </ChartCard>
-        <ChartCard title={L.trend.title} description={L.trend.description} rows={points.filter((p) => p.count).map((p) => ({ label: p.day, value: String(p.count) }))}
-          footer={data.cut && !exact ? L.trend.partial(data.leads.length) : undefined}>
-          <TrendChart points={points} />
-        </ChartCard>
-        <ChartCard title={L.sources.title} description={L.sources.description} rows={sources.map((s) => ({ label: s.name, value: String(s.count) }))}>
-          {sources.length ? <BarList bars={sources.map((s) => ({ key: s.name, label: s.name, value: s.count, display: num(s.count) }))} /> : <p className="m-0 text-sm text-muted">{L.sources.none}</p>}
-        </ChartCard>
+      <LeadKpis total={sum.total} totalSub={L.kpi.collecting(sum.collecting)} fresh={sum.new} week={sum.week} weekBefore={sum.lastWeek} won={sum.wonShown} closed={sum.closed} />
+      <div className="mb-6">
+        <LeadGraphs counts={statuses} points={points} channels={channels} links={links} onStatus={onStatus} note={data.cut && !exact ? L.trend.partial(data.leads.length) : undefined} />
       </div>
     </>
   );
@@ -123,6 +108,8 @@ export function LeadsPage() {
   const status = route.query.get('status') ?? '';
   const q = route.query.get('q') ?? '';
   const openId = route.parts[2];
+  const clientsOpen = route.query.get('clients') === '1';
+  const platformOwner = useTeacher().data?.staff.role === 'owner';
   const res = useResource((signal) => loadLeads({ slug, status: view === 'table' ? status : '' }, signal), [slug, status, view]);
   const [search, setSearch] = useState(q);
   const [selection, setSelection] = useState<RowSelectionState>({});
@@ -142,11 +129,13 @@ export function LeadsPage() {
   useCommands('leads', [
     { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/admin/leads', { ...query, view: undefined }) },
     { id: 'leads:table', group: 'actions', label: `${L.title}: ${L.views.table}`, run: () => navigate('/admin/leads', { ...query, view: 'table' }) },
+    { id: 'leads:clients', group: 'actions', label: `${L.title}: ${L.clients.title}`, run: () => setQuery({ clients: '1' }) },
     { id: 'leads:export', group: 'actions', label: `${L.title}: ${L.actions.export}`, run: () => exportAll(slug, status, q) },
   ], [slug, status, q, route.query.toString()]);
 
   const actions = data?.available ? (
     <>
+      <Button size="sm" variant="outline" onClick={() => setQuery({ clients: '1' })}><Users />{L.clients.button}</Button>
       <Button size="sm" onClick={() => exportAll(slug, view === 'table' ? status : '', q)}><Download />{L.actions.export}</Button>
       <Menu>
         <MenuTrigger asChild><Button size="sm" variant="ghost" aria-label={L.actions.more}><MoreHorizontal /></Button></MenuTrigger>
@@ -209,7 +198,7 @@ export function LeadsPage() {
               </MenuContent>
             </Menu>
             <Button size="sm" onClick={() => setDialog('tag')}><Tag />{L.bulk.addTag}</Button>
-            <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(res, selected, () => setSelection({}))}><Trash2 />{L.bulk.delete}</Button>
+            {platformOwner ? <Button size="sm" variant="ghost" className="text-danger" onClick={() => remove(res, selected, () => setSelection({}))}><Trash2 />{L.bulk.delete}</Button> : null}
             <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelection({})}>{L.bulk.clear}</Button>
           </div>
         ) : null}
@@ -243,12 +232,13 @@ export function LeadsPage() {
         <LeadDrawer
           lead={lead} open={!!openId} onClose={close}
           onStatus={(s) => lead && setStatus(res, [lead.id], s)}
-          onDelete={() => lead && remove(res, [lead.id], close)}
+          onDelete={platformOwner ? () => lead && remove(res, [lead.id], close) : undefined}
           onSave={(tags, notes) => (lead ? saveNotes(res, lead.id, tags, notes) : Promise.resolve())}
         />
         <TagDialog open={dialog === 'tag'} onOpenChange={(v) => setDialog(v ? 'tag' : '')} count={selected.length} onTag={(t) => { addTag(res, selected, t); setSelection({}); }} />
         <ForgetDialog open={dialog === 'forget'} onOpenChange={(v) => setDialog(v ? 'forget' : '')} onDone={res.reload} />
         <NoticeDialog open={dialog === 'notice'} onOpenChange={(v) => setDialog(v ? 'notice' : '')} current={data.class} onDone={res.reload} />
+        <ClientsDialog open={clientsOpen} onOpenChange={(v) => setQuery({ clients: v ? '1' : undefined })} sites={data.sites} />
       </>
     );
   }

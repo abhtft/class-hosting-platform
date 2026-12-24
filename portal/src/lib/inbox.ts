@@ -48,7 +48,8 @@ export const approveSetting = (tokenId: string, requestId: string, value?: numbe
   post(`/api/admin/tokens/${tokenId}/limit-requests/${requestId}/approve`, value === undefined ? {} : { value });
 export const denySetting = (tokenId: string, requestId: string, reason: string) =>
   post(`/api/admin/tokens/${tokenId}/limit-requests/${requestId}/deny`, { reason });
-export const approveLive = (id: string) => post(`/api/admin/tokens/${id}/live/approve`, { confirm: true });
+/** Approve a waiting Make live. The site that is live today is saved as a version first (a no-op when one already holds it). */
+export const approveLive = async (id: string) => { await post(`/api/admin/tokens/${id}/live/save`, {}); return post(`/api/admin/tokens/${id}/live/approve`, { confirm: true }); };
 export const declineLive = (id: string, note: string) => post(`/api/admin/tokens/${id}/live/decline`, { note });
 export const acceptAccess = (id: string, keepalive = false) => post(`/api/admin/access-requests/${id}/decide`, { action: 'accept' }, keepalive);
 export const rejectAccess = (id: string, note: string) => post(`/api/admin/access-requests/${id}/decide`, { action: 'reject', note });

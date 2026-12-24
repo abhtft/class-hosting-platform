@@ -6,7 +6,7 @@
 <meta name="description" content="Margdarshak Apps user guide: a short, illustrated walk-through for admins and users, with a practice Make live, checklists, troubleshooting and a glossary.">
 <meta name="color-scheme" content="dark light">
 <title>User guide · Margdarshak Apps</title>
-<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Undo demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
+<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Bring back demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="guide.css">
 </head>
@@ -37,6 +37,7 @@
       <button type="button" data-go="admin"><b>I run the platform</b><span>Owner or admin. About 10 minutes.</span></button>
       <button type="button" data-go="user"><b>I build an app or site</b><span>User. About 10 minutes.</span></button>
     </div>
+    <p class="small">A business we work for? Choose <b>I am a client</b> on the start page and sign in with Google to follow your own leads.</p>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the portal's start page with two choices">
     <div class="mk-top"><i></i><i></i><i></i><span>your portal address</span></div>
@@ -46,6 +47,7 @@
       <div class="mk-grid">
         <div class="mk-card tap"><b>I run the platform</b><div class="small">For the owner and admins.</div></div>
         <div class="mk-card tap"><b>I build an app or site</b><div class="small">For users: Google or your token.</div></div>
+        <div class="mk-card"><b>I am a client</b><div class="small">For businesses: follow your leads.</div></div>
       </div>
       <span class="tapnote">Tap the one that fits you</span>
     </div></div>
@@ -57,7 +59,7 @@
     <div class="kick">The one idea to know</div>
     <h2>Preview first, then Make live</h2>
     <div class="flow"><div class="st"><b>Build</b><span class="small">phone or computer</span></div><span class="ar">→</span><div class="st"><b>Publish</b><span class="small">to the preview</span></div><span class="ar">→</span><div class="st"><b>Check</b><span class="small">every page</span></div><span class="ar">→</span><div class="st"><b>Make live</b><span class="small">visitors see it</span></div></div>
-    <p>New work lands on a private preview address first. The real site changes only when a person presses <b>Make live</b>, and <b>Undo</b> brings the last version back.</p>
+    <p>New work lands on a private preview address first. The real site changes only when a person presses <b>Make live</b>, and <b>Bring back</b> returns to an earlier version.</p>
     <p class="small">Try the buttons on the right. Nothing here touches a real site.</p>
     <span class="tag">Needs previews switched on. Without them, publishing goes straight to the live address.</span>
   </div>
@@ -66,8 +68,8 @@
       <div class="site"><div class="hd"><span>Preview address</span><span class="c y">private</span></div><div class="pg"><b data-sim-preview>Version 1</b><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><span class="lbl">Preview</span></div></div>
       <div class="site"><div class="hd"><span>Live address</span><span class="c g">visitors see this</span></div><div class="pg"><b data-sim-live>Nothing yet</b><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div></div></div>
     </div>
-    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Undo</button></div>
-    <div class="simlog" data-sim-log aria-live="polite">Publish, check, make it live, then try Undo.</div>
+    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Bring back</button></div>
+    <div class="simlog" data-sim-log aria-live="polite">Publish, check, make it live, then try Bring back.</div>
   </div>
 </section>
 
@@ -213,12 +215,13 @@
   <div>
     <div class="kick">Admin · projects</div>
     <h2>Look after a project</h2>
-    <p>Tap a project to open its details:</p>
+    <p>Tap a project to open its details. They are in tabs: <b>Overview</b>, <b>Access</b>, <b>Features</b>, and <b>Versions</b> when previews are on.</p>
     <ul class="ticks">
       <li><b>Extend</b> adds days. <b>Take offline</b> hides the site without deleting it.</li>
-      <li><b>User view</b> opens their page for an hour. What you change there is real.</li>
+      <li><b>Access</b> (owner): <b>User view</b> opens their page for an hour, and what you change there is real. <b>New token…</b> replaces a lost or leaked token; the old one stops at once.</li>
       <li><b>Revoke</b> stops the token for good. The live site stays as it is.</li>
-      <li><b>Features:</b> switch on Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button and more. <b>All features</b> does them all and shows what will change first.</li>
+      <li><b>Features:</b> switch on Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button and more. <b>All features</b> does them all and shows what will change first. Switching one off asks first and says what stops.</li>
+      <li><b>Test, Internal, Client or Template:</b> the owner tags each project in <b>Tag and store</b> on Overview. The tag shows on its card, and you can filter by it.</li>
     </ul>
     <p class="small">In the Table view, tick several projects to extend, take offline or export them at once.</p>
   </div>
@@ -271,9 +274,10 @@
     <p>With a site's <b>Lead card</b> on, visitors can leave their name and phone or e-mail. Every site's leads meet here.</p>
     <ul class="ticks">
       <li><b>Board:</b> drag a card from New to Contacted, Qualified, Won, Lost or Spam.</li>
-      <li><b>A lead's panel:</b> Call, WhatsApp and E-mail buttons, plus your own notes and tags.</li>
-      <li><b>Export CSV</b> holds names and numbers: keep the file safe.</li>
-      <li><b>Delete a person…</b> removes someone's details from every site when they ask.</li>
+      <li><b>A lead's panel:</b> Call, WhatsApp and E-mail buttons, plus notes and tags. A client's team sees the notes; only the platform team sees tags.</li>
+      <li><b>Level and Needs reply:</b> each lead is Hot, Interested or Neutral, and a mark shows who is waiting for an answer.</li>
+      <li><b>Clients:</b> connect a business to its sites, so its people see their own leads in the client app.</li>
+      <li><b>Only the owner</b> can <b>Export CSV</b> (it holds names and numbers: keep it safe), delete a lead, or use <b>Delete a person…</b> when someone asks.</li>
     </ul>
     <span class="tag">Needs leads switched on</span>
   </div>
@@ -321,6 +325,32 @@
           <div class="mk-card"><b>Platform</b><div class="small">Worker · Version and updates</div></div>
           <div class="mk-card tap"><b>A new version is out</b><div class="small">Nothing updates by itself.</div></div>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="One address for a client">
+  <div>
+    <div class="kick">Admin · Clients</div>
+    <h2>One address for everything a client gets</h2>
+    <p>Send a client to <b>clients.</b> followed by your domain (with no domain of your own: your portal address followed by <b>/clients</b>). One Google sign-in shows only what they have.</p>
+    <ul class="ticks">
+      <li><b>Leads:</b> their own enquiries and insights.</li>
+      <li><b>Bot:</b> try the bot by typing or speaking before WhatsApp is connected. Add their address in Studio under <b>Who can try this bot</b>, then make a version live. It is a test: no lead is saved.</li>
+      <li><b>Website:</b> the live and preview sites, and what visitors wrote with the Feedback form.</li>
+      <li><b>For you:</b> up to 10 <b>https</b> links you add to the business, such as a plan to approve or a report. Anyone who has a link can pass it on.</li>
+      <li><b>Invite:</b> in <b>Leads → Clients</b>, press <b>Copy invite</b> and send it.</li>
+    </ul>
+    <span class="tag">Needs leads switched on</span>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the client app on a phone">
+    <div class="mk-top"><i></i><i></i><i></i><span>clients.your-domain</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div class="on">Home</div><div>Leads</div><div>Bot</div><div>Website</div></div>
+      <div class="mk-main">
+        <div class="mk-card"><b>Sunrise Bakery</b><div class="small">3 enquiries waiting</div></div>
+        <div class="mk-card tap"><b>For you</b><div class="small">Plan to approve · Report</div></div>
       </div>
     </div>
   </div>
@@ -453,7 +483,7 @@
       <li><b>Check:</b> open the preview and look at every page, on a phone too.</li>
       <li><b>Make live:</b> press it on the Publish page. Your real address now shows it.</li>
     </ol>
-    <p>Made a mistake? <b>Undo</b> brings back the version before.</p>
+    <p>Made a mistake? Open <b>Versions</b> and press <b>Bring back</b> on the one you want.</p>
     <div class="note">If an admin checks every change, the button says <b>Ask to make live</b>. If they decline, their note shows on your page.</div>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the Publish page with three steps">
@@ -504,8 +534,8 @@
   <div>
     <div class="kick">Help</div>
     <h2>Something went wrong?</h2>
-    <details><summary>I lost my token</summary><p>Admin: open the project and press Copy on its card. User: ask an admin. Google sign-in avoids tokens altogether.</p></details>
-    <details><summary>"That token did not work"</summary><p>It was mistyped, has expired or was replaced. Copy it again from the admin's message, or ask for a new one.</p></details>
+    <details><summary>I lost my token</summary><p>Owner: open the project, then <b>Access</b>, and press Copy. If it cannot be shown, or someone else may have it, press <b>New token…</b>: the old one stops at once and the site stays online. User: ask an admin. Google sign-in avoids tokens altogether.</p></details>
+    <details><summary>"That token did not work"</summary><p>It was mistyped, has expired or was replaced. Copy it again from the newest message you were sent, or ask for a new one.</p></details>
     <details><summary>I published but the live site did not change</summary><p>With previews on, your work went to the preview address. Open it, check it and press Make live.</p></details>
     <details><summary>The site still shows the old version</summary><p>Wait about 30 seconds, then refresh hard (Ctrl+Shift+R, or pull down on a phone).</p></details>
     <details><summary>Make live is waiting</summary><p>An admin checks every change on this project. Your request is in their Inbox.</p></details>
@@ -532,16 +562,19 @@
         <tr><td><b>Site address</b></td><td>The public web address. Visitors see the live version here.</td></tr>
         <tr><td><b>Preview address</b></td><td>A private second address where new work lands first, with a small Preview label.</td></tr>
         <tr><td><b>Make live</b></td><td>Copies the preview to the site address. Only a signed-in person can press it.</td></tr>
-        <tr><td><b>Undo</b></td><td>Puts back the version that was live before. The last five are kept.</td></tr>
+        <tr><td><b>Bring back</b></td><td>Makes an older version live again. The last ten versions are kept.</td></tr>
         <tr><td><b>Inbox</b></td><td>The admin's list of everything waiting: more time, extras, new projects, Make live, feedback.</td></tr>
         <tr><td><b>Extend</b></td><td>Adds days to a project's end date.</td></tr>
         <tr><td><b>Take offline</b></td><td>Hides a site from visitors without deleting it. Bring online puts it back.</td></tr>
+        <tr><td><b>New token</b></td><td>Replaces a project's token. The old one stops at once, and the site stays online.</td></tr>
         <tr><td><b>Revoke</b></td><td>Stops a token for good. The live site is not changed. Cannot be undone.</td></tr>
         <tr><td><b>Feature switch</b></td><td>A per-project switch such as Backend, Platform AI, Platform storage, Platform knowledge, Custom domain or Lead card. All start off.</td></tr>
         <tr><td><b>Backend</b></td><td>A small function behind the site at /api/…, with a monthly allowance of runs.</td></tr>
         <tr><td><b>Platform AI</b></td><td>AI answers inside an app, up to a spending cap the admin sets.</td></tr>
         <tr><td><b>Platform knowledge</b></td><td>Books an app answers from, naming the source. The Library is the shared shelf.</td></tr>
         <tr><td><b>Lead card</b></td><td>An Enquire card on a site that collects a visitor's contact.</td></tr>
+        <tr><td><b>Client</b></td><td>A business whose people sign in to the client app and see only their own leads.</td></tr>
+        <tr><td><b>Test, Internal, Client, Template</b></td><td>The tag that says what a project is for. Every project starts as Test.</td></tr>
         <tr><td><b>Starter kit</b></td><td>The project folder for building on a computer, with the npm run commands.</td></tr>
         <tr><td><b>Connector</b></td><td>Adds the portal to the Claude app, so you can build by chatting.</td></tr>
         <tr><td><b>Admin console, My workspace</b></td><td>The admin side and the user side of the portal.</td></tr>

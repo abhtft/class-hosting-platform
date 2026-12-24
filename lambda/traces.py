@@ -423,9 +423,9 @@ def remind(now, publish):
         month = time.strftime("%Y-%m", time.gmtime(now))
         if portal.db().counter_add(f"trremind#{month}", 1, limit=1, ttl=now + 40 * DAY, now=now) is None:
             return None  # already sent this month
-        publish("Student platform: traces will expire soon",
+        publish("Platform: traces will expire soon",
                 f"The oldest stored answer traces (from {st['oldest']['day']}) expire in {st['days_left']} days. Traces are deleted automatically after 30, 60 or 90 days. "
-                "If you want to keep them, open the teacher page, go to the Traces tab and choose Download archive. The file may contain personal text, so keep it safe.")
+                "If you want to keep them, open the admin console, go to Insights, Traces and choose Download archive. The file may contain personal text, so keep it safe.")
         return st["days_left"]
     except Exception:
         return None
@@ -528,7 +528,7 @@ def check_drift(day, data, baseline, publish, now):
         return None
     if portal.db().counter_add(f"trdrift#{day}", 1, limit=1, ttl=int(now) + 10 * DAY, now=int(now)) is None:
         return None
-    publish("Student platform: answers changed on " + day, "\n".join(problems) + "\n\nOpen the Traces tab to see the answers of that day. A jump in refusals often means a book changed, a limit was lowered or the AI model behaves differently.")
+    publish("Platform: answers changed on " + day, "\n".join(problems) + "\n\nOpen the Traces tab to see the answers of that day. A jump in refusals often means a book changed, a limit was lowered or the AI model behaves differently.")
     return problems
 
 

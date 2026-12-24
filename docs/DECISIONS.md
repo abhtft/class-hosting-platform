@@ -2,6 +2,35 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-24: One client address, clients.<domain>, published by the platform
+
+- **One address for everything a client gets**, instead of a link per feature: the owner asked for it. `leads.<domain>` said "leads only".
+- **`portal-publish` writes it to `sites/clients/`**, so no new AWS resource and no project to make by hand. The price: `clients`, `leads` and `chat` are reserved names, and a project that already holds `clients` is left untouched (the app then stays under the portal only).
+- **Links instead of a screen per feature:** a title and an `https` address on the business covers plans, teach sessions, the inbox and reports without joining Studio's records to the portal's. Only the owner sets them, since a link may be a key.
+- **A tester sees a bot's counts, never its conversations:** four totals help a client judge the bot; questions and contacts stay in Studio.
+- **Visitor messages reuse the site Feedback rows**, so the client, the user and the owner close the same message.
+- **`leads.<domain>` stays trusted** (CORS, sign-in return) for copies published by hand before.
+
+## 2026-12-24: A client tries their bot in the client app, gated by a list on the bot
+
+- **The list is on the agent** (`testers`, Studio), not on the lead client: the owner asked to map e-mails per bot, and a tester need not see leads. The `tester#` item only says where to look; the agent's list is read on every request, so removal is immediate.
+- **A dry run, not the site chat's path:** the answer must create no lead, hand nobody over and store nothing, so it uses the same dry turn as Studio's test chat.
+- **Voice is the browser's own recognition:** no audio reaches the platform, no cost, no new permission. It is only a way to type.
+- **No installable app (no manifest):** the home-screen icon opens the browser, where Google sign-in and speech work; an iPhone standalone window has trouble with both.
+
+ a new master token without being remade
+
+- **What.** **New token** on a project's Access tab (`POST /api/admin/tokens/{id}/token/new`, owner only). The project keeps its id, which is the hash of its FIRST token and is what everything hangs on; the item gains `token_hash`, the hash of its token now, and one record `mtok#<hash[:32]>` says which project a newer token opens (`lambda/master_token.py`).
+- **Why.** Projects made before 9 December have no token that can be shown, and a token that leaked could only be ended by revoking the project and making another. This replaces "rotation stays revoke and remake" below.
+- **Old sign-ins end at once.** A session's subject carries a short mark of the token it came from. A project that never had a new token has no mark, so every session and connector sign-in from before this version keeps working.
+- **Cost.** One more read on a sign-in with a renewed token, and nothing on every other call. No AWS resource or permission. Members' own tokens (`mdp_`) and Playground deploys do not change.
+
+## 2026-12-20: The agent route offers and sends media like the books route
+
+- **What.** `chatwoot_agent.answer` puts the version's media list in the agent's prompt and reads the `MEDIA:` line from the final answer, through the same two functions as the books route (`media_prompt`, `take_media`). Same per-reply limit, no resending, nothing sent with a fallback.
+- **Why.** Tool-first routing (below) moved every message of an agent with a live tool to the agent route, which had no media: a coaching desk with a schedule tool never sent its fee photos or brochures. It was a listed gap, not a choice.
+- **Cost & limits.** The list adds input tokens to each agent-loop model call of an agent that has media; the loop's token budget is raised by twice the list's size so a long list does not end a tool turn early. Conversation history, the date and the version's model choice still do not reach the agent route.
+
 ## 2026-12-10: App baseline: a shell the kit keeps current, a mild platform layer, and no per-site 404 status yet
 
 - **What.** Phases A to C of [future/APP_BASELINE_PLAN.md](future/APP_BASELINE_PLAN.md) (guide [APP_BASELINE.md](APP_BASELINE.md)): the kit's managed folder `frontend/src/platform/` (shell, router, not-found, crash screen, messages, theme), the student's own `site.json` and `LegalPages.tsx`, core checks that block a deploy (shell, not-found page, title and description, language, privacy page; the owner's D1) and warnings for the rest, the `app-baseline` add-on for older apps, and at publish: absolute share picture, canonical address, `robots.txt` and `sitemap.xml` (only for a page with the kit's share tags), a public Report page, and three added headers on student sites.
@@ -202,6 +231,16 @@ Newest first. Each entry says what was decided, why, and what it costs us.
 - **Why.** Classes that run without preview subdomains can still build and update sites directly from Claude while preserving explicit user confirmation and conflict guards, and students with backends switched on can iterate on `/api/...` routes and debug errors inside the same chat.
 - **Limit.** Plain pages and single-file Python 3.12 backends only. A personal project with computer-kit files (`package.json`, Node backends, pictures) stays read-only from chat.
 
+## 2026-12-23: With previews on, a live site's code changes only by Make live
+- **Decision.** "Preview first" is no longer a switch per project. With `PreviewEnabled` every live publish by a token is refused, old deploy keys are refused, and the portal's uploads go to the preview. Only a person signed in to the portal presses Make live. Each user presses it for their own project; the admin's approval stays optional and off.
+- **Why.** The owner wants no sudden changes on live sites. A switch per project left the door open for older kits, the Upload page and deploy keys, so an AI editor with the token could still change a live site.
+- **Cost/limits.** A backend's keys, books and the domain are not part of a publish and still reach live at once. A live backend can't change between Python and Node. With `PreviewEnabled` off nothing changes.
+
 ## Earlier
 - Models: Gemini with several keys in turns and OpenRouter as the last way; Amazon Bedrock (Claude) as a selectable provider per version, the other provider as the spare.
 - Deploy only from a clean committed tree through a change set that is shown and then executed on the owner's yes; Checkov and cfn-lint first.
+
+## 2026-12-23: A live bug is worked on in a copy on dev, handed over with a one-time code
+- **Decision.** Copy to dev packs a project on live and brings it in on dev, each step pressed by a person signed in there. The two servers share no key: a code that works once, for 10 minutes, is the whole permission. Key values go only when ticked.
+- **Why.** Most bugs are expected in the platform, and a copy beside `develop` shows them without touching customers. A standing link between the platforms would let a break-in on dev reach live.
+- **Cost/limits.** No customer data comes along, so a bug that depends on it may not show. Nothing is copied back: a platform fix is released, a site fix is deployed and made live on the live project.

@@ -11,6 +11,9 @@ __pycache__/
 .class-platform/
 dist/
 
+# saved output of "setup.mjs plan" (it names the account's resources)
+/plan*.txt
+
 # scratch notes and pasted transcripts: never commit
 .temp/
 

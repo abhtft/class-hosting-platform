@@ -6,7 +6,7 @@
 <meta name="description" content="Margdarshak Apps user guide: a short, illustrated walk-through for admins and users, with a practice Make live, checklists, troubleshooting and a glossary.">
 <meta name="color-scheme" content="dark light">
 <title>User guide (हिंदी) · Margdarshak Apps</title>
-<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Undo demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
+<meta name="claude:search" content="Interactive slide-by-slide user guide for Margdarshak Apps, a platform where admins create website projects and users build, preview and publish their sites. Admin, User and Help tracks with drawn screens, a progress bar, a practice Make live and Bring back demo, checklists, troubleshooting and a searchable glossary. Dark neutral onboarding walkthrough.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="guide.css">
 </head>
@@ -37,6 +37,7 @@
       <button type="button" data-go="admin"><b>मैं platform चलाता/चलाती हूँ</b><span>Owner या admin. लगभग 10 मिनट.</span></button>
       <button type="button" data-go="user"><b>मैं app या site बनाता/बनाती हूँ</b><span>User. लगभग 10 मिनट.</span></button>
     </div>
+    <p class="small">आप वह business हैं जिसके लिए हम काम करते हैं? Start page पर <b>I am a client</b> चुनें और Google से sign in करके अपनी leads देखें।</p>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the portal's start page with two choices">
     <div class="mk-top"><i></i><i></i><i></i><span>your portal address</span></div>
@@ -46,6 +47,7 @@
       <div class="mk-grid">
         <div class="mk-card tap"><b>I run the platform</b><div class="small">For the owner and admins.</div></div>
         <div class="mk-card tap"><b>I build an app or site</b><div class="small">For users: Google or your token.</div></div>
+        <div class="mk-card"><b>I am a client</b><div class="small">For businesses: follow your leads.</div></div>
       </div>
       <span class="tapnote">Tap the one that fits you</span>
     </div></div>
@@ -57,7 +59,7 @@
     <div class="kick">बस एक बात समझ लें</div>
     <h2>पहले preview, फिर Make live</h2>
     <div class="flow"><div class="st"><b>बनाएँ</b><span class="small">phone या computer</span></div><span class="ar">→</span><div class="st"><b>Publish</b><span class="small">preview पर</span></div><span class="ar">→</span><div class="st"><b>जाँचें</b><span class="small">हर page</span></div><span class="ar">→</span><div class="st"><b>Make live</b><span class="small">visitors को दिखेगा</span></div></div>
-    <p>नया काम पहले एक private preview address पर जाता है। असली site तभी बदलती है जब कोई <b>Make live</b> दबाता है, और <b>Undo</b> पिछला version वापस ले आता है।</p>
+    <p>नया काम पहले एक private preview address पर जाता है। असली site तभी बदलती है जब कोई <b>Make live</b> दबाता है, और <b>Bring back</b> पुराना version वापस ले आता है।</p>
     <p class="small">दाईं तरफ (phone पर नीचे) के buttons आज़माएँ। इससे किसी असली site पर कोई असर नहीं होता।</p>
     <span class="tag">इसके लिए previews चालू होने चाहिए। बंद हों तो publish सीधे live address पर जाता है।</span>
   </div>
@@ -66,8 +68,8 @@
       <div class="site"><div class="hd"><span>Preview address</span><span class="c y">private</span></div><div class="pg"><b data-sim-preview>Version 1</b><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><span class="lbl">Preview</span></div></div>
       <div class="site"><div class="hd"><span>Live address</span><span class="c g">visitors see this</span></div><div class="pg"><b data-sim-live>Nothing yet</b><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div></div></div>
     </div>
-    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Undo</button></div>
-    <div class="simlog" data-sim-log aria-live="polite">Publish करें, जाँचें, live करें, फिर Undo आज़माएँ।</div>
+    <div class="simbar"><button type="button" class="btn" data-sim="publish">Publish a new preview</button><button type="button" class="btn pri" data-sim="live">Make live</button><button type="button" class="btn" data-sim="undo">Bring back</button></div>
+    <div class="simlog" data-sim-log aria-live="polite">Publish करें, जाँचें, live करें, फिर Bring back आज़माएँ।</div>
   </div>
 </section>
 
@@ -213,12 +215,13 @@
   <div>
     <div class="kick">Admin · projects</div>
     <h2>Project की देखभाल</h2>
-    <p>किसी project पर tap करके उसकी details खोलें:</p>
+    <p>किसी project पर tap करके उसकी details खोलें। वे tabs में हैं: <b>Overview</b>, <b>Access</b>, <b>Features</b>, और previews चालू हों तो <b>Versions</b>।</p>
     <ul class="ticks">
       <li><b>Extend</b> दिन बढ़ाता है। <b>Take offline</b> site को delete किए बिना छिपाता है।</li>
-      <li><b>User view</b> उनका page एक घंटे के लिए खोलता है। वहाँ किए गए बदलाव असली होते हैं।</li>
+      <li><b>Access</b> (owner): <b>User view</b> उनका page एक घंटे के लिए खोलता है, और वहाँ किए गए बदलाव असली होते हैं। <b>New token…</b> खोए या leak हुए token को बदलता है; पुराना तुरंत बंद हो जाता है।</li>
       <li><b>Revoke</b> token को हमेशा के लिए बंद करता है। Live site जैसी है वैसी रहती है।</li>
-      <li><b>Features:</b> Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button आदि चालू करें। <b>All features</b> सब एक साथ करता है और पहले बताता है कि क्या बदलेगा।</li>
+      <li><b>Features:</b> Backend, Platform AI, Platform storage, Platform knowledge, Custom domain, Lead card, Feedback button आदि चालू करें। <b>All features</b> सब एक साथ करता है और पहले बताता है कि क्या बदलेगा। कोई feature बंद करने पर पहले पूछा जाता है और बताया जाता है कि क्या रुकेगा।</li>
+      <li><b>Test, Internal, Client या Template:</b> owner Overview के <b>Tag and store</b> में हर project पर tag लगाता है। Tag उसके card पर दिखता है और आप उससे filter कर सकते हैं।</li>
     </ul>
     <p class="small">Table view में कई projects पर tick लगाकर एक साथ extend, offline या export करें।</p>
   </div>
@@ -271,9 +274,10 @@
     <p>किसी site का <b>Lead card</b> चालू हो तो visitors अपना नाम और phone या e-mail छोड़ सकते हैं। सभी sites की leads यहाँ मिलती हैं।</p>
     <ul class="ticks">
       <li><b>Board:</b> card को New से Contacted, Qualified, Won, Lost या Spam में खींचें।</li>
-      <li><b>Lead का panel:</b> Call, WhatsApp और E-mail buttons, साथ में आपके notes और tags।</li>
-      <li><b>Export CSV</b> में नाम और numbers होते हैं: file सुरक्षित रखें।</li>
-      <li><b>Delete a person…</b> कोई कहे तो उसकी जानकारी हर site से हटाता है।</li>
+      <li><b>Lead का panel:</b> Call, WhatsApp और E-mail buttons, साथ में notes और tags। Notes client की team को भी दिखते हैं; tags सिर्फ platform team को।</li>
+      <li><b>Level और Needs reply:</b> हर lead Hot, Interested या Neutral होती है, और एक निशान बताता है कि कौन जवाब के इंतज़ार में है।</li>
+      <li><b>Clients:</b> किसी business को उसकी sites से जोड़ें, ताकि उसके लोग client app में अपनी leads देखें।</li>
+      <li><b>सिर्फ owner</b> ही <b>Export CSV</b> कर सकता है (उसमें नाम और numbers होते हैं: सुरक्षित रखें), lead delete कर सकता है, या किसी के कहने पर <b>Delete a person…</b> इस्तेमाल कर सकता है।</li>
     </ul>
     <span class="tag">Leads चालू होना चाहिए</span>
   </div>
@@ -321,6 +325,32 @@
           <div class="mk-card"><b>Platform</b><div class="small">Worker · Version and updates</div></div>
           <div class="mk-card tap"><b>A new version is out</b><div class="small">Nothing updates by itself.</div></div>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-part="admin" data-title="One address for a client">
+  <div>
+    <div class="kick">Admin · Clients</div>
+    <h2>Client को जो मिलता है, सब एक address पर</h2>
+    <p>Client को <b>clients.</b> के आगे अपना domain लिखकर भेजें (अपना domain न हो तो: portal address के आगे <b>/clients</b>)। एक Google sign-in से वही दिखता है जो उनका है।</p>
+    <ul class="ticks">
+      <li><b>Leads:</b> उनकी अपनी enquiries और insights।</li>
+      <li><b>Bot:</b> WhatsApp जोड़ने से पहले bot को लिखकर या बोलकर आज़माएँ। Studio में <b>Who can try this bot</b> में उनका address जोड़ें, फिर कोई version live करें। यह test है: कोई lead save नहीं होती।</li>
+      <li><b>Website:</b> live और preview sites, और visitors ने Feedback form में जो लिखा।</li>
+      <li><b>For you:</b> business में आपके जोड़े हुए 10 तक <b>https</b> links, जैसे approve करने वाला plan या report। Link जिसके पास है, वह आगे भेज सकता है।</li>
+      <li><b>Invite:</b> <b>Leads → Clients</b> में <b>Copy invite</b> दबाकर भेजें।</li>
+    </ul>
+    <span class="tag">Leads चालू होना चाहिए</span>
+  </div>
+  <div class="mk" role="img" aria-label="Drawing of the client app on a phone">
+    <div class="mk-top"><i></i><i></i><i></i><span>clients.your-domain</span></div>
+    <div class="mk-b">
+      <div class="mk-side"><div class="on">Home</div><div>Leads</div><div>Bot</div><div>Website</div></div>
+      <div class="mk-main">
+        <div class="mk-card"><b>Sunrise Bakery</b><div class="small">3 enquiries बाकी</div></div>
+        <div class="mk-card tap"><b>For you</b><div class="small">Approve करने वाला plan · Report</div></div>
       </div>
     </div>
   </div>
@@ -453,7 +483,7 @@
       <li><b>जाँचें:</b> preview खोलें और हर page देखें, phone पर भी।</li>
       <li><b>Make live:</b> Publish page पर दबाएँ। अब आपका असली address यही दिखाता है।</li>
     </ol>
-    <p>गलती हो गई? <b>Undo</b> पिछला version वापस लाता है।</p>
+    <p>गलती हो गई? <b>Versions</b> खोलें और जो version चाहिए उस पर <b>Bring back</b> दबाएँ।</p>
     <div class="note">अगर admin हर बदलाव जाँचता है, तो button पर <b>Ask to make live</b> लिखा होता है। Decline होने पर उनका note आपके page पर दिखता है।</div>
   </div>
   <div class="mk" role="img" aria-label="Drawing of the Publish page with three steps">
@@ -504,8 +534,8 @@
   <div>
     <div class="kick">Help</div>
     <h2>कुछ गड़बड़ हुई?</h2>
-    <details><summary>मेरा token खो गया</summary><p>Admin: project खोलें और उसके card पर Copy दबाएँ। User: admin से माँगें। Google sign-in में token की ज़रूरत ही नहीं।</p></details>
-    <details><summary>"That token did not work"</summary><p>Token गलत type हुआ, expire हो गया या बदल दिया गया है। Admin के message से फिर copy करें, या नया माँगें।</p></details>
+    <details><summary>मेरा token खो गया</summary><p>Owner: project खोलें, फिर <b>Access</b>, और Copy दबाएँ। Token दिखाया न जा सके, या किसी और के पास पहुँच गया हो, तो <b>New token…</b> दबाएँ: पुराना तुरंत बंद होता है और site online रहती है। User: admin से माँगें। Google sign-in में token की ज़रूरत ही नहीं।</p></details>
+    <details><summary>"That token did not work"</summary><p>Token गलत type हुआ, expire हो गया या बदल दिया गया है। आपको भेजे गए सबसे नए message से फिर copy करें, या नया माँगें।</p></details>
     <details><summary>Publish किया पर live site नहीं बदली</summary><p>Previews चालू हों तो आपका काम preview address पर गया है। उसे खोलें, जाँचें और Make live दबाएँ।</p></details>
     <details><summary>Site अभी भी पुराना version दिखा रही है</summary><p>लगभग 30 seconds रुकें, फिर hard refresh करें (Ctrl+Shift+R, या phone पर नीचे खींचें)।</p></details>
     <details><summary>Make live इंतज़ार में है</summary><p>इस project पर admin हर बदलाव जाँचता है। आपकी request उनके Inbox में है।</p></details>
@@ -532,16 +562,19 @@
         <tr><td><b>Site address</b></td><td>Public web address। Visitors को यहाँ live version दिखता है।</td></tr>
         <tr><td><b>Preview address</b></td><td>एक private दूसरा address जहाँ नया काम पहले आता है, छोटे Preview label के साथ।</td></tr>
         <tr><td><b>Make live</b></td><td>Preview को site address पर copy करता है। इसे सिर्फ sign in किया हुआ व्यक्ति दबा सकता है।</td></tr>
-        <tr><td><b>Undo</b></td><td>पहले वाला live version वापस लाता है। आखिरी पाँच रखे जाते हैं।</td></tr>
+        <tr><td><b>Bring back</b></td><td>पुराना version फिर से live करता है। आखिरी दस versions रखे जाते हैं।</td></tr>
         <tr><td><b>Inbox</b></td><td>Admin की list जिसमें सब pending चीज़ें हैं: more time, extras, नए projects, Make live, feedback।</td></tr>
         <tr><td><b>Extend</b></td><td>Project की आखिरी तारीख में दिन जोड़ता है।</td></tr>
         <tr><td><b>Take offline</b></td><td>Site को delete किए बिना visitors से छिपाता है। Bring online वापस लाता है।</td></tr>
+        <tr><td><b>New token</b></td><td>Project का token बदलता है। पुराना तुरंत बंद हो जाता है और site online रहती है।</td></tr>
         <tr><td><b>Revoke</b></td><td>Token को हमेशा के लिए बंद करता है। Live site नहीं बदलती। इसे वापस नहीं कर सकते।</td></tr>
         <tr><td><b>Feature switch</b></td><td>हर project का switch, जैसे Backend, Platform AI, Platform storage, Platform knowledge, Custom domain या Lead card। सब शुरू में off होते हैं।</td></tr>
         <tr><td><b>Backend</b></td><td>Site के पीछे /api/… पर एक छोटा function, जिसकी महीने की runs सीमित होती हैं।</td></tr>
         <tr><td><b>Platform AI</b></td><td>App के अंदर AI के जवाब, admin की तय की हुई खर्च सीमा तक।</td></tr>
         <tr><td><b>Platform knowledge</b></td><td>वे books जिनसे app जवाब देता है और source बताता है। Library साझा shelf है।</td></tr>
         <tr><td><b>Lead card</b></td><td>Site पर एक Enquire card जो visitor का contact लेता है।</td></tr>
+        <tr><td><b>Client</b></td><td>वह business जिसके लोग client app में sign in करके सिर्फ अपनी leads देखते हैं।</td></tr>
+        <tr><td><b>Test, Internal, Client, Template</b></td><td>वह tag जो बताता है कि project किस लिए है। हर project Test से शुरू होता है।</td></tr>
         <tr><td><b>Starter kit</b></td><td>Computer पर बनाने का project folder, npm run commands के साथ।</td></tr>
         <tr><td><b>Connector</b></td><td>Portal को Claude app में जोड़ता है, ताकि आप chat करके बना सकें।</td></tr>
         <tr><td><b>Admin console, My workspace</b></td><td>Portal का admin वाला हिस्सा और user वाला हिस्सा।</td></tr>

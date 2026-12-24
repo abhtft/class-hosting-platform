@@ -36,6 +36,12 @@ Errors: `400` invalid field or reserved name; `409` the explicit slug is taken.
 ### `POST /api/admin/tokens/{id}/token`
 Teacher session required. Shows the project's master token again: `200 { "token": "mds_…", "shown_at": <epoch> }` with `cache-control: no-store`. Sets `token_shown_at` on the project and logs `master_token_shown` (teacher, slug, request id; never the token). `404` for an unknown project, a project made before tokens were kept, or a Google-made project (none has a master token); `409` if the project is revoked, or the platform's signing secret changed since the token was made (the token still signs in but cannot be shown); `429` after `tokens.revealsPerHour` shows in one clock hour. A student session cannot call it (`401`). The token list (`GET /api/admin/tokens`) never carries a token.
 
+### `POST /api/admin/tokens/{id}/token/new`
+Owner only. Gives the project a new master token: `200 { "token": <token view> }`; the new token itself is shown by the route above. The old token stops at once, and so does every session and Claude connector sign-in made with it (`401`, "This project has a new token."). The site, its settings, its members' own tokens and the project's id stay as they are. It also gives a project made before tokens were kept a token that can be shown. `409` for a revoked project, or one people open with Google (each person has their own token). It is in Settings, Activity.
+
+### `GET /api/admin/tokens/{id}/backend/logs?minutes=&limit=&errors=1`
+Owner only (a log line can hold what a visitor typed). The same answer as `GET /api/student/backend/logs` for that project, `cache-control: no-store`. The project's Overview uses it with `errors=1` for the last 24 hours.
+
 ### `GET /api/admin/feedback`
 Teacher session required. → `200 { "portal": [ ... ], "open": <n>, "apps": [ { "token_id", "slug", "student_name", "count", "messages": [ { "id", "message", "created_at", "visitor" } ] } ] }`. Lists portal feedback (from student tokens and `fb#` portal items, open first then newest first) and a read-only summary of each storage-enabled student app's `feedback` collection (skipping `class_quality` thumbs records).
 
@@ -59,6 +65,12 @@ Archives the site now (moved to `archive/<slug>/`). → `200 { "token": <view> }
 
 ### `POST /api/admin/tokens/{id}/online`
 Restores an archived site from `archive/<slug>/` and leaves the expiry unchanged. → `200 { "token": <view> }`. `409` if the token is revoked, the site is already online, or the token has expired (extend it instead).
+
+### `POST /api/admin/tokens/{id}/store`
+Owner only. Body: any of `{ "tag": "test" | "template" | "client", "show": true, "agreed": true, "card": {...} }` (docs/STORE_LIST.md). `card` is saved whole: `name`, `name_hi` (up to 80 characters), `category` (60), `line`, `line_hi` (160), `languages` (6), `features`, `features_hi` (12), `kind` (`website`, `bot`, `website and bot`), `own`, `picture` (a file name) and `order` (0 to 9999). A changed tag clears `show` and `agreed` unless the same call sets them. → `200 { "token": <view> }`, whose `store` block is `{ tag, show, agreed, card, blocked, listed }`: `blocked` says in words what keeps the project off the list. `400` for a wrong field; `409` when `show: true` is not possible yet, with the reason.
+
+### `GET /api/store-list`
+Public, no sign-in. → `200 { "format": 1, "items": [...], "clients": [...] }`: the template and client projects with Show on store ticked, as cards (docs/STORE_LIST.md). `cache-control: public, max-age=60`.
 
 ### `POST /api/admin/tokens/{id}/public-name`
 Body `{ "name": "basera" }`. Gives the project a second, public name that serves the same site (docs/PUBLIC_NAME.md); an empty name removes it. The name follows the site-name rules (1-30 lowercase letters, digits, hyphen; not reserved). → `200 { "token": <view> }` where the view now has `url` (the public address), `alias` (`""` when none) and `original_url` (the real address). `400` for an invalid name or the project's own name, `409` when the name is taken or the project is revoked, `502` when the site could not be copied (nothing changed).
@@ -126,6 +138,8 @@ Body, any of:
 | `jobs_minutes` | integer 1 to 15 | the time limit of one job (default 5) |
 
 → `200 { "token": <view> }`. `400` invalid value; `503` backends are not set up on this server.
+
+`GET /api/admin/tokens/{id}/backend/env` and `PUT /api/admin/tokens/{id}/backend/env/all` are the keys editor for the owner and admins (not owner-only), with the same body and answers as the user's routes under Backend below. Opening the editor and saving both show in Settings, Activity (who, when, which project), never a value.
 
 ### `POST /api/admin/tokens/{id}/ai`
 Class AI connector (needs `AiEnabled`; see AI_CONNECTOR.md). Body, any of:
@@ -238,6 +252,8 @@ Public, no sign-in. Body `{ "site": "alice.apps.example.edu", "reason": "harmful
 | `POST /api/student/backend/publish` | none | validates the uploaded zip and creates or updates `sd-<slug>`; `200 { "token": <view> }` (state `creating`) |
 | `PUT /api/student/backend/env` | `{ "name": "API_KEY", "value": "..." }` | `200 { "token": <view> }`; the view lists **names only** |
 | `DELETE /api/student/backend/env/{NAME}` | none | `200 { "token": <view> }` |
+| `GET /api/student/backend/env` | none | the keys editor: `200 { "env": { "ready": true, "platform": ["OPENAI_API_KEY"], "own": { "DB_URL": "..." } } }`, `cache-control: no-store`. Platform keys by name only; the user's own keys with values. `ready: false` and empty lists until the function is ready |
+| `PUT /api/student/backend/env/all` | `{ "variables": { "DB_URL": "..." } }` | the user's own keys become exactly `variables` (keys left out are deleted, the platform's keep their values); `200 { "env": ..., "token": <view> }`, no-store. `400 { "error": "Nothing was saved. ...", "problems": [ { "name", "why" } ] }` for a platform key, a bad name, a value that is not text or is over 1,024 characters, a body that is not one object, or too many keys or bytes counting the platform's; nothing is written |
 | `GET /api/student/backend/logs?minutes=&limit=&errors=1` | none | `200 { "lines": [ { "t": 1792600000, "message": "..." } ], "minutes": 60, "truncated": false }`: the **newest** `limit` lines (default 50, at most 100) of the last `minutes` (default 60, at most 180), oldest first. START/END lines are left out, a long message keeps its end, values of the student's own variables are shown as `***`, and `errors=1` keeps only errors and tracebacks. The log group is the student's own function; it never comes from the request |
 | `DELETE /api/student/backend` | none | removes the function and its log group; the teacher's settings stay |
 
@@ -254,7 +270,7 @@ Served directly by the Deploy API (not through the portal). Auth header `x-deplo
 | `POST /upload-url` | `200 { "uploadUrl": "...", "maxBytes": ... }` |
 | `POST /publish` | `200 { "url": "...", "files": n, "removed": n }` |
 
-`401` for a missing or wrong key. Keys are managed with `node admin.mjs add|remove|list`.
+`401` for a missing or wrong key; `403` for every key while preview sites are on (`PreviewEnabled`, [PREVIEW.md](PREVIEW.md)): a live site then changes only with Make live. Keys are managed with `node admin.mjs add|remove|list`.
 
 ---
 
@@ -596,13 +612,25 @@ Every token view carries `leads: {available, enabled, business, heading, intro, 
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
+| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask, sync (new leads of this site also go to the workflow engine as `lead_sync` jobs; needs the engine installed)}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
 | `GET /api/admin/leads?slug=&status=&q=` | | `{available, leads: [...], total, cut, sites: [{slug, enabled, total, new, week, won, last_at}], sources, statuses, class, retention_days}`, newest first, at most `leads.listMax`. `no-store` |
 | `POST /api/admin/leads/{lead id}` | any of `{status, tags, notes}` | `{lead}`; a lead id is `<slug>~<created>~<8 hex>` |
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
 | `GET /api/admin/leads/summary?slug=&days=` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, total, statuses, sources, days: [{day, count}], contact: {measured, median_hours}}`: exact counts over all leads, `days` 1 to `leads.summaryMaxDays` (default 30, UTC days). For the new portal app |
 | `GET /api/admin/leads/chat` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, agents: [{agent, sites, total, new, warm, hot, last_at}]}`: site chat contacts counted per Studio agent, no contact details |
-| `GET /api/admin/leads/export?slug=&status=&q=` | | `{csv, rows}`; formula-like cells are prefixed with `'` |
+| `GET /api/admin/leads/clients` | | Lead clients (businesses that see their own leads): `{clients: [{id, name, sites, members: [{email, role}], created_at, updated_at}], app_url}`. 409 without lead analytics |
+| `POST /api/admin/leads/clients` | `{id, name, sites, members: [{email, role: owner|staff}]}` | Make or replace a client (201). Sites must exist; at most 20 sites and 20 members. Platform owner only. Exactly one member is `owner`; a site already on another business is refused (409) |
+| `GET`, `POST`, `DELETE /api/admin/leads/clients/<id>` | the same fields, any of them | Read, change or delete one client. Deleting removes access, never leads. An admin may `GET`, and `POST` `sites` only; other changes and `DELETE` are the platform owner's |
+| `GET /api/client/login/config` | | The client app's sign-in settings: `{enabled, host, client_id, redirect_uri, scopes}` (public; PKCE, no secret), or `{enabled: false}` |
+| `POST /api/client/login` | `{code, verifier}` (Google's one-time code) | `{session, expires_at, email, clients: [{id, name, role}]}`: a **client** session (12 hours) for an address named on a client; 403 for any other address. No portal user is made |
+| `GET /api/client/leads?client=&site=&status=&level=&via=&interest=&q=&view=today&offset=` | (client session) | The person's business: `{client: {id, name, sites, role, site_info}, clients, leads, total, offset, cut, statuses, counts, channels, levels, todo: {hot, reply, overdue}, overview: {total, week, week_before, created: [times, last 31 days]}, today, retention_days}`; 100 leads a page, newest activity first; a lead's tags are never sent (they are the platform team's own); `view=today` is who to call now |
+| `POST /api/client/leads?client=` | `{site, phone or email, name?, interest?, note?, level?, how?}` (client session) | Owner or staff: add a call, e-mail or visit by hand; `{id, outcome: "new" or "merged"}` (201 when new) |
+| `POST /api/client/leads/<lead id>?client=` | `{status?, notes?, level?, needs_reply?}` (client session) | Owner or staff: change one of the business's leads; 404 for any other lead |
+| `GET /api/client/leads/export?client=` (and the list's filters) | | Owner only: `{csv, rows}` (created, site, name, phone, email, interest, status, channel, source, notes, level, last_message) |
+| `GET /api/client/insights?client=&site=&days=7\|30\|180` | (client session) | Owner or staff: `{days, periods, leads, hot, won, waiting, by_source, by_interest, by_site, unanswered: {people, messages, interests}}`; counts only |
+| `GET /api/client/members?client=` | (client session) | Business owner only: `{members: [{email, role}], max}` |
+| `POST /api/client/members?client=`, `POST /api/client/members/remove?client=` | `{email}` | Business owner only: add a person as `staff`, or remove a staff member. The owner is changed by the platform owner only. Returns the new list |
+| `GET /api/admin/leads/export?slug=&status=&q=&offset=` | | `{csv, rows, total, next}`: one page of up to `leads.listMax` leads; ask again with `offset` = `next` until it is `null` (the heading is only on the first page). Formula-like cells are prefixed with `'` |
 | `POST /api/admin/leads/forget` | `{phone}` or `{email}` | `{deleted}`: every lead of that person on every site |
 | `GET /api/admin/exports` | | `{exports: [{name, title, about, personal, columns, last: {at, rows}}], limits}`: the files the teacher can download ([EXPORTS.md](EXPORTS.md)) |
 | `GET /api/admin/exports/{sites-status\|leads-short\|leads-sites}?offset=&limit=&live=0&slug=&status=&q=` | | One page: `{name, csv, rows, total, next}`. `csv` carries the header only on the first page; `next` is the next offset or `null`. `sites-status` checks each site live unless `live=0`. `409` when lead analytics is not installed, `429` over `exports.perHour`. `no-store` |
@@ -616,6 +644,8 @@ The public API (`LeadsApiUrl` output; no session, throttle 20 a second):
 | `GET /v1/lead.js` | The card script, cached an hour |
 | `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `button` and `lift` (where the floating Enquire button sits), `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
 | `POST /v1/lead` | Body (sent as text/plain JSON): `site, version, name, phone, email, interest, note, adult, marketing, website (hidden), ms, page, ref, utm_*, fbclid, gclid, vid, lang`. 201 new, 200 merged or silently dropped (hidden field filled, sent too fast), 400 a field, 403 another origin, 404 off, 409 an older notice, 413 too large, 429 a rate limit |
+| `GET /v1/meta` | Meta's webhook setup check, only with `LeadsMetaEnabled=true` (else 404): `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`. 200 with the challenge as plain text, 403 a wrong token, 503 the secret cannot be read |
+| `POST /v1/meta` | A Meta lead ad notice (`object: page`, `leadgen` changes), signed with the app secret in `X-Hub-Signature-256`. Each lead is read from the Graph API with its Page's token and kept on the Page's site (channel `meta_ad`). 200 handled (also for unknown Pages and repeats), 403 a bad signature, 503 Meta could not be read (Meta sends it again) |
 
 ## 11. Changing the API while old copies of an app are open (docs/future/UPDATE_STRATEGY_PLAN.md, U2)
 

@@ -338,8 +338,8 @@ print("  ok  sign-in with Google: the token is exchanged, checked, the teacher's
 
 # refusals: nothing is stored for a stranger
 for case, change, fragment, expected in (
-    ("not on the list", {"email": addr("zed", "gmail.com"), "sub": "sub-zed"}, "not on your teacher's list", 403),
-    ("look-alike domain", {"email": addr("x", "evilschool.edu"), "sub": "sub-x"}, "not on your teacher's list", 403),
+    ("not on the list", {"email": addr("zed", "gmail.com"), "sub": "sub-zed"}, "not on the list of allowed people", 403),
+    ("look-alike domain", {"email": addr("x", "evilschool.edu"), "sub": "sub-x"}, "not on the list of allowed people", 403),
     ("unverified address", {"email_verified": False, "sub": "sub-unv"}, "verified", 403),
     ("no verified fact at all", {"email_verified": None, "sub": "sub-nov"}, "verified", 403),
     ("fake text", {"email_verified": "yes", "sub": "sub-yes"}, "verified", 403),

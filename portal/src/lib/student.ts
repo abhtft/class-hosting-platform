@@ -1,15 +1,19 @@
 // The student workspace (decision 6): what the student's own page loads (GET /api/student/me) and the pure helpers its screens use.
 // The same calls as the classic page (web/student.js), so nothing changes on the server.
+import type { Lead } from './lead-model';
 import { createContext, useContext } from 'react';
 import { api } from './api';
-import { dayKey, nowSeconds } from './format';
+import { nowSeconds } from './format';
 import { projectState } from './projects';
 import { useResource, type Resource } from './resource';
 import type { Token } from './teacher-data';
 
+/** One kept version of the live site, newest first (lambda/releases.py). `from`: the version it copies; `saved`: kept as it was, before the first Make live. */
+export type ReleaseVersion = { id: string; version: number; at: number; who?: string; approved_by?: string; parts?: string[]; live?: boolean; from?: number; saved?: boolean; copied?: boolean };
 export type Release = {
-  available?: boolean; preview_first?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
+  available?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
   can_make_live?: boolean; approval_required?: boolean; request?: { at?: number } | null; declined?: { at?: number; note?: string } | null;
+  history?: ReleaseVersion[]; keeps?: number; save_first?: boolean;
 };
 export type StudentToken = Token & {
   url: string; offline_at?: number; can_deploy?: boolean; can_request_regen?: boolean;
@@ -19,7 +23,8 @@ export type StudentToken = Token & {
 };
 export type StudentLeads = {
   enabled: boolean; total: number; statuses: Record<string, number>; last14: number[]; sources: Record<string, number>; unmasked?: boolean;
-  leads: { name?: string; phone?: string; email?: string; interests?: string[]; status: string; created_at: number }[];
+  channels: Record<string, number>; overview: { total: number; week: number; week_before: number; created: number[] };
+  leads: Lead[];
 };
 
 const call = <T,>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}) => api<T>(path, { role: 'student', ...opts });
@@ -84,14 +89,10 @@ export function nextSteps(t: StudentToken): NextStep[] {
   return out;
 }
 
-/** The 14 daily counts the server sends (oldest first, today last) as chart points. */
-export function leadPoints(last14: number[], now = nowSeconds()) {
-  const n = last14.length;
-  return last14.map((count, i) => ({ day: dayKey(now - (n - 1 - i) * 86400), count }));
-}
-
 export const studentState = (t: StudentToken, now = nowSeconds()) => projectState(t, now);
 
 /** This tab is the owner's user view (sessionStorage, this tab only; set when the admin console hands the session over). */
 export const PREVIEW_KEY = 'portal-preview';
+/** Which User view press this tab's session came from (the `open` value in its address), so an older project's session is never shown for a new press. */
+export const PREVIEW_OPEN_KEY = 'portal-preview-open';
 export const isPreviewTab = () => { try { return sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch { return false; } };

@@ -175,6 +175,16 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   console.log('  ok  after the DNS switch the final run attaches the domain to the new platform');
 }
 
+// ---------- preview addresses need a certificate for a second name: the new platform starts without them, and the to-do list says so ----------
+{
+  const { src, dst } = make();
+  src.w.parameters = { ...sourceParams, RootDomain: '', CertificateArn: '', PortalAlias: 'false', PreviewEnabled: 'true' };
+  const result = await transfer({ source: ctxFor(src), target: ctxFor(dst), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: stateDir() });
+  assert.equal(dst.w.parameters.PreviewEnabled, 'false');
+  assert.ok(result.todo.some((line) => /Preview addresses are off/.test(line) && /plan --enable preview/.test(line)), result.todo.join('\n'));
+  console.log('  ok  preview addresses stay off on the new platform until its own certificate covers them, and the to-do list says it');
+}
+
 // ---------- no domain: nothing to switch ----------
 {
   const { src, dst } = make();

@@ -41,6 +41,20 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('leads from Meta lead ads and lead alert e-mails: signed notices, Page tokens, repeats, channel, masked alerts, template', () => {
+  for (const test of ['test_leads_meta.py', 'test_template_leads_meta.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
+});
+
+await step('lead clients and the client app: a client is a role of its own with its own Google sign-in; it sees only its own sites\' leads, owners export, staff do not, access ends at once; only leads.<domain> may call from another site', () => {
+  const r0 = spawnSync('node', [join(here, 'test_lead_app.mjs')], { encoding: 'utf8' });
+  assert.equal(r0.status, 0, `test_lead_app.mjs: ${r0.stderr || r0.stdout}`);
+  const r = spawnSync(python, [join(here, 'test_lead_clients.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('lead card script: the Enquire button anywhere (data-class-enquire), its side and lift, the same backend', () => {
   const r = spawnSync('node', [join(here, 'test_lead_widget.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -52,7 +66,7 @@ await step('leads summary: off by default, status times, exact counts, site chat
 });
 
 await step('site chat: rules, public API, bubble, worker site kind, teacher switch, drawer card, template', () => {
-  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
+  for (const test of ['test_site_chat.py', 'test_site_chat_api.py', 'test_chatwoot_site.py', 'test_client_chat.py', 'test_site_chat_switch.py', 'test_template_site_chat.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
   }
@@ -109,6 +123,26 @@ await step('sheet wiring: unsure books go on to the schedule tool only when it i
 
 await step('tool library: connections, shared tools, revisions, pause, cross-business isolation, durable cap, generic suite checks and traces', () => {
   const r = spawnSync(python, [join(here, 'test_tool_library.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('built-in tools: opening hours by the clock, save_lead with consent through the leads function, dry runs keep nothing', () => {
+  const r = spawnSync(python, [join(here, 'test_builtin_tools.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('lead capture: every chat person is one lead with a level and an interest; the words are not kept; the Save lead tool names the site', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_capture.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('lead sync: a site\'s new leads to the workflow engine once each, contacts only in the queue message, failures never stop a lead', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_sync.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('lead follow-up: one morning e-mail of leads still new per site, no names or numbers; its function scans leads and publishes only', () => {
+  const r = spawnSync(python, [join(here, 'test_leads_followup.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -198,8 +232,23 @@ await step('preview backend: off unless preview sites are on, its own function w
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('make live and undo: the preview keeps a private candidate, preview first refuses the token\'s live publishes and can\'t be switched off with the token, Make live and Undo only for a Google member or the teacher, the exact previewed files and backend through the live path, the last five versions kept', () => {
+await step('make live and versions: the preview keeps a private candidate, with preview sites on every live publish by token or old deploy key is refused and nobody can switch that off, Make live and Bring back only for a Google member or the teacher, the exact previewed files and backend through the live path, today\'s live site saved as version 1 first, an older version brought back as a new one, the last ten versions kept', () => {
   const r = spawnSync(python, [join(here, 'test_releases.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('save-live: the owner\'s command keeps today\'s live site of every project as a version, one call per project', () => {
+  const r = spawnSync('node', [join(here, 'test_save_live.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('project tag and store list: test and hidden by default, only the owner changes it, a client needs the agreement, the public list holds card fields only, a project leaves with its site, one record read instead of the table', () => {
+  const r = spawnSync(python, [join(here, 'test_store_list.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('copy to dev: the live side packs code, switches and key names and is only read, a one-time code, the dev side makes a zz- copy, ticked values only and never logged, nothing that is not the copy is touched', () => {
+  const r = spawnSync(python, [join(here, 'test_copies.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -214,8 +263,10 @@ await step('backends: template IAM scoping and switches', () => {
 });
 
 await step('operations: versioning, budget and alarms are in place (no email in the repo)', () => {
-  const r = spawnSync(python, [join(here, 'test_template_ops.py')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const test of ['test_template_ops.py', 'test_platform_logs.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
 });
 
 await step('retries: the shared helper (random growing waits, Retry-After, time limit, one log format), a search question fits in 29 s; template: standard AWS retries, background runs never retried and kept in one failure queue with an alarm', () => {
@@ -257,7 +308,7 @@ await step('traces: the format and three privacy levels (metadata, masked, full)
 });
 
 await step('Chatwoot adapter: the runtime (the live version configuration, fenced passages, the prompt, the shelves of a tenant and no one else, the books route, the fallback and the failure codes) and the budgeted agent loop (the JSON protocol, its guardrails and budgets, the safe calculator, the agent route); the registry (tenants, agents, service keys, the account and inbox an agent may serve, the conditional writes of the table) and the Studio-facing admin API (service-key access, agents, immutable versions, tenant isolation, concurrency, secrecy) and the local command of the teacher; the signature Chatwoot sends and the loop guard (only a customer message in a pending conversation is answered), the receiver and worker on in-memory fakes (one hand-over per message, repeats only counted, no text stored, forged and old calls refused, a failed hand-over lets the retry through), the conditional writes of the DynamoDB store; the reply: the Create New Message request, the account check, every failure code, no retry, no leak of the token, and the real HTTP client against a local server (headers, body, no redirect, timeout); the template keeps it off by default, on its own table, API, secrets and worker', () => {
-  for (const test of ['test_chatwoot_core.py', 'test_chatwoot_registry.py', 'test_chatwoot_runtime.py', 'test_chatwoot_agent.py', 'test_chatwoot_memory.py', 'test_chatwoot_handover.py', 'test_chatwoot_sweeper.py', 'test_chatwoot_suite.py', 'test_chatwoot_repeat.py', 'test_chatwoot_teach.py', 'test_chatwoot_admin.py', 'test_chatwoot_ctl.py', 'test_chatwoot_api.py', 'test_chatwoot_media.py', 'test_chatwoot_central.py', 'test_chatwoot_suggest.py', 'test_chatwoot_consistency.py', 'test_chatwoot_assist.py', 'test_chatwoot_books.py', 'test_chatwoot_connection.py', 'test_chatwoot_archive.py', 'test_chatwoot_orchestrator.py', 'test_chatwoot_topics.py', 'test_chatwoot_traces_api.py', 'test_kb_compare.py', 'test_chatwoot_http.py', 'test_template_chatwoot.py']) {
+  for (const test of ['test_chatwoot_core.py', 'test_chatwoot_registry.py', 'test_chatwoot_runtime.py', 'test_chatwoot_agent.py', 'test_chatwoot_memory.py', 'test_chatwoot_handover.py', 'test_chatwoot_sweeper.py', 'test_chatwoot_suite.py', 'test_chatwoot_repeat.py', 'test_chatwoot_teach.py', 'test_chatwoot_admin.py', 'test_chatwoot_ctl.py', 'test_chatwoot_api.py', 'test_chatwoot_media.py', 'test_chatwoot_central.py', 'test_chatwoot_suggest.py', 'test_chatwoot_consistency.py', 'test_chatwoot_bookcheck.py', 'test_chatwoot_assist.py', 'test_chatwoot_books.py', 'test_chatwoot_connection.py', 'test_chatwoot_archive.py', 'test_chatwoot_orchestrator.py', 'test_chatwoot_topics.py', 'test_chatwoot_traces_api.py', 'test_kb_compare.py', 'test_chatwoot_http.py', 'test_template_chatwoot.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
   }
@@ -307,7 +358,7 @@ await step('portal app: web/app is built from portal/, published, inside its bud
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on); the CloudFront function sends / to it', () => {
+await step('portal switch: every plain address opens the new portal (the classic pages only pass Google returns on, and the client app\'s back to it); the CloudFront function sends / to it', () => {
   for (const test of ['test_portal_switch.mjs', 'test_portal_function.mjs']) {
     const r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${test}: ${r.stderr || r.stdout}`);
@@ -671,7 +722,7 @@ await step('student CLI: portal-deploy.mjs publishes backend and frontend with a
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only, switches "preview first" on once, never changes the live site; status says so', () => {
+await step('student CLI on the preview side: a deploy publishes the backend and the site to the preview only and never changes the live site; status says so; an older kit is refused with what to do', () => {
   const r = spawnSync('node', [join(here, 'test_portal_cli_preview.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });

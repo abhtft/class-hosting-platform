@@ -25,11 +25,21 @@ MAX_SEARCH_COLS = 5
 MAX_ANSWER_COLS = 12
 MAX_COL_CHARS = 60
 
-TOOL_TYPES = ("sheet_lookup", "drive_media")
+TOOL_TYPES = ("sheet_lookup", "drive_media", "business_hours", "save_lead")
+NO_CONNECTION_TYPES = ("business_hours", "save_lead")  # built in: they read no Google file, so they need no connection
 CONN_TYPES = ("google_sheet", "drive_folder")
 # the Drive catalog's columns: a row lists a photo the agent may send (drive_media tools)
 DRIVE_CATALOG_COLUMNS = ("file_id", "title", "use_when", "keywords")
 ON_ERROR = ("handover", "fallback")
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+MAX_SPANS_PER_DAY = 3
+MAX_CLOSED_DATES = 30
+MAX_ADDRESS = 200
+MAX_MAP_LINK = 300
+MAX_INTEREST_HINT = 80
+TIME_RE = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+DATE_RE = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
+SITE_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 
 TOOL_ID = re.compile(r"[a-z][a-z0-9_]{1,39}")
 CONN_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
@@ -183,6 +193,90 @@ def _clean_drive_definition(body, title, conn, when):
     }
 
 
+def _plain(value, label, limit, required=False):
+    if value is None or value == "":
+        if required:
+            raise LibraryError(400, "bad_request", f"{label} is required.")
+        return ""
+    if not isinstance(value, str) or len(value.strip()) > limit or any(ord(c) < 32 for c in value):
+        raise LibraryError(400, "bad_request", f"{label} must be text of up to {limit} characters.")
+    return value.strip()
+
+
+def _no_connection(body):
+    if body.get("connection") not in (None, ""):
+        raise LibraryError(400, "bad_request", "This tool is built in and takes no connection.")
+
+
+def _clean_hours_definition(body, title, when):
+    """A business_hours tool: opening hours per weekday, closed dates, the place. Answered by code with the clock: no model guess, no outside call."""
+    _no_connection(body)
+    settings = body.get("settings")
+    if not isinstance(settings, dict):
+        raise LibraryError(400, "bad_request", "settings must be a JSON object.")
+    unknown = sorted(set(settings) - {"week", "closed_dates", "utc_offset_minutes", "address", "map_link"})
+    if unknown:
+        raise LibraryError(400, "bad_request", f"Unknown setting: {unknown[0]}.")
+    week = settings.get("week")
+    if not isinstance(week, dict) or set(week) - set(DAYS):
+        raise LibraryError(400, "bad_request", "settings.week maps mon to sun to a list of [opens, closes] times.")
+    clean_week = {}
+    for day in DAYS:
+        spans = week.get(day) or []
+        if not isinstance(spans, list) or len(spans) > MAX_SPANS_PER_DAY:
+            raise LibraryError(400, "bad_request", f"settings.week.{day} must list up to {MAX_SPANS_PER_DAY} [opens, closes] pairs.")
+        out = []
+        for span in spans:
+            if (not isinstance(span, list) or len(span) != 2 or not all(isinstance(t, str) and TIME_RE.fullmatch(t) for t in span)
+                    or span[0] >= span[1]):
+                raise LibraryError(400, "bad_request", f"settings.week.{day}: each pair is [\"HH:MM\", \"HH:MM\"], opening before closing, on the same day.")
+            out.append([span[0], span[1]])
+        out.sort()
+        if any(out[i][1] > out[i + 1][0] for i in range(len(out) - 1)):
+            raise LibraryError(400, "bad_request", f"settings.week.{day}: the times overlap.")
+        clean_week[day] = out
+    closed = settings.get("closed_dates") or []
+    if not isinstance(closed, list) or len(closed) > MAX_CLOSED_DATES or not all(isinstance(d, str) and DATE_RE.fullmatch(d) for d in closed):
+        raise LibraryError(400, "bad_request", f"settings.closed_dates lists up to {MAX_CLOSED_DATES} dates as YYYY-MM-DD.")
+    offset = settings.get("utc_offset_minutes", 330)
+    if not isinstance(offset, int) or isinstance(offset, bool) or not -720 <= offset <= 840:
+        raise LibraryError(400, "bad_request", "settings.utc_offset_minutes must be -720 to 840 (India is 330).")
+    map_link = _plain(settings.get("map_link"), "settings.map_link", MAX_MAP_LINK)
+    if map_link and not map_link.startswith("https://"):
+        raise LibraryError(400, "bad_request", "settings.map_link must start with https://.")
+    return {
+        "title": title,
+        "type": "business_hours",
+        "when_to_use": when,
+        "settings": {"week": clean_week, "closed_dates": sorted(set(closed)), "utc_offset_minutes": offset,
+                     "address": _plain(settings.get("address"), "settings.address", MAX_ADDRESS), "map_link": map_link},
+    }
+
+
+def _clean_lead_definition(body, title, when):
+    """A save_lead tool: keeps a customer's name and number as a lead on one site (lead analytics must be on for that site)."""
+    _no_connection(body)
+    settings = body.get("settings")
+    if not isinstance(settings, dict):
+        raise LibraryError(400, "bad_request", "settings must be a JSON object.")
+    unknown = sorted(set(settings) - {"site", "interest_hint"})
+    if unknown:
+        raise LibraryError(400, "bad_request", f"Unknown setting: {unknown[0]}.")
+    site = settings.get("site")
+    if not isinstance(site, str) or not SITE_RE.fullmatch(site.strip()):
+        raise LibraryError(400, "bad_request", "settings.site must be the site name whose Leads tab gets the lead (lowercase letters, digits and -).")
+    on_error = body.get("on_error", "fallback")
+    if on_error not in ON_ERROR:
+        raise LibraryError(400, "bad_request", f"on_error must be {' or '.join(ON_ERROR)}.")
+    return {
+        "title": title,
+        "type": "save_lead",
+        "when_to_use": when,
+        "settings": {"site": site.strip(), "interest_hint": _plain(settings.get("interest_hint"), "settings.interest_hint", MAX_INTEREST_HINT)},
+        "on_error": on_error,
+    }
+
+
 def clean_definition(body, require_id=False):
     """Validate tool definition fields (for create, revise or test). Returns (tool_id_or_None, definition_dict)."""
     if not isinstance(body, dict):
@@ -205,12 +299,16 @@ def clean_definition(body, require_id=False):
     ttype = body.get("type", "sheet_lookup")
     if ttype not in TOOL_TYPES:
         raise LibraryError(400, "bad_request", f"Tool type must be {' or '.join(TOOL_TYPES)}.")
-    conn = body.get("connection")
-    if not isinstance(conn, str) or not CONN_ID.fullmatch(conn.strip()):
-        raise LibraryError(400, "bad_request", "connection must name a valid connection id.")
     when = body.get("when_to_use")
     if not isinstance(when, str) or not MIN_WHEN <= len(when.strip()) <= MAX_WHEN or any(ord(c) < 32 for c in when):
         raise LibraryError(400, "bad_request", f"when_to_use must be {MIN_WHEN} to {MAX_WHEN} characters explaining when an agent calls this tool.")
+    if ttype == "business_hours":
+        return tid, _clean_hours_definition(body, title.strip(), when.strip())
+    if ttype == "save_lead":
+        return tid, _clean_lead_definition(body, title.strip(), when.strip())
+    conn = body.get("connection")
+    if not isinstance(conn, str) or not CONN_ID.fullmatch(conn.strip()):
+        raise LibraryError(400, "bad_request", "connection must name a valid connection id.")
     if ttype == "drive_media":
         return tid, _clean_drive_definition(body, title.strip(), conn.strip(), when.strip())
     settings = body.get("settings")
@@ -396,6 +494,8 @@ def _require_connection(store, tenant_id, conn_id):
 
 def _check_links(store, tenant_id, definition):
     """A tool must use the connection kind it needs: a sheet tool a sheet, a drive_media tool a Drive folder plus a sheet."""
+    if definition["type"] in NO_CONNECTION_TYPES:
+        return
     want = "drive_folder" if definition["type"] == "drive_media" else "google_sheet"
     conn = _require_connection(store, tenant_id, definition["connection"])
     if conn.get("type") != want:
@@ -505,9 +605,10 @@ def set_live_revision(store, tenant, tool_id, revision, now):
         rev_item = get_revision(store, tenant_id, tool_id, revision)
         if not rev_item.get("tested_ok") and not rev_item.get("was_live"):
             raise LibraryError(409, "test_required", f"Run a test lookup on revision {revision} that finds at least one row before making it live.")
-        conn = _require_connection(store, tenant_id, rev_item["definition"]["connection"])
-        if conn.get("status") != "bound":
-            raise LibraryError(409, "connection_not_bound", f"Connection {conn['id']} is not verified yet. Confirm ownership first.")
+        if rev_item["definition"].get("type") not in NO_CONNECTION_TYPES:
+            conn = _require_connection(store, tenant_id, rev_item["definition"]["connection"])
+            if conn.get("status") != "bound":
+                raise LibraryError(409, "connection_not_bound", f"Connection {conn['id']} is not verified yet. Confirm ownership first.")
         if not rev_item.get("was_live"):
             store.put(tool_rev_key(tenant_id, tool_id, revision), {**rev_item, "was_live": True})
         defn = rev_item["definition"]
@@ -583,6 +684,9 @@ def load_agent_tools(store, tenant_id, tool_refs):
         if not isinstance(item, dict) or item.get("tenant_id") != tenant_id or item.get("deleted_at"):
             continue
         if item.get("paused") or not item.get("live_revision") or not isinstance(item.get("live"), dict):
+            continue
+        if item["live"].get("type") in NO_CONNECTION_TYPES:  # built in: nothing to bind
+            active.append((item, None))
             continue
         conn_id = item["live"].get("connection")
         if conn_id not in conns:

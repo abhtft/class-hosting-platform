@@ -258,7 +258,7 @@ try {
   const caps = await mcp.tool('check_capabilities');
   assert.equal(caps.isError, false, caps.content[0].text);
   assert.match(caps.content[0].text, /App category: user/);
-  assert.match(caps.content[0].text, /storage: Class storage/);
+  assert.match(caps.content[0].text, /storage: Platform storage/);
   const draft = await mcp.tool('draft_resource_request', { items: [{ capability: 'knowledge' }], justification: { goal: 'Answer questions from the class textbook', why_needed: 'The app must quote the book with its page' } });
   assert.equal(draft.isError, false, draft.content[0].text);
   const draftFile = draft.content[0].text.match(/Draft written to (\S+\.json)/)[1];

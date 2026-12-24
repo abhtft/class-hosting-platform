@@ -5,6 +5,16 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- A new tag, Internal, is for your own projects. The section where you pick a tag is now called Tag and store.
+- A project's details are in tabs: Overview, Access, Features and Versions. Switching a feature off now asks first and says what stops.
+- The owner can press New token on a project. The old token, and everyone signed in with it, stops at once.
+- What you type in a lead's notes or in the notice stays while the page reloads, and closing with unsaved text asks first.
+- Settings, Activity says in plain words who did what. The leads export holds every lead.
+- The owner can tag a project as Test, Template or Client and tick Show on store. A store site can then show it by itself. Every project starts as Test and hidden.
+- Copy to dev, when the owner sets it up, makes a copy of a live project on the dev platform to fix a bug on. Customer data stays on live.
+- Each project lists its last 10 live versions, with the date and who pressed Make live. Bring back makes an older one live again.
+- When previews are on, a live site changes only when a person presses Make live. The Upload page and the Backend upload send to the preview.
+- A website's backend keys show their values and can be edited as JSON, to copy them or paste a set from another website. The platform's own keys stay locked and show by name only.
 - Signing in, with a password or with Google, now opens this portal straight away.
 - The portal's own address opens it too, and every old link still works.
 - Send feedback and Help are in the account menu on every screen. Users can also see their earlier feedback and the replies.

@@ -3,6 +3,7 @@
 import { FILTERS, SORTS, filterProjects, sortProjects, waitingIds } from '@web/cards.js';
 import { api } from './api';
 import { day, nowSeconds } from './format';
+import { storeOf } from './store';
 import type { TeacherData, Token } from './teacher-data';
 
 export { FILTERS, SORTS, filterProjects, sortProjects };
@@ -31,8 +32,8 @@ export function waitingSet(d: TeacherData | undefined) {
 }
 
 /** The projects shown for a search, filter and sort (the classic page's functions). */
-export function shownProjects(d: TeacherData | undefined, { q = '', filter = 'all', sort = 'recent' }, now = nowSeconds()) {
-  const list = d?.tokens ?? [];
+export function shownProjects(d: TeacherData | undefined, { q = '', filter = 'all', sort = 'recent', tag = '' }, now = nowSeconds()) {
+  const list = (d?.tokens ?? []).filter((t) => !tag || storeOf(t).tag === tag);
   return sortProjects(filterProjects(list, { q, filter, now, waiting: waitingSet(d) }), sort);
 }
 
@@ -42,8 +43,8 @@ const csvCell = (v: unknown) => {
 };
 /** A CSV of the projects (no tokens or secrets): name, site, address, state, end date, last deploy and what is switched on. */
 export function projectsCsv(list: Token[], now = nowSeconds()) {
-  const head = ['user', 'site', 'address', 'state', 'ends', 'last_deploy', 'switched_on'];
-  const rows = list.map((t) => [t.student_name ?? '', t.slug, t.url ?? '', projectState(t, now), day(t.expires_at), day(t.last_deploy_at), featuresOf(t).join(' ')]);
+  const head = ['user', 'site', 'address', 'state', 'ends', 'last_deploy', 'switched_on', 'tag'];
+  const rows = list.map((t) => [t.student_name ?? '', t.slug, t.url ?? '', projectState(t, now), day(t.expires_at), day(t.last_deploy_at), featuresOf(t).join(' '), storeOf(t).tag]);
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
 }
 

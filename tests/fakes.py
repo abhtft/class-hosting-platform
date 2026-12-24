@@ -255,7 +255,7 @@ class FakeLambda:
             config.update(State="Active", LastUpdateStatus="Successful")
         else:
             config.update(State="Pending" if config["State"] == "Pending" else "Active", LastUpdateStatus="InProgress")
-        return {"Configuration": config}
+        return {"Configuration": config, "Code": {"Location": f"https://packages.example/{FunctionName}"}}
 
     def get_function_configuration(self, FunctionName):
         return dict(self._get(FunctionName)["config"])

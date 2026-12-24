@@ -83,7 +83,7 @@ status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": 
 assert status == 200, body
 assert body["pages"] == 3 and applied == [("asha", True)]
 assert body["token"]["leads"] == {"available": True, "enabled": True, "business": "Asha Coaching", "heading": "Join our next batch",
-                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False}
+                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False, "sync": False, "next_step": None}
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "Changed"}, admin)
 assert applied == [("asha", True)], "texts alone do not rewrite the pages"
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "see http://x"}, admin)
@@ -208,7 +208,20 @@ lines = data["csv"].splitlines()
 assert lines[0].startswith("created,site,name,phone,email") and any("'=HYPERLINK(1)" in line for line in lines)
 assert any(",+919876543210," in line for line in lines), "a phone number is not mistaken for a formula"
 assert "leads_export" in logs and "Riya" not in logs
-print("  ok  CSV export, formula cells defused, the export is logged without contents")
+assert data["total"] == count() and data["next"] is None, "everything fits in one page"
+# more leads than one page: the next pages carry on without a second heading, and nothing is missed or repeated
+page, leads.LIST_MAX = leads.LIST_MAX, 2
+rows, offset, pages = [], 0, 0
+while offset is not None:
+    status, part, _, _ = call("GET", "/api/admin/leads/export", session=admin, query={"offset": str(offset)})
+    assert status == 200 and part["total"] == count() and part["rows"] <= 2
+    assert part["csv"].startswith("created,site,name") == (offset == 0)
+    rows += part["csv"].splitlines()
+    offset, pages = part["next"], pages + 1
+leads.LIST_MAX = page
+assert rows == lines and pages == -(-count() // 2), (pages, len(rows))
+assert call("GET", "/api/admin/leads/export", session=admin, query={"offset": "x"})[0] == 400
+print("  ok  CSV export, formula cells defused, all leads in pages, the export is logged without contents")
 
 # ---- the student's view: numbers and masked contacts unless the teacher unmasks ----
 status, mine, _, _ = call("GET", "/api/student/leads", session=student)
@@ -216,6 +229,8 @@ assert status == 200 and mine["enabled"] and mine["total"] == count() and mine["
 masked = next(lead for lead in mine["leads"] if lead["id"] == riya["id"])
 assert masked["name"] == "Ri***" and masked["phone"] == "+9198xxxxxx10" and masked["notes"] == "" and masked["note"] == ""
 assert sum(mine["last14"]) == count() and mine["statuses"]["contacted"] == 1
+assert mine["overview"]["total"] == count() and sum(mine["channels"].values()) == count() and len(mine["overview"]["created"]) == count()
+assert masked["level"] and masked["channel"] == "form"
 call("POST", f"/api/admin/tokens/{pid}/leads", {"unmask": True}, admin)
 status, mine, _, _ = call("GET", "/api/student/leads", session=student)
 assert next(lead for lead in mine["leads"] if lead["id"] == riya["id"])["phone"] == "+919876543210"
@@ -248,7 +263,7 @@ with contextlib.redirect_stdout(status_out):
     result = leads.forget_visitor("asha", f"  {mail.upper()} ", T0 + 50)
 assert result == {"deleted": 2, "available": True} and count() == before - 2, result
 assert "leela" not in status_out.getvalue().lower(), "the e-mail is never logged"
-assert leads._store.get(f"dup#asha#{leads.contact_hash(None, mail)}") is None, "the same person can send the form again"
+assert leads._store.get(f"person#asha#{leads.person_key(None, mail)}") is None, "the same person can send the form again"
 assert any(i.get("email") == mail for i in leads._store.list_prefix("lead#bina#")), "another site's leads are not touched"
 with contextlib.redirect_stdout(io.StringIO()):
     assert leads.forget_visitor("asha", mail, T0 + 60) == {"deleted": 0, "available": True}

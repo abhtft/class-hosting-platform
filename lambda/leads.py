@@ -11,7 +11,7 @@ logged (log lines carry the site, the lead id and an outcome code only), and the
 
 Leads table items (string key `pk`):
   lead#<slug>#<created, 10 digits>#<8 hex>   one lead
-  dup#<slug>#<contact hash>                  folds a second form from the same person on the same site within a day into the first lead
+  person#<slug>#<contact hash>               one lead per person on a site: a repeat from any source updates it
   gone#<slug>#<time, 10 digits>#<8 hex>      a "deleted on request" row: site, date, count, no contact details (kept GONE_KEEP_DAYS)
   consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
   rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
@@ -24,6 +24,7 @@ import json
 import os
 import re
 import secrets
+import time
 
 import platform_settings
 import portal
@@ -37,6 +38,7 @@ MIN_FILL_MS = platform_settings.value("leads.minFillMs")
 LIST_MAX = platform_settings.value("leads.listMax")
 CARD_DELAY = platform_settings.value("leads.cardDelaySeconds")
 BUTTON_LIFT = platform_settings.value("leads.buttonLiftPx")
+ALERT_PER_SITE_DAY = platform_settings.value("leads.alertPerSiteDay")
 DAY = 86400
 HOUR = 3600
 GONE_KEEP_DAYS = 180  # how long the Leads tab shows a "deleted on request" row
@@ -55,7 +57,7 @@ CLICK_KEYS = ("fbclid", "gclid")
 CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
-            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False}
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False, "next_step": None}
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
@@ -120,6 +122,14 @@ def validate_settings(body):
         changes["enabled"] = body["enabled"] is True
     if "unmask" in body:
         changes["unmask"] = body["unmask"] is True
+    if "sync" in body:  # new leads of this site also go to the workflow engine as lead_sync jobs (lead_sync.py)
+        changes["sync"] = body["sync"] is True
+    if "next_step" in body:  # a lead that reaches a status starts the site's next-step bot through the workflow engine (lead_sync.send_next_step)
+        import lead_sync
+        try:
+            changes["next_step"] = lead_sync.clean_next_step(body["next_step"])
+        except ValueError as problem:
+            raise PortalError(400, str(problem)) from None
     for key in ("business", "heading", "intro"):
         value = _text(body, key)
         if value is not None:
@@ -347,14 +357,9 @@ def accept(item, body, origin, ip, now):
     if LINK_RE.search(note):
         return 400, {"error": "Please leave links out of your message."}, "note"
 
-    who = contact_hash(phone, email)
     ip_key = hashlib.sha256(str(ip or "").encode()).hexdigest()[:16]
     if not _rate(f"rl#ip#{ip_key}#{now // HOUR}", PER_IP_HOUR, now + 2 * HOUR, now):
         return 429, {"error": "Too many forms from this connection. Try again in an hour."}, "rate_ip"
-    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
-        return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
-    if not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
-        return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
 
     source = {
         "page": _clean(body.get("page"), FIELD_MAX["page"]),
@@ -367,34 +372,137 @@ def accept(item, body, origin, ip, now):
     marketing = body.get("marketing") is True and bool(shown["marketing"])
     store().put({"pk": f"consent#{shown['version']}", "consent": shown["consent"], "adult": shown["adult"], "marketing": shown["marketing"],
                  "privacy_url": shown["privacy_url"], "first_used_at": now}, if_absent=True)
+    consent = {"version": shown["version"], "adult": True, "marketing": marketing, "at": now}
+    return keep_lead(item, name=name, phone=phone, email=email, interest=interest, note=note, source=source, consent=consent,
+                     channel="form", now=now)
 
-    dup_key = f"dup#{item['slug']}#{who}"
-    dup = store().get(dup_key)
-    if dup and dup.get("ttl", 0) > now:
-        existing = store().get(dup["lead"])
-        if existing:
-            interests = list(existing.get("interests") or [])
-            if interest and interest not in interests:
-                interests.append(interest)
-            fields = {"updated_at": now, "visits": int(existing.get("visits", 1)) + 1, "interests": interests[:MAX_INTERESTS]}
-            if note:
-                fields["note"] = note
-            if marketing:
-                fields["consent"] = {**(existing.get("consent") or {}), "marketing": True, "marketing_at": now}
-            store().update(existing["pk"], fields)
-            log("lead_merged", slug=item["slug"], lead=lead_id(existing["pk"]))
-            return 200, {"ok": True}, "merged"
 
-    pk = f"lead#{item['slug']}#{now:010d}#{secrets.token_hex(4)}"
-    store().put({
-        "pk": pk, "kind": "lead", "slug": item["slug"], "created_at": now, "updated_at": now,
-        "name": name, "phone": phone or "", "email": email, "interest": interest, "interests": [interest] if interest else [], "note": note,
-        **source, "consent": {"version": shown["version"], "adult": True, "marketing": marketing, "at": now},
-        "status": "new", "tags": [], "notes": "", "visits": 1, "ttl": now + RETENTION_DAYS * DAY,
-    })
-    store().put({"pk": dup_key, "lead": pk, "ttl": now + DAY})
-    log("lead_new", slug=item["slug"], lead=lead_id(pk))
+def keep_lead(item, *, name, phone, email, interest, note, source, consent, channel, now):
+    """Store one checked lead from any source (the site's form, a Meta lead ad, the chat agent): per-contact and per-site limits, one lead
+    per person on a site (a repeat updates it), an optional alert e-mail. Returns (http status, reply, outcome)."""
+    who = contact_hash(phone, email)
+    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
+        return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
+    # A chat lead is a real conversation: the per-site limit that stops form spam never drops it.
+    if channel != "chat" and not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
+        return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
+
+    import lead_intent
+    # Hot is for someone who asks for a call or wants to buy or visit. A chat bot saves a lead only when the person agreed to be
+    # contacted; a form is Interested unless its message says so (the team's Follow up now list shows every new lead either way).
+    level = "hot" if channel == "chat" or lead_intent.read(note)["level"] == "hot" else "interested"
+    existing = find_person(item["slug"], person_key(phone, email), now)
+    if existing:
+        merge_lead(existing, now, channel=channel, level=level, interest=interest, note=note, name=name, email=email, consent=consent)
+        return 200, {"ok": True}, "merged"
+    lead = new_lead(item, person_key(phone, email), now, name=name, phone=phone, email=email, interest=interest, note=note, source=source,
+                    consent=consent, channel=channel, level=level)
+    alert_new_lead(item, lead, now)
     return 201, {"ok": True}, "new"
+
+
+def person_key(phone, email, other=""):
+    """What makes two enquiries one person: the phone number, else the e-mail, else the chat contact."""
+    return contact_hash(phone, "") if phone else contact_hash(None, email or other)
+
+
+def find_person(slug, who, now):
+    mark = store().get(f"person#{slug}#{who}")
+    if not mark or mark.get("ttl", 0) <= now:
+        return None
+    lead = store().get(mark["lead"])
+    return lead if lead and lead.get("kind") == "lead" else None
+
+
+def new_lead(item, who, now, *, name, phone, email, interest, note, source, consent, channel, level, **more):
+    pk = f"lead#{item['slug']}#{now:010d}#{secrets.token_hex(4)}"
+    ttl = now + RETENTION_DAYS * DAY
+    lead = {
+        "pk": pk, "kind": "lead", "slug": item["slug"], "created_at": now, "updated_at": now, "last_at": now,
+        "name": name, "phone": phone or "", "email": email, "interest": interest, "interests": [interest] if interest else [], "note": note,
+        **source, "consent": consent, "channel": channel, "channels": [channel], "level": level, "needs_reply": False,
+        "status": "new", "tags": [], "notes": "", "visits": 1, "ttl": ttl, **more,
+    }
+    store().put(lead)
+    store().put({"pk": f"person#{item['slug']}#{who}", "lead": pk, "ttl": ttl})
+    log("lead_new", slug=item["slug"], lead=lead_id(pk), channel=channel)
+    try:
+        import lead_sync
+        lead_sync.send(item, lead, now)  # to the workflow engine, when the site asks for it; never fatal
+    except Exception as error:  # noqa: BLE001 -- the lead is kept whatever happens there
+        log("lead_sync", slug=item["slug"], outcome="error", error=type(error).__name__)
+    return lead
+
+
+def merge_lead(existing, now, *, channel, level, interest="", note="", name="", email="", consent=None, needs_reply=False, **more):
+    """The same person again: add what is new, keep what the team set, and keep the lead from now for the whole retention time."""
+    import lead_intent
+    interests = list(existing.get("interests") or [])
+    if interest and interest not in interests:
+        interests.append(interest)
+    channels = list(existing.get("channels") or [existing.get("channel") or "form"])
+    if channel not in channels:
+        channels.append(channel)
+    last = existing.get("last_at") or existing.get("updated_at") or existing.get("created_at") or 0
+    ttl = now + RETENTION_DAYS * DAY
+    fields = {"updated_at": now, "last_at": now, "ttl": ttl, "interests": interests[-MAX_INTERESTS:], "channels": channels,
+              "level": lead_intent.higher(level_of(existing), level), **more}
+    if channel in ("form", "meta_ad") or now - last > DAY:  # each form counts; chat messages count once a day
+        fields["visits"] = int(existing.get("visits", 1)) + 1
+        if existing.get("status") in ("won", "lost"):
+            fields["returned_at"] = now
+    if interest:
+        fields["interest"] = interest
+    if note:
+        fields["note"] = note
+    if name and not existing.get("name"):
+        fields["name"] = name
+    if email and not existing.get("email"):
+        fields["email"] = email
+    if existing.get("channel") == "chat" and channel not in ("chat", "form", "meta_ad"):
+        fields["channel"] = channel  # the chat's own word (WhatsApp...) says more than "chat"
+        fields["channels"] = [c for c in channels if c != "chat"]
+    if needs_reply:
+        fields["needs_reply"] = True
+    if consent and consent.get("marketing"):
+        fields["consent"] = {**(existing.get("consent") or {}), "marketing": True, "marketing_at": now}
+    store().update(existing["pk"], fields)
+    who = person_key(existing.get("phone"), existing.get("email") or email, existing.get("contact", ""))
+    store().put({"pk": f"person#{existing['slug']}#{who}", "lead": existing["pk"], "ttl": ttl})
+    log("lead_merged", slug=existing["slug"], lead=lead_id(existing["pk"]), channel=channel)
+
+
+def level_of(lead):
+    """Leads kept before levels came from someone who left their details to be called: hot."""
+    return lead.get("level") or ("hot" if (lead.get("channel") or "form") in ("form", "meta_ad", "chat") else "neutral")
+
+
+CHANNEL_WORDS = {"form": "the site's form", "meta_ad": "a Meta lead ad", "chat": "a chat with the business's assistant", "whatsapp": "WhatsApp",
+                 "web_chat": "the website chat", "messenger": "Messenger", "instagram": "Instagram", "manual": "the team's own entry"}
+
+
+def alert_new_lead(item, lead, now):
+    """One e-mail through the alerts topic for a new lead, at most ALERT_PER_SITE_DAY per site per day (0: none). Only masked contact details
+    go in the e-mail. Never fails the lead."""
+    topic = os.environ.get("ALERTS_TOPIC_ARN", "")
+    if not topic or ALERT_PER_SITE_DAY <= 0:
+        return False
+    if not _rate(f"alert#{item['slug']}#{_day(now)}", ALERT_PER_SITE_DAY, now + 2 * DAY, now):
+        return False
+    contact = mask_phone(lead.get("phone") or "") if lead.get("phone") else mask_email(lead.get("email") or "")
+    try:
+        import boto3
+        boto3.client("sns").publish(
+            TopicArn=topic, Subject=f"New lead on {item['slug']}"[:99],
+            Message=(f"A new lead came to {item['slug']} from {CHANNEL_WORDS.get(lead.get('channel'), 'a source')}: "
+                     f"{mask_name(lead.get('name') or '')}, {contact}"
+                     + (f", interested in {lead['interest']}" if lead.get("interest") else "") + ".\n"
+                     "Open the Leads tab in the portal for the full details and to set its status.\n"
+                     f"Sent {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now))}. Up to {ALERT_PER_SITE_DAY} of these per site per day."))
+        return True
+    except Exception as error:  # an e-mail must never fail the lead
+        log("lead_alert_failed", slug=item["slug"], error=type(error).__name__)
+        return False
 
 
 # ---------------------------------------------------------------- publishing: the one script line
@@ -461,8 +569,17 @@ def pk_for(lid):
 
 def _lead_view(item, masked=False):
     keep = ("slug", "created_at", "updated_at", "name", "phone", "email", "interest", "interests", "note", "page", "ref", "utm", "click",
-            "status", "tags", "notes", "visits", "status_at")
+            "status", "tags", "notes", "visits", "status_at", "meta")
     out = {k: item.get(k) for k in keep}
+    out["channel"] = item.get("channel") or "form"  # leads from before channels came from the site's form
+    out["channels"] = list(item.get("channels") or [out["channel"]])
+    out["level"] = level_of(item)
+    out["needs_reply"] = bool(item.get("needs_reply"))
+    out["last_at"] = item.get("last_at") or item.get("updated_at") or item.get("created_at")
+    out["returned"] = bool(item.get("returned_at"))
+    out["how"] = item.get("how", "")
+    out["unanswered"] = int(item.get("unanswered") or 0)
+    out["bot"] = (item.get("chat") or {}).get("agent", "")
     out["id"] = lead_id(item["pk"])
     out["marketing"] = bool((item.get("consent") or {}).get("marketing"))
     out["consent_version"] = (item.get("consent") or {}).get("version", "")
@@ -503,7 +620,7 @@ def _matches(lead, status, q):
     return True
 
 
-def teacher_list(query, now):
+def teacher_list(query, now, start=0):
     if not available():
         return {"available": False, "leads": [], "sites": [], "class": None}
     slug = query.get("slug") or None
@@ -533,7 +650,7 @@ def teacher_list(query, now):
     for lead in leads:
         key = (lead.get("utm") or {}).get("utm_source") or ("meta" if (lead.get("click") or {}).get("fbclid") else "google" if (lead.get("click") or {}).get("gclid") else lead.get("ref") or "direct")
         sources[key] = sources.get(key, 0) + 1
-    return {"available": True, "leads": [_lead_view(lead) for lead in shown[:LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
+    return {"available": True, "leads": [_lead_view(lead) for lead in shown[start:start + LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
             "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
             "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now)}
 
@@ -548,6 +665,16 @@ def update_lead(lid, body, now):
         if body["status"] not in STATUSES:
             raise PortalError(400, f"status is one of {', '.join(STATUSES)}.")
         fields["status"] = body["status"]
+        if body["status"] != current.get("status"):
+            fields["needs_reply"] = False
+            fields["returned_at"] = 0
+    if "level" in body:
+        import lead_intent
+        if body["level"] not in lead_intent.LEVELS:
+            raise PortalError(400, f"level is one of {', '.join(lead_intent.LEVELS)}.")
+        fields["level"] = body["level"]
+    if "needs_reply" in body:
+        fields["needs_reply"] = body["needs_reply"] is True
     if "notes" in body:
         notes = body["notes"]
         if not isinstance(notes, str) or len(notes) > TEXT_MAX["notes"]:
@@ -571,7 +698,33 @@ def update_lead(lid, body, now):
     fields = leads_summary.stamp(current, fields, now)
     item = store().update(pk, fields)
     log("lead_updated", lead=lid, fields=sorted(k for k in fields if k != "updated_at"))
+    if fields.get("status") and fields["status"] != current.get("status"):
+        start_next_step(item, lid)
     return _lead_view(item)
+
+
+_lambda_client = {}
+
+
+def start_next_step(lead, lid):
+    """A lead moved to the status its site's next step starts on: ask the leads function (which may make workflow-engine jobs; this function may not)
+    to make the `next_step` job, without waiting. Off unless the template gave this function the leads function's name (UseLeadsSync). Never fatal."""
+    name = os.environ.get("LEADS_NEXT_STEP_FUNCTION")
+    if not name:
+        return "not_installed"
+    try:
+        site = site_item(lead.get("slug"))
+        step = settings(site).get("next_step") if site else None
+        if not step or step.get("on") != lead.get("status"):
+            return "off"
+        if "c" not in _lambda_client:
+            import boto3
+            _lambda_client["c"] = boto3.client("lambda")
+        _lambda_client["c"].invoke(FunctionName=name, InvocationType="Event", Payload=json.dumps({"kind": "next_step", "lead": lid}).encode("utf8"))
+        return "asked"
+    except Exception as error:  # noqa: BLE001 -- the lead's change is kept whatever happens here
+        log("next_step", slug=lead.get("slug"), outcome="error", error=type(error).__name__)
+        return "error"
 
 
 def delete_lead(lid):
@@ -594,7 +747,7 @@ def forget(body):
         if (phone and lead.get("phone") == phone) or (email and lead.get("email") == email):
             store().delete(lead["pk"])
             gone += 1
-    for key in {f"dup#{lead_slug}#{contact_hash(phone, email)}" for lead_slug in {i["slug"] for i in portal.db().list_prefix("tok#")}}:
+    for key in {f"person#{lead_slug}#{person_key(phone, email)}" for lead_slug in {i["slug"] for i in portal.db().list_prefix("tok#")}}:
         store().delete(key)
     log("leads_forgotten", deleted=gone)
     return {"deleted": gone}
@@ -613,10 +766,10 @@ def forget_visitor(slug, email, now):
     gone, markers = 0, set()
     for lead in _all(slug):
         if lead.get("email") == email:
-            markers.add(f"dup#{slug}#{contact_hash(lead.get('phone') or None, email)}")
+            markers.add(f"person#{slug}#{person_key(lead.get('phone'), email)}")
             store().delete(lead["pk"])
             gone += 1
-    markers.add(f"dup#{slug}#{contact_hash(None, email)}")
+    markers.add(f"person#{slug}#{person_key(None, email)}")
     for key in markers:
         store().delete(key)
     if gone:
@@ -637,7 +790,7 @@ def removed_on_request(slug=None, now=None):
 
 
 CSV_COLUMNS = ("created", "site", "name", "phone", "email", "interest", "status", "tags", "visits", "page", "ref", "utm_source", "utm_medium",
-               "utm_campaign", "marketing_ok", "notes")
+               "utm_campaign", "marketing_ok", "notes", "channel")
 
 
 def _cell(value):
@@ -646,22 +799,30 @@ def _cell(value):
 
 
 def export_csv(query, now):
+    """One page of the leads as CSV: leads.listMax rows from `offset`, the heading only on the first page, and `next` until the last one."""
     import datetime
-    data = teacher_list(query, now)
+    try:
+        start = max(0, int(query.get("offset") or 0))
+    except (TypeError, ValueError):
+        raise PortalError(400, "offset must be a whole number.")
+    data = teacher_list(query, now, start)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(CSV_COLUMNS)
+    if not start:
+        writer.writerow(CSV_COLUMNS)
     for lead in data["leads"]:
         utm = lead.get("utm") or {}
         when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         writer.writerow([_cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
                                             " ".join(lead.get("tags") or []), lead.get("visits"), lead["page"], lead["ref"], utm.get("utm_source"),
-                                            utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"])])
-    log("leads_export", rows=len(data["leads"]), slug=query.get("slug") or "")
-    return {"csv": out.getvalue(), "rows": len(data["leads"])}
+                                            utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"],
+                                            lead["channel"])])
+    rows, total = len(data["leads"]), data.get("total", 0)
+    log("leads_export", rows=rows, slug=query.get("slug") or "")
+    return {"csv": out.getvalue(), "rows": rows, "total": total, "next": start + rows if rows and start + rows < total else None}
 
 
-def admin_route(method, path, body, query, now, apply_site=None):
+def admin_route(method, path, body, query, now, apply_site=None, role="admin"):
     """Teacher routes under /api/admin/leads. Returns (status, data) or None."""
     if (method, path) == ("GET", "/api/admin/leads"):
         return 200, teacher_list(query, now)
@@ -686,8 +847,11 @@ def admin_route(method, path, body, query, now, apply_site=None):
     if (method, path) == ("GET", "/api/admin/leads/chat"):
         import leads_summary
         return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
+    if path == "/api/admin/leads/clients" or path.startswith("/api/admin/leads/clients/"):  # businesses that see their own leads (lead_clients.py)
+        import lead_clients
+        return lead_clients.admin_route(method, path, body, now, role)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
-    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat"):
+    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat", "clients"):
         if method == "POST":
             return 200, {"lead": update_lead(one.group(1), body, now)}
         if method == "DELETE":
@@ -711,6 +875,16 @@ def student_view(item, now):
     for lead in leads:
         key = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
         sources[key] = sources.get(key, 0) + 1
+    real = [lead for lead in leads if lead.get("status") != "spam"]  # the same counting as a client's numbers and graphs
+    channels = {}
+    for lead in leads:
+        key = lead.get("channel") or "form"
+        channels[key] = channels.get(key, 0) + 1
+    made = [lead.get("created_at", 0) for lead in real]
+    overview = {"total": len(real), "week": sum(1 for t in made if t >= now - 7 * DAY),
+                "week_before": sum(1 for t in made if now - 14 * DAY <= t < now - 7 * DAY),
+                "created": [t for t in made if t >= now - 31 * DAY]}
     return {"enabled": True, "unmasked": s["unmask"], "total": len(leads), "statuses": statuses, "sources": sources,
+            "channels": channels, "overview": overview,
             "last14": [days.get(d, 0) for d in range(13, -1, -1)],
             "leads": [_lead_view(lead, masked=not s["unmask"]) for lead in leads[:50]]}

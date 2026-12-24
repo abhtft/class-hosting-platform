@@ -1,0 +1,112 @@
+{
+  "name": "lead_sync (a new lead from a site)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead_sync",
+        "responseMode": "onReceived",
+        "responseCode": 202,
+        "options": {}
+      },
+      "id": "7c1f5a2e-1e5b-4d9b-8e2b-0b0000000001",
+      "name": "Job from the bridge",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "lead_sync"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check the bridge's signature (X-Signature = hex HMAC-SHA256 of the body with N8N_SIGNING_SECRET), then pass the job on.\n// The bridge signs the exact JSON it sends (compact; DEL and non-ASCII escaped as \\uXXXX, as Python's json.dumps does); this rebuilds that text from the parsed body.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst text = JSON.stringify(item.body).replace(/[\\u007f-\\uffff]/g, (c) => '\\\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));\nconst expected = crypto.createHmac('sha256', $env.N8N_SIGNING_SECRET).update(text).digest('hex');\nconst given = String(item.headers['x-signature'] || '');\nif (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {\n  throw new Error('Bad signature: this call did not come from the bridge');\n}\nreturn [{ json: { job_id: item.body.job_id, type: item.body.type, input: item.body.input } }];"
+      },
+      "id": "7c1f5a2e-1e5b-4d9b-8e2b-0b0000000002",
+      "name": "Check signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7c1f5a2e-1e5b-4d9b-8e2b-0b0000000003",
+      "name": "Your step: sheet, CRM or message",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "notes": "Replace this node with what the business wants for each new lead: Google Sheets (Append row), a CRM, or a WhatsApp/e-mail to the owner. The lead is in $json.input: site, lead_id, created_at, name, phone, email, interest, note, channel, utm (and meta for a Meta lead ad). Keep the report node after it.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://bridge:8080/events/{{ $('Check signature').first().json.job_id }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ event_id: $('Check signature').first().json.job_id + ':done', status: 'done', result: { sent: true }, actions: [{ action_id: $('Check signature').first().json.job_id + ':note', kind: 'owner_note', text: 'A new lead from ' + $('Check signature').first().json.input.site + ' was handed on by the engine.' }] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "7c1f5a2e-1e5b-4d9b-8e2b-0b0000000004",
+      "name": "Report done to the platform",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Job from the bridge": {
+      "main": [
+        [
+          {
+            "node": "Check signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check signature": {
+      "main": [
+        [
+          {
+            "node": "Your step: sheet, CRM or message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your step: sheet, CRM or message": {
+      "main": [
+        [
+          {
+            "node": "Report done to the platform",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "leadSyncFlow0001"
+}

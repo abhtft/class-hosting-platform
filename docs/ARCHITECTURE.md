@@ -46,13 +46,15 @@ Studio and the teacher's command talk to `ChatwootAdminFunction` (`/admin/...`, 
 2. The books are searched; `confident` means the best passage is close in meaning or contains most of the question's words.
 3. The version's extras are scored against the question (one cached embedding call). Relevant extras (close enough, best few) are put ahead of the books, **newest first**, and the model is told they win over the books and the later one wins over an earlier one.
 4. `confident` is true when the books are sure **or** an extra is relevant. Otherwise the answer is the fallback text (the second fallback in a row hands over).
-5. One model call; the reply is cleaned and cut; a trailing `MEDIA: id` line chooses media from the version's list; the worker posts the text, then each media item.
+5. One model call; the reply is cleaned and cut; a trailing `MEDIA: id` line chooses media from the version's list; the worker posts the text, then each media item. The agent route (tools, or books not sure in mode `auto`) offers and sends media the same way.
 
 ## Boundaries that must stay
 
 - Only the worker reads the bot token and the Google/Bedrock access; the receiver and the admin function cannot.
 - The admin function may only write registry, suite, teach and media-ledger items and sign upload forms for `chatwoot-media/`; the janitor may only delete there.
 - A customer's words are never stored or logged outside the short conversation memory.
+
+- **A client trying their bot** (client app, `POST /api/client/chat`): the portal function takes the address from the client session and invokes the chat worker (kind `preview`), which answers from the live version as a dry run. See [CLIENT_CHAT.md](CLIENT_CHAT.md).
 
 ## Student platform: how a person signs in to a project
 - `lambda/identity.py` decides who may sign in with Google; `lambda/access.py` holds who is on a project (a project is a site) and every personal token.

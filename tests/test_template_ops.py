@@ -49,6 +49,27 @@ for name, (metric, namespace) in alarms.items():
     assert f"MetricName: {metric}" in text and f"Namespace: {namespace}" in text, name
     assert "AlarmActions: [!Ref AlertsTopic]" in text, f"{name} must notify the topic"
     assert "TreatMissingData: notBreaching" in text, f"{name}: quiet periods are not failures"
+for name, condition, function in (("LeadsErrorsAlarm", "UseLeadsAlerts", "LeadsFunction"), ("SiteChatErrorsAlarm", "UseChatwootAlerts", "SiteChatFunction"),
+                                  ("AiProxyErrorsAlarm", "UseAiProxyAlerts", "AiProxyFunction"), ("WorkflowEngineErrorsAlarm", "UseWorkflowEngineAlerts", "WorkflowEngineFunction")):
+    text = block(name)
+    assert f"Condition: {condition}" in text and "MetricName: Errors" in text and f"Value: !Ref {function}" in text and "Threshold: 1" in text, name
+    assert "AlarmActions: [!Ref AlertsTopic]" in text and "TreatMissingData: notBreaching" in text, name
+assert "UseAiProxyAlerts: !And [!Condition UseGemini, !Condition UseAlerts]" in template and "Condition: UseGemini" in block("AiProxyFunction"), "the alarm exists only where its function does"
+
+# ---- the platform's own logs get an end date from the daily sweep, which may change only this stack's log groups ----
+sweeper = block("SweeperFunction")
+assert "PLATFORM_STACK: !Ref AWS::StackName" in sweeper
+put = sweeper[sweeper.index("Action: logs:PutRetentionPolicy"):].split("\n")[1]
+assert "log-group:/aws/lambda/${AWS::StackName}-*" in put, "only this platform's own log groups"
+assert "logs:DeleteLogGroup" not in sweeper and "logs:DeleteLogStream" not in sweeper, "the sweep never deletes a log itself"
+
+# ---- the portal: the managed policy's headers, and a content security policy that only reports ----
+portal_policy = block("PortalHeadersPolicy")
+assert "Header: Content-Security-Policy-Report-Only" in portal_policy and "ContentSecurityPolicy:" not in portal_policy, "report-only: it must not block a page"
+assert "FrameOption: SAMEORIGIN" in portal_policy and "ContentTypeOptions" in portal_policy and "AccessControlMaxAgeSec: 31536000" in portal_policy, "nothing the managed policy sent is lost"
+distribution = block("PortalDistribution")
+assert distribution.count("ResponseHeadersPolicyId: !Ref PortalHeadersPolicy") == 5 and "67f7725c" not in template, "every path of the portal sends them"
+
 for name in ("GatewayErrorsAlarm", "BackendServerErrorsAlarm"):
     assert "Condition: UseAlertsAndBackend" in block(name), f"{name} only exists when backends are deployed"
 assert "Threshold: !Ref ConcurrencyAlarmThreshold" in block("LambdaConcurrencyAlarm")

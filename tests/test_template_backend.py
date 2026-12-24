@@ -60,8 +60,10 @@ assert "dynamodb:DeleteTable" not in provision and "s3:DeleteBucket\b" not in pr
     "the provision role cannot delete a table or a bucket: data leaves the stack, never the account"
 assert "Resource: '*'" not in extended and ":sd-*" in extended
 assert "iam:*" not in deploy and "iam:CreateRole" not in deploy and "iam:AttachRolePolicy" not in deploy, "the Deploy Lambda must never create or change roles"
-assert deploy.count("lambda:InvokeFunction") == 1 and re.search(r"- UseKnowledge\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt KnowledgeWorkerFunction\.Arn", deploy), \
-    "the portal may invoke exactly one function, the knowledge book reader, and only when class knowledge is on"
+assert deploy.count("lambda:InvokeFunction") == 3 and re.search(r"- UseKnowledge\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt KnowledgeWorkerFunction\.Arn", deploy) \
+    and re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt LeadsFunction\.Arn", deploy) \
+    and re.search(r"- UseChatwoot\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn", deploy), \
+    "the portal may invoke exactly three functions: the knowledge book reader (class knowledge on), the leads function for next-step jobs (lead sync on) and the chat worker for a client's test chat (Chatwoot on)"
 log_statement = deploy[deploy.index("logs:CreateLogGroup") - 40:deploy.index("logs:CreateLogGroup") + 700]
 assert "log-group:/aws/lambda/sd-*" in log_statement and "log-group:*" not in log_statement.replace("log-group:/aws", "")
 

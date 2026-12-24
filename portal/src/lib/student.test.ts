@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeft, leadPoints, lifePercent, nextSteps, noticesOf, publishSteps, type StudentToken } from './student';
+import { daysLeft, lifePercent, nextSteps, noticesOf, publishSteps, type StudentToken } from './student';
 
 const NOW = 1_800_000_000;
 const D = 86400;
@@ -35,10 +35,5 @@ describe('student workspace helpers', () => {
     expect(nextSteps(base).map((s) => s.key)).toEqual(['upload']);
     expect(nextSteps({ ...base, last_deploy_at: NOW, release: { available: true }, custom_domain: { available: true, enabled: true, state: 'waiting_dns' } }))
       .toEqual([{ key: 'upload', done: true, path: '/workspace/publish' }, { key: 'live', done: true, path: '/workspace/publish' }, { key: 'domain', done: false, path: '/workspace/settings' }]);
-  });
-  it('lead counts become one point a day, today last', () => {
-    const p = leadPoints([1, 0, 2], NOW);
-    expect(p.map((x) => x.count)).toEqual([1, 0, 2]);
-    expect(p[2].day > p[0].day).toBe(true);
   });
 });

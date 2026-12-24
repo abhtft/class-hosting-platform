@@ -313,7 +313,7 @@ def authenticate(headers, now):
     if status != "active":
         raise ApiError(403, "token_inactive", f"This site's token is {status}, so its storage is paused.")
     if not (available() and settings(item).get("enabled")):
-        raise ApiError(403, "not_enabled", "Class storage is switched off for you. Ask your teacher.")
+        raise ApiError(403, "not_enabled", "Platform storage is switched off for you. Ask an admin.")
     return preview_view(item) if preview else item
 
 
@@ -323,7 +323,7 @@ def charge(item, now):
     period_id, resets_at = backends.period_info(lim["ops_period"], now)
     ttl = resets_at + DAY if resets_at else None
     if db().counter_add(f"sops#{item.get('owner_slug', item['slug'])}#{period_id}", 1, limit=lim["ops_limit"], ttl=ttl, now=now) is None:
-        raise ApiError(429, "allowance_used", "The storage allowance is used up for now. It resets automatically, or ask your teacher.")
+        raise ApiError(429, "allowance_used", "The storage allowance is used up for now. It resets automatically, or ask an admin.")
 
 
 def _check(pattern, value, what):

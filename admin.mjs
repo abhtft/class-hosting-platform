@@ -10,6 +10,7 @@
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
 //                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
 //   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
+//   node admin.mjs save-live [list]   keep today's live site of every project as a version, right after previews are switched on (releases.py)
 //   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
 // STACK_NAME (default "student-hosting") selects the deployed stack.
@@ -80,7 +81,7 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, changeNotes, clientAppUrl, kmsSigner, platformInfo, portalPageFiles, publishClientApp, sourceInfo } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
@@ -110,6 +111,16 @@ if (command === 'add') {
   if (built.release) console.log(`Kit ${version} is a release: kept in kits/${version}/ and listed in kits/index.json. Students are offered it with npm run kit update.`);
   else console.log(`Students are not offered this development kit: they keep the newest release until they choose to update (testers: npm run kit update -- --dev).`);
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
+  // The client app at clients.<domain> (docs/LEADS.md). A project that already holds the name keeps it. client-app.json tells the start
+  // page's "I am a client" door where to go; without it the door stays on the portal.
+  const slugRow = () => JSON.parse(aws('dynamodb', 'get-item', '--table-name', outputs.TokensTableName, '--key', JSON.stringify({ pk: { S: 'slug#clients' } })) || '{}').Item;
+  const clientTaken = Boolean(clientAppUrl(outputs.SiteUrlPattern)) && (Boolean(keys.clients) || Boolean(outputs.TokensTableName && slugRow()));
+  const clientUrl = publishClientApp({ root, outputs, aws, taken: clientTaken });
+  if (clientUrl) {
+    writeFileSync(join(kitTemp, 'client-app.json'), JSON.stringify({ url: clientUrl }));
+    uploads.push(['client-app.json', join(kitTemp, 'client-app.json')]);
+    console.log(`Client app: ${clientUrl}`);
+  }
   const kit = { version: built.kitVersion };
   const files = uploads.map(([name]) => name);
   for (const [file, path] of uploads) {
@@ -276,8 +287,41 @@ if (command === 'add') {
     const lists = JSON.parse(readFileSync(arg, 'utf8'));
     show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
   } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
+} else if (command === 'save-live') {
+  // Keep today's live site of every project as a version (releases.py, docs/PREVIEW.md), once, right after previews are switched on. One project per
+  // call; nothing is published or changed on any live site, and running it again only does what is left.
+  if (!outputs.DeployFunctionName) {
+    console.log('This stack has no DeployFunctionName output yet: update the platform first (plan, then apply).');
+    process.exit(1);
+  }
+  const call = (ask) => {
+    const dir = mkdtempSync(join(tmpdir(), 'save-live-'));
+    try {
+      const out = join(dir, 'out.json');
+      aws('lambda', 'invoke', '--function-name', outputs.DeployFunctionName, '--cli-binary-format', 'raw-in-base64-out', '--payload', JSON.stringify({ releases: ask }), out);
+      const answer = JSON.parse(readFileSync(out, 'utf8'));
+      if (answer.errorMessage) return { ok: false, error: /timed out/i.test(answer.errorMessage) ? 'It took too long. Run the command again.' : 'The platform could not do it. Its log has the reason.' };
+      return typeof answer.ok === 'boolean' ? answer : { ok: false, error: 'This platform is older than this command. Update it first (plan, then apply).' };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const list = call({ action: 'list' });
+  if (!list.ok) { console.error(list.error); process.exit(1); }
+  if (!list.waiting.length) console.log(`Nothing to save: every live site of the ${list.projects} projects is already kept as a version.`);
+  else if (names[0] === 'list') console.log(`${list.waiting.length} live site(s) not saved yet:\n  ${list.waiting.join('\n  ')}\nSave them: node setup.mjs save-live`);
+  else {
+    const failed = [];
+    for (const slug of list.waiting) {
+      const r = call({ action: 'save', slug });
+      if (r.ok) console.log(`  ${slug}: ${r.version ? `saved as version ${r.version}` : 'nothing published, nothing to save'}`);
+      else { failed.push(slug); console.log(`  ${slug}: NOT saved. ${r.error}`); }
+    }
+    console.log(`${list.waiting.length - failed.length} of ${list.waiting.length} done.${failed.length ? ` Run it again for: ${failed.join(', ')}. Until then these projects save it on their first Make live.` : ''}`);
+    if (failed.length) process.exit(1);
+  }
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset | save-live [list]');
 }
 
 function readPlainTeacher() {

@@ -30,7 +30,7 @@ class OpenRouterError(Exception):
         self.status = status
 
 
-KEYS_MISSING = "The OpenRouter key is not set up yet. The teacher saves it once, in a terminal, with the secrets command."
+KEYS_MISSING = "The OpenRouter key is not set up yet. The owner saves it once, in a terminal, with the secrets command."
 
 
 def management_key():

@@ -16,7 +16,7 @@
     published: (v) => `Version ${v} preview पर है। Live site नहीं बदली।`,
     already: 'Live site पर पहले से यही version है।',
     madeLive: (v) => `Version ${v} live है। अब visitors को यही दिखता है।`,
-    noUndo: 'अभी Undo करने को कुछ नहीं: पहले Make live दबाएँ।',
+    noUndo: 'अभी वापस लाने को कुछ नहीं: पहले Make live दबाएँ।',
     undone: (v) => (v ? `Live site पर version ${v} वापस आ गया।` : 'Live site पहले Make live से पहले जैसी हो गई।'),
     found: (n, total) => `${total} में से ${n} शब्द`,
   } : {
@@ -30,7 +30,7 @@
     published: (v) => `Version ${v} is on the preview. The live site has not changed.`,
     already: 'The live site already shows this version.',
     madeLive: (v) => `Version ${v} is live. Visitors see it now.`,
-    noUndo: 'Nothing to undo yet: press Make live first.',
+    noUndo: 'Nothing to bring back yet: press Make live first.',
     undone: (v) => (v ? `Back to version ${v} on the live site.` : 'The live site is back to how it was before your first Make live.'),
     found: (n, total) => `${n} of ${total} words`,
   };

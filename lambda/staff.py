@@ -42,11 +42,15 @@ ACTIONS = ("add", "remove", "owner")
 
 # What only the owner may do (the plan's section 2). Everything else under /api/admin/ is open to admins too.
 OWNER_ONLY = [
-    (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/(revoke|token|student-session|storage/clear|knowledge/clear|traces/clear|playground/delete|extras-cap|move-to-user)"),
+    (r"GET|POST", r"/api/admin/tokens/[0-9a-f]{64}/(revoke|token|token/new|backend/logs|student-session|storage/clear|knowledge/clear|traces/clear|playground/delete|extras-cap|move-to-user)"),
     (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/extras/[^/]+/revoke"),
     (r"POST", r"/api/admin/extras/(class-cap|email-sender)"),
+    (r"POST", r"/api/admin/tokens/[0-9a-f]{64}/store"),  # what the public store shows, and which client is named there
     (r"POST", r"/api/admin/leads/forget"),
     (r"GET", r"/api/admin/leads/export"),
+    (r"DELETE", r"/api/admin/leads/[A-Za-z0-9_-]+"),  # deleting a lead takes it from the business too
+    (r"POST", r"/api/admin/leads/clients"),  # making a business (and naming its owner) and deleting one
+    (r"DELETE", r"/api/admin/leads/clients/[a-z0-9-]+"),
     (r"[A-Z]+", r"/api/admin/exports(/.*)?"),
     (r"[A-Z]+", r"/api/admin/identity(/.*)?"),
     (r"GET", r"/api/admin/traces/export"),
@@ -170,6 +174,12 @@ def record_route(actor, method, path, now):
     return record(actor, action_name(method, path), now, target)
 
 
+def record_read(actor, method, path, now):
+    """The few reads that are recorded: opening a project's backend keys, because those values can open other services (portal.py)."""
+    if enabled():
+        record_route(actor, method, path, now)
+
+
 def activity(params, now):
     entries = [e for e in db().list_prefix(ACTIVITY_PREFIX) if e.get("ttl", now + 1) > now]
     entries.sort(key=lambda e: e["pk"], reverse=True)
@@ -237,7 +247,7 @@ def add_admin(actor, body, now):
     if not db().put(item, if_absent=True):
         raise PortalError(409, "That address is already an admin.")
     record(actor, "admin added", now, email)
-    alert("Teacher portal: an admin was added", f"{email} was added as an admin of your teacher portal. If you did not do this, sign in, "
+    alert("Admin console: an admin was added", f"{email} was added as an admin of your admin console. If you did not do this, sign in, "
           "remove the address and change your password.")
     portal.log("staff_admin_added", who=email_hash(email))
     return admin_view(item)
@@ -250,7 +260,7 @@ def remove_admin(actor, body, now):
         raise PortalError(404, "That address is not an admin.")
     db().delete(ADMIN_PREFIX + email)
     record(actor, "admin removed", now, email)
-    alert("Teacher portal: an admin was removed", f"{email} is no longer an admin of your teacher portal. Their access ended at their next click.")
+    alert("Admin console: an admin was removed", f"{email} is no longer an admin of your admin console. Their access ended at their next click.")
     portal.log("staff_admin_removed", who=email_hash(email))
     return {"removed": email}
 
@@ -271,7 +281,7 @@ def set_owner(actor, body, now):
             auth.ensure_portal_client(url)
     db().put({"pk": OWNER_KEY, "email": email, "set_at": now})
     record(actor, "owner e-mail set", now, email)
-    alert("Teacher portal: the owner e-mail changed", f"The owner e-mail of your teacher portal is now {email}. It can sign in with Google as the owner.")
+    alert("Admin console: the owner e-mail changed", f"The owner e-mail of your admin console is now {email}. It can sign in with Google as the owner.")
     portal.log("staff_owner_set", who=email_hash(email))
     return overview()["owner"]
 
@@ -349,7 +359,7 @@ def google_login(body, event, now, post=None, fetch=None):
     actor = {"role": "admin", "name": email}
     if first:
         record(actor, "first sign-in", now)
-        alert("Teacher portal: an admin signed in for the first time", f"{email} signed in to your teacher portal as an admin for the first time.")
+        alert("Admin console: an admin signed in for the first time", f"{email} signed in to your admin console as an admin for the first time.")
     portal.log("staff_signin", role="admin", who=email_hash(email), first=first)
     return {"session": portal.sign_session("admin", email, ADMIN_SESSION_SECONDS, now), "expires_at": now + ADMIN_SESSION_SECONDS,
             "role": "admin"}

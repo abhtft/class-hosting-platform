@@ -4,6 +4,7 @@ import { ago, day, inTime } from '@/lib/format';
 import { featuresOf, projectState, type ProjectState } from '@/lib/projects';
 import { href } from '@/lib/router';
 import { S } from '@/lib/strings';
+import { storeOf } from '@/lib/store';
 import { kitStatus } from '@/lib/updates';
 import type { Token } from '@/lib/teacher-data';
 
@@ -29,9 +30,12 @@ export const Features = ({ t, newest = '' }: { t: Token; newest?: string }) => {
   const f = featuresOf(t);
   const kit = kitStatus(t.kit, newest);
   const showKit = kit.state === 'behind' || kit.state === 'development';
-  if (!f.length && !showKit) return null;
+  const store = storeOf(t);
+  if (!f.length && !showKit && !t.store) return null;
   return (
     <span className="flex flex-wrap gap-1">
+      {t.store ? <Badge tone={store.tag === 'test' ? 'outline' : 'neutral'} title={P.tagFilter}>{P.tags[store.tag]}</Badge> : null}
+      {store.listed ? <Badge tone="success">{P.onStore}</Badge> : null}
       {f.map((k) => <Badge key={k} tone="outline">{P.features[k]}</Badge>)}
       {kit.state === 'behind' ? <Badge tone="warning" title={kit.text}>{S.updates.kitBehind}</Badge> : null}
       {kit.state === 'development' ? <Badge tone="outline" title={kit.text}>{S.updates.kitDev}</Badge> : null}

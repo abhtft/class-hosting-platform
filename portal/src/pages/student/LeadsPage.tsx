@@ -1,62 +1,60 @@
-// Leads and feedback: the student's own lead numbers (masked contacts unless the teacher chose otherwise) with a 14-day chart, then
-// the visitor feedback card.
+// Leads and feedback: the user's own site's numbers, graphs and leads in the same parts as the owner's and a client's screens, read only
+// (masked contacts unless an admin chose otherwise), then the visitor feedback card.
 import { Inbox } from 'lucide-react';
-import { lazy, Suspense } from 'react';
-import { ChartCard, Kpi } from '@/components/charts/ChartCard';
-import { BarList } from '@/components/charts/Bars';
+import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, ErrorState, Loading, Skeleton } from '@/components/ui/states';
-import { ago, dayShort, num } from '@/lib/format';
+import { Empty, ErrorState, Loading } from '@/components/ui/states';
+import { ago } from '@/lib/format';
+import { trend, type Lead, type Status } from '@/lib/lead-model';
+import { CHANNEL, LEVEL } from '@/lib/lead-words';
 import { useResource } from '@/lib/resource';
-import { leadPoints, loadStudentLeads, type StudentToken } from '@/lib/student';
+import { loadStudentLeads, type StudentToken } from '@/lib/student';
 import { S } from '@/lib/strings';
+import { useWide } from '@/lib/use-wide';
+import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
 import { SiteFeedbackCard } from './SiteFeedbackCard';
 
-const TrendChart = lazy(() => import('@/components/charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 const L = S.student.leads;
+const sourceLabel = (l: Lead) => CHANNEL[l.channel ?? 'form'] || l.channel || '';
 
 function Leads() {
   const res = useResource((signal) => loadStudentLeads(signal), []);
+  const big = useWide();
   if (res.error && !res.data) return <ErrorState error={res.error} onRetry={res.reload} />;
   if (!res.data) return <Loading />;
   const d = res.data;
   if (!d.enabled) return <Empty icon={<Inbox />} title={L.off}>{L.offText}</Empty>;
-  const sources = Object.entries(d.sources).sort((a, b) => b[1] - a[1]);
+  const links = Object.entries(d.sources).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ key: k, label: k, value: n }));
   const st = d.statuses ?? {};
+  const overview = d.overview ?? { total: d.total, week: 0, week_before: 0, created: [] }; // a server not yet updated
   return (
     <>
-      <section aria-label={L.kpi.total} className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={L.kpi.total} value={num(d.total)} sub={L.followUp} />
-        <Kpi label={L.kpi.new} value={num(st.new)} />
-        <Kpi label={L.kpi.contacted} value={num(st.contacted)} />
-        <Kpi label={L.kpi.won} value={num(st.won)} tone={st.won ? 'good' : undefined} />
-      </section>
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <ChartCard className="lg:col-span-2" title={L.chart} description={L.chartText} rows={leadPoints(d.last14).map((p) => ({ label: dayShort(new Date(`${p.day}T12:00:00`)), value: String(p.count) }))}>
-          <Suspense fallback={<Skeleton className="h-36" />}><TrendChart points={leadPoints(d.last14)} height={144} /></Suspense>
-        </ChartCard>
-        <ChartCard title={L.sources} description={L.sourcesHint} rows={sources.map(([k, n]) => ({ label: k, value: String(n) }))}>
-          {sources.length ? <BarList bars={sources.map(([k, n]) => ({ key: k, label: k, value: n }))} /> : <p className="m-0 text-sm text-muted">{L.none}</p>}
-        </ChartCard>
+      <LeadKpis total={overview.total} totalSub={L.followUp} fresh={st.new ?? 0} week={overview.week} weekBefore={overview.week_before}
+        won={st.won ?? 0} closed={(st.won ?? 0) + (st.lost ?? 0)} />
+      <div className="mb-6">
+        <LeadGraphs counts={st as Partial<Record<Status, number>>} points={trend(overview.created.map((created_at) => ({ created_at })))} channels={d.channels ?? {}} links={links} />
       </div>
       <Card>
         <CardHeader><CardTitle>{L.list}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {d.leads.length ? (
+          {!d.leads.length ? <p className="m-0 text-sm text-muted">{L.none}</p> : big ? (
+            <LeadsTable hideSite leads={d.leads} sourceLabel={sourceLabel} />
+          ) : (
             <ul className="m-0 list-none divide-y divide-border p-0" aria-label={L.list}>
-              {d.leads.map((l, i) => (
-                <li key={`${l.created_at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+              {d.leads.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                   <span className="font-medium">{l.name || '—'}</span>
                   <span className="text-muted">{[l.phone, l.email].filter(Boolean).join(' · ')}</span>
-                  <span className="text-muted">{(l.interests ?? []).join(', ') || L.noChoice}</span>
+                  <span className="text-muted">{[(l.interests ?? []).join(', ') || L.noChoice, sourceLabel(l)].join(' · ')}</span>
+                  <Badge tone={l.level === 'hot' ? 'warning' : l.level === 'interested' ? 'success' : 'outline'}>{LEVEL[l.level ?? ''] ?? ''}</Badge>
                   <Badge tone="outline">{S.leads.statuses[l.status] ?? l.status}</Badge>
                   <span className="ml-auto text-xs text-muted">{ago(l.created_at)}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="m-0 text-sm text-muted">{L.none}</p>}
+          )}
           <p className="m-0 text-xs text-muted">{d.unmasked ? L.unmasked : L.masked}</p>
         </CardContent>
       </Card>
