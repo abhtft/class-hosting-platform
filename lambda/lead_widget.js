@@ -7,6 +7,8 @@
    course name, fills the form. The floating Enquire pill then stays away on that page, and so it does with
    <meta name="lead-widget" content="button-off">. The teacher's settings choose the pill's side (button: right, left or off) and how far it
    is raised (lift, in pixels) so it clears a site's own bottom bars. The form, its checks and where it is sent are the same however it opens.
+   Taps: a tap on a call, WhatsApp or e-mail link is counted (POST /v1/tap: the kind, the page, the campaign and the random visitor id; never the number
+   or the link's text). It never delays or blocks the call. When the visitor comes back to the page, the card asks once "Could not reach us?".
    In an app built on the kit's AppShell it hands over to the app's attention manager (window.classAttention): the pill and the card wait their
    turn with the app's other floating things, the pill stays away while the app shows its own <InquiryCta> button (which opens this card through
    window.classLead), and the colours follow the app's theme. Without the manager the floating pill works as before. Grey, never a fixed
@@ -18,7 +20,7 @@
   window.__classPlatformLeads = true;
   var site = me.getAttribute('data-site');
   var base = me.src.replace(/\/v1\/lead\.js.*$/, '');
-  var DAY = 864e5;
+  var DAY = 864e5, BACK_MS = 18e5; // the follow-up card opens only within 30 minutes of a tap
   var store = {
     get: function (k) { try { return localStorage.getItem('cpl_' + k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem('cpl_' + k, v); } catch (e) { /* private mode */ } }
@@ -90,6 +92,39 @@
     path.setAttribute('d', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 10h.01M12 10h.01M16 10h.01');
     svg.appendChild(path);
     return svg;
+  }
+
+  // Which kind of contact link this is and whose number it calls: { kind, digits }, or null for any other link (a "share on WhatsApp" link too).
+  function contactOf(href) {
+    var h = String(href || '').trim(), m;
+    if ((m = /^tel:(.*)$/i.exec(h))) { m = digitsOf(m[1]); return m ? { kind: 'call', digits: m } : null; }
+    if (/^mailto:[^?]/i.test(h)) return { kind: 'email', digits: '' };
+    if ((m = /^(?:https?:)?\/\/(?:www\.)?wa\.me\/([^?#]+)/i.exec(h))) return /^(message|qr)\//i.test(m[1]) ? { kind: 'whatsapp', digits: '' } : digitsOf(m[1]) ? { kind: 'whatsapp', digits: digitsOf(m[1]) } : null;
+    if (/^((?:https?:)?\/\/api\.whatsapp\.com\/|whatsapp:)/i.test(h)) {
+      m = /[?&]phone=([^&#]+)/i.exec(h);
+      m = m ? digitsOf(m[1]) : '';
+      return m ? { kind: 'whatsapp', digits: m } : null;
+    }
+    return null;
+  }
+  function digitsOf(text) {
+    try { text = decodeURIComponent(text); } catch (e) { /* keep it as it is */ }
+    return String(text).split(/[;,?]/)[0].replace(/\D/g, '');
+  }
+  // The site's own numbers (the teacher's list). An empty list: every number counts. Compared by the last 10 digits, so 0 and +91 make no difference.
+  function isOurs(digits, numbers) {
+    if (!digits || !numbers || !numbers.length) return true;
+    return numbers.some(function (n) { return String(n).replace(/\D/g, '').slice(-10) === digits.slice(-10); });
+  }
+  function sendTap(body) {
+    var text = JSON.stringify(body), url = base + '/v1/tap';
+    try { if (navigator.sendBeacon && navigator.sendBeacon(url, text)) return; } catch (e) { /* blocked: the way below */ }
+    try { fetch(url, { method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true, body: text }).catch(function () { /* only a count is lost */ }); } catch (e) { /* the same */ }
+  }
+  function followUpWords() {
+    return /^hi\b/i.test(document.documentElement.lang || '') ?
+      { heading: 'हमसे बात नहीं हो पाई?', intro: 'अपना नंबर छोड़ दें, हम आपको कॉल करेंगे।' } :
+      { heading: 'Could not reach us?', intro: 'Leave your number and we will call you.' };
   }
 
   function start(cfg) {
@@ -171,12 +206,16 @@
     }
     window.addEventListener('class-attention-ready', function () { want(); });
 
+    function typing() { // the visitor is in one of the page's own fields: a card now would interrupt them
+      var a = document.activeElement;
+      return !!a && (a.isContentEditable === true || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''));
+    }
     function close() {
       if (card) { card.remove(); card = null; }
       store.set('seen', String(Date.now()));
       want();
     }
-    function open(prefill, byVisitor) {
+    function open(prefill, byVisitor, words) {
       if (card) return;
       prefill = prefill || {};
       openedAt = Date.now();
@@ -188,7 +227,7 @@
       }
       var err = el('div', { class: 'err', role: 'alert' });
       var kids = [el('button', { class: 'x', type: 'button', 'aria-label': 'Close', text: '\u00d7', onclick: close }),
-        el('h2', { id: 'cpl-title', text: cfg.heading }), el('p', { text: cfg.intro })]
+        el('h2', { id: 'cpl-title', text: words ? words.heading : cfg.heading }), el('p', { text: words ? words.intro : cfg.intro })]
         .concat(field('name', 'Your name', 'text', { autocomplete: 'name', maxlength: '80', required: 'required' }))
         .concat(field('phone', 'Phone (or e-mail below)', 'tel', { autocomplete: 'tel', maxlength: '20', inputmode: 'tel' }))
         .concat(field('email', 'E-mail', 'email', { autocomplete: 'email', maxlength: '120' }));
@@ -270,19 +309,44 @@
       });
     });
 
+    // Taps on contact links. In the capture phase, so a page that stops its own clicks is still counted; found by the click, so links added later
+    // count too. It never calls preventDefault and never waits: the call, the chat or the mail opens exactly as before.
+    document.addEventListener('click', function (e) {
+      try {
+        var link = e.target && e.target.closest && !e.target.closest('[data-class-enquire]') ? e.target.closest('[href]') : null; // an Enquire link opens the card instead
+        var to = link && contactOf(link.getAttribute('href'));
+        if (!to || !isOurs(to.digits, cfg.numbers)) return;
+        store.set('tap', String(Date.now()));
+        sendTap(Object.assign({}, src, { site: site, kind: to.kind, page: location.pathname.slice(0, 200), vid: vid() }));
+      } catch (err) { /* counting must never stand in the way of a call */ }
+    }, true);
+
+    // Back from the call or the chat: ask once for a number. Not after a form in the last 90 days, and at most one such card a week.
+    function back() {
+      var now = Date.now(), tap = +store.get('tap') || 0;
+      if (!cfg.followup || card || !tap || now - tap > BACK_MS || document.visibilityState === 'hidden' || typing()) return;
+      if (now - (+store.get('sent') || 0) < 90 * DAY || now - (+store.get('back') || 0) < 7 * DAY) return;
+      store.set('back', String(now));
+      store.set('seen', String(now)); // the card that opens by itself waits a week too
+      store.set('tap', '0');
+      open(null, false, followUpWords());
+    }
+    var left = false; // on some phones "Call?" is only a sheet over the page: the page loses the focus but is never hidden
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'hidden') back(); });
+    window.addEventListener('pageshow', back);
+    window.addEventListener('blur', function () { left = true; });
+    window.addEventListener('focus', function () { if (left) { left = false; back(); } });
+    back(); // the link opened in this same tab and the visitor pressed Back: the page starts again
+
     // Open by itself at most once a week, and not for 90 days after a form was sent.
     var seen = +store.get('seen') || 0, sent = +store.get('sent') || 0;
     if (cfg.trigger === 'button' || Date.now() - seen < 7 * DAY || Date.now() - sent < 90 * DAY) return;
     var fired = false, holding = false;
-    function typing() { // the visitor is in one of the page's own fields: a card now would interrupt them
-      var a = document.activeElement;
-      return !!a && (a.isContentEditable === true || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''));
-    }
     function auto() {
       if (fired || holding) return;
       if (typing()) { holding = true; setTimeout(function () { holding = false; auto(); }, TYPING_MS); return; }
       fired = true;
-      open();
+      if (Date.now() - (+store.get('seen') || 0) >= 7 * DAY) open(); // the follow-up card may have opened meanwhile
     }
     var delay = Math.max(5, +cfg.delay || 20) * 1000;
     var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;

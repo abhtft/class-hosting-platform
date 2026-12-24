@@ -1,6 +1,6 @@
 // The student workspace (decision 6): what the student's own page loads (GET /api/student/me) and the pure helpers its screens use.
 // The same calls as the classic page (web/student.js), so nothing changes on the server.
-import type { Lead } from './lead-model';
+import type { Lead, Taps } from './lead-model';
 import { createContext, useContext } from 'react';
 import { api } from './api';
 import { nowSeconds } from './format';
@@ -25,7 +25,7 @@ export type StudentToken = Token & {
 export type StudentLeads = {
   enabled: boolean; total: number; statuses: Record<string, number>; last14: number[]; sources: Record<string, number>; unmasked?: boolean;
   channels: Record<string, number>; overview: { total: number; week: number; week_before: number; created: number[] };
-  leads: Lead[];
+  leads: Lead[]; taps?: Taps;
 };
 
 const call = <T,>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}) => api<T>(path, { role: 'student', ...opts });

@@ -338,8 +338,10 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
       { name: 'intro', label: L.intro, value: l.intro ?? '', maxLength: 200 },
       { name: 'interests', label: L.interests, value: (l.interests ?? []).join(', '), maxLength: 330 },
       { name: 'trigger', label: L.trigger, options: L.triggers, value: l.trigger },
-      { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true }] });
-    if (r) await post(path, { ...r, delay: Number(r.delay) }, say(L.saved));
+      { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true },
+      { name: 'numbers', label: L.numbers, value: (l.numbers ?? []).join(', '), maxLength: 120 },
+      { name: 'followup', label: L.followup, options: L.followups, value: l.followup === true ? 'on' : l.followup === false ? 'off' : 'auto' }] });
+    if (r) await post(path, { ...r, delay: Number(r.delay), followup: r.followup === 'auto' ? null : r.followup === 'on' }, say(L.saved));
   };
   const setOwner = async () => {
     const current = siteClients[0] ? ownerOf(siteClients[0]) : '';
@@ -366,7 +368,8 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
   return (
     <Feature stops={D.stop.leads} title={D.master.names.leads} hint={l.enabled ? L.onHint(Boolean(l.unmask)) : L.offHint} on={Boolean(l.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !l.enabled }, say(l.enabled ? L.offDone(t.slug) : L.on(t.slug)))}>
-      <Facts rows={[[L.heading, l.heading ?? ''], [L.interested, (l.interests ?? []).join(', ') || L.noChoice], [L.opens, (L.triggers.find(([v]) => v === l.trigger) ?? [l.trigger, l.trigger])[1]]]} />
+      <Facts rows={[[L.heading, l.heading ?? ''], [L.interested, (l.interests ?? []).join(', ') || L.noChoice], [L.opens, (L.triggers.find(([v]) => v === l.trigger) ?? [l.trigger, l.trigger])[1]],
+        [L.afterTap, (l.followup ?? l.trigger !== 'button') ? L.asks : L.counts]]} />
       <Buttons>
         <Act onClick={edit}>{L.edit}</Act>
         <Act onClick={() => post(path, { unmask: !l.unmask }, say(l.unmask ? L.masked : L.unmasked))}>{l.unmask ? L.mask : L.unmask}</Act>

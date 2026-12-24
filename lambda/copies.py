@@ -133,7 +133,7 @@ def _settings(item):
         "ai": {"enabled": bool(a.get("enabled")), "provider": ai.provider(item), "model": a.get("model") or ""},  # no cap: the copy spends the other platform's money
         "signin": {"enabled": bool((item.get("auth") or {}).get("enabled"))},
         "traces": {} if not traces.available() else {k: trace[k] for k in ("enabled", "level", "retention_days", "student_view", "daily_limit") if k in trace},
-        "leads": {k: lead[k] for k in ("enabled", "business", "heading", "intro", "interests", "trigger", "delay", "button", "lift") if k in lead},
+        "leads": {k: lead[k] for k in ("enabled", "business", "heading", "intro", "interests", "trigger", "delay", "button", "lift", "followup") if k in lead},
         "site_feedback": {"enabled": site_feedback.enabled(item)},
         "build_levels": {"floor": item.get("build_floor") or "", "ceiling": item.get("build_ceiling") or ""},
     }

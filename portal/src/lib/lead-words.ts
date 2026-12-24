@@ -7,6 +7,14 @@ export const LEAD_WORDS = {
   columns: { when: 'When', name: 'Name', site: 'Site', contact: 'Contact', interests: 'Interested in', source: 'Source', level: 'Level', channel: 'Channel', needsReply: 'Needs reply', status: 'Status', select: 'Select', selectAll: 'Select all' },
   board: { empty: 'No leads here', drag: 'Drag a card to another column, or use its menu, to change its status.', moveTo: 'Move to', visits: (n: number) => `${n} visits` },
 };
+/** The kinds of contact link a visitor can tap (lambda/lead_taps.py KINDS). */
+export const TAP: Record<string, string> = { call: 'Call', whatsapp: 'WhatsApp', email: 'E-mail' };
+export const tappedWords = (kinds?: string[]) => (kinds ?? []).map((k) => TAP[k] ?? k).join(', ');
+export const TAP_WORDS = {
+  title: 'Taps on contact links',
+  text: (days: number) => `The last ${days} days. A tap is counted, never the person: a browser does not tell a site who they are.`,
+  none: 'No taps yet.', pages: 'By page', campaigns: 'By campaign', tapped: 'Tapped',
+};
 export const LEVEL: Record<string, string> = { hot: 'Hot', interested: 'Interested', neutral: 'Neutral' };
 export const CHANNEL: Record<string, string> = {
   form: 'Website form', meta_ad: 'Meta ad', chat: 'Chat', whatsapp: 'WhatsApp', web_chat: 'Website chat', messenger: 'Messenger', instagram: 'Instagram', manual: 'Added by hand',

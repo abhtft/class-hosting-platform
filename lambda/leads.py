@@ -15,6 +15,7 @@ Leads table items (string key `pk`):
   gone#<slug>#<time, 10 digits>#<8 hex>      a "deleted on request" row: site, date, count, no contact details (kept GONE_KEEP_DAYS)
   consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
   rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
+  tap#... tapv#... waref#... chatseen#...    contact taps, WhatsApp codes and the bot mark (lead_taps.py)
 Tokens table: the project's `leads` field (switch and card texts) and `leadcfg#class` (the institute's name and the privacy link).
 """
 import csv
@@ -46,6 +47,7 @@ FIELD_MAX = {"name": 80, "email": 120, "note": 300, "page": 200, "ref": 100, "ut
 TEXT_MAX = {"heading": 80, "intro": 200, "business": 80, "interest": 40, "institute": 80, "privacy_url": 200, "notes": 1000, "tag": 30}
 MAX_INTERESTS = 8
 MAX_TAGS = 10
+MAX_NUMBERS = 5  # the site's own phone numbers whose taps count
 MAX_BODY_BYTES = 8192
 MAX_HTML_BYTES = 5 * 1024 * 1024
 
@@ -57,7 +59,8 @@ CLICK_KEYS = ("fbclid", "gclid")
 CLASS_KEY = "leadcfg#class"
 ADULT_TEXT = "I am 18 or older, or a parent or guardian filling this in for a child."
 DEFAULTS = {"enabled": False, "business": "", "heading": "Interested? Leave your details", "intro": "We will get back to you soon.",
-            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False, "next_step": None}
+            "interests": [], "trigger": "scroll", "delay": CARD_DELAY, "button": "right", "lift": BUTTON_LIFT, "unmask": False, "sync": False, "next_step": None,
+            "numbers": [], "followup": None}  # numbers: the site's own ones (empty: every number counts); followup None: on, except on a card that opens from the button only
 LEAD_ID_RE = re.compile(r"^([a-z0-9][a-z0-9-]{0,29})~(\d{10})~([0-9a-f]{8})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$")
@@ -154,6 +157,12 @@ def validate_settings(body):
             if entry not in out:
                 out.append(entry)
         changes["interests"] = out
+    if "numbers" in body:
+        changes["numbers"] = _numbers(body["numbers"])
+    if "followup" in body:
+        if body["followup"] not in (True, False, None):
+            raise PortalError(400, "followup is true, false, or null for the usual choice.")
+        changes["followup"] = body["followup"]
     if "trigger" in body:
         if body["trigger"] not in TRIGGERS:
             raise PortalError(400, f"trigger is one of {', '.join(TRIGGERS)}.")
@@ -175,9 +184,35 @@ def validate_settings(body):
     return changes
 
 
-def set_settings(item, body, now, apply_site=None):
+def _numbers(raw):
+    """The site's own phone numbers, as digits with the country code. Empty: a tap on any number counts."""
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    if not isinstance(raw, list):
+        raise PortalError(400, "numbers is a list of the site's own phone numbers.")
+    out = []
+    for entry in raw:
+        if isinstance(entry, str) and not entry.strip():
+            continue
+        number = normalise_phone(entry)
+        if not number:
+            raise PortalError(400, "One of the site's own numbers does not look right. Use 10 digits, or start with + and the country code.")
+        if number not in out:
+            out.append(number)
+    if len(out) > MAX_NUMBERS:
+        raise PortalError(400, f"Give at most {MAX_NUMBERS} numbers.")
+    return out
+
+
+def follow_up(s):
+    """Whether the card asks once for a number after a tap: the project's own choice, else yes unless the card opens from the button only."""
+    return s["followup"] if isinstance(s["followup"], bool) else s["trigger"] != "button"
+
+
+def set_settings(item, body, now, apply_site=None, links_of=None):
     """Save the project's switch and card texts. When the switch changes, `apply_site(slug, tenant_id, on)` (app.py) adds or removes the script
-    line in the published pages at once, so the switch takes effect without a new publish. Returns (item, pages changed)."""
+    line in the published pages at once, so the switch takes effect without a new publish. `links_of(slug)` (app.py) then counts the contact links in
+    the published files for Coverage. Returns (item, pages changed)."""
     if not available():
         raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
     before = settings(item)
@@ -186,6 +221,14 @@ def set_settings(item, body, now, apply_site=None):
     changed = 0
     if apply_site and merged["enabled"] != before["enabled"]:
         changed = apply_site(item["slug"], item.get("tenant_id"), merged["enabled"])
+        try:
+            found = links_of(item["slug"]) if links_of else None
+        except Exception as error:  # noqa: BLE001 -- the switch is already done; Coverage keeps the last count
+            log("contact_links", slug=item["slug"], outcome="error", error=type(error).__name__)
+            found = None
+        if found is not None:
+            import lead_taps
+            item = lead_taps.save_links(item, found, now)
     log("leads_settings", slug=item["slug"], enabled=merged["enabled"], pages=changed, at=now)
     return item, changed
 
@@ -272,7 +315,8 @@ def public_config(item, now):
         return {"enabled": False}
     s = settings(item)
     return {"enabled": True, "business": business_name(item), "heading": s["heading"], "intro": s["intro"], "interests": s["interests"],
-            "trigger": s["trigger"], "delay": s["delay"], "button": s["button"], "lift": s["lift"], **notice(item)}
+            "trigger": s["trigger"], "delay": s["delay"], "button": s["button"], "lift": s["lift"],
+            "numbers": s["numbers"], "followup": follow_up(s), **notice(item)}
 
 
 def normalise_phone(raw):
@@ -391,14 +435,23 @@ def keep_lead(item, *, name, phone, email, interest, note, source, consent, chan
     # Hot is for someone who asks for a call or wants to buy or visit. A chat bot saves a lead only when the person agreed to be
     # contacted; a form is Interested unless its message says so (the team's Follow up now list shows every new lead either way).
     level = "hot" if channel == "chat" or lead_intent.read(note)["level"] == "hot" else "interested"
+    import lead_taps
+    tapped = lead_taps.kinds_of(item["slug"], source.get("vid"), now)  # the same visitor id tapped Call, WhatsApp or e-mail before
     existing = find_person(item["slug"], person_key(phone, email), now)
     if existing:
-        merge_lead(existing, now, channel=channel, level=level, interest=interest, note=note, name=name, email=email, consent=consent)
+        merge_lead(existing, now, channel=channel, level=level, interest=interest, note=note, name=name, email=email, consent=consent,
+                   **({"tapped": join_taps(existing, tapped)} if tapped else {}))
         return 200, {"ok": True}, "merged"
     lead = new_lead(item, person_key(phone, email), now, name=name, phone=phone, email=email, interest=interest, note=note, source=source,
-                    consent=consent, channel=channel, level=level)
+                    consent=consent, channel=channel, level=level, **({"tapped": tapped} if tapped else {}))
     alert_new_lead(item, lead, now)
     return 201, {"ok": True}, "new"
+
+
+def join_taps(lead, kinds):
+    """What a lead tapped so far, and now: each kind once."""
+    have = list(lead.get("tapped") or [])
+    return have + [k for k in kinds if k not in have]
 
 
 def person_key(phone, email, other=""):
@@ -578,6 +631,7 @@ def _lead_view(item, masked=False):
     out["last_at"] = item.get("last_at") or item.get("updated_at") or item.get("created_at")
     out["returned"] = bool(item.get("returned_at"))
     out["how"] = item.get("how", "")
+    out["tapped"] = list(item.get("tapped") or [])
     out["unanswered"] = int(item.get("unanswered") or 0)
     out["bot"] = (item.get("chat") or {}).get("agent", "")
     out["id"] = lead_id(item["pk"])
@@ -623,6 +677,7 @@ def _matches(lead, status, q):
 def teacher_list(query, now, start=0):
     if not available():
         return {"available": False, "leads": [], "sites": [], "class": None}
+    import lead_taps
     slug = query.get("slug") or None
     if slug and not SLUG_RE.match(slug):
         raise PortalError(400, "That site name is not valid.")
@@ -652,7 +707,8 @@ def teacher_list(query, now, start=0):
         sources[key] = sources.get(key, 0) + 1
     return {"available": True, "leads": [_lead_view(lead) for lead in shown[start:start + LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
             "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
-            "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now)}
+            "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now),
+            "taps": lead_taps.summary([slug] if slug else None, now)}
 
 
 def update_lead(lid, body, now):
@@ -844,6 +900,9 @@ def admin_route(method, path, body, query, now, apply_site=None, role="admin"):
         if slug and not SLUG_RE.match(slug):
             raise PortalError(400, "That site name is not valid.")
         return 200, {"available": True, **leads_summary.summary(_all(slug), STATUSES, query, now)}
+    if (method, path) == ("GET", "/api/admin/leads/coverage"):
+        import lead_taps
+        return 200, lead_taps.coverage(now) if available() else {"available": False, "sites": [], "warnings": 0}
     if (method, path) == ("GET", "/api/admin/leads/chat"):
         import leads_summary
         return 200, leads_summary.chat(portal.db().list_prefix("tok#"), now)
@@ -851,7 +910,7 @@ def admin_route(method, path, body, query, now, apply_site=None, role="admin"):
         import lead_clients
         return lead_clients.admin_route(method, path, body, now, role)
     one = re.fullmatch(r"/api/admin/leads/([a-z0-9~-]{1,60})", path)
-    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat", "clients"):
+    if one and one.group(1) not in ("export", "settings", "forget", "summary", "chat", "clients", "coverage"):
         if method == "POST":
             return 200, {"lead": update_lead(one.group(1), body, now)}
         if method == "DELETE":
@@ -864,6 +923,7 @@ def student_view(item, now):
     s = settings(item)
     if not available() or not s["enabled"]:
         return {"enabled": False}
+    import lead_taps
     leads = sorted(_all(item["slug"]), key=lambda lead: -lead.get("created_at", 0))
     days = {}
     for lead in leads:
@@ -885,6 +945,6 @@ def student_view(item, now):
                 "week_before": sum(1 for t in made if now - 14 * DAY <= t < now - 7 * DAY),
                 "created": [t for t in made if t >= now - 31 * DAY]}
     return {"enabled": True, "unmasked": s["unmask"], "total": len(leads), "statuses": statuses, "sources": sources,
-            "channels": channels, "overview": overview,
+            "channels": channels, "overview": overview, "taps": lead_taps.summary([item["slug"]], now),
             "last14": [days.get(d, 0) for d in range(13, -1, -1)],
             "leads": [_lead_view(lead, masked=not s["unmask"]) for lead in leads[:50]]}

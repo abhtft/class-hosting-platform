@@ -4,7 +4,7 @@
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
+import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,6 +23,7 @@ import { S } from '@/lib/strings';
 import { toast } from '@/lib/toast';
 import { addTag, remove, saveNotes, setStatus } from './actions';
 import { ClientsDialog } from './ClientsDialog';
+import { CoverageCard } from './Coverage';
 import { ForgetDialog, NoticeDialog, TagDialog } from './dialogs';
 import { LeadDrawer } from './LeadDrawer';
 import { LeadsBoard } from './LeadsBoard';
@@ -64,6 +65,7 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
   return (
     <>
       <LeadKpis total={sum.total} totalSub={L.kpi.collecting(sum.collecting)} fresh={sum.new} week={sum.week} weekBefore={sum.lastWeek} won={sum.wonShown} closed={sum.closed} />
+      <LeadTaps taps={data.taps} />
       <div className="mb-6">
         <LeadGraphs counts={statuses} points={points} channels={channels} links={links} onStatus={onStatus} note={data.cut && !exact ? L.trend.partial(data.leads.length) : undefined} />
       </div>
@@ -214,6 +216,7 @@ export function LeadsPage() {
         )}
         {data.cut ? <p className="m-0 mt-2 text-xs text-muted">{L.cut(data.leads.length, data.total)}</p> : null}
 
+        <CoverageCard />
         <Sites data={data} onSite={(s) => setQuery({ site: s })} />
 
         <p className="m-0 mt-4 text-xs text-muted">{L.notice.summary(who, !!data.class?.marketing, data.retention_days)}</p>

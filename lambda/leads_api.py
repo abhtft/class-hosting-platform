@@ -3,6 +3,7 @@
   GET  /v1/lead.js           the lead card script (lead_widget.js), cached by the browser for an hour
   GET  /v1/config?site=<s>   the card's texts and trigger for one site; {"enabled": false} when the teacher has not switched it on
   POST /v1/lead              one form (JSON sent as text/plain, so the browser needs no preflight); checked by leads.accept
+  POST /v1/tap               one tap on a call, WhatsApp or e-mail link (lead_taps.count); always answered 204, counted or not
   GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
   POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
   (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); not reachable over HTTP
@@ -15,6 +16,7 @@ import json
 import os
 import time
 
+import lead_taps
 import leads
 import leads_chat
 import leads_meta
@@ -69,6 +71,8 @@ def handler(event, context=None, now=None):
             if not item or origin.lower() not in leads.allowed_origins(item):
                 return reply(200, {"enabled": False})
             return reply(200, leads.public_config(item, now), origin, cache="public, max-age=300")
+        if (method, path) == ("POST", "/v1/tap"):
+            return tap(event, origin, http.get("sourceIp", ""), now)
         if path == "/v1/meta" and method in ("GET", "POST"):
             return meta(method, event, headers, now)
         if (method, path) == ("POST", "/v1/lead"):
@@ -90,6 +94,25 @@ def handler(event, context=None, now=None):
         return reply(404, {"error": "Not found."})
     except portal.PortalError as e:
         return reply(e.status, {"error": str(e)})
+
+
+def tap(event, origin, ip, now):
+    """One tap. A refused, unknown or broken one is answered like a counted one, so a script learns nothing and the page never waits for a reason."""
+    outcome, slug = "shape", ""
+    try:
+        raw = event.get("body") or ""
+        raw = base64.b64decode(raw).decode("utf8", "replace") if event.get("isBase64Encoded") else raw
+        body = json.loads(raw) if len(raw.encode("utf8")) <= leads.MAX_BODY_BYTES else None
+        if isinstance(body, dict):
+            item = leads.site_item(body.get("site"))
+            slug = item["slug"] if item else ""
+            outcome = lead_taps.count(item, body, origin, ip, now)
+    except ValueError:
+        pass
+    except Exception as error:  # noqa: BLE001 -- a tap is a number: losing one must not raise the alarm for lost enquiries
+        outcome = f"error_{type(error).__name__}"
+    portal.log("lead_tap", slug=slug, outcome=outcome)
+    return {"statusCode": 204, "body": "", "headers": {"cache-control": "no-store", "access-control-allow-origin": origin or "*", "vary": "Origin"}}
 
 
 def meta(method, event, headers, now):
