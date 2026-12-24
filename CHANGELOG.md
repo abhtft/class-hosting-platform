@@ -2,7 +2,7 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
-## Unreleased (3.1.0-dev)
+## 3.1.0
 
 - **User guide: the client app.** A new slide, English and Hindi, on the one address for clients: leads, the bot trial, their website and visitor messages, links and the invite. Needs `portal-publish`.
 **A fourth project tag, Internal (Lambda and portal; no new AWS resources or parameters).** A project can be tagged Test, Internal, Client or Template. Internal is for your own projects and, like Test, can never be shown on the store. The project section "Store" is now "Tag and store", so the tag buttons are easier to find.
