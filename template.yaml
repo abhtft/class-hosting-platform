@@ -43,12 +43,12 @@ Parameters:
       The portal addresses this platform takes copies from, up to 3, with commas between them (docs/COPY_TO_DEV.md). Empty: it takes none.
   PreviewEnabled:
     Type: String
-    Default: 'false'
+    Default: 'true'
     AllowedValues: ['false', 'true']
     Description: >
       A private preview address for every project, next to its live one: <slug>-preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain,
-      and is covered by the existing *.<RootDomain> certificate and DNS record. While 'true', the code of a live site changes only with Make live in the portal.
-      Use the setup tool: node setup.mjs plan --enable preview. Off ('false') changes nothing.
+      and is covered by the existing *.<RootDomain> certificate and DNS record. On ('true') by default when RootDomain is set; while on,
+      the code of a live site changes only with Make live in the portal. Use the setup tool to switch: node setup.mjs plan --disable preview.
   LeadsSummaryEnabled:
     Type: String
     Default: 'false'

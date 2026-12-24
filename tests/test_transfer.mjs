@@ -175,14 +175,24 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   console.log('  ok  after the DNS switch the final run attaches the domain to the new platform');
 }
 
-// ---------- preview addresses need a certificate for a second name: the new platform starts without them, and the to-do list says so ----------
+// ---------- preview addresses use the same wildcard certificate: carried with a domain, off without one ----------
 {
   const { src, dst } = make();
   src.w.parameters = { ...sourceParams, RootDomain: '', CertificateArn: '', PortalAlias: 'false', PreviewEnabled: 'true' };
   const result = await transfer({ source: ctxFor(src), target: ctxFor(dst), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: stateDir() });
   assert.equal(dst.w.parameters.PreviewEnabled, 'false');
-  assert.ok(result.todo.some((line) => /Preview addresses are off/.test(line) && /plan --enable preview/.test(line)), result.todo.join('\n'));
-  console.log('  ok  preview addresses stay off on the new platform until its own certificate covers them, and the to-do list says it');
+  assert.ok(!result.todo.some((line) => /Preview addresses are off/.test(line)), result.todo.join('\n'));
+  console.log('  ok  preview addresses stay off when there is no domain');
+}
+
+{
+  const { src, dst } = make();
+  src.w.parameters = { ...sourceParams, PreviewEnabled: 'true' };
+  dst.w.certs = [{ name: '*.apps.example.com', arn: 'arn:cert-new', status: 'ISSUED' }];
+  const result = await transfer({ source: ctxFor(src), target: ctxFor(dst), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, stateFolder: stateDir() });
+  assert.equal(dst.w.parameters.PreviewEnabled, 'true');
+  assert.ok(!result.todo.some((line) => /Preview addresses are off/.test(line)), result.todo.join('\n'));
+  console.log('  ok  preview addresses carry across when the platform has a domain');
 }
 
 // ---------- no domain: nothing to switch ----------
