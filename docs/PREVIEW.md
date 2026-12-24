@@ -35,7 +35,9 @@ With previews off, nothing here applies: every one of these publishes live as it
 
 ## Switching it on (owner)
 
-It is off for the whole platform until you switch it on. Off changes nothing. Preview addresses (`<slug>-preview.<RootDomain>`) use your existing `*.<RootDomain>` certificate and DNS record, so no new certificate or DNS record is needed.
+Preview addresses are **on by default** for every platform with its own domain (`PreviewEnabled=true`), and inactive without a custom domain (`RootDomain` empty). Preview addresses (`<slug>-preview.<RootDomain>`) use your existing `*.<RootDomain>` certificate and DNS record, so no new certificate or DNS record is needed.
+
+If your platform was installed earlier with previews off, switch it on:
 
 1. Plan and apply (add `--stack <name>` for a second platform such as dev):
 

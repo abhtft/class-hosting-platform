@@ -443,7 +443,8 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
 
 // ---------- every feature is installed by default; "none" and explicit lists still work ----------
 {
-  assert.deepEqual(engine.normalise({}).features, ['ai', 'backend', 'customdomains', 'gemini', 'knowledge', 'storage', 'traces'], 'no choice given: every feature is available (each stays off per student)');
+  assert.deepEqual(engine.normalise({}).features, ['ai', 'backend', 'customdomains', 'gemini', 'knowledge', 'storage', 'traces'], 'no domain, no choice given: every feature except preview is available');
+  assert.deepEqual(engine.normalise({ domain: 'apps.example.com' }).features, ['ai', 'backend', 'customdomains', 'gemini', 'knowledge', 'preview', 'storage', 'traces'], 'domain install, no choice given: preview is enabled by default too');
   assert.deepEqual(engine.normalise({ features: [] }).features, [], 'an explicit empty list means none');
   const { parseFeatures } = await import('../setup.mjs');
   assert.deepEqual(parseFeatures('none'), []);
@@ -964,8 +965,8 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   const lastParams = (fake) => fake.w.changeSets.at(-1).params;
   const planned = (fake) => fake.w.changeSets.length;
 
-  assert.ok(!engine.ALL_FEATURES.includes('preview'), 'a normal install leaves it off');
-  await fails(() => engine.install(context(fakeAws()).ctx, { domain: 'apps.example.com', features: ['preview'] }), /after the install.*plan --enable preview/s);
+  assert.ok(engine.ALL_FEATURES.includes('preview'), 'a normal domain install enables preview by default');
+  assert.ok(!engine.normalise({}).features.includes('preview'), 'try mode without a domain leaves preview off');
   { const { ctx, fake } = setup([], { RootDomain: '', BackendEnabled: 'true' }); await fails(() => engine.featurePlan(ctx, ['preview'], true), /its own domain/); assert.equal(planned(fake), 0); }
 
   // an ordinary plan stays exactly as it was: off, the live certificate, and no certificate looked at

@@ -150,7 +150,7 @@ assert not auto["item"]["slug"].endswith("-preview"), auto["item"]["slug"]
 
 # ---- the template ----
 template = open(os.path.join(here, "..", "template.yaml"), encoding="utf8").read().replace("\r\n", "\n")
-assert re.search(r"\n  PreviewEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]\n", template), "off by default"
+assert re.search(r"\n  PreviewEnabled:\n    Type: String\n    Default: 'true'\n    AllowedValues: \['false', 'true'\]\n", template), "on by default in template"
 assert "UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]" in template, "needs a RootDomain"
 assert "PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']" in template
 assert re.search(r"Aliases: !If\n          - UseCustomDomain\n          - \[!Sub '\*\.\$\{RootDomain\}'\]\n          - !Ref AWS::NoValue", template)

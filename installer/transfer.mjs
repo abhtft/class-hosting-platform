@@ -246,9 +246,9 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
   if (state.source !== sourceFound.account || state.target !== targetFound.account) throw new engine.InstallError('A transfer between other accounts is already in progress here.', `Remove ${statePath(dir)} to start a new one.`);
   const targetCtx = { ...target, stateDir: join(dir, 'target-install'), progress: say };
   const sourceInfo = engine.stackOutputs(source);
-  state.previewOff = sourceInfo.parameters.PreviewEnabled === 'true';
-  const features = Object.entries(engine.FEATURES).filter(([f, p]) => f !== 'preview' && sourceInfo.parameters[p] === 'true').map(([f]) => f); // preview addresses need a certificate for a second name, so they are switched on in the new account afterwards
   const domain = sourceInfo.parameters.RootDomain || '';
+  const features = Object.entries(engine.FEATURES).filter(([f, p]) => (f !== 'preview' || Boolean(domain)) && sourceInfo.parameters[p] === 'true').map(([f]) => f);
+  state.previewOff = false;
   const { carry, skipped } = carriedParameters(sourceInfo.parameters, engine.templateParameterNames(target.repo));
   const result = { ok: true, steps: [], source: sourceFound.account, target: targetFound.account, skippedSettings: skipped };
 

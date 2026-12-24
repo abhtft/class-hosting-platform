@@ -5095,7 +5095,7 @@
       "title": "Preview addresses for projects",
       "help": "Gives every project a private preview address, <slug>-preview.<domain>, next to its live one (docs/PREVIEW.md). Needs the domain and its *.<domain> certificate and DNS record.",
       "unit": "true or false",
-      "default": "false",
+      "default": "true",
       "choices": [
         "false",
         "true"

@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 24 Dec 2026, through PR #187 plus `F-preview` (`-preview` host) (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 24 Dec 2026, through PR #188 plus `F-preview` (default on) (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,7 +12,8 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
-| 24 Dec | **F-preview** Preview addresses use `<slug>-preview.<domain>` so the existing `*.<domain>` certificate and DNS record cover them with no second wildcard (`*-preview` slugs and public names refused) | PR open | this PR (Antigravity) | Test on dev with `plan --enable preview`, then release 3.2.0 |
+| 24 Dec | **F-preview** `PreviewEnabled` defaults to `true` for platforms with a domain (template, new installs, and account transfers; inactive without `RootDomain`) | PR open | this PR (Antigravity) | Apply dev (`plan --enable preview`), then release 3.2.0 |
+| 24 Dec | **F-preview** Preview addresses use `<slug>-preview.<domain>` so the existing `*.<domain>` certificate and DNS record cover them with no second wildcard (`*-preview` slugs and public names refused) | Merged | #188 (Antigravity) | Release 3.2.0 |
 | 24 Dec | **F-client-app** One address, `clients.<domain>`, for everything a client gets: leads, bot trial, website and visitor messages, links we send them; the owner copies an invite (plan: [docs/plans/F-client-app.md](docs/plans/F-client-app.md)) | Merged (`develop`, on dev) | #181 (Claude Code) | Owner tests on dev, then release 3.1.0 |
 | 24 Dec | **F-client-chat** Clients try their bot on their phone before WhatsApp: listed Google addresses per bot, type or speak (English, Hindi), dry run ([docs/CLIENT_CHAT.md](docs/CLIENT_CHAT.md), plan: [docs/plans/F-client-chat.md](docs/plans/F-client-chat.md)) | Merged (`develop`, on dev) | #181 (Claude Code) | Owner tests on dev, then release 3.1.0 |
 | 24 Dec | **F-user-guide** Documents ready for 3.1.0: the user guide in both languages covers clients, tags, tabs and New token and says what only the owner can do; STATUS, HANDOFF and the deploy log brought up to date; then a slide on the client app | PR open | this PR (Claude) | Release 3.1.0 |
