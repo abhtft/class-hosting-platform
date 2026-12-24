@@ -6,7 +6,7 @@ Placeholders: `<old>` and `<new>` are the AWS profiles of the old and the new ac
 
 ## 0. Ground rules (for the owner and for any AI session helping)
 
-- **The owner runs every AWS command, on the laptop.** An AI session may read this file, the code and command output the owner pastes, and may prepare pull requests. It never runs `plan`, `apply`, `install`, `transfer`, `import`, `destroy` or any other `setup.mjs` command against an account, and never asks for a password, key or token.
+- **The owner runs every AWS command, on the laptop,** with one exception: an AI session on that laptop may plan, apply and verify the **dev** stack ([ENVIRONMENTS.md](ENVIRONMENTS.md) section 3, "Who may apply"). For everything else an AI session may read this file, the code and command output the owner pastes, and may prepare pull requests. It never runs `plan`, `apply`, `install`, `transfer`, `import`, `destroy` or any other `setup.mjs` command against an account, and never asks for a password, key or token.
 - **Always pass `--profile`.** Before any command that changes AWS, check the account: `aws sts get-caller-identity --profile <name> --query Account --output text`.
 - **Always pass `--stack student-hosting-dev`** for anything meant for dev. A command without `--stack` acts on prod (`student-hosting`).
 - **Read every plan before its apply.** `apply` runs only the plan id that was shown.
@@ -99,7 +99,7 @@ Before: the release pull request from `develop` to `main` is merged (it carries 
 
 ## 7. Every week after the move
 
-**Dev, any day a batch is ready (owner, laptop):**
+**Dev, any day a batch is ready (laptop; the owner or an AI session):**
 - [ ] `git checkout develop && git pull`
 - [ ] `node setup.mjs plan --stack student-hosting-dev --profile <new> > plan-dev.txt`, read it.
 - [ ] `node setup.mjs apply <plan id> --stack student-hosting-dev --profile <new>`

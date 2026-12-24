@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.2.0-dev)
 
+**Night runs: Model and Effort are the only switch (night script and docs; no AWS change; no kit change).** A row of the night sheet runs when Model and Effort are both filled. Order is now optional. Model takes the sheet's dropdown values `Opus 5.6`, `Sonnet 5.6` and `Haiku 5.5` (the plain names still work). A row whose State says nothing is left to build is skipped, `sheetCsvUrl` may list one link per tab, and Studio's default base branch is `develop`. The guide also describes running the night from a Claude Code Project in the cloud, without the laptop. A night run now builds the whole plan, not one checkpoint, and writes a "How to test" section. Guide: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md). Tests: `tests/test_night.mjs`.
+- **What you must do:** nothing, unless you use night runs: fill Effort as well as Model, and add your second tab's CSV link to `night.config.json` if your sheet has one.
+
 **Preview addresses at `<slug>-preview.<domain>` and enabled by default (CloudFront, Lambda, template and installer; no new AWS resource; no new parameter; no kit change).** Preview addresses now use `<slug>-preview.<domain>` instead of `<slug>.preview.<domain>`, so the existing `*.<domain>` certificate and DNS record cover previews with no second wildcard certificate or DNS record. `PreviewEnabled` now defaults to `true` whenever `RootDomain` is set (and stays inactive without a domain); project slugs and public names ending in `-preview` are refused. Guide: [docs/PREVIEW.md](docs/PREVIEW.md). Tests: `tests/test_preview.py`, `tests/test_preview_backend.py`, `tests/test_installer.mjs`, `tests/run.mjs`.
 - **What you must do:** `plan --enable preview` and `apply` on an existing stack (dev first; prod after `3.2.0` releases), or `plan --disable preview` to keep previews off. Once on, live sites change only via Make live.
 
