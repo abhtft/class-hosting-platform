@@ -4,7 +4,7 @@ Status: **Agreed with Ani on 2026-12-24.** The steps live in a private skill on 
 
 ## Each morning
 
-1. **Ani** signs in to the dev portal and dev Studio and presses **Run now**.
+1. **Ani** presses **Run now**. The AI opens the dev portal and dev Studio in the Claude app's own browser, and Ani signs in there if asked.
 2. **Collect:** the AI lists the night's pull requests, reads their checks and reviews the risky changes.
 3. **Deploy to dev:** it joins them on a temporary branch, `night-test/<date>`, and applies that to dev, platform first, then Studio.
 4. **Test:** scripts first, then each feature's testing guide in the browser.
