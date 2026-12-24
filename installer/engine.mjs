@@ -216,7 +216,7 @@ export function normalise(input) {
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
   const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
   if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
-  if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>.preview.<your domain>.');
+  if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>-preview.<your domain>.');
   return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
 }
 
@@ -475,8 +475,8 @@ export async function ensureCertificate(ctx, domain) {
   return { arn, issued: cert?.Status === 'ISSUED', record: record ? { type: record.Type, name: record.Name, value: record.Value } : null };
 }
 
-/** The names a platform's certificate must cover. A wildcard covers one level only, so the preview addresses need a name of their own. */
-export const certificateNames = (domain, preview) => [`*.${domain}`, ...(preview ? [`*.preview.${domain}`] : [])];
+/** The names a platform's certificate must cover. Preview addresses (<site>-preview.<domain>) sit at the same wildcard level as live sites. */
+export const certificateNames = (domain, _preview) => [`*.${domain}`];
 
 const ACM_ARN = /^arn:aws[\w-]*:acm:us-east-1:\d{12}:certificate\/[\w-]+$/;
 
@@ -492,7 +492,7 @@ export function certificateFor(ctx, domain, { preview = false, given = '', curre
     const names = new Set([c.DomainName, ...(c.SubjectAlternativeNames ?? [])]);
     return { arn, status: c.Status ?? 'unknown', missing: wanted.filter((n) => !names.has(n)) };
   };
-  const request = `aws acm request-certificate --region ${REGION}${ctx.profile ? ` --profile ${ctx.profile}` : ''} --domain-name "${wanted[0]}"${preview ? ` --subject-alternative-names "${wanted[1]}"` : ''} --validation-method DNS`;
+  const request = `aws acm request-certificate --region ${REGION}${ctx.profile ? ` --profile ${ctx.profile}` : ''} --domain-name "${wanted[0]}"${wanted[1] ? ` --subject-alternative-names "${wanted[1]}"` : ''} --validation-method DNS`;
   if (given) {
     if (!ACM_ARN.test(given)) throw new InstallError(`"${given}" is not the ARN of a certificate in ${REGION}.`, `It looks like arn:aws:acm:${REGION}:<account>:certificate/<id>.`);
     const found = look(given);
@@ -746,8 +746,7 @@ export async function plan(ctx, change = {}) {
   const count = (a) => items.filter((i) => i.action === a).length;
   return { ok: true, planId: id, fromVersion: state.installedVersion, toVersion: repoVersion(ctx), adds: count('Add'), modifies: count('Modify'), removes: count('Remove'),
     replacements: items.filter((i) => i.replacement !== 'False').length, blocked: risky.length > 0, items,
-    ...(previewNew ? { records: [{ type: 'CNAME', name: `*.preview.${config.domain}`, value: live.outputs.DistributionDomain, for: 'the preview addresses: add it before you apply' }],
-      next: 'This plan switches preview addresses on. Once it is applied, the code of EVERY live site on this platform changes only with Make live in the portal: older kits and old deploy keys are refused (docs/PREVIEW.md).' } : {}),
+    ...(previewNew ? { next: 'This plan switches preview addresses on. Once it is applied, the code of EVERY live site on this platform changes only with Make live in the portal: older kits and old deploy keys are refused (docs/PREVIEW.md).' } : {}),
     message: risky.length ? `Blocked: this change would replace or remove data-holding resources (${risky.map((r) => r.id).join(', ')}). Nothing was changed.`
       : `This update adds ${count('Add')}, modifies ${count('Modify')} and removes ${count('Remove')} resources and replaces no data. Apply it with plan id ${id}.` };
 }

@@ -953,12 +953,12 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
   console.log('  ok  origin secret: made once at install, encrypted, passed on install and every plan, never on a command line, in the state or in a dry run');
 }
 
-// ---------- preview addresses: a switch of their own, and a certificate that covers their name ----------
+// ---------- preview addresses: a switch of their own, using the existing wildcard certificate ----------
 {
   const change = [{ Action: 'Modify', LogicalResourceId: 'Distribution', ResourceType: 'AWS::CloudFront::Distribution', Replacement: 'False' }];
   const arn = (id) => ['arn:aws:acm:us-east-1', '1'.repeat(12), `certificate/${id}`].join(':'); // built from parts: no account id is written in the repository
   const one = { name: '*.apps.example.com', arn: arn('one-name'), status: 'ISSUED' };
-  const both = { name: '*.apps.example.com', alt: ['*.preview.apps.example.com'], arn: arn('both-names'), status: 'ISSUED' };
+  const wrong = { name: '*.other.example.com', arn: arn('wrong-name'), status: 'ISSUED' };
   const live = { RootDomain: 'apps.example.com', CertificateArn: one.arn, BackendEnabled: 'true', PreviewEnabled: 'false' };
   const setup = (certs, parameters = live) => { reset(); const fake = fakeAws({ stack: 'UPDATE_COMPLETE', parameters, certs, nextChanges: change }); return { fake, ctx: context(fake).ctx }; };
   const lastParams = (fake) => fake.w.changeSets.at(-1).params;
@@ -974,36 +974,32 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
     assert.ok(lastParams(fake).includes('PreviewEnabled=false') && lastParams(fake).includes(`CertificateArn=${one.arn}`));
     assert.ok(!fake.calls.some((a) => a[0] === 'acm') && !p.records && !p.next, 'nothing about previews'); }
 
-  // no certificate for the second name: nothing is planned, and the error holds the command
-  { const { ctx, fake } = setup([one]);
-    const e = await fails(() => engine.featurePlan(ctx, ['preview'], true), /No certificate covers \*\.apps\.example\.com and \*\.preview\.apps\.example\.com/);
-    assert.match(e.hint, /aws acm request-certificate --region us-east-1 --profile new --domain-name "\*\.apps\.example\.com" --subject-alternative-names "\*\.preview\.apps\.example\.com" --validation-method DNS/);
+  // no certificate for the domain: nothing is planned, and the error holds the command
+  { const { ctx, fake } = setup([], { ...live, CertificateArn: '' });
+    const e = await fails(() => engine.featurePlan(ctx, ['preview'], true), /No certificate covers \*\.apps\.example\.com/);
+    assert.match(e.hint, /aws acm request-certificate --region us-east-1 --profile new --domain-name "\*\.apps\.example\.com" --validation-method DNS/);
     assert.equal(planned(fake), 0);
     assert.ok(!fake.calls.some((a) => a[1] === 'request-certificate'), 'the tool never requests one itself'); }
-  { const { ctx, fake } = setup([one, { ...both, status: 'PENDING_VALIDATION' }]); await fails(() => engine.featurePlan(ctx, ['preview'], true), /not issued yet.*validation records/s); assert.equal(planned(fake), 0); }
+  { const { ctx, fake } = setup([{ ...one, status: 'PENDING_VALIDATION' }], { ...live, CertificateArn: '' }); await fails(() => engine.featurePlan(ctx, ['preview'], true), /not issued yet.*validation records/s); assert.equal(planned(fake), 0); }
 
-  // the new certificate is found by itself, or named; the plan says which DNS record to add and what the switch means
-  for (const extra of [{}, { certificateArn: both.arn }]) {
-    const { ctx, fake } = setup([one, both]);
+  // the existing wildcard certificate already covers <site>-preview.<domain>; no extra DNS record is needed, and the plan warns about Make live
+  for (const extra of [{}, { certificateArn: one.arn }]) {
+    const { ctx, fake } = setup([one]);
     const p = await engine.featurePlan(ctx, ['preview'], true, extra);
-    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${both.arn}`), lastParams(fake).join(' '));
-    assert.deepEqual([p.records[0].type, p.records[0].name], ['CNAME', '*.preview.apps.example.com']);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${one.arn}`), lastParams(fake).join(' '));
+    assert.equal(p.records, undefined);
     assert.match(p.next, /EVERY live site.*Make live/);
     await engine.apply(ctx, p.planId);
-    // later plans keep both, also from a computer whose saved state still remembers the old certificate, and say nothing more about it
-    const file = join(repo, '.class-platform', 'install.json');
-    writeFileSync(file, JSON.stringify({ ...stateOf(), certificateArn: one.arn }));
     const again = await engine.plan(ctx);
-    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${both.arn}`), 'the live certificate wins over an old state file');
+    assert.ok(lastParams(fake).includes('PreviewEnabled=true') && lastParams(fake).includes(`CertificateArn=${one.arn}`));
     assert.ok(!again.records && !again.next);
     await engine.featurePlan(ctx, ['preview'], false);
-    assert.ok(lastParams(fake).includes('PreviewEnabled=false') && lastParams(fake).includes(`CertificateArn=${both.arn}`), 'switching off keeps the certificate');
-    await fails(() => engine.plan(ctx, { certificateArn: one.arn }), /does not cover \*\.preview/);
+    assert.ok(lastParams(fake).includes('PreviewEnabled=false') && lastParams(fake).includes(`CertificateArn=${one.arn}`), 'switching off keeps the certificate');
   }
-  { const { ctx } = setup([one, both]);
-    await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: one.arn }), /does not cover \*\.preview\.apps\.example\.com/);
+  { const { ctx } = setup([one, wrong]);
+    await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: wrong.arn }), /does not cover \*\.apps\.example\.com/);
     await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: 'arn:aws:acm:ap-south-1:1:certificate/x' }), /not the ARN of a certificate in us-east-1/); }
-  console.log('  ok  preview addresses: off by default and after an ordinary plan; switched on only with an issued certificate for both names; an old state file never puts the old certificate back');
+  console.log('  ok  preview addresses: off by default and after an ordinary plan; reuses the existing wildcard certificate with no extra DNS record');
 }
 
 rmSync(repo, { recursive: true, force: true });

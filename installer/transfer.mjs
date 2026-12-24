@@ -79,7 +79,7 @@ export function todoLines(state = {}, skipped = []) {
   if (state.signin?.length) lines.push(`Apps that had sign-in: each student runs \`npm run signin -- on\` once (${state.signin.length}): ${list(state.signin)}. Add the new portal's return address in Google's console first.`);
   if (f.pages?.length) lines.push(`Sites whose pages carry the old lead card or Studio chat address: publish again, or switch the card or chat off and on in the drawer (${f.pages.length}): ${list(f.pages)}.`);
   if (f.agents?.length) lines.push(`Chatwoot bots: change ${f.agents.length} webhook address${f.agents.length === 1 ? '' : 'es'} in the businesses' Chatwoot (rows in the DNS file).`);
-  if (state.previewOff) lines.push('Preview addresses are off on the new platform, so publishing there changes a live site directly. Before anyone publishes: request a certificate that covers them, then `plan --enable preview` and apply (docs/PREVIEW.md).');
+  if (state.previewOff) lines.push('Preview addresses are off on the new platform, so publishing there changes a live site directly. Before anyone publishes: `plan --enable preview` and apply (docs/PREVIEW.md).');
   if (skipped.length) lines.push(`Settings the new platform does not have, skipped: ${list(skipped)}.`);
   if (state.secrets?.kept?.length) lines.push(`Already in the new account and left as they were: ${list(state.secrets.kept)}.`);
   return lines;

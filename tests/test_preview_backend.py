@@ -282,12 +282,12 @@ db().update(f"tok#{carol_id}", {"auth": {"enabled": True, "client_id": "c1", "po
                                           "session_key": "k" * 40}})
 assert publish_preview(carol, c_slug, PREVIEW_APP)[0] == 200 and poll_preview(carol) == "ready"
 saved = cognito.clients["c1"]
-assert saved["CallbackURLs"] == sorted([f"https://{c_slug}.example.com/api/auth/callback", f"https://{c_slug}.preview.example.com/api/auth/callback"])
-assert saved["LogoutURLs"] == sorted([f"https://{c_slug}.example.com/", f"https://{c_slug}.preview.example.com/"])
+assert saved["CallbackURLs"] == sorted([f"https://{c_slug}.example.com/api/auth/callback", f"https://{c_slug}-preview.example.com/api/auth/callback"])
+assert saved["LogoutURLs"] == sorted([f"https://{c_slug}.example.com/", f"https://{c_slug}-preview.example.com/"])
 assert saved["AllowedOAuthFlows"] == ["code"] and saved["SupportedIdentityProviders"] == ["Google"], "the client keeps its own settings"
 penv = env(f"sd-{c_slug}_preview")
-assert penv["CLASS_AUTH_REDIRECT"] == f"https://{c_slug}.preview.example.com/api/auth/callback"
-assert penv["CLASS_AUTH_HOME"] == f"https://{c_slug}.preview.example.com/" and penv["CLASS_AUTH_CLIENT_ID"] == "c1"
+assert penv["CLASS_AUTH_REDIRECT"] == f"https://{c_slug}-preview.example.com/api/auth/callback"
+assert penv["CLASS_AUTH_HOME"] == f"https://{c_slug}-preview.example.com/" and penv["CLASS_AUTH_CLIENT_ID"] == "c1"
 assert gw(f"/b/{c_slug}/x", side="preview")[1]["redirect"] == penv["CLASS_AUTH_REDIRECT"]
 updates = len(cognito.calls)
 assert publish_preview(carol, c_slug, PREVIEW_APP)[0] == 200 and poll_preview(carol) == "ready"

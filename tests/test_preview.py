@@ -92,7 +92,7 @@ status, body = call("POST", "/api/student/preview/publish", session=student)
 assert status == 400 and "No upload found" in body["error"], "the live upload is never used for a preview"
 
 status, body = upload(student, {"index.html": "<html><head></head><body>new</body></html>", "assets/a.js": "1", "about.htm": "<body>a</body>"}, side="/preview")
-assert status == 200 and body == {"url": "https://carol.preview.example.com/", "files": 3, "removed": 0, "side": "preview"}, body
+assert status == 200 and body == {"url": "https://carol-preview.example.com/", "files": 3, "removed": 0, "side": "preview"}, body
 assert keys("previews/") == ["previews/carol/about.htm", "previews/carol/assets/a.js", "previews/carol/index.html"]
 assert store["sites/carol/index.html"] == live and keys("sites/carol/") == ["sites/carol/index.html"], "the live site is untouched"
 assert invalidations[-1] == ["/previews/carol/*"], invalidations[-1]
@@ -139,17 +139,21 @@ app.archive_site("carol")  # nothing to move: the older archive stays as it is
 assert keys("archive/_previews/carol/") == ["archive/_previews/carol/old.html"]
 app.restore_site("carol")
 
-# ---- reserved names ----
-for name in ("preview", "previews"):
-    assert name in portal.RESERVED
+# ---- reserved names and -preview suffix ----
+for name in ("preview", "previews", "carol-preview"):
+    if name != "carol-preview":
+        assert name in portal.RESERVED
     assert call("POST", "/api/admin/tokens", {"days": 1, "slug": name}, admin)[0] == 400
+assert call("POST", f"/api/admin/tokens/{created['item']['id']}/public-name", {"name": "carol-preview"}, admin)[0] == 400
+_, auto = call("POST", "/api/admin/tokens", {"days": 1, "student_name": "Shop Preview"}, admin)
+assert not auto["item"]["slug"].endswith("-preview"), auto["item"]["slug"]
 
 # ---- the template ----
 template = open(os.path.join(here, "..", "template.yaml"), encoding="utf8").read().replace("\r\n", "\n")
 assert re.search(r"\n  PreviewEnabled:\n    Type: String\n    Default: 'false'\n    AllowedValues: \['false', 'true'\]\n", template), "off by default"
 assert "UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]" in template, "needs a RootDomain"
 assert "PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']" in template
-assert re.search(r"Aliases: !If\n          - UseCustomDomain\n          - !If\n            - UsePreview\n            - \[!Sub '\*\.\$\{RootDomain\}', !Sub '\*\.preview\.\$\{RootDomain\}'\]\n            - \[!Sub '\*\.\$\{RootDomain\}'\]", template)
+assert re.search(r"Aliases: !If\n          - UseCustomDomain\n          - \[!Sub '\*\.\$\{RootDomain\}'\]\n          - !Ref AWS::NoValue", template)
 policy = template[template.index("\n  SitesBucketPolicy:"):template.index("\n  StudentKeys:")]
 grants = re.findall(r"Resource: !Sub '\$\{SitesBucket\.Arn\}/previews/\*'\n\s+Condition:\n\s+StringEquals:\n\s+AWS:SourceArn: !Sub '([^']+)'", policy)
 assert grants == ["arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"], "only the main distribution reads previews"
