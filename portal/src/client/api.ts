@@ -19,6 +19,12 @@ export function signOut() {
   onSignedOut();
 }
 
+/** The person presses Sign out: the test chats kept on this device go too (an expired session keeps them). */
+export function leave() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith('leads-chat:')).forEach((k) => localStorage.removeItem(k)); } catch { /* private window */ }
+  signOut();
+}
+
 export async function call<T>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (session) headers.authorization = `Bearer ${session}`;

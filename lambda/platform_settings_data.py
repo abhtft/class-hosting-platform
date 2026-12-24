@@ -392,6 +392,7 @@ SETTINGS = {
     "siteChat.perVisitorHour": {"type": "int", "default": 20, "min": 1, "max": 200, "env": "SITE_CHAT_PER_VISITOR_HOUR"},
     "siteChat.perSiteDay": {"type": "int", "default": 300, "min": 10, "max": 10000, "env": "SITE_CHAT_PER_SITE_DAY"},
     "siteChat.maxChars": {"type": "int", "default": 1000, "min": 100, "max": 4000, "env": "SITE_CHAT_MAX_CHARS"},
+    "clientChat.perPersonDay": {"type": "int", "default": 50, "min": 1, "max": 500, "env": None},
     "siteChat.historyTurns": {"type": "int", "default": 6, "min": 1, "max": 20, "env": "SITE_CHAT_HISTORY_TURNS"},
     "engine.name": {"type": "text", "default": "laptop", "min": None, "max": None, "env": "WORKFLOW_ENGINE_NAME"},
     "engine.timestampToleranceSeconds": {"type": "int", "default": 300, "min": 30, "max": 3600, "env": None},

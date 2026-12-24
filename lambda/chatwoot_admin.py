@@ -177,6 +177,8 @@ def view(agent):
         shown["display_name"] = agent["display_name"]
     if agent.get("websites"):  # client sites whose chat bubble it answers (Studio chat on client sites); none listed: no field
         shown["websites"] = list(agent["websites"])
+    if agent.get("testers"):  # the addresses that may try it in the client app; none listed: no field
+        shown["testers"] = list(agent["testers"])
     if agent.get("archived_at"):  # archived: switched off, kept for the archive days, can be restored
         shown["archived_at"] = agent["archived_at"]
     if agent.get("overrides"):  # the reasons the owner gave for making a version live although the safety suite failed it
@@ -235,6 +237,7 @@ def put_agent(store, tenant, name, body, now):
             return problem(409, "agent_limit", "The agent could not be added to the business. Try again, or remove an agent first.")
         log("agent_created", tenant=tenant["tenant_id"], agent=name)
         link_sites(store, tenant, item, [], now)
+        link_testers(store, tenant, item, [], now)
         return 201, view(item)
     if "expected_rev" in body and body["expected_rev"] != existing["rev"]:
         return problem(409, "changed", "The agent was changed since you read it.", rev=existing["rev"])
@@ -256,6 +259,8 @@ def put_agent(store, tenant, name, body, now):
         log("agent_archived" if archived else "agent_restored", tenant=tenant["tenant_id"], agent=name)
     if "websites" in settings or "display_name" in settings:
         link_sites(store, tenant, updated, existing.get("websites") or [], now)
+    if "testers" in settings:
+        link_testers(store, tenant, updated, existing.get("testers") or [], now)
     log("agent_updated", tenant=tenant["tenant_id"], agent=name)
     return 200, view(updated)
 
@@ -300,6 +305,31 @@ def drop_site(store, tenant, name, slug, now):
         if store.replace_if(reg.agent_key(name), moved, "rev", other["rev"]):
             log("site_moved", tenant=tenant["tenant_id"], agent=name, site=slug)
             return
+
+
+def link_testers(store, tenant, agent, before, now):
+    """Make each address's tester# item match the agent's testers: add this agent for a listed address, take it off for a removed one. Best effort after
+    the agent is saved; logged, never raised. A stale entry gives nobody access: the worker reads the agent's own list before every answer."""
+    name, people = agent["agent_id"], list(agent.get("testers") or [])
+    mine = {"tenant_id": tenant["tenant_id"], "agent_id": name}
+    for email in sorted(set(before) | set(people)):
+        key = reg.tester_key(email)
+        try:
+            for _ in range(3):
+                item = store.get(key)
+                others = [b for b in (item or {}).get("bots") or [] if b.get("agent_id") != name]
+                bots = (others + [mine])[-reg.MAX_TESTER_BOTS:] if email in people else others
+                if item is None:
+                    if not bots or store.claim(key, {"bots": bots, "rev": 1, "updated_at": now}):
+                        break
+                    continue
+                grown = {**item, "bots": bots, "rev": item["rev"] + 1, "updated_at": now}
+                if store.replace_if(key, grown, "rev", item["rev"]):
+                    break
+            else:
+                log("tester_link_failed", tenant=tenant["tenant_id"], agent=name, error="Conflict")
+        except Exception as error:
+            log("tester_link_failed", tenant=tenant["tenant_id"], agent=name, error=type(error).__name__)
 
 
 def vault_failed(error, tenant, name, what):

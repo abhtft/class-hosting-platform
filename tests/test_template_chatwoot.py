@@ -76,7 +76,7 @@ assert "VpcConfig" not in worker, "it must reach Chatwoot and Google, so it is n
 assert "CHATWOOT_TABLE: !Ref ChatwootTable" in worker and "CHATWOOT_MEMORY_TABLE: !Ref ChatwootMemoryTable" in worker
 assert "CHATWOOT_BASE_URL: !Ref ChatwootBaseUrl" in worker and "CHATWOOT_AUTH_STYLE: !Ref ChatwootAuthStyle" in worker, "the one Chatwoot address and the header style come from parameters"
 assert re.search(r"Action: dynamodb:UpdateItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['msg#\*', 'usage#\*'\]", worker), "it updates message items and spend counters only"
-assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*', 'usage#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'suitecentral#\*', 'repeat#\*', 'repeatstate#\*', 'tool#\*', 'toolconn#\*', 'medialib#\*', 'tcache#\*'\]", worker), "and reads the registry, tools, connections, spend counters and, for a suite run, the suite, its runs and its state"
+assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['agent#\*', 'tenant#\*', 'tester#\*', 'usage#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'suitecentral#\*', 'repeat#\*', 'repeatstate#\*', 'tool#\*', 'toolconn#\*', 'medialib#\*', 'tcache#\*'\]", worker), "and reads the registry, tools, connections, spend counters and, for a suite run, the suite, its runs and its state"
 assert re.search(r"Action: dynamodb:PutItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['suiterun#\*', 'suitestate#\*', 'repeat#\*', 'repeatstate#\*', 'tcache#\*'\]", worker), "and writes a suite run's progress and what it found, nothing else"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['sheetown#\*', 'sheetpend#\*'\]", worker), "sheet linking: it reads and writes the one-time code and the ownership records, and never deletes them"
 assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['toolcap#\*'\]", worker), "durable daily tool cap: reads and bumps toolcap#* only"
@@ -167,7 +167,7 @@ assert "/hooks/chatwoot" not in admin and "BackendApi" not in admin and "Gateway
 assert "CHATWOOT_TABLE: !Ref ChatwootTable" in admin and "CHATWOOT_BASE_URL" not in admin and "CHATWOOT_AUTH_STYLE" not in admin and "CHATWOOT_WORKER_FUNCTION: !Ref ChatwootWorkerFunction" in admin and "CHATWOOT_MEMORY_TABLE" not in admin
 assert re.search(r"Timeout: 29", admin), "it waits for the worker's dry run"
 assert re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn", admin) and admin.count("lambda:InvokeFunction") == 2 and re.search(r"Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootBooksFunction\.Arn", admin), "it may start the one worker and the books function, nothing else"
-assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'medialib#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*', 'site#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics, Studio's project items and client site links, one at a time"
+assert re.search(r"Action: \[dynamodb:GetItem, dynamodb:PutItem\]\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['tenant#\*', 'agent#\*', 'suite#\*', 'suitestate#\*', 'suiterun#\*', 'teach#\*', 'teachidx#\*', 'media#\*', 'medialib#\*', 'repeat#\*', 'repeatstate#\*', 'projidx#\*', 'userproj#\*', 'audit#\*', 'toolconn#\*', 'toolconnidx#\*', 'tool#\*', 'toolidx#\*', 'toolrev#\*', 'intentagg#\*', 'lead#\*', 'leadidx#\*', 'site#\*', 'tester#\*'\]", admin), "the registry, tool library, connections, suite, teach sessions, lead analytics, Studio's project items and client site links, one at a time"
 assert re.search(r"Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['usage#\*'\]", admin), "Studio's spending view reads the usage counters, read only"
 assert "dynamodb:Scan" not in admin, "the admin function never scans a table"
 assert re.search(r"UseChatwootAlerts\n\s+- Effect: Allow\n\s+Action: sns:Publish\n\s+Resource: !Ref AlertsTopic\n", admin) and "ALERTS_TOPIC_ARN: !If [UseChatwootAlerts, !Ref AlertsTopic, '']" in admin, "it may publish to the alert topic only, when there is one"
@@ -194,14 +194,18 @@ for name in ("StudentSandboxRole", "StudentSandboxBoundary", "GatewayFunction", 
              "JobRunnerFunction", "StorageFunction", "BackendApi"):
     assert "Chatwoot" not in block(name) and "chatwoot" not in block(name), f"{name} must not know about the adapter"
 assert not re.search(r"secretsmanager:\*|secret:\*", template)
-# the portal (DeployFunction) knows only the chat's address and may read which agent answers a site (site#...), nothing else of the Chatwoot table
+# the portal (DeployFunction) knows only the chat's address, may read which agent answers a site (site#...), nothing else of the Chatwoot table, and may ask the
+# chat worker for a signed-in client's test chat (client_chat.py)
 deploy = block("DeployFunction")
 assert [line.strip() for line in deploy.splitlines() if "hatwoot" in line] == [
     "SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)",
     "CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)",
+    "CHATWOOT_WORKER_FUNCTION: !If [UseChatwoot, !Ref ChatwootWorkerFunction, ''] # a signed-in client tries their bot (client_chat.py)",
+    "- UseChatwoot", "Resource: !GetAtt ChatwootWorkerFunction.Arn",
     "- !If # Studio chat on client sites: the drawer shows which agent answers a site (site#...); reads only, nothing else in the Chatwoot table",
     "- UseChatwoot", "Resource: !GetAtt ChatwootTable.Arn"], "the portal's only Chatwoot lines"
 assert re.search(r"- UseChatwoot\n\s+- Effect: Allow\n\s+Action: dynamodb:GetItem\n\s+Resource: !GetAtt ChatwootTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n\s+dynamodb:LeadingKeys: \['site#\*'\]\n\s+- !Ref AWS::NoValue", deploy), "a read of site#... only, when the adapter is on"
+assert re.search(r"- UseChatwoot\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt ChatwootWorkerFunction\.Arn\n\s+- !Ref AWS::NoValue", deploy), "one invoke, the chat worker, when the adapter is on"
 
 # ---- the address is an output only when on ----
 assert re.search(r"ChatwootWebhookUrl:\n    Condition: UseChatwoot\n    Description: [^\n]+\n    Value: !Sub 'https://\$\{ChatwootApi\}\.execute-api\.\$\{AWS::Region\}\.\$\{AWS::URLSuffix\}/hooks/chatwoot'", template)

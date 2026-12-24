@@ -115,3 +115,31 @@ test('staff see no team and no CSV; the owner does', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Team' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'CSV' })).toHaveCount(0);
 });
+
+test('a person who only tries a bot chats with it on one screen, and switches between bots', async ({ page, isMobile }) => {
+  const asked: { bot: string; text: string; history: { c: string; b: string }[] }[] = [];
+  await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
+  await page.route('**/api/**', (route) => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.pathname === '/api/client/chat') {
+      asked.push(req.postDataJSON());
+      return route.fulfill({ json: { reply: 'A 1 kg cake costs 500 rupees.', route: 'rag' } });
+    }
+    return route.fulfill({ json: { email: 'tester@example.com', leads: false, bots: [{ id: 'bakery', name: 'Sunrise Bakery', live: true }, { id: 'desk', name: 'Front desk', live: false }] } });
+  });
+  await page.goto('/leads.html');
+  await page.getByRole('textbox', { name: 'Message' }).fill('How much is a cake?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('A 1 kg cake costs 500 rupees.')).toBeVisible();
+  await shot(page, 'trybot', isMobile);
+  await expectAccessible(page);
+  await page.getByRole('textbox', { name: 'Message' }).fill('And half?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toMatchObject({ bot: 'bakery', text: 'And half?', history: [{ c: 'How much is a cake?', b: 'A 1 kg cake costs 500 rupees.' }] });
+
+  await page.getByRole('combobox', { name: 'Bot' }).selectOption('desk');
+  await expect(page.getByText('This bot is not ready to try yet.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+});
+

@@ -1846,7 +1846,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*', 'medialib#*', 'tcache#*']
+                  dynamodb:LeadingKeys: ['agent#*', 'tenant#*', 'tester#*', 'usage#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'suitecentral#*', 'repeat#*', 'repeatstate#*', 'tool#*', 'toolconn#*', 'medialib#*', 'tcache#*']
             - Effect: Allow # a suite run writes its progress and verdict (suiterun#...) and what it found (suitestate#...): nothing else
               Action: dynamodb:PutItem
               Resource: !GetAtt ChatwootTable.Arn
@@ -2284,7 +2284,7 @@ Resources:
               Resource: !GetAtt ChatwootTable.Arn
               Condition:
                 ForAllValues:StringLike:
-                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'medialib#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*']
+                  dynamodb:LeadingKeys: ['tenant#*', 'agent#*', 'suite#*', 'suitestate#*', 'suiterun#*', 'teach#*', 'teachidx#*', 'media#*', 'medialib#*', 'repeat#*', 'repeatstate#*', 'projidx#*', 'userproj#*', 'audit#*', 'toolconn#*', 'toolconnidx#*', 'tool#*', 'toolidx#*', 'toolrev#*', 'intentagg#*', 'lead#*', 'leadidx#*', 'site#*', 'tester#*']
             - !If # a new request in Studio: e-mail the operators through the alert topic they already receive (publish only, that one topic)
               - UseChatwootAlerts
               - Effect: Allow
@@ -2646,6 +2646,7 @@ Resources:
           LEADS_URL: !If [UseLeads, !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # the script line a publish adds
           SITE_CHAT_URL: !If [UseChatwoot, !Sub 'https://${SiteChatApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}', ''] # Studio chat's script line (site_chat_switch.py)
           CHATWOOT_TABLE: !If [UseChatwoot, !Ref ChatwootTable, ''] # only to read which agent answers a site (site#...)
+          CHATWOOT_WORKER_FUNCTION: !If [UseChatwoot, !Ref ChatwootWorkerFunction, ''] # a signed-in client tries their bot (client_chat.py)
           LEADS_NEXT_STEP_FUNCTION: !If [UseLeadsSync, !Ref LeadsFunction, ''] # a lead moved to its site's next-step status: the leads function makes the job (lead_sync.handle_next_step)
           CONNECTOR_ENABLED: !Ref ConnectorEnabled
           COPY_TO_PORTAL: !Ref CopyToPortal # Copy to dev (copies.py): where a copy goes, and whose copies are taken; both empty by default
@@ -2656,6 +2657,12 @@ Resources:
           APP_STACK_PREFIX: !Sub '${AWS::StackName}-app-'
       Policies:
         - Statement:
+            - !If # a signed-in client tries their bot: ask the chat worker and wait for its answer (client_chat.py)
+              - UseChatwoot
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ChatwootWorkerFunction.Arn
+              - !Ref AWS::NoValue
             - !If # Studio chat on client sites: the drawer shows which agent answers a site (site#...); reads only, nothing else in the Chatwoot table
               - UseChatwoot
               - Effect: Allow

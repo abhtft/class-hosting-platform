@@ -100,6 +100,8 @@ The level only rises by itself; the team may set any level. **Needs reply** mark
 
 ## The client app: leads.<your domain> (a business sees its own leads)
 
+The same app lets the people named on a bot try it by text or voice: [CLIENT_CHAT.md](CLIENT_CHAT.md).
+
 A business you work for reads its own leads in a small app of its own, **apart from the portal**. Its people are **clients**: a role of their own, not the portal's owner, admin or user. A client never gets a portal account and never sees the portal.
 
 1. **Make the client** (platform owner only) in the portal under **Leads → Clients** (`#/admin/leads?clients=1`): the business's name, its sites and its **one owner's** Google e-mail. **Project → Features → Lead card → Client viewers → Set client owner** does the same for one site; if that e-mail already owns a business, the site joins it, so one sign-in shows all their sites. A site belongs to one business only. Admins see businesses and may change their sites, nothing else. The business's owner then adds and removes their own staff under **Team** in the client app. At most 20 people and 20 sites per business; one person can be on up to 10 businesses and switches between them in the app.

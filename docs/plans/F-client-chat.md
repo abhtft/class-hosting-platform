@@ -1,6 +1,6 @@
 # F-client-chat: clients test their bot on a phone, by text or voice
 
-Status: **draft for the owner's approval. Nothing is built.** Written 2026-12-24, version 2 (cut down after the owner's reply: a mobile chat with text and audio input is enough). Platform (`class-hosting-platform`) and Studio (`margdarshak-sites/Studio`).
+Status: **approved by the owner and built on 2026-12-24 (both repos), not yet applied or tested with a real Google sign-in.** How it works now: [docs/CLIENT_CHAT.md](../CLIENT_CHAT.md). Written 2026-12-24, version 2 (cut down after the owner's reply: a mobile chat with text and audio input is enough). Platform (`class-hosting-platform`) and Studio (`margdarshak-sites/Studio`).
 
 ## 1. Goal
 

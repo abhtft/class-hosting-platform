@@ -1,6 +1,6 @@
 // The client app: a business's own leads and nothing else (docs/LEADS.md, "The client app"). It looks like the portal's Leads screen and
 // shares its charts, board and table; its data comes only from /api/client/*, which the server limits to the signed-in person's business.
-import { Download, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { Download, LogOut, MessageCircle, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,8 @@ import { trend, type Lead, type Status } from '@/lib/lead-model';
 import { useWide } from '@/lib/use-wide';
 import { LeadsBoard } from '@/pages/teacher/leads/LeadsBoard';
 import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
-import { call, restoreOnce, signOut, startGoogle, whenSignedOut } from './api';
+import { call, leave, restoreOnce, startGoogle, whenSignedOut } from './api';
+import { BotChat, type Bot } from './BotChat';
 import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead, type ListData } from './data';
 import { AddLead, Team } from './dialogs';
 import { Insights } from './Insights';
@@ -30,12 +31,12 @@ export function ClientApp() {
     restoreOnce().then((ok) => setState(ok ? 'in' : 'out')).catch((e: Error) => { setError(e.message); setState('out'); });
   }, []);
   if (state === 'checking') return null;
-  if (state === 'in') return <Dashboard />;
+  if (state === 'in') return <Home />;
   return (
     <main className="mx-auto max-w-md p-4 pt-16">
       <Card className="flex flex-col gap-3 p-6">
-        <h1 className="m-0 text-xl font-semibold">See your business&apos;s leads</h1>
-        <p className="m-0 text-sm text-muted">Sign in with the Google account that Margdarshak added for your business.</p>
+        <h1 className="m-0 text-xl font-semibold">{WORDS.signInTitle}</h1>
+        <p className="m-0 text-sm text-muted">{WORDS.signInHelp}</p>
         <Button variant="primary" onClick={() => startGoogle().catch((e: Error) => setError(e.message))}>Sign in with Google</Button>
         {error ? <p role="alert" className="m-0 text-sm text-danger">{error}</p> : null}
       </Card>
@@ -43,11 +44,36 @@ export function ClientApp() {
   );
 }
 
+type Who = { email: string; bots: Bot[]; leads: boolean };
+
+/** What this person has: their business's leads, bots to try, or both. A person who only tries a bot sees only the chat. */
+function Home() {
+  const [who, setWho] = useState<Who | null>(null);
+  const [error, setError] = useState('');
+  const [trying, setTrying] = useState(false);
+  const load = useCallback(() => {
+    setError('');
+    call<Partial<Who>>('/api/client/bots')
+      .then((d) => setWho({ email: d.email ?? '', bots: d.bots ?? [], leads: d.leads === true }))
+      .catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  if (!who) {
+    return (
+      <p className="p-6 text-sm text-muted" role="status">{error || 'Loading…'}
+        {error ? <><Button size="sm" className="ml-3" onClick={load}>Try again</Button><Button size="sm" variant="ghost" className="ml-2" onClick={leave}>Sign out</Button></> : null}
+      </p>
+    );
+  }
+  if (who.bots.length && (!who.leads || trying)) return <BotChat email={who.email} bots={who.bots} onBack={who.leads ? () => setTrying(false) : undefined} />;
+  return <Dashboard onTry={who.bots.length ? () => setTrying(true) : undefined} />;
+}
+
 type Filters = { site: string; level: string; via: string; interest: string; status: string };
 const NONE: Filters = { site: '', level: '', via: '', interest: '', status: '' };
 type Tab = 'home' | 'all' | 'insights';
 
-function Dashboard() {
+function Dashboard({ onTry }: { onTry?: () => void }) {
   const [client, setClient] = useState('');
   const [tab, setTab] = useState<Tab>('home');
   const [view, setView] = useState<'board' | 'table'>('board');
@@ -120,7 +146,7 @@ function Dashboard() {
   const siteLabel = useCallback((l: Lead) => siteName(l.slug), [siteName]);
   const sourceLabel = useCallback((l: Lead) => sourceName(l as ClientLead), []);
 
-  if (!data) return <p className="p-6 text-sm text-muted" role="status">{message || 'Loading…'}{message ? <Button size="sm" className="ml-3" onClick={signOut}>Sign out</Button> : null}</p>;
+  if (!data) return <p className="p-6 text-sm text-muted" role="status">{message || 'Loading…'}{message ? <Button size="sm" className="ml-3" onClick={leave}>Sign out</Button> : null}</p>;
 
   const { counts, overview, todo } = data;
   const closed = (counts.won ?? 0) + (counts.lost ?? 0);
@@ -172,7 +198,8 @@ function Dashboard() {
           </Select>
         ) : null}
         {data.client.role === 'owner' ? <Button size="sm" variant="outline" onClick={() => setDialog('team')}><Users />Team</Button> : null}
-        <Button size="sm" variant="ghost" aria-label="Sign out" onClick={signOut}><LogOut /></Button>
+        {onTry ? <Button size="sm" variant="outline" onClick={onTry}><MessageCircle />{WORDS.tryBot}</Button> : null}
+        <Button size="sm" variant="ghost" aria-label="Sign out" onClick={leave}><LogOut /></Button>
       </header>
 
       <LeadKpis total={overview.total} totalSub={`${data.client.sites.length} project${data.client.sites.length === 1 ? '' : 's'}`}

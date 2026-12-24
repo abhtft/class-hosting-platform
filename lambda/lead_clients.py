@@ -224,10 +224,11 @@ def login_config():
     return {"enabled": True, "host": info["host"], "client_id": info["client_id"], "redirect_uri": info["redirect_uri"], "scopes": auth.SCOPES}
 
 
-def login(body, event, now, post=None, fetch=None):
-    """Google's one-time code (and the PKCE verifier) for a client session. Only an address named on a client gets one; the portal's own
-    admission rules do not apply and no portal user is made."""
+def login(body, event, now, post=None, fetch=None, ask=None):
+    """Google's one-time code (and the PKCE verifier) for a client session. Only an address named on a client, or on a bot it may try
+    (client_chat.py), gets one; the portal's own admission rules do not apply and no portal user is made."""
     import auth
+    import client_chat
     import identity
     import jwtcheck
     if identity.too_many(event, now):
@@ -247,7 +248,7 @@ def login(body, event, now, post=None, fetch=None):
         raise PortalError(403, "Google did not confirm this e-mail address.")
     email = str(claims.get("email") or "").strip().lower()
     found = memberships({"email": email})
-    if not found:
+    if not found and not client_chat.bots(email, ask):  # someone who only tries a bot has no business record
         portal.log("lead_client_login_refused", person=person_id(email) if email else "")
         raise PortalError(403, "This Google account is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
     portal.log("lead_client_login", person=person_id(email), clients=len(found))
@@ -601,7 +602,7 @@ def team_change(user, query_client, body, remove, now):
 
 def client_route(method, path, body, query, event, now):
     """/api/client/login/config (GET), /api/client/login (POST), /api/client/leads (GET, POST), /api/client/insights (GET), /api/client/leads/export (GET),
-    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST). Everything but the two login routes needs a client session. Returns (status, data) or None."""
+    /api/client/leads/<lead id> (POST), /api/client/members (GET, POST), /api/client/members/remove (POST), /api/client/bots (GET), /api/client/chat (POST: try a bot, client_chat.py). Everything but the two login routes needs a client session. Returns (status, data) or None."""
     if not leads.available():
         raise PortalError(404, "Not found.")
     if (method, path) == ("GET", "/api/client/login/config"):
@@ -612,6 +613,19 @@ def client_route(method, path, body, query, event, now):
     query = query or {}
     if query.get("client") and not ID_RE.match(str(query["client"])):
         raise PortalError(400, "That business id is not valid.")
+    if (method, path) == ("GET", "/api/client/bots"):
+        import client_chat
+        member = bool(memberships(user))
+        try:
+            found = client_chat.bots(user["email"])
+        except PortalError:
+            if not member:
+                raise
+            found = []  # the leads screen must open even when the chat worker does not answer
+        return 200, {"email": user["email"], "bots": found, "leads": member}
+    if (method, path) == ("POST", "/api/client/chat"):
+        import client_chat
+        return 200, client_chat.chat(user, body, now)
     if (method, path) == ("GET", "/api/client/members"):
         return 200, team_list(user, query.get("client"))
     if method == "POST" and path in ("/api/client/members", "/api/client/members/remove"):

@@ -4,4 +4,10 @@ export const WORDS = {
   markReplied: 'Mark as replied',
   how: 'How they got in touch',
   asked: 'What they asked',
+  signInTitle: 'Your leads and your bot',
+  signInHelp: 'Sign in with the Google account that was added for your business, to see your leads or try your bot.',
+  tryBot: 'Try your bot',
+  testNote: 'Test chat: nothing here reaches a customer, and no enquiry is saved.',
+  notLive: 'This bot is not ready to try yet. Ask Margdarshak to make a version live.',
+  askHint: 'Ask what your customers would ask, in your own words.',
 };
