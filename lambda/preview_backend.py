@@ -2,7 +2,7 @@
 
 A project with preview addresses switched on (preview.py) can also publish a backend to its preview side. It runs as its own
 function, sd-<slug>_preview (an underscore never occurs in a slug, so this can never be another student's web function), and the
-gateway sends a request to it when the request came in on <slug>.preview.<RootDomain> (the backend route function sets
+gateway sends a request to it when the request came in on <slug>-preview.<RootDomain> (the backend route function sets
 x-class-side; see gateway.py).
 
 State lives on the token item, inside the live backend's record: item["backend"]["preview"] = {state, function_name, runtime,

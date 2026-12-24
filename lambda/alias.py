@@ -15,8 +15,8 @@ from portal import PortalError, db
 
 
 def _check_name(item, name):
-    if not portal.SLUG_RE.match(name) or name in portal.RESERVED:
-        raise PortalError(400, "A public name is 1-30 lowercase letters, digits or '-' (not at the start) and not a reserved name.")
+    if not portal.valid_slug(name):
+        raise PortalError(400, "A public name is 1-30 lowercase letters, digits or '-' (not at the start), cannot end with '-preview', and is not a reserved name.")
     if name == item["slug"]:
         raise PortalError(400, "That is already this project's own name. Choose a different public name.")
     if name in portal.legacy_names():

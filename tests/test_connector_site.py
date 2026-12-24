@@ -165,7 +165,7 @@ print("  ok  text files only, no secrets, no odd paths, one file per path, size 
 
 # ---- publish: the preview only, never the live site ----
 first = ok("publish", YES)
-assert "https://alice.preview.example.com/" in first and "Make live" in first
+assert "https://alice-preview.example.com/" in first and "Make live" in first
 assert "Hello one" in preview_page() and "class-platform-preview" in preview_page(), "the preview gets the Preview label"
 assert not keys("sites/alice/"), "the live site is never touched"
 assert not keys("uploads/preview/"), "the upload is removed after publishing"
@@ -173,7 +173,7 @@ item = site()
 assert item["last_preview_at"] and "site" in releases.state(item).get("fresh", []), "Make live in the portal now has a candidate"
 snap = portal.db().get("conn#alice")
 assert set(snap["current"]) == {"index.html", "css/style.css"} and snap["previous"] is None and snap["at"] == item["last_preview_at"]
-assert "Last chat publish:" in ok("site_status") and "Preview address: https://alice.preview.example.com/" in ok("site_status")
+assert "Last chat publish:" in ok("site_status") and "Preview address: https://alice-preview.example.com/" in ok("site_status")
 refused("undo", YES, "no earlier chat publish")
 print("  ok  publish writes the preview with its label, never the live site, leaves a Make live candidate, and records what it showed")
 
