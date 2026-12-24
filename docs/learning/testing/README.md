@@ -16,5 +16,6 @@
 | [SECURITY_POLICY_TESTING.md](SECURITY_POLICY_TESTING.md) | End user plan phase 1: the enforced security policy for student apps (EU16) | Built, waiting for `apply` and the kit release |
 | [SITE_CHAT_TESTING.md](SITE_CHAT_TESTING.md) | Studio chat on client sites: the bubble, the switches, limits, nothing kept | Built, waiting for the AWS move and `apply` |
 | [CHATWOOT_TRACES_TESTING.md](CHATWOOT_TRACES_TESTING.md) | Chatwoot traces ([../../TRACE_SCHEMA.md](../../TRACE_SCHEMA.md)) | Reference for the Chatwoot agents |
+| [LIVE_UPGRADE_3_0_1_TESTING.md](LIVE_UPGRADE_3_0_1_TESTING.md) | The whole live platform after the upgrade from 2.22.0 to 3.0.1 | Applied 2026-12-20; to run |
 
 Other post-apply checklists are inside [../../../HANDOFF.md](../../../HANDOFF.md) (the "Waiting for the laptop" and "Built" sections). Finished release checklists move to [../../archive/testing/](../../archive/README.md).

@@ -1,6 +1,6 @@
 # Testing: Studio chat on client sites
 
-> **Zone: Learning.** A chat bubble on a client's site, answered by the business's Studio agent. Design: [../../SITE_CHAT.md](../../SITE_CHAT.md). Laptop steps: HANDOFF section 7 (was section 29). It can go live only after the 31 Dec AWS move, on a stack where Chatwoot is on.
+> **Zone: Learning.** A chat bubble on a client's site, answered by the business's Studio agent. Design: [../../SITE_CHAT.md](../../SITE_CHAT.md). Laptop steps: the archived HANDOFF section 7 (`docs/archive/handoff/2026-12-20-applied-3.0.1.md`, was section 29). It can go live only after the 31 Dec AWS move, on a stack where Chatwoot is on.
 
 Tick the boxes as you go.
 

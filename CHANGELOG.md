@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.1.0-dev)
 
+**User guide for 3.1.0, in English and Hindi (web only; no AWS change; no kit change).** The guide now covers the client door, a project's tabs and tag, New token, lead levels and Clients, and it says which steps only the owner can do (seeing a token, exporting or deleting leads).
+- **What you must do:** `portal-publish`.
+
 **Portal clean-up before 3.1.0: eighteen fixes, tags on every card, and a New token button (Lambda, portal and template; four alarms, one CloudFront headers policy and two log permissions; no new parameter; no kit change).** The plan is [docs/plans/F-portal-polish.md](docs/plans/F-portal-polish.md).
 - **New token:** the owner can give a project a new master token. The old one and everything signed in with it stops at once. Projects made before tokens were kept get one that can be shown.
 - **Nothing typed is lost:** a lead's notes and a notice stay while the list reloads, and closing with unsaved text asks first. Switching a feature off asks first and says what stops.
