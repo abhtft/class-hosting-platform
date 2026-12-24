@@ -8,7 +8,7 @@ A tap is a number, never a lead. Nothing about the person is kept: no name, numb
 Leads table items (string key `pk`, written by the leads function with put and update only; it may not scan or delete):
   tap#<slug>#<day, 5 digits>#<8 hex>   how many taps of each kind came from one page and campaign on one day (UTC): {page, campaign, call, whatsapp, email}
   tapv#<slug>#<visitor id>             what one random visitor id tapped, so a form sent later can say so: {kinds, page, utm, click}
-  waref#<code>                         a WhatsApp code from a tap: {slug, page, utm, click, vid}, for REF_DAYS, used once and then emptied (CP3)
+  waref#<code>                         a WhatsApp code from a tap: {slug, page, utm, click, vid}, for REF_DAYS, used once and then emptied
   chatseen#<slug>                      when a bot with a live Save lead tool last heard a customer for this site (Coverage: "Save lead connected")
   rl#tapip#<ip hash>#<hour> / rl#tapsite#<slug>#<day>   rate counters (expire)
 Tokens table: the project's `contact_links`, how many contact links its published files hold ({call, whatsapp, email, at}).
@@ -71,7 +71,24 @@ def count(item, body, origin, ip, now):
         seen = visitor(slug, vid, now)
         kinds = list(seen.get("kinds") or [])
         store().put({"pk": f"tapv#{slug}#{vid}", "kinds": kinds + [kind] if kind not in kinds else kinds, "page": page, "utm": utm, "click": click, "ttl": ttl})
+    code = body.get("code")
+    if kind == "whatsapp" and isinstance(code, str) and REF_RE.match(code):  # the same code is in the message the visitor may now send
+        store().put({"pk": f"waref#{code}", "slug": slug, "page": page, "utm": utm, "click": click, "vid": vid, "ttl": now + REF_DAYS * DAY}, if_absent=True)
     return "counted"
+
+
+def use_code(slug, code, now):
+    """What the tap behind a WhatsApp message's code said: {page, utm, click, vid}, once. {} for a code that is unknown, old, used, or another site's."""
+    if not (isinstance(code, str) and REF_RE.match(code)):
+        return {}
+    pk = f"waref#{code}"
+    mark = store().get(pk)
+    if not mark or mark.get("ttl", 0) <= now or mark.get("slug") != slug:
+        return {}
+    if store().counter_add(pk, 1, limit=1, ttl=mark["ttl"], now=now) is None:
+        return {}
+    store().put({"pk": pk, "count": 1, "ttl": mark["ttl"]})  # only "used" is kept
+    return {k: mark.get(k) for k in ("page", "utm", "click", "vid")}
 
 
 def visitor(slug, vid, now):

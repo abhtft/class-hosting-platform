@@ -116,6 +116,23 @@
     if (!digits || !numbers || !numbers.length) return true;
     return numbers.some(function (n) { return String(n).replace(/\D/g, '').slice(-10) === digits.slice(-10); });
   }
+  // A WhatsApp link with a short code in its ready-written text, so the chat that follows can be matched to this page and campaign. Null: leave it alone.
+  function newCode() {
+    var bytes = new Uint8Array(6);
+    window.crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (b) { return '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'.charAt(b & 31); }).join('');
+  }
+  function withCode(href, code) {
+    var cut = href.indexOf('#'), hash = cut < 0 ? '' : href.slice(cut), url = cut < 0 ? href : href.slice(0, cut), ref = '(Ref%20' + code + ')';
+    var text = /([?&]text=)([^&]*)/i.exec(url);
+    if (text) return url.slice(0, text.index) + text[1] + (text[2] || 'Hello') + '%20' + ref + url.slice(text.index + text[0].length) + hash;
+    return url + (url.indexOf('?') < 0 ? '?' : '&') + 'text=Hello%20' + ref + hash;
+  }
+  function markLink(link, href, code) {
+    var marked = withCode(href, code);
+    link.setAttribute('href', marked);
+    setTimeout(function () { if (link.getAttribute('href') === marked) link.setAttribute('href', href); }, 1000); // the page keeps its own link
+  }
   function sendTap(body) {
     var text = JSON.stringify(body), url = base + '/v1/tap';
     try { if (navigator.sendBeacon && navigator.sendBeacon(url, text)) return; } catch (e) { /* blocked: the way below */ }
@@ -317,7 +334,10 @@
         var to = link && contactOf(link.getAttribute('href'));
         if (!to || !isOurs(to.digits, cfg.numbers)) return;
         store.set('tap', String(Date.now()));
-        sendTap(Object.assign({}, src, { site: site, kind: to.kind, page: location.pathname.slice(0, 200), vid: vid() }));
+        var href = link.getAttribute('href'), code = '';
+        try { if (to.kind === 'whatsapp' && to.digits && !/\(Ref(%20|\+| )[2-9A-Z]{6}\)/.test(href)) code = newCode(); } catch (err) { /* no code: the link opens as it is */ }
+        sendTap(Object.assign({}, src, { site: site, kind: to.kind, page: location.pathname.slice(0, 200), vid: vid() }, code ? { code: code } : {}));
+        if (code) markLink(link, href, code);
       } catch (err) { /* counting must never stand in the way of a call */ }
     }, true);
 

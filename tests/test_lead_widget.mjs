@@ -236,6 +236,33 @@ const taps = (b) => b.posts.filter((p) => p.url.endsWith('/v1/tap'));
   assert.equal(taps(b).length, 5, 'other links and share links are not taps');
   say('a tap on each of the five kinds of link is counted with its page and campaign, also a link added later; share links are not');
 
+  // a WhatsApp link carries a code in its ready-written text, only while the tap opens it
+  const wa = `https://wa.me/91${NUMBER}`;
+  for (const [href, want] of Object.entries({ [`${wa}?text=Fees%20please`]: `${wa}?text=Fees%20please%20(Ref%20CODE)`, [wa]: `${wa}?text=Hello%20(Ref%20CODE)`, [`${wa}?text=#x`]: `${wa}?text=Hello%20(Ref%20CODE)#x`,
+    [`https://api.whatsapp.com/send?phone=91${NUMBER}&text=Hi&app=1`]: `https://api.whatsapp.com/send?phone=91${NUMBER}&text=Hi%20(Ref%20CODE)&app=1`, [`whatsapp://send?phone=91${NUMBER}`]: `whatsapp://send?phone=91${NUMBER}&text=Hello%20(Ref%20CODE)` })) {
+    const a = link(href);
+    b.click(a.icon);
+    const { code } = taps(b).at(-1).body;
+    assert.match(code, /^[2-9A-HJ-NP-Z]{6}$/);
+    assert.equal(a.getAttribute('href'), want.replace('CODE', code));
+    b.click(a.icon);
+    assert.equal(a.getAttribute('href'), want.replace('CODE', code), 'a double tap adds one code');
+    b.timers.filter((t) => t.ms === 1000).forEach((t) => t.fn());
+    assert.equal(a.getAttribute('href'), href, 'the page keeps its own link');
+  }
+  for (const href of [`tel:${NUMBER}`, 'https://wa.me/message/ABC', 'mailto:hello@site.test']) {
+    const a = link(href);
+    b.click(a.icon);
+    assert.ok(a.getAttribute('href') === href && !('code' in taps(b).at(-1).body), href);
+  }
+  const plain = browser();
+  await settle();
+  plain.window.crypto = { getRandomValues: () => { throw new Error('blocked'); } };
+  const kept = link(wa);
+  assert.equal(plain.click(kept.icon), false);
+  assert.equal(kept.getAttribute('href'), wa, 'no code possible: the link opens unchanged');
+  say('a WhatsApp tap adds (Ref XXXXXX) to the text and sends the same code; other links and failures leave the link unchanged');
+
   const own = browser({ config: { numbers: [`+91${NUMBER}`] } });
   await settle();
   own.click(link('tel:' + '91' + '2345' + '6789').icon);
