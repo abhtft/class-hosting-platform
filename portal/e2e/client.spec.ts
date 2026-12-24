@@ -1,4 +1,4 @@
-// The client app (/leads.html, leads.<domain>): a business's own leads. The /api/client/* answers are played here; the server's side is
+// The client app (/leads.html, clients.<domain>): a business's own leads. The /api/client/* answers are played here; the server's side is
 // tested in tests/test_lead_clients.py.
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './helpers';
@@ -143,3 +143,18 @@ test('a person who only tries a bot chats with it on one screen, and switches be
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
 });
 
+test('a person with leads and a bot moves between them with the buttons at the bottom', async ({ page, isMobile }) => {
+  await page.route('**/api/client/bots', (route) => route.fulfill({ json: { email: 'owner@example.com', leads: true, bots: [{ id: 'desk', name: 'Front desk', live: true }] } }));
+  await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
+  await page.route(/\/api\/client\/leads/, (route) => route.fulfill({ json: list('owner', true) }));
+  await page.goto('/leads.html');
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  await expect(page.getByRole('heading', { name: 'Bright Classes' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Bot' }).click();
+  await expect(page.getByRole('heading', { name: 'Front desk' })).toBeVisible();
+  await shot(page, 'nav-bot', isMobile);
+  await expectAccessible(page);
+  await nav.getByRole('button', { name: 'Leads' }).click();
+  await expect(page.getByRole('button', { name: 'Insights' })).toBeVisible();
+  await shot(page, 'nav-leads', isMobile);
+});

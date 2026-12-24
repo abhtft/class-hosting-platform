@@ -2,7 +2,7 @@
 
 The platform owner makes a client record that groups the business's sites and names its one owner; that owner adds and removes the business's
 staff in the client app. A site belongs to one business only. Admins see the records and may change a business's sites, nothing else. A named person is a CLIENT: a role
-of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at leads.<domain>),
+of its own, apart from the portal's owner, admin and user. They sign in with Google on the client app (web/leads.html, served at clients.<domain>),
 get a "client" session that opens /api/client/* and nothing else, and never become a portal user. Records in the leads table:
 
   leadbiz#<id>         the client: id, name, sites (site names), members {e-mail: owner | staff}, created_at, updated_at
@@ -264,15 +264,21 @@ def current_client(event, now):
     return {"email": email, "sub": person_id(email)}
 
 
-# Cross-site calls: only the client app's own address (leads.<domain>) may call /api/client/* from another origin.
+# Cross-site calls: only the client app's own addresses may call /api/client/* from another origin. clients.<domain> is where
+# portal-publish puts the app; leads.<domain> is where owners published it by hand before. Both names are reserved (portal.RESERVED).
 def app_origin():
     root = os.environ.get("ROOT_DOMAIN", "")
-    return f"https://leads.{root}" if root else ""
+    return f"https://clients.{root}" if root else ""
+
+
+def app_origins():
+    root = os.environ.get("ROOT_DOMAIN", "")
+    return {f"https://{name}.{root}" for name in ("clients", "leads")} if root else set()
 
 
 def cors_headers(event):
     origin = str({str(k).lower(): v for k, v in (event.get("headers") or {}).items()}.get("origin") or "")
-    if not origin or origin != app_origin():
+    if origin not in app_origins():
         return {}
     return {"access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type",
             "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-max-age": "600", "vary": "Origin"}

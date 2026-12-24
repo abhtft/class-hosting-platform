@@ -4,8 +4,8 @@
 //   (#/signin), or says why it could not (a return with no sign-in started in this tab). Google's return address stays /student.html, so no sign-in setting changes.
 // - An old link to the owner's user view (student.html?preview=1) opens the new portal's user view (#/workspace?preview=1).
 // - An old saved choice of the classic pages (localStorage portal-choice) is removed, and ?portal=... no longer picks a portal.
-// - A Google return that the client app (web/leads/, docs/LEADS.md "The client app") started (its state begins leads-p- or leads-d-) goes back
-//   to that app: under this portal at leads.html, or at leads.<domain> when this portal is deploy.<domain>. Nowhere else.
+// - A Google return that the client app (web/leads/, docs/LEADS.md "The client app") started (its state begins leads-p-, leads-c- or leads-d-) goes back
+//   to that app: under this portal at leads.html, or at clients.<domain> or leads.<domain> when this portal is deploy.<domain>. Nowhere else.
 // No data is sent anywhere.
 (function () {
   'use strict';
@@ -21,10 +21,11 @@
     if (m[1] === 'student' && (q.has('code') || q.has('error'))) {
       var keep = new URLSearchParams();
       RETURN_KEYS.forEach(function (k) { if (q.has(k)) keep.set(k, q.get(k)); });
-      var client = /^leads-([dp])-[A-Za-z0-9_-]{8,80}$/.exec(q.get('state') || '');
+      var client = /^leads-([cdp])-[A-Za-z0-9_-]{8,80}$/.exec(q.get('state') || '');
       if (client) {
         var own = /^deploy\.([a-z0-9.-]+)$/.exec(String(host || '').toLowerCase());
-        if (client[1] === 'd' && own) return 'https://leads.' + own[1] + '/?' + keep.toString() + '#signin';
+        var names = { c: 'clients', d: 'leads' };
+        if (names[client[1]] && own) return 'https://' + names[client[1]] + '.' + own[1] + '/?' + keep.toString() + '#signin';
         return path.replace(/[^/]*$/, '') + 'leads.html?' + keep.toString() + '#signin';
       }
       return app + '?' + keep.toString() + '#/signin';

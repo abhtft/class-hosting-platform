@@ -1,7 +1,7 @@
 // A client tries their own bot on the phone, by typing or speaking (docs/CLIENT_CHAT.md). The conversation is kept on this device only and
 // sent back as history; the server keeps no words.
-import { ArrowLeft, LogOut, Mic, RotateCcw, Send, Square } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { LogOut, Mic, RotateCcw, Send, Square } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
 import { useWide } from '@/lib/use-wide';
@@ -35,7 +35,7 @@ function keepTurns(email: string, bot: string, turns: Turn[]) {
 
 const bubble = 'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[15px] leading-snug';
 
-export function BotChat({ email, bots, onBack }: { email: string; bots: Bot[]; onBack?: () => void }) {
+export function BotChat({ email, bots, footer }: { email: string; bots: Bot[]; footer?: ReactNode }) {
   const [botId, setBotId] = useState(bots[0].id);
   const bot = bots.find((b) => b.id === botId) ?? bots[0];
   const [turns, setTurns] = useState(() => readTurns(email, bot.id));
@@ -86,7 +86,6 @@ export function BotChat({ email, bots, onBack }: { email: string; bots: Bot[]; o
   return (
     <div className="mx-auto flex h-dvh max-w-2xl flex-col">
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        {onBack ? <Button size="icon" variant="ghost" aria-label="Back to leads" onClick={onBack}><ArrowLeft /></Button> : null}
         <div className="min-w-0 flex-1">
           {bots.length > 1 ? (
             <Select aria-label="Bot" value={bot.id} onChange={(e) => open(e.target.value, readTurns(email, e.target.value))}>
@@ -137,6 +136,7 @@ export function BotChat({ email, bots, onBack }: { email: string; bots: Bot[]; o
           <Button type="submit" size="icon" variant="primary" className="size-11 rounded-full" aria-label="Send" disabled={!text.trim() || !!sending || !bot.live}><Send /></Button>
         </form>
       </div>
+      {footer}
     </div>
   );
 }

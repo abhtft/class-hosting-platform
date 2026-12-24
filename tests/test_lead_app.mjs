@@ -34,3 +34,17 @@ const { portalPageFiles } = await import(pathToFileURL(join(root, 'starter', 'pu
 const pages = new Map(portalPageFiles(root));
 for (const f of ['leads.html', 'leads-app.js', 'leads-app.css']) assert.ok(pages.has(f), `${f} is published with the portal`);
 console.log('test_lead_app.mjs: the client app calls only its own routes and is published with the portal');
+
+// ---- portal-publish puts the app at clients.<domain> and never over a project that holds the name ----
+const { clientAppUrl, publishClientApp, CLIENT_APP_FILES } = await import('../starter/publish-files.mjs');
+assert.equal(clientAppUrl('https://<student>.example.com/'), 'https://clients.example.com/');
+assert.equal(clientAppUrl('https://d111.cloudfront.net/<student>/'), null, 'no domain: the portal copy is the app');
+const ran = [];
+const outputs = { SiteUrlPattern: 'https://<student>.example.com/', BucketName: 'b', DistributionId: 'E1' };
+const publish = (taken) => publishClientApp({ root: '/repo', outputs, aws: (...args) => ran.push(args), taken, say: () => {} });
+assert.equal(publish(true), null);
+assert.equal(ran.length, 0, 'a taken name is left alone');
+assert.equal(publish(false), 'https://clients.example.com/');
+assert.deepEqual(ran.filter((a) => a[0] === 's3').map((a) => a[3]), CLIENT_APP_FILES.map(([name]) => `s3://b/sites/clients/${name}`));
+assert.equal(ran.at(-1)[0], 'cloudfront');
+console.log('  ok  the client app is published at clients.<domain> only when the name is free');

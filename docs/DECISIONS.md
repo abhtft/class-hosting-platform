@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-24: One client address, clients.<domain>, published by the platform
+
+- **One address for everything a client gets**, instead of a link per feature: the owner asked for it. `leads.<domain>` said "leads only".
+- **`portal-publish` writes it to `sites/clients/`**, so no new AWS resource and no project to make by hand. The price: `clients`, `leads` and `chat` are reserved names, and a project that already holds `clients` is left untouched (the app then stays under the portal only).
+- **`leads.<domain>` stays trusted** (CORS, sign-in return) for copies published by hand before.
+
 ## 2026-12-24: A client tries their bot in the client app, gated by a list on the bot
 
 - **The list is on the agent** (`testers`, Studio), not on the lead client: the owner asked to map e-mails per bot, and a tester need not see leads. The `tester#` item only says where to look; the agent's list is read on every request, so removal is immediate.

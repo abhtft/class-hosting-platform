@@ -89,7 +89,7 @@ import time
 import platform_settings
 import trusted_ip
 
-RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews"}
+RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews", "clients", "leads", "chat"}  # clients and leads: the client app's addresses (lead_clients.py)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
 GRACE_DAYS = platform_settings.value("tokens.graceDays")
 WARN_DAYS = platform_settings.value("tokens.warnDays")
@@ -840,7 +840,7 @@ def dispatch(method, path, body, event, now, site_url):
         if routed is None:
             return reply(404, error="Unknown route.")
         return reply(routed[0], **routed[1])
-    if path.startswith("/api/client/"):  # the client app (leads.<domain>): a business's own leads, with a client session (lead_clients.py)
+    if path.startswith("/api/client/"):  # the client app (clients.<domain>): a business's own leads, with a client session (lead_clients.py)
         import lead_clients
         cors = lead_clients.cors_headers(event)
         if method == "OPTIONS":

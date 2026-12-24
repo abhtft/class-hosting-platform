@@ -97,7 +97,7 @@ status, body, _, _ = call("POST", "/api/admin/leads/clients", {"id": "shop", "na
 assert status == 201 and body["client"]["sites"] == [asha, bina] and body["client"]["members"] == [{"email": owner_mail, "role": "owner"}, {"email": staff_mail, "role": "staff"}], body
 call("POST", "/api/admin/leads/clients", {"id": "chai", "name": "Chai Corner", "sites": [chai], "members": [{"email": other_mail, "role": "owner"}]}, admin)
 status, body, _, _ = call("GET", "/api/admin/leads/clients", session=admin)
-assert ([c["id"] for c in body["clients"]] == ["shop", "chai"] or [c["id"] for c in body["clients"]] == ["chai", "shop"]) and body["app_url"] == "https://leads.example.com"
+assert ([c["id"] for c in body["clients"]] == ["shop", "chai"] or [c["id"] for c in body["clients"]] == ["chai", "shop"]) and body["app_url"] == "https://clients.example.com"
 assert call("GET", "/api/admin/leads/clients", session=None)[0] == 401
 print("  ok  the owner makes clients from existing sites and named people; bad input is refused; only the owner's session may")
 
@@ -342,7 +342,9 @@ assert call("POST", clients_url, {"id": "two", "name": "Two", "sites": [asha], "
 print("  ok  an outdated write is refused, the old owner is out at once, and a deleted business cannot be revived by a site change")
 
 # ---- cross-site calls: only the client app's own address ----
-app = "https://leads.example.com"
+app = "https://clients.example.com"
+assert call("OPTIONS", "/api/client/leads", origin="https://leads.example.com")[0] == 204, "a leads.<domain> published by hand keeps working"
+assert {"clients", "leads", "chat"} <= portal.RESERVED, "nobody can make a project at an address the client sign-in trusts"
 status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin=app)
 assert status == 204 and headers["access-control-allow-origin"] == app and "authorization" in headers["access-control-allow-headers"]
 status, _, headers, _ = call("OPTIONS", "/api/client/leads", origin="https://evil.example.com")
@@ -353,4 +355,4 @@ status, _, headers, _ = call("GET", "/api/client/leads", session=chai_client, or
 assert "access-control-allow-origin" not in headers
 status, _, headers, _ = call("GET", "/api/client/leads", origin=app)
 assert status == 401 and headers["access-control-allow-origin"] == app, "an error reaches the app too, so it can ask to sign in again"
-print("  ok  only https://leads.<domain> may call the client routes from another site")
+print("  ok  only the client app's own addresses may call the client routes from another site")

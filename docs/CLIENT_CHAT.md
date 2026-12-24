@@ -6,9 +6,9 @@ A business's own people chat with their bot on their phone, by typing or speakin
 
 1. In Studio, open the agent. On **Who can try this bot** (Overview; not on departments), add the Google e-mail address of each person. At most 10 per agent. Only an owner of the project can change the list.
 2. Make a version live. The test chat always answers from the live version.
-3. The person opens the client app (`leads.<domain>`, or `deploy.<domain>/leads`), signs in with Google using that address, and chats. With more than one bot they choose from a list at the top. "Add to Home screen" in the browser makes an icon for it.
+3. The person opens the client app (`clients.<domain>`, or `deploy.<domain>/clients`), signs in with Google using that address, and chats. With more than one bot they choose from a list at the top. "Add to Home screen" in the browser makes an icon for it.
 
-A person who has a business's leads and also a bot sees the leads screen with a **Try your bot** button. A person who only has a bot sees only the chat.
+A person who has a business's leads and also a bot sees the leads screens with a **Bot** button at the bottom. A person who only has a bot sees only the chat.
 
 ## What a test chat does and does not do
 

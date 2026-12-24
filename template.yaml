@@ -2521,6 +2521,7 @@ Resources:
           if (uri === '/workspace' || uri === '/workspace/') return go('/app/#/workspace');
           if (uri.indexOf('/app/') === 0 && uri.charAt(uri.length - 1) === '/') { request.uri = uri + 'index.html'; return request; }
           if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
+          if (uri === '/clients') uri = '/leads'; // the client app's address under the portal (web/leads.html)
           if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) request.uri = uri + '.html'; // /student -> /student.html (Google's return address)
           return request;
         }

@@ -113,6 +113,8 @@ function window_target() {
 }
 assert.equal(T('/student.html', '?code=abc&state=leads-d-abcdefgh12', 'deploy.example.com'), 'https://leads.example.com/?code=abc&state=leads-d-abcdefgh12#signin',
   'the client app at leads.<domain> gets its own sign-in back');
+assert.equal(T('/student.html', '?code=abc&state=leads-c-abcdefgh12', 'deploy.example.com'), 'https://clients.example.com/?code=abc&state=leads-c-abcdefgh12#signin',
+  'the client app at clients.<domain> gets its own sign-in back');
 assert.equal(T('/student.html', '?code=abc&state=leads-p-abcdefgh12', 'deploy.example.com'), '/leads.html?code=abc&state=leads-p-abcdefgh12#signin',
   'the client app under the portal gets it back under the portal');
 assert.equal(T('/student.html', '?code=abc&state=leads-d-abcdefgh12', 'portal.example.com'), '/leads.html?code=abc&state=leads-d-abcdefgh12#signin',

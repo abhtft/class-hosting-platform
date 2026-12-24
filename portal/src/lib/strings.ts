@@ -1127,7 +1127,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       linkLabel: 'Client sign-in link',
       copyLink: 'Copy link',
       linkCopied: 'Client link copied',
-      fallbackNote: 'Works at /leads.html right away, or on leads.<domain> once you publish web/leads* to a project named leads.',
+      fallbackNote: 'On a platform with its own domain the app is also at clients.<domain>.',
       add: 'Add client',
       edit: 'Edit',
       remove: 'Delete',

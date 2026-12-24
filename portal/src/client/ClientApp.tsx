@@ -1,7 +1,7 @@
 // The client app: a business's own leads and nothing else (docs/LEADS.md, "The client app"). It looks like the portal's Leads screen and
 // shares its charts, board and table; its data comes only from /api/client/*, which the server limits to the signed-in person's business.
-import { Download, LogOut, MessageCircle, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bot as BotIcon, Download, House, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,6 +14,7 @@ import { LeadsBoard } from '@/pages/teacher/leads/LeadsBoard';
 import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
 import { call, leave, restoreOnce, startGoogle, whenSignedOut } from './api';
 import { BotChat, type Bot } from './BotChat';
+import { NavBar, type NavItem } from './Nav';
 import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead, type ListData } from './data';
 import { AddLead, Team } from './dialogs';
 import { Insights } from './Insights';
@@ -50,7 +51,7 @@ type Who = { email: string; bots: Bot[]; leads: boolean };
 function Home() {
   const [who, setWho] = useState<Who | null>(null);
   const [error, setError] = useState('');
-  const [trying, setTrying] = useState(false);
+  const [section, setSection] = useState<Section>('home');
   const load = useCallback(() => {
     setError('');
     call<Partial<Who>>('/api/client/bots')
@@ -65,17 +66,26 @@ function Home() {
       </p>
     );
   }
-  if (who.bots.length && (!who.leads || trying)) return <BotChat email={who.email} bots={who.bots} onBack={who.leads ? () => setTrying(false) : undefined} />;
-  return <Dashboard onTry={who.bots.length ? () => setTrying(true) : undefined} />;
+  if (who.bots.length && !who.leads) return <BotChat email={who.email} bots={who.bots} />; // only a bot: the chat and nothing else
+  const items: NavItem<Section>[] = [
+    { key: 'home', label: WORDS.nav.home, icon: <House /> },
+    { key: 'leads', label: WORDS.nav.leads, icon: <Users /> },
+    ...(who.bots.length ? [{ key: 'bot' as const, label: WORDS.nav.bot, icon: <BotIcon /> }] : []),
+  ];
+  const nav = <NavBar items={items} current={section} onPick={setSection} />;
+  if (section === 'bot') return <BotChat email={who.email} bots={who.bots} footer={nav} />;
+  return <Dashboard section={section} onSection={setSection} nav={nav} />;
 }
 
+type Section = 'home' | 'leads' | 'bot';
 type Filters = { site: string; level: string; via: string; interest: string; status: string };
 const NONE: Filters = { site: '', level: '', via: '', interest: '', status: '' };
-type Tab = 'home' | 'all' | 'insights';
+type Tab = 'home' | 'all' | 'insights'; // 'home' is its own section; 'all' and 'insights' are the two screens of Leads
 
-function Dashboard({ onTry }: { onTry?: () => void }) {
+function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads'; onSection: (next: Section) => void; nav: ReactNode }) {
   const [client, setClient] = useState('');
-  const [tab, setTab] = useState<Tab>('home');
+  const [screen, setScreen] = useState<'all' | 'insights'>('all');
+  const tab: Tab = section === 'home' ? 'home' : screen;
   const [view, setView] = useState<'board' | 'table'>('board');
   const [filters, setFilters] = useState<Filters>(NONE);
   const [search, setSearch] = useState('');
@@ -187,7 +197,7 @@ function Dashboard({ onTry }: { onTry?: () => void }) {
   const empty = <Card className="p-6 text-center text-sm text-muted">{tab === 'home' ? 'Nothing waiting. See Leads for the rest.' : active || q ? 'No leads match.' : 'No leads yet.'}</Card>;
 
   return (
-    <div className="mx-auto max-w-7xl px-3 pb-10 sm:px-6">
+    <div className="mx-auto max-w-7xl px-3 pb-24 sm:px-6">
       <header className="flex flex-wrap items-center gap-2 py-3">
         <h1 className="m-0 min-w-0 flex-1 truncate text-lg font-semibold">{data.client.name || 'Your leads'}</h1>
         {updated ? <span className="text-xs text-muted">Updated {updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span> : null}
@@ -198,7 +208,6 @@ function Dashboard({ onTry }: { onTry?: () => void }) {
           </Select>
         ) : null}
         {data.client.role === 'owner' ? <Button size="sm" variant="outline" onClick={() => setDialog('team')}><Users />Team</Button> : null}
-        {onTry ? <Button size="sm" variant="outline" onClick={onTry}><MessageCircle />{WORDS.tryBot}</Button> : null}
         <Button size="sm" variant="ghost" aria-label="Sign out" onClick={leave}><LogOut /></Button>
       </header>
 
@@ -206,8 +215,10 @@ function Dashboard({ onTry }: { onTry?: () => void }) {
         fresh={counts.new ?? 0} week={overview.week} weekBefore={overview.week_before} won={counts.won ?? 0} closed={closed} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Segmented label="Screen" value={tab} onChange={(v) => { setTab(v as Tab); setMessage(''); }}
-          options={[{ value: 'home', label: 'Home' }, { value: 'all', label: 'Leads' }, { value: 'insights', label: 'Insights' }]} />
+        {tab !== 'home' ? (
+          <Segmented label="Screen" value={screen} onChange={(v) => { setScreen(v === 'insights' ? 'insights' : 'all'); setMessage(''); }}
+            options={[{ value: 'all', label: WORDS.allLeads }, { value: 'insights', label: 'Insights' }]} />
+        ) : null}
         <span className="flex-1" />
         <Button size="sm" variant="primary" onClick={() => setDialog('add')}><Plus />Add lead</Button>
         {tab !== 'insights' ? (
@@ -247,7 +258,7 @@ function Dashboard({ onTry }: { onTry?: () => void }) {
             {!every && data.leads.length > FIRST ? <Button size="sm" variant="outline" className="self-center" onClick={() => setEvery(true)}>Show all {data.total}</Button> : null}
           </section>
           <LeadGraphs counts={counts} points={trend(overview.created.map((created_at) => ({ created_at })))} channels={data.channels}
-            onStatus={(status) => { setFilters((f) => ({ ...f, status })); setShowFilters(true); setTab('all'); }} />
+            onStatus={(status) => { setFilters((f) => ({ ...f, status })); setShowFilters(true); setScreen('all'); onSection('leads'); }} />
         </div>
       ) : null}
       {tab === 'all' ? (
@@ -273,6 +284,8 @@ function Dashboard({ onTry }: { onTry?: () => void }) {
           <p className="m-0">Showing {data.leads.length} of {data.total}. Leads are kept {data.retention_days} days after the last message.</p>
         </div>
       ) : null}
+
+      <div className="fixed inset-x-0 bottom-0 z-10">{nav}</div>
 
       <LeadDialog lead={lead} site={lead ? siteName(lead.slug) : ''} statuses={data.statuses} message={message} onChange={change} onClose={() => { setOpenId(''); setMessage(''); }} />
       <AddLead open={dialog === 'add'} client={data.client} onClose={() => setDialog('')} onAdded={(text) => { setMessage(text); load(); setVersion((v) => v + 1); }} />

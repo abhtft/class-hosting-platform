@@ -3,9 +3,9 @@
 const KEY_PKCE = 'leads-pkce';
 const KEY_SESSION = 'leads-client-session';
 
-/** The API's address: this page's own, or deploy.<domain> when this page is leads.<domain>. */
+/** The API's address: this page's own, or deploy.<domain> when this page is clients.<domain> (or leads.<domain>, published by hand before). */
 export function apiBase(host: string) {
-  const m = /^leads\.([a-z0-9.-]+)$/.exec(String(host || '').toLowerCase());
+  const m = /^(?:clients|leads)\.([a-z0-9.-]+)$/.exec(String(host || '').toLowerCase());
   return m ? `https://deploy.${m[1]}` : '';
 }
 
@@ -41,7 +41,9 @@ export async function startGoogle() {
   const cfg = await call<{ enabled: boolean; host: string; client_id: string; redirect_uri: string; scopes?: string[] }>('/api/client/login/config');
   if (!cfg.enabled) throw new Error('Sign-in is not set up yet. Ask Margdarshak.');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
-  const state = `leads-${apiBase(location.hostname) ? 'd' : 'p'}-${b64url(crypto.getRandomValues(new Uint8Array(16)))}`;
+  // Where Google's return is handed back to (web/portal-switch.js): c clients.<domain>, d leads.<domain>, p this portal
+  const where = !apiBase(location.hostname) ? 'p' : location.hostname.startsWith('leads.') ? 'd' : 'c';
+  const state = `leads-${where}-${b64url(crypto.getRandomValues(new Uint8Array(16)))}`;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   sessionStorage.setItem(KEY_PKCE, JSON.stringify({ verifier, state }));
   const q = new URLSearchParams({ response_type: 'code', client_id: cfg.client_id, redirect_uri: cfg.redirect_uri, scope: (cfg.scopes || []).join(' '),

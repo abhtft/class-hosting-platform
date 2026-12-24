@@ -1,4 +1,4 @@
-// Lead clients (businesses that see their own leads on leads.<domain>): API calls and pure helpers (docs/LEADS.md, "The client app").
+// Lead clients (businesses that see their own leads on clients.<domain>): API calls and pure helpers (docs/LEADS.md, "The client app").
 import { api } from './api';
 
 export type ClientRole = 'owner' | 'staff';

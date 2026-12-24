@@ -81,7 +81,7 @@ if (command === 'add') {
   const root = dirname(fileURLToPath(import.meta.url));
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.zip': 'application/zip', '.tgz': 'application/gzip', '.sig': 'text/plain; charset=utf-8', '.pub': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
   // Pages from web/, plus the student downloads (portal-downloads.json maps published name -> source file, so each has one source of truth).
-  const { buildPublishFiles, changeNotes, kmsSigner, platformInfo, portalPageFiles, sourceInfo } = await import('./starter/publish-files.mjs');
+  const { buildPublishFiles, changeNotes, clientAppUrl, kmsSigner, platformInfo, portalPageFiles, publishClientApp, sourceInfo } = await import('./starter/publish-files.mjs');
   // The student kit (zip + version file) and the MCP package (one tarball per version, the newest alias, mcp-version.json), all built fresh from
   // starter/ by the same code the local dev portal uses. The signed version file lists the sha256 of every file published (pages included).
   const kitTemp = mkdtempSync(join(tmpdir(), 'kit-publish-'));
@@ -111,6 +111,16 @@ if (command === 'add') {
   if (built.release) console.log(`Kit ${version} is a release: kept in kits/${version}/ and listed in kits/index.json. Students are offered it with npm run kit update.`);
   else console.log(`Students are not offered this development kit: they keep the newest release until they choose to update (testers: npm run kit update -- --dev).`);
   for (const name of built.files) uploads.push([name, join(kitTemp, name)]);
+  // The client app at clients.<domain> (docs/LEADS.md). A project that already holds the name keeps it. client-app.json tells the start
+  // page's "I am a client" door where to go; without it the door stays on the portal.
+  const slugRow = () => JSON.parse(aws('dynamodb', 'get-item', '--table-name', outputs.TokensTableName, '--key', JSON.stringify({ pk: { S: 'slug#clients' } })) || '{}').Item;
+  const clientTaken = Boolean(clientAppUrl(outputs.SiteUrlPattern)) && (Boolean(keys.clients) || Boolean(outputs.TokensTableName && slugRow()));
+  const clientUrl = publishClientApp({ root, outputs, aws, taken: clientTaken });
+  if (clientUrl) {
+    writeFileSync(join(kitTemp, 'client-app.json'), JSON.stringify({ url: clientUrl }));
+    uploads.push(['client-app.json', join(kitTemp, 'client-app.json')]);
+    console.log(`Client app: ${clientUrl}`);
+  }
   const kit = { version: built.kitVersion };
   const files = uploads.map(([name]) => name);
   for (const [file, path] of uploads) {
