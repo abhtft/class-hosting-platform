@@ -1,5 +1,7 @@
 # F-portal-polish: portal clean-up before 3.1.0
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #179, released in 3.1.0, applied on dev. Prod still runs 3.0.1 in the old account; the 27 Dec move installs `main` (3.1.0) in the new one.
+
 Status: built (24 Dec 2026), in one pull request. Nothing here is left for a night run.
 
 ## Request

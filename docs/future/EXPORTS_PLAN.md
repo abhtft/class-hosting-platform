@@ -1,6 +1,6 @@
 # Teacher portal exports: plan
 
-**Status:** Building · X1 built (live in 2.20.0, guide [../EXPORTS.md](../EXPORTS.md)); X2 and X3 open. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Building · X1 built (live in 2.20.0, guide [../EXPORTS.md](../EXPORTS.md)); X2 and X3 open. *(Checked 2026-12-25; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > Phase X1 built (2026-12-12, owner said "execute plan", recommended defaults used); X2 and X3 not built. Guide: [../EXPORTS.md](../EXPORTS.md). Asked by the owner on 2026-12-12: "export in a tabular way the essential data to explore, for example an Excel sheet of which sites are deployed and working and which are not, a short lead export, and a few others."
 

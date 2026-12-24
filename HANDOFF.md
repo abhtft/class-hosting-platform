@@ -62,7 +62,45 @@ CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t temp
 
 The owner's AWS account numbers, profile names, domains and DNS records, and the state of the test accounts, are in a git-ignored file in the owner's private repository (`D:\Github_Codes\student-deploy\handoff.local`). Passwords and keys are recorded nowhere: they live in AWS Secrets Manager and in the owner's head.
 
-## 7. Release 3.1.0 (prepared 24 Dec 2026)
+## 7. Sunday 27 December 2026: the account move (one combined batch; folded by the docs run on 25 Dec)
+
+The old AWS account ends on **31 Dec 2026**. This Sunday is the move, not a normal weekly apply. The batch before (old sections 23 to 33, applied with 3.0.1 on 20 Dec) is in [docs/archive/handoff/2026-12-20-applied-3.0.1.md](docs/archive/handoff/2026-12-20-applied-3.0.1.md).
+
+**Where things stand (25 Dec)**
+- **Prod** `student-hosting`, old account: **3.0.1**, applied 20 Dec, with `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled` switched on by hand that evening ([docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md)).
+- **`main`:** release **v3.1.0** (PR 182, 24 Dec). Not applied to prod.
+- **`develop`:** **3.2.0-dev**. The dev stack (new account) was last applied at `cdee6b2` on 24 Dec. Not on dev yet: #187 (Google sign-in on a public name), #188, #189 and #191 (preview addresses `<slug>-preview.<domain>`, on by default, seeded from live). Section 8 covers #194 if it merges.
+
+**Recommendation.** Do not apply 3.1.0 to the old account first. `transfer` installs `main` (3.1.0) in the new account and copies the data, so an apply in the old account would be thrown away three days later. The 3.1.0 steps under "Was section 7" below still hold for the parts `transfer` does not do (the client app files, Studio's release, the checks).
+
+**What changed**
+- Prod goes from 3.0.1 to 3.1.0 by the move: every item in the `3.1.0` section of [CHANGELOG.md](CHANGELOG.md) (#151 to #181).
+- Dev gets #187, #188, #189 and #191 at its next apply (the "Unreleased (3.2.0-dev)" section of the changelog). They reach prod with 3.2.0, after the move.
+
+**New AWS resources or permissions**
+- **The new account gets the whole platform** (the `transfer` install), with 3.1.0's additions: `PortalHeadersPolicy`, `LeadsErrorsAlarm` and, where the feature is installed, `SiteChatErrorsAlarm`, `AiProxyErrorsAlarm`, `WorkflowEngineErrorsAlarm`. New parameters off by default: `CopyToPortal`, `CopyFromPortals`, `LeadsFollowupEnabled`, `LeadsMetaEnabled`.
+- **Dev (develop):** no new resource or parameter. `PreviewEnabled` now defaults to on where a domain is set, and the preview alias moves from `*.preview.<domain>` to the existing `*.<domain>`. The changelog says `plan --enable preview` (or `--disable preview` to keep it off).
+
+**Laptop steps**
+1. **The move (Sunday):** [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5, every box, from `main` at v3.1.0. If the rehearsal (section 4) was not done, do it first or move the date: the old account stays live until DNS changes.
+2. **Switches:** `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled` should come across. Check them in the new stack's parameters before you tell anyone the move is done.
+3. **After the move, the 3.1.0 extras:** steps 5 to 7 of "Was section 7" below (client app files, `verify`, Studio's release; Studio's release needs the live platform on 3.1, which the move gives).
+4. **Dev, any day after the move:** `git checkout develop && git pull`, `node setup.mjs plan --stack student-hosting-dev --profile <new> > plan-dev.txt` (add `--enable preview` or `--disable preview`), read it, `node setup.mjs apply <plan id> --stack student-hosting-dev --profile <new>`, `node setup.mjs verify --stack student-hosting-dev --profile <new>`.
+5. **By 30 Dec:** [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 6 (empty the old account, revoke its key). Keep anything you need from the old account's logs first: they are not copied.
+6. One line per step in [docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md).
+
+**Post-move checklist** (one list; items marked *on its own* are token, login, IAM or money checks)
+- [ ] `verify --profile <new>` all `ok`; the portal's `version.json` says `3.1.0`.
+- [ ] Teacher sign-in on the new portal works. *On its own.* Then decide whether `node admin.mjs teacher-migrate` is still needed (it was never run on the old prod).
+- [ ] The three switches above are on; admins sign in with Google. *On its own.*
+- [ ] Students: one test student runs `npm run trust`, publishes, and the site answers on its usual address. *On its own* (new kit-signing key).
+- [ ] Google sign-in on a student app (the new return address is in Google's console). *On its own.*
+- [ ] Alerts: the alert e-mail is confirmed and only one budget is left. *On its own (money).*
+- [ ] The 3.1.0 checklist under "Was section 7" below, on the new prod.
+
+### Details by section (old section numbers)
+
+### Was section 7: Release 3.1.0 (prepared 24 Dec 2026)
 
 Everything merged to `develop` since 3.0.1. The batch before this one (old sections 23 to 33) is in [docs/archive/handoff/2026-12-20-applied-3.0.1.md](docs/archive/handoff/2026-12-20-applied-3.0.1.md).
 

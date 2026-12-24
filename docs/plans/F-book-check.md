@@ -1,5 +1,7 @@
 # F-book-check: book passages that contradict a correction
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #169, released in 3.1.0, applied on dev. Prod still runs 3.0.1 in the old account; the 27 Dec move installs `main` (3.1.0) in the new one.
+
 Status: **PR open.** Written 23 Dec 2026. Studio 2.0 Phase 2 ("Answer sources", syncing rule 2). Studio's button is in the Studio repository.
 
 ## Why

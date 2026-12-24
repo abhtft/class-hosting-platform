@@ -1,6 +1,6 @@
 # Student kit, phase 2: a stronger backbone for every student website, and one merged priority list
 
-**Status:** Building · K1 to K6 built (live in 2.20.0, record [../KIT_PHASE2.md](../KIT_PHASE2.md)); K7 to K13 not started. (The older status line below predates the build.) *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Building · K1 to K6 built (live in 2.20.0, record [../KIT_PHASE2.md](../KIT_PHASE2.md)); K7 to K13 not started. (The older status line below predates the build.) *(Checked 2026-12-25; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked to revisit the student website technology before the beta and Google Play work: research which open-source tools could strengthen the backbone of student sites (UI, data, backend, testing, performance, languages, AI-editor friendliness), suggest what to adopt, and merge every earlier plan into one list from Critical to Low. The owner's idea is "kit phase 2 first, Play and infra about a week later", with Critical meaning *student facing*. Sections 3 and 9 give an honest opinion on both.
 >

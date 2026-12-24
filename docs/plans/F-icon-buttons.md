@@ -1,5 +1,7 @@
 # F-icon-buttons: compact Enquire and Feedback buttons
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #145, released in 3.0.0, live on prod since 20 Dec. The dev check (phase 3) is not reported as done.
+
 Status: approved and built (20 Dec 2026). The owner took every proposed default, and it goes into 3.0.0. Dev check (phase 3) is still to do.
 
 ## Request

@@ -1,6 +1,6 @@
 # Beta readiness: what is still missing before a beta and before Google Play
 
-**Status:** Planned · ranked list B1 to B5 waiting for ani's answers. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Planned · ranked list B1 to B5 waiting for ani's answers. *(Checked 2026-12-25; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: plan only, nothing built.** Written 2026-12-10 after the owner asked for a ranked list (Critical, Medium, Low) of the features and hardening a beta needs to feel "industry level", looked at from several angles, before the Google Play work in [PLAY_STORE_PLAN.md](PLAY_STORE_PLAN.md) starts in about two weeks. It builds on [FUTURE.md](../FUTURE.md) section 1 (the release gates), which stays the list of record; this plan ranks and orders that list together with what the recent work (PRs #9 to #31) added.
 

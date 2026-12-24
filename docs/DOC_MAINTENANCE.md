@@ -33,6 +33,8 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
 3. **Dropped** (owner said so): same as Built, without the reference page; the banner says why.
 4. A plan in the **project files** `plans/` that got built this week now gets its pull request with the code (owner rule); note it.
 
+**Night-run plans** in [plans/](plans/README.md) (`docs/plans/F-<label>.md`, one per feature label, read by `tools/night.mjs`): do not move or archive them, because a night run looks for its plan there. When a feature's pull requests have merged, put one line under the title: `> **Checked <date> (weekly docs run):** built in #N, released in X, applied on dev / prod.` so a later night run does not build it again. Leave the plan text as it was decided.
+
 ## 3. Reference: make it say what is true today
 
 1. [STATUS.md](STATUS.md): one row per built area; a feature merged and applied this week gets its row or its row updated (release, guide link).

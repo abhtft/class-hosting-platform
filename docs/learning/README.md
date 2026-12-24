@@ -7,6 +7,7 @@
 | Guide | What it teaches |
 |---|---|
 | [LEARNING.md](LEARNING.md) | How the product was planned and decided: timeline, plan A to B switches, building blocks, decision log, 100 questions with answers |
+| [CI_CD_RELEASE_TRAIN.md](CI_CD_RELEASE_TRAIN.md) | Guide 2 (25 Dec 2026): CI checks, two branches and two stacks, version numbers, signed releases and the weekly release train, with six PNG diagrams |
 | [AWS_FOUNDATIONS.md](AWS_FOUNDATIONS.md) | Guide 1 (18 Dec 2026): account, region, IAM, stacks, money and the account move, with six PNG diagrams |
 | [PLAYGROUND_LEARNING.md](PLAYGROUND_LEARNING.md) | The Playground's architecture: GitHub App, OAuth, OIDC keyless deploys, the real calls, lessons, GitHub vs AWS mode, exercises |
 | [../AWS_LEARNINGS.md](../AWS_LEARNINGS.md) | The AWS ideas in this project (kept at its old path because the diagrams test names it) |

@@ -1,5 +1,7 @@
 # Beta onboarding for colleagues: today's flow and the simplest path
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #120 (Start-here panel) and #121 (phone door: connector read, save, publish to preview, undo), released in 3.0.0 and live on prod since 20 Dec. Later connector work: #127, #128 (3.1.0).
+
 Exported from the plan doc on 17 Dec 2026 for night runs.
 
 ## Summary
