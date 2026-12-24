@@ -285,4 +285,20 @@ assert not (db().get("tok#eve").get("auth") or {}).get("enabled")
 backends._clients["cognito-idp"] = cognito
 print("  ok  an AWS failure while setting up gives a plain message with the error code (not the details), and nothing is turned on")
 
+# ---- a project with a public name signs in there from the start (docs/plans/F-alias-signin.md)
+fay = student("fay")
+db().update(fay["pk"], {"alias": "fayshop"})
+got = auth.enable_app(db().get("tok#fay"))
+assert got["callback"] == "https://fayshop.example.com/api/auth/callback" and got["logout"] == "https://fayshop.example.com/", got
+assert cognito.clients[got["client_id"]]["CallbackURLs"] == ["https://fay.example.com/api/auth/callback", "https://fayshop.example.com/api/auth/callback"]
+assert not auth.needs_signin_move(db().get("tok#fay"))
+ev = {"requestContext": {"http": {"method": "GET"}}, "rawQueryString": "next=%2F"}
+assert gateway.signin_bounce(db().get("tok#fay"), "fay", "live", ev, "/auth/login")["headers"]["location"] == "https://fayshop.example.com/api/auth/login?next=%2F"
+assert gateway.signin_bounce(db().get("tok#fay"), "fayshop", "live", ev, "/auth/login") is None
+assert gateway.signin_bounce(db().get("tok#fay"), "fay", "preview", ev, "/auth/login") is None, "the preview side signs in on its own host"
+os.environ.pop("ROOT_DOMAIN")
+assert gateway.signin_bounce(db().get("tok#fay"), "fay", "live", ev, "/auth/login") is None, "without a root domain there is nowhere to send it"
+os.environ["ROOT_DOMAIN"] = "example.com"
+print("  ok  a project with a public name signs in on it from the start, and the gateway sends a login on the real name there")
+
 print("test_auth.py: sign-in platform side (shared pool, per-app clients, Google setting, off and on) passes")

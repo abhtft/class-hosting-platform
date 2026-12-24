@@ -15,7 +15,7 @@ No redeploy is needed: setting the name copies the live site. After that every p
 
 | Nothing changes | Changes |
 |---|---|
-| The token, sign-in, the Playground repo and its deploys, the backend and its allowance, class storage, knowledge, AI budget, leads, project sync, the kit | The address shown on the cards and returned by a publish |
+| The token, the Playground repo and its deploys, the backend and its allowance, class storage, knowledge, AI budget, leads, project sync, the kit | The address shown on the cards and returned by a publish, and the address Google sign-in runs on (see below) |
 | The real address (`claude1…`) keeps serving the site | A student who **installed the app on a phone** from the old address keeps that installed copy |
 | Class storage, backend data and the project files (they live on the server) | Anything the page keeps **in the browser** (`localStorage`) is per address, so it starts empty on the new one |
 
@@ -25,6 +25,7 @@ No redeploy is needed: setting the name copies the live site. After that every p
 - **The files are a copy.** `sites/<public name>/` is a copy of `sites/<real name>/`, made when the name is set (it refuses a folder that already holds files, so it never overwrites something unrelated) and refreshed by every publish, by the lead card switch, and when the site comes back online. Taking the site offline deletes the copy; bringing it online makes it again. A failed refresh on publish is a warning to the student, never a failed publish; the next publish repairs it.
 - **No router change.** CloudFront already sends `<any label>.<your domain>` to `sites/<label>/` (and `/api` to the gateway by the same label), and the wildcard DNS and certificate already cover every label. That is why this needs no new AWS resource or permission.
 - **The backend answers on both names.** The gateway finds a site by its name lock and then works under the project's **real** name, so the run allowance, the counters and the logs are one set, not two.
+- **Google sign-in runs on the public name.** A sign-in cookie belongs to one address and Google always returns to one address, so an app with a public name signs visitors in there (`auth.signin_base`). Setting, changing or removing the name moves it (`auth.sync_signin_address`: the same client, the same session key, so nobody is signed out); a login started on the real name is sent to the public name first by the gateway (`gateway.signin_bounce`). A site whose public name was set before this change moves on its next live publish (a publish, Make live, Bring back or Approve that includes the website). People signed in on the real name sign in once more on the public name. If a move fails the name still changes, the publish warns, and the next live publish tries again.
 - **Leads:** the lead card accepts a form from either address.
 - **Share tags:** a publish writes the public address into the share tags, `robots.txt` and the sitemap of an app that carries the kit baseline.
 
@@ -33,7 +34,7 @@ No redeploy is needed: setting the name copies the live site. After that every p
 - **One public name per project.** Two copies of the files exist for a site with a public name (a few megabytes, cents).
 - **The copy can lag** if a refresh fails (the student is told); a new publish fixes it.
 - **Two addresses show one site.** Search engines may see duplicates; share only the public name. A redirect from the old address is possible later.
-- **Not covered:** a project's own *custom domain* is separate and unchanged; the real name is never renamed (it keys the stored data), so the Playground repo keeps its name unless you rename it on GitHub (the platform follows a renamed repo).
+- **Not covered:** a project's own *custom domain* is separate and unchanged (its `/api` reaches the backend under the real name, so a login there is sent to the sign-in address too; proper sign-in on a custom domain is a later task); the real name is never renamed (it keys the stored data), so the Playground repo keeps its name unless you rename it on GitHub (the platform follows a renamed repo).
 - **Proven by tests only so far** (`tests/test_alias.py`); the live checklist is in `HANDOFF.md`.
 
 ## Where it is in the code

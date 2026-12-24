@@ -1,6 +1,6 @@
 # F-alias-signin: Google sign-in on a site's public name
 
-Status: decided 22 Dec 2026 (Ani took all 3 picks in the main channel). Built by the night run in one checkpoint (CP1). No code, branch or PR for the feature exists yet. Checked against `develop` at commit d5877cb (the PR 161 merge).
+Status: decided 22 Dec 2026 (Ani took all 3 picks in the main channel). CP1 built 24 Dec in a Claude thread (the night run did not run it), checked against `develop` at ddb3c35 (3.2.0-dev). Changed from the plan below: since 3.1.0 the deploy role has `cognito-idp:UpdateUserPoolClient` (added with F-preview), so the build updates the app's client in place instead of making a new one: the client id stays, the preview function needs nothing, and no client is deleted.
 
 ## Request
 

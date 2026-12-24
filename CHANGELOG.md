@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.2.0-dev)
 
+**Google sign-in on a public name (Lambda only; no AWS resource change; no new parameter; no kit change).** A visitor who opened an app through its public name and signed in with Google came back on the real name with `?signin=failed` (the sign-in cookie was set on one address, Google returned to the other). Now an app with a public name signs in on the public name; a login started on the real name is sent there first; setting, changing or removing the name moves sign-in without signing anyone out. Plan: [docs/plans/F-alias-signin.md](docs/plans/F-alias-signin.md). Tests: `tests/test_alias.py`, `tests/test_auth.py`.
+- **What you must do:** `plan` and `apply`. Then publish once each live site that has a public name and sign-in on (a website publish or Make live), so its sign-in moves to the public name. Until then, a login on the public name is sent to the real name and works there.
+
 ## 3.1.0
 
 - **User guide: the client app.** A new slide, English and Hindi, on the one address for clients: leads, the bot trial, their website and visitor messages, links and the invite. Needs `portal-publish`.
