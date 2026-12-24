@@ -63,7 +63,7 @@ def authenticate(headers, now):
         raise ProxyError(403, "token_inactive", f"This site's token is {status}, so its AI is paused.")
     s = ai.settings(item)
     if not (ai.gemini_enabled() and s.get("enabled") and ai.provider(item) in ai.PROXIED):
-        raise ProxyError(403, "not_enabled", "Class AI is switched off for you. Ask your teacher.")
+        raise ProxyError(403, "not_enabled", "Platform AI is switched off for you. Ask an admin.")
     return item
 
 
@@ -122,14 +122,14 @@ def routed_chat(item, sent, model):
 
 def complete(item, body, now, trace_id=None):
     if body.get("stream"):
-        raise ProxyError(400, "stream_not_supported", "Streaming is not available on the class AI. Leave stream out (or set it to false).")
+        raise ProxyError(400, "stream_not_supported", "Streaming is not available on the platform AI. Leave stream out (or set it to false).")
     if not isinstance(body.get("messages"), list) or not body["messages"]:
         raise ProxyError(400, "bad_request", "messages must be a non-empty list.")
     if body.get("n") not in (None, 1):
         raise ProxyError(400, "bad_request", "Only one answer per call (n=1) is available.")
     used, limit = ai.gemini_used_micro(item, now), ai.limit_micro(item)
     if used >= limit:
-        raise ProxyError(429, "insufficient_quota", "Your AI allowance is used up for now. It resets automatically, or ask your teacher.")
+        raise ProxyError(429, "insufficient_quota", "Your AI allowance is used up for now. It resets automatically, or ask an admin.")
     model = ai.model_of(item)
     sent = {k: body[k] for k in ALLOWED if k in body}
     wanted = body.get("max_completion_tokens", body.get("max_tokens"))

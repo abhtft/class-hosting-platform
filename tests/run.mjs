@@ -242,6 +242,11 @@ await step('save-live: the owner\'s command keeps today\'s live site of every pr
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('project tag and store list: test and hidden by default, only the owner changes it, a client needs the agreement, the public list holds card fields only, a project leaves with its site, one record read instead of the table', () => {
+  const r = spawnSync(python, [join(here, 'test_store_list.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('copy to dev: the live side packs code, switches and key names and is only read, a one-time code, the dev side makes a zz- copy, ticked values only and never logged, nothing that is not the copy is touched', () => {
   const r = spawnSync(python, [join(here, 'test_copies.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -258,8 +263,10 @@ await step('backends: template IAM scoping and switches', () => {
 });
 
 await step('operations: versioning, budget and alarms are in place (no email in the repo)', () => {
-  const r = spawnSync(python, [join(here, 'test_template_ops.py')], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const test of ['test_template_ops.py', 'test_platform_logs.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
 });
 
 await step('retries: the shared helper (random growing waits, Retry-After, time limit, one log format), a search question fits in 29 s; template: standard AWS retries, background runs never retried and kept in one failure queue with an alarm', () => {

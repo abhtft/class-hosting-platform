@@ -64,7 +64,7 @@ def forget_leads(item, body, now):
         return {"deleted": 0, "available": False}
     day = now // 86400
     if portal.db().counter_add(f"vforget#{item['slug']}#{day}", 1, limit=FORGET_PER_DAY, ttl=now + 2 * 86400, now=now) is None:
-        raise ApiError(429, "allowance_used", "Too many account deletions for this site today. Try again tomorrow, or ask the teacher.")
+        raise ApiError(429, "allowance_used", "Too many account deletions for this site today. Try again tomorrow, or ask an admin.")
     try:
         return leads.forget_visitor(item["slug"], email, now)
     except portal.PortalError as error:

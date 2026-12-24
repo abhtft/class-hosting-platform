@@ -269,7 +269,7 @@ def authenticate(headers, now):
     if status != "active":
         raise ApiError(403, "token_inactive", f"This site's token is {status}, so its knowledge shelf is paused.")
     if not (available() and settings(item).get("enabled")):
-        raise ApiError(403, "not_enabled", "Class knowledge is switched off for you. Ask your teacher.")
+        raise ApiError(403, "not_enabled", "Platform knowledge is switched off for you. Ask an admin.")
     return item
 
 
@@ -385,9 +385,9 @@ def _budget_check(owner, now):
     if owner.scope == "student":
         limit = owner.caps["embed_tokens"]
         if limit <= 0 or _count(owner.counter("tok", month)) >= limit:
-            raise ApiError(429, "allowance_used", "Your monthly allowance for adding books is used up. It resets next month, or ask your teacher.")
+            raise ApiError(429, "allowance_used", "Your monthly allowance for adding books is used up. It resets next month, or ask an admin.")
     if _count(f"kspend#{month}") >= ceiling_micro():
-        raise ApiError(429, "class_budget", "The class has reached its monthly limit for adding books. Ask your teacher.")
+        raise ApiError(429, "class_budget", "The platform has reached its monthly limit for adding books. Ask an admin.")
 
 
 WORKERS_KEY = "kwork#global"
@@ -563,7 +563,7 @@ def _read_book(owner, collection, doc_id, status, now, ocr):
         _fail(owner, collection, doc_id, status, f"The book could not be embedded: {e}", now)
     except Exception as e:  # nothing unexpected may leave a document stuck "processing" or its reservations held
         print(f"knowledge worker error for {owner.scope}/{owner.name}/{collection}/{doc_id}: {type(e).__name__}: {e}")
-        _fail(owner, collection, doc_id, status, "The book could not be read (an internal error). The teacher can see the details in the logs.", now)
+        _fail(owner, collection, doc_id, status, "The book could not be read (an internal error). An admin can see the details in the logs.", now)
     return status
 
 
@@ -591,7 +591,7 @@ def search(item, body, now):
     if refs is None:
         refs = [f"{n}" for n in store(now).collections(owner.scope, owner.name)] + [f"library/{n}" for n in store(now).collections("class", "library")]
     if not isinstance(refs, list) or not refs or len(refs) > MAX_SEARCH_COLLECTIONS or not all(isinstance(r, str) for r in refs):
-        raise ApiError(400, "bad_request", f"collections must be a list of 1 to {MAX_SEARCH_COLLECTIONS} names (the class library's are written library/<name>); you have none to search yet.")
+        raise ApiError(400, "bad_request", f"collections must be a list of 1 to {MAX_SEARCH_COLLECTIONS} names (the platform library's are written library/<name>); you have none to search yet.")
     targets = []
     for ref in refs:
         target_owner, name = _resolve(owner, ref)
@@ -600,7 +600,7 @@ def search(item, body, now):
         targets.append((ref, target_owner, name))
     if db().counter_add(owner.counter("search", period_id), 1, limit=lim["searches_limit"], now=now,
                         ttl=(resets_at + DAY) if resets_at else None) is None:
-        raise ApiError(429, "allowance_used", "The search allowance is used up for now. It resets automatically, or ask your teacher.")
+        raise ApiError(429, "allowance_used", "The search allowance is used up for now. It resets automatically, or ask an admin.")
     cache, hits, per, tokens, cost = DbCache(now), [], {}, 0, 0
     for ref, target_owner, name in targets:
         found = store(now).search(target_owner.base(name), query, k=k, cache=cache)

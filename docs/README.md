@@ -112,6 +112,7 @@ The project files folder (outside the repository) mirrors the zones; see section
 | [LEADS.md](LEADS.md) | Lead analytics: the lead card on student sites, consent, the Leads tab, spam limits |
 | [SITE_CHAT.md](SITE_CHAT.md) | Studio chat on client sites: the bubble, the two switches (Studio and the teacher), limits, privacy, permissions |
 | [EXPORTS.md](EXPORTS.md) | Teacher exports: sites status, short leads, leads per site |
+| [STORE_LIST.md](STORE_LIST.md) | The project tag (test, template, client) and the public list a store site reads |
 | [PUBLIC_NAME.md](PUBLIC_NAME.md) | A public name for a project: a second address for the same site |
 | [MASTER_SWITCH.md](MASTER_SWITCH.md) | The "All features" master switch in the teacher drawer |
 | [SITE_FEEDBACK.md](SITE_FEEDBACK.md) | The Feedback form on every student site, the teacher's switch and inbox |

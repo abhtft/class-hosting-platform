@@ -12,6 +12,7 @@ import { useCommands } from '@/lib/commands';
 import { saveCsv } from '@/lib/exports';
 import { FILTERS, SORTS, projectsCsv, shownProjects, waitingSet } from '@/lib/projects';
 import { navigate, setQuery, useRoute } from '@/lib/router';
+import { TAGS } from '@/lib/store';
 import { S } from '@/lib/strings';
 import { useTeacher } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
@@ -44,6 +45,7 @@ function ProjectList({ query }: { query: Record<string, string> }) {
   const q = route.query.get('q') ?? '';
   const filter = route.query.get('filter') ?? 'all';
   const sort = route.query.get('sort') ?? 'recent';
+  const tag = route.query.get('tag') ?? '';
   const view = route.query.get('view') === 'table' ? 'table' : 'grid';
   const [text, setText] = useState(q);
   const [selection, setSelection] = useState<RowSelectionState>({});
@@ -57,7 +59,8 @@ function ProjectList({ query }: { query: Record<string, string> }) {
   }, [text, q]);
 
   const all = teacher.data?.tokens ?? [];
-  const rows = useMemo(() => shownProjects(teacher.data, { q, filter, sort }), [teacher.data, q, filter, sort]);
+  const rows = useMemo(() => shownProjects(teacher.data, { q, filter, sort, tag }), [teacher.data, q, filter, sort, tag]);
+  const tagged = all.some((t) => t.store); // a platform from before the tag has none
   const waiting = useMemo(() => waitingSet(teacher.data), [teacher.data]);
   const selected = rows.filter((t) => selection[t.id]);
   const byId = new Map(all.map((t) => [t.id, t]));
@@ -96,6 +99,12 @@ function ProjectList({ query }: { query: Record<string, string> }) {
           })}
         </div>
         <div className="flex items-center gap-2">
+          {tagged ? (
+            <Select className="h-8 w-auto" aria-label={P.tagFilter} value={tag} onChange={(e) => setQuery({ tag: e.target.value || undefined })}>
+              <option value="">{P.anyTag}</option>
+              {TAGS.map((v) => <option key={v} value={v}>{P.tags[v]}</option>)}
+            </Select>
+          ) : null}
           <label className="flex items-center gap-2 text-sm"><span className="sr-only">{P.sort}</span>
             <Select className="h-8 w-auto" aria-label={P.sort} value={sort} onChange={(e) => setQuery({ sort: e.target.value === 'recent' ? undefined : e.target.value })}>
               {SORTS.map(([key]) => <option key={key} value={key}>{P.sorts[key]}</option>)}
@@ -113,7 +122,7 @@ function ProjectList({ query }: { query: Record<string, string> }) {
         : !all.length ? (
           <Empty icon={<FolderKanban />} title={P.empty.title} action={<Button variant="primary" onClick={() => setCreating(true)}><Plus />{P.newProject}</Button>}>{P.empty.text}</Empty>
         ) : !rows.length ? (
-          <Empty icon={<Search />} title={P.empty.none} action={<Button onClick={() => setQuery({ q: undefined, filter: undefined })}>{P.empty.clear}</Button>} />
+          <Empty icon={<Search />} title={P.empty.none} action={<Button onClick={() => setQuery({ q: undefined, filter: undefined, tag: undefined })}>{P.empty.clear}</Button>} />
         ) : (
           <>
             <p className="mb-2 text-xs text-muted" aria-live="polite">{P.count(rows.length, all.length)}</p>

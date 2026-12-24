@@ -620,7 +620,7 @@ def _matches(lead, status, q):
     return True
 
 
-def teacher_list(query, now):
+def teacher_list(query, now, start=0):
     if not available():
         return {"available": False, "leads": [], "sites": [], "class": None}
     slug = query.get("slug") or None
@@ -650,7 +650,7 @@ def teacher_list(query, now):
     for lead in leads:
         key = (lead.get("utm") or {}).get("utm_source") or ("meta" if (lead.get("click") or {}).get("fbclid") else "google" if (lead.get("click") or {}).get("gclid") else lead.get("ref") or "direct")
         sources[key] = sources.get(key, 0) + 1
-    return {"available": True, "leads": [_lead_view(lead) for lead in shown[:LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
+    return {"available": True, "leads": [_lead_view(lead) for lead in shown[start:start + LIST_MAX]], "total": len(shown), "cut": len(shown) > LIST_MAX,
             "sites": sorted(sites.values(), key=lambda r: (-r["total"], r["slug"])), "sources": sources, "statuses": list(STATUSES),
             "class": class_settings(), "retention_days": RETENTION_DAYS, "removed": removed_on_request(slug, now)}
 
@@ -799,11 +799,17 @@ def _cell(value):
 
 
 def export_csv(query, now):
+    """One page of the leads as CSV: leads.listMax rows from `offset`, the heading only on the first page, and `next` until the last one."""
     import datetime
-    data = teacher_list(query, now)
+    try:
+        start = max(0, int(query.get("offset") or 0))
+    except (TypeError, ValueError):
+        raise PortalError(400, "offset must be a whole number.")
+    data = teacher_list(query, now, start)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(CSV_COLUMNS)
+    if not start:
+        writer.writerow(CSV_COLUMNS)
     for lead in data["leads"]:
         utm = lead.get("utm") or {}
         when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -811,8 +817,9 @@ def export_csv(query, now):
                                             " ".join(lead.get("tags") or []), lead.get("visits"), lead["page"], lead["ref"], utm.get("utm_source"),
                                             utm.get("utm_medium"), utm.get("utm_campaign"), "yes" if lead["marketing"] else "no", lead["notes"],
                                             lead["channel"])])
-    log("leads_export", rows=len(data["leads"]), slug=query.get("slug") or "")
-    return {"csv": out.getvalue(), "rows": len(data["leads"])}
+    rows, total = len(data["leads"]), data.get("total", 0)
+    log("leads_export", rows=rows, slug=query.get("slug") or "")
+    return {"csv": out.getvalue(), "rows": rows, "total": total, "next": start + rows if rows and start + rows < total else None}
 
 
 def admin_route(method, path, body, query, now, apply_site=None, role="admin"):

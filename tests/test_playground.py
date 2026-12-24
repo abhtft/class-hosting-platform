@@ -411,7 +411,7 @@ assert data["playground"]["repo"] == f"{ORG}/robot-club-new" and data["playgroun
 assert data["playground"]["editors"]["codespaces"].endswith("/robot-club-new"), "the editor links follow the new name"
 gone = gh.repos.pop(f"{ORG}/robot-club-new")
 status, data = call("POST", check, {}, ann)
-assert data["playground"]["access"] == "repo_missing" and "ask your teacher" in data["playground"]["message"], data
+assert data["playground"]["access"] == "repo_missing" and "ask an admin" in data["playground"]["message"], data
 gh.repos[f"{ORG}/robot-club-2"] = {**gone, "full_name": f"{ORG}/robot-club-2", "html_url": f"https://github.com/{ORG}/robot-club-2"}
 gh.collaborators[f"{ORG}/robot-club-2"] = set(gh.collaborators[f"{ORG}/robot-club-new"])
 assert call("POST", check, {}, ann)[1]["playground"]["repo"] == f"{ORG}/robot-club-2", "renamed back: followed again"

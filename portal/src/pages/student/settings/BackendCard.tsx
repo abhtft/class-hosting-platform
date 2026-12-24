@@ -57,7 +57,7 @@ const Names = ({ names }: { names: string[] }) => <>{names.map((n, i) => <span k
 const Example = ({ node, text }: { node: boolean; text: string }) => (
   <details><summary className="cursor-pointer text-sm">{B.ai.example(node)}</summary><pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 text-xs">{text}</pre></details>
 );
-const Tips = ({ items }: { items: string[] }) => <ul className="m-0 flex flex-col gap-0.5 pl-5 text-xs text-muted">{items.map((x) => <li key={x}>{x}</li>)}</ul>;
+const Tips = ({ items }: { items: string[] }) => <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-xs text-muted">{items.map((x) => <li key={x}>{x}</li>)}</ul>;
 
 function RunMeter({ u }: { u?: Usage }) {
   if (!u) return null;

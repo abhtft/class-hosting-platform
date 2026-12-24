@@ -263,6 +263,7 @@ for method, path in (
     ("POST", f"/api/admin/tokens/{TID}/revoke"), ("POST", f"/api/admin/tokens/{TID}/token"), ("POST", f"/api/admin/tokens/{TID}/student-session"),
     ("POST", f"/api/admin/tokens/{TID}/storage/clear"), ("POST", f"/api/admin/tokens/{TID}/knowledge/clear"),
     ("POST", f"/api/admin/tokens/{TID}/traces/clear"), ("POST", f"/api/admin/tokens/{TID}/playground/delete"),
+    ("POST", f"/api/admin/tokens/{TID}/token/new"), ("GET", f"/api/admin/tokens/{TID}/backend/logs"),
     ("POST", f"/api/admin/tokens/{TID}/extras-cap"), ("POST", f"/api/admin/tokens/{TID}/extras/ses/revoke"),
     ("POST", "/api/admin/extras/class-cap"), ("POST", "/api/admin/extras/email-sender"), ("POST", "/api/admin/leads/forget"), ("DELETE", "/api/admin/leads/0123456789abcdef"),
     ("GET", "/api/admin/leads/export"), ("GET", "/api/admin/exports"), ("GET", "/api/admin/exports/tokens"), ("GET", "/api/admin/identity"),
@@ -327,6 +328,11 @@ assert actions[1] == ("admin", addr("cal"), "POST /api/admin/tokens/{id}/offline
 assert ("admin", addr("cal"), "first sign-in", "") in actions
 assert ("owner", "teacher", "admin removed", addr("bea")) in actions and ("owner", "teacher", "admin added", addr("bea")) in actions
 assert not any(a[2].startswith("GET ") for a in actions), "reads are not recorded"
+backend_env = f"/api/admin/tokens/{TID}/backend/env"
+assert staff.action_name("GET", backend_env) == "GET /api/admin/tokens/{id}/backend/env"
+staff.record_read({"role": "admin", "name": addr("cal")}, "GET", backend_env, T0)  # what portal.py does when the keys editor is opened (tests/test_backend.py)
+newest = call("GET", "/api/admin/staff/activity", session=owner)[1]["entries"][0]
+assert (newest["who"], newest["action"], newest["target"]) == (addr("cal"), "GET /api/admin/tokens/{id}/backend/env", tokens["item"]["slug"]), newest
 assert not any("pass" in a[2] for a in actions), "the password step itself is not an entry"
 first = call("GET", "/api/admin/staff/activity", session=owner, query={"limit": "2"})[1]
 assert len(first["entries"]) == 2 and first["next"]
@@ -335,12 +341,20 @@ assert second["entries"][0]["id"] < first["entries"][-1]["id"]
 entry = db().get(first["entries"][0]["id"])
 assert entry["ttl"] == T0 + 365 * 86400
 assert portal.actor_by() == "teacher", "cleared after every request"
-print("  ok  activity: every change by the owner or an admin is kept with who, what and which site (a year), newest first, in pages; reads are not kept")
+print("  ok  activity: every change by the owner or an admin is kept with who, what and which site (a year), newest first, in pages; reads are not kept, except opening a project's backend keys")
 
 # access decisions record the real person (teacher side only)
 import access  # noqa: E402
 portal._actor["now"] = {"role": "admin", "name": addr("cal"), "label": "cal"}
 assert portal.actor_by() == "admin:" + addr("cal")
+portal._actor["now"] = None
+# two requests at once (the dev server answers in threads): one ending never makes the other forget who asked, which would drop the project's tag
+import threading  # noqa: E402
+portal._actor["now"] = {"role": "owner", "name": "teacher", "label": "teacher"}
+other = threading.Thread(target=lambda: portal._actor.__setitem__("now", None))
+other.start()
+other.join()
+assert portal._actor["now"] and portal.store_view(db().get("tok#" + TID), T0), "each request has its own"
 portal._actor["now"] = None
 r = {"id": "r1", "kind": "new_site", "state": "rejected", "requested": {}, "created_at": T0, "requester": "sub-x", "decided_by": "admin:" + addr("cal")}
 assert access.request_view(r, True)["decided_by"] == "admin:" + addr("cal")

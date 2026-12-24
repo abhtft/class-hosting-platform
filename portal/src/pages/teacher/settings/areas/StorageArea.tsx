@@ -34,8 +34,8 @@ export function StorageArea() {
     <Area data={res.data} failed={res.error || undefined} off={res.data?.unavailable || (res.data && !res.data.totals) ? T.off : false}>
       {({ students, totals }) => (
         <>
-          <Tiles items={[[T.using, num(totals.enabled), T.usingSub(totals.students)], [T.records, num(totals.items), mb(totals.data_bytes)],
-            [T.files, num(totals.files), mb(totals.files_bytes)], [T.cleanup, num(totals.inactive_with_data), T.cleanupSub(totals.inactive_with_data)]]} />
+          <Tiles items={[[T.using, num(totals.enabled), T.usingSub(totals.students)], [T.records, num(totals.items), `${mb(totals.data_bytes)} MB`],
+            [T.files, num(totals.files), `${mb(totals.files_bytes)} MB`], [T.cleanup, num(totals.inactive_with_data), T.cleanupSub(totals.inactive_with_data)]]} />
           <Small className="mb-3">{T.privacy}</Small>
           {(students as Any[]).length ? (
             <Card className="overflow-x-auto">
@@ -44,7 +44,7 @@ export function StorageArea() {
                 <tbody>
                   {(students as Any[]).map((r) => (
                     <tr key={r.id}>
-                      <td className="border-b border-border px-3 py-2"><a href={href(`/admin/projects/${r.id}`)} className="text-fg">{r.student_name || r.slug}</a></td>
+                      <td className="border-b border-border px-3 py-2"><a href={href(`/admin/projects/${r.id}`)} className="text-fg">{r.student_name || r.slug}</a>{r.student_name && r.student_name !== r.slug ? <span className="block text-xs text-muted">{r.slug}</span> : null}</td>
                       <td className="border-b border-border px-3 py-2">{r.inactive ? <Badge tone="warning">{T.cleanup}</Badge> : r.enabled ? <Badge tone="success">{T.on}</Badge> : <Badge tone="outline">{T.offBadge}</Badge>}</td>
                       <td className="min-w-40 border-b border-border px-3 py-2"><Meter label={T.records} used={r.usage.data_bytes} limit={r.limits.data_mb * MB} text={`${mb(r.usage.data_bytes)} / ${r.limits.data_mb} MB`} /></td>
                       <td className="min-w-40 border-b border-border px-3 py-2"><Meter label={T.files} used={r.files.bytes} limit={r.limits.files_mb * MB} text={`${mb(r.files.bytes)} / ${r.limits.files_mb} MB`} /></td>

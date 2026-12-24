@@ -1,5 +1,5 @@
-// The user's settings table (the classic "Settings and requests" dialog, native): what an admin set for this project, read-only, with a
-// request button on each row. A request only asks an admin; nothing changes until they approve it on their side.
+// The user's settings (the classic "Settings and requests" dialog, native): what an admin set for this project, read-only, one folded table for
+// each feature that is on, with a request button on each row, and the features that are off with a button to ask for them. A request only asks an admin; nothing changes until they approve it on their side.
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +26,12 @@ export function groupRows(rows: LimitRow[]) {
     g.rows.push(row);
   }
   return groups;
+}
+
+/** The limits of what is on, and the switches of what is off (their limits say nothing until then). Traces have no switch of their own to ask for. */
+export function splitGroups(groups: { name: string; rows: LimitRow[] }[], tracesOn: boolean) {
+  const isOff = (g: { name: string; rows: LimitRow[] }) => (g.name === 'Traces' ? !tracesOn : g.name !== 'Access' && g.rows.some((r) => r.kind === 'switch' && !r.value));
+  return { on: groups.filter((g) => !isOff(g)), off: groups.filter((g) => isOff(g)).flatMap((g) => g.rows.filter((r) => r.kind === 'switch')) };
 }
 
 function RequestDialog({ row, onClose, onSent }: { row: LimitRow; onClose: () => void; onSent: (t: StudentToken) => void }) {
@@ -75,6 +81,9 @@ export function LimitsCard({ t, onToken }: { t: StudentToken; onToken: (next: St
   const label = (key: string) => settings.rows.find((r) => r.key === key)?.label || key;
   const asked = (r: LimitRequest) => (r.setting.startsWith('feature.') ? L.switchOn : shown({ kind: 'number', value: r.value, unit: r.setting === 'ai.defaultLimitUsd' ? 'usd' : null }));
   const outcome = (r: LimitRequest) => (r.state === 'pending' ? L.pending : r.state === 'approved' ? L.approved(day(r.resolved_at)) : L.declined(r.reason ?? ''));
+  const { on, off } = splitGroups(groupRows(settings.rows), Boolean((t.traces as { enabled?: boolean } | undefined)?.enabled));
+  const request = (row: LimitRow) => (row.pending ? <span className="text-xs text-muted">{L.asked(shown({ ...row, value: row.pending.value }))}</span>
+    : row.requestable ? <Button size="sm" variant="outline" onClick={() => setAsking(row)}>{row.kind === 'switch' ? L.askOn : L.change}</Button> : null);
   return (
     <Card>
       <CardHeader>
@@ -82,27 +91,34 @@ export function LimitsCard({ t, onToken }: { t: StudentToken; onToken: (next: St
         <CardDescription>{L.description}{waiting ? ` ${L.waiting(waiting)}.` : ''}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead><tr>{L.head.map((h, i) => <th key={i} className="border-b border-border px-2 py-1.5 text-left text-xs font-medium text-muted">{h}</th>)}</tr></thead>
-            <tbody>
-              {groupRows(settings.rows).map((g) => [
-                <tr key={`g-${g.name}`}><th colSpan={4} scope="colgroup" className="px-2 pb-1 pt-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">{g.name}</th></tr>,
-                ...g.rows.map((row) => (
-                  <tr key={row.key}>
-                    <td className="border-b border-border px-2 py-1.5">{row.label}</td>
-                    <td className="border-b border-border px-2 py-1.5 tabular-nums">{shown(row)}</td>
-                    <td className="border-b border-border px-2 py-1.5 tabular-nums">{row.kind === 'number' ? shown({ ...row, value: row.maximum }) : ''}</td>
-                    <td className="border-b border-border px-2 py-1.5 text-right">
-                      {row.pending ? <span className="text-xs text-muted">{L.asked(shown({ ...row, value: row.pending.value }))}</span>
-                        : row.requestable ? <Button size="sm" variant="outline" onClick={() => setAsking(row)}>{row.kind === 'switch' ? L.askOn : L.change}</Button> : null}
-                    </td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
+        {on.map((g) => (
+          <details key={g.name} className="rounded-md border border-border" open={g.rows.some((r) => r.pending) || undefined}>
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{g.name} <span className="text-xs font-normal text-muted">{L.limitsOf(g.rows.length)}</span></summary>
+            <div className="overflow-x-auto px-1 pb-2">
+              <table className="w-full border-collapse text-sm">
+                <thead><tr>{L.head.map((h, i) => <th key={i} className="border-b border-border px-2 py-1.5 text-left text-xs font-medium text-muted">{h}</th>)}</tr></thead>
+                <tbody>
+                  {g.rows.map((row) => (
+                    <tr key={row.key ?? row.label}>
+                      <td className="border-b border-border px-2 py-1.5">{row.label}</td>
+                      <td className="border-b border-border px-2 py-1.5 tabular-nums">{shown(row)}</td>
+                      <td className="border-b border-border px-2 py-1.5 tabular-nums">{row.kind === 'number' ? shown({ ...row, value: row.maximum }) : ''}</td>
+                      <td className="border-b border-border px-2 py-1.5 text-right">{request(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ))}
+        {off.length ? (
+          <div className="flex flex-col gap-1.5">
+            <strong className="text-sm">{L.notOn}</strong>
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {off.map((row) => <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{row.label}</span>{request(row)}</li>)}
+            </ul>
+          </div>
+        ) : null}
         {settings.requests.length ? (
           <div className="flex flex-col gap-1">
             <strong className="text-sm">{L.history}</strong>

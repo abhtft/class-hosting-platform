@@ -58,7 +58,7 @@ def cost_micro(model, usage):
     return math.ceil(prompt * price_in + output * price_out)
 
 
-KEYS_MISSING = "The Google Gemini key is not set up yet. The teacher saves it once, in a terminal, with the secrets command."
+KEYS_MISSING = "The Google Gemini key is not set up yet. The owner saves it once, in a terminal, with the secrets command."
 
 
 def _secret_values():

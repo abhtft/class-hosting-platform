@@ -445,7 +445,7 @@ def reply(feedback_id, body, now):
                 return 200, {"ok": True, "id": feedback_id}
     for row in portal.db().list_prefix(PORTAL_PREFIX):
         if row.get("id") == feedback_id:
-            return _bad("This feedback came from the portal, so there is no student to read a reply. Mark it done instead.")
+            return _bad("This feedback came from the portal, so there is no user to read a reply. Mark it done instead.")
     raise portal.PortalError(404, "Feedback not found.")
 
 

@@ -5,6 +5,8 @@ Teacher (password -> signed session, 8 h):
   GET  /api/admin/tokens
   POST /api/admin/tokens                 {days, student_name?, slug?}   -> plaintext token
   POST /api/admin/tokens/{id}/token      show the project's master token again (master_token.py; projects made before tokens were kept: 404)
+  POST /api/admin/tokens/{id}/token/new  a new master token; the old one and its sign-ins stop at once (owner only)
+  GET  /api/admin/tokens/{id}/backend/logs?errors=1   the newest log lines of a project's backend, for the owner (the user's route is below)
   POST /api/admin/tokens/{id}/student-session   the teacher's student view: a 1-hour student session, marked "p" (not renewable)
   POST /api/admin/tokens/{id}/revoke
   POST /api/admin/tokens/{id}/extend     {days}
@@ -21,6 +23,8 @@ Teacher (password -> signed session, 8 h):
                                        the Feedback form on student sites: every site's messages, mark done, the per-project switch (site_feedback.py)
   GET  /api/student/site-feedback  POST /api/student/site-feedback/{id}/done   the student's own site's Feedback form messages
   POST /api/admin/tokens/{id}/public-name {name}   a second, public name for the same site (alias.py); an empty name removes it
+  POST /api/admin/tokens/{id}/store {tag?, show?, agreed?, card?}   the project tag (test, template, client) and its place on the store (store_list.py)
+  GET  /api/store-list               public: the template and client projects the owner ticked "Show on store", as cards
   GET  /api/admin/tokens/{id}/copy   POST {keys}   Copy to dev (copies.py): what would go, and the one-time code for the other platform
   POST /api/admin/copies/look | bring | {id}/publish {from, code}   the other platform's side: bring the packed project in as a zz- copy
   POST /api/copy/look | files | keys {code}   between the two servers, with the one-time code only
@@ -470,6 +474,7 @@ def view(item, now, site_url):
         "kit": kit_view(item),
         "release": release_view(item),
         "copy": copy_view(item),
+        **store_view(item, now),
         **master_token_view(item),
     }
 
@@ -482,6 +487,14 @@ def release_view(item):
 def copy_view(item):
     import copies
     return copies.view(item)
+
+
+def store_view(item, now):
+    """The project tag and its store card, only in answers to the owner and admins: a user's own session never carries them."""
+    if not _actor["now"]:
+        return {}
+    import store_list
+    return {"store": store_list.view(item, now)}
 
 
 def master_token_view(item):
@@ -665,7 +678,18 @@ def get_token(tid):
 
 # ---------- routing ----------
 # Who is behind the admin request being handled (staff.py): set by the admin routes, cleared for every request.
-_actor = {"now": None}
+class _PerRequest(threading.local):
+    """One value per thread: Lambda answers one request at a time, but the dev server answers several, and one ending must not clear another's."""
+    now = None
+
+    def __getitem__(self, key):
+        return getattr(self, key)
+
+    def __setitem__(self, key, value):
+        setattr(self, key, value)
+
+
+_actor = _PerRequest()
 
 
 def actor_by():
@@ -722,6 +746,11 @@ def dispatch(method, path, body, event, now, site_url):
         import copies
         result = reply(200, **copies.public_route(method, path, body, now))
         result["headers"]["cache-control"] = "no-store"
+        return result
+    if (method, path) == ("GET", "/api/store-list"):  # public: the projects the owner put on the store, for the store site to draw (store_list.py)
+        import store_list
+        result = reply(200, **store_list.public_list(now, site_url))
+        result["headers"]["cache-control"] = f"public, max-age={store_list.CACHE_SECONDS}"
         return result
     if (method, path) == ("POST", "/api/site-report"):  # anyone may report a student site; the teacher reads it in the Feedback tab (site_reports.py)
         import site_reports
@@ -944,6 +973,10 @@ def dispatch(method, path, body, event, now, site_url):
         if method == "POST" and levels_set:  # this student's own lowest and highest build level
             import build_levels
             return reply(200, token=view(build_levels.set_project_limits(get_token(levels_set.group(1)), body, now), now, site_url))
+        store_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/store", path)
+        if method == "POST" and store_set:  # the project tag, the Show on store tick and the card (store_list.py; the owner's, staff.OWNER_ONLY)
+            import store_list
+            return reply(200, token=view(store_list.set_store(get_token(store_set.group(1)), body, now), now, site_url))
         copy_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/copy", path)
         if copy_route and method in ("GET", "POST"):  # Copy to dev: what would go, and the one-time code for the other platform (copies.py)
             import copies
@@ -1023,16 +1056,30 @@ def dispatch(method, path, body, event, now, site_url):
             item = get_token(backend_env.group(1))
             if method == "PUT":
                 item = backends.replace_own_env(item, body.get("variables"), now)
-            return env_reply(backends, item, now, site_url, with_token=method == "PUT")
+            answer = env_reply(backends, item, now, site_url, with_token=method == "PUT")
+            if method == "GET":  # the values can open other services, so opening them is in Settings, Activity like a change (a PUT is recorded by handle())
+                staff.record_read(actor, method, path, now)
+            return answer
+        backend_logs = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend/logs", path)
+        if method == "GET" and backend_logs:  # the backend's recent lines on the project's Overview (owner only: a line can hold what a visitor typed)
+            import backends
+            query = event.get("queryStringParameters") or {}
+            lines = backends.logs(get_token(backend_logs.group(1)), now, minutes=query.get("minutes"), limit=query.get("limit"), errors=query.get("errors") in ("1", "true"))
+            result = reply(200, **lines)
+            result["headers"]["cache-control"] = "no-store"
+            return result
         backend = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/backend", path)
         if method == "POST" and backend:
             import backends
             item = backends.set_backend(get_token(backend.group(1)), body, now)
             return reply(200, token=view(item, now, site_url))
-        reveal_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token", path)
-        if method == "POST" and reveal_route:  # the master token, shown again (master_token.py); never cached
+        reveal_route = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/token(/new)?", path)
+        if method == "POST" and reveal_route:  # the master token, shown again or replaced by a new one (master_token.py); never cached
             import master_token
-            shown = master_token.reveal(get_token(reveal_route.group(1)), teacher, now, (event.get("requestContext") or {}).get("requestId"))
+            request_id = (event.get("requestContext") or {}).get("requestId")
+            if reveal_route.group(2):
+                return reply(200, token=view(master_token.renew(get_token(reveal_route.group(1)), teacher, now, request_id), now, site_url))
+            shown = master_token.reveal(get_token(reveal_route.group(1)), teacher, now, request_id)
             result = reply(200, **shown)
             result["headers"]["cache-control"] = "no-store"
             return result
@@ -1356,7 +1403,8 @@ def student_login(body, now, site_url):
 def token_owner(token, now):
     """The site a token opens: (item, session subject, personal credential or None). Raises 401 for a token that opens nothing.
     Used by every place a student types a token: the student page and the Claude connector's sign-in (connector.py)."""
-    item = db().get(f"tok#{token_hash(token)}") if token else None
+    import master_token
+    item = master_token.site_of(token_hash(token)) if token else None  # the project's own token, the newest one when it was renewed
     cred = None
     if not item and token.startswith("mdp_"):  # a personal token: a computer paired with a Google account (access.py)
         import access
@@ -1371,7 +1419,7 @@ def token_owner(token, now):
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is not valid. Check it or ask an admin.")
     check_owner(item)
-    subject = item["id"]
+    subject = master_token.subject(item)  # a renewed project's session names its token, so the next New token ends it
     if cred:  # the session names the personal token, so ending that token stops the session at once
         subject = f"{item['id']}.{cred.get('subject') or cred['cid']}"
     return item, subject, cred
@@ -1398,6 +1446,10 @@ def site_for_subject(subject, now):
         import playground
         if not playground.deploy_ok(computer[1:], site_id, now):
             raise PortalError(401, "This deploy sign-in has ended. Run the workflow again.")
+    elif not computer or computer.startswith("m"):  # signed in with the project's own token: only its newest one still counts
+        import master_token
+        if computer != master_token.mark(item):
+            raise PortalError(401, "This project has a new token. Ask an admin for it, then sign in again.")
     elif computer:
         import access
         if not access.credential_ok(computer, site_id, now):
@@ -1469,7 +1521,8 @@ def student_preview(item, teacher, now, site_url):
     """A session that lets the teacher see and use the student page of one project. It never includes the token itself, and a revoked project has no student view."""
     if item.get("revoked"):
         raise PortalError(409, "This project is revoked. A user cannot sign in to it, so there is no user view.")
-    session = sign_session("student", item["id"], STUDENT_PREVIEW_SECONDS, now, extra={"p": STUDENT_PREVIEW_MARK})
+    import master_token
+    session = sign_session("student", master_token.subject(item), STUDENT_PREVIEW_SECONDS, now, extra={"p": STUDENT_PREVIEW_MARK})
     log("student_preview_opened", teacher=teacher, slug=item["slug"], expires_in=STUDENT_PREVIEW_SECONDS)
     return {"session": session, "expires_at": now + STUDENT_PREVIEW_SECONDS, "token": view(item, now, site_url)}
 

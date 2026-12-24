@@ -137,8 +137,15 @@ status, body, _, logs = call("POST", f"/api/client/leads/{asha_lead}", {"status"
 assert status == 200 and body["lead"]["status"] == "contacted" and body["lead"]["notes"] == "Called, will visit Monday"
 assert "Called" not in logs and lead_clients.person_id(staff_mail) in logs
 assert call("POST", f"/api/client/leads/{asha_lead}", {"tags": ["vip"]}, staff)[0] == 400
+# tags are the platform team's own: the business never sees one, in the list or in the answer to a change
+leads._store.put({**leads._store.get(leads.pk_for(asha_lead)), "tags": ["slow-payer"]})
+status, listed, _, _ = call("GET", "/api/client/leads", session=owner, query={"site": asha})
+assert status == 200 and "slow-payer" not in json.dumps(listed) and not any("tags" in lead for lead in listed["leads"])
+status, body, _, _ = call("POST", f"/api/client/leads/{asha_lead}", {"notes": "Called, will visit Monday"}, staff)
+assert call("GET", "/api/client/leads", session=owner, query={"q": "slow-payer"})[1]["total"] == 0, "a search does not find one either"
+assert status == 200 and "tags" not in body["lead"] and leads._store.get(leads.pk_for(asha_lead))["tags"] == ["slow-payer"], "kept, not shown"
 assert call("POST", f"/api/client/leads/{asha_lead}", {"status": "nope"}, staff)[0] == 400
-print("  ok  owners and staff set status and notes; other fields are refused")
+print("  ok  owners and staff set status and notes; other fields are refused; the platform team's tags are never shown to them")
 
 # ---- export: owners only ----
 assert call("GET", "/api/client/leads/export", session=staff)[0] == 403

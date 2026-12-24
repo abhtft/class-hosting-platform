@@ -47,7 +47,7 @@ def refused(item, body, status, words):
 logo_ideas.transport = answer(GOOD)
 refused(student("a"), {"prompt": "a leaf"}, 403, "switched off for you")
 refused(student("b", logo_ideas=True, provider="gemini", gkey="ga_x"), {"prompt": "a leaf"}, 403, "OpenRouter")
-refused(student("c", logo_ideas=True, enabled=False), {"prompt": "a leaf"}, 403, "class AI")
+refused(student("c", logo_ideas=True, enabled=False), {"prompt": "a leaf"}, 403, "platform AI")
 assert not calls, "nothing is sent to the model when the student may not ask"
 print("  ok  off until the teacher switches it on; only with class AI on OpenRouter")
 

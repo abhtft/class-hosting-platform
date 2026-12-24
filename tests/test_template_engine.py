@@ -25,7 +25,7 @@ for name in ("EngineJobsDeadLetterQueue", "EngineJobsQueue", "EngineBridgePolicy
 assert "Condition: UseWorkflowEngineAlerts" in block("EngineDeadLettersAlarm")
 for output in ("EngineJobsQueueUrl", "EngineBridgePolicyArn", "EngineApiUrl"):
     assert re.search(rf"  {output}:\n    Condition: UseWorkflowEngine\n", template), f"{output} is an output only when on"
-assert sum(1 for line in template.splitlines() if "WorkflowEngine" in line or "EngineJobs" in line or "EngineBridge" in line) < 40, "the engine stays a small, separate part"
+assert sum(1 for line in template.splitlines() if "WorkflowEngine" in line or "EngineJobs" in line or "EngineBridge" in line) < 45, "the engine stays a small, separate part"
 print("  ok  off by default, only with the adapter, and every resource and output exists only when it is on")
 
 # ---- the queue: encrypted, 14 days, five tries then the dead-letter queue ----

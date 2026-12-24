@@ -2,6 +2,13 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-24: A project can get a new master token without being remade
+
+- **What.** **New token** on a project's Access tab (`POST /api/admin/tokens/{id}/token/new`, owner only). The project keeps its id, which is the hash of its FIRST token and is what everything hangs on; the item gains `token_hash`, the hash of its token now, and one record `mtok#<hash[:32]>` says which project a newer token opens (`lambda/master_token.py`).
+- **Why.** Projects made before 9 December have no token that can be shown, and a token that leaked could only be ended by revoking the project and making another. This replaces "rotation stays revoke and remake" below.
+- **Old sign-ins end at once.** A session's subject carries a short mark of the token it came from. A project that never had a new token has no mark, so every session and connector sign-in from before this version keeps working.
+- **Cost.** One more read on a sign-in with a renewed token, and nothing on every other call. No AWS resource or permission. Members' own tokens (`mdp_`) and Playground deploys do not change.
+
 ## 2026-12-20: The agent route offers and sends media like the books route
 
 - **What.** `chatwoot_agent.answer` puts the version's media list in the agent's prompt and reads the `MEDIA:` line from the final answer, through the same two functions as the books route (`media_prompt`, `take_media`). Same per-reply limit, no resending, nothing sent with a fallback.

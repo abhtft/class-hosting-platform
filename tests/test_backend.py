@@ -186,8 +186,8 @@ import ai  # noqa: E402
 import staff  # noqa: E402
 
 
-def call_full(method, path, body=None, session=None):
-    event = {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": "1.1.1.1"}}, "queryStringParameters": None,
+def call_full(method, path, body=None, session=None, query=None):
+    event = {"rawPath": path, "requestContext": {"http": {"method": method, "sourceIp": "1.1.1.1"}}, "queryStringParameters": query,
              "headers": {"authorization": f"Bearer {session}"} if session else {}, "body": json.dumps(body or {})}
     result = portal.handle(event, site_url, now=now)
     return result["statusCode"], json.loads(result["body"]), result["headers"]
@@ -272,7 +272,18 @@ assert call("PUT", f"/api/admin/tokens/{alice_id}/backend/env/all", {"variables"
 assert call("DELETE", f"/api/admin/tokens/{alice_id}/backend/env", session=admin)[0] == 404
 for method, path in (("GET", f"/api/admin/tokens/{alice_id}/backend/env"), ("PUT", f"/api/admin/tokens/{alice_id}/backend/env/all")):
     assert not staff.owner_only(method, path), "admins have the same keys editor as the owner"
-print("  ok  keys editor: the owner and admins use the same editor; users cannot call the admin routes")
+# opening the editor shows the values, so it is in the activity record like a change; other reads are not
+seen, on = [], staff.enabled
+staff.enabled, record = lambda: True, staff.record_route
+staff.record_route = lambda actor, method, path, at: seen.append((actor["role"], method, path))
+try:
+    import portal as _portal
+    _portal._actor["now"] = None
+    status = call("GET", f"/api/admin/tokens/{alice_id}/backend/env", session=admin)[0]
+    assert status == 200 and seen == [("owner", "GET", f"/api/admin/tokens/{alice_id}/backend/env")], (status, seen)
+finally:
+    staff.enabled, staff.record_route = on, record
+print("  ok  keys editor: the owner and admins use the same editor; opening it is recorded; users cannot call the admin routes")
 
 # the old single-key routes still work, a key named "all" included; a function not ready yet gives an empty editor
 assert call("PUT", "/api/student/backend/env", {"name": "all", "value": "x"}, alice)[0] == 200
@@ -337,6 +348,13 @@ assert masked == "connecting with *** and abc", masked
 assert call("DELETE", "/api/student/backend/env/SECRETVAR", session=alice)[0] == 200 and call("DELETE", "/api/student/backend/env/SHORTVAR", session=alice)[0] == 200
 _, zed, _ = new_student("zed")
 assert call("GET", "/api/student/backend/logs", session=zed, query={"minutes": "180"})[1] == {"lines": [], "minutes": 180, "truncated": False}, "a student without a backend sees nothing; the group name never comes from the request"
+# the same lines for the owner on the project's Overview, newest errors only when asked, never cached
+status, body, headers = call_full("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=admin, query={"minutes": "180"})
+assert status == 200 and headers.get("cache-control") == "no-store" and body["lines"] == call("GET", "/api/student/backend/logs", session=alice, query={"minutes": "180"})[1]["lines"]
+errors = call("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=admin, query={"minutes": "180", "errors": "1"})[1]["lines"]
+assert errors and len(errors) < len(body["lines"]), "errors=1 asks CloudWatch for the errors only"
+assert call("GET", f"/api/admin/tokens/{alice_id}/backend/logs", session=alice)[0] == 401
+assert staff.owner_only("GET", f"/api/admin/tokens/{alice_id}/backend/logs") and call("GET", f"/api/admin/tokens/{'0' * 64}/backend/logs", session=admin)[0] == 404
 logs.groups[group] = []
 
 # ===================== run allowance =====================

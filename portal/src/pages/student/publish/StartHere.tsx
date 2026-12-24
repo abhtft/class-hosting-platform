@@ -29,7 +29,7 @@ function Item({ done, text, hint }: { done: boolean; text: string; hint: string 
 }
 
 function Steps({ items }: { items: string[] }) {
-  return <ol className="m-0 flex flex-col gap-1 pl-5 text-sm">{items.map((line) => <li key={line}>{line}</li>)}</ol>;
+  return <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm">{items.map((line) => <li key={line}>{line}</li>)}</ol>;
 }
 
 export function StartHere({ t }: { t: StudentToken }) {

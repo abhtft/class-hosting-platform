@@ -35,7 +35,7 @@ WARN_PERCENT = 80
 APP_CAP_USD = platform_settings.default("capabilities.appMonthlyCapUsd")
 CLASS_CAP_USD = platform_settings.default("capabilities.classMonthlyCapUsd")
 AUTO_REASONS = ("cap", "class_cap", "expired")
-REASON_TEXT = {"teacher": "paused by the teacher", "cap": "paused: this app reached its monthly spending cap",
+REASON_TEXT = {"teacher": "paused by an admin", "cap": "paused: this app reached its monthly spending cap",
                "class_cap": "paused: the class reached its monthly spending cap", "expired": "paused: the project has expired"}
 
 # What AWS charges, in micro-dollars (us-east-1 list prices, December 2026, without the free tiers: a worst case).
@@ -305,7 +305,7 @@ def _reconcile(item, now, class_over):
         audit("warned", item, now, by="platform", spend_usd=_usd(spend), cap_usd=_usd(cap))
         _warn(f"App {item['slug']}: AWS extras at {min(100, spend * 100 // max(cap, 1))}% of the monthly cap",
               f"The extras of project {item['slug']} cost about ${_usd(spend)} this month; its cap is ${_usd(cap)}. At the cap they are "
-              f"paused until the new month. Open the teacher page, Requests tab, Granted extras, to raise the cap, pause or revoke.")
+              f"paused until the new month. Open Settings, Requests in the admin console, to raise the cap, pause or revoke.")
     item, changes = _set_pauses(item, _wanted_pauses(item, now, spend, class_over), now, by="platform")
     return [f"{item['slug']}: {cid} {'paused (' + reason + ')' if reason else 'resumed'}" for cid, _, reason in changes]
 
@@ -332,8 +332,8 @@ def daily(now):
         _save_class({"warned": month})
         audit("class_warned", {}, now, by="platform", spend_usd=_usd(total), cap_usd=_usd(cap))
         _warn(f"Class AWS extras at {min(100, total * 100 // max(cap, 1))}% of the monthly cap",
-              f"All granted AWS extras together cost about ${_usd(total)} this month; the class cap is ${_usd(cap)}. At the cap every "
-              f"app's extras are paused until the new month. Open the teacher page, Requests tab, Granted extras.")
+              f"All granted AWS extras together cost about ${_usd(total)} this month; the platform cap is ${_usd(cap)}. At the cap every "
+              f"app's extras are paused until the new month. Open Settings, Requests in the admin console.")
     for item in tokens:
         try:
             changed += _reconcile(item, now, total >= cap)

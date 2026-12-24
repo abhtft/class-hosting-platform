@@ -50,7 +50,7 @@ export function BringInPage() {
       <div className="flex flex-col gap-3">
         <p className="m-0 font-medium">{B.done(done.token.slug)}</p>
         {done.missing.length ? <p className="m-0">{B.missing} <code className="text-xs">{listed(done.missing)}</code></p> : null}
-        {brought?.notes.length ? <div><span className="font-medium">{B.notes}</span><ul className="m-0 pl-5">{brought.notes.map((n) => <li key={n}>{n}</li>)}</ul></div> : null}
+        {brought?.notes.length ? <div><span className="font-medium">{B.notes}</span><ul className="m-0 list-disc pl-5">{brought.notes.map((n) => <li key={n}>{n}</li>)}</ul></div> : null}
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="primary"><a href={done.token.url} target="_blank" rel="noopener noreferrer"><ExternalLink />{B.openCopy}</a></Button>
           <Button variant="outline" onClick={() => navigate(`/admin/projects/${done.token.id}`)}>{B.openProject}</Button>

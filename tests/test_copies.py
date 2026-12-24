@@ -127,6 +127,7 @@ pid, slug = project(LIVE, "Asha Shop", "asha live", APP % "asha", {"SUPABASE_URL
 assert slug == "asha-shop"
 assert call(LIVE, "POST", f"/api/admin/tokens/{pid}/storage", {"enabled": True, "data_mb": 7}, admin)[0] == 200
 lam.functions[f"sd-{slug}"]["updating"] = False
+tables[LIVE].update(f"tok#{pid}", {"store": {"tag": "client", "show": True, "agreed": True, "card": {"name": "Asha Shop", "category": "Shop", "line": "A shop"}}})
 live_row = json.loads(json.dumps(tables[LIVE].get(f"tok#{pid}")))
 live_files = {k: v["Body"] for k, v in store.items() if k.startswith(f"sites/{slug}/")}
 live_function = json.dumps({k: str(v) for k, v in lam.functions[f"sd-{slug}"].items() if k != "polls"})
@@ -192,6 +193,9 @@ assert variables["CLASS_STORAGE_KEY"].startswith("cs_zz-asha-shop.") and variabl
 row = tables[DEV].get(f"tok#{copy['id']}")
 assert row["backend"]["runs_limit"] == 321 and row["backend"]["runs_period"] == "day" and row["storage"]["data_mb"] == 7
 assert not any(k.startswith("uploads/copy/") or "/incoming/" in k for k in store), "the packed files are gone"
+assert "store" not in row, "the project tag and its place on the store do not come along (store_list.py)"
+listed = next(t for t in call(DEV, "GET", "/api/admin/tokens", session=admin)[1]["tokens"] if t["id"] == copy["id"])["store"]
+assert listed["tag"] == "test" and not listed["show"], listed
 assert unchanged()
 print("  ok  the dev side makes the zz- copy with the code, the switches and limits, and only the ticked key's value")
 

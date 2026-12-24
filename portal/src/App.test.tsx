@@ -226,11 +226,24 @@ describe('the app renders', () => {
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Alice');
     expect(dialog?.querySelector('iframe')).toBeNull(); // native since retiring the classic portal (phase 4)
-    for (const part of ['Project token', 'Public address', 'People', 'Features', 'All features', 'Backend', 'Platform AI', 'Lead card', 'Client viewers', 'Feedback button', 'User view']) expect(dialog?.textContent).toContain(part);
+    const tab = async (name: string) => {
+      const trigger = [...dialog!.querySelectorAll('[role="tab"]')].find((b) => b.textContent === name) as HTMLElement;
+      await act(async () => { trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); await new Promise((r) => setTimeout(r, 20)); });
+    };
+    expect([...dialog!.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(['Overview', 'Access', 'Features']); // Versions only while previews are on
+    for (const part of ['Created', 'Goes offline', 'Public address']) expect(dialog?.textContent).toContain(part);
+    expect(dialog?.textContent).not.toContain('Deploys'); // the server never sent that number
+    await tab('Access');
+    for (const part of ['Project token', 'mds_', 'New token…', 'User view', 'People']) expect(dialog?.textContent).toContain(part);
+    await tab('Features');
+    for (const part of ['All features', 'Backend', 'Platform AI', 'Lead card', 'Client viewers', 'Feedback button']) expect(dialog?.textContent).toContain(part);
     await until(() => dialog?.textContent?.includes('client@example.com'));
     expect(dialog?.textContent).toContain('client@example.com');
-    expect(dialog?.textContent).toContain('mds_');
     expect(dialog?.querySelector('[role="meter"][aria-label="Runs"]')?.getAttribute('aria-valuenow')).toBe('10');
+    // switching a feature off asks first and says what stops
+    await act(async () => { (dialog!.querySelector('button[role="switch"][aria-label="Backend"]') as HTMLButtonElement).click(); });
+    expect(document.body.textContent).toContain('Switch off Backend?');
+    expect(document.body.textContent).toContain('stops answering at once');
     root.unmount();
   });
 

@@ -504,6 +504,8 @@ def sweep(event, context):
     result = portal.sweep()
     print(json.dumps(result))
     remind_about_traces()
+    import platform_logs
+    platform_logs.daily()
     if result["failed"]:
         raise RuntimeError(f"{len(result['failed'])} daily task(s) failed (sites, domains, AI keys or AWS extras): {result['failed']}")
     return result

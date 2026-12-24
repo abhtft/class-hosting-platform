@@ -363,7 +363,7 @@ def _filtered(client, user, query, now):
     interest = leads._clean(query.get("interest"), leads.TEXT_MAX["interest"])
     q = leads._clean(query.get("q"), leads.FIELD_MAX["name"])
     rows = _business_rows(client, slug)
-    shown = [r for r in rows if leads._matches(r, status, q)
+    shown = [r for r in rows if leads._matches({**r, "tags": None}, status, q)
              and (not level or leads.level_of(r) == level)
              and (not via or via in (r.get("channels") or [r.get("channel") or "form"]))
              and (not interest or interest in (r.get("interests") or []))]
@@ -416,6 +416,7 @@ def client_list(user, query, now):
 def _client_lead(lead):
     view = leads._lead_view(lead)
     view.pop("click", None)  # ad click ids say nothing a business needs; the source and channel stay
+    view.pop("tags", None)  # the platform team's own labels; notes are shared and both sides say so
     return view
 
 
@@ -436,6 +437,7 @@ def client_update(user, query, lid, body, now):
     view = leads.update_lead(lid, allowed, now)
     portal.log("lead_client_update", client=client["id"], user=user.get("sub", ""), lead=lid, fields=sorted(allowed))
     view.pop("click", None)
+    view.pop("tags", None)
     return view
 
 

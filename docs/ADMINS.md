@@ -18,9 +18,11 @@ There is exactly one owner: the person who holds the teacher password. The owner
 An admin who tries any of these gets 403 "Only the owner can do this.". The classic portal hides the Google, Worker and Exports tabs for admins. Some buttons in a project's drawer still show for admins and answer with that message.
 
 - The admin list and the owner e-mail (the Admins tab)
-- A project's master token: show it, make a new one, revoke it, its student session, moving it to a student account
+- A project's master token: show it, make a new one (the old one and its sign-ins stop at once), revoke it, its student session, moving it to a student account
+- The errors of a project's backend on its Overview
 - Clearing a project's storage, knowledge or traces, deleting its Playground, the per-project extras cap and revoking an extra
 - The class-wide extras cap and the e-mail sender
+- A project's tag and its place on the store ([STORE_LIST.md](STORE_LIST.md))
 - Forgetting a person in Leads and the leads export
 - Exports, trace exports and deletions, knowledge deletions
 - The Google tab (student sign-in rules) and the compute worker (start, stop, settings)
@@ -54,7 +56,7 @@ Wrong passwords count toward the same lockout as the login (5 tries per address)
 
 ## Activity
 
-The Admins tab shows who changed what, newest first: every successful change on an admin route (never reads), plus admin added, admin removed, owner e-mail changed and first sign-in. Each entry has the time, the role, who (the owner's username or the admin's address), the action with project ids shortened to `{id}`, and the project's name. Entries are kept `staff.activityDays` (default 365, 30 to 730), then DynamoDB removes them.
+The Admins tab shows who changed what, newest first: every successful change on an admin route (never reads, except opening a project's backend keys, because it shows their values), plus admin added, admin removed, owner e-mail changed and first sign-in. Each entry has the time, the role, who (the owner's username or the admin's address), the action with project ids shortened to `{id}`, and the project's name. Entries are kept `staff.activityDays` (default 365, 30 to 730), then DynamoDB removes them.
 
 Request decisions also save who decided (`decided_by`, `teacher` or `admin:` plus the address), shown to the teacher side only. Students see "teacher" as before.
 

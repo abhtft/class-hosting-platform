@@ -77,20 +77,20 @@ def rows(item, now):
         _number("jobs.perDay", "Background jobs", "Jobs per day", job["per_day"]),
         _number("jobs.concurrent", "Background jobs", "Jobs at once", job["concurrent"]),
         _number("jobs.minutes", "Background jobs", "Minutes per job", job["minutes"]),
-        _switch("feature.ai", "Class AI", "AI switched on", ai_settings.get("enabled")),
-        _number(AI_CAP, "Class AI", "Spending cap (US dollars)", cap_micro / ai.MICRO),
-        _info("Class AI", "Cap period", ai_settings.get("period", "month")),
-        _info("Class AI", "Model", ai.model_of(item)),
+        _switch("feature.ai", "Platform AI", "AI switched on", ai_settings.get("enabled")),
+        _number(AI_CAP, "Platform AI", "Spending cap (US dollars)", cap_micro / ai.MICRO),
+        _info("Platform AI", "Cap period", ai_settings.get("period", "month")),
+        _info("Platform AI", "Model", ai.model_of(item)),
         _switch("feature.storage", "Storage", "Storage switched on", storage.settings(item).get("enabled")),
         _number("storage.dataMB", "Storage", "Database space (MB)", store["data_mb"]),
         _number("storage.filesMB", "Storage", "File space (MB)", store["files_mb"]),
         _number("storage.ops", "Storage", "Operations allowance", store["ops_limit"]),
         _info("Storage", "Operations period", store["ops_period"]),
-        _switch("feature.knowledge", "Class knowledge", "Books switched on", knowledge.settings(item).get("enabled")),
+        _switch("feature.knowledge", "Platform knowledge", "Books switched on", knowledge.settings(item).get("enabled")),
     ]
-    out += [_number(KNOWLEDGE_PREFIX + name, "Class knowledge", KNOWLEDGE_LABELS.get(name, name), know[name]) for name in knowledge.BOUNDS]
+    out += [_number(KNOWLEDGE_PREFIX + name, "Platform knowledge", KNOWLEDGE_LABELS.get(name, name), know[name]) for name in knowledge.BOUNDS]
     out += [
-        _info("Class knowledge", "Searches period", know.get("searches_period")),
+        _info("Platform knowledge", "Searches period", know.get("searches_period")),
         _number("traces.dailyLimit", "Traces", "Traces per day", trace["daily_limit"]),
         _info("Traces", "Days a trace is kept", trace["retention_days"]),
     ]

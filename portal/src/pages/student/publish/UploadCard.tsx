@@ -182,7 +182,7 @@ export function UploadCard({ t, preview, folded: startFolded, onPublished }: { t
         ) : null}
         <details className="rounded-md border border-border p-3 text-sm">
           <summary className="cursor-pointer font-medium">{U.guide.title}</summary>
-          <ul className="m-0 mt-2 flex flex-col gap-1 pl-5 text-muted">{U.guide.items.map((line) => <li key={line}>{line}</li>)}</ul>
+          <ul className="m-0 mt-2 flex list-disc flex-col gap-1 pl-5 text-muted">{U.guide.items.map((line) => <li key={line}>{line}</li>)}</ul>
         </details>
       </CardContent>
       <Dialog open={confirm} onOpenChange={setConfirm}>

@@ -56,7 +56,7 @@ function MasterSwitch({ ctx }: { ctx: Ctx }) {
 function DomainFeature({ ctx }: { ctx: Ctx }) {
   const { t, live, post } = ctx;
   const d = t.custom_domain as Any;
-  return <Feature title={S.student.domain.title} hint={d.domain ? D.domain.hint(d.domain, d.state ?? '') : D.domain.off} on={Boolean(d.enabled)} disabled={!live}
+  return <Feature stops={D.stop.domain} title={S.student.domain.title} hint={d.domain ? D.domain.hint(d.domain, d.state ?? '') : D.domain.off} on={Boolean(d.enabled)} disabled={!live}
     onToggle={() => post(`/api/admin/tokens/${t.id}/domain-access`, { enabled: !d.enabled }, d.enabled ? D.domain.offDone(t.slug) : D.domain.on(t.slug))} />;
 }
 
@@ -81,7 +81,7 @@ function BackendFeature({ ctx }: { ctx: Ctx }) {
   const loadKeys = useCallback(() => teacherCall<{ env: Split }>(`${path}/env`).then((r) => r.env), [path]);
   const saveKeys = useCallback((variables: Own) => teacherCall<{ env: Split }>(`${path}/env/all`, 'PUT', { variables }).then((r) => r.env), [path]);
   return (
-    <Feature title={S.student.backend.title} hint={b.enabled ? B.onHint(b.state) : B.offHint} on={Boolean(b.enabled)} disabled={!live}
+    <Feature stops={D.stop.backend} title={S.student.backend.title} hint={b.enabled ? B.onHint(b.state) : B.offHint} on={Boolean(b.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !b.enabled }, b.enabled ? B.offDone(t.slug) : B.on(t.slug))}>
       {u ? <Meter label={B.runs} used={u.used} limit={u.limit} text={B.runsText(n(u.used), n(u.limit), per(u.period))} /> : null}
       <Buttons><Act onClick={edit}>{B.edit}</Act><Act onClick={add}>{B.add}</Act>
@@ -109,7 +109,7 @@ function JobsFeature({ ctx }: { ctx: Ctx }) {
     if (r) await post(path, { jobs_per_day: Number(r.jobs_per_day), jobs_concurrent: Number(r.jobs_concurrent), jobs_minutes: Number(r.jobs_minutes) }, J.saved);
   };
   return (
-    <Feature title={D.master.names.jobs} hint={!b.enabled ? J.needsBackend : j.enabled ? J.onHint(j.minutes, Boolean(j.ready)) : J.offHint} on={Boolean(j.enabled)} disabled={!live || !b.enabled}
+    <Feature stops={D.stop.jobs} title={D.master.names.jobs} hint={!b.enabled ? J.needsBackend : j.enabled ? J.onHint(j.minutes, Boolean(j.ready)) : J.offHint} on={Boolean(j.enabled)} disabled={!live || !b.enabled}
       onToggle={() => post(path, { jobs_enabled: !j.enabled }, j.enabled ? J.offDone(t.slug) : J.on(t.slug))}>
       <Meter label={J.today} used={j.used_today} limit={j.per_day} text={J.todayText(n(j.used_today), n(j.per_day), j.concurrent)} />
       <Buttons><Act onClick={edit}>{J.edit}</Act></Buttons>
@@ -145,7 +145,7 @@ function AiFeature({ ctx }: { ctx: Ctx }) {
     await post(path, { limit_usd: Number(r.limit_usd), period: r.period, model: r.model.trim(), ...(gemini ? { provider: r.provider } : {}) }, A.saved);
   };
   return (
-    <Feature title={S.student.backend.ai.title} hint={a.enabled ? A.onHint(a.model, Boolean(a.key_active)) : A.offHint} on={Boolean(a.enabled)} disabled={!live}
+    <Feature stops={D.stop.ai} title={S.student.backend.ai.title} hint={a.enabled ? A.onHint(a.model, Boolean(a.key_active)) : A.offHint} on={Boolean(a.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !a.enabled }, a.enabled ? A.offDone(t.slug) : A.on(t.slug, usd(a.limit_usd), per(a.period)))}>
       <Meter label={A.spend} used={a.used_usd} limit={a.limit_usd} text={A.spendText(usd(a.used_usd), usd(a.limit_usd), per(a.period), a.approx_calls ? n(a.approx_calls) : '')} />
       <Small>{voiceText(a, t.backend as Any)}</Small>
@@ -187,7 +187,7 @@ function StorageFeature({ ctx }: { ctx: Ctx }) {
     } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
   };
   return (
-    <Feature title={S.student.backend.storage.title} hint={s.enabled ? ST.onHint : ST.offHint} on={Boolean(s.enabled)} disabled={!live}
+    <Feature stops={D.stop.storage} title={S.student.backend.storage.title} hint={s.enabled ? ST.onHint : ST.offHint} on={Boolean(s.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !s.enabled }, s.enabled ? ST.offDone(t.slug) : ST.on(t.slug, l.data_mb, l.files_mb))}>
       <Meter label={ST.records} used={u.data_bytes} limit={l.data_mb * MB} text={ST.recordsText(mb(u.data_bytes), l.data_mb, n(u.items))} />
       {files ? <Meter label={ST.files} used={files.bytes} limit={l.files_mb * MB} text={ST.filesText(mb(files.bytes), l.files_mb, files.count)} /> : <Small>{ST.filesLoading(l.files_mb)}</Small>}
@@ -227,7 +227,7 @@ function KnowledgeFeature({ ctx }: { ctx: Ctx }) {
     } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
   };
   return (
-    <Feature title={D.master.names.knowledge} hint={k.enabled ? K.onHint : K.offHint} on={Boolean(k.enabled)} disabled={!live}
+    <Feature stops={D.stop.knowledge} title={D.master.names.knowledge} hint={k.enabled ? K.onHint : K.offHint} on={Boolean(k.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !k.enabled }, k.enabled ? K.offDone(t.slug) : K.on(t.slug, l.documents))}>
       <Meter label={K.books} used={u.documents} limit={l.documents} text={K.booksText(n(u.documents), n(l.documents), l.collections)} />
       <Meter label={K.passages} used={u.passages} limit={l.passages} text={`${n(u.passages)} / ${n(l.passages)}`} />
@@ -267,7 +267,7 @@ function TracesFeature({ ctx }: { ctx: Ctx }) {
     } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
   };
   return (
-    <Feature title={D.master.names.traces} hint={x.enabled ? T.onHint(T.levels[x.level] ?? x.level, x.retention_days) : T.offHint} on={Boolean(x.enabled)} disabled={!live}
+    <Feature stops={D.stop.traces} title={D.master.names.traces} hint={x.enabled ? T.onHint(T.levels[x.level] ?? x.level, x.retention_days) : T.offHint} on={Boolean(x.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !x.enabled }, x.enabled ? T.offDone(t.slug) : T.on(t.slug))}>
       <Facts rows={[[T.storedLabel, T.levels[x.level] ?? x.level], [T.keptLabel, T.kept(x.retention_days)], [T.viewLabel, T.sees(T.views[x.student_view] ?? x.student_view)], [T.dailyLabel, T.daily(n(x.daily_limit))]]} />
       <Buttons>
@@ -300,7 +300,7 @@ function PlaygroundFeature({ ctx }: { ctx: Ctx }) {
     if (r) await post(`${path}/delete`, { confirm: r.confirm.trim() }, P.deleted);
   };
   return (
-    <Feature title={D.master.names.playground} hint={!s?.available ? setupText : p.enabled ? P.onHint(p.repo || (P.states[p.state] ?? p.state)) : P.offHint} on={Boolean(p.enabled)} disabled={!live}
+    <Feature stops={D.stop.playground} title={D.master.names.playground} hint={!s?.available ? setupText : p.enabled ? P.onHint(p.repo || (P.states[p.state] ?? p.state)) : P.offHint} on={Boolean(p.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !p.enabled }, p.enabled ? P.offDone(t.slug) : P.on(t.slug))}>
       <Small>{setupText}</Small>
       {p.google_people === 0 ? <p className="m-0 rounded-md border border-warning/40 px-3 py-2 text-sm text-warning" role="status">{P.noGoogle}</p> : null}
@@ -364,7 +364,7 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
   };
   const viewers = siteClients.flatMap((c) => c.members.map((m) => ({ client: c, ...m })));
   return (
-    <Feature title={D.master.names.leads} hint={l.enabled ? L.onHint(Boolean(l.unmask)) : L.offHint} on={Boolean(l.enabled)} disabled={!live}
+    <Feature stops={D.stop.leads} title={D.master.names.leads} hint={l.enabled ? L.onHint(Boolean(l.unmask)) : L.offHint} on={Boolean(l.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !l.enabled }, say(l.enabled ? L.offDone(t.slug) : L.on(t.slug)))}>
       <Facts rows={[[L.heading, l.heading ?? ''], [L.interested, (l.interests ?? []).join(', ') || L.noChoice], [L.opens, (L.triggers.find(([v]) => v === l.trigger) ?? [l.trigger, l.trigger])[1]]]} />
       <Buttons>
@@ -400,7 +400,7 @@ function FeedbackFeature({ ctx }: { ctx: Ctx }) {
   const f = (t.site_feedback as Any) ?? { enabled: true };
   const F = D.feedback;
   return (
-    <Feature title={F.title} hint={f.enabled ? F.onHint : F.offHint} on={Boolean(f.enabled)} disabled={!live}
+    <Feature stops={D.stop.feedback} title={F.title} hint={f.enabled ? F.onHint : F.offHint} on={Boolean(f.enabled)} disabled={!live}
       onToggle={() => post(`/api/admin/tokens/${t.id}/site-feedback`, { enabled: !f.enabled }, f.enabled ? F.offDone(t.slug) : F.on(t.slug))}>
       <Small>{F.text}</Small>
       <Buttons><Act onClick={() => navigate('/admin/inbox', { kind: 'feedback' })}>{F.open}</Act></Buttons>
@@ -417,7 +417,7 @@ function ChatFeature({ ctx }: { ctx: Ctx }) {
   const hint = status.failed ? C.failed : !d ? C.checking : d.under18 === true ? C.under18 : !d.bot ? C.noBot : c.enabled ? C.on(d.bot.name, d.bot.business) : C.bubble(d.bot.name, d.bot.business);
   const canTurnOn = Boolean(d?.bot) && d?.under18 !== true;
   return (
-    <Feature title={C.title} hint={hint} on={Boolean(c.enabled)} disabled={!live || (!c.enabled && !canTurnOn)}
+    <Feature stops={D.stop.chat} title={C.title} hint={hint} on={Boolean(c.enabled)} disabled={!live || (!c.enabled && !canTurnOn)}
       onToggle={() => post(`/api/admin/tokens/${t.id}/studio-chat`, { enabled: !c.enabled },
         (data) => (data.pages ? D.leads.pages(c.enabled ? C.doneOff(t.slug) : C.doneOn(t.slug), Number(data.pages)) : c.enabled ? C.doneOff(t.slug) : C.doneOn(t.slug)))}>
       <Facts rows={[[C.bot, d?.bot ? C.botValue(d.bot.name, d.bot.business) : C.noneLinked], [C.audience, d?.audience_note || '…']]} />

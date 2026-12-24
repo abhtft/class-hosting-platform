@@ -139,10 +139,10 @@ def admit(email, email_verified, rules=None):
     if mode in ("domain", "request") and domain in rules["domains"]:
         listed = True
     if listed:
-        return {"level": "member", "reason": "Allowed by the teacher's list."}
+        return {"level": "member", "reason": "Allowed by the admins' list."}
     if mode == "request":
-        return {"level": "requester", "reason": "You can sign in and ask your teacher for access."}
-    return {"level": "denied", "reason": "This e-mail address is not on your teacher's list. Ask your teacher to add it."}
+        return {"level": "requester", "reason": "You can sign in and ask an admin for access."}
+    return {"level": "denied", "reason": "This e-mail address is not on the list of allowed people. Ask an admin to add it."}
 
 
 # ---------- student identities ----------
@@ -256,11 +256,11 @@ def google_login(body, event, now, post=None, fetch=None):
     if decision["level"] != "member" and verified:
         import access
         if access.has_invite(claims.get("email")):  # a project invited this address: the teacher has let this person in
-            decision = {"level": "member", "reason": "Invited to a project by your teacher."}
+            decision = {"level": "member", "reason": "Invited to a project by an admin."}
     sub = claims["sub"]
     existing = get_user(sub)
     if decision["level"] == "denied" and existing and existing.get("granted") and verified:
-        decision = {"level": "requester", "reason": "Approved by your teacher."}  # an approved student stays in even if the lists changed
+        decision = {"level": "requester", "reason": "Approved by an admin."}  # an approved student stays in even if the lists changed
     if decision["level"] == "denied":
         raise PortalError(403, decision["reason"])
     if existing and existing.get("status") == "disabled":
@@ -313,7 +313,8 @@ def link_token(user, level, body, now):
     if level != "member":
         raise PortalError(403, "An admin has not given this account access yet.")
     token = str(body.get("token") or "").strip()
-    item = db().get("tok#" + portal.token_hash(token)) if token else None
+    import master_token
+    item = master_token.site_of(portal.token_hash(token)) if token else None
     if not item or item.get("revoked"):
         raise PortalError(401, "This token is not valid. Check it or ask an admin.")
     if item.get("owner_sub") and item["owner_sub"] != user["sub"]:
