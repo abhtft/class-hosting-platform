@@ -4,7 +4,7 @@ Kit 2.9.0. This is about the **visitors of a student's app**: people who open th
 
 ## What it is
 
-- One **Amazon Cognito user pool** serves the whole platform, with one **Google registration**. Each student app gets its own client in it, with its own return address.
+- One **Amazon Cognito user pool** serves the whole platform, with one **Google registration**. Each student app gets its own client in it, with its own return address. An app with a public name signs in on the public name (docs/PUBLIC_NAME.md).
 - The app's backend (`class_auth`, in Python and Node) sends the visitor to Google, receives them back with a one-time code, exchanges it over HTTPS, checks the answer, and then sets **its own signed session cookie**. The page never sees a token and nothing is kept in the browser's storage.
 - The cost is **$0** for a class: Cognito's free tier covers 10,000 monthly users per account, and Google sign-in is free. Above that, Cognito charges per monthly user (see its pricing page).
 - Nothing about a visitor is stored except a stable id, the email and the name, and only inside the app's session cookie; the student's app decides what to save under that id.

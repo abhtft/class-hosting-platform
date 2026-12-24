@@ -174,7 +174,25 @@ def live_publish(item):
     """The live publish of a project: its lead card, chat bubble and public name, from uploads/<slug>.zip. Used by a token publish and by Make live."""
     import leads
     import site_chat_switch
-    return publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
+    result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
+    return _move_signin(item, result)
+
+
+def _move_signin(item, result):
+    """After a live publish (a token publish, Make live, Bring back, an Approve, a chat publish), Google sign-in moves to the public name when it
+    is not there yet: a site that had its public name before docs/plans/F-alias-signin.md heals here. A failure is a warning, never a failed publish."""
+    import auth
+    if result.get("statusCode") != 200 or not auth.needs_signin_move(item):
+        return result
+    try:
+        auth.sync_signin_address(item)
+    except Exception as e:  # noqa: BLE001 the site is already published
+        print(f"sign-in move failed for {item['slug']}: {e}")
+        body = json.loads(result.get("body") or "{}")
+        note = "Google sign-in could not move to your public name this time, so it stays on your real name. Publish again in a few minutes."
+        body["warning"] = f"{body['warning']} {note}" if body.get("warning") else note
+        result = {**result, "body": json.dumps(body)}
+    return result
 
 
 def authenticate(event):
