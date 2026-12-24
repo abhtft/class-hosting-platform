@@ -891,7 +891,7 @@ Error shape: JSON `{"error": "<code or message>"}` (gateway errors: `{"error": "
 | `RootDomain` | none | `example.edu` | student sites are `<slug>.<RootDomain>`, portal is `deploy.<RootDomain>` |
 | `CertificateArn` | none | (an ACM wildcard certificate in us-east-1) | TLS for the two distributions |
 | `PortalAlias` | `false` | `true` | attach the portal host name to `PortalDistribution` (two-phase DNS cutover) |
-| `PreviewEnabled` | `false` | `false` | a private preview address per project, `<slug>-preview.<RootDomain>` ([PREVIEW.md](PREVIEW.md)); needs `RootDomain` and its `*.<RootDomain>` certificate and DNS record; switched with `setup.mjs plan --enable preview`. While on, live sites change only by Make live |
+| `PreviewEnabled` | `true` | `true` | a private preview address per project, `<slug>-preview.<RootDomain>` ([PREVIEW.md](PREVIEW.md)); needs `RootDomain` and its `*.<RootDomain>` certificate and DNS record (on by default when `RootDomain` is set; inactive without it); switched with `setup.mjs plan --disable preview` / `--enable preview`. While on, live sites change only by Make live |
 | `TenantDistributionId` | empty | `<TENANT_DISTRIBUTION_ID>` | the hand-made multi-tenant distribution; empty switches custom domains off |
 | `RoutingEndpoint` | empty | `<id>.cloudfront.net` | the CNAME target students use |
 | `BackendEnabled` | `false` | `true` | student backends (Backend API, gateway, `/api/*` route) |
