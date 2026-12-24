@@ -702,7 +702,7 @@ await step('release promote: one-command develop -> main release prep, changelog
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
-await step('night runs: the night sheet picks rows by Order and Model, the claude command, no API key, draft PRs only', () => {
+await step('night runs: the night sheet picks rows by Model and Effort, the claude command, no API key, draft PRs only', () => {
   const r = spawnSync('node', [join(here, 'test_night.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
