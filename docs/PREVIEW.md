@@ -48,14 +48,14 @@ If your platform was installed earlier with previews off, switch it on:
 
    The plan checks that an issued certificate covers `*.<RootDomain>`, or takes the one you name with `--certificate-arn <arn>`. Later plans keep the switch and the certificate.
 
-2. Right after the apply, keep today's live site of every project as its version 1 (it publishes nothing, and running it again only does what is left):
+2. Right after the apply, keep today's live site of every project as its version 1 and seed its empty preview from it (it changes nothing live, and running it again only does what is left):
 
    ```bash
    node setup.mjs save-live list --profile <profile>
    node setup.mjs save-live --profile <profile>
    ```
 
-   A project it could not save is named. Nothing is lost: until a project's live site is saved, its Make live saves it first on the same press, or stops.
+   A project it could not save is named. Nothing is lost: if a live site still has no preview yet, clicking its **Preview** link in the portal saves Version 1 and copies the live site to the preview first, and Make live also saves it first on the same press.
 
 **Tell the people on your projects:** a deploy then shows on the preview address, and live waits for Make live. They sign in to the portal with Google to press it. A person who only has a token needs their Google address added to the project, or an admin presses it for them. A project with an older kit runs `npm run kit update` once.
 

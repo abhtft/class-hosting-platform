@@ -325,6 +325,7 @@ legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site as a zip, for releases.save_live)
+seed_preview = lambda slug, site_zip_key: None  # noqa: E731  (app.py: seeds previews/<slug>/ from a saved live site zip)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)

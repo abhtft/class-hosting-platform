@@ -462,6 +462,16 @@ describe('the app renders', () => {
     expect(document.body.textContent).toContain('saved as a version first');
     await press('Make live');
     expect(calls.map(([u]) => u.split('/').slice(-2).join('/'))).toEqual(['live/save', 's1/live']);
+    calls.length = 0;
+    const opened: string[] = [];
+    const tab = { opener: window as unknown, location: { href: '' }, close: () => {} };
+    vi.stubGlobal('open', vi.fn((u: string) => { opened.push(u); return tab; }));
+    await show({ available: true, preview_url: 'https://preview.example.com', has_live: true, has_preview: false, save_first: true, history: [] });
+    const link = el.querySelector('a[href="https://preview.example.com"]') as HTMLAnchorElement;
+    expect(link).toBeTruthy();
+    await act(async () => { link.click(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(calls.map(([u]) => u.split('/').slice(-2).join('/'))).toEqual(['live/save']);
+    expect(tab.location.href).toBe('https://preview.example.com');
     root.unmount();
     el.remove();
   });

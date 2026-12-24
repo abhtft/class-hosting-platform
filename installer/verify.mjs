@@ -62,6 +62,7 @@ export function publishSample({ repo, portal, token, spawn = spawnSync }) {
 export function unknownSite(liveUrl, slug) {
   const url = new URL(liveUrl);
   if (url.pathname.includes(`/${slug}/`)) return liveUrl.replace(`/${slug}/`, '/zz-no-such-site/');
+  if (url.hostname.startsWith(`${slug}-preview.`)) return liveUrl.replace(`${slug}-preview.`, 'zz-no-such-site-preview.');
   return liveUrl.replace(`${slug}.`, 'zz-no-such-site.');
 }
 

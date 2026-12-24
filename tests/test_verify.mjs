@@ -10,7 +10,7 @@ const PORTAL = 'https://deploy.example.test';
 const KIT = Buffer.from(JSON.stringify({ kitVersion: '1.6.0', serial: 1 }));
 
 /** signing: 'ok' (signed by the key it publishes), 'none' (no signature files) or 'forged' (signed by some other key). */
-function fakePortal({ password = 'right-password', sites = true, features = true, kit = true, signing = 'ok' } = {}) {
+function fakePortal({ password = 'right-password', sites = true, features = true, kit = true, signing = 'ok', preview = false } = {}) {
   const platformKey = localSigner();
   const signature = signing === 'ok' ? platformKey.sign(KIT) : localSigner().sign(KIT);
   const log = [];
@@ -38,7 +38,7 @@ function fakePortal({ password = 'right-password', sites = true, features = true
     if (path === '/api/admin/tokens/tid1/revoke') return reply(200, {});
     return reply(404, {});
   };
-  const publish = ({ token }) => { log.push(`publish with ${token}`); if (!sites) return ''; const url = `https://${lastSlug}.example.test/`; live.set(url, true); return url; };
+  const publish = ({ token }) => { log.push(`publish with ${token}`); if (!sites) return ''; const url = `https://${lastSlug}${preview ? '-preview' : ''}.example.test/`; live.set(url, true); return url; };
   return { fetchImpl, publish, log };
 }
 const names = (r) => r.checks.map((c) => c.name);
@@ -188,8 +188,17 @@ const failedNames = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name);
   console.log('  ok  a portal that is down is reported, not thrown');
 }
 
+// ---------- preview-only publish: unknownSite checks the preview host ----------
+{
+  const p = fakePortal({ preview: true });
+  const r = await runVerify({ portal: PORTAL, login: { username: 'teacher', password: 'right-password' }, features: ['preview'], repo: '.', fetchImpl: p.fetchImpl, publish: p.publish, cleanup: async () => {}, sleep: async () => {} });
+  assert.equal(r.ok, true, JSON.stringify(failedNames(r)));
+  console.log('  ok  preview mode: verify checks the preview host and refuses an unknown -preview host');
+}
+
 // ---------- helpers ----------
 assert.equal(unknownSite('https://alice.example.test/', 'alice'), 'https://zz-no-such-site.example.test/');
+assert.equal(unknownSite('https://alice-preview.example.test/', 'alice'), 'https://zz-no-such-site-preview.example.test/');
 assert.equal(unknownSite('https://x.cloudfront.net/alice/', 'alice'), 'https://x.cloudfront.net/zz-no-such-site/');
 assert.ok(sampleHtml().includes(SAMPLE_MARKER));
 {
