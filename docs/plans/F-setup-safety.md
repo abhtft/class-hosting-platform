@@ -1,5 +1,5 @@
 # F-setup-safety: a setup command never reaches live by accident
-**PRs:** #PRNUM (plan)
+**PRs:** #206 (plan)
 
 Criticality: **medium**. Size: medium, two checkpoints. Tool only: no Lambda, template or kit change.
 

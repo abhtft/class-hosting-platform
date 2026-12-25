@@ -1,5 +1,5 @@
 # F-client-add-lead: Add lead works in the client app
-**PRs:** #PRNUM (plan)
+**PRs:** #206 (plan)
 
 Criticality: **critical**. Size: small, two checkpoints. One permission change in `template.yaml`. No kit change.
 

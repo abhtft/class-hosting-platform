@@ -1,5 +1,5 @@
 # F-save-lead-tool: the bot must save what it says it saved
-**PRs:** #PRNUM (plan)
+**PRs:** #206 (plan)
 
 Criticality: **critical**. Size: small, one checkpoint. No template or kit change.
 

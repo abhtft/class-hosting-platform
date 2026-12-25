@@ -1,5 +1,5 @@
 # F-backend-after-publish: a site's backend answers by itself after a publish
-**PRs:** #PRNUM (plan)
+**PRs:** #206 (plan)
 
 Criticality: **critical**. Size: medium, two checkpoints. No template or kit change.
 

@@ -1,5 +1,5 @@
 # F-expiry-cleanup: the daily clean-up must never delete an archive
-**PRs:** #PRNUM (plan)
+**PRs:** #206 (plan)
 
 Criticality: **critical** (data loss). Size: small, two checkpoints. One permission change in `template.yaml`. No kit change.
 
