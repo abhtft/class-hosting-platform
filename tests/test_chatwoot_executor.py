@@ -186,17 +186,23 @@ def check_no_time_for_a_model():
     print("  ok  with no time for a model call the turn stops with the fallback text")
 
 
-# 9. The Try route end to end: respond() with explain (Studio's test chat) reaches the agent with the 22 s budget.
+# 9. The Try route end to end: respond() with a dry context (Studio's test chat) reaches the agent with the 22 s budget. `explain` alone (a live answer whose
+#    trace wants the passages) is a real answer: the channel's 45 s, and not a dry run.
 def check_try_route_end_to_end():
-    sheets = fresh_sheets()
-    model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Monday at 10:00."})
+    given = []
 
     def agent(cfg, text, tenant_id, numbers, res, deadline=None):
+        given.append((deadline - time.monotonic(), cfg["_dry"]))
         return ag.answer(cfg, text, tenant_id, numbers, res, no_books, model, deadline=deadline)
-    runtime = rt.Runtime(no_books, model, agent, None, None)
-    reply = rt.respond(config(SCHEDULE), "What time is the Hindi class?", BUSINESS, runtime, explain=True)
-    assert reply["route"] == "agent" and reply["text"] == "Monday at 10:00." and len(sheets.calls) == 1
-    print("  ok  the Try route: respond() hands the agent its 22 second budget and the schedule is read")
+    runtime = rt.Runtime(no_books, None, agent, None, None)
+    for context, explain, seconds, is_dry in (({"dry": True}, True, 22, True), (None, True, 45, False), ({"dry": False}, True, 45, False), ({}, False, 45, False), ({"dry": True}, False, 22, True)):
+        sheets = fresh_sheets()
+        model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Monday at 10:00."})
+        reply = rt.respond(config(SCHEDULE), "What time is the Hindi class?", BUSINESS, runtime, context=context, explain=explain)
+        assert reply["route"] == "agent" and reply["text"] == "Monday at 10:00." and len(sheets.calls) == 1
+        assert seconds - 5 < given[-1][0] <= seconds and given[-1][1] is is_dry, (context, explain, given[-1])
+        assert ("explain" in reply["metrics"]) is explain
+    print("  ok  the Try route: a dry run gets 22 seconds, a live answer 45 with or without a trace, and only a dry run is dry")
 
 
 # 10. Settings for the tool are checked: a bad sheet or range is refused when the configuration is saved.

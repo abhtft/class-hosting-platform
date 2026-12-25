@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**The bot saves what it says it saved (Lambda only; no AWS resource, permission, parameter or kit change).** While Traces was on, every live answer of a bot was treated as a test chat: its **Save lead** tool told the customer the details were saved and kept nothing, and an answer that uses a tool had 22 seconds instead of 45. Now only a real test (Studio's test chat, a test suite, a teach session, a client's trial chat) keeps nothing. Traces are unchanged. Tests: `tests/test_chatwoot_api.py`, `tests/test_chatwoot_orchestrator.py`, `tests/test_chatwoot_executor.py`.
+- **What you must do:** `plan` and `apply`. Leads lost before that are not rebuilt: a person who wrote on WhatsApp is in the Leads tab with their number, but not with what they told the bot.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.

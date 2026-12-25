@@ -588,8 +588,9 @@ def real_runtime():
 def respond(config, text, tenant_id, runtime, history=None, context=None, explain=False, store=None):
     """{"text": the reply, "route": "rag" | "agent" | "fallback", "metrics": {numbers and ids only}} or RuntimeFailure. `config` is clean_config()'s result; `history`
     is the remembered turns of the conversation ([] or None when there are none); `context` is {"channel": word, "inbox_id": number}. In a conversation that has already
-    started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (Studio's dry run only) the metrics also say
+    started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (a dry run, or a live answer whose trace is kept) the metrics also say
     which passages were found, how well they matched and which of them the model was shown: book titles, pages and scores, never the customer's words.
+    Only `context["dry"]` makes this a dry run (a built-in tool keeps nothing, the test chat's shorter time budget): `explain` never does.
     In "auto" mode with the schedule tool on, a message the books cannot answer (not sure, or an answer that says so) goes on to the agent, which may read the sheet once;
     the time budget is counted from the start of this call. Without the tool the order is unchanged."""
     metrics = {"route": "fallback", "confident": False, "hits": 0, "shelves": list(config["collections"]), "tokens": 0, "cost_micro": 0, "retrieval_ms": 0, "llm_ms": 0, "sources": []}
@@ -601,6 +602,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     text = str(text or "").strip()
     if not text:  # an image or a sticker: nothing to search, the customer still gets an answer
         return result("fallback", fallback)
+    dry = (context or {}).get("dry") is True
     started = time.monotonic()
     query = search_query(text, history, (context or {}).get("now"))
     try:
@@ -634,12 +636,12 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
 
     def agent_turn(**extra):
         """The agent route for this turn, its time counted from the start of the search (see the budgets above)."""
-        budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
+        budget = TRY_BUDGET_S if dry else CHANNEL_BUDGET_S
         if config.get("tool_refs") and store is not None:
             extra["store"] = store
         if config.get("media"):  # the agent route offers and sends media like the books route
             extra["context"] = context
-        turn = {"_dry": bool(explain or (context or {}).get("dry")), "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
+        turn = {"_dry": dry, "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
         return runtime.agent({**config, "fallback_text": fallback, **turn}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
 
     if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
