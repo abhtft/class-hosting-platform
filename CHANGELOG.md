@@ -4,6 +4,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+## 3.2.1
+
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
 - **What you must do:** `plan` and `apply`. Visitors get it within an hour (the scripts are cached that long).
 
