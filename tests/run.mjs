@@ -199,6 +199,11 @@ await step('portal deploy: session-bound upload/publish, expiry, revoke', () => 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('daily clean-up: it may read the public name of the project it takes offline, and only read it', () => {
+  const r = spawnSync(python, [join(here, 'test_template_sweeper.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('preview side: off by default, its own folder and address, never the live site, noindex and a Preview label, no lead card or chat, offline with the site, template guards', () => {
   const r = spawnSync(python, [join(here, 'test_preview.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
