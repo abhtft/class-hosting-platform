@@ -63,6 +63,7 @@ import sheet_actions
 import sheet_ownership
 import sheets_tool
 import tool_library
+import website_lead
 from chatwoot_store import CONDITION_FAILED, DynamoStore, MemoryStore  # noqa: F401  (the table lives in chatwoot_store.py; these names stay importable from here)
 
 MAX_BODY_BYTES = platform_settings.kb("chatwoot.maxBodyKB")
@@ -415,11 +416,16 @@ def page_of(event):
     return out
 
 
+def reasons_on(config, context):
+    """The agent's hand-over reasons; a website visitor who said not to save their number is not taken for a warm lead."""
+    return [r for r in config["handover_on"] if r != "warm_lead"] if (context or {}).get("no_lead") else config["handover_on"]
+
+
 def answer_text(config, text, history, context, tenant_id, runtime, explain=False, store=None):
     """(reply, metrics, hand-over reason or None) for one customer message: the hand-over rules first, then the books. The reply is the agent's hand-over sentence when a reason is
     returned. Raises engine.RuntimeFailure when the answer could not be made. The one piece of logic behind both a real answer (compose) and Studio's dry run (test), so a test
     shows what a customer would get."""
-    reason = handover.decide(text, history, config["handover_on"], (context or {}).get("attachments"))
+    reason = handover.decide(text, history, reasons_on(config, context), (context or {}).get("attachments"))
     if reason:  # a person is asked for, a complaint, a warm lead: no model call, nothing to search
         return config["handover_text"], {"route": "handover"}, reason
     made = engine.respond(config, text, tenant_id, runtime, history, context, explain, store=store)
@@ -630,7 +636,7 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
     with its own live version, exactly as if it were the bot of this number."""
     stay = orchestrator.current(history, now, config["sticky_minutes"])
     by_id = {d["id"]: d for d in config["departments"]}
-    reason = handover.decide(text, history, config["handover_on"], (context or {}).get("attachments"))
+    reason = handover.decide(text, history, reasons_on(config, context), (context or {}).get("attachments"))
     if reason:
         team = by_id[stay]["team_id"] if stay in by_id else None
         return config["handover_text"], {"route": "handover", "route_layer": "guard", "department": stay, "team_id": team}, reason
@@ -683,11 +689,117 @@ def orchestrate(config, text, history, context, tenant_id, deps, now, explain=Fa
     return made["text"], made["metrics"], None
 
 
+def lead_door(config, tenant_id, deps, department=None):
+    """(whether this bot collects leads, the site its live Save lead tool names or None, whether `warm_lead` hands over). An orchestrator collects when it or one of its
+    departments does; the department the conversation is in is asked first. A department that cannot be read is left out."""
+    parts = [config]
+    for d in sorted(config.get("departments") or [], key=lambda d: d["id"] != department):
+        try:
+            agent, _tenant = deps.registry.load(d["agent"])
+            if isinstance(agent, dict) and agent.get("tenant_id") == tenant_id and agent.get("live_version"):
+                parts.append((deps.store.get(registry.version_key(d["agent"], agent["live_version"])) or {}).get("config") or {})
+        except Exception as error:
+            log("lead_door_failed", agent=d["agent"], error=type(error).__name__)
+    warm, site_name = any("warm_lead" in part.get("handover_on", handover.TRIGGERS) for part in parts), None
+    for part in parts:
+        try:
+            tools = tool_library.load_agent_tools(deps.store, tenant_id, part.get("tool_refs") or [])
+        except Exception as error:
+            log("lead_door_failed", error=type(error).__name__)
+            continue
+        site_name = site_name or next((rec["live"]["settings"]["site"] for rec, _conn in tools if rec["live"].get("type") == "save_lead"), None)
+    return warm or bool(site_name), site_name, warm
+
+
+def lead_sites(context, tool_site):
+    """The sites a website visitor's number may be kept on, best first: the site of the chat bubble, then the Save lead tool's; for Chatwoot's own web widget the tool's,
+    then the only website the agent lists."""
+    lead = context.get("lead") or {}
+    sites = [lead.get("site"), tool_site] if lead.get("site") else [tool_site, lead.get("only_site")]
+    return list(dict.fromkeys(s for s in sites if s))
+
+
+def keep_number(phone, text, history, context, sites, tenant_id):
+    """Keep a website visitor's number as a lead: True when the leads function has it. A test chat keeps nothing and says what a visitor would get."""
+    if context.get("dry"):
+        return True
+    lead, outcome = context.get("lead") or {}, "no_site"
+    for name in sites:
+        outcome = leads_chat.send_number(site=name, tenant_id=tenant_id, agent_id=context.get("agent_id") or "agent", phone=phone, name=website_lead.name_in(text, history) or lead.get("name") or "",
+                                         email=lead.get("email") or "", contact_id=lead.get("contact_id"), text=text, page=(context.get("page") or {}).get("url") or "")
+        if outcome != "off":  # that site does not collect leads: the next one may
+            break
+    log("website_number", agent=context.get("agent_id"), site=lead.get("site") or "", outcome=outcome)
+    return outcome in leads_chat.KEPT
+
+
+def website_number(config, text, history, context, tenant_id, deps, now):
+    """A mobile number typed into a website chat: kept as a lead first, whatever else the message says, then answered with a promise to call. (reply, metrics, hand-over reason
+    or None) like answer_text, or None when this is not such a message (another channel, no number, a visitor who said not to save it, a bot that does not collect leads).
+    No model and no search, so it also works when the business's month is spent."""
+    phone = website_lead.phone_in(text) if website_lead.on_website(context) else ""
+    refusal = website_lead.refusal(text) if phone else ""
+    if not phone or refusal == "refused":
+        return None
+    stay = orchestrator.current(history, now, config["sticky_minutes"]) if config.get("departments") else None
+    collects, tool_site, warm = lead_door(config, tenant_id, deps, stay)
+    if not collects:
+        return None
+    where = next(({"department": d["id"], "team_id": d["team_id"]} for d in config.get("departments") or [] if d["id"] == stay), {})
+    if refusal == "delete":
+        return website_lead.sentence("delete", config["language"]), {"route": "handover", "lead": "delete", **where}, "person_asked"
+    kept = keep_number(phone, text, history, context, lead_sites(context, tool_site), tenant_id)
+    repeated = bool(history) and history[-1].get("h") == 1  # a hand-over is not repeated
+    reason = handover.decide(text, history, config["handover_on"], context.get("attachments")) or ("warm_lead" if (warm or not kept) and not repeated else None)
+    if kept:
+        line = "saved"
+    else:  # in Chatwoot the team still has the number, in the conversation and the private note; the bubble on a client's site has no such record
+        line = "not_saved" if (context.get("lead") or {}).get("site") else "saved"
+        reason = reason or "warm_lead"
+    return website_lead.sentence(line, config["language"], reason), {"route": "handover" if reason else "lead_saved", "lead": "saved" if kept else "not_saved", **where}, reason
+
+
+def website_sentence(config, reason, history, context, tenant_id, deps):
+    """What a website visitor is told at a hand-over instead of the agent's own sentence: nobody writes in a website chat, so it asks for a name and number and promises a
+    call. None on another channel and for a bot that does not collect leads (the agent's own sentence stays)."""
+    if not website_lead.on_website(context):
+        return None
+    collects, tool_site, _warm = lead_door(config, tenant_id, deps)
+    if not collects:
+        return None
+    line = "saved" if website_lead.saved_before(history) else "ask"
+    if line == "ask" and not context.get("dry") and (context.get("lead") or {}).get("site"):  # the bubble: never ask for a number that could not be kept
+        if all(leads_chat.check(name, tenant_id) in ("off", "not_installed") for name in lead_sites(context, tool_site)):
+            line = "contact"
+    return website_lead.sentence(line, config["language"], reason)
+
+
 def answer_any(config, text, history, context, tenant_id, deps, now, explain=False):
-    """answer_text for an ordinary agent, orchestrate for an orchestrator: the one entry of a real answer, the test chat and a suite run."""
+    """The one entry of a real answer, the test chat and a suite run: a number typed into a website chat first (website_number), then the answer."""
+    return website_number(config, text, history, context, tenant_id, deps, now) or answer_message(config, text, history, context, tenant_id, deps, now, explain)
+
+
+def answer_message(config, text, history, context, tenant_id, deps, now, explain=False):
+    """answer_text for an ordinary agent, orchestrate for an orchestrator. On a website a hand-over gets website_sentence, and a number the visitor said not to save is hidden
+    from the bot and its tools."""
+    refused = False
+    if website_lead.on_website(context):
+        history = website_lead.masked_history(history)
+        refused = bool(website_lead.phone_in(text)) and website_lead.refusal(text) == "refused" and lead_door(config, tenant_id, deps)[0]
+    if refused:
+        text, context = website_lead.mask(text), {**context, "no_lead": True}
     if config.get("departments"):
-        return orchestrate(config, text, history, context, tenant_id, deps, now, explain)
-    return answer_text(config, text, history, context, tenant_id, deps.runtime, explain, store=deps.store)
+        reply_text, metrics, reason = orchestrate(config, text, history, context, tenant_id, deps, now, explain)
+    else:
+        reply_text, metrics, reason = answer_text(config, text, history, context, tenant_id, deps.runtime, explain, store=deps.store)
+    if refused:
+        metrics["lead"] = "refused"
+        if reason or metrics.get("route") == "fallback":
+            metrics["route"] = "handover" if reason else "lead_refused"
+            return website_lead.sentence("refused", config["language"], reason), metrics, reason
+    elif reason:
+        reply_text = website_sentence(config, reason, history, context, tenant_id, deps) or reply_text
+    return reply_text, metrics, reason
 
 
 def with_drive_photos(config, tenant_id, deps):
@@ -699,6 +811,14 @@ def with_drive_photos(config, tenant_id, deps):
     if not photos:
         return config
     return {**config, "media": list(config.get("media") or []) + photos}
+
+
+def lead_context(event, agent):
+    """Who a website visitor is and where, for a number they type (website_number): the bubble's site, or the only website the agent lists, and Chatwoot's contact."""
+    contact = event.get("contact") if isinstance(event.get("contact"), dict) else {}
+    listed = agent.get("websites") or []
+    return {"site": event.get("site") or "", "only_site": listed[0] if len(listed) == 1 else "", "contact_id": event.get("contact_id"),
+            "name": contact.get("name") or "", "email": contact.get("email") or ""}
 
 
 def compose(event, agent, tenant, deps, now, history):
@@ -713,14 +833,17 @@ def compose(event, agent, tenant, deps, now, history):
     except engine.ConfigError:
         raise Refused("bad_config") from None
     key = usage_key(tenant["tenant_id"], now)
-    if deps.store.usage(key) >= monthly_cap_micro(tenant):
-        raise Refused("cap_reached", config=config)
-    config = with_drive_photos(config, tenant["tenant_id"], deps)
     text = event.get("text") if isinstance(event.get("text"), str) else ""
+    context = {**context_of(event, now), "lead": lead_context(event, agent)}
+    kept = website_number(config, text, history, context, tenant["tenant_id"], deps, now)  # costs nothing, so a spent month never loses a number
+    if not kept and deps.store.usage(key) >= monthly_cap_micro(tenant):
+        raise Refused("cap_reached", config=config)
     try:
-        reply_text, metrics, reason = answer_any(config, text, history, {**context_of(event, now), "media_per_reply": media.limits_of(tenant)["media_per_reply"], "media_owner": event["agent_id"],
-                                                                         "sent_media": recall_sent(event, deps, now)}, tenant["tenant_id"], deps, now,
-                                                 explain=deps.traces is not None)  # the passages and their scores, for the trace only
+        if not kept:
+            config = with_drive_photos(config, tenant["tenant_id"], deps)
+            context.update(media_per_reply=media.limits_of(tenant)["media_per_reply"], media_owner=event["agent_id"], sent_media=recall_sent(event, deps, now))
+        reply_text, metrics, reason = kept or answer_message(config, text, history, context, tenant["tenant_id"], deps, now,
+                                                             explain=deps.traces is not None)  # the passages and their scores, for the trace only
     except engine.RuntimeFailure as failure:
         spend(deps, key, failure.metrics, now)
         raise Refused(failure.reason, failure.metrics, config) from None
@@ -757,7 +880,8 @@ def dry_turn(config, text, history, context, tenant_id, deps, key, now):
         reply_text, metrics, reason = answer_any(config, text, history, {**(context or {}), "dry": True}, tenant_id, deps, now, explain=True)  # dry: nothing is kept for the next customer (topic cache)
     except engine.RuntimeFailure as failure:  # in real life this customer would be handed to a person: say so
         spend(deps, key, failure.metrics, now)
-        return {"route": "handover", "reason": failure.reason, "failure": True, "text": config["handover_text"], "note": handover.note_text(failure.reason, history, text),
+        sentence = website_sentence(config, failure.reason, history, {**(context or {}), "dry": True}, tenant_id, deps) or config["handover_text"]
+        return {"route": "handover", "reason": failure.reason, "failure": True, "text": sentence, "note": handover.note_text(failure.reason, history, text),
                 "spent_micro": int(failure.metrics.get("cost_micro") or 0), "explain": failure.metrics.get("explain", []), "error": failure.metrics.get("error"), "http_status": failure.metrics.get("http_status"),
                 **tool_used(failure.metrics)}
     spend(deps, key, metrics, now)
@@ -841,8 +965,8 @@ def site(event, deps, now):
     """A visitor's message from the chat bubble on a client's site (Studio chat on client sites: sitechat/, docs/SITE_CHAT.md), asked by the site chat function in
     the same invocation. Answered like a real message, from the agent's live version, on the web_widget channel, with the page the visitor is on as data. What it
     spends counts against the business's month and a trace is written with ids, route and numbers (never the visitor's words or the answer). Nothing is posted
-    to Chatwoot and no message item or memory is written: the conversation lives in the visitor's tab and comes back as `history`. The site must still be one
-    the agent lists under websites. Returns {"result": {"reply", "route", "handover"?}} or {"error": code}; never passages, scores or costs."""
+    to Chatwoot and no message item or memory is written: the conversation lives in the visitor's tab and comes back as `history`. The one thing kept is a mobile
+    number the visitor types, as a lead (website_number). The site must still be one the agent lists under websites. Returns {"result": {"reply", "route", "handover"?}} or {"error": code}; never passages, scores or costs."""
     text, slug = event.get("text"), event.get("site")
     if not isinstance(text, str) or not text.strip() or not isinstance(slug, str) or not SITE_SLUG.fullmatch(slug):
         return {"error": "bad_event"}
@@ -866,6 +990,8 @@ def site(event, deps, now):
     metrics["_text"] = ""  # the trace keeps ids, route and numbers only
     write_trace(traced, {"status": "replied", "metrics": metrics}, deps, now)
     log("site_replied", agent=event["agent_id"], site=slug, route=metrics.get("route") or "")
+    if metrics.get("lead") in ("saved", "delete") or metrics.get("lead") == "refused" and (reason or metrics.get("route") == "lead_refused"):
+        return {"result": {"reply": reply_text, "route": "lead_" + metrics["lead"]}}  # settled in the chat: the bubble must not ask for the details again in its form
     return {"result": {"reply": reply_text, "route": metrics.get("route") or "answer", **({"handover": True} if reason else {})}}
 
 
@@ -1693,6 +1819,8 @@ def _bot_missed(metrics):
 
 def capture_contact(event, metrics, deps):
     """Keep the person who wrote as a lead, whether or not the answer could be made. Never raises."""
+    if metrics.get("lead") in ("saved", "refused"):  # a website visitor's number: already kept with this contact, or they said not to
+        return
     found = lead_site(event, deps, metrics.get("department"))
     if not found:
         return
@@ -1721,6 +1849,8 @@ def answer(event, deps, now=None):
         if refusal.reason not in handover.FAILURE_REASONS:  # no live version: the agent is meant to be silent; the rest of the refusals are not the customer's concern
             return failed(refusal.reason, refusal.metrics)
         sentence = (refusal.config or {}).get("handover_text")  # an answer that could not be made: the customer must not be left in silence
+        if refusal.config:
+            sentence = website_sentence(refusal.config, refusal.reason, history, context_of(event), ready["tenant"]["tenant_id"], deps) or sentence
         return hand_over_outcome(event, deps, ready, refusal.reason, sentence, history, refusal.metrics, now)
     contact = event.get("contact") or {}
     if deps.memory is not None and not history and (contact.get("phone") or contact.get("email")) and lead_site(event, deps, metrics.get("department")):

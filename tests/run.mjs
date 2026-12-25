@@ -41,6 +41,11 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('a number typed into a website chat: kept as a lead before any hand-over, a refusal respected, repeats one person, a call promised; WhatsApp unchanged', () => {
+  const r = spawnSync(python, [join(here, 'test_website_lead.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('leads from Meta lead ads and lead alert e-mails: signed notices, Page tokens, repeats, channel, masked alerts, template', () => {
   for (const test of ['test_leads_meta.py', 'test_template_leads_meta.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });

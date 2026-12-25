@@ -113,3 +113,17 @@ Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs
 - [ ] `STACK_NAME=<stack> node admin.mjs leads-import <file> --site <zz site>` without `--write`: counts only, and nothing new in Leads.
 - [ ] An admin (not the owner) gets a refusal when saving **Outside sites**.
 - [ ] Then the full test: [docs/learning/testing/LEAD_CAPTURE_TESTING.md](docs/learning/testing/LEAD_CAPTURE_TESTING.md). Its WhatsApp rows need a connected number on the same platform.
+
+## 9. F-rehearsal-critical (built 25 Dec 2026, for the release before the account move)
+
+**What changed.** A mobile number typed into a website chat is kept as a hot lead by the platform itself, before any hand-over, and the visitor is told that the team will call ([docs/SITE_CHAT.md](docs/SITE_CHAT.md), "A number typed into the chat"). Lambda code only.
+
+**New AWS resources, permissions or parameters:** none. The chat worker already may invoke the leads function.
+
+**Laptop steps (dev first, prod after the release):**
+
+1. `git checkout develop`, `git pull`
+2. `node setup.mjs plan --profile <dev profile> > plan.txt`, read all of it. Expect changed function code only, nothing added or removed.
+3. `node setup.mjs apply <plan id> --profile <dev profile>`
+
+**After the apply:** in a test site's chat, send a name and number (one Hot lead, the reply promises a call), a number with "save mat karo" (no lead), and "demo chahiye" (asks for name and number). Then a number on WhatsApp (as before). All steps: "How to test" in [docs/plans/F-rehearsal-critical.md](docs/plans/F-rehearsal-critical.md).

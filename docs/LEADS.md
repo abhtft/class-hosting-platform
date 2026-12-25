@@ -97,7 +97,9 @@ A business's chat agent can keep a customer as a lead, on WhatsApp, the site cha
 1. The model may call the tool only after the customer said yes to sharing their name and number (the tool's `consent` must be true, and the tool says so to the model). Without it the tool keeps nothing and tells the model to ask first.
 2. The chat worker never writes leads itself: it invokes the leads function (one permission, `lambda:InvokeFunction` on that function, only when lead analytics is installed), which checks the site, the name and the number again and keeps the lead with the same limits as a form. The source is `chat / studio_agent` with the agent's name as the campaign, and the consent says `chat_agent`.
 3. A test chat in Studio checks the name and number the same way and keeps nothing.
-4. If the agent hands warm leads to a person (`handover_on` includes `lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves.
+4. If the agent hands warm leads to a person (`handover_on` includes `warm_lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves. On a website chat this loses nothing: the platform keeps the number itself (next section).
+
+**A number typed into a website chat** is kept by the platform itself, before any hand-over and whether or not the model calls the tool: Hot, channel **website chat** (`web_chat`), with the message, the page and the bot as campaign, on the chat's own site (else the tool's). The consent says `chat_number`. The daily limits per person and per site do not drop it; the chat has its own. Rules and sentences: [SITE_CHAT.md](SITE_CHAT.md), "A number typed into the chat".
 
 Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
 
@@ -146,7 +148,7 @@ A bot with a live **Save lead** tool keeps everyone who writes to it as a lead o
 | Interested | price, timing, availability, one of the site's interests is named, or a site form or Meta ad form was sent |
 | Hot | wants to visit, book or buy, asks for a call (in chat or in a form's message), shares a number in chat, or agreed to be contacted by the bot's Save lead tool |
 
-The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: anonymous website-chat visitors (only through Save lead, with consent), messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
+The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: website-chat visitors who leave no number, messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
 
 ## The client app: clients.<your domain> (a business sees its own leads)
 

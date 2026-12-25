@@ -1,6 +1,6 @@
 # F-rehearsal-critical: a number typed into website chat must not be lost
 
-**PRs:** #205 (plan), (build)
+**PRs:** #205 (plan), this PR (build)
 
 Planned on 2026-12-25 from the end-to-end rehearsal on the live platform (3.2.1). Checked against `develop` at `dd9ba76`. All decisions are taken; do not reopen them.
 
@@ -40,4 +40,32 @@ Merge this and the critical plans of platform #206, release, and use that releas
 
 ## How to test
 
-(the night writes this)
+Built on the night of 25 December 2026: CP1, the whole plan. Automated: `python tests/test_website_lead.py`, or everything with `node tests/run.mjs`.
+
+On the dev platform, after `git pull`, `plan` (expect code changes only) and `apply`:
+
+1. Take a test site with **Studio chat** and the **Lead card** on, and a bot that lists it under "Show on websites", with a live Save lead tool and the `warm_lead` hand-over both on.
+2. In the site's chat write `my name is Test Ravi, 98xxxxxxxx` with a number of your own. The reply says the team will **call**. The Leads tab has one **Hot** lead for that site: name, number, the message, source website chat, the page.
+3. Send the same number again with other words. Still one lead, with the new message.
+4. Open a new tab (a new chat) and write a different number with `save mat karo`. No lead. Try `सेव मत करो` and `don't save my number` too.
+5. Write `demo chahiye`, then `can I talk to a person`. Both ask for name and mobile number and promise a call, in the bot's language. Nothing says that someone will write in the chat.
+6. Switch the Save lead tool off (keep the hand-over) and repeat step 2; then the other way round. Both keep the lead.
+7. Switch the Lead card off and send a number. The reply says it could not be saved (unless the bot's Save lead tool names another site that collects leads: the lead is then there). Switch it on again.
+8. On WhatsApp, send a number to the same bot. The bot's own hand-over sentence comes, as before.
+9. If you use Chatwoot's web widget: a number gives the lead, the private note and the conversation in the team's list.
+
+## Choices made at night
+
+1. **"Website channel" is both** the chat bubble on a client's site and Chatwoot's own web widget (`web_widget`).
+2. **The site's lead card is off:** the site of the bot's Save lead tool is tried next. If nothing can keep the number, the visitor is told so and asked to contact the business directly.
+3. **The agent's own hand-over sentence is not used on the website** for a bot that collects leads, for every reason including "stuck" and a failed answer.
+4. **"Delete my number 98..."** is not a new lead: the visitor is asked to contact the business directly.
+5. **The daily limit of 3 per person does not apply** to a number typed into a website chat, or a repeat would not update the lead. The chat's own limits stay (20 messages an hour a visitor, 300 a day a site).
+6. **It works at the business's monthly limit**, because it costs no model call.
+7. **The model was told "the team replies in this same chat"** for the website. It is now told the opposite, on both answer routes, for every website bot.
+8. **A distress message** gets a sentence of care that points to someone they trust or the local emergency number. Please read the wording in `lambda/website_lead.py`.
+9. **Names are guessed by simple rules.** When unclear, the name stays empty and the message is on the lead.
+
+**Still open, not built:** in Chatwoot's web widget a hand-over sets the conversation to `open`, and the bot no longer reads it. When a visitor writes "demo chahiye" first and the number only after that, the number is in the Chatwoot conversation, which the team was told about, but not in the Leads tab. The bubble on client sites does not have this gap. Closing it means reading messages of conversations a person has taken over, which this plan does not cover.
+
+**Overlap:** `F-save-lead-tool` also edits `respond` in `lambda/chatwoot_runtime.py` (the `_dry` line) and `lambda/chatwoot_api.py`. This change does not touch `_dry` or the time budget; whichever merges second may have a small conflict there.

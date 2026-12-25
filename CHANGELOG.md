@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**A mobile number typed into a website chat is never lost (Lambda only; no AWS resource, permission, parameter or kit change).** The bot used to hand the chat over and say that someone would write, and the number reached nobody. Now the platform keeps it as a hot lead first, without waiting for the bot's Save lead tool, and says that the team will **call**. "Do not save my number" is respected, in English, Hindi and Hinglish. A person asked for, a complaint or "demo chahiye" gets a request for name and number instead of the agent's own hand-over sentence. WhatsApp and bots that collect no leads are unchanged. Guide: [docs/SITE_CHAT.md](docs/SITE_CHAT.md). Test: `tests/test_website_lead.py`.
+- **What you must do:** `plan` and `apply`. The lead card must be on for the site (or for the site the bot's Save lead tool names).
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
