@@ -133,8 +133,9 @@ class DynamoStore:
         import boto3
         self.table = boto3.resource("dynamodb").Table(table_name)
 
-    def get(self, pk):
-        item = self.table.get_item(Key={"pk": pk}).get("Item")
+    def get(self, pk, consistent=False):
+        """consistent: see a write made a moment ago for certain (DynamoDB's usual read may still show the record before it)."""
+        item = self.table.get_item(Key={"pk": pk}, **({"ConsistentRead": True} if consistent else {})).get("Item")
         return _plain(item) if item else None
 
     def put(self, item, if_absent=False):
@@ -246,7 +247,7 @@ class MemoryStore:
         self.items = {}
         self.lock = threading.Lock()
 
-    def get(self, pk):
+    def get(self, pk, consistent=False):
         return json.loads(json.dumps(self.items[pk])) if pk in self.items else None
 
     def put(self, item, if_absent=False):

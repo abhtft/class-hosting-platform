@@ -352,7 +352,8 @@ An API Gateway HTTP API **payload v2** event:
 |---|---|---|---|
 | 403 | `forbidden` | the request did not come through CloudFront (bad origin secret), or the token is revoked | |
 | 404 | `not_found` | the path is not `/b/<slug>/...` | |
-| 404 | `no_backend` | no backend deployed, still creating, or removed | |
+| 404 | `no_backend` | no backend deployed, its last deployment failed, or removed | |
+| 503 | `backend_starting` | a new backend is still being made, or a preview's variables are not in place yet; an update of a running backend keeps answering | `retry-after: 3` |
 | 413 | `payload_too_large` | request body over 1 MB | |
 | 403 | `token_expired` | the student's token has expired | |
 | 503 | `site_offline` | the site is offline/archived | |

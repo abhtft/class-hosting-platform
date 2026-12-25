@@ -198,6 +198,13 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 
 Switch: `node setup.mjs plan --enable connector`, then `apply <plan id>`. Check: `https://<portal>/.well-known/oauth-authorization-server` shows JSON (it says "Not found" while off). Logs: the portal function, lines `connector_*`. Full guide: `docs/CLAUDE_CONNECTOR.md`.
 
+## A site's `/api` answers `backend_starting` or `no_backend`
+
+- **`503 backend_starting`** (with `retry-after: 3`): AWS is still making a new backend, or a preview's variables are not in place yet. A first backend takes a few seconds and then answers by itself; nobody has to open the project. An update of a running backend never shows this: the old code answers until the new code is in place.
+- **It lasts longer than a minute:** open the project's backend card, or ask `site_status` in the chat. That asks AWS once, writes a preview's variables, and shows the reason if the deployment failed. Then publish again. Lambda itself can leave a new function in `Pending`; publishing again clears it.
+- **`404 no_backend`:** there is no backend on that side, it was removed, or its last deployment failed (the backend card shows the reason).
+- **Logs:** a publish or undo from a chat writes one line of the portal function, `{"portal": "connector_backend", "slug", "side", "state", "ms"}`. `state` is what the wait of at most 8 seconds ended with; `creating` there is not an error. `error` names the kind of AWS or database error of the last look. The publish itself was done before this line.
+
 ## Documentation and feedback (portals and student apps)
 
 - **Checks:** `node tests/test_portal_help.mjs` (static checks for `web/help.html`, `web/common.js`, both portal headers, and the Teacher **Feedback** tab) and `python tests/test_feedback.py` (validation, 50-item cap, rate limit, teacher inbox, mark done, read-only app feedback, no text in logs).

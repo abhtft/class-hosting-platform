@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**A site's backend answers by itself after a publish (Lambda only; no AWS resource, permission, parameter, portal or kit change).** After a publish or undo from a chat, or a first Make live, `/api/...` could answer `no_backend` until someone opened the project. Now a backend that is being updated keeps answering, and a new one says `503 backend_starting` for the few seconds AWS needs. A publish or undo from a chat also waits up to 8 seconds and says whether the backend is ready. Runbook: [docs/RUNBOOK.md](docs/RUNBOOK.md). Tests: `tests/test_backend.py`, `tests/test_connector_site.py`.
+- **What you must do:** `plan` and `apply`. Safe to apply.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
