@@ -2800,14 +2800,14 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
                 Resource: !GetAtt LeadsTable.Arn
               - !Ref AWS::NoValue
-            - !If # lead clients: the owner's client records and who belongs to them (lead_clients.py); writes only those two kinds of item
+            - !If # lead clients (lead_clients.py): the owner's client records, who belongs to them, and the leads a business adds or merges by hand in the client app (lead#, person#); no other kind of item
               - UseLeads
               - Effect: Allow
                 Action: dynamodb:PutItem
                 Resource: !GetAtt LeadsTable.Arn
                 Condition:
                   ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
+                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*', 'lead#*', 'person#*']
               - !Ref AWS::NoValue
             - !If # next-step bots: ask the leads function (that one function, nothing else) to make the job; this function never touches the job queue
               - UseLeadsSync

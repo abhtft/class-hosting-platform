@@ -36,10 +36,10 @@ assert "LEADS_NEXT_STEP_FUNCTION: !If [UseLeadsSync, !Ref LeadsFunction, '']" in
 assert re.search(r"- UseLeadsSync\n\s+- Effect: Allow\n\s+Action: lambda:InvokeFunction\n\s+Resource: !GetAtt LeadsFunction\.Arn", deploy), "next step: the portal may only ask the leads function"
 print("  ok  next step: the portal may ask the leads function, only when lead sync is installed, and never touches the job queue")
 
-# ---- lead clients (lead_clients.py): the portal may write only client records and memberships in the leads table ----
+# ---- lead clients (lead_clients.py): the portal writes client records, memberships and hand-added leads in the leads table ----
 portal_start = template.index("\n  DeployFunction:\n")  # the portal API (portal.py)
 portal_fn = template[portal_start:template.index("\n  # ----------", portal_start)]
 assert re.search(r"- UseLeads\n\s+- Effect: Allow\n\s+Action: dynamodb:PutItem\n\s+Resource: !GetAtt LeadsTable\.Arn\n\s+Condition:\n\s+ForAllValues:StringLike:\n"
-                 r"\s+dynamodb:LeadingKeys: \['leadbiz#\*', 'leadmember#\*'\]", portal_fn), "client records and memberships only"
+                 r"\s+dynamodb:LeadingKeys: \['leadbiz#\*', 'leadmember#\*', 'lead#\*', 'person#\*'\]", portal_fn), "client records, memberships and leads only"
 assert len(re.findall(r"dynamodb:PutItem\n\s+Resource: !GetAtt LeadsTable\.Arn", portal_fn)) == 1, "no other put on the leads table"
-print("  ok  the portal writes only client records and memberships in the leads table")
+print("  ok  the portal writes only client records, memberships and leads in the leads table")

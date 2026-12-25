@@ -178,7 +178,7 @@ The app is built from `portal/src/client/` (`cd portal && npm run build`), which
 
 How it is kept apart: a client session (`r: "client"`, its own signing key, 12 hours) opens `/api/client/*` and nothing else, and no portal session opens those routes. The business comes from the signed-in address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member or a deleted client loses access at once. A change to a business is stored only if nobody changed it in between (otherwise 409, reload). Calls from another site are allowed only from `https://leads.<your domain>`. Every sign-in, view, change and export is logged with the client id and a short hash of the address, never with contacts. Leads stay when a client is deleted.
 
-Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only (one `PutItem` permission limited to those two key prefixes).
+Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only. The portal function's one `PutItem` permission on that table is limited to four key prefixes: those two, plus `lead#` and `person#` for a lead a business adds (or merges) by hand with **Add lead**.
 
 ## Spam and limits
 
