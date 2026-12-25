@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**Add lead works in the client app (one permission change and Lambda; no new AWS resource; no new parameter; no kit change).** Add lead with a new number showed "Failed to fetch" and saved nothing, because the portal function was not allowed to write the new lead; a person already in the list got the same message although the change was saved. Both now save once. An unexpected error on any client app route is now answered with "Something went wrong. Please try again." instead of "Failed to fetch"; the log gets the route and the error's type only. Plan: [docs/plans/F-client-add-lead.md](docs/plans/F-client-add-lead.md). Tests: `tests/test_template_client_leads.py`, `tests/test_lead_clients.py`.
+- **What you must do:** `plan` and `apply`. The plan changes the portal function's permission on the leads table. No `portal-publish` is needed for this.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
