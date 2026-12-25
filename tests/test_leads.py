@@ -315,6 +315,7 @@ print("  ok  the script line: added before </body>, once, removed cleanly, a pag
 # ---- the script itself ----
 status, text, headers, _ = public("GET", "/v1/lead.js")
 assert status == 200 and headers["content-type"].startswith("text/javascript") and "data-lead" in text and "document.cookie" not in text
+assert headers["cache-control"] == "public, max-age=300"  # five minutes, so a new release reaches returning visitors quickly
 assert public("GET", "/nothing")[0] == 404
 
 

@@ -139,7 +139,7 @@ def handler(event, context=None, now=None, deps=None):
     origin = str(headers.get("origin") or "")
     if (method, path) == ("GET", "/v1/chat.js"):
         return {"statusCode": 200, "body": widget(),
-                "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*",
+                "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*",
                             "x-content-type-options": "nosniff"}}
     if method == "OPTIONS":
         return {"statusCode": 204, "body": "", "headers": {"access-control-allow-origin": origin or "*", "access-control-allow-methods": "GET, POST",

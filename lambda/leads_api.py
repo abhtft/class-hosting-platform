@@ -69,7 +69,7 @@ def handler(event, context=None, now=None):
     try:
         if (method, path) == ("GET", "/v1/lead.js"):
             return {"statusCode": 200, "body": widget(),
-                    "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600",
+                    "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300",
                                 "access-control-allow-origin": "*", "x-content-type-options": "nosniff"}}
         if method == "OPTIONS":
             return {"statusCode": 204, "body": "", "headers": {"access-control-allow-origin": origin or "*", "access-control-allow-methods": "GET, POST",

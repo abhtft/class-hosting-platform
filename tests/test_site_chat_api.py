@@ -58,13 +58,13 @@ def data(result):
 # ---------------------------------------------------------------- the script, the preflight, unknown routes
 fake = Fake()
 r, _ = call(fake, "GET", "/v1/chat.js")
-assert r["statusCode"] == 200 and r["headers"]["content-type"].startswith("text/javascript") and "max-age=3600" in r["headers"]["cache-control"]
+assert r["statusCode"] == 200 and r["headers"]["content-type"].startswith("text/javascript") and "max-age=300" in r["headers"]["cache-control"]
 assert "studio-chat" in r["body"] and "sessionStorage" in r["body"]
 r, _ = call(fake, "OPTIONS", "/v1/chat")
 assert r["statusCode"] == 204
 r, _ = call(fake, "GET", "/v1/nope")
 assert r["statusCode"] == 404
-print("  ok  the script (cached an hour), the preflight, unknown routes")
+print("  ok  the script (cached five minutes), the preflight, unknown routes")
 
 # ---------------------------------------------------------------- the config
 r, _ = call(fake, "GET", "/v1/chat/config", query={"site": "basera"})
