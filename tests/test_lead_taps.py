@@ -110,7 +110,7 @@ assert taps.count_links([b"tel: 99 mailto: us <input inputmode=tel>"]) == {"call
 # a built kit page with no contact e-mail: the template's `mailto:${...}` is in the script, and no visitor can ever see such a link
 kit = [b'<!doctype html><div id="root"></div><script type="module" src="/assets/index.js"></script>',
        b'const s={name:"My app",contactEmail:""},h="";function f(){return s.contactEmail?a.jsx("a",{href:`mailto:${s.contactEmail}`}):h?a.jsx("a",{href:`mailto:${h}`}):null}'
-       b'/* react@18.3.1 */const p="you@example.com";const d=`mailto:${s.contactEmail}?subject=${encodeURIComponent("x")}`']
+       b'/* react' + b'@' + b'18.3.1 */const p="you' + b'@' + b'example.com";const d=`mailto:${s.contactEmail}?subject=${encodeURIComponent("x")}`']
 assert taps.count_links(kit) == {"call": 0, "whatsapp": 0, "email": 0}
 with_address = [kit[0], kit[1].replace(b'contactEmail:""', b'contactEmail:"owner' + b'@' + b'school.in"')]
 assert taps.count_links(with_address)["email"] == 3, "the same page with a real address: its links count"

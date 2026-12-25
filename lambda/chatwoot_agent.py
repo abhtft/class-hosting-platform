@@ -393,7 +393,7 @@ def answer(config, text, tenant_id, metrics, result, search, llm, deadline=None,
     raw, picked = engine.take_media(config, text, context, outcome["answer"], metrics)
     reply = engine.clean_answer(raw, config["max_answer_chars"]) if outcome["status"] == "done" else ""
     grounded = any(step["kind"] == "tool" and step.get("tool") != "calculate" and not step.get("failed") for step in outcome["trace"])
-    if reply and not engine.not_sure(raw) and not grounded:  # the model answered from its own head: it is not sent as it is
+    if reply and active_external and not engine.not_sure(raw) and not grounded:  # with a live tool attached, an answer from the model's own head is not sent as it is
         raw, picked, reply = "", [], ""
         if not books_tried:  # books that were already tried did not answer, so there is nothing more to show the model
             raw, picked = _answer_from_books(config, text, tenant_id, metrics, search, llm, deadline, context, seen_sources)

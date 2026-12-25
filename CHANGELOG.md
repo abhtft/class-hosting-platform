@@ -4,6 +4,12 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**Faults found in the rehearsal (Lambda, site chat scripts, portal and kit source; no new AWS resource, permission or parameter; no kit release).** Plan: [docs/plans/F-rehearsal-fixes.md](docs/plans/F-rehearsal-fixes.md).
+- **What customers are told.** A bot switched off in Studio shows no chat bubble, and the project page says why. "The books do not say." anywhere in a reply now gives the bot's fallback text. With a live tool attached, a reply that used neither the books nor the tool is checked against the books once (at most one extra model call), so **such a bot can now answer a plain greeting with its fallback text**. A repeat enquiry keeps every message in the lead's history. Coverage also warns when a client or internal site's links were never counted.
+- **Leads.** The portal and the client app export the same columns, in India time, and the client app's file opens Hindi correctly in Excel. The form inside website chat keeps the page's campaign and shows the chat as the channel. An open lead shows saved changes at once. E-mail links that only exist in a kit page's template are not counted. Removed staff see "access has ended".
+- **Small fixes** on the Leads page, the project page, the client app and the kit's Contact page and form boxes.
+- **What you must do:** `plan`, `apply` and `portal-publish`. Save each switched-off bot once in Studio so its bubble goes (until then it says the chat is not available). Anything that reads the exported CSV by column position needs the new order.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
