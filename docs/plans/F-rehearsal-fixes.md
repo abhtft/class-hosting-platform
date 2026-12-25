@@ -6,7 +6,7 @@ Planned on 2026-12-25 from the end-to-end rehearsal on the live platform (3.2.1)
 
 Size: one night, three checkpoints. **Build all three in the same run.** Merged after the account move, not before.
 
-Tags: **Critical** loses a lead or a file, or breaks a site. **High** someone is told something wrong or cannot rely on the feature. **Medium** works with a workaround. **Low** wording or looks. The critical faults are in `F-rehearsal-critical`; do not touch them here.
+Tags: **Critical** loses a lead or a file, or breaks a site. **High** someone is told something wrong or cannot rely on the feature. **Medium** works with a workaround. **Low** wording or looks. The critical faults have their own plans (`F-rehearsal-critical`, and the four of platform #206); do not touch them here.
 
 ## CP1: what customers are told (High)
 
@@ -46,7 +46,7 @@ Tags: **Critical** loses a lead or a file, or breaks a site. **High** someone is
 
 - Build CP1, CP2, CP3 in order, tests with each. If the night ends early, the next run starts at the first unbuilt checkpoint.
 - A gap in this plan: take the safest choice that can be undone and list it under "Choices made at night".
-- `F-rehearsal-critical` may not be merged yet and touches the website chat, `chatwoot_api.py` and lead writing. Branch from `develop`, keep edits in shared files small, and name the overlapping files in the PR.
+- The critical plans and `F-lead-small-fixes` may not be merged yet. They touch website chat, `chatwoot_api.py`, lead writing and `lead_taps.py`. Branch from `develop`, keep edits in shared files small, and name the overlapping files in the PR. `F-lead-small-fixes` owns counting by the site's own numbers; P5 and P9 here are other cases.
 - No new package, no new AWS resource, permission or template parameter. If one seems needed, leave that item out and say so.
 - The portal build needs `portal/node_modules`. If it is missing, write the portal sources and tests, leave `web/app/` alone and name the missing build in the questions.
 - Never run AWS commands or deploy.
