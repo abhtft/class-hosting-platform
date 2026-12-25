@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**A setup command never reaches live by accident (installer and teacher tools only; no AWS change).** `--help` or `-h` only prints the help. A misspelt flag, or `--stack` / `--profile` without a value, stops before anything is called. Every command that talks to AWS says the stack, the last four digits of the account and the profile first. When your folder knows two or more platforms, `plan` and every command that changes something asks which one, or is refused when it cannot ask; name it with `--stack` or `STACK_NAME`. `admin.mjs` follows the same rule and now accepts `--stack`.
+- **What you must do:** nothing. With one platform nothing changes. Scripts that change a platform from a folder that knows two must now name it.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.

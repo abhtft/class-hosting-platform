@@ -11,6 +11,9 @@ node tests/run.mjs
 One adapter test file alone: `python tests/test_chatwoot_runtime.py` (also `_api`, `_admin`, `_media`, `_teach`, `_suite`, `_handover`, `_core`, `_ctl`, `test_template_chatwoot.py`, `test_settings.py`).
 After editing `config/settings.json` run `python tools/gen_settings.py` (it rewrites `lambda/platform_settings_data.py` and `docs/SETTINGS.md`).
 
+## Which platform a command reaches
+`setup.mjs` and `admin.mjs` take `--stack <name>` (or `STACK_NAME`). When this folder knows two or more platforms and none is named, a command that changes something, and `plan`, asks which one (or is refused where it cannot ask). Read the first line, `Stack: ..., AWS account: ....`, before answering any later question. Details: `docs/TEACHER_SETUP.md`, section 14.
+
 ## Before every deploy
 
 1. Work from a clean committed tree: `git worktree add --detach <folder> HEAD` and package from there, never from a dirty working folder.

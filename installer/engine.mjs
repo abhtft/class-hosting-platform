@@ -5,7 +5,7 @@
 // Python in one folder, so `aws cloudformation package` + `deploy` is enough).
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatwootChecks, runVerify } from './verify.mjs';
@@ -142,6 +142,33 @@ const legacyStateOf = (ctx) => { try { const old = JSON.parse(readFileSync(legac
 export function readState(ctx) {
   try { return JSON.parse(readFileSync(statePath(ctx), 'utf8')); } catch { if (ctx.stack && ctx.stack !== DEFAULT_STACK) return legacyStateOf(ctx); return null; }
 }
+
+// ---------- which platform (F-setup-safety) ----------
+/** The platforms this copy knows, from its saved state files (install.json and install-<stack>.json). */
+export function knownStacks(ctx) {
+  let files = [];
+  try { files = readdirSync(stateDir(ctx)); } catch { return []; }
+  const names = new Set();
+  for (const file of files) {
+    const match = /^install(?:-(.+))?\.json$/.exec(file);
+    if (!match) continue;
+    let saved = null;
+    try { saved = JSON.parse(readFileSync(join(stateDir(ctx), file), 'utf8')); } catch { /* an unreadable file still names its platform */ }
+    names.add(match[1] ?? saved?.stack ?? DEFAULT_STACK);
+  }
+  return [...names].sort();
+}
+
+/** Ask which of the known platforms is meant. There is no default answer, and it is refused when nobody can be asked. */
+export async function chooseStack({ stacks, interactive, ask, hint }) {
+  if (!interactive) throw new InstallError(`Which platform? This folder knows: ${stacks.join(', ')}.`, hint);
+  const answer = String(await ask(`Which platform? (${stacks.join(', ')})`)).trim();
+  if (!stacks.includes(answer)) throw new InstallError(answer ? `"${answer}" is not one of the known platforms. Nothing was changed.` : 'No platform was named. Nothing was changed.', hint);
+  return answer;
+}
+
+/** The line that says where a command goes. Only the last four digits of the account are shown. */
+export const stackLine = ({ stack, account, profile }) => `Stack: ${stack}, AWS account: ${account ? String(account).slice(-4) : 'unknown'}, profile: ${profile || 'default'}`;
 
 function writeState(ctx, state) {
   if (ctx.dryRun) return;
@@ -518,7 +545,8 @@ export const dnsRecords = (domain, outputs) => [
 /** Run the portal's own admin script (teacher login, publishing pages) against the same account and stack. */
 export function adminScript(ctx, args, { env = {}, inherit = false } = {}) {
   if (ctx.dryRun) { ctx.would.push(`node admin.mjs ${args.join(' ')}`); return ''; }
-  const childEnv = { ...process.env, STACK_NAME: ctx.stack, AWS_DEFAULT_REGION: REGION, ...(ctx.profile ? { AWS_PROFILE: ctx.profile } : {}), ...env };
+  const childEnv = { ...process.env, STACK_NAME: ctx.stack, CLASS_PLATFORM_STACK_SHOWN: '1', // setup.mjs has already said which platform and account
+    AWS_DEFAULT_REGION: REGION, ...(ctx.profile ? { AWS_PROFILE: ctx.profile } : {}), ...env };
   try {
     return (ctx.node ?? execFileSync)(process.execPath, [join(ctx.repo, 'admin.mjs'), ...args], { encoding: 'utf8', env: childEnv, cwd: ctx.repo, stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'] }) ?? '';
   } catch (e) {
