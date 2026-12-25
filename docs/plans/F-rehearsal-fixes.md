@@ -1,6 +1,6 @@
 # F-rehearsal-fixes: the other platform faults from the rehearsal
 
-**PRs:** (plan), (build)
+**PRs:** #205 (plan), (build)
 
 Planned on 2026-12-25 from the end-to-end rehearsal on the live platform (3.2.1). Checked against `develop` at `dd9ba76`. All decisions are taken; do not reopen them.
 
