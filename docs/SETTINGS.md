@@ -666,6 +666,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `client_chat.HISTORY_TURNS` | Earlier question and answer pairs sent with a test message (6), as the site chat does. |
 | `client_chat.DAY` | Seconds in a day (86400): a unit, not a setting. |
 | `client_chat.ERRORS` | The words and HTTP status codes a client sees when their bot cannot answer. |
+| `connector_site.BACKEND_WAIT_SECONDS` | How long a chat publish or undo waits for the backend (8 seconds): bounded by the portal function's own 29 seconds, not an admin's knob. |
+| `connector_site.PUBLISH_BUDGET_SECONDS` | No waiting for the backend past this point of a chat publish (20 seconds): the portal function stops at 29 and still has the undo record to save. |
 | `lead_clients.PAGE` | Leads in one page of the client app (100); Show more reads the next, so it limits no one. |
 | `lead_clients.PERIODS` | The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept. |
 | `lead_clients.OVERDUE` | An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md). |
