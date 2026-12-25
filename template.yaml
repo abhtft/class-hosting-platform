@@ -43,13 +43,12 @@ Parameters:
       The portal addresses this platform takes copies from, up to 3, with commas between them (docs/COPY_TO_DEV.md). Empty: it takes none.
   PreviewEnabled:
     Type: String
-    Default: 'false'
+    Default: 'true'
     AllowedValues: ['false', 'true']
     Description: >
-      A private preview address for every project, next to its live one: <slug>.preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain.
-      Before 'true': reissue CertificateArn so it also covers *.preview.<RootDomain>, and add a DNS record *.preview.<RootDomain> ->
-      DistributionDomain. CloudFront refuses the alias otherwise. While 'true', the code of a live site changes only with Make live in the portal.
-      Use the setup tool, which checks the certificate: node setup.mjs plan --enable preview. Off ('false') changes nothing.
+      A private preview address for every project, next to its live one: <slug>-preview.<RootDomain> (docs/PREVIEW.md). Needs RootDomain,
+      and is covered by the existing *.<RootDomain> certificate and DNS record. On ('true') by default when RootDomain is set; while on,
+      the code of a live site changes only with Make live in the portal. Use the setup tool to switch: node setup.mjs plan --disable preview.
   LeadsSummaryEnabled:
     Type: String
     Default: 'false'
@@ -948,7 +947,7 @@ Resources:
         SigningProtocol: sigv4
 
   # Maps alice.<RootDomain>/cart or <dist>.cloudfront.net/alice/cart to s3://bucket/sites/alice/...
-  # With PreviewEnabled, alice.preview.<RootDomain>/cart maps to s3://bucket/previews/alice/... and /robots.txt there says "Disallow: /".
+  # With PreviewEnabled, alice-preview.<RootDomain>/cart maps to s3://bucket/previews/alice/... and /robots.txt there says "Disallow: /".
   RouterFunction:
     Type: AWS::CloudFront::Function
     Properties:
@@ -969,10 +968,11 @@ Resources:
           var rest;
           var folder = '/sites/';
 
-          if (PREVIEW && host.endsWith('.preview.' + ROOT_DOMAIN)) {
-            // alice.preview.apps.example.com/cart -> previews/alice/cart (never indexed)
+          if (ROOT_DOMAIN && host.endsWith('-preview.' + ROOT_DOMAIN)) {
+            if (!PREVIEW) return notFound();
+            // alice-preview.apps.example.com/cart -> previews/alice/cart (never indexed)
             student = host.slice(0, host.length - ROOT_DOMAIN.length - 9);
-            if (!NAME.test(student)) return notFound();
+            if (!NAME.test(student) || student.endsWith('-preview')) return notFound();
             if (request.uri === '/robots.txt') return noRobots();
             folder = '/previews/';
             rest = request.uri;
@@ -1029,10 +1029,7 @@ Resources:
         PriceClass: PriceClass_200
         Aliases: !If
           - UseCustomDomain
-          - !If
-            - UsePreview
-            - [!Sub '*.${RootDomain}', !Sub '*.preview.${RootDomain}']
-            - [!Sub '*.${RootDomain}']
+          - [!Sub '*.${RootDomain}']
           - !Ref AWS::NoValue
         ViewerCertificate: !If
           - UseCustomDomain
@@ -1157,7 +1154,7 @@ Resources:
       Name: !Sub '${AWS::StackName}-backend-route'
       AutoPublish: true
       FunctionConfig:
-        Comment: Map <slug>.<RootDomain>/api/* (and <slug>.preview.<RootDomain>/api/*) to /b/<slug>/* for the gateway and pass the real viewer IP
+        Comment: Map <slug>.<RootDomain>/api/* (and <slug>-preview.<RootDomain>/api/*) to /b/<slug>/* for the gateway and pass the real viewer IP
         Runtime: cloudfront-js-2.0
       FunctionCode: !Sub |
         var ROOT_DOMAIN = '${RootDomain}'.toLowerCase();
@@ -1169,13 +1166,15 @@ Resources:
           var host = request.headers.host ? request.headers.host.value.toLowerCase() : '';
           var suffix = '.' + ROOT_DOMAIN;
           var side = 'live';
-          if (PREVIEW && host.length > ('.preview' + suffix).length && host.slice(-('.preview' + suffix).length) === '.preview' + suffix) {
-            suffix = '.preview' + suffix;
+          var pfx = '-preview' + suffix;
+          if (ROOT_DOMAIN && host.length > pfx.length && host.slice(-pfx.length) === pfx) {
+            if (!PREVIEW) return notFound();
+            suffix = pfx;
             side = 'preview';
           }
           if (!ROOT_DOMAIN || host.length <= suffix.length || host.slice(-suffix.length) !== suffix) return notFound();
           var slug = host.slice(0, host.length - suffix.length);
-          if (!NAME.test(slug)) return notFound();
+          if (!NAME.test(slug) || slug.endsWith('-preview')) return notFound();
           var rest = request.uri.slice('/api'.length);
           request.uri = '/b/' + slug + (rest.length ? rest : '/');
           // Both overwrite anything the client sent; the gateway trusts them only together with the origin secret header.
@@ -1411,6 +1410,7 @@ Resources:
         Variables:
           DATA_TABLE: !Ref StudentDataTable
           LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # "delete my account" in a student app removes that visitor's leads on that site
+          LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, ''] # an entry of a site's own form becomes a lead (lead_intake.py): the leads function checks and keeps it
       Policies:
         - Statement:
             # EU3: a visitor's "delete my account" removes their leads on that one site (the code takes the site from the app's key)
@@ -1439,6 +1439,12 @@ Resources:
                 Condition:
                   ForAllValues:StringLike:
                     dynamodb:LeadingKeys: ['gone#*']
+              - !Ref AWS::NoValue
+            - !If # a site's own form (POST /v1/leads): ask the leads function to keep the entry; this function never writes a lead itself
+              - UseLeads
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
               - !Ref AWS::NoValue
             - Effect: Allow # the key lookup and the counters live in the tokens table
               Action: [dynamodb:GetItem, dynamodb:UpdateItem]
@@ -3449,6 +3455,10 @@ Outputs:
     Condition: UseLeads
     Description: Lead analytics API (the lead card on student sites loads its script, its texts and sends the form here)
     Value: !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  LeadsFunctionName:
+    Condition: UseLeads
+    Description: The leads function (node admin.mjs leads-import asks it to import old enquiries)
+    Value: !Ref LeadsFunction
   SiteChatApiUrl:
     Condition: UseChatwoot
     Description: Studio chat on client sites (the bubble loads its script and sends visitors' messages here)

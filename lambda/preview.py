@@ -1,10 +1,10 @@
 """The preview side of a student project (docs/PREVIEW.md).
 
 Off for the whole platform until the teacher sets the stack parameter PreviewEnabled (which also needs a RootDomain and a certificate that covers
-*.preview.<RootDomain>). When it is on, a project has a second, private address next to its live one:
+*.<RootDomain>). When it is on, a project has a second, private address next to its live one:
 
   live     https://<slug>.<RootDomain>/            files in sites/<slug>/       (unchanged)
-  preview  https://<slug>.preview.<RootDomain>/    files in previews/<slug>/    (this module)
+  preview  https://<slug>-preview.<RootDomain>/    files in previews/<slug>/    (this module)
 
 A preview publish takes the student's zip from uploads/preview/<slug>.zip and writes previews/<slug>/. It never touches sites/<slug>/, never
 adds the lead card or the Studio chat bubble, never copies to a public name (alias) and never makes share tags, a robots.txt or a sitemap. Every
@@ -39,7 +39,7 @@ def enabled():
 
 
 def site_url(slug):
-    return f"https://{slug}.preview.{os.environ.get('ROOT_DOMAIN', '')}/"
+    return f"https://{slug}-preview.{os.environ.get('ROOT_DOMAIN', '')}/"
 
 
 def upload_key(slug):

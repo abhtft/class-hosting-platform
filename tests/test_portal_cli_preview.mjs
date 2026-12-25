@@ -49,7 +49,7 @@ try {
   check('a deploy publishes the backend and the site to the preview, not live', () => {
     assert.equal(first.status, 0, first.stdout + first.stderr);
     assert.match(first.stdout, /Preview backend ready \(python3\.12\)/);
-    assert.match(first.stdout, /Frontend preview at https:\/\/alice\.preview\.example\.edu\//);
+    assert.match(first.stdout, /Frontend preview at https:\/\/alice-preview\.example\.edu\//);
     assert.doesNotMatch(first.stdout, /Frontend live at|✔ Backend ready/);
     assert.match(first.stdout, /The live site has NOT changed/);
     assert.match(first.stdout, /Make live/);
@@ -72,7 +72,7 @@ try {
   const status = run('status');
   check('status says that a deploy goes to the preview and that the preview has changes', () => {
     assert.equal(status.status, 0, status.stdout + status.stderr);
-    assert.match(status.stdout, /a deploy publishes to the preview \(https:\/\/alice\.preview\.example\.edu\/\)/);
+    assert.match(status.stdout, /a deploy publishes to the preview \(https:\/\/alice-preview\.example\.edu\/\)/);
     assert.match(status.stdout, /changes that are not live yet/);
   });
 

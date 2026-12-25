@@ -15,8 +15,8 @@ from portal import PortalError, db
 
 
 def _check_name(item, name):
-    if not portal.SLUG_RE.match(name) or name in portal.RESERVED:
-        raise PortalError(400, "A public name is 1-30 lowercase letters, digits or '-' (not at the start) and not a reserved name.")
+    if not portal.valid_slug(name):
+        raise PortalError(400, "A public name is 1-30 lowercase letters, digits or '-' (not at the start), cannot end with '-preview', and is not a reserved name.")
     if name == item["slug"]:
         raise PortalError(400, "That is already this project's own name. Choose a different public name.")
     if name in portal.legacy_names():
@@ -50,14 +50,25 @@ def set_name(item, body, now):
     portal.log("public_name_set", slug=item["slug"], name=name, replaced=old or None, at=now)
     if old:
         _release(item, old)
-    return saved
+    return _move_signin(saved, name)
 
 
 def _remove(item, old, now):
     saved = db().update(item["pk"], {}, remove=("alias",))
     portal.log("public_name_removed", slug=item["slug"], name=old, at=now)
     _release(item, old)
-    return saved
+    return _move_signin(saved, old)
+
+
+def _move_signin(saved, name):
+    """Google sign-in follows the public name (auth.sync_signin_address). A failure never undoes the name change: the gateway still sends a
+    login to the address the app signs in on, and the next live publish tries the move again."""
+    import auth
+    try:
+        return auth.sync_signin_address(saved)
+    except Exception as error:  # noqa: BLE001 logged, never raised
+        portal.log("public_name_signin_failed", slug=saved["slug"], name=name, reason=str(error)[:200])
+        return saved
 
 
 def _release(item, name):

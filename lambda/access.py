@@ -117,8 +117,8 @@ def clean_slug(value):
     if value in (None, ""):
         return ""
     slug = str(value).strip().lower()
-    if not portal.SLUG_RE.match(slug) or slug in portal.RESERVED:
-        raise PortalError(400, "A site name uses 1 to 30 lowercase letters, digits or '-' and is not a reserved name.")
+    if not portal.valid_slug(slug):
+        raise PortalError(400, "A site name uses 1 to 30 lowercase letters, digits or '-', cannot end with '-preview', and is not a reserved name.")
     return slug
 
 

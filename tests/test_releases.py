@@ -402,6 +402,29 @@ assert answer == {"ok": True, "slug": slug2, "version": 1}, answer
 entry = db().get(f"tok#{made2['item']['id']}")["release"]["history"][0]
 assert entry["stored"] == ["site", "backend"] and store[releases.release_key(slug2, entry["id"], "backend")]["Body"] == lam.functions[f"sd-{slug2}"]["zip"]
 assert fetched == [f"https://packages.example/sd-{slug2}"]
+assert store.get(f"previews/{slug2}/index.html"), "save-live also seeds the empty preview website from the saved live site"
+assert not db().get(f"tok#{made2['item']['id']}")["release"].get("fresh"), "seeding preview from live does not mark Make live as newer"
+assert f"sd-{slug2}_preview" not in lam.functions, "expired project does not spin up a preview backend"
+
+# active project with a live site + live backend: save-live seeds both previews/<slug>/ and sd-<slug>_preview without marking Make live as newer
+_, made4 = call("POST", "/api/admin/tokens", {"days": 7, "student_name": "Gina"}, admin)
+slug4 = made4["item"]["slug"]
+store[f"sites/{slug4}/index.html"] = {"Body": b"<body>gina live</body>"}
+b_zip = make_zip({"app.py": b"def handler(e, c):\n    return {'statusCode': 200, 'body': 'ok'}\n"})
+lam.create_function(FunctionName=f"sd-{slug4}", Runtime="python3.12", Role="r", Handler="app.handler", MemorySize=128, Timeout=5,
+                    Code={"S3Bucket": "b", "S3Key": releases.candidate_key(slug, "backend")})
+lam.functions[f"sd-{slug4}"]["zip"] = b_zip
+db().update(f"tok#{made4['item']['id']}", {"last_deploy_at": T0, "backend": {"enabled": True, "function_name": f"sd-{slug4}", "state": "ready"}})
+assert slug4 in direct({"action": "list"})["waiting"]
+student4 = call("POST", "/api/student/login", {"token": made4["token"]})[1]["session"]
+rel4 = call("GET", "/api/student/me", session=student4)[1]["token"]["release"]
+assert rel4["has_live"] and not rel4["has_preview"] and not rel4["can_make_live"]
+answer4 = direct({"action": "save", "slug": slug4})
+assert answer4 == {"ok": True, "slug": slug4, "version": 1}, answer4
+assert b"gina live" in store[f"previews/{slug4}/index.html"]["Body"]
+assert f"sd-{slug4}_preview" in lam.functions
+rel4_after = call("GET", "/api/student/me", session=student4)[1]["token"]["release"]
+assert rel4_after["has_live"] and rel4_after["has_preview"] and not rel4_after["preview_is_newer"] and not rel4_after["can_make_live"]
 answer = direct({"action": "save", "slug": slug})
 assert answer["ok"] and answer["version"] > 1, answer
 assert direct({"action": "list"})["waiting"] == [] and direct({"action": "save", "slug": slug3})["version"] is None, "a project that never published has nothing to save"

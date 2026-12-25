@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Label, Select, Textarea } from '@/components/ui/input';
 import { ago, dateTime } from '@/lib/format';
-import { LEAD_WORDS } from '@/lib/lead-words';
+import { LEAD_WORDS, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { StatusBadge } from '@/pages/teacher/leads/StatusBadge';
 import { LEVEL, LEVELS, sourceName, type ClientLead } from './data';
 import { WORDS } from './words';
@@ -71,7 +71,7 @@ export function LeadDialog({ lead, site, statuses, message, onChange, onClose }:
 function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: string[]; onChange: Change }) {
   const [notes, setNotes] = useState(lead.notes || '');
   const facts = [['Phone', lead.phone], ['E-mail', lead.email], ['Interested in', (lead.interests ?? []).join(', ')], ['They wrote', lead.note],
-    ['Bot', lead.bot], ['Received', dateTime(lead.created_at)], ['Last message', dateTime(lead.last_at)]].filter(([, v]) => v);
+    [TAP_WORDS.tapped, tappedWords(lead.tapped)], ['Page', lead.page], ['Bot', lead.bot], ['Received', dateTime(lead.created_at)], ['Last message', dateTime(lead.last_at)]].filter(([, v]) => v);
   return (
     <div className="flex flex-col gap-4">
       <Chips lead={lead} />

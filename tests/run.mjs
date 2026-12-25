@@ -60,6 +60,20 @@ await step('lead card script: the Enquire button anywhere (data-class-enquire), 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('contact taps and Coverage: what is counted and what is not, rate limits, nothing about the person kept, contact links in published files, the warning', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_taps.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('leads from a site\'s own form, the import of old enquiries, outside sites: the site from the key, a dry run by default, the same person once, only counts printed', () => {
+  let r = spawnSync(python, [join(here, 'test_lead_intake.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const test of ['test_leads_import.mjs', 'test_lead_fixture.mjs']) {
+    r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+});
+
 await step('leads summary: off by default, status times, exact counts, site chat counters', () => {
   const r = spawnSync(python, [join(here, 'test_leads_summary.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
@@ -750,15 +764,15 @@ await step('router: subdomain mode (RootDomain set)', () => {
 });
 await step('router: preview addresses only with PreviewEnabled, to previews/<slug>/, and never indexed', () => {
   const off = loadRouter('example.edu');
-  assert.equal(route(off, 'alice.preview.example.edu', '/'), '404', 'off: a preview host is not a site');
+  assert.equal(route(off, 'alice-preview.example.edu', '/'), '404', 'off: a preview host is not a site');
   const h = loadRouter('example.edu', 'true');
-  assert.equal(route(h, 'alice.preview.example.edu', '/'), '/previews/alice/index.html');
-  assert.equal(route(h, 'alice.preview.example.edu', '/cart/42'), '/previews/alice/index.html'); // SPA route
-  assert.equal(route(h, 'Alice.Preview.Example.edu', '/assets/x.css'), '/previews/alice/assets/x.css');
+  assert.equal(route(h, 'alice-preview.example.edu', '/'), '/previews/alice/index.html');
+  assert.equal(route(h, 'alice-preview.example.edu', '/cart/42'), '/previews/alice/index.html'); // SPA route
+  assert.equal(route(h, 'Alice-Preview.Example.edu', '/assets/x.css'), '/previews/alice/assets/x.css');
   assert.equal(route(h, 'alice.example.edu', '/'), '/sites/alice/index.html', 'the live address is unchanged');
   assert.equal(route(h, 'preview.example.edu', '/'), '/sites/preview/index.html', 'a reserved name, never a project');
-  for (const host of ['a.b.preview.example.edu', '-bad.preview.example.edu', 'bad_name.preview.example.edu']) assert.equal(route(h, host, '/'), '404', host);
-  const robots = h({ request: { uri: '/robots.txt', headers: { host: { value: 'alice.preview.example.edu' } } } });
+  for (const host of ['a.b-preview.example.edu', '-bad-preview.example.edu', 'bad_name-preview.example.edu', 'alice-preview-preview.example.edu']) assert.equal(route(h, host, '/'), '404', host);
+  const robots = h({ request: { uri: '/robots.txt', headers: { host: { value: 'alice-preview.example.edu' } } } });
   assert.equal(robots.statusCode, 200);
   assert.equal(robots.body.data, 'User-agent: *\nDisallow: /\n');
   assert.equal(route(h, 'alice.example.edu', '/robots.txt'), '/sites/alice/robots.txt', 'the live robots.txt is the site\'s own');
@@ -809,7 +823,7 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   assert.equal(run('alice.example.com', '/api/').uri, '/b/alice/');
   assert.equal(run('alice-2.example.com', '/api/a/b/c').uri, '/b/alice-2/a/b/c');
   assert.equal(run('ALICE.Example.com', '/api/x').uri, '/b/alice/x', 'host matching is case-insensitive');
-  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '', 'alice.preview.example.com']) {
+  for (const host of ['a.b.example.com', 'example.com', 'alice.other.com', '-bad.example.com', '', 'alice-preview.example.com']) {
     assert.equal(run(host, '/api/x').statusCode, 404, host);
   }
   const forged = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-viewer-ip': { value: '6.6.6.6' } } }, viewer: { ip: '203.0.113.9' } });
@@ -817,14 +831,14 @@ await step('backend route function: /api/* to /b/<slug>/*', () => {
   assert.equal(run('alice.example.com', '/api/x').headers['x-class-side'].value, 'live', 'a live request is marked live');
   const forgedSide = handler({ request: { uri: '/api/x', headers: { host: { value: 'alice.example.com' }, 'x-class-side': { value: 'preview' } } }, viewer: { ip: '203.0.113.9' } });
   assert.equal(forgedSide.headers['x-class-side'].value, 'live', 'a client-supplied side is overwritten');
-  // With preview sites on, <slug>.preview.<root> reaches the same backend path, marked as the preview side.
+  // With preview sites on, <slug>-preview.<root> reaches the same backend path, marked as the preview side.
   const withPreview = load('true');
   const prun = (host, uri) => withPreview({ request: { uri, headers: { host: { value: host } } }, viewer: { ip: '203.0.113.9' } });
-  const p = prun('alice.preview.example.com', '/api/x');
+  const p = prun('alice-preview.example.com', '/api/x');
   assert.equal(p.uri, '/b/alice/x');
   assert.equal(p.headers['x-class-side'].value, 'preview');
   assert.equal(prun('alice.example.com', '/api/x').headers['x-class-side'].value, 'live');
-  for (const host of ['a.b.preview.example.com', '-bad.preview.example.com', 'alice.preview.other.com']) {
+  for (const host of ['a.b-preview.example.com', '-bad-preview.example.com', 'alice-preview.other.com', 'alice-preview-preview.example.com']) {
     assert.equal(prun(host, '/api/x').statusCode, 404, host);
   }
 });

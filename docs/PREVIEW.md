@@ -5,7 +5,7 @@ Every project can have two addresses: the **live** one that customers use, and a
 | | Address | Files |
 |---|---|---|
 | Live | `https://<slug>.<RootDomain>/` | `sites/<slug>/` |
-| Preview | `https://<slug>.preview.<RootDomain>/` | `previews/<slug>/` |
+| Preview | `https://<slug>-preview.<RootDomain>/` | `previews/<slug>/` |
 
 The preview was built as steps 1 to 4 of the plan "Student apps: dev and prod plan" (option A, agreed 16 Dec): the preview website, a preview backend with its own data, **Make live** in the portal, the kit (2.23.0) that makes `npm run deploy` go to the preview, and an optional teacher approval of Make live. The rule that live changes only by Make live, and the versions, are from the plan "Fixing bugs on live projects" (23 Dec).
 
@@ -35,33 +35,27 @@ With previews off, nothing here applies: every one of these publishes live as it
 
 ## Switching it on (owner)
 
-It is off for the whole platform until you switch it on. Off changes nothing.
+Preview addresses are **on by default** for every platform with its own domain (`PreviewEnabled=true`), and inactive without a custom domain (`RootDomain` empty). Preview addresses (`<slug>-preview.<RootDomain>`) use your existing `*.<RootDomain>` certificate and DNS record, so no new certificate or DNS record is needed.
 
-1. Request a new certificate in us-east-1 for both `*.<RootDomain>` and `*.preview.<RootDomain>`. One wildcard covers one level only, and AWS can't add a name to a certificate you already have:
+If your platform was installed earlier with previews off, switch it on:
 
-   ```bash
-   aws acm request-certificate --region us-east-1 --profile <profile> --domain-name "*.<RootDomain>" --subject-alternative-names "*.preview.<RootDomain>" --validation-method DNS
-   ```
-
-2. Add the validation records AWS shows, and wait until the certificate says Issued.
-3. Add a DNS record: `*.preview.<RootDomain>` CNAME to the stack output `DistributionDomain`.
-4. Plan and apply (add `--stack <name>` for a second platform such as dev):
+1. Plan and apply (add `--stack <name>` for a second platform such as dev):
 
    ```bash
    node setup.mjs plan --enable preview --profile <profile> > plan.txt
    node setup.mjs apply <plan id> --profile <profile>
    ```
 
-   The plan finds an issued certificate that covers both names, or takes the one you name with `--certificate-arn <arn>`. When none fits, it plans nothing and prints the command for step 1. Later plans keep the switch and the certificate.
+   The plan checks that an issued certificate covers `*.<RootDomain>`, or takes the one you name with `--certificate-arn <arn>`. Later plans keep the switch and the certificate.
 
-5. Right after the apply, keep today's live site of every project as its version 1 (it publishes nothing, and running it again only does what is left):
+2. Right after the apply, keep today's live site of every project as its version 1 and seed its empty preview from it (it changes nothing live, and running it again only does what is left):
 
    ```bash
    node setup.mjs save-live list --profile <profile>
    node setup.mjs save-live --profile <profile>
    ```
 
-   A project it could not save is named. Nothing is lost: until a project's live site is saved, its Make live saves it first on the same press, or stops.
+   A project it could not save is named. Nothing is lost: if a live site still has no preview yet, clicking its **Preview** link in the portal saves Version 1 and copies the live site to the preview first, and Make live also saves it first on the same press.
 
 **Tell the people on your projects:** a deploy then shows on the preview address, and live waits for Make live. They sign in to the portal with Google to press it. A person who only has a token needs their Google address added to the project, or an admin presses it for them. A project with an older kit runs `npm run kit update` once.
 
@@ -74,7 +68,7 @@ From kit 2.23.0, `npm run deploy` (and the editor tool `deploy`) publishes to th
 Underneath, the kit uses the portal API with the student's session:
 
 - `POST /api/student/preview/upload-url` gives a link for `uploads/preview/<slug>.zip`.
-- `POST /api/student/preview/publish` publishes it and answers `{"url": "https://<slug>.preview.<RootDomain>/", "files": ..., "removed": ..., "side": "preview"}`.
+- `POST /api/student/preview/publish` publishes it and answers `{"url": "https://<slug>-preview.<RootDomain>/", "files": ..., "removed": ..., "side": "preview"}`.
 
 Both answer 404 while `PreviewEnabled` is off.
 
@@ -122,4 +116,4 @@ A per-project switch in the teacher's project drawer, **Approve every Make live*
 
 ## Names
 
-`preview` and `previews` are reserved, so no project can take them as its slug.
+`preview` and `previews` are reserved, and no project slug or public name may end with `-preview`.

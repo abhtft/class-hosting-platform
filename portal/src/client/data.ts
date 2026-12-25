@@ -1,6 +1,6 @@
 // What /api/client/* sends, and the words the client app uses for it.
 import { CHANNEL, LEVEL } from '@/lib/lead-words';
-import type { Lead } from '@/lib/lead-model';
+import type { Lead, Taps } from '@/lib/lead-model';
 
 export type Level = 'hot' | 'interested' | 'neutral';
 export type ClientLead = Lead & {
@@ -10,7 +10,7 @@ export type ListData = {
   client: { id: string; name: string; sites: string[]; role: 'owner' | 'staff'; site_info: { slug: string; name: string; interests: string[]; url?: string; preview_url?: string }[]; links?: { title: string; url: string }[] };
   clients: { id: string; name: string }[]; leads: ClientLead[]; total: number; cut: boolean; statuses: string[];
   counts: Record<string, number>; channels: Record<string, number>; levels: Record<string, number>; todo: { hot: number; reply: number; overdue: number; new: number };
-  overview: { total: number; week: number; week_before: number; created: number[] }; retention_days: number;
+  overview: { total: number; week: number; week_before: number; created: number[] }; retention_days: number; taps?: Taps;
 };
 type Group = { key: string; leads: number; hot: number; won: number };
 export type InsightsData = {

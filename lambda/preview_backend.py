@@ -2,7 +2,7 @@
 
 A project with preview addresses switched on (preview.py) can also publish a backend to its preview side. It runs as its own
 function, sd-<slug>_preview (an underscore never occurs in a slug, so this can never be another student's web function), and the
-gateway sends a request to it when the request came in on <slug>.preview.<RootDomain> (the backend route function sets
+gateway sends a request to it when the request came in on <slug>-preview.<RootDomain> (the backend route function sets
 x-class-side; see gateway.py).
 
 State lives on the token item, inside the live backend's record: item["backend"]["preview"] = {state, function_name, runtime,
@@ -97,7 +97,7 @@ def environment(item):
     return item, {**own, **ai.env_for(item), **knowledge.env_for(item), **storage.preview_env_for(item), **auth.preview_env_for(item)}
 
 
-def publish(item, now):
+def publish(item, now, keep=True):
     _require(item, now)
     bucket, slug = os.environ["BUCKET"], item["slug"]
     key, s3 = upload_key(slug), backends.client("s3")
@@ -140,8 +140,14 @@ def publish(item, now):
     item = _save(item, state="creating", runtime=runtime, handler=handler, function_name=name, env_pending=p["env_pending"],
                  pending_sha=hashlib.sha256(body).hexdigest(), error="")
     import releases
-    if releases.keep_candidate(slug, "backend", key):  # what Make live publishes to the live backend (releases.py)
-        item = releases.note_candidate(item, "backend", now)
+    if keep:
+        if releases.keep_candidate(slug, "backend", key):  # what Make live publishes to the live backend (releases.py)
+            item = releases.note_candidate(item, "backend", now)
+    else:
+        try:
+            s3.delete_object(Bucket=bucket, Key=key)
+        except Exception:  # noqa: BLE001 best-effort cleanup after seeding
+            pass
     return item
 
 

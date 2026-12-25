@@ -74,3 +74,45 @@ test('the client form asks for one owner and marks a site another business has',
   await expect(dialog.getByText('in Alice Studio').first()).toBeVisible();
   await expectAccessible(page);
 });
+
+test('taps show beside the leads, Coverage warns, and tagging a site offers its lead card', async ({ page }) => {
+  await signInTeacher(page);
+  await page.goto('#/admin/leads');
+  const taps = page.getByRole('region', { name: 'Taps on contact links' });
+  await expect(taps).toContainText('18 Call');
+  await expect(taps).toContainText('17 WhatsApp');
+  await expect(page.getByText('1 site has contact links that nobody captures.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /frank/ })).toContainText('Not captured');
+  await expectAccessible(page);
+
+  await page.getByRole('row', { name: /frank/ }).getByRole('button', { name: 'frank' }).click();
+  const store = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Tag and store', exact: true }) }).last();
+  const offer = page.getByRole('dialog', { name: 'Switch the lead card on for frank?' });
+  await store.getByRole('button', { name: 'Client' }).click();
+  await offer.getByRole('button', { name: 'Cancel' }).click(); // nothing is switched on without a click
+  await store.getByRole('button', { name: 'Internal' }).click();
+  await offer.getByRole('button', { name: 'Switch on' }).click();
+  await expect(page.getByText('Lead card on for frank').first()).toBeVisible();
+  await page.goto('#/admin/leads?site=frank');
+  await expect(page.getByRole('row', { name: /frank/ }).first()).toContainText('On');
+  await expect(page.getByText('nobody captures')).toHaveCount(0);
+});
+
+test('the owner names an outside site and copies its script line', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signInTeacher(page);
+  await page.goto('#/admin/projects?q=alice');
+  await page.getByRole('list', { name: 'Projects' }).getByRole('listitem').first().getByRole('link').first().click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Features' }).click();
+  const card = page.getByRole('dialog').locator('section', { has: page.getByRole('heading', { name: 'Lead card', exact: true }) }).last();
+  await expect(card.getByRole('button', { name: 'Copy script line' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Outside sites…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Outside sites for alice' });
+  await dialog.getByLabel('Addresses').fill('https://www.old-site.example/');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(card.getByText('https://www.old-site.example', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Copy script line' }).click();
+  await expect(page.getByText('Script line copied').first()).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site="alice"');
+});

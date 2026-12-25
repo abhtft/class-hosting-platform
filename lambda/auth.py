@@ -166,6 +166,22 @@ def exchange_code(info, code, verifier, post=None):
     return token
 
 
+def signin_base(item):
+    """The one address an app signs visitors in on (docs/plans/F-alias-signin.md): its public name while it has one, else its real name.
+    The gateway sends a login started on the other address here first, because the sign-in cookie belongs to one host."""
+    return app_base(item.get("alias") or item["slug"])
+
+
+def _client_addresses(item, base):
+    """Return and sign-out addresses for the app's client: the sign-in address, the real name (kept, so a login already under way when the
+    address moves still finishes) and the preview host once it was added."""
+    real = app_base(item["slug"])
+    a = item.get("auth") or {}
+    callbacks = {base + CALLBACK_PATH, real + CALLBACK_PATH} | ({a["preview_callback"]} if a.get("preview_callback") else set())
+    logouts = {base + "/", real + "/"} | ({a["preview_logout"]} if a.get("preview_logout") else set())
+    return sorted(callbacks), sorted(logouts)
+
+
 def enable_app(item):
     """Give one student app its own client in the shared pool, with its own return address. Asking again changes nothing."""
     current = dict(item.get("auth") or {})
@@ -174,12 +190,13 @@ def enable_app(item):
     slug = item["slug"]
     try:
         pool = platform_pool()
-        base = app_base(slug)
+        base = signin_base(item)
         callback = base + CALLBACK_PATH
+        callbacks, logouts = _client_addresses({**item, "auth": {}}, base)
         client_id = client("cognito-idp").create_user_pool_client(
             UserPoolId=pool["pool_id"], ClientName=f"app-{slug}", GenerateSecret=False,
             AllowedOAuthFlows=["code"], AllowedOAuthFlowsUserPoolClient=True, AllowedOAuthScopes=SCOPES,
-            CallbackURLs=[callback], LogoutURLs=[base + "/"], SupportedIdentityProviders=[PROVIDER],
+            CallbackURLs=callbacks, LogoutURLs=logouts, SupportedIdentityProviders=[PROVIDER],
             ExplicitAuthFlows=["ALLOW_REFRESH_TOKEN_AUTH"], PreventUserExistenceErrors="ENABLED", EnableTokenRevocation=True,
         )["UserPoolClient"]["ClientId"]
     except ClientError as e:  # a plain message with the AWS error code (never the details), so the teacher can find the cause in the platform's log
@@ -235,6 +252,53 @@ def ensure_preview_addresses(item):
         print(f"could not add the preview addresses to the sign-in client: {e.response['Error'].get('Code')}")  # not fatal: the preview publishes without sign-in
         return item
     return db().update(item["pk"], {"auth": {**current, "preview_callback": callback, "preview_logout": base + "/"}})
+
+
+CLIENT_SETTINGS = ("ClientName", "AllowedOAuthFlows", "AllowedOAuthFlowsUserPoolClient", "AllowedOAuthScopes", "SupportedIdentityProviders",
+                   "ExplicitAuthFlows", "PreventUserExistenceErrors", "EnableTokenRevocation", "RefreshTokenValidity",
+                   "AccessTokenValidity", "IdTokenValidity", "TokenValidityUnits", "ReadAttributes", "WriteAttributes")
+
+
+def needs_signin_move(item):
+    """True when sign-in is on and the app still signs in on another address than signin_base (a public name set, changed or removed)."""
+    a = item.get("auth") or {}
+    return bool(a.get("enabled") and a.get("client_id")) and a.get("callback") != signin_base(item) + CALLBACK_PATH
+
+
+def sync_signin_address(item):
+    """Move the app's sign-in to signin_base: the client accepts the new return address, the record and the function's CLASS_AUTH_* values
+    follow. The client, its id and the session key stay, so nobody is signed out. A no-op when nothing has to move.
+    The client first accepts the old and the new addresses together; only once the function has the new values does it drop addresses no
+    longer used. If the function cannot take them (it is updating), the record is put back and the error is raised: sign-in keeps working
+    on the old address, and the next try moves it."""
+    if not needs_signin_move(item):
+        return item
+    current = dict(item["auth"])
+    base = signin_base(item)
+    callbacks, logouts = _client_addresses(item, base)
+    cognito = client("cognito-idp")
+
+    def set_addresses(found, cbs, outs):
+        keep = {k: found[k] for k in CLIENT_SETTINGS if k in found}
+        # update_user_pool_client resets every setting it is not given, so the client's own settings go back with the addresses
+        cognito.update_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"], **keep, CallbackURLs=cbs, LogoutURLs=outs)
+
+    try:
+        found = cognito.describe_user_pool_client(UserPoolId=current["pool_id"], ClientId=current["client_id"])["UserPoolClient"]
+        set_addresses(found, sorted(set(found.get("CallbackURLs") or []) | set(callbacks)), sorted(set(found.get("LogoutURLs") or []) | set(logouts)))
+    except ClientError as e:
+        raise PortalError(502, f"Could not move sign-in to the new address ({e.response['Error'].get('Code', 'AWS error')}). Sign-in still works on the old one.")
+    saved = db().update(item["pk"], {"auth": {**current, "callback": base + CALLBACK_PATH, "logout": base + "/"}})
+    try:
+        saved = apply_to_function(saved)
+    except Exception:
+        db().update(item["pk"], {"auth": current})  # the function still has the old values: keep the record saying so
+        raise
+    try:  # tidy up: an old public name's addresses go; failing here leaves one extra address on the client, nothing more
+        set_addresses(found, callbacks, logouts)
+    except ClientError as e:
+        print(f"could not drop the old sign-in addresses: {e.response['Error'].get('Code')}")
+    return saved
 
 
 def preview_env_for(item):

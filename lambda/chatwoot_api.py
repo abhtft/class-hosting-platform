@@ -1700,7 +1700,8 @@ def capture_contact(event, metrics, deps):
     try:
         leads_chat.seen(site=found["site"], tenant_id=found["tenant_id"], agent_id=event["agent_id"], contact_id=event.get("contact_id"),
                         name=contact.get("name", ""), phone=contact.get("phone", ""), email=contact.get("email", ""),
-                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"), missed=_bot_missed(metrics))
+                        channel=event.get("channel") or "", text=event.get("text") or "", handover_reason=metrics.get("handover"), missed=_bot_missed(metrics),
+                        code=event.get("lead_code") or "")
     except Exception as error:
         log("lead_capture_failed", agent=event.get("agent_id"), error=type(error).__name__)
 
@@ -1912,6 +1913,9 @@ def worker(event, context=None, now=None, deps=None):
     if not deps.store.begin(key, now):  # a second run of the same message (Lambda may deliver an event twice) does nothing: one claim, one POST
         log("already_handled", agent=agent_id, message=message_id)
         return {"skipped": "already_handled"}
+    text, code = leads_chat.take_code(event.get("text"))  # a WhatsApp link's code goes to the lead (capture_contact), never to the bot
+    if code:
+        event = {**event, "text": text, "lead_code": code}
     try:
         outcome = answer(event, deps, now)
     except Exception as error:  # a bug: record it, and let the error show

@@ -91,6 +91,12 @@ import trusted_ip
 
 RESERVED = {"sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews", "clients", "leads", "chat"}  # clients and leads: the client app's addresses (lead_clients.py)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}$")
+PREVIEW_SUFFIX = "-preview"
+
+
+def valid_slug(slug):
+    """True when slug matches SLUG_RE, is not reserved, and does not end with '-preview' (preview host suffix)."""
+    return bool(SLUG_RE.match(slug)) and slug not in RESERVED and not slug.endswith(PREVIEW_SUFFIX)
 GRACE_DAYS = platform_settings.value("tokens.graceDays")
 WARN_DAYS = platform_settings.value("tokens.warnDays")
 MAX_DAYS = platform_settings.value("tokens.maxDays")
@@ -319,8 +325,10 @@ legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site as a zip, for releases.save_live)
+seed_preview = lambda slug, site_zip_key: None  # noqa: E731  (app.py: seeds previews/<slug>/ from a saved live site zip)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
+contact_links = lambda slug: None  # noqa: E731  (app.py: how many call, WhatsApp and e-mail links sites/<slug>/ holds, for the leads Coverage list)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
 # A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
 mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)
@@ -625,17 +633,17 @@ def claim_slug(requested, student_name, token_id):
     """Teacher-set slug > slug from student name > random. Returns the slug now reserved for token_id."""
     if requested:
         slug = requested.strip().lower()
-        if not SLUG_RE.match(slug) or slug in RESERVED:
-            raise PortalError(400, "Slug must be 1-30 lowercase letters, digits or '-' and not a reserved name.")
+        if not valid_slug(slug):
+            raise PortalError(400, "Slug must be 1-30 lowercase letters, digits or '-', cannot end with '-preview', and must not be a reserved name.")
         if slug in legacy_names() or not db().put({"pk": f"slug#{slug}", "token": token_id}, if_absent=True):
             raise PortalError(409, f"The name '{slug}' is already taken.")
         return slug
     base = slugify(student_name)
-    candidates = [base] if base and base not in RESERVED and SLUG_RE.match(base) else []
+    candidates = [base] if base and valid_slug(base) else []
     candidates += [f"{base[:23]}-{secrets.token_hex(2)}" if base else random_slug() for _ in range(5)]
     for slug in candidates:
         slug = slug.strip("-")
-        if SLUG_RE.match(slug) and slug not in RESERVED and slug not in legacy_names() and db().put({"pk": f"slug#{slug}", "token": token_id}, if_absent=True):
+        if valid_slug(slug) and slug not in legacy_names() and db().put({"pk": f"slug#{slug}", "token": token_id}, if_absent=True):
             return slug
     raise PortalError(500, "Could not find a free site name. Try setting one explicitly.")
 
@@ -1031,7 +1039,9 @@ def dispatch(method, path, body, event, now, site_url):
         leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads
-            item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads)
+            if "origins" in body and actor["role"] != "owner":  # another site's address: the owner's own decision
+                raise PortalError(403, "Only the owner can let an outside site use the lead card.")
+            item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads, links_of=contact_links)
             return reply(200, token=view(item, now, site_url), pages=pages)
         chat_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/studio-chat", path)
         if chat_set and method in ("GET", "POST"):  # Studio chat on client sites: the switch, the linked bot and the site's audience (site_chat_switch.py)

@@ -195,6 +195,138 @@ status, body = upload(student, {"index.html": "<h1>v5</h1>"})
 assert status == 200 and body["url"] == "https://claude1.example.com/" and folder("basera") == []
 print("  ok  removing the public name leaves the site as it was")
 
+# ---- Google sign-in follows the public name (docs/plans/F-alias-signin.md) ----
+import auth  # noqa: E402
+import backends  # noqa: E402
+from botocore.exceptions import ClientError  # noqa: E402
+
+
+class FakeCognito:
+    def __init__(self, fail=False):
+        self.clients, self.calls, self.fail = {}, [], fail
+
+    def describe_user_pool_client(self, UserPoolId, ClientId):
+        self.calls.append(("describe", ClientId))
+        return {"UserPoolClient": {"ClientName": "app-signin1", "AllowedOAuthFlows": ["code"], "CallbackURLs": ["https://signin1.example.com/api/auth/callback"],
+                                   "LogoutURLs": ["https://signin1.example.com/"], **self.clients.get(ClientId, {})}}
+
+    def update_user_pool_client(self, UserPoolId, ClientId, **kw):
+        if self.fail:
+            raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "x"}}, "UpdateUserPoolClient")
+        self.calls.append(("update", ClientId))
+        self.clients[ClientId] = kw
+
+
+REAL_CB, PUB_CB = "https://signin1.example.com/api/auth/callback", "https://pubsign.example.com/api/auth/callback"
+cog = FakeCognito()
+backends._clients["cognito-idp"] = cog
+_, made2 = call("POST", "/api/admin/tokens", {"days": 30, "student_name": "Sign In", "slug": "signin1"}, admin)
+sid, stok = made2["item"]["id"], made2["token"]
+signin_student = call("POST", "/api/student/login", {"token": stok})[1]["session"]
+assert upload(signin_student, {"index.html": "<h1>s1</h1>"})[0] == 200
+auth_on = {"enabled": True, "client_id": "c1", "pool_id": "p1", "domain": "d", "session_key": "k" * 43, "callback": REAL_CB, "logout": "https://signin1.example.com/"}
+portal.db().update("tok#" + sid, {"auth": auth_on})
+assert set_name(sid, "pubsign")[0] == 200
+a = portal.db().get("tok#" + sid)["auth"]
+assert a["callback"] == PUB_CB and a["logout"] == "https://pubsign.example.com/" and a["client_id"] == "c1" and a["session_key"] == "k" * 43, a
+assert cog.clients["c1"]["CallbackURLs"] == [PUB_CB, REAL_CB], "the client keeps the real name's address, so a login under way still finishes"
+assert cog.clients["c1"]["LogoutURLs"] == ["https://pubsign.example.com/", "https://signin1.example.com/"]
+assert cog.clients["c1"]["ClientName"] == "app-signin1" and cog.clients["c1"]["AllowedOAuthFlows"] == ["code"], "the client's own settings go back with the addresses"
+calls = len(cog.calls)
+assert auth.sync_signin_address(portal.db().get("tok#" + sid))["auth"]["callback"] == PUB_CB and len(cog.calls) == calls, "nothing to move: no Cognito call"
+print("  ok  setting a public name moves Google sign-in there; the client id, the session key and the real name's address stay")
+
+# the gateway sends a login on the other address to the sign-in address, and nothing else
+class FakeFunctions:
+    def __init__(self):
+        self.env, self.busy = {"sd-signin1": {"MY_OWN": "1"}}, False
+
+    def get_function_configuration(self, FunctionName):
+        return {"Environment": {"Variables": dict(self.env[FunctionName])}}
+
+    def update_function_configuration(self, FunctionName, Environment, **kw):
+        if self.busy:
+            raise ClientError({"Error": {"Code": "ResourceConflictException", "Message": "x"}}, "UpdateFunctionConfiguration")
+        self.env[FunctionName] = dict(Environment["Variables"])
+
+
+functions = FakeFunctions()
+backends._clients["lambda"] = functions
+portal.db().update("tok#" + sid, {"backend": {"enabled": True, "state": "ready", "function_name": "sd-signin1", "runs_limit": 100, "runs_period": "month"}})
+gateway._cache.clear()
+seen.clear()
+
+
+def gw(label, path, method="GET", query="next=%2Fjoin", side=None):
+    headers = {"x-origin-secret": "s3cr3t", "x-viewer-ip": "9.9.9.9", **({"x-class-side": side} if side else {})}
+    event = {"rawPath": f"/b/{label}{path}", "rawQueryString": query, "headers": headers, "body": None,
+             "requestContext": {"http": {"method": method, "sourceIp": "10.0.0.1"}}}
+    gateway._cache.clear()
+    with contextlib.redirect_stdout(io.StringIO()):
+        return gateway.handler(event, None, now=int(time.time()))
+
+
+out = gw("signin1", "/auth/login")
+assert out["statusCode"] == 302 and out["headers"]["location"] == "https://pubsign.example.com/api/auth/login?next=%2Fjoin", out
+assert out["headers"]["cache-control"] == "no-store" and seen == [], "the function is not called for a bounce"
+assert gw("signin1", "/auth/login", query="")["headers"]["location"] == "https://pubsign.example.com/api/auth/login"
+assert gw("pubsign", "/auth/login")["statusCode"] == 200 and seen == ["sd-signin1"], "on the sign-in address the app's own login runs"
+for label, path, method in (("signin1", "/auth/callback", "GET"), ("signin1", "/auth/me", "GET"), ("signin1", "/auth/login", "POST"), ("signin1", "/hello", "GET")):
+    assert gw(label, path, method)["statusCode"] == 200, (label, path, method)
+assert seen == ["sd-signin1"] * 5, seen
+print("  ok  the gateway sends a login on the real name to the public name; the callback, other routes and other methods go to the app as before")
+
+# a failure never undoes the name change; the next live publish moves sign-in
+cog.fail = True
+logged, real_log = [], portal.log
+portal.log = lambda what, **kw: logged.append(what) or real_log(what, **kw)
+status, body = set_name(sid, "pubsign2")
+portal.log = real_log
+assert status == 200 and body["token"]["alias"] == "pubsign2", body
+assert "public_name_signin_failed" in logged, logged
+assert portal.db().get("tok#" + sid)["auth"]["callback"] == PUB_CB, "the record still names the address the function signs in on"
+out = gw("pubsign2", "/auth/login")
+assert out["statusCode"] == 302 and out["headers"]["location"].startswith("https://pubsign.example.com/"), "until it moves, logins go where sign-in works"
+status, body = upload(signin_student, {"index.html": "<h1>s2</h1>"})
+assert status == 200 and "Google sign-in could not move" in body["warning"], body
+cog.fail = False
+status, body = upload(signin_student, {"index.html": "<h1>s3</h1>"})
+assert status == 200 and "warning" not in body, body
+assert portal.db().get("tok#" + sid)["auth"]["callback"] == "https://pubsign2.example.com/api/auth/callback"
+assert "https://pubsign.example.com/api/auth/callback" not in cog.clients["c1"]["CallbackURLs"], "an old public name's address is dropped"
+env = functions.env["sd-signin1"]
+assert env["CLASS_AUTH_REDIRECT"] == "https://pubsign2.example.com/api/auth/callback" and env["CLASS_AUTH_HOME"] == "https://pubsign2.example.com/" and env["MY_OWN"] == "1"
+assert env["CLASS_AUTH_CLIENT_ID"] == "c1" and env["CLASS_AUTH_KEY"] == "k" * 43, "same client and session key: nobody is signed out"
+# the function is busy: the record is put back, so it keeps naming what the function signs in on
+functions.busy = True
+before = dict(portal.db().get("tok#" + sid)["auth"])
+assert set_name(sid, "pubsign9")[0] == 200
+assert portal.db().get("tok#" + sid)["auth"] == before and functions.env["sd-signin1"]["CLASS_AUTH_REDIRECT"] == before["callback"]
+assert before["callback"] in cog.clients["c1"]["CallbackURLs"], "the client still accepts the address the function signs in on"
+out = gw("pubsign9", "/auth/login")
+assert out["headers"]["location"].startswith("https://pubsign2.example.com/"), "logins still go where sign-in works"
+functions.busy = False
+assert set_name(sid, "pubsign2")[0] == 200 and portal.db().get("tok#" + sid)["auth"]["callback"] == "https://pubsign2.example.com/api/auth/callback"
+print("  ok  a failed move keeps the name and warns on publish; the next live publish moves sign-in")
+
+# a site whose public name was set before this change heals on its next live publish; removing the name moves sign-in back
+portal.db().update("tok#" + sid, {"auth": {**portal.db().get("tok#" + sid)["auth"], "callback": REAL_CB, "logout": "https://signin1.example.com/"}})
+assert upload(signin_student, {"index.html": "<h1>s4</h1>"})[0] == 200
+assert portal.db().get("tok#" + sid)["auth"]["callback"] == "https://pubsign2.example.com/api/auth/callback"
+assert set_name(sid, "")[0] == 200
+a = portal.db().get("tok#" + sid)["auth"]
+assert a["callback"] == REAL_CB and cog.clients["c1"]["CallbackURLs"] == [REAL_CB], a
+assert gw("signin1", "/auth/login")["statusCode"] == 200, "one address again: no bounce"
+print("  ok  an older public name heals on the next live publish; removing the name moves sign-in back to the real name")
+
+# a site with sign-in off makes no Cognito call
+portal.db().update("tok#" + sid, {"auth": {"enabled": False}})
+calls = len(cog.calls)
+assert set_name(sid, "pubsign3")[0] == 200 and upload(signin_student, {"index.html": "<h1>s5</h1>"})[0] == 200 and len(cog.calls) == calls
+assert gw("signin1", "/auth/login")["statusCode"] == 200
+set_name(sid, "")
+print("  ok  with sign-in off nothing about sign-in changes")
+
 # ---- a revoked project cannot be given a name, but its name can still be removed ----
 call("POST", f"/api/admin/tokens/{pid}/revoke", {}, admin)
 status, body = set_name(pid, "basera")

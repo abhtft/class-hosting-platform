@@ -14,7 +14,7 @@ export const REGION = 'us-east-1'; // CloudFront certificates must live here, so
 export const STATEFUL = new Set(['AWS::DynamoDB::Table', 'AWS::S3::Bucket', 'AWS::SSM::Parameter', 'AWS::SecretsManager::Secret', 'AWS::CloudFront::Distribution']);
 // every feature is installed by default; each stays OFF for every student until the teacher switches it on for that student
 export const FEATURES = { backend: 'BackendEnabled', ai: 'AiEnabled', gemini: 'AiGeminiEnabled', storage: 'StorageEnabled', knowledge: 'KnowledgeEnabled', traces: 'TracesEnabled', worker: 'WorkerEnabled', connector: 'ConnectorEnabled', leads: 'LeadsEnabled', preview: 'PreviewEnabled' };
-export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 'traces', 'customdomains']; // the compute worker (a machine that costs money while on) is never part of "everything": it is asked for with --enable worker. The Claude connector is opt-in too (--enable connector): it is a new way to sign in. Lead analytics is opt-in (--enable leads): it is a public form endpoint. Preview addresses are opt-in (--enable preview, docs/PREVIEW.md): they need a certificate for a second name, and live sites then change only with Make live.
+export const ALL_FEATURES = ['backend', 'ai', 'gemini', 'storage', 'knowledge', 'traces', 'customdomains', 'preview']; // the compute worker (a machine that costs money while on) is never part of "everything": it is asked for with --enable worker. The Claude connector is opt-in too (--enable connector): it is a new way to sign in. Lead analytics is opt-in (--enable leads): it is a public form endpoint. Preview addresses (<site>-preview.<domain>) are on by default when the platform has its own domain (and off in try mode).
 export const FEATURE_NAMES = [...Object.keys(FEATURES), 'customdomains']; // customdomains has three parameters (ids), not one true/false
 const NEEDS = { ai: ['backend'], gemini: ['backend', 'ai'], storage: ['backend'], knowledge: ['backend'], traces: ['backend'], customdomains: ['backend'] };
 const STACK_RE = /^[A-Za-z][A-Za-z0-9-]{0,40}$/;
@@ -207,16 +207,17 @@ export const repoVersion = (ctx) => { try { return readFileSync(join(ctx.repo, '
 
 /** Check the choices and return them in their final form. Everything a teacher can choose is here. */
 export function normalise(input) {
-  const features = new Set(input.features ?? ALL_FEATURES); // none given = all (the teacher can still choose fewer with --features)
+  const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
+  if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
+  const defaults = domain ? ALL_FEATURES : ALL_FEATURES.filter((f) => f !== 'preview');
+  const features = new Set(input.features ?? defaults); // none given = all (including preview when a domain is set; the teacher can still choose fewer with --features)
   for (const f of [...features]) {
     if (!FEATURE_NAMES.includes(f)) throw new InstallError(`Unknown feature "${f}".`, `Choose from: ${FEATURE_NAMES.join(', ')}.`);
     for (const need of NEEDS[f] ?? []) features.add(need); // gemini brings ai and backend, ai brings backend
   }
   const stack = input.stack || DEFAULT_STACK;
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
-  const domain = (input.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\*\./, '');
-  if (domain && !DOMAIN_RE.test(domain)) throw new InstallError(`"${input.domain}" is not a valid domain name (for example apps.example.com).`);
-  if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>.preview.<your domain>.');
+  if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>-preview.<your domain>.');
   return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
 }
 
@@ -475,8 +476,8 @@ export async function ensureCertificate(ctx, domain) {
   return { arn, issued: cert?.Status === 'ISSUED', record: record ? { type: record.Type, name: record.Name, value: record.Value } : null };
 }
 
-/** The names a platform's certificate must cover. A wildcard covers one level only, so the preview addresses need a name of their own. */
-export const certificateNames = (domain, preview) => [`*.${domain}`, ...(preview ? [`*.preview.${domain}`] : [])];
+/** The names a platform's certificate must cover. Preview addresses (<site>-preview.<domain>) sit at the same wildcard level as live sites. */
+export const certificateNames = (domain, _preview) => [`*.${domain}`];
 
 const ACM_ARN = /^arn:aws[\w-]*:acm:us-east-1:\d{12}:certificate\/[\w-]+$/;
 
@@ -492,7 +493,7 @@ export function certificateFor(ctx, domain, { preview = false, given = '', curre
     const names = new Set([c.DomainName, ...(c.SubjectAlternativeNames ?? [])]);
     return { arn, status: c.Status ?? 'unknown', missing: wanted.filter((n) => !names.has(n)) };
   };
-  const request = `aws acm request-certificate --region ${REGION}${ctx.profile ? ` --profile ${ctx.profile}` : ''} --domain-name "${wanted[0]}"${preview ? ` --subject-alternative-names "${wanted[1]}"` : ''} --validation-method DNS`;
+  const request = `aws acm request-certificate --region ${REGION}${ctx.profile ? ` --profile ${ctx.profile}` : ''} --domain-name "${wanted[0]}"${wanted[1] ? ` --subject-alternative-names "${wanted[1]}"` : ''} --validation-method DNS`;
   if (given) {
     if (!ACM_ARN.test(given)) throw new InstallError(`"${given}" is not the ARN of a certificate in ${REGION}.`, `It looks like arn:aws:acm:${REGION}:<account>:certificate/<id>.`);
     const found = look(given);
@@ -547,7 +548,6 @@ export async function smoke(ctx, portalUrl) {
 export async function install(ctx, input) {
   const say = ctx.progress ?? (() => {});
   const config = normalise({ ...input, profile: ctx.profile, stack: ctx.stack });
-  if (config.features.includes('preview')) throw new InstallError('Preview addresses are switched on after the install.', `Install first, then run:  ${cli(ctx)} plan --enable preview   (docs/PREVIEW.md)`);
   const alerts = validateAlerts(input);
   let found = preflight(ctx);
   if (found.stackStatus === 'CREATE_IN_PROGRESS') { // an earlier session was closed while AWS was still building the stack
@@ -746,8 +746,7 @@ export async function plan(ctx, change = {}) {
   const count = (a) => items.filter((i) => i.action === a).length;
   return { ok: true, planId: id, fromVersion: state.installedVersion, toVersion: repoVersion(ctx), adds: count('Add'), modifies: count('Modify'), removes: count('Remove'),
     replacements: items.filter((i) => i.replacement !== 'False').length, blocked: risky.length > 0, items,
-    ...(previewNew ? { records: [{ type: 'CNAME', name: `*.preview.${config.domain}`, value: live.outputs.DistributionDomain, for: 'the preview addresses: add it before you apply' }],
-      next: 'This plan switches preview addresses on. Once it is applied, the code of EVERY live site on this platform changes only with Make live in the portal: older kits and old deploy keys are refused (docs/PREVIEW.md).' } : {}),
+    ...(previewNew ? { next: 'This plan switches preview addresses on. Once it is applied, the code of EVERY live site on this platform changes only with Make live in the portal: older kits and old deploy keys are refused (docs/PREVIEW.md).' } : {}),
     message: risky.length ? `Blocked: this change would replace or remove data-holding resources (${risky.map((r) => r.id).join(', ')}). Nothing was changed.`
       : `This update adds ${count('Add')}, modifies ${count('Modify')} and removes ${count('Remove')} resources and replaces no data. Apply it with plan id ${id}.` };
 }

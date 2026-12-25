@@ -148,7 +148,7 @@ test('a person with leads and a bot moves between them with the buttons at the b
   await page.addInitScript((expires) => localStorage.setItem('leads-client-session', JSON.stringify({ session: 'test-session', expires_at: expires })), now + 3600);
   const data = list('owner', true);
   const client = { ...data.client, links: [{ title: 'Approve your bot plan', url: 'https://studio.example.com/plan/abc' }],
-    site_info: [{ slug: 'bright', name: 'Bright Classes', interests: [], url: 'https://bright.example.com/', preview_url: 'https://bright.preview.example.com/' }] };
+    site_info: [{ slug: 'bright', name: 'Bright Classes', interests: [], url: 'https://bright.example.com/', preview_url: 'https://bright-preview.example.com/' }] };
   await page.route(/\/api\/client\/leads/, (route) => route.fulfill({ json: { ...data, client } }));
   await page.goto('/leads.html');
   const nav = page.getByRole('navigation', { name: 'Sections' });

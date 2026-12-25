@@ -422,6 +422,18 @@ event["body"] = json.dumps({"value": "a" * 200000})
 assert storage_api.handler(event, now=now)["statusCode"] == 413
 print("  ok  unknown routes, bad JSON and oversized bodies get clear errors")
 
+# ---------- 13a. an entry of the site's own form becomes a lead: the storage function only asks the leads function ----------
+import leads_chat  # noqa: E402
+assert api(a_key, "POST", "/v1/leads", {"phone": "1"}) == (200, {"saved": False, "outcome": "not_installed"})
+assert api(a_key, "POST", "/v1/leads", {})[0] == 400 and api(None, "POST", "/v1/leads", {"phone": "1"})[0] == 401
+asked = []
+leads_chat._client["c"] = type("L", (), {"invoke": lambda self, **k: asked.append(json.loads(k["Payload"])) or {"Payload": io.BytesIO(b'{"outcome": "new"}')}})()
+os.environ["LEADS_FUNCTION"] = "leads-fn"
+assert api(a_key, "POST", "/v1/leads", {"phone": "1", "site": b_slug}) == (200, {"saved": True, "outcome": "new"}) and asked[0]["site"] == a_slug
+os.environ.pop("LEADS_FUNCTION")
+leads_chat._client.clear()
+print("  ok  POST /v1/leads: the site comes from the key, and the storage function writes no lead itself")
+
 # ---------- 13b. "delete my account" in the app removes that site's leads by e-mail (EU3) ----------
 import contextlib  # noqa: E402
 import leads  # noqa: E402

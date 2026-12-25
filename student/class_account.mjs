@@ -33,6 +33,9 @@ const SCAN_MAX_PER_COLLECTION = 1000;
 const config = { under18: false, scan: SCAN_DEFAULT };
 const floors = new Map(); // user id -> { at, value }: "sign out everywhere" is read at most every 30 seconds per visitor
 
+/** What the app said in configure(): people under 18 may use it. class_forms asks before it sends a contact entry on. */
+export const isUnder18 = () => config.under18;
+
 /**
  * Call once at the top of your backend. under18: true when people under 18 may use the app (it then keeps the least).
  * scanCollections: collections where records carry { visitor: <id> } (feedback, form entries). "Delete my account" also removes this visitor's

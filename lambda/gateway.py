@@ -16,9 +16,11 @@ preview function sd-<slug>_preview instead (preview_backend.py), under the same 
 import base64
 import hashlib
 import json
+import os
 import random
 import re
 import time
+import urllib.parse
 
 from botocore.exceptions import ClientError
 
@@ -39,6 +41,26 @@ STRIP_REQUEST_HEADERS = {"x-origin-secret", "x-viewer-ip", "x-class-side"}
 DROP_RESPONSE_HEADERS = {"transfer-encoding", "connection", "content-length", "keep-alive"}
 
 _cache = {}
+
+
+def signin_bounce(item, label, side, event, rest):
+    """A Google sign-in started on the address the app does not sign in on goes to the one it does first (docs/plans/F-alias-signin.md): the
+    sign-in cookie belongs to one host, and Google always comes back to the app's return address. The host comes only from that stored
+    address, never from the request. Live side, GET /auth/login only; None for everything else."""
+    if side != "live" or rest != "/auth/login":
+        return None
+    if ((event.get("requestContext") or {}).get("http") or {}).get("method", "GET") != "GET":
+        return None
+    a = item.get("auth") or {}
+    root = os.environ.get("ROOT_DOMAIN", "").lower()
+    host = (urllib.parse.urlparse(str(a.get("callback") or "")).hostname or "").lower()
+    if not (a.get("enabled") and root and host.endswith("." + root)):
+        return None
+    if host[: -len(root) - 1] == label:
+        return None
+    query = event.get("rawQueryString") or ""
+    return {"statusCode": 302, "headers": {"location": f"https://{host}/api/auth/login" + (f"?{query}" if query else ""), "cache-control": "no-store"},
+            "body": ""}
 
 
 def reply(status, headers=None, **body):
@@ -65,8 +87,12 @@ def handler(event, context=None, now=None):
     if side == "preview" and not preview_mod.enabled():
         return reply(404, error="not_found")
     item = load_token(slug, now, side)
+    label = slug  # the name in the address the visitor used: the real name or the public name
     if item:
         slug = item["slug"]  # a public name (alias.py) reaches the same site: its allowance and counters belong to the real name
+        bounce = signin_bounce(item, label, side, event, rest)
+        if bounce:
+            return bounce
     reserved = rest in ("/_feedback", "/_jobs") or rest.startswith(("/_feedback/", "/_jobs/"))
     if side == "preview" and reserved:  # a preview's test messages and jobs would land in the live site's inbox and queue
         return reply(404, error="live_only", message="This works on the live site only, not on a preview.")

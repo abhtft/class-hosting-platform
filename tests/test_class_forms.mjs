@@ -1,7 +1,7 @@
 // The kit's public-form helper for Node (student/class_forms.mjs): the same behaviour as the Python helper (tests/test_class_forms.py).
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -71,6 +71,43 @@ try {
   forms.configure();
   assert.equal((await call('GET', '/forms/contact/entries', undefined, session('o1', OWNER)))[0], 403);
   say('only the owner reads the entries, newest first');
+
+  // ---- a contact entry also becomes a lead (class_leads), and nothing about that can fail the form ----
+  const account = await load('class_account.mjs');
+  const leads = await load('class_leads.mjs');
+  const file = join(work, 'leads.jsonl');
+  const lines = () => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  const before = lines().length;
+  const PHONE = ['98', '7654', '3210'].join('');
+  const mail = ['ana', 'mail.test'].join('@');
+  const out = await forms.handle({ rawPath: '/forms/contact', requestContext: { http: { method: 'POST', sourceIp: '198.51.100.20' } },
+    headers: { Referer: 'https://ana.example.com/fees?utm_campaign=diwali&x=1' }, body: JSON.stringify({ fields: { name: 'Ana', reply: PHONE, message: 'Call me' } }) });
+  assert.equal(out.statusCode, 201);
+  assert.deepEqual(lines().slice(before), [{ name: 'Ana', phone: PHONE, page: '/fees', note: 'Call me', utm_campaign: 'diwali' }]);
+  assert.equal((await call('POST', '/forms/contact', { fields: { reply: mail, message: 'Hi' } }, undefined, '198.51.100.21'))[0], 201);
+  assert.deepEqual(lines().at(-1), { email: mail, note: 'Hi' });
+  const count = lines().length;
+  assert.equal((await call('POST', '/forms/contact', { fields: { message: 'no way to answer' } }, undefined, '198.51.100.21'))[0], 201);
+  assert.equal((await call('POST', '/forms/survey', { fields: { phone: PHONE } }, undefined, '198.51.100.21'))[0], 201);
+  account.configure({ under18: true });
+  assert.equal((await call('POST', '/forms/contact', { fields: { reply: PHONE, message: 'I am 12' } }, undefined, '198.51.100.21'))[0], 201);
+  account.configure();
+  assert.equal(lines().length, count, 'no contact, another form, or an app for under 18: nothing is sent');
+  assert.deepEqual(await leads.save({ name: 'Ana' }), { saved: false, outcome: 'contact' });
+  const realFetch = globalThis.fetch;
+  Object.assign(process.env, { CLASS_STORAGE_URL: 'https://storage.test', CLASS_STORAGE_KEY: 'k' });
+  const asked = [];
+  const answers = { '/v1/leads': () => new Response(JSON.stringify({ saved: false, outcome: 'off' })) };
+  globalThis.fetch = async (url, init) => { const path = new URL(url).pathname; asked.push([init.method, path, init.body]); return (answers[path] ?? (() => new Response('{}')))(); };
+  assert.deepEqual(await leads.save({ phone: PHONE, message: 'x' }), { saved: false, outcome: 'off' });
+  assert.deepEqual(asked, [['POST', '/v1/leads', JSON.stringify({ phone: PHONE, note: 'x' })]]);
+  answers['/v1/leads'] = () => { throw new Error('down'); };
+  assert.deepEqual(await leads.save({ phone: PHONE }), { saved: false, outcome: 'unavailable' });
+  assert.equal((await call('POST', '/forms/contact', { fields: { reply: PHONE, message: 'x' } }, undefined, '198.51.100.22'))[0], 201);
+  globalThis.fetch = realFetch;
+  delete process.env.CLASS_STORAGE_URL;
+  delete process.env.CLASS_STORAGE_KEY;
+  say('a contact entry with a number or an e-mail also becomes a lead; other forms and under-18 apps do not; a failure never fails the form');
 
   process.env.AWS_LAMBDA_FUNCTION_NAME = 'sd-ana';
   delete process.env.CLASS_STORAGE_DIR;

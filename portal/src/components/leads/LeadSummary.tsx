@@ -6,8 +6,8 @@ import { ChartCard, Kpi } from '@/components/charts/ChartCard';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { Segmented } from '@/components/ui/segmented';
 import { num, pct } from '@/lib/format';
-import { funnel, type Status } from '@/lib/lead-model';
-import { CHANNEL, LEAD_WORDS } from '@/lib/lead-words';
+import { funnel, type Status, type Taps } from '@/lib/lead-model';
+import { CHANNEL, LEAD_WORDS, TAP, TAP_WORDS } from '@/lib/lead-words';
 
 export function LeadKpis({ total, totalSub, fresh, week, weekBefore, won, closed }: {
   total: number; totalSub: string; fresh: number; week: number; weekBefore: number; won: number; closed: number;
@@ -66,5 +66,36 @@ export function LeadGraphs({ counts, points, channels, links, onStatus, note }: 
         {bars}
       </ChartCard>
     </div>
+  );
+}
+
+const TapList = ({ title, rows }: { title: string; rows: Taps['pages'] }) => (rows.length ? (
+  <div className="min-w-40 flex-1">
+    <div className="text-xs font-medium text-muted">{title}</div>
+    <ul className="m-0 mt-1 list-none p-0 text-sm">
+      {rows.slice(0, 5).map((r) => <li key={r.name} className="flex justify-between gap-3"><span className="min-w-0 truncate">{r.name}</span><span className="tabular-nums">{num(r.count)}</span></li>)}
+    </ul>
+  </div>
+) : null);
+
+/** How often visitors tapped Call, WhatsApp or E-mail, beside the leads. Nothing while a server from before the taps answers. */
+export function LeadTaps({ taps }: { taps?: Taps }) {
+  if (!taps) return null;
+  return (
+    <section aria-label={TAP_WORDS.title} className="mb-4 rounded-lg border border-border bg-surface px-3 py-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+        <h2 className="m-0 text-sm font-semibold">{TAP_WORDS.title}</h2>
+        {Object.entries(TAP).map(([kind, label]) => (
+          <span key={kind} className="text-sm"><b className="tabular-nums">{num(taps.kinds[kind] ?? 0)}</b> <span className="text-muted">{label}</span></span>
+        ))}
+      </div>
+      <p className="m-0 mt-1 text-xs text-muted">{TAP_WORDS.text(taps.days)}</p>
+      {taps.pages.length || taps.campaigns.length ? (
+        <div className="mt-2 flex flex-wrap gap-4">
+          <TapList title={TAP_WORDS.pages} rows={taps.pages} />
+          <TapList title={TAP_WORDS.campaigns} rows={taps.campaigns} />
+        </div>
+      ) : null}
+    </section>
   );
 }
