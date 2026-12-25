@@ -257,7 +257,7 @@ def put_agent(store, tenant, name, body, now):
         return problem(409, "changed", "The agent was changed by another call at the same moment. Read it and try again.")
     if archived is not None:
         log("agent_archived" if archived else "agent_restored", tenant=tenant["tenant_id"], agent=name)
-    if "websites" in settings or "display_name" in settings:
+    if "websites" in settings or "display_name" in settings or updated.get("enabled") != existing.get("enabled"):
         link_sites(store, tenant, updated, existing.get("websites") or [], now)
     if "testers" in settings:
         link_testers(store, tenant, updated, existing.get("testers") or [], now)
@@ -276,7 +276,8 @@ def sites_taken(store, tenant, sites):
 
 
 def link_sites(store, tenant, agent, before, now):
-    """Make the site# links match the agent's websites: write or refresh each (the name people see travels with it), drop the ones it no longer lists, and
+    """Make the site# links match the agent's websites: write or refresh each (the name people see travels with it, and `off` while the agent is switched off,
+    so the chat bubble does not show and the portal can say why), drop the ones it no longer lists, and
     take a site moved here from another agent of the same business off that agent's list. Best effort after the agent is saved; logged, never raised."""
     name, sites = agent["agent_id"], list(agent.get("websites") or [])
     try:
@@ -291,7 +292,8 @@ def link_sites(store, tenant, agent, before, now):
                 continue  # taken between the check and here: left as it is
             if isinstance(link, dict) and link.get("agent_id") not in (None, name):
                 drop_site(store, tenant, link["agent_id"], slug, now)
-            store.put(reg.site_key(slug), {"pk": reg.site_key(slug), "tenant_id": tenant["tenant_id"], "agent_id": name, "display_name": agent.get("display_name") or "", "updated_at": now})
+            off = {} if agent.get("enabled") is True else {"off": True}
+            store.put(reg.site_key(slug), {"pk": reg.site_key(slug), "tenant_id": tenant["tenant_id"], "agent_id": name, "display_name": agent.get("display_name") or "", "updated_at": now, **off})
     except Exception as error:
         log("site_links_failed", tenant=tenant["tenant_id"], agent=name, error=type(error).__name__)
 

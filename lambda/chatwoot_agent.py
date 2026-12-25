@@ -253,6 +253,28 @@ def passages_text(hits, limit):
     return "\n\n".join(blocks) or "No passages found."
 
 
+def _answer_from_books(config, text, tenant_id, metrics, search, llm, deadline, context, seen_sources):
+    """The one extra turn for a final answer that rested on no book search and no tool result: the books are searched and, when they are sure, the model gets the
+    passages under the books route's own rules. ("", []) when they are not sure or no time is left (the customer then gets the fallback). At most one model call."""
+    try:
+        found = search(tenant_id, config["collections"], text)
+    except Exception as error:
+        raise engine.RuntimeFailure("retrieval_error", {**metrics, "error": type(error).__name__}) from None
+    metrics.update(tokens=metrics["tokens"] + found["tokens"], cost_micro=metrics["cost_micro"] + found["cost_micro"], hits=metrics["hits"] + len(found["hits"]), checked_books=True)
+    if not found["confident"] or (deadline is not None and deadline - time.monotonic() < MODEL_MIN_S):
+        return "", []
+    messages, included = engine.build_messages(config, text, found["hits"], None, context)
+    seen_sources.update({(hit["doc"], hit["page"]): True for hit in included})
+    started = time.monotonic()
+    try:
+        answered = llm(messages, engine.LLM_MAX_TOKENS, **{k: config[k] for k in ("provider", "model", "no_fallback") if config.get(k)})
+    except Exception as error:
+        raise engine.RuntimeFailure("llm_error", {**metrics, "error": type(error).__name__}) from None
+    metrics.update(llm_ms=metrics["llm_ms"] + int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answered["tokens"],
+                   cost_micro=metrics["cost_micro"] + answered["cost_micro"], sources=[[doc, page] for doc, page in seen_sources])
+    return engine.take_media(config, text, context, answered["text"], metrics)
+
+
 # ---------- the runtime's hook ----------
 
 def schedule_tool(config, tenant_id, metrics, deadline, failed):
@@ -370,7 +392,13 @@ def answer(config, text, tenant_id, metrics, result, search, llm, deadline=None,
         raise engine.RuntimeFailure("tool_failed", metrics)
     raw, picked = engine.take_media(config, text, context, outcome["answer"], metrics)
     reply = engine.clean_answer(raw, config["max_answer_chars"]) if outcome["status"] == "done" else ""
-    if reply and not engine.not_sure(reply):
+    grounded = any(step["kind"] == "tool" and step.get("tool") != "calculate" and not step.get("failed") for step in outcome["trace"])
+    if reply and not engine.not_sure(raw) and not grounded:  # the model answered from its own head: it is not sent as it is
+        raw, picked, reply = "", [], ""
+        if not books_tried:  # books that were already tried did not answer, so there is nothing more to show the model
+            raw, picked = _answer_from_books(config, text, tenant_id, metrics, search, llm, deadline, context, seen_sources)
+            reply = engine.clean_answer(raw, config["max_answer_chars"])
+    if reply and not engine.not_sure(raw):
         if picked:
             metrics["media"] = [item["id"] for item in picked]
         return result("agent", reply)

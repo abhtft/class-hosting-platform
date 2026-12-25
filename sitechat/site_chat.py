@@ -150,7 +150,7 @@ def clean_link(link):
 
 
 def refusal(item, link, origin, now, environ=None):
-    """None when the bubble may talk for this site, else a code: no_site, origin, off, not_active or no_bot. An unknown site and a wrong origin give
+    """None when the bubble may talk for this site, else a code: no_site, origin, off, not_active, no_bot or bot_off (the agent is switched off in Studio). An unknown site and a wrong origin give
     the browser the same answer, so a stranger learns nothing about which sites exist."""
     if not isinstance(item, dict) or "expires_at" not in item:
         return "no_site"
@@ -162,6 +162,8 @@ def refusal(item, link, origin, now, environ=None):
         return "not_active"
     if clean_link(link) is None:
         return "no_bot"
+    if link.get("off") is True:
+        return "bot_off"
     return None
 
 
@@ -211,6 +213,8 @@ def answer_of(result):
             out["lead"] = True
         return out, ("handover" if handover else route)
     code = result.get("error") if isinstance(result.get("error"), str) and re.fullmatch(r"[a-z_]{1,30}", result["error"]) else "worker_error"
+    if code == "not_found":  # the bot is switched off or no longer answers this site: not a fault
+        return {"reply": LINES["off"], "route": "off", "lead": True}, code
     if code == "cap_reached":
         return {"reply": LINES["contact"], "route": "limit", "lead": True}, code
     return {"reply": LINES["error"], "route": "error", "lead": True}, code

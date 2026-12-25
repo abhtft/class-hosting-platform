@@ -100,7 +100,7 @@ class Fakes:
         self.llm_calls.append((messages, max_tokens))
         if self.llm_error:
             raise self.llm_error
-        return self.llm_answer
+        return self.llm_answer.pop(0) if isinstance(self.llm_answer, list) else self.llm_answer
 
     def post(self, url, headers, body, timeout):
         self.requests.append((url, headers, body, timeout))
@@ -554,11 +554,11 @@ print("  ok  a search error, a missing shelf, a model error and a refused reply 
 f, job = accepted()
 f.store.items["agent#shop#v1"]["config"] = {**LIVE_CONFIG, "mode": "auto"}
 f.found = {"hits": [HIT], "confident": False, "tokens": 20, "cost_micro": 3, "missing": []}
-f.llm_answer = {"text": json.dumps({"final": "The agent answer."}), "model": "m", "tokens": 30, "cost_micro": 40}
+f.llm_answer = [{"text": json.dumps(step), "model": "m", "tokens": 30, "cost_micro": 40} for step in ({"tool": "search_books", "args": {"query": "hours"}}, {"final": "The agent answer."})]
 assert run_worker(f, job) == {"replied": True}
 assert json.loads(f.requests[0][2])["content"] == "The agent answer."
 item = f.store.items["msg#shop#501"]
-assert (item["route"], item["agent_steps"], item["agent_status"], item["confident"], item["cost_micro"]) == ("agent", 1, "done", False, 43) and f.store.usage(MONTH) == 43
+assert (item["route"], item["agent_steps"], item["agent_status"], item["confident"], item["cost_micro"]) == ("agent", 2, "done", False, 86) and f.store.usage(MONTH) == 86
 assert "agent answer" not in json.dumps({k: v for k, v in f.store.items.items() if k.startswith(("msg#", "usage#"))}), "the answer is sent, never stored"
 f, job = accepted()
 f.store.items["agent#shop#v1"]["config"] = {**LIVE_CONFIG, "mode": "auto"}

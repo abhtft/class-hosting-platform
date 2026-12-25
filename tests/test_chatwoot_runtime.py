@@ -143,6 +143,8 @@ assert rt.clean_answer("x" * 100, 40) == "x" * 40, "text without spaces is cut h
 assert rt.not_sure("The books do not say.") and rt.not_sure(" the books do not say ") and not rt.not_sure("The books do not say anything about that, but")
 assert rt.not_sure("The books do not say. 😊") and rt.not_sure("The books do not say! 🙏") and rt.not_sure("  The books do not say  ") and rt.not_sure("the BOOKS do not say..."), "an emoji or other punctuation after the sentence does not make it an answer"
 assert not rt.not_sure("The books do not say much about that, but the office opens at ten.") and not rt.not_sure("😊") and not rt.not_sure("") and not rt.not_sure(None) and not rt.not_sure("The books say it is Rs 2,000."), "a real answer is never taken for it"
+for reply in ("The books do not say.", "The books do not say. Please call us.", "Sorry about that. The books do not say.", "Our office opens at ten.\nTHE BOOKS DO NOT SAY!\nAnything else?", "Fees: the Books Do Not Say"):
+    assert rt.not_sure(reply), ("the sentence anywhere in a reply is not sure", reply)
 print("  ok  the reply loses citation markers, is plain chat text, and is cut to the configured length at a word boundary")
 
 # ---- the shelves of a tenant ----

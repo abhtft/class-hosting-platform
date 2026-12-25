@@ -589,15 +589,9 @@ def client_export(user, query, now):
     import io
     out = io.StringIO()
     writer = csv.writer(out)
-    columns = ("created", "site", "name", "phone", "email", "interest", "status", "channel", "source", "notes", "level", "last_message")
-    writer.writerow(columns)
-    import datetime
+    writer.writerow(leads.CSV_COLUMNS)
     for lead in rows:
-        when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        last = datetime.datetime.fromtimestamp(lead["last_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        source = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
-        writer.writerow([leads._cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
-                                                   lead["channel"], source, lead["notes"], lead["level"], last)])
+        writer.writerow(leads.csv_row(lead))
     portal.log("lead_client_export", client=client["id"], user=user.get("sub", ""), rows=len(rows))
     return {"csv": out.getvalue(), "rows": len(rows)}
 

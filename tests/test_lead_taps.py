@@ -162,14 +162,14 @@ project("inside", tag="internal")
 taps.chat_seen("asha", T0 + 500)
 view = taps.coverage(T0 + 600)
 rows = {r["slug"]: r for r in view["sites"]}
-assert set(rows) == {"asha", "clinic", "inside"} and view["warnings"] == 1 and view["sites"][0]["slug"] == "clinic"
+assert set(rows) == {"asha", "clinic", "inside"} and view["warnings"] == 2 and view["sites"][0]["slug"] == "clinic"
 assert rows["clinic"]["warn"] and not rows["clinic"]["enabled"] and rows["clinic"]["links"]["call"] == 5
-assert rows["inside"]["links"] is None and not rows["inside"]["warn"], "not counted yet: said as such, not as a warning"
+assert rows["inside"]["links"] is None and rows["inside"]["warn"], "not counted yet and the card off: warned, never shown as covered"
 assert rows["asha"]["enabled"] and rows["asha"]["leads"] == 2 and rows["asha"]["last_lead"] == T0 + 60 and rows["asha"]["chat_at"] == T0 + 500
 assert rows["asha"]["taps"]["call"] == 1 + taps.PER_IP_HOUR
 assert NUMBER not in json.dumps(view) and "Riya" not in json.dumps(view)
 status, data = leads.admin_route("GET", "/api/admin/leads/coverage", {}, {}, T0 + 600)
 assert status == 200 and data == view
 assert leads.teacher_list({}, T0)["taps"]["total"] >= 3 and leads.student_view(portal.db().get(asha["pk"]), T0)["taps"]["kinds"]["whatsapp"] == 1
-say("Coverage lists every site that matters, warns about contact links nobody captures, and holds no contact details")
+say("Coverage lists every site that matters, warns about contact links nobody captures or nobody counted, and holds no contact details")
 print("test_lead_taps.py: contact taps and Coverage behave as documented")

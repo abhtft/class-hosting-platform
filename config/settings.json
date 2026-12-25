@@ -6190,6 +6190,8 @@
     {"code": "leads.HOUR", "reason": "One hour in seconds (3600): the window of the per-connection counter."},
     {"code": "leads.FIELD_MAX", "reason": "Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes."},
     {"code": "leads.TEXT_MAX", "reason": "Length caps of the texts the admin types (heading 80, intro 200, notes 1000 ...): bound the item size."},
+    {"code": "leads.MAX_HISTORY", "reason": "Messages kept in one lead's history (50 of 300 characters): a bound on one record."},
+    {"code": "leads.IST_SECONDS", "reason": "India time is UTC + 5:30: a unit, not a setting."},
     {"code": "leads.MAX_INTERESTS", "reason": "The most \"interested in\" choices on one card (8): a longer list is a worse form."},
     {"code": "leads.MAX_ORIGINS", "reason": "The plan's answer for outside sites (docs/plans/F-lead-capture.md, CP2): a handful of named addresses, not a way to open the card to any site."},
     {"code": "lead_intake.SEND_FIELDS", "reason": "How much of each field the storage function passes on; the leads function then applies the lead card's own limits."},

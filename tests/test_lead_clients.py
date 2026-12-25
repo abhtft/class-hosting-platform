@@ -150,7 +150,7 @@ print("  ok  owners and staff set status and notes; other fields are refused; th
 # ---- export: owners only ----
 assert call("GET", "/api/client/leads/export", session=staff)[0] == 403
 status, body, _, logs = call("GET", "/api/client/leads/export", session=owner)
-assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes,level,last_message"
+assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,level,message,channel,source,utm_source,utm_medium,utm_campaign,page,ref,visits,last_contact,marketing_ok,notes,tags"
 assert "lead_client_export" in logs and "+91" not in logs
 print("  ok  only the business's owner exports, and the export is logged without contents")
 

@@ -740,6 +740,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
     chat: {
       title: 'Studio chat', checking: 'Checking which bot answers this site…', failed: 'The status could not be read. Reload the page.',
       under18: 'This site says people under 18 may use it, so the chat stays off', noBot: 'No bot answers this site yet: in Studio, add it to an agent under Show on websites',
+      botOff: (name: string, business: string) => `The chat cannot answer and no bubble shows: ${name} (${business}) is switched off in Studio (“Agent is on”)`,
       on: (name: string, business: string) => `On · answered by ${name} (${business})`, bubble: (name: string, business: string) => `A chat bubble answered by ${name} (${business})`,
       bot: 'Bot', botValue: (name: string, business: string) => `${name} (business ${business})`, noneLinked: 'none linked', audience: 'Audience',
       privacy: 'Switching on adds one script line to the site’s pages at once (a page can opt out with <meta name="studio-chat" content="off">); switching off removes it. Visitors’ messages are answered and not kept. The bot and its answers are set by the business in Studio.',

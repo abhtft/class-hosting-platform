@@ -181,8 +181,8 @@ def coverage(now):
             sites[item["slug"]] = {"slug": item["slug"], "id": item["pk"][len("tok#"):], "name": item.get("student_name", ""), "tag": tag, "enabled": on,
                                    "links": {k: int(links.get(k) or 0) for k in KINDS} if links else None, "links_at": int((links or {}).get("at") or 0),
                                    "taps": {k: 0 for k in KINDS}, "leads": 0, "last_lead": 0, "chat_at": 0,
-                                   # contact links that nobody captures, on a site that matters: the warning
-                                   "warn": tag in WATCHED and not on and total > 0}
+                                   # a site that matters, with the card off and contact links nobody captures (or never counted): the warning
+                                   "warn": tag in WATCHED and not on and (total > 0 or not links)}
     for row in _rows(None, now):
         if row.get("slug") in sites:
             for kind in KINDS:

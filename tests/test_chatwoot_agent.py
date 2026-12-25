@@ -197,7 +197,7 @@ def llm(messages, max_tokens):
     return {"text": "We are open from nine to six.", "model": "m", "tokens": 30, "cost_micro": 4}
 
 
-runtime = rt.make_runtime(lambda tenant, collections, query: unsure, Script({"final": "The agent says hello."}))
+runtime = rt.make_runtime(lambda tenant, collections, query: unsure, Script({"tool": "search_books", "args": {"query": "hello"}}, {"final": "The agent says hello."}))
 out = rt.respond(CFG, "hello there", "acme", runtime)
 assert out["route"] == "agent" and out["text"] == "The agent says hello."
 runtime = rt.make_runtime(lambda tenant, collections, query: sure, llm)
@@ -206,5 +206,21 @@ assert out["route"] == "rag" and len(llm_calls) == 1 and "agent" not in out["met
 runtime = rt.make_runtime(lambda tenant, collections, query: unsure, Script({"final": "never"}))
 assert rt.respond({**CFG, "mode": "rag"}, "hello there", "acme", runtime)["route"] == "fallback"
 print("  ok  the router answers from the books when they are sure, starts the agent only for mode auto when they are not, and never otherwise")
+
+# ---- an answer that rests on no book search and no tool result is never sent as it is ----
+sure_search = lambda tenant, collections, query: sure
+model = Script({"final": "We teach ten courses at Rs 500."}, "We are open from nine to six.")
+metrics = fresh_metrics()
+keep = lambda route, reply: {"text": reply, "route": route, "metrics": {**metrics, "route": route}}
+out = ag.answer(CFG, "which courses?", "acme", metrics, keep, sure_search, model)
+assert out["route"] == "agent" and out["text"] == "We are open from nine to six." and len(model.asked) == 2, "the books are searched and the model gets one more turn"
+assert "Open nine to six." in json.dumps(model.asked[1]) and metrics["checked_books"] is True and metrics["sources"] == [["faq-doc", 2]]
+for label, replies, found, calls in (("books not sure", ({"final": "Ten courses."},), unsure, 1),
+                                     ("the second answer is not sure", ({"final": "Ten courses."}, rt.NOT_SURE), sure, 2),
+                                     ("a sum is not a source", ({"tool": "calculate", "args": {"expression": "2*500"}}, {"final": "Rs 1000."}), unsure, 2)):
+    model, metrics = Script(*replies), fresh_metrics()
+    out = ag.answer(CFG, "which courses?", "acme", metrics, keep, lambda tenant, collections, query: found, model)
+    assert out["route"] == "fallback" and out["text"] == CFG["fallback_text"] and len(model.asked) == calls, label
+print("  ok  a final answer given without a book search or a tool result is checked against the books once, and falls back when they do not answer")
 
 print("test_chatwoot_agent.py: calculator, loop, guardrails, budgets, failures and the agent route")
