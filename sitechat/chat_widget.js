@@ -50,6 +50,27 @@
     .then(function (cfg) { if (cfg && cfg.enabled) start(cfg); })
     .catch(function () { /* the site works without the chat */ });
 
+  // A site's own bar along the bottom (a phone menu, a cookie line): how high from the bottom a button at x must start to clear it, or 0.
+  // Only something fixed or sticky, at the bottom edge and at most a quarter of the screen counts, so a full-screen backdrop never moves the button.
+  function bottomBar(x) {
+    if (!document.elementsFromPoint || !window.getComputedStyle) return 0;
+    var h = window.innerHeight, up = 0;
+    [8, 40, 72].forEach(function (dy) {
+      (document.elementsFromPoint(x, h - dy) || []).some(function (node) {
+        if (node.getAttribute && node.getAttribute('data-class-platform')) return false; // our own buttons
+        for (var e = node; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+          var pos = window.getComputedStyle(e).position;
+          if (pos !== 'fixed' && pos !== 'sticky') continue;
+          var r = e.getBoundingClientRect();
+          if (r.height && r.height <= h / 4 && h - r.bottom <= 32) up = Math.max(up, Math.round(h - r.top));
+          return true;
+        }
+        return false;
+      });
+    });
+    return up;
+  }
+
   function start(cfg) {
     var host = el('div', { 'data-class-platform': 'studio-chat' });
     document.body.appendChild(host);
@@ -59,15 +80,24 @@
     root.appendChild(bubble);
     var panel = null, log = null, input = null, send = null, leadShown = false;
 
-    // The kit's update bar sits in the same corner: stay above it while it shows.
+    // The kit's update bar sits in the same corner: stay above it while it shows. The button also clears the site's own bottom bar (bottomBar).
     function place() {
       var bar = document.getElementById('app-update-bar');
       var lift = bar && bar.offsetHeight ? bar.offsetHeight + 24 : 16;
-      bubble.style.bottom = lift + 'px';
+      var clear = bottomBar(40);
+      bubble.style.bottom = Math.max(lift, clear ? clear + 8 : 0) + 'px';
       if (panel) panel.style.bottom = lift + 'px';
     }
+    var queued = false;
+    function changed() { // many page changes become one look
+      if (queued) return;
+      queued = true;
+      setTimeout(function () { queued = false; place(); }, 100);
+    }
     place();
-    if (window.MutationObserver) new MutationObserver(place).observe(document.body, { childList: true });
+    if (window.MutationObserver) new MutationObserver(changed).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    if (window.addEventListener) window.addEventListener('resize', changed);
+    if (typeof setTimeout === 'function') { setTimeout(place, 800); setTimeout(place, 2500); }
 
     function line(cls, text) {
       var n = el('div', { class: 'msg ' + cls, text: String(text || '') });

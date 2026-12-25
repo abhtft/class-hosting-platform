@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
+- **What you must do:** `plan` and `apply`. Visitors get it within an hour (the scripts are cached that long).
+
 ## 3.2.0
 
 **Every enquiry reaches the Leads tab: taps, own forms, old enquiries, WhatsApp chats (Lambda, portal, kit and one new permission; no new AWS resource; no new parameter).** With a project's lead card on, its pages now count taps on **Call**, **WhatsApp** and **E-mail** links and, when the visitor comes back, ask once for a number. **Coverage** on the Leads screen warns about sites whose contact links nobody captures, and tagging a site client or internal offers its lead card. The Contact form of a kit site also becomes a lead (new helper `class_leads` for any other form). `node admin.mjs leads-import` brings in old enquiries, a dry run by default. The owner can let up to 5 outside sites use a card. A WhatsApp chat that starts on a site keeps its page and campaign. Guide: [docs/LEADS.md](docs/LEADS.md). Tests: `tests/test_lead_taps.py`, `tests/test_lead_intake.py`, `tests/test_leads_import.mjs`, `tests/test_lead_capture.py`, `tests/test_lead_widget.mjs`.

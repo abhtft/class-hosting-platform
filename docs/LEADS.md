@@ -22,6 +22,7 @@ The floating **Enquire** button sits in a bottom corner, and some sites have the
 
 - **Any button or link on the page:** give it the attribute `data-class-enquire`, for example `<a href="contact.html" data-class-enquire="Spiti trip">Enquire</a>`. A tap opens the card. The value fills **Interested in** when it is one of the choices, and the message otherwise. It also works for buttons a page's own script adds later. While the card is off for the project, nothing listens, so a link still goes where its `href` says.
 - **The floating button steps aside** on any page that has such an element, and on a page with `<meta name="lead-widget" content="button-off">`.
+- **A site's own bottom menu:** the floating button looks for something fixed or sticky at the bottom edge (at most a quarter of the screen) and starts 8 px above it, so it needs no setting there. The open card may cover the menu. The site chat bubble does the same ([SITE_CHAT.md](SITE_CHAT.md)).
 - **The teacher's settings** (`button` and `lift` in **Edit card…**, or the API): the floating button at the bottom **right** (default) or **left**, or **off** (only the page's own buttons open the card), and raised by 0 to 200 pixels (`leads.buttonLiftPx`) to clear a sticky bar. The card opens on the same side and at the same height.
 - **From code:** `window.classLead.open({ interest })` opens it too (the kit's `<InquiryCta>` uses this).
 

@@ -12,6 +12,7 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 25 Dec | **F-floating-buttons** The Enquire button and the chat bubble start above a site's own bottom menu, so they no longer cover it on a phone | PR open | this PR (Claude) | Dev `plan` and `apply`, check on a phone, then the next release |
 | 24 Dec | **F-lead-capture** Every enquiry reaches the Leads tab: taps on call, WhatsApp and e-mail links, a card that asks on return, Coverage, a site's own forms, an import, outside sites, and WhatsApp chats with their page and campaign (CP1 to CP3; plan: [docs/plans/F-lead-capture.md](docs/plans/F-lead-capture.md)) | PR open | this PR (Claude) | Review and merge, dev `plan`/`apply`, `portal-publish`, then the [test](docs/learning/testing/LEAD_CAPTURE_TESTING.md). P4 (call numbers) is not built |
 | 24 Dec | **F-preview** `save-live` and clicking the Preview link on an unpreviewed live project seed its preview from live (with Version 1), and `verify` checks `-preview` hosts cleanly | PR open | this PR (Antigravity) | Merge, dev `plan`/`apply`, `save-live`, test on dev, then release 3.2.0 |
 | 24 Dec | **F-preview** `PreviewEnabled` defaults to `true` for platforms with a domain (template, new installs, and account transfers; inactive without `RootDomain`) | Merged (`develop`, on dev) | #189 (Antigravity) | Test on dev, then release 3.2.0 |
