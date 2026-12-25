@@ -25,13 +25,27 @@ export function leave() {
   signOut();
 }
 
+/** The server's refusal, with its status, so a screen can tell "access ended" from a passing fault. */
+export class Refused extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+export const isRefusal = (e: unknown) => e instanceof Refused && (e.status === 403 || e.status === 404);
+
+let onRefused = () => {};
+/** Told after a refused request other than the lead list itself, so the screen can read the list again and see whether access ended. */
+export const whenRefused = (fn: () => void) => { onRefused = fn; };
+
 export async function call<T>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (session) headers.authorization = `Bearer ${session}`;
   const res = await fetch(apiBase(location.hostname) + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit' });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) { signOut(); throw new Error('Please sign in again.'); }
-  if (!res.ok) throw new Error((data as { error?: string }).error || 'Something went wrong. Try again.');
+  if (!res.ok) {
+    const refused = new Refused((data as { error?: string }).error || 'Something went wrong. Try again.', res.status);
+    if (isRefusal(refused) && !path.startsWith('/api/client/leads?')) onRefused();
+    throw refused;
+  }
   return data as T;
 }
 

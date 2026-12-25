@@ -132,13 +132,17 @@ def summary(slugs, now):
 
 
 # ---------------------------------------------------------------- contact links in the published files
-# Counted in HTML and in built scripts. A script may build the address (`tel:${phone}`, "mailto:" + email): that counts as one link.
+# Counted in HTML and in built scripts. A script may build the address (`tel:${phone}`, "mailto:" + email): that counts as one link. A built e-mail
+# link counts only when the published files also hold a real address to put in it: a kit page's template keeps `mailto:${contactEmail}` even when the
+# owner gave no address, and that is not a link anyone can use.
 _JOINED = rb"(?=\$\{|[\"'`]\s*(?:\+|\.concat|,))"
 LINK_PATTERNS = {
     "call": re.compile(rb"\btel:(?:(?=\+?\d)|" + _JOINED + rb")", re.I),
     "whatsapp": re.compile(rb"(?:\bwa\.me/|\bapi\.whatsapp\.com/send|\bwhatsapp://?send)", re.I),
-    "email": re.compile(rb"\bmailto:(?:(?=[\w.+%-]+@)|" + _JOINED + rb")", re.I),
+    "email": re.compile(rb"\bmailto:(?=[\w.+%-]+@)", re.I),
 }
+_EMAIL_JOINED = re.compile(rb"\bmailto:" + _JOINED, re.I)
+_ADDRESS = re.compile(rb"(?<![\w.+-])[\w+-](?:[\w.+-]{0,63})@(?!example\.)(?:[A-Za-z0-9-]{1,63}\.){0,4}(?:[A-Za-z]{2,24}|localhost)(?![\w.@-])")
 LINK_FILES = (".html", ".htm", ".js", ".mjs")
 MAX_LINK_FILE_BYTES = 5 * 1024 * 1024
 MAX_LINK_FILES = 300
@@ -151,10 +155,15 @@ def has_links(path):
 def count_links(files):
     """{call, whatsapp, email}: contact links in the given files' bytes (HTML and built scripts; a huge file is skipped)."""
     found = {k: 0 for k in KINDS}
+    joined, address = 0, False
     for data in files:
         if len(data) <= MAX_LINK_FILE_BYTES:
             for kind, pattern in LINK_PATTERNS.items():
                 found[kind] += len(pattern.findall(data))
+            joined += len(_EMAIL_JOINED.findall(data))
+            address = address or bool(_ADDRESS.search(data))
+    if address:
+        found["email"] += joined
     return found
 
 

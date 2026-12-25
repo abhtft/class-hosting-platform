@@ -276,7 +276,7 @@ def login(body, event, now, post=None, fetch=None, ask=None):
     found = memberships({"email": email})
     if not found and not client_chat.bots(email, ask):  # someone who only tries a bot has no business record
         portal.log("lead_client_login_refused", person=person_id(email) if email else "")
-        raise PortalError(403, "This Google account is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
+        raise PortalError(403, f"The Google account {email} is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
     portal.log("lead_client_login", person=person_id(email), clients=len(found))
     return {"session": portal.sign_session("client", email, CLIENT_SESSION_SECONDS, now), "expires_at": now + CLIENT_SESSION_SECONDS,
             "email": email, "clients": [{"id": c["id"], "name": c.get("name", ""), "role": role} for c, role in found]}
@@ -328,7 +328,7 @@ def memberships(user):
 def _pick(user, query_client):
     found = memberships(user)
     if not found:
-        raise PortalError(403, "This account is not linked to any business's leads. Ask Margdarshak to add your e-mail address.")
+        raise PortalError(403, f"The Google account {user.get('email', '')} is not linked to any business's leads. Ask Margdarshak to add your e-mail address.")
     if query_client:
         match = [m for m in found if m[0]["id"] == query_client]
         if not match:

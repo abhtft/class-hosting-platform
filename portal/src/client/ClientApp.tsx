@@ -12,7 +12,7 @@ import { trend, type Lead, type Status } from '@/lib/lead-model';
 import { useWide } from '@/lib/use-wide';
 import { LeadsBoard } from '@/pages/teacher/leads/LeadsBoard';
 import { LeadsTable } from '@/pages/teacher/leads/LeadsTable';
-import { call, leave, restoreOnce, startGoogle, whenSignedOut } from './api';
+import { call, isRefusal, leave, restoreOnce, startGoogle, whenRefused, whenSignedOut } from './api';
 import { BotChat, type Bot } from './BotChat';
 import { NavBar, type NavItem } from './Nav';
 import { LinkCards, Websites } from './Extras';
@@ -94,6 +94,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
   const [q, setQ] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [data, setData] = useState<ListData | null>(null);
+  const [ended, setEnded] = useState('');
   const [message, setMessage] = useState('');
   const [openId, setOpenId] = useState('');
   const [dialog, setDialog] = useState<'' | 'add' | 'team'>('');
@@ -127,9 +128,15 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
       setData((old) => (offset && old ? { ...next, leads: [...old.leads, ...next.leads] } : next));
       setUpdated(new Date());
     } catch (e) {
-      if (mine === asked.current) setMessage((e as Error).message);
+      if (mine !== asked.current) return;
+      if (isRefusal(e)) {
+        // removed from the business: nothing that was on screen stays
+        kept.current = undefined;
+        setData(null); setOpenId(''); setDialog(''); setEnded((e as Error).message);
+      } else setMessage((e as Error).message);
     }
   }, [query]);
+  useEffect(() => { whenRefused(() => { load(); }); return () => whenRefused(() => {}); }, [load]);
   useEffect(() => { loaded.current = 0; load(); }, [load]);
   useEffect(() => { loaded.current = data?.leads.length ?? 0; }, [data]);
   // The same freshness as the portal: every minute while the tab is visible, and on coming back to it
@@ -161,6 +168,17 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
   const siteLabel = useCallback((l: Lead) => siteName(l.slug), [siteName]);
   const sourceLabel = useCallback((l: Lead) => sourceName(l as ClientLead), []);
 
+  if (ended) {
+    return (
+      <div className="mx-auto max-w-md p-4 pt-16">
+        <Card className="flex flex-col gap-3 p-6" role="alert">
+          <h1 className="m-0 text-xl font-semibold">{WORDS.accessEnded}</h1>
+          <p className="m-0 text-sm text-muted">{ended}</p>
+          <Button onClick={leave}>Sign out</Button>
+        </Card>
+      </div>
+    );
+  }
   if (!data) return <p className="p-6 text-sm text-muted" role="status">{message || 'Loading…'}{message ? <Button size="sm" className="ml-3" onClick={leave}>Sign out</Button> : null}</p>;
 
   const { counts, overview, todo } = data;

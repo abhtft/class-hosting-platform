@@ -227,7 +227,9 @@ print("  ok  totals, this week, the week before and the days cover every lead, w
 
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
-assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"
+status, body, _, _ = call("GET", "/api/client/leads", session=staff)
+assert status == 403, "removed from the business"
+assert "The Google account " + lead_clients.current_client({"headers": {"authorization": "Bearer " + staff}}, T0)["email"] in body["error"], "the refusal names the account"
 assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLIENT_SESSION_SECONDS + 1)[0] == 401, "a client session lasts 12 hours"
 status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
 assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
@@ -269,7 +271,9 @@ assert other_mail not in logs and lead_clients.person_id(other_mail) in logs
 assert call("GET", "/api/client/leads", session=body["session"])[0] == 200
 assert identity.get_user("g-1") is None, "no portal user is made for a client"
 claims.update(email=addr("stranger", "nowhere.org"))
-assert call("POST", "/api/client/login", good)[0] == 403, "an address on no client is refused"
+status, body, _, logs = call("POST", "/api/client/login", good)
+assert status == 403, "an address on no client is refused"
+assert claims["email"] in body["error"] and claims["email"] not in logs, "the refusal names the Google account that was used, and the log does not"
 claims.update(email=other_mail, email_verified=False)
 assert call("POST", "/api/client/login", good)[0] == 403, "an unconfirmed address is refused"
 assert call("POST", "/api/client/login", {"code": "x", "verifier": "short"})[0] == 400
