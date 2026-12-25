@@ -148,13 +148,44 @@ def has_links(path):
     return path.lower().endswith(LINK_FILES)
 
 
-def count_links(files):
-    """{call, whatsapp, email}: contact links in the given files' bytes (HTML and built scripts; a huge file is skipped)."""
+# The number written after tel:, wa.me/ or phone=, and what may follow a number that is written out in full.
+_NUMBER = re.compile(rb"(?:%20|%2B|[+\d ().-])*", re.I)
+_NOT_DIGITS = re.compile(rb"%20|%2B|\D", re.I)
+_URL_REST = re.compile(rb"[^\"'`<>\s#\\]{0,2000}")
+_PHONE = re.compile(rb"[?&](?:amp;)?phone=", re.I)
+_END = re.compile(rb"(?P<quote>\\?[\"'`])|[?#;,/<>]|\Z")
+_PHONE_END = re.compile(rb"(?P<quote>\\?[\"'`])|[&?#;,<>]|\Z")
+MIN_NUMBER_DIGITS = 8  # fewer is the start of a number a script completes ("tel:+91"), or one nobody can judge: it counts
+
+
+def _dialled(data, kind, link):
+    """The digits of the number a Call or WhatsApp link holds as published, or "" when they cannot be read for sure."""
+    at, ends = link.end(), _END
+    if kind == "whatsapp" and not link.group().lower().endswith(b"wa.me/"):  # both other forms carry the number in phone=
+        phone = _PHONE.search(_URL_REST.match(data, at).group())
+        if not phone:
+            return ""
+        at, ends = at + phone.end(), _PHONE_END
+    number = _NUMBER.match(data, at)
+    end = ends.match(data, number.end())
+    if not end or (end.group("quote") and data[end.end():end.end() + 20].lstrip().startswith((b"+", b".concat"))):
+        return ""
+    digits = _NOT_DIGITS.sub(b"", number.group()).decode()
+    return digits if len(digits) >= MIN_NUMBER_DIGITS else ""
+
+
+def count_links(files, numbers=()):
+    """{call, whatsapp, email}: contact links in the given files' bytes (HTML and built scripts; a huge file is skipped). With the site's own
+    `numbers`, a Call or WhatsApp link to another readable number is left out: the card ignores its taps (isOurs in lead_widget.js; the last 10
+    digits are compared). A link whose number cannot be read is counted."""
+    own = {re.sub(r"\D", "", str(n))[-10:] for n in numbers or ()} - {""}
     found = {k: 0 for k in KINDS}
     for data in files:
         if len(data) <= MAX_LINK_FILE_BYTES:
             for kind, pattern in LINK_PATTERNS.items():
-                found[kind] += len(pattern.findall(data))
+                for link in pattern.finditer(data):
+                    digits = _dialled(data, kind, link) if own and kind != "email" else ""
+                    found[kind] += not digits or digits[-10:] in own
     return found
 
 

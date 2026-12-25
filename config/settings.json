@@ -6203,6 +6203,7 @@
     {"code": "lead_taps.REF_DAYS", "reason": "Days a WhatsApp code waits for its message (7): the plan's fixed choice; an older chat is not the same visit."},
     {"code": "lead_taps.MAX_LINK_FILE_BYTES", "reason": "Published files larger than this (5 MB) are not searched for contact links, so a huge file never slows a publish."},
     {"code": "lead_taps.MAX_LINK_FILES", "reason": "The most published files searched for contact links (300): the switch must answer inside the portal's 29 seconds."},
+    {"code": "lead_taps.MIN_NUMBER_DIGITS", "reason": "A published link with fewer digits (8, the shortest phone number the card takes) is counted as it is: it is the start of a number a script completes, or too short to compare."},
     {"code": "leads.MAX_TAGS", "reason": "The most tags on one lead (10): bounds item size."},
     {"code": "leads.MAX_BODY_BYTES", "reason": "The largest form the public API reads (8 KB): a real form is under 2 KB."},
     {"code": "leads.MAX_HTML_BYTES", "reason": "HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish."},

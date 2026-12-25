@@ -108,6 +108,38 @@ script = b'x({href:`tel:${a}`}),y("mailto:"+b),z({tel:"12"}),"https://api.whatsa
 assert taps.count_links([html, script]) == {"call": 2, "whatsapp": 2, "email": 2}
 assert taps.count_links([b"tel: 99 mailto: us <input inputmode=tel>"]) == {"call": 0, "whatsapp": 0, "email": 0}
 
+# ---- with the site's own numbers, only links whose taps the card counts ----
+OTHER = NUMBER[:-4] + "0000"  # a "made by" number in the footer
+OWN = ["+91" + NUMBER]
+
+
+def links(text, numbers=OWN):
+    found = taps.count_links([text.encode() if isinstance(text, str) else text], numbers)
+    return found["call"], found["whatsapp"]
+
+
+own_page = f'<a href="tel:+91{NUMBER}">Call</a> <a href="https://wa.me/91{NUMBER}?text=Hi">Chat</a>'
+made_by = f'<footer><a href="tel:+91{OTHER}">Made by</a> <a href="https://wa.me/91{OTHER}">Chat</a></footer>'
+assert links(own_page) == (1, 1) and links(made_by) == (0, 0) and links(own_page + made_by) == (1, 1)
+assert links(own_page + made_by, []) == (2, 2) and links(own_page + made_by, None) == (2, 2), "no own numbers: every link counts"
+assert links(own_page + made_by, OWN + ["+91" + OTHER]) == (2, 2)
+for written in (NUMBER, f"0{NUMBER}", f"+91{NUMBER}", f"+91 {NUMBER[:5]} {NUMBER[5:]}", f"+91-{NUMBER[:5]}-{NUMBER[5:]}", f"+91%20{NUMBER}", f"+91{NUMBER};ext=1"):
+    assert links(f'<a href="tel:{written}">x</a>') == (1, 0), written
+    assert links(f'<a href="tel:{written.replace(NUMBER[-4:], "0000")}">x</a>') == (0, 0), written
+for form in ("https://api.whatsapp.com/send?phone={}", "https://api.whatsapp.com/send/?text=Hi&amp;phone={}&amp;x=1", "whatsapp://send?phone=%2B{}&text=Hi", "https://wa.me/{}/"):
+    assert links(f'<a href="{form.format("91" + NUMBER)}">x</a>') == (0, 1), form
+    assert links(f'<a href="{form.format("91" + OTHER)}">x</a>') == (0, 0), form
+assert links(f'x({{href:"tel:+91{OTHER}",a:1}}),y("https://wa.me/91{OTHER}")') == (0, 0), "a number written out in a built script"
+say("own numbers: a link to another number is left out, in every written form")
+
+for built in ('`tel:${a}`', '`tel:+91${a}`', '`tel:+91 ${a}`', '"tel:"+a', '"tel:+91"+a', '"tel:+91".concat(a)', '["tel:+91",a].join("")', 'p="tel:+91";h=p+a',
+              f'"tel:+91{OTHER[:8]}"+a'):
+    assert links(built) == (1, 0), built
+for built in ('`https://wa.me/${a}`', '`https://wa.me/91${a}`', '"https://wa.me/91"+a', '"https://api.whatsapp.com/send?phone="+a', '`whatsapp://send?phone=91${a}`',
+              '"https://api.whatsapp.com/send?text="+a', "https://wa.me/message/ABCD1234"):
+    assert links(built) == (0, 1), built
+say("a link whose number cannot be read is counted")
+
 
 class S3:
     def __init__(self):
@@ -147,14 +179,38 @@ assert app.contact_links("clinic") == {"call": 2, "whatsapp": 2, "email": 2} and
 say("contact links are counted at publish in pages and built scripts, and nowhere else")
 
 with contextlib.redirect_stdout(io.StringIO()):
-    item, pages = leads.set_settings(row, {"enabled": True}, T0, apply_site=lambda *a: 1, links_of=lambda slug: {"call": 5})
+    item, pages = leads.set_settings(row, {"enabled": True}, T0, apply_site=lambda *a: 1, links_of=lambda slug, numbers: {"call": 5})
     assert item["contact_links"] == {"call": 5, "whatsapp": 0, "email": 0, "at": T0} and pages == 1
 
-    def broken(slug):
+    def broken(slug, numbers):
         raise RuntimeError("s3")
     item, _ = leads.set_settings(item, {"enabled": False}, T0, apply_site=lambda *a: 1, links_of=broken)
     assert item["leads"]["enabled"] is False and item["contact_links"]["call"] == 5
 say("and again when the switch changes; a failed count never stops the switch")
+
+# ---- the site's own numbers change what is counted, at once and at the next publish ----
+s3.files["sites/clinic/index.html"] = (own_page + made_by).encode()
+s3.files.pop("sites/clinic/assets/app.js")
+with contextlib.redirect_stdout(io.StringIO()):
+    item, _ = leads.set_settings(item, {"numbers": [NUMBER]}, T0 + 10, links_of=app.contact_links)
+    assert item["contact_links"] == {"call": 1, "whatsapp": 1, "email": 0, "at": T0 + 10}
+    item, _ = leads.set_settings(item, {"heading": "Ask us"}, T0 + 20, links_of=broken)
+    assert item["contact_links"]["at"] == T0 + 10, "nothing about the count changed: not counted again"
+    item, _ = leads.set_settings(item, {"numbers": []}, T0 + 30, links_of=broken)
+    assert item["leads"]["numbers"] == [] and item["contact_links"]["call"] == 1, "a failed count keeps the last one"
+    item, _ = leads.set_settings(item, {"numbers": [NUMBER]}, T0 + 40, links_of=broken)
+    item, _ = leads.set_settings(item, {"numbers": []}, T0 + 50, links_of=app.contact_links)
+    assert item["contact_links"] == {"call": 2, "whatsapp": 2, "email": 0, "at": T0 + 50}
+    item, _ = leads.set_settings(item, {"numbers": [NUMBER]}, T0 + 60)
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as z:
+        z.writestr("index.html", "<html><body>" + own_page + made_by + "</body></html>")
+    s3.files["uploads/clinic.zip"] = packed.getvalue()
+    assert app.live_publish(item)["statusCode"] == 200
+after = portal.db().get(plan["pk"])["contact_links"]
+assert (after["call"], after["whatsapp"]) == (1, 1)
+say("a change of the own numbers counts again at once, and a publish counts with them")
+item = portal.db().update(plan["pk"], {"contact_links": {"call": 5, "whatsapp": 0, "email": 0, "at": T0}})  # the Coverage checks below
 
 # ---- Coverage ----
 project("sandbox")  # a test project without links or a card is not listed

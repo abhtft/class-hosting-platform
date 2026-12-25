@@ -328,7 +328,7 @@ pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site 
 seed_preview = lambda slug, site_zip_key: None  # noqa: E731  (app.py: seeds previews/<slug>/ from a saved live site zip)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
-contact_links = lambda slug: None  # noqa: E731  (app.py: how many call, WhatsApp and e-mail links sites/<slug>/ holds, for the leads Coverage list)
+contact_links = lambda slug, numbers=(): None  # noqa: E731  (app.py: how many call, WhatsApp and e-mail links sites/<slug>/ holds, for the leads Coverage list)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
 # A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
 mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)

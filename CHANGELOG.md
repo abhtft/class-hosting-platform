@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**Fresh lead and chat scripts, and honest link counts (Lambda only; no AWS resource, permission, parameter or kit change).** `lead.js` and `chat.js` are now cached by browsers for five minutes instead of an hour, so returning visitors get a new Enquire button or chat bubble soon after a release. Coverage no longer counts a Call or WhatsApp link to a number that is not one of the site's own numbers, because the card ignores its taps; changing those numbers counts again at once. Guide: [docs/LEADS.md](docs/LEADS.md). Tests: `tests/test_lead_taps.py`, `tests/test_leads.py`, `tests/test_site_chat_api.py`.
+- **What you must do:** `plan` and `apply`. A browser that already holds the old script keeps it for up to an hour once more.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.
