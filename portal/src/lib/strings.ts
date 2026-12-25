@@ -733,9 +733,9 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
       clientsRemoved: (email: string) => `Removed ${email}`,
     },
     feedback: {
-      title: 'Feedback button', onHint: 'Visitors can send feedback; it shows in your Inbox', offHint: 'Off: the site shows no Feedback button',
+      title: 'Feedback button', onHint: 'Visitors can send feedback; it shows under Settings, Feedback', offHint: 'Off: the site shows no Feedback button',
       text: 'A styled form on the site (type, part of the site, summary, details). It works without a backend or platform storage. Turning it off hides the button within a minute; messages already sent stay.',
-      open: 'Open Inbox', on: (slug: string) => `Feedback button on for ${slug}`, offDone: (slug: string) => `Feedback button off for ${slug}`,
+      open: 'Open Feedback', on: (slug: string) => `Feedback button on for ${slug}`, offDone: (slug: string) => `Feedback button off for ${slug}`,
     },
     chat: {
       title: 'Studio chat', checking: 'Checking which bot answers this site…', failed: 'The status could not be read. Reload the page.',

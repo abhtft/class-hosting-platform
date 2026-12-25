@@ -2,7 +2,7 @@
 // Filters live in the address (#/admin/leads?view=table&site=alice&status=new&q=…) so a view can be bookmarked; a lead opens at
 // #/admin/leads/<id>.
 import type { RowSelectionState } from '@tanstack/react-table';
-import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
+import { Download, MoreHorizontal, RefreshCw, Search, Tag, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
@@ -73,7 +73,7 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
   );
 }
 
-function Sites({ data, onSite }: { data: LeadsData; onSite: (slug: string) => void }) {
+function Sites({ data, onSite }: { data: LeadsData; onSite: (site: LeadsData['sites'][number]) => void }) {
   const T = L.sites;
   if (!data.sites.length) return null;
   return (
@@ -87,7 +87,7 @@ function Sites({ data, onSite }: { data: LeadsData; onSite: (slug: string) => vo
           <tbody>
             {data.sites.map((s) => (
               <tr key={s.slug} className="border-t border-border">
-                <td className="px-2 py-1.5"><button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => onSite(s.slug)}>{s.slug}</button></td>
+                <td className="px-2 py-1.5"><button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => onSite(s)}>{s.slug}</button></td>
                 <td className="px-2 py-1.5">{s.enabled ? T.on : <span className="text-muted">{T.off}</span>}</td>
                 <td className="px-2 py-1.5 tabular-nums">{num(s.total)}</td>
                 <td className="px-2 py-1.5 tabular-nums">{num(s.new)}</td>
@@ -141,6 +141,7 @@ export function LeadsPage() {
 
   const actions = data?.available ? (
     <>
+      <Button size="sm" variant="ghost" onClick={() => { res.reload(); }}><RefreshCw />{L.actions.refresh}</Button>
       <Button size="sm" variant="outline" onClick={() => setQuery({ clients: '1' })}><Users />{L.clients.button}</Button>
       <Button size="sm" onClick={() => exportAll(slug, view === 'table' ? status : '', q)}><Download />{L.actions.export}</Button>
       <Menu>
@@ -221,7 +222,7 @@ export function LeadsPage() {
         {data.cut ? <p className="m-0 mt-2 text-xs text-muted">{L.cut(data.leads.length, data.total)}</p> : null}
 
         <CoverageCard />
-        <Sites data={data} onSite={(s) => setQuery({ site: s })} />
+        <Sites data={data} onSite={(s) => (s.id ? navigate(`/admin/projects/${s.id}`, { tab: 'features' }) : setQuery({ site: s.slug }))} />
 
         <p className="m-0 mt-4 text-xs text-muted">{L.notice.summary(who, !!data.class?.marketing, data.retention_days)}</p>
 

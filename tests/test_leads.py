@@ -187,6 +187,9 @@ assert data["available"] and data["total"] == count() and data["leads"][0]["crea
 site = next(r for r in data["sites"] if r["slug"] == slug)
 assert site["enabled"] and site["total"] == count() and site["new"] == count()
 assert data["sources"]["meta"] == count()
+assert site["id"] == pid, "the Sites table opens the project"
+status, one, _, _ = call("GET", "/api/admin/leads", session=admin, query={"slug": "nosuch"})
+assert one["total"] == 0 and next(r for r in one["sites"] if r["slug"] == slug)["total"] == count(), "choosing one site does not zero the others"
 riya = next(lead for lead in data["leads"] if lead["phone"] == "+919876543210")
 assert riya["name"] == "Riya Sharma" and riya["marketing"] is True
 status, body, _, _ = call("POST", f"/api/admin/leads/{riya['id']}", {"status": "contacted", "tags": "Hot, evening", "notes": "Called, wants a demo"}, admin)

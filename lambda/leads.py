@@ -726,20 +726,24 @@ def teacher_list(query, now, start=0):
     if status and status not in STATUSES:
         raise PortalError(400, f"status is one of {', '.join(STATUSES)}.")
     q = _clean(query.get("q"), FIELD_MAX["name"])
-    leads = _all(slug)
+    everything = _all()
+    leads = [lead for lead in everything if not slug or lead.get("slug") == slug]
     sites = {}
-    for lead in leads:
+    for lead in everything:  # the site list counts every site, whichever one is chosen
         row = sites.setdefault(lead["slug"], {"slug": lead["slug"], "total": 0, "new": 0, "won": 0, "last_at": 0, "week": 0})
         row["total"] += 1
         row["new"] += lead.get("status") == "new"
         row["won"] += lead.get("status") == "won"
         row["week"] += lead.get("created_at", 0) >= now - 7 * DAY
         row["last_at"] = max(row["last_at"], lead.get("created_at", 0))
-    switched = {i["slug"]: i for i in portal.db().list_prefix("tok#") if settings(i)["enabled"]}
+    projects = [i for i in portal.db().list_prefix("tok#") if i.get("slug")]
+    ids = {i["slug"]: i["pk"][len("tok#"):] for i in projects}
+    switched = {i["slug"]: i for i in projects if settings(i)["enabled"]}
     for s in switched:
         sites.setdefault(s, {"slug": s, "total": 0, "new": 0, "won": 0, "last_at": 0, "week": 0})
     for s, row in sites.items():
         row["enabled"] = s in switched
+        row["id"] = ids.get(s, "")
     shown = [lead for lead in leads if _matches(lead, status, q)]
     shown.sort(key=lambda lead: -lead.get("created_at", 0))
     sources = {}

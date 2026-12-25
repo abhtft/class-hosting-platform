@@ -7,8 +7,7 @@ import { api } from '@/lib/api';
 import { ask } from '@/lib/ask';
 import { num } from '@/lib/format';
 import { S } from '@/lib/strings';
-import type { Token } from '@/lib/teacher-data';
-import { useTeacher } from '@/lib/teacher-data';
+import { useTeacher, type Token, type TeacherData } from '@/lib/teacher-data';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +25,9 @@ export function useCtx(t: Token): Ctx {
     try {
       const data = await teacherCall(path, 'POST', body);
       if (message) toast(typeof message === 'function' ? message(data) : message, { tone: 'success' });
+      // the answer already holds the saved project: show it at once, the full list follows
+      const saved = data.token as Token | undefined;
+      if (saved?.id) teacher.set((d) => (d ? { ...d, tokens: d.tokens.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)) } : (d as unknown as TeacherData)));
       await reload();
       return data;
     } catch (e) {

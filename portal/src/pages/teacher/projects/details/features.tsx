@@ -424,7 +424,7 @@ function FeedbackFeature({ ctx }: { ctx: Ctx }) {
     <Feature stops={D.stop.feedback} title={F.title} hint={f.enabled ? F.onHint : F.offHint} on={Boolean(f.enabled)} disabled={!live}
       onToggle={() => post(`/api/admin/tokens/${t.id}/site-feedback`, { enabled: !f.enabled }, f.enabled ? F.offDone(t.slug) : F.on(t.slug))}>
       <Small>{F.text}</Small>
-      <Buttons><Act onClick={() => navigate('/admin/inbox', { kind: 'feedback' })}>{F.open}</Act></Buttons>
+      <Buttons><Act onClick={() => navigate('/admin/settings/feedback')}>{F.open}</Act></Buttons>
     </Feature>
   );
 }
