@@ -144,6 +144,27 @@
       { heading: 'Could not reach us?', intro: 'Leave your number and we will call you.' };
   }
 
+  // A site's own bar along the bottom (a phone menu, a cookie line): how high from the bottom a button at x must start to clear it, or 0.
+  // Only something fixed or sticky, at the bottom edge and at most a quarter of the screen counts, so a full-screen backdrop never moves the button.
+  function bottomBar(x) {
+    if (!document.elementsFromPoint || !window.getComputedStyle) return 0;
+    var h = window.innerHeight, up = 0;
+    [8, 40, 72].forEach(function (dy) {
+      (document.elementsFromPoint(x, h - dy) || []).some(function (node) {
+        if (node.getAttribute && node.getAttribute('data-class-platform')) return false; // our own buttons
+        for (var e = node; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+          var pos = window.getComputedStyle(e).position;
+          if (pos !== 'fixed' && pos !== 'sticky') continue;
+          var r = e.getBoundingClientRect();
+          if (r.height && r.height <= h / 4 && h - r.bottom <= 32) up = Math.max(up, Math.round(h - r.top));
+          return true;
+        }
+        return false;
+      });
+    });
+    return up;
+  }
+
   function start(cfg) {
     var host = el('div', { 'data-class-platform': 'leads' });
     document.body.appendChild(host);
@@ -174,11 +195,13 @@
       return cfg.button !== 'off' && !pageOff && !ownButton() && !(manager && manager.inline('inquiry'));
     }
     // Without the manager (a site on an older kit), an older install.js may draw its Install bar in this same corner: sit above it.
-    // The teacher's lift raises both above the site's own bottom bars.
+    // The teacher's lift raises both above the site's own bottom bars. The button also clears a bar it finds there by itself (bottomBar);
+    // the open card may cover such a bar, so that it is never pushed off the top of a small screen.
     function lift() {
       var bar = !manager && document.querySelector && document.querySelector('.install-bar');
       var up = (bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight + 24 : 16) + raise;
-      pill.style.bottom = up + 'px';
+      var clear = bottomBar(side === 'left' ? 40 : window.innerWidth - 40);
+      pill.style.bottom = Math.max(up, clear ? clear + 8 : 0) + 'px';
       if (card) card.style.bottom = up + 'px';
     }
     var queued = false, hadOwn = ownButton();
@@ -192,6 +215,9 @@
       });
     }
     if (window.MutationObserver) new window.MutationObserver(changed).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class', 'data-class-enquire'] });
+    window.addEventListener('resize', changed);
+    setTimeout(changed, 800); // a menu that slides in, or that the app draws after its data arrived
+    setTimeout(changed, 2500);
     function introduce() { // once per visitor: show the word beside the symbol, then fold it away
       if (store.get('intro')) return;
       store.set('intro', String(Date.now()));
