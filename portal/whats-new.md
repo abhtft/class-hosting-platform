@@ -5,6 +5,10 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- With the lead card on, a site also counts taps on its Call, WhatsApp and e-mail links. When the visitor comes back, the card asks once for a number.
+- Coverage, on the Leads screen, shows which client sites have contact links that nobody captures.
+- A message from a site's own Contact form can reach the Leads screen too, while the lead card is on.
+- The owner can let a site hosted somewhere else use a project's lead card: Features, Lead card, Outside sites.
 - A new tag, Internal, is for your own projects. The section where you pick a tag is now called Tag and store.
 - A project's details are in tabs: Overview, Access, Features and Versions. Switching a feature off now asks first and says what stops.
 - The owner can press New token on a project. The old token, and everyone signed in with it, stops at once.

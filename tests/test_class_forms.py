@@ -74,6 +74,37 @@ try:
     assert call("GET", "/forms/contact/entries", cookie=session("o1", OWNER))[0] == 403, "no owner set: nobody reads"
     say("only the owner (signed in with the configured address) reads the entries, newest first")
 
+    # ---- a contact entry also becomes a lead (class_leads), and nothing about that can fail the form ----
+    import class_account
+    import class_leads
+    sent, log = [], os.path.join(work, "leads.jsonl")
+    lines = lambda: [json.loads(x) for x in open(log, encoding="utf8")] if os.path.exists(log) else []  # noqa: E731
+    before = len(lines())
+    PHONE = "98" + "7654" + "3210"
+    event = {"rawPath": "/forms/contact", "requestContext": {"http": {"method": "POST", "sourceIp": "198.51.100.20"}},
+             "headers": {"Referer": "https://ana.example.com/fees?utm_campaign=diwali&x=1"},
+             "body": json.dumps({"fields": {"name": "Ana", "reply": PHONE, "message": "Call me"}})}
+    assert forms.handle(event)["statusCode"] == 201
+    assert lines()[before:] == [{"name": "Ana", "phone": PHONE, "page": "/fees", "note": "Call me", "utm_campaign": "diwali"}], lines()[before:]
+    assert call("POST", "/forms/contact", {"fields": {"reply": "ana" + "@" + "mail.test", "message": "Hi"}}, ip="198.51.100.21")[0] == 201
+    assert lines()[-1] == {"email": "ana" + "@" + "mail.test", "note": "Hi"}
+    count = len(lines())
+    assert call("POST", "/forms/contact", {"fields": {"message": "no way to answer"}}, ip="198.51.100.21")[0] == 201
+    assert call("POST", "/forms/survey", {"fields": {"phone": PHONE}}, ip="198.51.100.21")[0] == 201
+    class_account.configure(under_18=True)
+    assert call("POST", "/forms/contact", {"fields": {"reply": PHONE, "message": "I am 12"}}, ip="198.51.100.21")[0] == 201
+    class_account.configure()
+    assert len(lines()) == count, "no contact, another form, or an app for under 18: nothing is sent"
+    real, storage.save_lead = storage.save_lead, lambda lead: sent.append(lead) or (_ for _ in ()).throw(storage.StorageError("unavailable"))
+    assert call("POST", "/forms/contact", {"fields": {"reply": PHONE, "message": "x"}}, ip="198.51.100.22")[0] == 201 and len(sent) == 1
+    storage.save_lead = lambda lead: 1 / 0
+    assert call("POST", "/forms/contact", {"fields": {"reply": PHONE, "message": "x"}}, ip="198.51.100.22")[0] == 201
+    assert class_leads.save(phone=PHONE) == {"saved": False, "outcome": "error"} and class_leads.save(name="Ana") == {"saved": False, "outcome": "contact"}
+    storage.save_lead = lambda lead: {"saved": False, "outcome": "off"}
+    assert class_leads.save(phone=PHONE) == {"saved": False, "outcome": "off"}
+    storage.save_lead = real
+    say("a contact entry with a number or an e-mail also becomes a lead; other forms and under-18 apps do not; a failure never fails the form")
+
     os.environ["AWS_LAMBDA_FUNCTION_NAME"] = "sd-ana"
     status, data = call("POST", "/forms/contact", {"fields": {"message": "x"}}, ip="198.51.100.9")
     assert status == 403 and data["error"] == "not_enabled"

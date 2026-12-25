@@ -10,6 +10,7 @@
 //   node admin.mjs github-setup <org> <app-id> <client-id> <private-key.pem> [installation-id]
 //                                    store the Playground's GitHub App (asks for the client secret, hidden; docs/PLAYGROUND.md)
 //   node admin.mjs github-check      say whether the Playground's GitHub App is stored (never prints a secret)
+//   node admin.mjs leads-import <file.json|file.csv> --site <name> [--status <status>] [--write]   old enquiries become leads; a dry run without --write
 //   node admin.mjs save-live [list]   keep today's live site of every project as a version, right after previews are switched on (releases.py)
 //   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
@@ -287,6 +288,40 @@ if (command === 'add') {
     const lists = JSON.parse(readFileSync(arg, 'utf8'));
     show(call({ action: 'set', version: call({ action: 'list' }).version, lists: lists.lists ?? lists }));
   } else console.log('Usage: node admin.mjs ai-routes list | set <file.json> | test <priority> | reset');
+} else if (command === 'leads-import') {
+  // Old enquiries of one site become leads (lead_intake.py, docs/LEADS.md "Import old enquiries"). A dry run unless --write is given. Only counts are
+  // printed. The rows travel in a private temporary file, so no name or number is ever part of a command line.
+  const { readRows, importPlan, reportLines, STATUSES } = await import('./installer/leads-import.mjs');
+  const args = process.argv.slice(3);
+  const flag = (name) => { const at = args.indexOf(`--${name}`); return at < 0 ? undefined : args.splice(at, 2)[1]; };
+  const site = flag('site'), status = flag('status');
+  const write = args.includes('--write');
+  const files = args.filter((a) => a !== '--write');
+  if (files.length !== 1 || files[0].startsWith('--') || !/^[a-z0-9][a-z0-9-]{0,29}$/.test(site ?? '') || (status !== undefined && !STATUSES.includes(status))) {
+    console.log(`Usage: node admin.mjs leads-import <file.json|file.csv> --site <name> [--status <${STATUSES.join('|')}>] [--write]`);
+    process.exit(1);
+  }
+  if (!outputs.LeadsFunctionName) {
+    console.log('This stack has no LeadsFunctionName output: lead analytics is off, or the platform is older than this command (plan, then apply).');
+    process.exit(1);
+  }
+  let rows;
+  try { rows = readRows(files[0], readFileSync(files[0], 'utf8'), status); } catch (e) { console.error(`The file could not be read: ${e.code ?? e.message}`); process.exit(1); }
+  const call = (part) => {
+    const dir = mkdtempSync(join(tmpdir(), 'leads-import-'));
+    try {
+      const out = join(dir, 'out.json'), ask = join(dir, 'ask.json');
+      writeFileSync(ask, JSON.stringify({ kind: 'leads_import', site, rows: part, write }), { mode: 0o600 });
+      aws('lambda', 'invoke', '--function-name', outputs.LeadsFunctionName, '--cli-binary-format', 'raw-in-base64-out', '--payload', `file://${ask}`, out);
+      const answer = JSON.parse(readFileSync(out, 'utf8'));
+      return answer.ok ? answer : { ok: false, error: answer.error ?? 'The platform could not do it. Its log has the reason.' };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const result = importPlan(rows, call);
+  for (const line of reportLines(result, { site, write })) console.log(line);
+  if (result.error) process.exit(1);
 } else if (command === 'save-live') {
   // Keep today's live site of every project as a version (releases.py, docs/PREVIEW.md), once, right after previews are switched on. One project per
   // call; nothing is published or changed on any live site, and running it again only does what is left.
@@ -321,7 +356,7 @@ if (command === 'add') {
     if (failed.length) process.exit(1);
   }
 } else {
-  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset | save-live [list]');
+  console.log('Usage: node admin.mjs add <name...> | remove <name...> | list | owner-setup <username> | teacher-migrate | portal-publish | verify-cleanup <zz-verify-name> | github-setup <org> <app-id> <client-id> <key.pem> [installation-id] | github-check | ai-routes list|set <file>|test <n>|reset | save-live [list] | leads-import <file> --site <name> [--status <status>] [--write]');
 }
 
 function readPlainTeacher() {

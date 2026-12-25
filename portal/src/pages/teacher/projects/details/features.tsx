@@ -338,9 +338,18 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
       { name: 'intro', label: L.intro, value: l.intro ?? '', maxLength: 200 },
       { name: 'interests', label: L.interests, value: (l.interests ?? []).join(', '), maxLength: 330 },
       { name: 'trigger', label: L.trigger, options: L.triggers, value: l.trigger },
-      { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true }] });
-    if (r) await post(path, { ...r, delay: Number(r.delay) }, say(L.saved));
+      { name: 'delay', label: L.delay, type: 'number', value: l.delay, min: 5, max: 120, required: true },
+      { name: 'numbers', label: L.numbers, value: (l.numbers ?? []).join(', '), maxLength: 120 },
+      { name: 'followup', label: L.followup, options: L.followups, value: l.followup === true ? 'on' : l.followup === false ? 'off' : 'auto' }] });
+    if (r) await post(path, { ...r, delay: Number(r.delay), followup: r.followup === 'auto' ? null : r.followup === 'on' }, say(L.saved));
   };
+  const outside = (l.origins ?? []) as string[];
+  const setOutside = async () => {
+    const r = await ask({ title: L.outsideDialog(t.slug), text: L.outsideText, confirm: VERBS.save, fields: [
+      { name: 'origins', label: L.outsideField, value: outside.join(', '), maxLength: 1000, placeholder: L.outsidePlaceholder }] });
+    if (r) await post(path, { origins: r.origins }, L.outsideSaved);
+  };
+  const copyScript = async () => { await navigator.clipboard.writeText(String(l.script)); toast(L.outsideCopied, { ms: 1800 }); };
   const setOwner = async () => {
     const current = siteClients[0] ? ownerOf(siteClients[0]) : '';
     const r = await ask({ title: L.clientsOwnerTitle(t.slug), text: L.clientsOwnerText, confirm: VERBS.save, fields: [
@@ -366,7 +375,8 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
   return (
     <Feature stops={D.stop.leads} title={D.master.names.leads} hint={l.enabled ? L.onHint(Boolean(l.unmask)) : L.offHint} on={Boolean(l.enabled)} disabled={!live}
       onToggle={() => post(path, { enabled: !l.enabled }, say(l.enabled ? L.offDone(t.slug) : L.on(t.slug)))}>
-      <Facts rows={[[L.heading, l.heading ?? ''], [L.interested, (l.interests ?? []).join(', ') || L.noChoice], [L.opens, (L.triggers.find(([v]) => v === l.trigger) ?? [l.trigger, l.trigger])[1]]]} />
+      <Facts rows={[[L.heading, l.heading ?? ''], [L.interested, (l.interests ?? []).join(', ') || L.noChoice], [L.opens, (L.triggers.find(([v]) => v === l.trigger) ?? [l.trigger, l.trigger])[1]],
+        [L.afterTap, (l.followup ?? l.trigger !== 'button') ? L.asks : L.counts]]} />
       <Buttons>
         <Act onClick={edit}>{L.edit}</Act>
         <Act onClick={() => post(path, { unmask: !l.unmask }, say(l.unmask ? L.masked : L.unmasked))}>{l.unmask ? L.mask : L.unmask}</Act>
@@ -390,6 +400,17 @@ function LeadsFeature({ ctx }: { ctx: Ctx }) {
           <Act onClick={() => navigate('/admin/leads', { clients: '1' })}>{L.clientsManage}</Act>
         </Buttons>
       </div>
+      {platformOwner ? (
+        <div className="border-t border-border pt-2.5 flex flex-col gap-1.5">
+          <div className="text-xs font-medium">{L.outsideTitle}</div>
+          <Small>{L.outsideHint}</Small>
+          <Small className="break-words">{outside.length ? outside.join(', ') : L.outsideNone}</Small>
+          <Buttons>
+            <Act disabled={!live} onClick={setOutside}>{L.outsideSet}</Act>
+            {outside.length && l.script ? <Act onClick={copyScript}>{L.outsideCopy}</Act> : null}
+          </Buttons>
+        </div>
+      ) : null}
       <Small>{L.privacy}</Small>
     </Feature>
   );

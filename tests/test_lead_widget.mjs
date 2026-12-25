@@ -1,6 +1,7 @@
 // Lead card script (lambda/lead_widget.js; docs/LEADS.md) in a small fake browser: where the floating Enquire pill sits (the teacher's side and
 // lift), the page's own data-class-enquire buttons opening the same card (filled in), the pill stepping aside for them or for the button-off meta,
-// and today's default unchanged. The card always posts to the same /v1/lead with the same checks.
+// and today's default unchanged. The card always posts to the same /v1/lead with the same checks. Taps on call, WhatsApp and e-mail links are counted
+// without ever delaying the link, and the card asks once for a number when the visitor comes back.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,18 +34,17 @@ class Node {
   find(fn) { return this.all().find(fn); }
 }
 
-function browser({ config = {}, meta = null, own = [] } = {}) {
+function browser({ config = {}, meta = null, own = [], local = {}, session = {}, search = '', lang = 'en', beacon = true, offline = false } = {}) {
   const body = new Node('body');
   own.forEach((n) => body.appendChild(n));
   const posts = [];
-  const local = {}, session = {};
   const docListeners = {};
   const timers = [];
   const script = new Node('script');
   script.src = 'https://leads.example/v1/lead.js';
   script.setAttribute('data-site', 'yatra');
   const document = {
-    body, currentScript: script, referrer: '', documentElement: { lang: 'en', scrollHeight: 0 },
+    body, currentScript: script, referrer: '', visibilityState: 'visible', documentElement: { lang, scrollHeight: 0 },
     createElement: (tag) => new Node(tag), createElementNS: (ns, tag) => new Node(tag),
     querySelector: (sel) => {
       if (sel.startsWith('meta[name="lead-widget"]')) return meta;
@@ -56,13 +56,15 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
   };
   const fetch = async (url, options = {}) => {
     if (url.includes('/v1/config')) return { ok: true, json: async () => ({ enabled: true, heading: 'Plan your trip', intro: 'We reply soon.', interests: ['Spiti trip'], trigger: 'button', delay: 20, consent: 'By sending...', adult: 'I am 18 or older...', marketing: '', privacy_url: '', version: 'abc123abc123', ...config }) };
-    posts.push({ url, body: JSON.parse(options.body) });
+    if (offline) throw new Error('offline');
+    posts.push({ url, body: JSON.parse(options.body), keepalive: options.keepalive });
     return { ok: true, json: async () => ({ ok: true }) };
   };
   const winListeners = {};
   const window = { addEventListener: (t, fn) => { (winListeners[t] ||= []).push(fn); }, dispatchEvent: () => true, crypto: { getRandomValues: (a) => a }, matchMedia: () => ({ matches: false }) };
   const store = (s) => ({ getItem: (k) => s[k] ?? null, setItem: (k, v) => { s[k] = String(v); } });
-  const context = vm.createContext({ window, document, fetch, location: { search: '', host: 'yatra.example', pathname: '/' }, localStorage: store(local), sessionStorage: store(session),
+  const navigator = { language: 'en', ...(beacon ? { sendBeacon: (url, text) => { if (offline) return false; posts.push({ url, body: JSON.parse(text), beacon: true }); return true; } } : {}) };
+  const context = vm.createContext({ window, document, fetch, navigator, location: { search, host: 'yatra.example', pathname: '/' }, localStorage: store(local), sessionStorage: store(session),
     URLSearchParams, URL, Date, JSON, Object, Array, String, Math, Uint8Array, Event: class { constructor(t) { this.type = t; } }, encodeURIComponent, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
   vm.runInContext(code, context);
   const click = (target, extra = {}) => {
@@ -71,7 +73,9 @@ function browser({ config = {}, meta = null, own = [] } = {}) {
     (docListeners.click || []).forEach((fn) => fn(e));
     return prevented;
   };
-  return { body, posts, window, document, click, timers, local };
+  const fire = (type) => (docListeners[type] || winListeners[type] || []).forEach((fn) => fn({ type }));
+  const away = (ms = 5000) => { document.visibilityState = 'hidden'; fire('visibilitychange'); if (ms) for (const k of ['cpl_tap']) if (+local[k]) local[k] = String(+local[k] - ms); document.visibilityState = 'visible'; fire('visibilitychange'); };
+  return { body, posts, window, document, click, timers, local, fire, away };
 }
 
 const pillOf = (b) => b.body.find((n) => n.attrs.class === 'pill');
@@ -207,6 +211,118 @@ const say = (m) => console.log(`  ok  ${m}`);
   assert.equal(focused.length, 1, 'a card the visitor opened starts in the name field');
   assert.equal(focused[0].attrs.name, 'name');
   say('a card the visitor opened still starts in the name field');
+}
+
+// ---- taps on call, WhatsApp and e-mail links ----
+const NUMBER = '98' + '7654' + '3210';
+const link = (href) => { const a = new Node('a'); a.setAttribute('href', href); const icon = new Node('span'); a.appendChild(icon); a.icon = icon; return a; };
+const taps = (b) => b.posts.filter((p) => p.url.endsWith('/v1/tap'));
+{
+  const kinds = { [`tel:+91${NUMBER}`]: 'call', [`https://wa.me/91${NUMBER}?text=Hi`]: 'whatsapp', [`https://api.whatsapp.com/send?phone=91${NUMBER}`]: 'whatsapp',
+    [`whatsapp://send?phone=91${NUMBER}`]: 'whatsapp', 'mailto:hello@localhost': 'email' };
+  const b = browser({ search: '?utm_source=test&utm_campaign=lead1' });
+  await settle();
+  for (const [href, kind] of Object.entries(kinds)) {
+    const a = link(href);
+    b.body.appendChild(a); // added by the page later
+    assert.equal(b.click(a.icon), false, `${kind}: the link is never stopped`);
+    const sent = taps(b).at(-1);
+    assert.equal(sent.body.kind, kind, href);
+    assert.ok(sent.beacon && sent.body.vid && sent.body.site === 'yatra' && sent.body.page === '/' && sent.body.utm_campaign === 'lead1');
+    assert.ok(!JSON.stringify(sent.body).includes(NUMBER), 'the number is never sent');
+  }
+  assert.equal(taps(b).length, 5);
+  for (const other of ['https://wa.me/?text=Look', 'https://site.test/tel', '#top', 'tel:', 'https://api.whatsapp.com/send?text=Look']) b.click(link(other).icon);
+  assert.equal(taps(b).length, 5, 'other links and share links are not taps');
+  say('a tap on each of the five kinds of link is counted with its page and campaign, also a link added later; share links are not');
+
+  // a WhatsApp link carries a code in its ready-written text, only while the tap opens it
+  const wa = `https://wa.me/91${NUMBER}`;
+  for (const [href, want] of Object.entries({ [`${wa}?text=Fees%20please`]: `${wa}?text=Fees%20please%20(Ref%20CODE)`, [wa]: `${wa}?text=Hello%20(Ref%20CODE)`, [`${wa}?text=#x`]: `${wa}?text=Hello%20(Ref%20CODE)#x`,
+    [`https://api.whatsapp.com/send?phone=91${NUMBER}&text=Hi&app=1`]: `https://api.whatsapp.com/send?phone=91${NUMBER}&text=Hi%20(Ref%20CODE)&app=1`, [`whatsapp://send?phone=91${NUMBER}`]: `whatsapp://send?phone=91${NUMBER}&text=Hello%20(Ref%20CODE)` })) {
+    const a = link(href);
+    b.click(a.icon);
+    const { code } = taps(b).at(-1).body;
+    assert.match(code, /^[2-9A-HJ-NP-Z]{6}$/);
+    assert.equal(a.getAttribute('href'), want.replace('CODE', code));
+    b.click(a.icon);
+    assert.equal(a.getAttribute('href'), want.replace('CODE', code), 'a double tap adds one code');
+    b.timers.filter((t) => t.ms === 1000).forEach((t) => t.fn());
+    assert.equal(a.getAttribute('href'), href, 'the page keeps its own link');
+  }
+  for (const href of [`tel:${NUMBER}`, 'https://wa.me/message/ABC', 'mailto:hello@localhost']) {
+    const a = link(href);
+    b.click(a.icon);
+    assert.ok(a.getAttribute('href') === href && !('code' in taps(b).at(-1).body), href);
+  }
+  const plain = browser();
+  await settle();
+  plain.window.crypto = { getRandomValues: () => { throw new Error('blocked'); } };
+  const kept = link(wa);
+  assert.equal(plain.click(kept.icon), false);
+  assert.equal(kept.getAttribute('href'), wa, 'no code possible: the link opens unchanged');
+  say('a WhatsApp tap adds (Ref XXXXXX) to the text and sends the same code; other links and failures leave the link unchanged');
+
+  const own = browser({ config: { numbers: [`+91${NUMBER}`] } });
+  await settle();
+  own.click(link('tel:' + '91' + '2345' + '6789').icon);
+  own.click(link(`tel:0${NUMBER}`).icon);
+  assert.equal(taps(own).length, 1, 'the "made by" number in the footer is not the business');
+  say('with the site\'s own numbers set, a tap on another number is not counted');
+
+  const old = browser({ beacon: false });
+  await settle();
+  old.click(link(`tel:${NUMBER}`).icon);
+  assert.equal(taps(old)[0].keepalive, true, 'without sendBeacon a keepalive fetch is used');
+  const off = browser({ offline: true });
+  await settle();
+  assert.equal(off.click(link(`tel:${NUMBER}`).icon), false, 'without a connection the dialler still opens');
+  const closed = browser({ config: { enabled: false } });
+  await settle();
+  closed.click(link(`tel:${NUMBER}`).icon);
+  assert.equal(taps(closed).length, 0, 'card off: nothing is counted');
+  say('no sendBeacon, no connection or the card off: the link still opens');
+}
+
+// ---- the follow-up card ----
+{
+  const b = browser({ config: { trigger: 'scroll', followup: true } });
+  await settle();
+  b.away();
+  assert.equal(cardOf(b), undefined, 'no tap, no card');
+  b.click(link(`tel:${NUMBER}`).icon);
+  assert.equal(cardOf(b), undefined, 'nothing opens over the call');
+  focused.length = 0;
+  b.away();
+  const card = cardOf(b);
+  assert.ok(card.textContent.includes('Could not reach us?') && card.textContent.includes('Leave your number and we will call you.'));
+  assert.equal(focused.length, 0, 'it does not take the keyboard');
+  card.find((n) => n.attrs.class === 'x').listeners.click[0]();
+  b.click(link(`tel:${NUMBER}`).icon);
+  b.away();
+  assert.equal(taps(b).length, 2, 'the second tap is counted');
+  assert.equal(cardOf(b), undefined, 'but the card does not open again this week');
+  b.timers.filter((t) => t.ms === 20000).forEach((t) => t.fn());
+  assert.equal(cardOf(b), undefined, 'and the card that opens by itself waits too');
+  say('back from the call the card asks once for a number, then not again for a week');
+
+  const open = async (options, ms) => { const c = browser(options); await settle(); c.click(link(`tel:${NUMBER}`).icon); c.away(ms); return cardOf(c); };
+  assert.equal(await open({ config: { followup: true } }, 31 * 60000), undefined, 'not after 30 minutes');
+  assert.equal(await open({ config: { followup: false } }), undefined, 'not when it is switched off');
+  assert.equal(await open({ config: {} }), undefined, 'not with a config from before this setting');
+  assert.equal(await open({ config: { followup: true }, local: { cpl_sent: String(Date.now() - 5 * 864e5) } }), undefined, 'not for someone who sent the form');
+  assert.ok((await open({ config: { followup: true }, lang: 'hi-IN' })).textContent.includes('अपना नंबर छोड़ दें'), 'in Hindi on a Hindi page');
+  const again = browser({ config: { followup: true }, local: { cpl_tap: String(Date.now() - 60000) } });
+  await settle();
+  assert.ok(cardOf(again), 'the link opened in the same tab and the visitor pressed Back');
+  const sheet = browser({ config: { followup: true } });
+  await settle();
+  sheet.click(link(`tel:${NUMBER}`).icon);
+  sheet.fire('focus');
+  assert.equal(cardOf(sheet), undefined);
+  sheet.fire('blur'); sheet.fire('focus');
+  assert.ok(cardOf(sheet), 'a call sheet over the page counts as going away');
+  say('it stays away after 30 minutes, after a form, and when it is off; Hindi pages get Hindi words');
 }
 
 console.log('test_lead_widget.mjs: the Enquire button can sit anywhere; the card and its backend are the same');
