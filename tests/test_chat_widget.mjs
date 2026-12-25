@@ -28,7 +28,17 @@ class Node {
   get scrollHeight() { return 0; }
 }
 
-function browser({ meta = null, config = { enabled: true, title: 'Chat with us', greeting: 'Hi!', lead_form: '', lines: { contact: 'Please contact us directly.' } }, answers = [], leadConfig = null, bar = null } = {}) {
+function fakeMenu({ height = 67, gap = 12, position = 'fixed' } = {}) {
+  const screen = 812;
+  const bar = { parentElement: null, getAttribute: () => null, getBoundingClientRect: () => ({ top: screen - gap - height, bottom: screen - gap, height }) };
+  return {
+    innerHeight: screen, innerWidth: 375,
+    getComputedStyle: () => ({ position }),
+    elementsFromPoint: (x, y) => (y >= screen - gap - height && y <= screen - gap ? [bar] : []),
+  };
+}
+
+function browser({ meta = null, config = { enabled: true, title: 'Chat with us', greeting: 'Hi!', lead_form: '', lines: { contact: 'Please contact us directly.' } }, answers = [], leadConfig = null, bar = null, menu = null } = {}) {
   const body = new Node('body');
   const calls = [];
   const storage = {};
@@ -52,6 +62,7 @@ function browser({ meta = null, config = { enabled: true, title: 'Chat with us',
   };
   const window = {};
   const context = vm.createContext({ window, document, fetch, location: { pathname: '/rooms' }, sessionStorage: { getItem: (k) => storage[k] ?? null, setItem: (k, v) => { storage[k] = String(v); } }, Date, JSON, Object, Array, String, encodeURIComponent });
+  if (menu) Object.assign(window, { innerHeight: menu.innerHeight, getComputedStyle: menu.getComputedStyle }), document.elementsFromPoint = menu.elementsFromPoint;
   vm.runInContext(code, context);
   return { body, calls, storage, window };
 }
@@ -152,5 +163,14 @@ async function send(b, text) {
   assert.equal(sent.utm_source, 'studio-chat');
   assert.ok(textsOf(b, 'note').some((t) => t.startsWith('Thank you!')));
   console.log('  ok  hand-over with the lead card on: the same lead form (notice, age tick, version) inside the panel, sent to the lead API');
+}
+// a site's own bottom menu
+{
+  const b = browser({ menu: fakeMenu() });
+  await settle();
+  assert.equal(bubbleOf(b).style.bottom, '87px', 'the bubble starts 8 px above the menu');
+  bubbleOf(b).dispatch('click');
+  assert.equal(b.body.find((n) => n.attrs.role === 'dialog').style.bottom, '16px', 'the open panel is not pushed up');
+  console.log('  ok  the chat bubble clears a site\'s own bottom menu by itself');
 }
 console.log('test_chat_widget.mjs: all passed');

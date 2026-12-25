@@ -34,7 +34,17 @@ class Node {
   find(fn) { return this.all().find(fn); }
 }
 
-function browser({ config = {}, meta = null, own = [], local = {}, session = {}, search = '', lang = 'en', beacon = true, offline = false } = {}) {
+function fakeMenu({ height = 67, gap = 12, position = 'fixed' } = {}) {
+  const screen = 812;
+  const bar = { parentElement: null, getAttribute: () => null, getBoundingClientRect: () => ({ top: screen - gap - height, bottom: screen - gap, height }) };
+  return {
+    innerHeight: screen, innerWidth: 375,
+    getComputedStyle: () => ({ position }),
+    elementsFromPoint: (x, y) => (y >= screen - gap - height && y <= screen - gap ? [bar] : []),
+  };
+}
+
+function browser({ config = {}, meta = null, own = [], local = {}, session = {}, search = '', lang = 'en', beacon = true, offline = false, menu = null } = {}) {
   const body = new Node('body');
   own.forEach((n) => body.appendChild(n));
   const posts = [];
@@ -66,6 +76,7 @@ function browser({ config = {}, meta = null, own = [], local = {}, session = {},
   const navigator = { language: 'en', ...(beacon ? { sendBeacon: (url, text) => { if (offline) return false; posts.push({ url, body: JSON.parse(text), beacon: true }); return true; } } : {}) };
   const context = vm.createContext({ window, document, fetch, navigator, location: { search, host: 'yatra.example', pathname: '/' }, localStorage: store(local), sessionStorage: store(session),
     URLSearchParams, URL, Date, JSON, Object, Array, String, Math, Uint8Array, Event: class { constructor(t) { this.type = t; } }, encodeURIComponent, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+  if (menu) Object.assign(window, { innerHeight: menu.innerHeight, innerWidth: menu.innerWidth, getComputedStyle: menu.getComputedStyle }), document.elementsFromPoint = menu.elementsFromPoint;
   vm.runInContext(code, context);
   const click = (target, extra = {}) => {
     let prevented = false;
@@ -125,6 +136,25 @@ const say = (m) => console.log(`  ok  ${m}`);
   await settle();
   assert.equal(pillOf(huge).style.bottom, '216px', 'a lift is never more than 200 px');
   say('the teacher chooses the side and how far the pill and card are raised');
+}
+
+// ---- a site's own bottom menu ----
+{
+  const b = browser({ menu: fakeMenu() });
+  await settle();
+  assert.equal(pillOf(b).style.bottom, '87px', 'the button starts 8 px above the menu');
+  pillOf(b).listeners.click[0]();
+  assert.equal(cardOf(b).style.bottom, '16px', 'the open card is not pushed up');
+  const backdrop = browser({ menu: fakeMenu({ height: 700 }) });
+  await settle();
+  assert.equal(pillOf(backdrop).style.bottom, '16px', 'something that fills the screen does not move the button');
+  const inPage = browser({ menu: fakeMenu({ position: 'static' }) });
+  await settle();
+  assert.equal(pillOf(inPage).style.bottom, '16px', 'ordinary page content does not move the button');
+  const lifted = browser({ config: { lift: 150 }, menu: fakeMenu() });
+  await settle();
+  assert.equal(pillOf(lifted).style.bottom, '166px', 'the teacher\'s larger lift wins and is not added to the menu');
+  say('the Enquire button clears a site\'s own bottom menu by itself');
 }
 
 // ---- button: off ----
