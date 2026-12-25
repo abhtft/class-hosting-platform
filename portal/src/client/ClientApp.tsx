@@ -142,9 +142,12 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
 
   const change = useCallback(async (id: string, fields: Record<string, unknown>) => {
     try {
-      await call(`/api/client/leads/${encodeURIComponent(id)}?client=${encodeURIComponent(data?.client.id ?? '')}`, fields);
+      const { lead: saved } = await call<{ lead: ClientLead }>(`/api/client/leads/${encodeURIComponent(id)}?client=${encodeURIComponent(data?.client.id ?? '')}`, fields);
       setMessage('Saved.');
-      if (kept.current?.id === id) kept.current = { ...kept.current, ...(fields as Partial<ClientLead>) };
+      // the open panel and the list show the saved values at once, before the list is read again
+      const now = (l: ClientLead) => (l.id === id ? { ...l, ...saved, todo: l.todo } : l);
+      if (kept.current?.id === id) kept.current = now(kept.current);
+      setData((old) => (old ? { ...old, leads: old.leads.map(now) } : old));
       await load();
       setVersion((v) => v + 1);
       return true;
@@ -173,7 +176,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
   async function exportCsv() {
     try {
       const d = await call<{ csv: string; rows: number }>(`/api/client/leads/export?${query()}`);
-      const url = URL.createObjectURL(new Blob([d.csv], { type: 'text/csv' }));
+      const url = URL.createObjectURL(new Blob(['\uFEFF', d.csv], { type: 'text/csv;charset=utf-8' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `${data!.client.id}-leads.csv` });
       document.body.appendChild(a);
       a.click();

@@ -14,6 +14,8 @@ export type Lead = {
   interest?: string; interests?: string[]; note?: string; page?: string; ref?: string;
   utm?: Record<string, string>; click?: Record<string, string>; status: Status; tags?: string[]; notes?: string; visits?: number; marketing?: boolean;
   level?: string; channel?: string; needs_reply?: boolean; tapped?: string[];
+  /** Every message the person sent, oldest first (`note` is the newest). */
+  history?: { at: number; note: string; channel: string }[];
 };
 /** Taps on a site's call, WhatsApp and e-mail links in the last `days` days: numbers beside the leads, never leads. */
 export type Taps = { days: number; total: number; kinds: Record<string, number>; pages: { name: string; count: number }[]; campaigns: { name: string; count: number }[] };

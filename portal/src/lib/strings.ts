@@ -1116,7 +1116,7 @@ await storage.files.list(); await storage.files.url('photo.png'); await storage.
     board: LEAD_WORDS.board,
     drawer: {
       notFound: 'This lead is not in the list any more. It may have been deleted, or it is older than the newest shown.',
-      contact: 'Contact', call: 'Call', whatsapp: 'WhatsApp', email: 'E-mail', status: 'Status', interests: 'Interested in', message: 'Their message',
+      contact: 'Contact', call: 'Call', whatsapp: 'WhatsApp', email: 'E-mail', status: 'Status', interests: 'Interested in', message: 'Their message', messages: 'Their messages',
       source: 'Came from', page: 'Page', visits: 'Visits', received: 'Received', updated: 'Last change', offers: 'Agreed to news and offers',
       tags: 'Tags', tagsHint: 'Comma separated, for example hot, evening.', notes: 'Notes', notesHint: 'The client’s team can see and change notes. Only the platform team sees tags.',
       unsavedTitle: 'Close without saving?', unsavedText: 'The tags or notes you typed are not saved yet.', unsavedOk: 'Close without saving', delete: 'Delete lead',

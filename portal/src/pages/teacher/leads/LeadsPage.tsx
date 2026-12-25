@@ -3,7 +3,7 @@
 // #/admin/leads/<id>.
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Button } from '@/components/ui/button';
@@ -16,12 +16,12 @@ import { useCommands } from '@/lib/commands';
 import { collectExport, collectPages, saveCsv } from '@/lib/exports';
 import { ago, day, num } from '@/lib/format';
 import { useTeacher } from '@/lib/teacher-data';
-import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
+import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type Lead, type LeadsData, type Status } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { toast } from '@/lib/toast';
-import { addTag, remove, saveNotes, setStatus } from './actions';
+import { addTag, remove, saveNotes, setStatus, withWaiting } from './actions';
 import { ClientsDialog } from './ClientsDialog';
 import { CoverageCard } from './Coverage';
 import { ForgetDialog, NoticeDialog, TagDialog } from './dialogs';
@@ -120,13 +120,17 @@ export function LeadsPage() {
   useEffect(() => { const t = setTimeout(() => { if (search !== q) setQuery({ q: search || undefined }); }, 250); return () => clearTimeout(t); }, [search, q]);
   useEffect(() => setSelection({}), [slug, status, view]);
 
-  const data = res.data;
+  const data = useMemo(() => (res.data?.leads ? { ...res.data, leads: withWaiting(res.data.leads) } : res.data), [res.data]);
   const shown = useMemo(() => (data?.leads ?? []).filter((l) => matches(l, q) && (view === 'board' || !status || l.status === status)), [data, q, status, view]);
   const selected = Object.keys(selection).filter((id) => selection[id] && shown.some((l) => l.id === id));
   const query = Object.fromEntries(route.query.entries());
   const open = useCallback((id: string) => navigate(`/admin/leads/${id}`, query), [query]);
   const close = () => navigate('/admin/leads', query);
-  const lead = openId ? data?.leads.find((l) => l.id === openId) : undefined;
+  // The open lead stays open when a saved change or a refresh takes it off the filtered list
+  const kept = useRef<Lead | undefined>(undefined);
+  const found = openId ? data?.leads.find((l) => l.id === openId) : undefined;
+  if (found) kept.current = found;
+  const lead = found ?? (openId && kept.current?.id === openId ? kept.current : undefined);
 
   useCommands('leads', [
     { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/admin/leads', { ...query, view: undefined }) },
@@ -234,7 +238,7 @@ export function LeadsPage() {
 
         <LeadDrawer
           lead={lead} open={!!openId} onClose={close}
-          onStatus={(s) => lead && setStatus(res, [lead.id], s)}
+          onStatus={(s) => lead && setStatus(res, [lead.id], s, kept)}
           onDelete={platformOwner ? () => lead && remove(res, [lead.id], close) : undefined}
           onSave={(tags, notes) => (lead ? saveNotes(res, lead.id, tags, notes) : Promise.resolve())}
         />
