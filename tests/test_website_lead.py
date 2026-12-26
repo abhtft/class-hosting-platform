@@ -223,6 +223,19 @@ w.agent("bot", {**CONFIG, "handover_on": [], "departments": [{"id": "sales", "la
                                                                                                  {"id": "help", "label": "Help", "agent": "gone", "keywords": ["help"], "team_id": None}]}, websites=["shop"], type="orchestrator")
 assert w.bubble(f"Ravi {NUMBER}") == {"reply": SAVED["en"], "route": "lead_saved"} and [x["slug"] for x in w.leads()] == ["shop"]
 print("  ok  an orchestrator whose department collects leads keeps the number before routing")
+# before a department is chosen, "demo chahiye" gets the request for a number, not the list of departments; a plain question the rules cannot place still gets the list
+w.agent("sales", {**desk, "handover_on": ["warm_lead"]}, type="department")
+unsure = rt.make_runtime(lambda *a: {"hits": [], "confident": False, "tokens": 0, "cost_micro": 0, "missing": []}, lambda *a, **k: {"text": "unsure", "model": "m", "tokens": 1, "cost_micro": 1})
+w.deps.runtime = unsure
+out = w.bubble("demo chahiye")
+assert out == {"reply": ASK["en"], "route": "handover", "handover": True}, out
+assert "Sales" in w.bubble("what about the thing")["reply"]
+assert "Sales" in w.chatwoot("demo chahiye", number=601, channel="whatsapp")[1], "WhatsApp keeps the list"
+item, said = w.chatwoot("demo chahiye", number=602)
+assert said == ASK["en"] and item["handover"] == "warm_lead", (said, item)
+w.agent("sales", {**desk, "handover_on": []}, type="department")
+assert "Sales" in w.bubble("demo chahiye")["reply"], "no department hands over a warm lead: the list, as before"
+print("  ok  a front desk asks for the number on 'demo chahiye' before a department is chosen; WhatsApp keeps the list")
 
 # a test chat shows the same and keeps nothing; the model is told that nobody writes in a website chat
 w = World(tool="shop")

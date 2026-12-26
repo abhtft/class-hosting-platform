@@ -65,6 +65,7 @@ On the dev platform, after `git pull`, `plan` (expect code changes only) and `ap
 7. **The model was told "the team replies in this same chat"** for the website. It is now told the opposite, on both answer routes, for every website bot.
 8. **A distress message** gets a sentence of care that points to someone they trust or the local emergency number. Please read the wording in `lambda/website_lead.py`.
 9. **Names are guessed by simple rules.** When unclear, the name stays empty and the message is on the lead.
+10. **A front desk before a department is chosen** (found in the dev check on 26 December): "demo chahiye" got the list of departments. It now asks for the name and number when a department hands over `warm_lead`; no department's team is assigned. WhatsApp keeps the list.
 
 **Still open, not built:** in Chatwoot's web widget a hand-over sets the conversation to `open`, and the bot no longer reads it. When a visitor writes "demo chahiye" first and the number only after that, the number is in the Chatwoot conversation, which the team was told about, but not in the Leads tab. The bubble on client sites does not have this gap. Closing it means reading messages of conversations a person has taken over, which this plan does not cover.
 

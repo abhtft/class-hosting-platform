@@ -790,6 +790,10 @@ def answer_message(config, text, history, context, tenant_id, deps, now, explain
         text, context = website_lead.mask(text), {**context, "no_lead": True}
     if config.get("departments"):
         reply_text, metrics, reason = orchestrate(config, text, history, context, tenant_id, deps, now, explain)
+        if not reason and not refused and website_lead.on_website(context) and metrics.get("route") == "menu" and metrics.get("route_layer") in ("ask", "keyword_tie"):
+            # no department was found for the message: when it is a warm lead for one of them ("demo chahiye"), ask for the number instead of listing the departments
+            if handover.decide(text, history, ["warm_lead"]) and lead_door(config, tenant_id, deps)[2]:
+                metrics, reason = {**metrics, "route": "handover"}, "warm_lead"
     else:
         reply_text, metrics, reason = answer_text(config, text, history, context, tenant_id, deps.runtime, explain, store=deps.store)
     if refused:

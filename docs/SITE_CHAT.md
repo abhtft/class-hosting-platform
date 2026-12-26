@@ -25,6 +25,7 @@ Nobody watches a website chat, so the platform keeps a visitor's mobile number i
 | "demo chahiye", asks for a person, a complaint, distress, or the bot is stuck | "Please type your name and mobile number here, and our team will call you." If the number was already kept, it says so instead. |
 
 - The agent's own hand-over sentence is not used on the website, because it may promise that someone will write. The sentences are in the bot's language. The model is told the same rule.
+- A front desk that has not found a department yet asks for the number too on "demo chahiye", when one of its departments hands over `warm_lead`. Any other message it cannot place still gets the list of departments.
 - If this site's lead card is off, the site of the bot's Save lead tool is tried. If neither collects leads, or saving fails, the visitor is told to contact the business directly, never that the number was saved.
 - It works when the business's monthly limit is spent. It does not work past the visitor and site limits below: those messages never reach the bot, and the bubble offers the lead form.
 - In Chatwoot the private note and the `open` status are as before.
