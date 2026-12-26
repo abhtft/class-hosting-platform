@@ -12,6 +12,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 - **What you must do:** `plan` and `apply`, soon: until then, extend any real project that is close to its expiry. Files already deleted are not brought back by this fix.
 **A mobile number typed into a website chat is never lost (Lambda only; no AWS resource, permission, parameter or kit change).** The bot used to hand the chat over and say that someone would write, and the number reached nobody. Now the platform keeps it as a hot lead first, without waiting for the bot's Save lead tool, and says that the team will **call**. "Do not save my number" is respected, in English, Hindi and Hinglish. A person asked for, a complaint or "demo chahiye" gets a request for name and number instead of the agent's own hand-over sentence. WhatsApp and bots that collect no leads are unchanged. Guide: [docs/SITE_CHAT.md](docs/SITE_CHAT.md). Test: `tests/test_website_lead.py`.
 - **What you must do:** `plan` and `apply`. The lead card must be on for the site (or for the site the bot's Save lead tool names).
+**A site's backend answers by itself after a publish (Lambda only; no AWS resource, permission, parameter, portal or kit change).** After a publish or undo from a chat, or a first Make live, `/api/...` could answer `no_backend` until someone opened the project. Now a backend that is being updated keeps answering, and a new one says `503 backend_starting` for the few seconds AWS needs. A publish or undo from a chat also waits up to 8 seconds and says whether the backend is ready. Runbook: [docs/RUNBOOK.md](docs/RUNBOOK.md). Tests: `tests/test_backend.py`, `tests/test_connector_site.py`.
+- **What you must do:** `plan` and `apply`. Safe to apply.
 
 ## 3.2.1
 

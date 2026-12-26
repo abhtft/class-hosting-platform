@@ -159,3 +159,19 @@ The daily clean-up could delete an expired site's archive. Plan: [docs/plans/F-e
 3. `node setup.mjs apply <plan id> --profile <dev profile>`
 
 **After the apply:** in a test site's chat, send a name and number (one Hot lead, the reply promises a call), a number with "save mat karo" (no lead), and "demo chahiye" (asks for name and number). Then a number on WhatsApp (as before). All steps: "How to test" in [docs/plans/F-rehearsal-critical.md](docs/plans/F-rehearsal-critical.md).
+## 9. F-backend-after-publish (built 25 Dec 2026, for the 3.3.0 batch)
+
+A site's `/api` no longer answers `no_backend` after a publish, an undo or a first Make live until someone opens the project. The gateway serves a backend that is being updated, a new one says `503 backend_starting` for a few seconds, and a publish or undo from a chat waits up to 8 seconds for the backend. Plan: [docs/plans/F-backend-after-publish.md](docs/plans/F-backend-after-publish.md).
+
+**New AWS resources:** none. **New permissions:** none. No new parameter, no portal page and no kit change.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. Expect code changes of the Lambda functions only. **Stop** if this feature seems to add, remove or replace anything else.
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Prod later, with the release.
+
+**Check after the apply**
+- [ ] On a `zz-` project with a backend, publish a small backend change from a chat. Without opening any status, call `/api/health` every two seconds for a minute: never `no_backend`, and the new answer appears.
+- [ ] Undo from the chat and watch the same way.
+- [ ] On a new project, press Make live for the first time and open the site at once: at most a short `backend_starting`, then the backend answers by itself.

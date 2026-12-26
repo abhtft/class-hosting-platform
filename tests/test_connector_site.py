@@ -278,7 +278,7 @@ ok("save_files", {"files": [
     {"path": "backend/schemas/note.json", "content": schema_note},
 ]})
 pub_backend = ok("publish", YES)
-assert "Backend code uploaded" in pub_backend
+assert "Backend code uploaded. The backend is ready." in pub_backend and "site_status" not in pub_backend, pub_backend
 assert "backend/app.py" not in store.get("sites/alice/index.html", {}).get("Body", b"").decode()
 assert not keys("sites/alice/backend/")
 fn_name = backends.function_name("alice")
@@ -335,6 +335,149 @@ finally:
     connector_site.urllib.request.urlopen = orig_urlopen
     connector_site._HELPER_CACHE.clear()
 print("  ok  P3: Python backend/app.py bundled with class_*.py helpers, deployed on live & preview, backend_logs masks secrets")
+
+# ---- after a publish or an undo the backend comes up by itself (F-backend-after-publish) ----
+class Clock:
+    """A clock that only moves when somebody sleeps, so nothing here waits."""
+    def __init__(self):
+        self.t, self.sleeps, self.on_sleep = 0.0, 0, None
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+        self.sleeps += 1
+        if self.on_sleep:
+            self.on_sleep()
+
+
+def last_wait():
+    return [json.loads(line) for line in logs.getvalue().splitlines() if '"connector_backend"' in line][-1]
+
+
+def looks(name):
+    return lam.functions[name]["polls"]
+
+
+real_wait = connector_site._wait_for_backend
+app_code = "def handler(e, c): return {'statusCode': 200, 'body': '%s'}"
+
+
+def with_clock(clock, tool_name, args):
+    connector_site._wait_for_backend = lambda item, side, now, started: real_wait(item, side, now, clock(), clock=clock, sleep=clock.sleep)
+    try:
+        return ok(tool_name, args)
+    finally:
+        connector_site._wait_for_backend = real_wait
+
+
+def side_of(side):
+    b = backends.settings(site())
+    return b["preview"] if side == "preview" else b
+
+
+for side in ("live", "preview"):
+    if side == "preview":
+        os.environ["PREVIEW_ENABLED"] = "true"
+    else:
+        os.environ.pop("PREVIEW_ENABLED", None)
+    name = fn_name if side == "live" else pfn_name
+    yes = {**YES, "replace_other": True}
+    save = lambda word: ok("save_files", {"files": [{"path": "backend/app.py", "content": app_code % word}]})  # noqa: E731
+
+    # ready at the second look (the preview needs one more: its variables follow the code)
+    clock, lam.polls_until_active = Clock(), 2
+    save("one")
+    text = with_clock(clock, "publish", yes)
+    assert "The backend is ready." in text and side_of(side)["state"] == "ready", (side, text)
+    assert clock.sleeps == (1 if side == "live" else 2), (side, clock.sleeps)
+    seen = last_wait()
+    assert (seen["slug"], seen["side"], seen["state"], seen["ms"]) == ("alice", side, "ready", clock.sleeps * 1000) and "error" not in seen, seen
+
+    # never ready: the publish still succeeds, after at most 8 seconds
+    clock, lam.polls_until_active = Clock(), 10**6
+    save("two")
+    text = with_clock(clock, "publish", yes)
+    assert "Published" in text and "still starting" in text and side_of(side)["state"] == "creating", (side, text)
+    assert clock.t == 8 and looks(name) == 9 and last_wait()["state"] == "creating", (side, clock.t, looks(name))
+    assert portal.db().get("conn#alice")["at"] == site()["last_preview_at" if side == "preview" else "last_deploy_at"], "the undo record is saved"
+    if side == "live":
+        assert "will answer by itself" in text and "site_status" not in text, text
+    else:  # its variables are only written by a status check, so the answer does not promise that it comes up by itself
+        assert side_of(side)["env_pending"] is True and "site_status" in text and "by itself" not in text, text
+
+    # undo goes the same way
+    clock, lam.polls_until_active = Clock(), 2
+    text = with_clock(clock, "undo", YES)
+    assert "previous version" in text and "The backend is ready." in text and side_of(side)["state"] == "ready", (side, text)
+
+    # an error from AWS: the publish succeeds, and the next look tries again
+    clock, lam.polls_until_active = Clock(), 1
+    real_get = lam.get_function
+    def broken(FunctionName):
+        raise lam._error("ThrottlingException", "Rate exceeded", "GetFunction")
+    lam.get_function = broken
+    try:
+        save("three")
+        text = with_clock(clock, "publish", yes)
+        assert "Published" in text and "still starting" in text and "Rate exceeded" not in text, (side, text)
+        assert clock.t == 8 and last_wait()["error"] == "PortalError" and last_wait()["state"] == "creating"
+        clock = Clock()
+        clock.on_sleep = lambda: setattr(lam, "get_function", real_get)
+        save("four")
+        assert "The backend is ready." in with_clock(clock, "publish", yes), "one refused look does not end the wait"
+    finally:
+        lam.get_function = real_get
+
+    # a switch the teacher flips during the wait stays flipped
+    clock, lam.polls_until_active = Clock(), 3
+    clock.on_sleep = lambda: portal.db().update(f"tok#{ALICE}", {"backend": {**backends.settings(site()), "enabled": False}})
+    save("five")
+    with_clock(clock, "publish", yes)
+    assert backends.settings(site())["enabled"] is False, "the wait never writes back an old record"
+    portal.db().update(f"tok#{ALICE}", {"backend": {**backends.settings(site()), "enabled": True}})
+
+    # a deployment that failed is said plainly
+    lam.polls_until_active, lam.fail_create = 1, "Bad handler."
+    save("six")
+    text = with_clock(Clock(), "publish", yes)
+    assert "Published" in text and "The backend could not start: Bad handler." in text, text
+    lam.fail_create = None
+    save("seven")
+    assert "The backend is ready." in with_clock(Clock(), "publish", yes)
+
+# DynamoDB's ordinary read may still show the record from before the publish: the wait must not take its "ready" for the new one
+class LateReads:
+    """The store as connector_site sees it: an ordinary read of the site still answers with `old`."""
+    def __getattr__(self, name):
+        return getattr(portal.db(), name)
+
+    def get(self, pk, consistent=False):
+        return portal.db().get(pk) if consistent or pk != old["pk"] else json.loads(json.dumps(old))
+
+
+clock, lam.polls_until_active = Clock(), 2
+save("eight")
+old = site()
+assert old["backend"]["preview"]["state"] == "ready"
+connector_site.db = LateReads
+try:
+    assert "The backend is ready." in with_clock(clock, "publish", {**YES, "replace_other": True})
+finally:
+    connector_site.db = portal.db
+assert clock.sleeps == 2 and side_of("preview")["code_sha256"] != old["backend"]["preview"]["code_sha256"], clock.sleeps
+
+# a slow publish leaves less time to wait: this function stops at 29 seconds and still has the undo record to save
+clock, lam.polls_until_active = Clock(), 10**6
+portal.db().update(f"tok#{ALICE}", {"backend": {**backends.settings(site()), "state": "creating"}})
+clock.t = 17.0
+with contextlib.redirect_stdout(logs):
+    assert real_wait(site(), "live", NOW, 0.0, clock=clock, sleep=clock.sleep)["state"] == "creating" and clock.t == 20
+    clock.t = 25.0
+    assert real_wait(site(), "live", NOW, 0.0, clock=clock, sleep=clock.sleep)["state"] == "creating" and clock.t == 25, "one look, no waiting"
+lam.polls_until_active = 1
+print("  ok  a publish and an undo wait briefly for the backend on both sides; not ready, an AWS error or a failure never fails the publish")
 
 # ---- nothing of the files or tokens in the logs ----
 text = logs.getvalue()

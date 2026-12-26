@@ -77,7 +77,7 @@ Lambda integrations with HTTP APIs use a JSON event (v2) and return `{statusCode
 Study: [HTTP API Lambda integration payload format](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html).
 
 **Q18 [I] Which student-function errors become which HTTP errors?**
-Throttled invoke → 429 `busy`; function missing → 404 `no_backend`; function error with "timed out" → 504 `function_timeout`; other function error → 502 `function_error` (the message is *not* leaked because it may contain student secrets); invalid return → 502 `bad_response`; response too large → 502 `response_too_large`.
+Throttled invoke → 429 `busy`; function missing → 404 `no_backend`; function still being made → 503 `backend_starting`; function error with "timed out" → 504 `function_timeout`; other function error → 502 `function_error` (the message is *not* leaked because it may contain student secrets); invalid return → 502 `bad_response`; response too large → 502 `response_too_large`.
 Repo: `lambda/gateway.py` `invoke`, `shape`; `docs/TECHNICAL_SPECIFICATION.md` Appendix A.
 
 **Q19 [D] Why are errors like "function error" logged without the message?**
