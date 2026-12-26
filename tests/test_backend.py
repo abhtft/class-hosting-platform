@@ -642,6 +642,80 @@ assert gw("/b/ivy/x", at=t0 + 14)[0] == 200
 os.environ["GATEWAY_CACHE_SECONDS"], os.environ["GATEWAY_NEGATIVE_CACHE_SECONDS"] = "0", "0"
 gateway._cache.clear()
 
+# ===================== a backend that is being updated keeps answering, with no status call (F-backend-after-publish) =====================
+def publish_only(session, slug, files):
+    """Upload and publish, and nobody asks for the status afterwards."""
+    store[f"uploads/{slug}-backend.zip"] = {"Body": zip_bytes(files)}
+    status, body = call("POST", "/api/student/backend/publish", session=session)
+    assert status == 200 and body["token"]["backend"]["state"] == "creating", body
+
+
+def record(tid):
+    return db().get(f"tok#{tid}")
+
+
+SAYS = "def handler(e, c):\n    return {'version': %d}"
+nora_id, nora, _ = new_student("nora")
+teacher(nora_id, enabled=True)
+assert gw("/b/nora/x")[:2] == (404, {"error": "no_backend", "message": "This site has no backend."}), "switched on, but no function yet"
+lam.polls_until_active, lam.refuse_pending = 2, True
+publish_only(nora, "nora", {"app.py": SAYS % 1})
+lookups = lambda: len([c for c in lam.calls if c[0] in ("update_function_configuration", "create_function")])  # noqa: E731
+before, polls = lookups(), lam.functions["sd-nora"]["polls"]
+status, body, headers = gw("/b/nora/x")
+assert status == 503 and body["error"] == "backend_starting" and headers["retry-after"] == "3" and headers["cache-control"] == "no-store", (status, body, headers)
+assert counter("inflight#global") == 0 and counter("inflight#nora") == 0, "a refused invoke gives its slot back"
+lam.functions["sd-nora"]["config"]["State"] = "Active"  # AWS finished making it; nobody asked the platform
+assert gw("/b/nora/x")[:2] == (200, {"version": 1}), "the first backend answers by itself"
+publish_only(nora, "nora", {"app.py": SAYS % 2})
+assert gw("/b/nora/x")[:2] == (200, {"version": 2}), "an update in progress is served"
+assert record(nora_id)["backend"]["state"] == "creating" and lookups() == before and lam.functions["sd-nora"]["polls"] == 0 and polls == 0, "the gateway only reads: no status look, no change to the record"
+print("  ok  a backend that is being made says backend_starting, then answers by itself; an update never hides it")
+
+# everything that refuses a ready backend refuses one that is being updated as well
+invoked = len([c for c in lam.calls if c[0] == "invoke"])
+teacher(nora_id, enabled=False)
+assert gw("/b/nora/x")[:2] == (503, {"error": "backend_off", "message": "This backend is turned off by the site owner."})
+teacher(nora_id, enabled=True)
+saved = record(nora_id)
+assert saved["backend"]["state"] == "creating"
+for change, expected in (({"revoked": True}, (403, "forbidden")), ({"archived": True}, (503, "site_offline")), ({"expires_at": now - 1}, (403, "token_expired"))):
+    db().put({**saved, **change})
+    status, body, _ = gw("/b/nora/x")
+    assert (status, body["error"]) == expected, (change, status, body)
+db().put({**saved, "backend": {**saved["backend"], "state": "failed"}})
+assert gw("/b/nora/x")[1]["error"] == "no_backend", "a failed deployment is not served, as before"
+db().put({**saved, "backend": {**saved["backend"], "function_name": ""}})
+assert gw("/b/nora/x")[1]["error"] == "no_backend", "no function: nothing to serve, whatever the state says"
+db().put(saved)
+assert len([c for c in lam.calls if c[0] == "invoke"]) == invoked, "none of these reached the function"
+assert gw("/b/nora/x")[0] == 200
+print("  ok  switched off, revoked, offline, expired, failed and no function are refused while an update is in progress")
+
+# the preview side: new code waits for its variables, then it is served the same way
+os.environ["PREVIEW_ENABLED"] = "true"
+try:
+    lam.create_function(FunctionName="sd-nora_preview", Role="r", Runtime="python3.12", Handler="app.handler", MemorySize=1, Timeout=1,
+                        Code={"S3Key": "uploads/nora-backend.zip"})
+    lam.functions["sd-nora_preview"]["config"]["State"] = "Active"
+    side = {"x-class-side": "preview"}
+    preview = {"state": "creating", "function_name": "sd-nora_preview", "env_pending": True}
+    db().put({**saved, "backend": {**saved["backend"], "preview": preview}})
+    invoked = len([c for c in lam.calls if c[0] == "invoke"])
+    status, body, headers = gw("/b/nora/x", headers=side)
+    assert status == 503 and body["error"] == "backend_starting" and headers["retry-after"] == "3", (status, body)
+    assert len([c for c in lam.calls if c[0] == "invoke"]) == invoked, "new code never runs without its variables"
+    assert gw("/b/nora/x")[0] == 200, "the live side does not wait for the preview"
+    db().put({**saved, "revoked": True, "backend": {**saved["backend"], "preview": preview}})
+    assert gw("/b/nora/x", headers=side)[1]["error"] == "forbidden", "a revoked project is refused first"
+    db().put({**saved, "backend": {**saved["backend"], "preview": {**preview, "env_pending": False}}})
+    assert gw("/b/nora/x", headers=side)[0] == 200, "variables in place: served while creating"
+finally:
+    os.environ.pop("PREVIEW_ENABLED")
+    db().put(saved)
+    lam.polls_until_active, lam.refuse_pending = 1, False
+print("  ok  a preview with env_pending says backend_starting, then it is served like the live side")
+
 # ===================== a move between accounts: the student's own settings come back on the first publish =====================
 class MovedSSM:
     """The parameter installer/transfer.mjs leaves for each site with a backend (a SecureString holding a JSON object)."""

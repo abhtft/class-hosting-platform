@@ -103,10 +103,7 @@ function Contact({ site }: { site: SiteConfig }) {
           Write to <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>. You can also use the Feedback button at the top of any page.
         </p>
       ) : (
-        <p>
-          The owner has not added a contact e-mail yet. For now, use the Feedback button at the top of any page. (Owner: add <code>contactEmail</code> in{' '}
-          <code>src/site.json</code>.)
-        </p>
+        <p>To get in touch, use the Feedback button at the top of any page.</p>
       )}
       {site.contactForm && (
         <>

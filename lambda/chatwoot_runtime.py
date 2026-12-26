@@ -309,8 +309,8 @@ def search_query(text, history, now=None):
 CHANNEL_RULES = {
     "whatsapp": ("The customer is writing on WhatsApp, to the business's own WhatsApp number, so they are already talking to the business there. Never suggest that they WhatsApp, message or text "
                  "that number, and never ask for their mobile number: it is already known from this chat. A phone number may be offered only for a phone CALL. The team replies in this same chat."),
-    "web_widget": ("The customer is writing in the chat box on the business's website. The team replies in this same chat. Asking for a name and a phone number or an e-mail so the team can "
-                   "get back to them is fine."),
+    "web_widget": ("The customer is writing in the chat box on the business's website. Nobody from the team reads or writes in this chat: never say that someone will reply, message or "
+                   "write to them here. When a person is needed, ask for their name and mobile number and say the team will call them. Asking for these is fine."),
 }
 GENERIC_CHANNEL_RULE = ("The customer is writing on {name}. Do not suggest that they contact the business again on the same channel, and do not ask for details the chat already has. The team "
                         "replies in this same chat; a phone call or a visit can be offered.")
@@ -453,12 +453,13 @@ def clean_answer(text, limit):
     return text
 
 
+_NOT_SURE_IN = re.compile(r"(?<![a-z])the[\W_]+books[\W_]+do[\W_]+not[\W_]+say(?![ \t]*[^\W_])", re.I)
+
+
 def not_sure(text):
-    """True when the model answered with the agreed "not sure" sentence and nothing else of substance. A friendly emoji or other punctuation after it (the real model sometimes
-    adds one) must not turn it into an answer, so the comparison ignores everything that is not a letter or a digit."""
-    def bare(value):
-        return re.sub(r"[\W_]+", "", str(value or "").lower())
-    return bare(text) == bare(NOT_SURE)
+    """True when the reply holds the agreed "not sure" sentence anywhere: it is an internal signal, so a longer reply with it inside is never sent to a customer either.
+    "Holds the sentence" means the words end there (punctuation, an emoji, a new line or the end): "The books do not say much about that" is a real answer."""
+    return bool(_NOT_SURE_IN.search(str(text or "")))
 
 
 # ---------- the LLM ----------
@@ -588,8 +589,9 @@ def real_runtime():
 def respond(config, text, tenant_id, runtime, history=None, context=None, explain=False, store=None):
     """{"text": the reply, "route": "rag" | "agent" | "fallback", "metrics": {numbers and ids only}} or RuntimeFailure. `config` is clean_config()'s result; `history`
     is the remembered turns of the conversation ([] or None when there are none); `context` is {"channel": word, "inbox_id": number}. In a conversation that has already
-    started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (Studio's dry run only) the metrics also say
+    started, the agent's followup_fallback_text (when it has one) replaces the fallback text, so a welcome is not repeated. With `explain` (a dry run, or a live answer whose trace is kept) the metrics also say
     which passages were found, how well they matched and which of them the model was shown: book titles, pages and scores, never the customer's words.
+    Only `context["dry"]` makes this a dry run (a built-in tool keeps nothing, the test chat's shorter time budget): `explain` never does.
     In "auto" mode with the schedule tool on, a message the books cannot answer (not sure, or an answer that says so) goes on to the agent, which may read the sheet once;
     the time budget is counted from the start of this call. Without the tool the order is unchanged."""
     metrics = {"route": "fallback", "confident": False, "hits": 0, "shelves": list(config["collections"]), "tokens": 0, "cost_micro": 0, "retrieval_ms": 0, "llm_ms": 0, "sources": []}
@@ -601,6 +603,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     text = str(text or "").strip()
     if not text:  # an image or a sticker: nothing to search, the customer still gets an answer
         return result("fallback", fallback)
+    dry = (context or {}).get("dry") is True
     started = time.monotonic()
     query = search_query(text, history, (context or {}).get("now"))
     try:
@@ -632,15 +635,17 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     if explain:
         metrics["explain"] = [{"title": str(hit["title"])[:80], "page": hit["page"], "section": str(hit.get("section") or "")[:80], "score": round(float(hit["vector"]), 2), "used": False} for hit in found["hits"]]
 
+    website = {"_channel_rule": channel_rule("web_widget")} if (context or {}).get("channel") == "web_widget" else {}  # nobody writes in a website chat: the agent route must know too
+
     def agent_turn(**extra):
         """The agent route for this turn, its time counted from the start of the search (see the budgets above)."""
-        budget = TRY_BUDGET_S if explain else CHANNEL_BUDGET_S
+        budget = TRY_BUDGET_S if dry else CHANNEL_BUDGET_S
         if config.get("tool_refs") and store is not None:
             extra["store"] = store
         if config.get("media"):  # the agent route offers and sends media like the books route
             extra["context"] = context
-        turn = {"_dry": bool(explain or (context or {}).get("dry")), "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
-        return runtime.agent({**config, "fallback_text": fallback, **turn}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        turn = {"_dry": dry, "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
+        return runtime.agent({**config, "fallback_text": fallback, **turn, **website}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
 
     if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
         # a live tool is attached: the model decides, with the books still open to it as search_books (the books are not answered first, so a live row is not beaten by an old book)
@@ -662,7 +667,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))
         raw, picked = take_media(config, text, context, answer["text"], metrics)  # the model may end with "MEDIA: id"
         reply = clean_answer(raw, config["max_answer_chars"])
-        if reply and not not_sure(reply):
+        if reply and not not_sure(raw):  # the whole answer, so a "not sure" past the length limit counts too
             if picked:
                 metrics["media"] = [item["id"] for item in picked]
             return result("rag", reply)
@@ -672,5 +677,5 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         # books that matched but did not answer are not searched again: the little time left is for the tool
         return agent_turn(**({"books_tried": True} if found["confident"] else {}))
     if config["mode"] == "auto" and runtime.agent is not None:
-        return runtime.agent(config, text, tenant_id, metrics, result, **({"context": context} if config.get("media") else {}))
+        return runtime.agent({**config, **website}, text, tenant_id, metrics, result, **({"context": context} if config.get("media") else {}))
     return result("fallback", fallback)

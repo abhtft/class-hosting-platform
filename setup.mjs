@@ -27,6 +27,9 @@
 //   node setup.mjs destroy [--everything]  delete the platform (typed confirmation); --everything also removes student data and the AI keys, for test accounts
 //
 // Flags: --profile <aws profile>  --stack <name>  --dry-run (print what would run)  --json (one JSON object, no questions; used by the teacher MCP)  --yes
+//        --help or -h (or the command `help`) prints this text and does nothing else. An unknown flag stops the command before AWS is called.
+// Which platform: --stack, else STACK_NAME, else the one this folder knows. When the folder knows two or more, a command that changes something (and
+// `plan`) asks, and is refused where it cannot ask (--json, no terminal); --yes does not answer. Every command that talks to AWS says stack and account first.
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,12 +40,70 @@ import { PROFILE_NAME, readGlobalConfig, saveProfile, writeGlobalConfig } from '
 import { exportData, importData } from './installer/data.mjs';
 import { transfer } from './installer/transfer.mjs';
 import { resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const prompt = createPrompter();
 
 const repo = dirname(fileURLToPath(import.meta.url));
+
+const SWITCHES = ['dry-run', 'json', 'yes', 'everything', 'no-login', 'finish', 'disable', 'merge', 'no-alerts'];
+const VALUE_FLAGS = ['profile', 'stack', 'domain', 'features', 'certificate-arn', 'alert-email', 'email', 'budget', 'enable', 'copy-to', 'copy-from', 'from', 'to', 'target-stack', 'csv', 'user'];
+export const KNOWN_FLAGS = [...SWITCHES, ...VALUE_FLAGS, 'help'];
+
+export const wantsHelp = (argv) => argv.includes('--help') || argv.includes('-h') || parseArgs(argv).command === 'help';
+
+/** The comment at the top of this file is the help text. */
+export function usageText() {
+  const lines = readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/).slice(1);
+  return lines.slice(0, lines.findIndex((line) => !line.startsWith('//'))).map((line) => line.replace(/^\/\/ ?/, '')).join('\n');
+}
+
+/** How many letters must change to turn one word into the other (for "did you mean"). */
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** Refuses a flag that does not exist, and --stack or --profile without a value: a slip must never fall back to the default platform. */
+export function checkFlags(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    if (!argv[i].startsWith('--')) continue;
+    const key = argv[i].slice(2);
+    if (!KNOWN_FLAGS.includes(key)) {
+      const nearest = KNOWN_FLAGS.map((flag) => [distance(key, flag), flag]).sort((a, b) => a[0] - b[0])[0][1];
+      throw new engine.InstallError(`Unknown flag ${argv[i]}. Nothing was done.`, `Did you mean --${nearest}? All flags: ${engine.cli({ repo })} --help`);
+    }
+    if (SWITCHES.includes(key)) continue;
+    const value = argv[i + 1];
+    if ((key === 'stack' && (!value || value.startsWith('-'))) || (key === 'profile' && (value === undefined || value.startsWith('--')))) {
+      throw new engine.InstallError(`--${key} needs a value. Nothing was done.`, `For example: --${key} ${key === 'stack' ? engine.DEFAULT_STACK : 'my-profile'}`);
+    }
+    i += 1;
+  }
+}
+
+/** Does this command change something? Then the platform must be named when the folder knows more than one. `plan` counts: it makes a change set. */
+export function changesPlatform(command, args, flags) {
+  if (['plan', 'apply', 'upgrade', 'publish', 'alerts', 'custom-domains', 'finish-domain'].includes(command)) return true;
+  if (['teacher', 'secrets', 'import', 'destroy'].includes(command)) return !flags.json; // with --json these are refused anyway, with their own explanation
+  if (command === 'save-live') return args[0] !== 'list';
+  if (command === 'ai-routes') return ['set', 'reset'].includes(args[0]);
+  if (command === 'verify') return !flags.json && !flags['no-login']; // with a login it publishes a throwaway site
+  return false;
+}
+
+/** Says stack and account before a command talks to AWS (stderr with --json, whose stdout is read by a program). */
+function announce(ctx, flags) {
+  let account = '';
+  try { account = engine.awsCall(ctx, ['sts', 'get-caller-identity'], { json: true }).Account; } catch { /* not signed in: the command itself says why */ }
+  (flags.json ? console.error : console.log)(engine.stackLine({ stack: ctx.stack, account, profile: ctx.profile }));
+}
 
 export function parseArgs(argv) {
   const flags = {};
@@ -51,7 +112,7 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { rest.push(a); continue; }
     const key = a.slice(2);
-    if (['dry-run', 'json', 'yes', 'everything', 'no-login', 'finish', 'disable', 'merge', 'no-alerts'].includes(key)) flags[key] = true;
+    if (SWITCHES.includes(key)) flags[key] = true;
     else flags[key] = argv[++i];
   }
   return { command: rest[0], args: rest.slice(1), flags };
@@ -104,6 +165,7 @@ async function wizard(ctx, flags) {
   // show the account before anything is created, so the wrong one is caught here
   const account = engine.preflight({ ...ctx, profile: answers.profile, stack: ctx.stack, aws: engine.realAws({ profile: answers.profile }), dryRun: false, would: [] });
   console.log('');
+  console.log(engine.stackLine({ stack: ctx.stack, account: account.account, profile: answers.profile }));
   console.log(`This will install into AWS account ${account.account} (signed in as ${account.arn}${answers.profile ? `, profile ${answers.profile}` : ''}).`);
   if (!(await yes('Continue?', 'n'))) throw new engine.InstallError('Stopped before anything was created.');
   return { answers, password, keys: {} };
@@ -144,14 +206,24 @@ export async function versionBanner(ctx, command, flags, state = engine.readStat
 }
 
 export async function main(argv, overrides = {}) {
+  if (wantsHelp(argv)) { console.log(usageText()); return { ok: true }; } // help is only help: nothing is read or called
   const { command = 'wizard', args, flags } = parseArgs(argv);
-  const ctx = makeContext(flags, overrides);
+  let ctx = makeContext(flags, overrides);
   await versionBanner(ctx, command, flags);
   const finish = (data) => { print({ ...data, would: ctx.dryRun ? ctx.would : undefined }, flags); return data; };
   try {
+    checkFlags(argv);
+    if (!flags.stack && !process.env.STACK_NAME && changesPlatform(command, args, flags)) {
+      const stacks = engine.knownStacks({ repo, ...overrides });
+      if (stacks.length > 1) {
+        const stack = await engine.chooseStack({ stacks, interactive: !flags.json && Boolean(overrides.isTTY ?? process.stdin.isTTY), ask: overrides.ask ?? prompt.ask, hint: `Add --stack <name> (or set STACK_NAME), for example:  ${engine.cli(ctx)} ${command} --stack ${stacks[0]}` });
+        ctx = makeContext({ ...flags, stack }, overrides);
+      }
+    }
     switch (command) {
       case 'wizard': case 'install': {
         if (flags.json || !process.stdin.isTTY || command === 'install' && (flags.domain !== undefined || flags.features !== undefined || flags.yes)) { // no terminal, or all choices given as flags: no questions
+          announce(ctx, flags);
           return finish(await engine.install(ctx, { domain: flags.domain, features: flags.features === undefined ? undefined : parseFeatures(flags.features), certificateArn: flags['certificate-arn'], alertEmail: flags['no-alerts'] ? '' : flags['alert-email'], budgetUsd: flags.budget }));
         }
         const { answers, password, keys } = await wizard(ctx, flags);
@@ -185,19 +257,22 @@ export async function main(argv, overrides = {}) {
         console.log(`Every feature is installed. For each student, switch on what you want on the teacher page. The AI features need your keys first:  ${engine.cli(ctx2)} secrets.  To remove features you do not want:  plan --disable <name>  then  apply <id>.`);
         return result;
       }
-      case 'finish-domain': return finish(await engine.finishDomain(ctx));
+      case 'finish-domain': announce(ctx, flags); return finish(await engine.finishDomain(ctx));
       case 'alerts': {
         let email = flags.email ?? flags['alert-email'];
         if (!email && !flags.json && process.stdin.isTTY) email = await prompt.ask('E-mail address for alerts:');
+        announce(ctx, flags);
         return finish(await engine.setupAlerts(ctx, { alertEmail: email, budgetUsd: flags.budget }));
       }
       case 'teacher': {
         if (!args[0]) throw new engine.InstallError('Usage: node setup.mjs teacher <username>');
         if (flags.json) throw new engine.InstallError('The teacher password is never typed through an editor.', `Run in your own terminal: node setup.mjs teacher ${args[0]}`);
+        announce(ctx, flags);
         return finish(engine.teacherLogin(ctx, args[0], process.env.TEACHER_PASSWORD || await prompt.newPassword('New teacher password')));
       }
       case 'secrets': {
         if (flags.json) throw new engine.InstallError('AI keys are never typed through an editor.', 'Run in your own terminal: node setup.mjs secrets');
+        announce(ctx, flags);
         const managementKey = await prompt.hidden('OpenRouter management key (hidden, empty to skip): ', { prefix: 4 });
         const googleKey = await prompt.hidden('Google Gemini API key (hidden, empty to skip): ', { prefix: 4 });
         return finish({ ...engine.saveAiSecret(ctx, { managementKey, googleKey }), message: 'Saved in AWS Secrets Manager.' });
@@ -226,6 +301,7 @@ export async function main(argv, overrides = {}) {
           } else chosen = answer;
           const who = engine.preflight({ ...ctx, profile: chosen, aws: engine.realAws({ profile: chosen }), dryRun: false, would: [] });
           console.log('');
+          console.log(engine.stackLine({ stack: ctx.stack, account: who.account, profile: chosen }));
           console.log(`That signs in to AWS account ${who.account} as ${who.arn}.`);
           if (!(await prompt.yes('Use it for the class platform?', 'y'))) throw new engine.InstallError('Stopped. Nothing was changed except the profile file backup, if you saved a key.');
           writeGlobalConfig({ ...readGlobalConfig(), profile: chosen });
@@ -252,11 +328,13 @@ export async function main(argv, overrides = {}) {
       }
       case 'export': {
         if (!args[0]) throw new engine.InstallError('Usage: node setup.mjs export <new folder>', 'The folder must be new or empty. It will hold student AI keys and the teacher login hash: keep it private.');
+        announce(ctx, flags);
         return finish(exportData(ctx, resolve(args[0]), { say: ctx.progress }));
       }
       case 'import': {
         if (!args[0]) throw new engine.InstallError('Usage: node setup.mjs import <backup folder>', 'Adds the backup to the platform in this account. Use it on a freshly installed platform: it replaces the teacher login with the one in the backup and refuses a platform that already has other students (add --merge to keep the existing login and add both classes). It deletes nothing, and repeating the same backup is safe.');
         if (flags.json) throw new engine.InstallError('Importing is done in your own terminal, after you confirm.', `Run: ${engine.cli(ctx)} import ${args[0]}`);
+        announce(ctx, flags);
         if (!ctx.dryRun && !flags.yes && (await prompt.ask(`Add the backup in ${args[0]} to the platform "${ctx.stack}" in this AWS account? Type "import" to continue:`)) !== 'import') { console.log('Nothing was imported.'); return { ok: false }; }
         return finish(importData(ctx, resolve(args[0]), { merge: Boolean(flags.merge), say: ctx.progress }));
       }
@@ -268,6 +346,8 @@ export async function main(argv, overrides = {}) {
         const to = { ...side(flags.to), stack: flags['target-stack'] ?? ctx.stack };
         const [a, b] = [engine.preflight(from), engine.preflight(to)];
         console.log('');
+        console.log(engine.stackLine({ stack: from.stack, account: a.account, profile: from.profile }));
+        console.log(engine.stackLine({ stack: to.stack, account: b.account, profile: to.profile }));
         console.log(`Source: AWS account ${a.account} (${a.arn}), platform "${from.stack}"${a.stackStatus ? '' : ' (NOT FOUND)'}`);
         console.log(`Target: AWS account ${b.account} (${b.arn})${b.stackStatus ? `, a platform "${to.stack}" already exists there` : ', empty'}`);
         console.log('');
@@ -294,6 +374,7 @@ export async function main(argv, overrides = {}) {
         return done;
       }
       case 'verify': {
+        announce(ctx, flags);
         let login = null;
         if (!flags.json && !flags['no-login']) {
           const username = flags.user ?? await prompt.ask('Teacher login name:', 'teacher');
@@ -306,34 +387,39 @@ export async function main(argv, overrides = {}) {
         return checked;
       }
       case 'custom-domains': {
+        if (flags.disable && flags.json) throw new engine.InstallError('Removing custom domains is done in your own terminal, after you confirm.', `Run: ${engine.cli(ctx)} custom-domains --disable`);
+        announce(ctx, flags);
         if (flags.disable) {
-          if (flags.json) throw new engine.InstallError('Removing custom domains is done in your own terminal, after you confirm.', `Run: ${engine.cli(ctx)} custom-domains --disable`);
           if (!ctx.dryRun && !flags.yes && !(await prompt.yes('Remove custom domains: every student\'s custom domain stops working and the CloudFront pieces are deleted (their DNS records are theirs to remove)?', 'n'))) return { ok: false };
           return finish(await engine.removeCustomDomains(ctx));
         }
         if (!ctx.dryRun && !flags.yes && !flags.json && !(await prompt.yes('Set up custom domains for students (a few CloudFront pieces in this AWS account, about 10 minutes)?', 'y'))) return { ok: false };
         return finish(await engine.setupCustomDomains(ctx));
       }
-      case 'status': return finish(await engine.status(ctx));
-      case 'publish': return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish'], { env: engine.publishEnv(engine.readState(ctx)) }) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
+      case 'status': announce(ctx, flags); return finish(await engine.status(ctx));
+      case 'publish': announce(ctx, flags); return finish({ ok: true, ...engine.adminScript(ctx, ['portal-publish'], { env: engine.publishEnv(engine.readState(ctx)) }) && {}, message: ctx.dryRun ? undefined : 'Portal pages, student kit and MCP package published.' });
       case 'ai-routes': {
         if (!['list', 'set', 'test', 'reset'].includes(args[0])) throw new engine.InstallError('Usage: node setup.mjs ai-routes list | set <file.json> | test <priority> | reset', 'The file holds {"default": [{"provider": "gemini", "model": "..."}, ...], "images": [...]}: names only, never a key.');
+        announce(ctx, flags);
         engine.adminScript(ctx, ['ai-routes', ...args], { inherit: true });
         return { ok: true };
       }
       case 'save-live':
         if (args.length && args[0] !== 'list') throw new engine.InstallError('Usage: node setup.mjs save-live [list]');
+        announce(ctx, flags);
         engine.adminScript(ctx, ['save-live', ...args], { inherit: true });
         return { ok: true };
-      case 'check': return finish(engine.checkEnvironment(ctx));
+      case 'check': announce(ctx, flags); return finish(engine.checkEnvironment(ctx));
       case 'plan': {
+        announce(ctx, flags);
         const feature = flags.enable ?? flags.disable;
         const change = { ...(flags['certificate-arn'] ? { certificateArn: flags['certificate-arn'] } : {}), // another certificate, for example one that also covers the preview addresses
           ...('copy-to' in flags ? { copyTo: flags['copy-to'] ?? '' } : {}), ...('copy-from' in flags ? { copyFrom: flags['copy-from'] ?? '' } : {}) }; // Copy to dev: the other platform's portal address
         return finish(feature ? await engine.featurePlan(ctx, parseFeatures(feature), Boolean(flags.enable), change) : await engine.plan(ctx, change));
       }
-      case 'apply': return finish(await engine.apply(ctx, args[0]));
+      case 'apply': announce(ctx, flags); return finish(await engine.apply(ctx, args[0]));
       case 'upgrade': {
+        announce(ctx, flags);
         const planned = await engine.plan(ctx);
         print(planned, flags);
         if (flags.json || planned.blocked || planned.empty || ctx.dryRun) return planned;
@@ -342,6 +428,7 @@ export async function main(argv, overrides = {}) {
       }
       case 'destroy': {
         if (flags.json) throw new engine.InstallError('Deleting the stack is only done by typing the name in your own terminal.', 'Run: node setup.mjs destroy');
+        announce(ctx, flags);
         const inv = engine.inventory(ctx);
         console.log('');
         if (inv.exists) {

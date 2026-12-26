@@ -159,6 +159,9 @@ def _merge_old(lead, person, at, mark, who):
     fields = {"visits": int(lead.get("visits") or 1) + 1, "imported": [*(lead.get("imported") or []), mark][-MARKS:],
               "interests": interests[-leads.MAX_INTERESTS:], "channels": channels if CHANNEL in channels else [*channels, CHANNEL]}
     fields.update({k: person[k] for k in ("name", "email", "interest", "note") if person[k] and not lead.get(k)})
+    if person["note"]:  # an old message joins the history at its own date; the newest one stays on the list
+        old = [*leads.history_of(lead), {"at": at, "note": person["note"], "channel": CHANNEL}]
+        fields["history"] = sorted(old, key=lambda m: m.get("at") or 0)[-leads.MAX_HISTORY:]
     if at > int(lead.get("last_at") or lead.get("created_at") or 0):  # two old rows of one person: the later one says when they last wrote
         fields.update(last_at=at, updated_at=at, ttl=at + leads.RETENTION_DAYS * leads.DAY)
         leads.store().put({"pk": f"person#{lead['slug']}#{who}", "lead": lead["pk"], "ttl": fields["ttl"]})

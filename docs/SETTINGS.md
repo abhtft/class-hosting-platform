@@ -666,6 +666,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `client_chat.HISTORY_TURNS` | Earlier question and answer pairs sent with a test message (6), as the site chat does. |
 | `client_chat.DAY` | Seconds in a day (86400): a unit, not a setting. |
 | `client_chat.ERRORS` | The words and HTTP status codes a client sees when their bot cannot answer. |
+| `connector_site.BACKEND_WAIT_SECONDS` | How long a chat publish or undo waits for the backend (8 seconds): bounded by the portal function's own 29 seconds, not an admin's knob. |
+| `connector_site.PUBLISH_BUDGET_SECONDS` | No waiting for the backend past this point of a chat publish (20 seconds): the portal function stops at 29 and still has the undo record to save. |
 | `lead_clients.PAGE` | Leads in one page of the client app (100); Show more reads the next, so it limits no one. |
 | `lead_clients.PERIODS` | The periods offered on the client app's Insights view: a week, a month and the whole time leads are kept. |
 | `lead_clients.OVERDUE` | An interested lead still New after 2 days shows on the client app's Today list: the follow-up rule of the lead levels (docs/LEADS.md). |
@@ -850,6 +852,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `leads.HOUR` | One hour in seconds (3600): the window of the per-connection counter. |
 | `leads.FIELD_MAX` | Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes. |
 | `leads.TEXT_MAX` | Length caps of the texts the admin types (heading 80, intro 200, notes 1000 ...): bound the item size. |
+| `leads.MAX_HISTORY` | Messages kept in one lead's history (50 of 300 characters): a bound on one record. |
+| `leads.IST_SECONDS` | India time is UTC + 5:30: a unit, not a setting. |
 | `leads.MAX_INTERESTS` | The most "interested in" choices on one card (8): a longer list is a worse form. |
 | `leads.MAX_ORIGINS` | The plan's answer for outside sites (docs/plans/F-lead-capture.md, CP2): a handful of named addresses, not a way to open the card to any site. |
 | `lead_intake.SEND_FIELDS` | How much of each field the storage function passes on; the leads function then applies the lead card's own limits. |
@@ -863,6 +867,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `lead_taps.REF_DAYS` | Days a WhatsApp code waits for its message (7): the plan's fixed choice; an older chat is not the same visit. |
 | `lead_taps.MAX_LINK_FILE_BYTES` | Published files larger than this (5 MB) are not searched for contact links, so a huge file never slows a publish. |
 | `lead_taps.MAX_LINK_FILES` | The most published files searched for contact links (300): the switch must answer inside the portal's 29 seconds. |
+| `lead_taps.MIN_NUMBER_DIGITS` | A published link with fewer digits (8, the shortest phone number the card takes) is counted as it is: it is the start of a number a script completes, or too short to compare. |
 | `leads.MAX_TAGS` | The most tags on one lead (10): bounds item size. |
 | `leads.MAX_BODY_BYTES` | The largest form the public API reads (8 KB): a real form is under 2 KB. |
 | `leads.MAX_HTML_BYTES` | HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish. |

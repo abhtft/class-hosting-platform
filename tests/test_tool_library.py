@@ -433,13 +433,13 @@ def check_routing_matrix():
             return fn
         return register
 
-    @case("live tool, model answers without a tool: agent route, no tool read")
+    @case("live tool, model answers without a tool: the books are checked once, no tool read")
     def _(w):
         cfg = attach(w)
-        model = Script({"final": "Namaste, aap kya poochna chahte hain?"})
+        model = Script({"final": "Namaste, aap kya poochna chahte hain?"}, "Namaste. Classes are listed here.")
         before = len(w.google.calls)
         turn = ask(w, cfg, confident_books, model, text="Hi")
-        assert turn["route"] == "agent" and turn.get("tool") is None and len(model.asked) == 1, turn
+        assert turn["route"] == "agent" and turn.get("tool") is None and len(model.asked) == 2, turn
         assert len(w.google.calls) == before, "no sheet read when the model does not need the tool"
 
     @case("live tool, model says it does not know: the agent's fallback text, not a books answer")
