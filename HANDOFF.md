@@ -68,7 +68,7 @@ Faults that testing found and that were judged too small to hold up an apply or 
 
 | Found | What a person sees | Where | Fix |
 |---|---|---|---|
-| (none recorded yet) | | | |
+| 26 Dec | `node setup.mjs plan --disable <feature>` answers `Unknown feature "true"` and changes nothing, so a feature cannot be switched off with the setup tool. | `setup.mjs` on `develop` (found by the setup-safety work; not checked on `main`) | No fix yet (PR 214 does not cover it). Until then, do not rely on `--disable` before the move. |
 
 ## 7. The account move, 28 to 30 December 2026 (updated 26 Dec)
 
