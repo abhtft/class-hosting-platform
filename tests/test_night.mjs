@@ -13,12 +13,15 @@ import {
   classifyLimit,
   commandFor,
   dryRunText,
+  hasWorkLeft,
   loadConfig,
+  MODELS,
   parseArgs,
   parseCsv,
   parseResult,
   parseStatus,
   quoteForCmd,
+  readRows,
   readSheet,
   REPO_DEFAULTS,
   rowsFromTable,
@@ -41,21 +44,27 @@ say('CSV: quotes, commas and line breaks inside cells, BOM, CRLF, blank lines');
 // ---------- the sheet ----------
 const HEAD = 'Order,Model,Effort,Repo,Label,Feature,State,Plan,Next for Ani';
 const sheet = (...lines) => rowsFromTable(parseCsv([HEAD, ...lines].join('\n')));
+const [dated] = rowsFromTable(parseCsv(`Date,${HEAD}\n24 Dec 2026,,Opus 5.6,high,platform,F-a,A,Planned,docs/plans/F-a.md,`));
+assert.deepEqual([dated.model, dated.effort, dated.label], ['opus 5.6', 'high', 'F-a'], 'a Date column in front does not shift the others');
 const rows = sheet(
   ',,,platform,F-idle,Not picked,Planned,,',
   '2,Sonnet,medium,platform,F-b,"Second, with a comma",Planned,,',
-  '1,opus,,,F-a,First,Planned,docs/plans/F-a.md,',
-  ',,high,platform,F-effort-only,Effort alone changes nothing,Planned,,',
-  '3,gpt,,platform,F-bad-model,x,Planned,,',
-  'two,haiku,,platform,F-bad-order,x,Planned,,',
+  '1,opus,high,,F-a,First,Planned,docs/plans/F-a.md,',
+  ',,high,platform,F-effort-only,Model is missing,Planned,,',
+  '3,gpt,low,platform,F-bad-model,x,Planned,,',
+  'two,haiku,low,platform,F-bad-order,x,Planned,,',
   '4,haiku,huge,platform,F-bad-effort,x,Planned,,',
-  '5,haiku,,platform,,no label,Planned,,',
-  '6,sonnet,,studio,F-s,Studio row,Planned,docs/S-PLAN.md,',
-  '7,sonnet,,nowhere,F-r,x,Planned,,',
-  '8,haiku,,platform,F-up,x,Planned,../outside.md,',
-  '1,opus,,platform,F-a,again,Planned,,',
+  '5,haiku,low,platform,,no label,Planned,,',
+  '6,sonnet,low,studio,F-s,Studio row,Planned,docs/S-PLAN.md,',
+  '7,sonnet,low,nowhere,F-r,x,Planned,,',
+  '8,haiku,low,platform,F-up,x,Planned,../outside.md,',
+  '1,opus,high,platform,F-a,again,Planned,,',
+  ',haiku,low,platform,F-no-order,Order is optional,,,',
+  '9,haiku,,platform,F-model-only,Effort is missing,Planned,,',
+  '9,,,platform,F-order-only,Order alone changes nothing,Planned,,',
+  '1,sonnet,medium,platform,F-done,Built already,Released v3.1.0,,',
 );
-assert.equal(rows.length, 12);
+assert.equal(rows.length, 16);
 assert.equal(rows[1].model, 'sonnet', 'Model is read case-insensitively');
 assert.equal(rows[1].gist, 'Second, with a comma');
 assert.equal(rows[2].repo, 'platform', 'blank Repo means platform');
@@ -69,42 +78,66 @@ say('sheet rows: header found by name in any order, defaults for Repo and Plan')
 
 const repos = loadConfig(JSON.stringify({ repos: { studio: { dir: '/tmp/studio' } } })).repos;
 const { selected, skipped } = selectRows(rows, { repos });
-assert.deepEqual(selected.map((r) => r.label), ['F-a', 'F-b', 'F-s'], 'lowest Order first, only rows with Order and Model');
+assert.deepEqual(selected.map((r) => r.label), ['F-a', 'F-b', 'F-s', 'F-no-order'], 'numbered rows first, then the rest; Model and Effort both needed');
 const why = Object.fromEntries(skipped.map((r) => [r.label || `line ${r.line}`, r.why]));
-assert.match(why['F-bad-model'], /not opus, sonnet or haiku/);
+assert.match(why['F-bad-model'], /not Opus 5\.6, Sonnet 5\.6 or Haiku 5\.5/);
+for (const [cell, id] of [['Opus 5.6', 'claude-opus-5-6'], ['Sonnet 5.6', 'claude-sonnet-5-6'], ['Haiku 5.5', 'claude-haiku-5-5']]) {
+  const [row] = selectRows(rowsFromTable(parseCsv(`${HEAD}\n,${cell},low,platform,F-pick,x,,,\n`)), { repos: { platform: { dir: 'D:/x' } } }).selected;
+  assert.equal(MODELS[row.model], id, `the dropdown value ${cell}`);
+}
 assert.match(why['F-bad-order'], /whole number/);
 assert.match(why['F-bad-effort'], /not low, medium, high, xhigh or max/);
 assert.match(why['line 9'], /Label is blank/);
 assert.match(why['F-r'], /Repo "nowhere"/);
 assert.match(why['F-up'], /inside the repo/);
 assert.match(skipped.find((r) => r.gist === 'again').why, /picked twice/);
-assert.ok(!skipped.some((r) => r.label === 'F-idle' || r.label === 'F-effort-only'), 'blank rows are not reported');
+assert.ok(!skipped.some((r) => r.label === 'F-idle' || r.label === 'F-order-only'), 'tracked rows are not reported');
+assert.match(why['F-effort-only'], /Model is blank/);
+assert.match(why['F-model-only'], /Effort is blank/);
+assert.match(why['F-done'], /nothing is left to build/);
+for (const s of ['', 'Planned', 'In progress (approved 6 Dec)', 'K1 to K6 live; K7 to K13 planned', 'Phases 1 and 2 live; 3 to 5 not started']) assert.ok(hasWorkLeft(s), s);
+for (const s of ['Released v3.1.0', 'Merged (develop, for 3.2.0)', 'Deployed (Studio 3.1.0)', 'PR open', 'Live (6 Dec)']) assert.ok(!hasWorkLeft(s), s);
 const noStudio = selectRows(rows, { repos: loadConfig('').repos });
 assert.ok(!noStudio.selected.some((r) => r.label === 'F-s'));
 assert.match(noStudio.skipped.find((r) => r.label === 'F-s').why, /studio folder is not set/);
 const only = selectRows(rows, { repos, only: 'F-b' });
 assert.deepEqual(only.selected.map((r) => r.label), ['F-b']);
 assert.ok(only.skipped.some((r) => r.label === 'F-a' && r.why === '--only F-b'));
-say('row selection: Order and Model both needed, bad values and duplicates reported, --only');
+const urgent = rowsFromTable(parseCsv([`${HEAD},Priority,Who`,
+  ',haiku,low,platform,F-low,x,Planned,,,Low,User', ',haiku,low,platform,F-none,x,Planned,,,,', ',haiku,low,platform,F-high-1,x,Planned,,,High,Client',
+  ',haiku,low,platform,F-critical,x,Planned,,,CRITICAL,Visitor', ',haiku,low,platform,F-high-2,x,Planned,,,High,Client', '7,haiku,low,platform,F-numbered,x,Planned,,,Low,Internal',
+  ',haiku,low,platform,F-medium,x,Planned,,,Medium,Owner/Admin'].join('\n')));
+assert.deepEqual(selectRows(urgent, { repos }).selected.map((r) => r.label), ['F-numbered', 'F-critical', 'F-high-1', 'F-high-2', 'F-medium', 'F-low', 'F-none'],
+  'Order wins, then Critical, High, Medium, Low, then blank; equal rows keep the sheet order');
+const alone = buildBrief(rows[2], 'RULES', repos.platform);
+const chained = buildBrief(rows[2], 'RULES', repos.platform, 'claude/F-z-night-2026-12-26');
+assert.match(alone, /starts from origin\/develop/);
+assert.match(chained, /starts from claude\/F-z-night-2026-12-26, tonight's feature before this one/);
+assert.equal(parseArgs([]).maxRows, Infinity, 'no cap: every picked row runs');
+assert.match(dryRunText({ selected: [], skipped: [], repos, flags: parseArgs([]) }), /Every picked row, one after another/);
+say('order: Order, then Priority, then the sheet; each feature starts from the one before; no cap');
+say('row selection: Model and Effort both needed, Order optional, finished rows skipped, bad values and duplicates reported, --only');
 
 // ---------- config and reading the sheet ----------
 const def = loadConfig('');
-assert.equal(def.sheet, '');
+assert.deepEqual(def.sheets, []);
 assert.equal(def.repos.platform.dir, resolve(repo), 'the platform defaults to this checkout');
 assert.equal(def.repos.platform.base, 'develop');
 assert.equal(def.repos.studio.dir, '');
-assert.equal(def.repos.studio.base, 'main');
+assert.equal(def.repos.studio.base, 'develop');
 const cfg = loadConfig(JSON.stringify({ sheetCsvUrl: 'https://example.test/x.csv', repos: { studio: { dir: 'some/where', test: 'npm test' }, extra: { dir: '/x' } } }));
-assert.equal(cfg.sheet, 'https://example.test/x.csv');
+assert.deepEqual(cfg.sheets, ['https://example.test/x.csv'], 'one link still works');
 assert.equal(cfg.repos.studio.test, 'npm test');
-assert.equal(cfg.repos.studio.base, 'main', 'unset keys keep their defaults');
+assert.equal(cfg.repos.studio.base, 'develop', 'unset keys keep their defaults');
 assert.equal(cfg.repos.studio.dir, resolve('some/where'));
 assert.equal(cfg.repos.extra.base, 'main');
 assert.equal(REPO_DEFAULTS.studio.dir, '', 'defaults are not changed by loadConfig');
 const example = JSON.parse(readFileSync(join(repo, 'tools', 'night', 'night.config.example.json'), 'utf8'));
-assert.ok(example.sheetCsvUrl && example.repos.platform && example.repos.studio, 'the example config has every key');
+assert.equal(loadConfig(JSON.stringify(example)).sheets.length, 2, 'one link per tab');
+assert.ok(example.repos.platform && example.repos.studio, 'the example config has every key');
 
 await assert.rejects(readSheet(''), /No sheet/);
+await assert.rejects(readRows([]), /No sheet/);
 await assert.rejects(readSheet('http://example.test/x.csv'), /https/);
 const fakeFetch = (status, body) => async () => ({ ok: status === 200, status, text: async () => body });
 assert.equal(await readSheet('https://example.test/x.csv', { fetchImpl: fakeFetch(200, `${HEAD}\n`) }), `${HEAD}\n`);
@@ -114,6 +147,9 @@ const tmp = mkdtempSync(join(tmpdir(), 'night-'));
 try {
   const f = join(tmp, 'rows.csv');
   writeFileSync(f, `${HEAD}\n1,haiku,,,F-a,x,,,\n`);
+  const g = join(tmp, 'studio.csv');
+  writeFileSync(g, `${HEAD}\n,haiku,low,studio,F-z,x,,,\n`);
+  assert.deepEqual((await readRows([f, g])).map((r) => `${r.repo}:${r.label}`), ['platform:F-a', 'studio:F-z'], 'both tabs are read');
   assert.equal(sheet(...(await readSheet(f)).split('\n').slice(1).filter(Boolean))[0].label, 'F-a');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
@@ -126,7 +162,7 @@ const args = buildClaudeArgs(a, { settingsFile: 's.json', briefFile: 'b.md' });
 const val = (flag) => args[args.indexOf(flag) + 1];
 assert.equal(args[0], '-p');
 assert.equal(val('--model'), 'opus');
-assert.ok(!args.includes('--effort'), 'blank Effort passes no --effort');
+assert.equal(val('--effort'), 'high');
 assert.equal(val('--permission-mode'), 'acceptEdits');
 assert.equal(val('--permission-prompts'), 'none');
 assert.equal(val('--settings'), 's.json');
@@ -153,7 +189,9 @@ for (const k of ['STATUS:', 'CHECKPOINT:', 'SUMMARY:', 'QUESTIONS:', 'Do not pus
 const brief = buildBrief(selected[2], rules, repos.studio);
 assert.ok(brief.startsWith(rules.trim()));
 assert.match(brief, /Feature label: F-s/);
-assert.match(brief, /origin\/main/);
+assert.match(brief, /everything in the plan that is still unbuilt/);
+assert.match(brief, /How to test/);
+assert.match(brief, /origin\/develop/);
 assert.match(brief, /Plan: docs\/S-PLAN\.md/);
 assert.match(brief, /`npm run check`/);
 say('claude command, environment (no API key, no effort override), tool lists, brief');
@@ -193,9 +231,9 @@ say('stop time after midnight, flags');
 // ---------- dry run ----------
 const text = dryRunText({ selected, skipped, repos, flags: { maxRows: 2, stopAt: '06:00' }, planExists: (r) => r.label !== 'F-b' });
 assert.match(text, /^Night plan \(dry run\)/);
-assert.match(text, /1\. F-a \(platform\) on opus, default effort/);
+assert.match(text, /1\. F-a \(platform\) on opus, effort high/);
 assert.match(text, /docs\/plans\/F-b\.md \(NOT FOUND on develop/);
-assert.match(text, /6\. F-s \(studio\) on sonnet.*over the row cap/);
+assert.match(text, /3\. F-s \(studio\) on sonnet.*over the row cap/);
 assert.match(text, /Not run: F-bad-model: Model "gpt"/);
 assert.match(dryRunText({ selected: [], skipped: [], repos, flags: { maxRows: 4, stopAt: '06:00' } }), /nothing would run/);
 say('dry run text');

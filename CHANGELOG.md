@@ -4,6 +4,10 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.4.0-dev)
 
+**Night runs go one after another, most urgent first (night script, rules and docs; no AWS change; no kit change).** Each feature is built on top of the one before it, so a night's pull requests no longer collide. Numbered rows go first, then the new Priority column (Critical, High, Medium, Low), then the sheet's order. There is no limit on the number of features. Guide: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
+- **What you must do:** nothing, unless you use night runs: add a Priority column to your sheet, and send your cloud project the new message from the guide.
+**Night runs: Model and Effort are the only switch (night script and docs; no AWS change; no kit change).** A row of the night sheet runs when Model and Effort are both filled. Order is now optional. Model takes the sheet's dropdown values `Opus 5.6`, `Sonnet 5.6` and `Haiku 5.5` (the plain names still work). A row whose State says nothing is left to build is skipped, `sheetCsvUrl` may list one link per tab, and Studio's default base branch is `develop`. The guide also describes running the night from a Claude Code Project in the cloud, without the laptop. A night run now builds the whole plan, not one checkpoint, and writes a "How to test" section. Guide: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md). Tests: `tests/test_night.mjs`.
+- **What you must do:** nothing, unless you use night runs: fill Effort as well as Model, and add your second tab's CSV link to `night.config.json` if your sheet has one.
 **A simpler release flow (maintainer tools and CI only; no AWS, portal or kit change).** CI runs once per pull request, not twice, and not again after the merge; documents and version bumps get light checks; a pull request into `main` still gets everything. `tools/promote.mjs` leaves the version bump open for the deploy log line, so a release needs two pull requests. `tools/compare_stacks.mjs` lists the switches that differ between two platforms. Guide: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md) section 3.
 - **What you must do:** nothing.
 
