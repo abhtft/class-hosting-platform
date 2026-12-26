@@ -2,6 +2,8 @@
 
 For teachers who run their own copy. Each release lists what is new, what (if anything) you must do, and whether it is safe to apply without thinking. Updating is always: the release's own `upgrade` command (each GitHub Release shows it) (or, with a git clone, `git pull` then `node setup.mjs upgrade`; or ask the teacher MCP: "plan an update").
 
+## Unreleased (3.4.0-dev)
+
 ## 3.3.0
 
 **The bot saves what it says it saved (Lambda only; no AWS resource, permission, parameter or kit change).** While Traces was on, every live answer of a bot was treated as a test chat: its **Save lead** tool told the customer the details were saved and kept nothing, and an answer that uses a tool had 22 seconds instead of 45. Now only a real test (Studio's test chat, a test suite, a teach session, a client's trial chat) keeps nothing. Traces are unchanged. Tests: `tests/test_chatwoot_api.py`, `tests/test_chatwoot_orchestrator.py`, `tests/test_chatwoot_executor.py`.
