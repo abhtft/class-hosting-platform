@@ -76,6 +76,8 @@ assert rules.refusal(item, {"tenant_id": "Bad!", "agent_id": "x"}, ok, T0, ENV) 
 assert rules.refusal({**item, "alias": "stay"}, link, "https://stay.example.com", T0, ENV) is None
 assert rules.refusal({**item, "domain": "basera.in"}, link, "https://basera.in", T0, ENV) is None
 assert rules.refusal(item, link, "https://d.cloudfront.net", T0, {"DISTRIBUTION_DOMAIN": "d.cloudfront.net"}) is None
+assert rules.refusal(item, {**link, "off": True}, ok, T0, ENV) == "bot_off"
+assert rules.answer_of({"error": "not_found"}) == ({"reply": rules.LINES["off"], "route": "off", "lead": True}, "not_found")
 assert rules.clean_link(link) == {"tenant_id": "basera-co", "agent_id": "front-desk", "name": "Front desk"}
 print("  ok  the site check: own address, public name, custom domain; switch on; active project; a bot chosen in Studio")
 

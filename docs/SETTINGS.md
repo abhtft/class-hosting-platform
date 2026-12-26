@@ -852,6 +852,8 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `leads.HOUR` | One hour in seconds (3600): the window of the per-connection counter. |
 | `leads.FIELD_MAX` | Length caps of the fields a visitor types (name 80, e-mail 120, message 300 ...): bound the item size; not a policy anyone tunes. |
 | `leads.TEXT_MAX` | Length caps of the texts the admin types (heading 80, intro 200, notes 1000 ...): bound the item size. |
+| `leads.MAX_HISTORY` | Messages kept in one lead's history (50 of 300 characters): a bound on one record. |
+| `leads.IST_SECONDS` | India time is UTC + 5:30: a unit, not a setting. |
 | `leads.MAX_INTERESTS` | The most "interested in" choices on one card (8): a longer list is a worse form. |
 | `leads.MAX_ORIGINS` | The plan's answer for outside sites (docs/plans/F-lead-capture.md, CP2): a handful of named addresses, not a way to open the card to any site. |
 | `lead_intake.SEND_FIELDS` | How much of each field the storage function passes on; the leads function then applies the lead card's own limits. |

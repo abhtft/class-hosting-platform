@@ -132,13 +132,17 @@ def summary(slugs, now):
 
 
 # ---------------------------------------------------------------- contact links in the published files
-# Counted in HTML and in built scripts. A script may build the address (`tel:${phone}`, "mailto:" + email): that counts as one link.
+# Counted in HTML and in built scripts. A script may build the address (`tel:${phone}`, "mailto:" + email): that counts as one link. A built e-mail
+# link counts only when the published files also hold a real address to put in it: a kit page's template keeps `mailto:${contactEmail}` even when the
+# owner gave no address, and that is not a link anyone can use.
 _JOINED = rb"(?=\$\{|[\"'`]\s*(?:\+|\.concat|,))"
 LINK_PATTERNS = {
     "call": re.compile(rb"\btel:(?:(?=\+?\d)|" + _JOINED + rb")", re.I),
     "whatsapp": re.compile(rb"(?:\bwa\.me/|\bapi\.whatsapp\.com/send|\bwhatsapp://?send)", re.I),
-    "email": re.compile(rb"\bmailto:(?:(?=[\w.+%-]+@)|" + _JOINED + rb")", re.I),
+    "email": re.compile(rb"\bmailto:(?=[\w.+%-]+@)", re.I),
 }
+_EMAIL_JOINED = re.compile(rb"\bmailto:" + _JOINED, re.I)
+_ADDRESS = re.compile(rb"(?<![\w.+-])[\w+-](?:[\w.+-]{0,63})@(?!example\.)(?:[A-Za-z0-9-]{1,63}\.){0,4}(?:[A-Za-z]{2,24}|localhost)(?![\w.@-])")
 LINK_FILES = (".html", ".htm", ".js", ".mjs")
 MAX_LINK_FILE_BYTES = 5 * 1024 * 1024
 MAX_LINK_FILES = 300
@@ -180,12 +184,17 @@ def count_links(files, numbers=()):
     digits are compared). A link whose number cannot be read is counted."""
     own = {re.sub(r"\D", "", str(n))[-10:] for n in numbers or ()} - {""}
     found = {k: 0 for k in KINDS}
+    joined, address = 0, False
     for data in files:
         if len(data) <= MAX_LINK_FILE_BYTES:
             for kind, pattern in LINK_PATTERNS.items():
                 for link in pattern.finditer(data):
                     digits = _dialled(data, kind, link) if own and kind != "email" else ""
                     found[kind] += not digits or digits[-10:] in own
+            joined += len(_EMAIL_JOINED.findall(data))
+            address = address or bool(_ADDRESS.search(data))
+    if address:
+        found["email"] += joined
     return found
 
 
@@ -212,8 +221,8 @@ def coverage(now):
             sites[item["slug"]] = {"slug": item["slug"], "id": item["pk"][len("tok#"):], "name": item.get("student_name", ""), "tag": tag, "enabled": on,
                                    "links": {k: int(links.get(k) or 0) for k in KINDS} if links else None, "links_at": int((links or {}).get("at") or 0),
                                    "taps": {k: 0 for k in KINDS}, "leads": 0, "last_lead": 0, "chat_at": 0,
-                                   # contact links that nobody captures, on a site that matters: the warning
-                                   "warn": tag in WATCHED and not on and total > 0}
+                                   # a site that matters, with the card off and contact links nobody captures (or never counted): the warning
+                                   "warn": tag in WATCHED and not on and (total > 0 or not links)}
     for row in _rows(None, now):
         if row.get("slug") in sites:
             for kind in KINDS:

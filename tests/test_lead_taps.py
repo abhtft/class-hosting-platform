@@ -107,6 +107,13 @@ html = f'<a href="tel:+91{NUMBER}">Call</a> <a href="https://wa.me/91{NUMBER}">C
 script = b'x({href:`tel:${a}`}),y("mailto:"+b),z({tel:"12"}),"https://api.whatsapp.com/send?phone="+c'
 assert taps.count_links([html, script]) == {"call": 2, "whatsapp": 2, "email": 2}
 assert taps.count_links([b"tel: 99 mailto: us <input inputmode=tel>"]) == {"call": 0, "whatsapp": 0, "email": 0}
+# a built kit page with no contact e-mail: the template's `mailto:${...}` is in the script, and no visitor can ever see such a link
+kit = [b'<!doctype html><div id="root"></div><script type="module" src="/assets/index.js"></script>',
+       b'const s={name:"My app",contactEmail:""},h="";function f(){return s.contactEmail?a.jsx("a",{href:`mailto:${s.contactEmail}`}):h?a.jsx("a",{href:`mailto:${h}`}):null}'
+       b'/* react' + b'@' + b'18.3.1 */const p="you' + b'@' + b'example.com";const d=`mailto:${s.contactEmail}?subject=${encodeURIComponent("x")}`']
+assert taps.count_links(kit) == {"call": 0, "whatsapp": 0, "email": 0}
+with_address = [kit[0], kit[1].replace(b'contactEmail:""', b'contactEmail:"owner' + b'@' + b'school.in"')]
+assert taps.count_links(with_address)["email"] == 3, "the same page with a real address: its links count"
 
 # ---- with the site's own numbers, only links whose taps the card counts ----
 OTHER = NUMBER[:-4] + "0000"  # a "made by" number in the footer
@@ -218,14 +225,14 @@ project("inside", tag="internal")
 taps.chat_seen("asha", T0 + 500)
 view = taps.coverage(T0 + 600)
 rows = {r["slug"]: r for r in view["sites"]}
-assert set(rows) == {"asha", "clinic", "inside"} and view["warnings"] == 1 and view["sites"][0]["slug"] == "clinic"
+assert set(rows) == {"asha", "clinic", "inside"} and view["warnings"] == 2 and view["sites"][0]["slug"] == "clinic"
 assert rows["clinic"]["warn"] and not rows["clinic"]["enabled"] and rows["clinic"]["links"]["call"] == 5
-assert rows["inside"]["links"] is None and not rows["inside"]["warn"], "not counted yet: said as such, not as a warning"
+assert rows["inside"]["links"] is None and rows["inside"]["warn"], "not counted yet and the card off: warned, never shown as covered"
 assert rows["asha"]["enabled"] and rows["asha"]["leads"] == 2 and rows["asha"]["last_lead"] == T0 + 60 and rows["asha"]["chat_at"] == T0 + 500
 assert rows["asha"]["taps"]["call"] == 1 + taps.PER_IP_HOUR
 assert NUMBER not in json.dumps(view) and "Riya" not in json.dumps(view)
 status, data = leads.admin_route("GET", "/api/admin/leads/coverage", {}, {}, T0 + 600)
 assert status == 200 and data == view
 assert leads.teacher_list({}, T0)["taps"]["total"] >= 3 and leads.student_view(portal.db().get(asha["pk"]), T0)["taps"]["kinds"]["whatsapp"] == 1
-say("Coverage lists every site that matters, warns about contact links nobody captures, and holds no contact details")
+say("Coverage lists every site that matters, warns about contact links nobody captures or nobody counted, and holds no contact details")
 print("test_lead_taps.py: contact taps and Coverage behave as documented")

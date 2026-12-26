@@ -13,6 +13,22 @@
   var optOut = document.querySelector('meta[name="studio-chat"]');
   if (optOut && String(optOut.getAttribute('content')).toLowerCase() === 'off') return;
 
+  // Where the visitor came from, as the lead card reads it: this page's address, else what the card kept for the tab.
+  function campaign() {
+    var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid'], out = {}, any = false;
+    try {
+      var q = new URLSearchParams(location.search);
+      keys.forEach(function (k) { if (q.get(k)) { out[k] = q.get(k).slice(0, 200); any = true; } });
+    } catch (e) { /* an old browser */ }
+    try { if (!any) out = JSON.parse(sessionStorage.getItem('cpl_src') || '{}') || {}; } catch (e) { /* storage blocked */ }
+    try {
+      var r = document.referrer && new URL(document.referrer);
+      if (r && r.host !== location.host) out.ref = r.host;
+    } catch (e) { /* no referrer */ }
+    return out;
+  }
+  var came = campaign();  // read when the page opens, as the address may change later
+
   var memory = {
     key: 'csc_' + site,
     read: function () { try { var v = JSON.parse(sessionStorage.getItem(this.key) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
@@ -198,7 +214,8 @@
         if (f.interest && !f.interest.value) { err.textContent = 'Please choose what you are interested in.'; return; }
         if (!f.adult.checked) { err.textContent = 'Please tick the box to confirm your age, or that you are a parent or guardian.'; return; }
         var body = { site: site, version: lc.version, name: f.name.value, phone: f.phone.value, email: '', interest: f.interest ? f.interest.value : '', note: '',
-          adult: true, marketing: false, website: f.website.value, ms: Date.now() - openedAt, page: location.pathname.slice(0, 200), utm_source: 'studio-chat' };
+          adult: true, marketing: false, website: f.website.value, ms: Date.now() - openedAt, page: location.pathname.slice(0, 200), via: 'chat' };
+        Object.keys(came).forEach(function (k) { body[k] = came[k]; });
         go.disabled = true;
         fetch(cfg.lead_form + '/v1/lead', { method: 'POST', mode: 'cors', credentials: 'omit', body: JSON.stringify(body) })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })

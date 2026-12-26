@@ -32,7 +32,7 @@ class Script:
     def __call__(self, messages, max_tokens):
         self.asked.append(json.loads(json.dumps(messages)))
         reply = self.replies.pop(0) if self.replies else {"final": "script over"}
-        return {"text": json.dumps(reply), "tokens": 50, "cost_micro": 7}
+        return {"text": reply if isinstance(reply, str) else json.dumps(reply), "tokens": 50, "cost_micro": 7}
 
 
 class Sheets:
@@ -104,6 +104,23 @@ def check_tool_less_unchanged():
     print("  ok  a tool-less agent is unchanged: one model call, no step spans, no schedule fields")
 
 
+# 1b. With a live tool attached, a final answer that rests on no book search and no tool result is not sent as it is.
+def check_ungrounded_final():
+    hit = {"doc": "faq-doc", "title": "Faq", "page": 2, "section": "Courses", "text": "We teach Hindi.", "vector": 0.9}
+    found = lambda sure: (lambda *args: {"hits": [hit] if sure else [], "confident": sure, "tokens": 0, "cost_micro": 0, "missing": []})
+    for label, replies, sure, calls, route in (("books answer on the one extra turn", ({"final": "Ten courses at Rs 500."}, "We teach Hindi."), True, 2, "agent"),
+                                               ("books do not answer", ({"final": "Ten courses at Rs 500."},), False, 1, "fallback"),
+                                               ("the extra turn is not sure", ({"final": "Ten courses."}, rt.NOT_SURE), True, 2, "fallback")):
+        fresh_sheets()
+        model, numbers = Script(*replies), metrics()
+        out = ag.answer(config(SCHEDULE), "Which courses?", BUSINESS, numbers, result, found(sure), model, deadline=in_try())
+        assert out["route"] == route and len(model.asked) == calls and numbers["checked_books"] is True, (label, out)
+        assert "Rs 500" not in out["text"], label
+        if calls == 2:
+            assert "We teach Hindi." in json.dumps(model.asked[1]), "the passages reach the model"
+    print("  ok  with a live tool, an answer from the model's own head is checked against the books once, and falls back when they do not answer")
+
+
 # 2. The kill switch: switched off in the live configuration, the tool is not offered and cannot be called.
 def check_kill_switch():
     sheets = fresh_sheets()
@@ -171,7 +188,7 @@ def check_no_time_no_tool():
     sheets = fresh_sheets()
     model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Please ask again in a moment."})
     out, numbers = ask(config(SCHEDULE), model, deadline=time.monotonic() + 6)  # more than a model call, less than a tool
-    assert out["route"] == "agent" and sheets.calls == [] and "schedule" not in numbers
+    assert out["route"] == "fallback" and sheets.calls == [] and "schedule" not in numbers, "no read, and no book answers: nothing to answer from"
     assert "not enough time left" in model.asked[1][-1]["content"]
     print("  ok  with too little time left the tool is refused and nothing is read")
 
@@ -224,6 +241,7 @@ def check_config_validation():
 
 if __name__ == "__main__":
     check_tool_less_unchanged()
+    check_ungrounded_final()
     check_kill_switch()
     check_schedule_answer_in_try()
     check_one_tool_round()

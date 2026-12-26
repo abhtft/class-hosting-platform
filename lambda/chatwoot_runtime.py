@@ -453,12 +453,13 @@ def clean_answer(text, limit):
     return text
 
 
+_NOT_SURE_IN = re.compile(r"(?<![a-z])the[\W_]+books[\W_]+do[\W_]+not[\W_]+say(?![ \t]*[^\W_])", re.I)
+
+
 def not_sure(text):
-    """True when the model answered with the agreed "not sure" sentence and nothing else of substance. A friendly emoji or other punctuation after it (the real model sometimes
-    adds one) must not turn it into an answer, so the comparison ignores everything that is not a letter or a digit."""
-    def bare(value):
-        return re.sub(r"[\W_]+", "", str(value or "").lower())
-    return bare(text) == bare(NOT_SURE)
+    """True when the reply holds the agreed "not sure" sentence anywhere: it is an internal signal, so a longer reply with it inside is never sent to a customer either.
+    "Holds the sentence" means the words end there (punctuation, an emoji, a new line or the end): "The books do not say much about that" is a real answer."""
+    return bool(_NOT_SURE_IN.search(str(text or "")))
 
 
 # ---------- the LLM ----------
@@ -666,7 +667,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         metrics.update(llm_ms=int((time.monotonic() - started) * 1000), tokens=metrics["tokens"] + answer["tokens"], cost_micro=metrics["cost_micro"] + answer["cost_micro"], via=answer.get("via"))
         raw, picked = take_media(config, text, context, answer["text"], metrics)  # the model may end with "MEDIA: id"
         reply = clean_answer(raw, config["max_answer_chars"])
-        if reply and not not_sure(reply):
+        if reply and not not_sure(raw):  # the whole answer, so a "not sure" past the length limit counts too
             if picked:
                 metrics["media"] = [item["id"] for item in picked]
             return result("rag", reply)

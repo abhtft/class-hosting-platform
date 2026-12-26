@@ -113,7 +113,7 @@ def message(event, origin, ip, now, deps):
         return reply(404, {"error": "Unknown site."}), (slug if item else ""), problem
     allowed = origin
     if problem:  # off, not active or no bot: the page may still carry the bubble for a moment (a cached page)
-        return reply(200, {"reply": rules.LINES["off"], "route": "off"}, allowed), slug, problem
+        return reply(200, {"reply": rules.LINES["off"], "route": "off", "lead": True}, allowed), slug, problem
     try:
         site, text, history, page = rules.clean_request(body, lim)
     except rules.Bad as bad:
