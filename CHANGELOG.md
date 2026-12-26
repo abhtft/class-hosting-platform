@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.3.0-dev)
 
+**Moving a class with its domain to another AWS account works (installer, one template parameter; no new AWS resource).** `transfer` asked the new account for `*.<domain>` while the old one still held it, so CloudFront refused the install. It now builds the new platform without the two names, publishes the portal and kit there, checks a sample site through the new `cloudfront.net` address, and `--finish` moves the names across and attaches them. Student backend settings no longer have domain addresses rewritten. Steps: [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5. Tested with simulated accounts only.
+- **What you must do:** nothing on a platform that is not moving (`SiteAlias` defaults to `true`, so a plan shows no change to the domain). To move: a recent AWS CLI.
+
 ## 3.2.1
 
 **The Enquire button and the chat bubble clear a site's own bottom menu (Lambda and site chat scripts; no AWS resource, permission, parameter or kit change).** On a phone the two floating buttons could sit on top of a menu fixed to the bottom of a site. Each now looks for something fixed or sticky at the bottom edge, at most a quarter of the screen high, and starts above it. The open card and chat panel are not moved.

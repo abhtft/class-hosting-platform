@@ -65,6 +65,7 @@ Done when: dev answers on `deploy.dev.<root>`, `verify` passes, and the laptop h
 - [ ] `node setup.mjs transfer --from <old> --to <new> --target-stack student-hosting-rehearsal`. Type both account numbers and the teacher login when asked.
 - [ ] The first run stops at the certificate record for `*.<root>`. Add it (it stays for the real move), wait, run the same command again.
 - [ ] It installs, copies and runs `verify` on the rehearsal stack, and writes `class-transfer-dns.csv`. **Do not** change DNS and **do not** run `--finish`.
+- [ ] The rehearsal is built **without** `deploy.<root>` and `*.<root>`: the old account still holds them. Its check reads the sample site through the new `cloudfront.net` address. Moving the names is the one step a rehearsal cannot try.
 - [ ] Open the rehearsal portal at its `cloudfront.net` address (printed at the end), sign in as teacher, check the students, sites and books are there.
 - [ ] Check the list printed at the end (what people still do after a move) and the Chatwoot bot rows in `class-transfer-dns.csv`. Open a Studio business's agent on the rehearsal portal to see that agents and versions came across.
 - [ ] Remove the rehearsal: `node setup.mjs destroy --everything --stack student-hosting-rehearsal --profile <new>` (it removes only that stack's own `sd-` functions).
@@ -77,10 +78,13 @@ Before: the release pull request from `develop` to `main` is merged (it carries 
 - [ ] Ask students to stop publishing. Anything published after the copy is not moved.
 - [ ] Safety backup of the old account: `node setup.mjs export <private folder> --profile <old>` (keep it private; it holds student keys).
 - [ ] `git checkout main && git pull`, then `node tests/run.mjs` passes.
-- [ ] `node setup.mjs transfer --from <old> --to <new>` (prod keeps the stack name `student-hosting`). Type both account numbers and the teacher login.
+- [ ] `aws --version`, and update the AWS CLI if `aws cloudfront update-domain-association help` says the command is unknown.
+- [ ] `node setup.mjs transfer --from <old> --to <new>` (prod keeps the stack name `student-hosting`). Type both account numbers and the teacher login. It builds the new platform without your two domain names.
 - [ ] `verify` inside the transfer passes. If it fails, stop here: the old platform is untouched and still live.
-- [ ] Open `class-transfer-dns.csv`. Switch `deploy.<root>` and `*.<root>` to the new values at the same time.
-- [ ] After DNS has spread: `node setup.mjs transfer --from <old> --to <new> --finish` attaches the domain to the new platform.
+- [ ] Open `class-transfer-dns.csv`. Switch `deploy.<root>` and `*.<root>` to the new values at the same time (Cloudflare: **DNS only**, no proxy). The old platform keeps answering: CloudFront still holds the names there.
+- [ ] After DNS has spread (a few minutes): `node setup.mjs transfer --from <old> --to <new> --finish`. It moves the two names to the new account (`aws cloudfront update-domain-association`), attaches them and publishes the portal again. If CloudFront refuses, the message names the record to add; run the same command again.
+- [ ] If CloudFront refuses a name and the message is about another distribution still using an overlapping name (the old dev stack holds `*.dev.<root>`), remove the old dev stack (`node setup.mjs destroy --stack student-hosting-dev --profile <old>`) and run `--finish` again. Not tried on real AWS.
+- [ ] Undo, only if the new platform fails after the move: point both DNS records back to the old values, then move each name back with `aws cloudfront update-domain-association --domain <name> --target-resource DistributionId=<old id> --if-match <old ETag> --profile <old>`.
 - [ ] `node setup.mjs alerts --email <your address> --budget 15 --profile <new>`, then `plan` and `apply <plan id>` to switch prod's alarms on. It makes a second budget for the same account: delete one of the two in Billing, Budgets.
 - [ ] Google sign-in: put the client in `/student-deploy/auth-google` in the new account and add the new return address in Google's console ([SIGN_IN.md](SIGN_IN.md)).
 - [ ] The list printed at the end of `transfer`: students with a backend publish again (their settings come back by themselves), apps with sign-in run `npm run signin -- on`, sites with the get-in-touch card or Studio chat publish again, and each Chatwoot business pastes its new bot address from the CSV.

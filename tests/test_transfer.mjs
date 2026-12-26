@@ -39,11 +39,19 @@ const S = (v) => ({ S: v });
   console.log('  ok  the DNS file: certificate record first, then the portal and wildcard switch, one row per student domain, spreadsheet-safe CSV');
 }
 
+// ---------- the move never rewrites addresses on the class's own domain, and the template can hold the wildcard back ----------
+{
+  assert.deepEqual(addressPairs({ PortalUrl: 'https://deploy.apps.example.com/', Api: 'https://old.example/' }, { PortalUrl: 'https://d1.cloudfront.net/', Api: 'https://new.example/' }, 'apps.example.com'), [['https://old.example', 'https://new.example']]);
+  const template = readFileSync(new URL('../template.yaml', import.meta.url), 'utf8');
+  assert.ok(/Aliases: !If\r?\n\s+- UseSiteAlias\r?\n\s+- \[!Sub '\*\.\$\{RootDomain\}'\]/.test(template), 'the wildcard follows SiteAlias');
+  console.log('  ok  addresses on the class domain are left as they are; the wildcard can be held back');
+}
+
 // ---------- two fake accounts ----------
 function account(id, { stack = null, parameters = {}, tokens = [], stored = [], portal = '', siteDomain = '', portalDomain = '' } = {}) {
   const calls = [];
   const log = [];
-  const w = { id, stack, parameters, tokens, stored, buckets: new Set(), certs: [], deployed: Boolean(stack), written: [], ssm: { '/k': '{"alice":"k"}', '/t': 'teacher-secret' }, ssmTypes: {}, secrets: {} };
+  const w = { moved: [], refuseMove: false, id, stack, parameters, tokens, stored, buckets: new Set(), certs: [], deployed: Boolean(stack), written: [], ssm: { '/k': '{"alice":"k"}', '/t': 'teacher-secret' }, ssmTypes: {}, secrets: {} };
   const outputs = () => ({ PortalUrl: w.parameters.PortalAlias === 'true' ? `https://deploy.${w.parameters.RootDomain}/` : portal, PortalDistributionDomain: portalDomain, DistributionDomain: siteDomain, BucketName: `bucket-${id}`,
     TokensTableName: `tokens-${id}`, ...(w.parameters.StorageEnabled === 'true' ? { StudentDataTableName: `data-${id}` } : {}), DistributionId: `DIST${id}`, KeysParameterName: '/k', TeacherParameterName: '/t' });
   const fn = (args) => {
@@ -52,6 +60,14 @@ function account(id, { stack = null, parameters = {}, tokens = [], stored = [], 
     const opt = (n) => args[args.indexOf(n) + 1];
     if (svc === 'sts') return JSON.stringify({ Account: id, Arn: `arn:aws:iam::${id}:user/t` });
     if (svc === 'cloudfront' && op === 'list-distributions') return '{}';
+    if (svc === 'cloudformation' && op === 'list-stack-resources') return JSON.stringify({ StackResourceSummaries: ['Distribution', 'PortalDistribution'].map((l) => ({ LogicalResourceId: l, PhysicalResourceId: `${l}-${id}` })) });
+    if (svc === 'cloudfront' && op === 'get-distribution') return JSON.stringify({ ETag: 'E1', Distribution: { DomainName: 'x.cloudfront.net', DistributionConfig: { Aliases: { Items: w.moved.filter((m) => m.id === opt('--id')).map((m) => m.domain) } } } });
+    if (svc === 'cloudfront' && op === 'update-domain-association') {
+      if (w.refuseMove) throw new Error('An error occurred (InvalidArgument): Invalid or missing alias DNS TXT records');
+      w.moved.push({ domain: opt('--domain'), id: opt('--target-resource').replace('DistributionId=', ''), parametersThen: { ...w.parameters } });
+      return '{}';
+    }
+    if (svc === 'cloudfront' && op === 'wait') return '';
     if (svc === 'cloudformation' && op === 'describe-stacks') {
       if (!w.stack) throw new Error('does not exist');
       return JSON.stringify({ Stacks: [{ StackStatus: w.stack, Outputs: Object.entries(outputs()).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue })), Parameters: Object.entries(w.parameters).map(([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue })) }] });
@@ -99,6 +115,9 @@ function portalFetch(url) {
     const reply = (status, body, text) => ({ status, json: async () => body, text: async () => text ?? '', arrayBuffer: async () => Buffer.from(text ?? JSON.stringify(body ?? {})) });
     if (path === '/kit-version.json.sig') return reply(200, null, kitSigner.sign(KIT));
     if (path === '/signing-key.pub') return reply(200, null, kitSigner.publicKeyPem);
+    // the class's domain still points at the old platform until the DNS switch; the new sites distribution serves sites by path
+    if (u.startsWith('https://new-sites.cloudfront.net/zz-verify')) return reply(200, null, sampleHtml());
+    if (u.startsWith('https://new-sites.cloudfront.net/') || /^https:\/\/zz-[^/]*\.apps\.example\.com/.test(u)) return reply(404, null, 'no');
     if (u.startsWith('https://zz-verify')) return reply(200, null, sampleHtml());
     if (u.startsWith('https://zz-')) return reply(404, null, 'no');
     if (path === '' || path === '/') return reply(200, null, 'x');
@@ -145,7 +164,9 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   const { src, dst } = make();
   const folder = stateDir();
   const said = [];
-  const run = (extra = {}) => transfer({ source: ctxFor(src), target: ctxFor(dst), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, csvPath: join(work, 'dns.csv'), say: (t) => said.push(t), stateFolder: folder, ...extra });
+  const published = [];
+  const node = (_exe, args) => { published.push(args.slice(1).join(' ')); return ''; };
+  const run = (extra = {}) => transfer({ source: ctxFor(src), target: ctxFor(dst, { node, publish: () => `https://${shared.slug}.apps.example.com/` }), confirm: confirmBoth, login: { username: 'teacher', password: 'pw' }, csvPath: join(work, 'dns.csv'), say: (t) => said.push(t), stateFolder: folder, ...extra });
   const first = await run();
   assert.equal(first.needs, 'certificate');
   assert.equal(first.rows[0].name, '_v.apps.example.com.', 'the certificate record is the first row');
@@ -156,6 +177,9 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   assert.deepEqual(second.steps, ['target installed', 'data copied', 'target verified'], JSON.stringify(second.verified?.checks?.filter((c) => !c.ok)));
   assert.equal(second.verified.ok, true, JSON.stringify(second.verified.checks.filter((c) => !c.ok)));
   assert.equal(dst.w.parameters.PortalAlias, 'false', 'the domain is not attached to the new platform before the DNS switch');
+  assert.equal(dst.w.parameters.SiteAlias, 'false', 'the wildcard is not asked for while the old account holds it');
+  assert.ok(published.includes('portal-publish'), 'the pages and the kit are on the new platform before it is checked');
+  assert.equal(dst.w.moved.length, 0, 'no name is moved before --finish');
   assert.equal(dst.w.parameters.StorageEnabled, 'true', 'the same features are switched on in the target');
   const tokens = dst.w.written.find((x) => x.table.startsWith('tokens')).items;
   assert.equal(tokens.length, 2);
@@ -168,10 +192,20 @@ const stateDir = () => join(work, `state-${Math.random().toString(36).slice(2, 7
   assert.match(second.message, /The old account is untouched/);
   console.log('  ok  full move: certificate record first, resumes, target installed with the same features, data copied, target checked, DNS file written, source only read');
 
+  // a move CloudFront refuses (the DNS record is not there yet) stops before the stack is touched, and can be run again
+  dst.w.refuseMove = true;
+  await assert.rejects(() => run({ finish: true }), (e) => /did not move deploy\.apps\.example\.com/.test(e.message) && /_deploy\.apps\.example\.com/.test(e.hint));
+  assert.equal(dst.w.parameters.SiteAlias, 'false');
+  dst.w.refuseMove = false;
+
   // after the DNS switch: the new platform takes over the domain
   const third = await run({ finish: true });
   assert.ok(third.steps.includes('domain attached to the new platform'));
   assert.equal(dst.w.parameters.PortalAlias, 'true');
+  assert.equal(dst.w.parameters.SiteAlias, 'true');
+  assert.deepEqual(dst.w.moved.map((m) => [m.domain, m.id]), [['deploy.apps.example.com', 'PortalDistribution-222222222222'], ['*.apps.example.com', 'Distribution-222222222222']]);
+  assert.ok(dst.w.moved.every((m) => m.parametersThen.SiteAlias === 'false'), 'the names are moved before the stack update that records them');
+  assert.ok(src.calls.every((a) => a[1] !== 'update-domain-association'), 'only the new account is asked');
   console.log('  ok  after the DNS switch the final run attaches the domain to the new platform');
 }
 

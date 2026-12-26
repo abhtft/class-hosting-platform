@@ -334,6 +334,7 @@ SETTINGS = {
     "install.rootDomain": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.certificateArn": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.portalAlias": {"type": "text", "default": "false", "min": None, "max": None, "env": None},
+    "install.siteAlias": {"type": "text", "default": "true", "min": None, "max": None, "env": None},
     "install.copyToPortal": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.copyFromPortals": {"type": "text", "default": "", "min": None, "max": None, "env": None},
     "install.previewEnabled": {"type": "text", "default": "true", "min": None, "max": None, "env": None},

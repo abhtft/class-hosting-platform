@@ -5068,6 +5068,21 @@
       "template": "Parameter:PortalAlias"
     },
     {
+      "key": "install.siteAlias",
+      "group": "install",
+      "title": "Site addresses on the domain",
+      "help": "Attaches *.<domain> to the student sites. False only while a class moves between AWS accounts and the old one still holds the name; transfer --finish sets it back to true.",
+      "unit": "true or false",
+      "default": "true",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "scope": "deploy",
+      "risk": "low",
+      "template": "Parameter:SiteAlias"
+    },
+    {
       "key": "install.copyToPortal",
       "group": "install",
       "title": "Copy to dev: where a copy goes",
