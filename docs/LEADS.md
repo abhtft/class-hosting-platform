@@ -96,7 +96,7 @@ A business's chat agent can keep a customer as a lead, on WhatsApp, the site cha
 
 1. The model may call the tool only after the customer said yes to sharing their name and number (the tool's `consent` must be true, and the tool says so to the model). Without it the tool keeps nothing and tells the model to ask first.
 2. The chat worker never writes leads itself: it invokes the leads function (one permission, `lambda:InvokeFunction` on that function, only when lead analytics is installed), which checks the site, the name and the number again and keeps the lead with the same limits as a form. The source is `chat / studio_agent` with the agent's name as the campaign, and the consent says `chat_agent`.
-3. A test chat in Studio checks the name and number the same way and keeps nothing.
+3. A test chat in Studio checks the name and number the same way and keeps nothing. So do a test suite, a teach session and a client's trial chat. Every other message is a real one, with Traces on or off.
 4. If the agent hands warm leads to a person (`handover_on` includes `lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves.
 
 Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
