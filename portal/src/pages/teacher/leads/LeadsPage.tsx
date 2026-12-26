@@ -2,9 +2,9 @@
 // Filters live in the address (#/admin/leads?view=table&site=alice&status=new&q=…) so a view can be bookmarked; a lead opens at
 // #/admin/leads/<id>.
 import type { RowSelectionState } from '@tanstack/react-table';
-import { Download, MoreHorizontal, Search, Tag, Trash2, Users, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
+import { Download, MoreHorizontal, RefreshCw, Search, Tag, Trash2, Users, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,13 +16,14 @@ import { useCommands } from '@/lib/commands';
 import { collectExport, collectPages, saveCsv } from '@/lib/exports';
 import { ago, day, num } from '@/lib/format';
 import { useTeacher } from '@/lib/teacher-data';
-import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type LeadsData, type Status } from '@/lib/leads';
+import { STATUSES, countBy, loadExactSummary, loadLeads, matches, sourceRows, summary, trend, type Lead, type LeadsData, type Status } from '@/lib/leads';
 import { useResource } from '@/lib/resource';
 import { navigate, setQuery, useRoute } from '@/lib/router';
 import { S } from '@/lib/strings';
 import { toast } from '@/lib/toast';
-import { addTag, remove, saveNotes, setStatus } from './actions';
+import { addTag, remove, saveNotes, setStatus, withWaiting } from './actions';
 import { ClientsDialog } from './ClientsDialog';
+import { CoverageCard } from './Coverage';
 import { ForgetDialog, NoticeDialog, TagDialog } from './dialogs';
 import { LeadDrawer } from './LeadDrawer';
 import { LeadsBoard } from './LeadsBoard';
@@ -64,6 +65,7 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
   return (
     <>
       <LeadKpis total={sum.total} totalSub={L.kpi.collecting(sum.collecting)} fresh={sum.new} week={sum.week} weekBefore={sum.lastWeek} won={sum.wonShown} closed={sum.closed} />
+      <LeadTaps taps={data.taps} />
       <div className="mb-6">
         <LeadGraphs counts={statuses} points={points} channels={channels} links={links} onStatus={onStatus} note={data.cut && !exact ? L.trend.partial(data.leads.length) : undefined} />
       </div>
@@ -71,7 +73,7 @@ function Overview({ data, slug, onStatus }: { data: LeadsData; slug: string; onS
   );
 }
 
-function Sites({ data, onSite }: { data: LeadsData; onSite: (slug: string) => void }) {
+function Sites({ data, onSite }: { data: LeadsData; onSite: (site: LeadsData['sites'][number]) => void }) {
   const T = L.sites;
   if (!data.sites.length) return null;
   return (
@@ -85,7 +87,7 @@ function Sites({ data, onSite }: { data: LeadsData; onSite: (slug: string) => vo
           <tbody>
             {data.sites.map((s) => (
               <tr key={s.slug} className="border-t border-border">
-                <td className="px-2 py-1.5"><button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => onSite(s.slug)}>{s.slug}</button></td>
+                <td className="px-2 py-1.5"><button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => onSite(s)}>{s.slug}</button></td>
                 <td className="px-2 py-1.5">{s.enabled ? T.on : <span className="text-muted">{T.off}</span>}</td>
                 <td className="px-2 py-1.5 tabular-nums">{num(s.total)}</td>
                 <td className="px-2 py-1.5 tabular-nums">{num(s.new)}</td>
@@ -118,13 +120,17 @@ export function LeadsPage() {
   useEffect(() => { const t = setTimeout(() => { if (search !== q) setQuery({ q: search || undefined }); }, 250); return () => clearTimeout(t); }, [search, q]);
   useEffect(() => setSelection({}), [slug, status, view]);
 
-  const data = res.data;
+  const data = useMemo(() => (res.data?.leads ? { ...res.data, leads: withWaiting(res.data.leads) } : res.data), [res.data]);
   const shown = useMemo(() => (data?.leads ?? []).filter((l) => matches(l, q) && (view === 'board' || !status || l.status === status)), [data, q, status, view]);
   const selected = Object.keys(selection).filter((id) => selection[id] && shown.some((l) => l.id === id));
   const query = Object.fromEntries(route.query.entries());
   const open = useCallback((id: string) => navigate(`/admin/leads/${id}`, query), [query]);
   const close = () => navigate('/admin/leads', query);
-  const lead = openId ? data?.leads.find((l) => l.id === openId) : undefined;
+  // The open lead stays open when a saved change or a refresh takes it off the filtered list
+  const kept = useRef<Lead | undefined>(undefined);
+  const found = openId ? data?.leads.find((l) => l.id === openId) : undefined;
+  if (found) kept.current = found;
+  const lead = found ?? (openId && kept.current?.id === openId ? kept.current : undefined);
 
   useCommands('leads', [
     { id: 'leads:board', group: 'actions', label: `${L.title}: ${L.views.board}`, run: () => navigate('/admin/leads', { ...query, view: undefined }) },
@@ -135,6 +141,7 @@ export function LeadsPage() {
 
   const actions = data?.available ? (
     <>
+      <Button size="sm" variant="ghost" onClick={() => { res.reload(); }}><RefreshCw />{L.actions.refresh}</Button>
       <Button size="sm" variant="outline" onClick={() => setQuery({ clients: '1' })}><Users />{L.clients.button}</Button>
       <Button size="sm" onClick={() => exportAll(slug, view === 'table' ? status : '', q)}><Download />{L.actions.export}</Button>
       <Menu>
@@ -214,7 +221,8 @@ export function LeadsPage() {
         )}
         {data.cut ? <p className="m-0 mt-2 text-xs text-muted">{L.cut(data.leads.length, data.total)}</p> : null}
 
-        <Sites data={data} onSite={(s) => setQuery({ site: s })} />
+        <CoverageCard />
+        <Sites data={data} onSite={(s) => (s.id ? navigate(`/admin/projects/${s.id}`, { tab: 'features' }) : setQuery({ site: s.slug }))} />
 
         <p className="m-0 mt-4 text-xs text-muted">{L.notice.summary(who, !!data.class?.marketing, data.retention_days)}</p>
 
@@ -231,7 +239,7 @@ export function LeadsPage() {
 
         <LeadDrawer
           lead={lead} open={!!openId} onClose={close}
-          onStatus={(s) => lead && setStatus(res, [lead.id], s)}
+          onStatus={(s) => lead && setStatus(res, [lead.id], s, kept)}
           onDelete={platformOwner ? () => lead && remove(res, [lead.id], close) : undefined}
           onSave={(tags, notes) => (lead ? saveNotes(res, lead.id, tags, notes) : Promise.resolve())}
         />

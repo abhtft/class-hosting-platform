@@ -28,6 +28,7 @@ back (which only puts back a version that was live before) do not wait.
 """
 import json
 import os
+import time
 
 from botocore.exceptions import ClientError
 
@@ -109,6 +110,8 @@ def view(item):
     history = r.get("history") or []
     newer = bool(r.get("fresh"))
     return {"available": True, "preview_first": True, "preview_url": preview_mod.site_url(item["slug"]),
+            "has_live": bool(item.get("last_deploy_at") or history),
+            "has_preview": bool(item.get("last_preview_at") or cand),
             "candidate": {p: cand.get(p) for p in PARTS if cand.get(p)}, "preview_is_newer": newer,
             "can_make_live": bool(cand) and newer, "save_first": unsaved(item), "keeps": KEEP,
             "history": [_version(h, i == 0 and not r.get("partial") and not unsaved(item)) for i, h in enumerate(history)],
@@ -361,6 +364,45 @@ def _site_is_live(slug):
     return bool(_s3().list_objects_v2(Bucket=_bucket(), Prefix=f"sites/{slug}/", MaxKeys=1).get("Contents"))
 
 
+def _preview_is_live(slug):
+    return bool(_s3().list_objects_v2(Bucket=_bucket(), Prefix=preview_mod.folder(slug), MaxKeys=1).get("Contents"))
+
+
+def _seed_preview(item, zip_key, now):
+    """Copy a saved live website zip into previews/<slug>/ when no preview exists yet, without marking Make live as newer."""
+    if not preview_mod.enabled() or _preview_is_live(item["slug"]):
+        return item
+    try:
+        portal.seed_preview(item["slug"], zip_key)
+        return db().update(item["pk"], {"last_preview_at": now})
+    except Exception as e:  # noqa: BLE001 Version 1 is already saved; a preview seed hiccup must not fail save-live
+        portal.log("release_seed_preview_failed", slug=item["slug"], error=type(e).__name__)
+        return item
+
+
+def _seed_preview_backend(item, zip_key, now):
+    """Seed sd-<slug>_preview from a saved live backend zip when an active project has no preview backend yet."""
+    import preview_backend
+    b = item.get("backend") or {}
+    if not preview_mod.enabled() or portal.status_of(item, now) != "active" or not b.get("enabled") or not b.get("function_name"):
+        return item
+    if (b.get("preview") or {}).get("function_name"):
+        return item
+    try:
+        _copy(zip_key, preview_backend.upload_key(item["slug"]))
+        item = preview_backend.publish(item, now, keep=False)
+        for step in range(3):
+            if (preview_backend.settings(item).get("state") != "creating"):
+                break
+            if step:
+                time.sleep(1)
+            item = preview_backend.advance(item, now)
+        return item
+    except Exception as e:  # noqa: BLE001 best-effort: Version 1 and frontend preview still succeed
+        portal.log("release_seed_preview_backend_failed", slug=item["slug"], error=type(e).__name__)
+        return item
+
+
 def _live_backend_zip(name):
     """The package the live backend runs, from AWS's own short-lived download address (it is never logged)."""
     import backends
@@ -428,9 +470,16 @@ def publish_incoming(item, parts, now, by, who, own_env=None):
 
 
 def save_live(item, now, by, who=""):
-    """Keep what is live now as a version, without publishing anything. Returns (item, the version's number or None when nothing needed saving)."""
+    """Keep what is live now as a version, without publishing anything, and seed an empty preview from it.
+    Returns (item, the version's number or None when nothing needed saving)."""
     slug, r = item["slug"], state(item)
     if not unsaved(item) and (r.get("history") or not _site_is_live(slug)):
+        if preview_mod.enabled() and r.get("history") and not _preview_is_live(slug):
+            head = r["history"][0]
+            if "site" in head.get("stored", []) and _exists(release_key(slug, head["id"], "site")):
+                item = _seed_preview(item, release_key(slug, head["id"], "site"), now)
+            if "backend" in head.get("stored", []) and _exists(release_key(slug, head["id"], "backend")):
+                item = _seed_preview_backend(item, release_key(slug, head["id"], "backend"), now)
         return item, None
     item = settle_backend(item, now)
     seq = int(r.get("seq") or 0) + 1
@@ -451,6 +500,10 @@ def save_live(item, now, by, who=""):
         _drop_release(slug, old["id"])
     item = _save(item, history=history[:KEEP], last_live_at=at, live_mark=_backend_mark(item), seq=seq, partial=False)
     portal.log("release_live_saved", slug=slug, release=rid, version=seq, parts=stored, by=by.split(":", 1)[0])
+    if "site" in stored:
+        item = _seed_preview(item, release_key(slug, rid, "site"), now)
+    if "backend" in stored:
+        item = _seed_preview_backend(item, release_key(slug, rid, "backend"), now)
     return item, seq
 
 
@@ -466,7 +519,9 @@ def owner_command(ask, now):
         return {"ok": False, "error": "Preview sites are off on this platform. Switch them on first; then no live site changes between saving it and the first Make live."}
     projects = [i for i in db().list_prefix("tok#") if not i.get("revoked")]
     if ask.get("action") == "list":
-        waiting = [i["slug"] for i in projects if unsaved(i) or (not state(i).get("history") and _site_is_live(i["slug"]))]
+        waiting = [i["slug"] for i in projects if unsaved(i)
+                   or (not state(i).get("history") and _site_is_live(i["slug"]))
+                   or (state(i).get("history") and "site" in state(i)["history"][0].get("stored", []) and not _preview_is_live(i["slug"]))]
         return {"ok": True, "projects": len(projects), "waiting": sorted(waiting)}
     item = next((i for i in projects if i["slug"] == ask.get("slug")), None)
     if ask.get("action") != "save" or not item:

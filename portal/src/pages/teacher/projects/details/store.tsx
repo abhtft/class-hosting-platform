@@ -29,6 +29,10 @@ export function StoreSection({ ctx }: { ctx: Ctx }) {
     if (!can || tag === s.tag) return;
     if (s.show && !(await ask({ title: W.retagTitle(t.slug), text: W.retagText, confirm: W.retagOk }))) return;
     await save({ tag }, W.tagged(t.slug, TAG[tag]));
+    const card = t.leads as { available?: boolean; enabled?: boolean } | undefined;
+    // A client's or our own site should not lose an enquiry: offer its lead card once, now. Nothing is switched on without this click.
+    if ((tag !== 'client' && tag !== 'internal') || !card?.available || card.enabled) return;
+    if (await ask({ title: W.offerTitle(t.slug), text: W.offerText, confirm: W.offerOk })) await post(`/api/admin/tokens/${t.id}/leads`, { enabled: true }, S.details.leads.on(t.slug));
   };
   const edit = async () => {
     const answer = await ask({ title: W.cardTitle(t.slug), text: W.cardText, confirm: VERBS.save, fields: cardFields(s.tag, s.card, W) });

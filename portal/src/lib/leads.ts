@@ -2,15 +2,15 @@
 // Everything here is plain functions, so the charts' numbers are unit-tested.
 import { api } from './api';
 import { nowSeconds } from './format';
-import { countBy, type Lead, type Status } from './lead-model';
+import { countBy, type Lead, type Status, type Taps } from './lead-model';
 
 export * from './lead-model';
 
-export type LeadSite = { slug: string; total: number; new: number; won: number; week: number; last_at: number; enabled: boolean };
+export type LeadSite = { slug: string; total: number; new: number; won: number; week: number; last_at: number; enabled: boolean; id?: string };
 export type LeadsData = {
   available: boolean; leads: Lead[]; total: number; cut: boolean; sites: LeadSite[]; sources: Record<string, number>;
   class: { institute?: string; privacy_url?: string; marketing?: boolean } | null; retention_days: number;
-  removed?: { at: number; slug: string; count: number }[];
+  removed?: { at: number; slug: string; count: number }[]; taps?: Taps;
 };
 
 export type LeadFilter = { slug?: string; status?: string };
@@ -19,6 +19,14 @@ export function loadLeads(filter: LeadFilter, signal?: AbortSignal) {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   return api<LeadsData>(`/api/admin/leads${qs ? `?${qs}` : ''}`, { role: 'teacher', signal });
 }
+
+/** One site in the Coverage list (GET /api/admin/leads/coverage): is every enquiry captured? `links` is null until they are counted. */
+export type CoverageSite = {
+  slug: string; id: string; name: string; tag: string; enabled: boolean; links: Record<string, number> | null; links_at: number;
+  taps: Record<string, number>; leads: number; last_lead: number; chat_at: number; warn: boolean;
+};
+export type Coverage = { available: boolean; days?: number; sites: CoverageSite[]; warnings: number };
+export const loadCoverage = (signal?: AbortSignal) => api<Coverage>('/api/admin/leads/coverage', { role: 'teacher', signal });
 
 export const updateLead = (id: string, body: Partial<Pick<Lead, 'status' | 'notes'>> & { tags?: string[] | string }, keepalive = false) =>
   api<{ lead: Lead }>(`/api/admin/leads/${encodeURIComponent(id)}`, { method: 'POST', body, role: 'teacher', keepalive });

@@ -51,7 +51,9 @@ assert fn.count("dynamodb:Scan") == 1, "the only scan is the leads table's (to f
 objects = re.findall(r"\$\{SitesBucket\.Arn\}/[^']*", fn)
 assert objects == ["${SitesBucket.Arn}/userdata/*"], f"objects: userdata/ only, found {objects}"
 assert re.search(r"Action: s3:ListBucket\n\s+Resource: !GetAtt SitesBucket\.Arn\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix: \['userdata/\*'\]", fn), "listing is limited to userdata/"
-assert "lambda:" not in fn and "secretsmanager" not in fn and "cloudfront" not in fn and "iam:" not in fn
+assert re.findall(r"- UseLeads\n\s+- Effect: Allow\n\s+Action: (lambda:\w+)\n\s+Resource: (.*)\n", fn) == [("lambda:InvokeFunction", "!GetAtt LeadsFunction.Arn")]
+assert fn.count("lambda:") == 1, "it may ask one function, the leads function, to keep a lead (only with lead analytics), and call no other"
+assert "secretsmanager" not in fn and "cloudfront" not in fn and "iam:" not in fn
 assert "Timeout: 10" in fn
 
 # ---- nobody else gains access ----

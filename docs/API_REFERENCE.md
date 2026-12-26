@@ -352,7 +352,8 @@ An API Gateway HTTP API **payload v2** event:
 |---|---|---|---|
 | 403 | `forbidden` | the request did not come through CloudFront (bad origin secret), or the token is revoked | |
 | 404 | `not_found` | the path is not `/b/<slug>/...` | |
-| 404 | `no_backend` | no backend deployed, still creating, or removed | |
+| 404 | `no_backend` | no backend deployed, its last deployment failed, or removed | |
+| 503 | `backend_starting` | a new backend is still being made, or a preview's variables are not in place yet; an update of a running backend keeps answering | `retry-after: 3` |
 | 413 | `payload_too_large` | request body over 1 MB | |
 | 403 | `token_expired` | the student's token has expired | |
 | 503 | `site_offline` | the site is offline/archived | |
@@ -403,6 +404,7 @@ Base address: `CLASS_STORAGE_URL` (an API Gateway address of its own). Every req
 | `GET /v1/files` | | `200 {"files": [{"name", "size", "updated_at"}]}` |
 | `GET /v1/files/{name}` | | `200 {"url", "expires_in"}` (a 5-minute download link); `404 not_found` |
 | `DELETE /v1/files/{name}` | | `200 {"deleted": true}` |
+| `POST /v1/leads` | `{"phone" or "email", "name"?, "interest"?, "note"?, "page"?, "utm_*"?, "vid"?}` | `200 {"saved": true\|false, "outcome"}`: an entry of the site's own form becomes a lead of the key's site ([LEADS.md](LEADS.md)). `outcome`: `new`, `merged`, `off`, `not_installed`, `contact`, `rate_contact`, `rate_site`, `error`. `400` when both contacts are missing or a field is not text |
 
 Names: collection `[a-z0-9_-]{1,40}`; id `[A-Za-z0-9._-]{1,128}`; file name `[A-Za-z0-9._-]{1,100}` (no folders).
 
@@ -608,14 +610,15 @@ A new access request may ask for `features: {playground: {enabled: true}}`; acce
 
 ## 10. Lead analytics (docs/LEADS.md)
 
-Every token view carries `leads: {available, enabled, business, heading, intro, interests, trigger (scroll | time | exit | button), delay, button (right | left | off), lift, unmask}`. `available` says the platform has the leads table (`LeadsEnabled`). Never a lead.
+Every token view carries `leads: {available, enabled, business, heading, intro, interests, trigger (scroll | time | exit | button), delay, button (right | left | off), lift, unmask, numbers (the site's own phone numbers), followup (true | false | null: the usual choice), origins (outside sites), script (the line an outside site adds)}`. `available` says the platform has the leads table (`LeadsEnabled`). Never a lead.
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask, sync (new leads of this site also go to the workflow engine as `lead_sync` jobs; needs the engine installed)}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
+| `POST /api/admin/tokens/{id}/leads` | any of `{enabled, business, heading, intro, interests (list or comma text, at most 8), trigger, delay (leads.cardDelaySeconds range), button (right, left or off: where the floating Enquire button sits), lift (pixels, leads.buttonLiftPx range), unmask, sync (new leads of this site also go to the workflow engine as `lead_sync` jobs; needs the engine installed), numbers (list or comma text, at most 5), followup, origins (at most 5 exact https addresses; the owner only, else 403)}` | `{token, pages}`; `pages` is how many live HTML pages got or lost the script line (only when `enabled` changes). 409 when the platform has no leads table |
 | `GET /api/admin/leads?slug=&status=&q=` | | `{available, leads: [...], total, cut, sites: [{slug, enabled, total, new, week, won, last_at}], sources, statuses, class, retention_days}`, newest first, at most `leads.listMax`. `no-store` |
 | `POST /api/admin/leads/{lead id}` | any of `{status, tags, notes}` | `{lead}`; a lead id is `<slug>~<created>~<8 hex>` |
 | `DELETE /api/admin/leads/{lead id}` | | `{deleted: 1}` |
+| `GET /api/admin/leads/coverage` | | `{available, sites: [{slug, id, name, tag, enabled, links: {call, whatsapp, email} or null, links_at, taps: {...}, leads, last_lead, chat_at, warn}], days}`: counts and dates only. The leads lists of the owner, the user and the client also carry `taps: {days, total, kinds, pages, campaigns}` |
 | `GET /api/admin/leads/summary?slug=&days=` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, total, statuses, sources, days: [{day, count}], contact: {measured, median_hours}}`: exact counts over all leads, `days` 1 to `leads.summaryMaxDays` (default 30, UTC days). For the new portal app |
 | `GET /api/admin/leads/chat` | | Only with `LeadsSummaryEnabled=true`, else `{enabled: false}`. `{enabled, available, agents: [{agent, sites, total, new, warm, hot, last_at}]}`: site chat contacts counted per Studio agent, no contact details |
 | `GET /api/admin/leads/clients` | | Lead clients (businesses that see their own leads): `{clients: [{id, name, sites, members: [{email, role}], created_at, updated_at}], app_url}`. 409 without lead analytics |
@@ -644,6 +647,7 @@ The public API (`LeadsApiUrl` output; no session, throttle 20 a second):
 | `GET /v1/lead.js` | The card script, cached an hour |
 | `GET /v1/config?site=<slug>` | `{enabled: false}`, or the card's texts, `button` and `lift` (where the floating Enquire button sits), `consent`, `adult`, `marketing`, `privacy_url` and `version`. CORS only for the site's own address or its custom domain |
 | `POST /v1/lead` | Body (sent as text/plain JSON): `site, version, name, phone, email, interest, note, adult, marketing, website (hidden), ms, page, ref, utm_*, fbclid, gclid, vid, lang`. 201 new, 200 merged or silently dropped (hidden field filled, sent too fast), 400 a field, 403 another origin, 404 off, 409 an older notice, 413 too large, 429 a rate limit |
+| `POST /v1/tap` | Body (text/plain JSON): `site, kind (call, whatsapp or email), page, ref, utm_*, fbclid, gclid, vid, code?`. Always 204, counted or not |
 | `GET /v1/meta` | Meta's webhook setup check, only with `LeadsMetaEnabled=true` (else 404): `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`. 200 with the challenge as plain text, 403 a wrong token, 503 the secret cannot be read |
 | `POST /v1/meta` | A Meta lead ad notice (`object: page`, `leadgen` changes), signed with the app secret in `X-Hub-Signature-256`. Each lead is read from the Graph API with its Page's token and kept on the Page's site (channel `meta_ad`). 200 handled (also for unknown Pages and repeats), 403 a bad signature, 503 Meta could not be read (Meta sends it again) |
 

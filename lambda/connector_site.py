@@ -33,6 +33,8 @@ BACKEND_ENTRY = "backend/app.py"
 SCHEMA_PREFIX = "backend/schemas/"
 KIT_MARKERS = ("package.json", "vite.config.ts", "vite.config.js", "backend/index.mjs")
 AUTHOR = "connector"
+BACKEND_WAIT_SECONDS = 8  # how long a publish or undo waits for the backend to be ready
+PUBLISH_BUDGET_SECONDS = 20  # no waiting past this point of a publish: the function stops at 29 and still has the undo record to save
 
 publish_preview = None  # set by app.handler: slug -> preview publish reply
 publish_live = None  # set by app.handler: item -> live publish reply
@@ -234,8 +236,45 @@ def _zip(project, files, prefix="", extra=None):
     return buffer.getvalue()
 
 
+def _wait_for_backend(item, side, now, started, clock=time.monotonic, sleep=time.sleep):
+    """After a publish: ask AWS once a second whether the backend is done, so the saved state is right without anyone opening the status.
+    At most BACKEND_WAIT_SECONDS, and never past PUBLISH_BUDGET_SECONDS since `started` (this function stops at 29). Returns the backend's record on
+    that side. An error here never fails the publish: it is already done, and the next look tries again."""
+    import preview_backend
+    step, read = (preview_backend.advance, preview_backend.settings) if side == "preview" else (backends.advance, backends.settings)
+    begun = clock()
+    deadline = min(begun + BACKEND_WAIT_SECONDS, started + PUBLISH_BUDGET_SECONDS)
+    record, error = read(item), ""
+    while True:
+        try:
+            # read again each time: a step saves the whole backend record, and a switch the teacher flips meanwhile must stay flipped.
+            # A consistent read: an ordinary one may still show the record from before this publish, which says "ready"
+            record = read(step(db().get(item["pk"], consistent=True) or item, now))
+            error = ""
+        except Exception as e:  # noqa: BLE001 see above
+            error = type(e).__name__
+        if record.get("state") != "creating" or clock() + 1 > deadline:
+            break
+        sleep(1)
+    portal.log("connector_backend", slug=item["slug"], side=side, state=record.get("state", "none"), ms=int((clock() - begun) * 1000),
+               **({"error": error} if error else {}))
+    return record
+
+
+def _backend_note(record):
+    """What the chat says about the backend after a publish or an undo."""
+    if record.get("state") == "ready":
+        return "The backend is ready."
+    if record.get("state") == "failed":
+        return f"The backend could not start: {record.get('error') or 'the deployment failed.'}"
+    if record.get("env_pending"):  # a preview whose variables are not in place: only a status check puts them there, so this one can't promise more
+        return "The preview backend is still starting. Call site_status in a few seconds to finish it, then test /api/..."
+    return "The backend is still starting; it will answer by itself in a moment."
+
+
 def _publish(item, project, files, now):
     """Put `files` (path -> {sha, size}) on preview (when PreviewEnabled) or live (when previews are off), including backend/app.py if present."""
+    started = time.monotonic()
     frontend = {p: e for p, e in files.items() if not p.startswith("backend/")}
     backend_files = {p: e for p, e in files.items() if p.startswith("backend/")}
     if "index.html" not in frontend:
@@ -266,11 +305,11 @@ def _publish(item, project, files, now):
             if preview_on:
                 import preview_backend
                 s3.put_object(Bucket=bucket, Key=preview_backend.upload_key(slug), Body=bzip)
-                preview_backend.publish(fresh, now)
+                fresh = preview_backend.publish(fresh, now)
             else:
                 s3.put_object(Bucket=bucket, Key=f"uploads/{slug}-backend.zip", Body=bzip)
-                backends.publish(fresh, now)
-            backend_note = "Backend code uploaded (Lambda is updating; check site_status in a few seconds, then test /api/... and backend_logs)."
+                fresh = backends.publish(fresh, now)
+            backend_note = "Backend code uploaded. " + _backend_note(_wait_for_backend(fresh, "preview" if preview_on else "live", now, started))
         else:
             backend_note = "Backend is switched off by the teacher, so backend/app.py was not deployed."
     result = json.loads(reply["body"])

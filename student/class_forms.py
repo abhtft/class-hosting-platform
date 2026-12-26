@@ -14,13 +14,15 @@ From the page:  fetch('/api/forms/contact', { method: 'POST', body: JSON.stringi
 
 What it does for you (AGENTS.md, "The app baseline"): a form name is 1 to 30 letters, digits and hyphens; up to 12 fields of up to 2000 characters, 6000 in all; at most
 5 entries an hour from one visitor (signed in, or the same internet address); the entry is saved in the class-storage collection "forms-<name>" with the time, and
-the visitor's id only when signed in. Reading the entries is for the owner only. Class storage must be switched on (else 403 not_enabled).
+the visitor's id only when signed in. An entry of the form named "contact" with a phone number or an e-mail address also becomes a lead in the team's list of enquiries
+when the lead card is on for this site (class_leads; not for an app that says people under 18 use it). Reading the entries is for the owner only. Class storage must be switched on (else 403 not_enabled).
 """
 import hashlib
 import json
 import re
 import secrets
 import time
+import urllib.parse
 
 import class_auth
 import class_storage as storage
@@ -76,6 +78,27 @@ def _register(user, collection, entry_id):
         pass
 
 
+def _send_lead(event, fields):
+    """A contact entry also reaches the team's list of enquiries (class_leads). An extra: the entry is already saved, and a failure is only logged."""
+    try:
+        import class_account
+        if class_account.is_under_18():
+            return  # an app for people under 18 keeps the least: their messages stay in the app
+    except ImportError:
+        pass
+    try:
+        import class_leads
+        reply = fields.get("reply", "")
+        headers = {str(k).lower(): v for k, v in (event.get("headers") or {}).items()}
+        page = urllib.parse.urlsplit(str(headers.get("referer") or ""))
+        marks = {k: v for k, v in urllib.parse.parse_qsl(page.query) if k in class_leads.TRACKING}
+        class_leads.save(name=fields.get("name", ""), phone=fields.get("phone") or ("" if "@" in reply else reply),
+                         email=fields.get("email") or (reply if "@" in reply else ""), interest=fields.get("interest", ""),
+                         message=fields.get("message", ""), page=page.path, **marks)
+    except Exception as error:  # noqa: BLE001 (an app without class_leads, or anything else: the form still answers)
+        print(f"class_forms: lead not sent ({type(error).__name__})")
+
+
 def handle(event):
     """Serve the form routes. Returns an answer for /forms/..., or None for every other path."""
     path = event.get("rawPath") or ""
@@ -121,6 +144,8 @@ def handle(event):
             storage.put(collection, entry_id, record)
             if user:
                 _register(user, collection, entry_id)
+            if name == "contact":
+                _send_lead(event, clean)
             return _answer(201, {"ok": True})
         if method == "GET" and len(parts) == 2 and parts[1] == "entries":
             if not user:

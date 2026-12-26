@@ -103,6 +103,19 @@ assert.match(noStudio.skipped.find((r) => r.label === 'F-s').why, /studio folder
 const only = selectRows(rows, { repos, only: 'F-b' });
 assert.deepEqual(only.selected.map((r) => r.label), ['F-b']);
 assert.ok(only.skipped.some((r) => r.label === 'F-a' && r.why === '--only F-b'));
+const urgent = rowsFromTable(parseCsv([`${HEAD},Priority,Who`,
+  ',haiku,low,platform,F-low,x,Planned,,,Low,User', ',haiku,low,platform,F-none,x,Planned,,,,', ',haiku,low,platform,F-high-1,x,Planned,,,High,Client',
+  ',haiku,low,platform,F-critical,x,Planned,,,CRITICAL,Visitor', ',haiku,low,platform,F-high-2,x,Planned,,,High,Client', '7,haiku,low,platform,F-numbered,x,Planned,,,Low,Internal',
+  ',haiku,low,platform,F-medium,x,Planned,,,Medium,Owner/Admin'].join('\n')));
+assert.deepEqual(selectRows(urgent, { repos }).selected.map((r) => r.label), ['F-numbered', 'F-critical', 'F-high-1', 'F-high-2', 'F-medium', 'F-low', 'F-none'],
+  'Order wins, then Critical, High, Medium, Low, then blank; equal rows keep the sheet order');
+const alone = buildBrief(rows[2], 'RULES', repos.platform);
+const chained = buildBrief(rows[2], 'RULES', repos.platform, 'claude/F-z-night-2026-12-26');
+assert.match(alone, /starts from origin\/develop/);
+assert.match(chained, /starts from claude\/F-z-night-2026-12-26, tonight's feature before this one/);
+assert.equal(parseArgs([]).maxRows, Infinity, 'no cap: every picked row runs');
+assert.match(dryRunText({ selected: [], skipped: [], repos, flags: parseArgs([]) }), /Every picked row, one after another/);
+say('order: Order, then Priority, then the sheet; each feature starts from the one before; no cap');
 say('row selection: Model and Effort both needed, Order optional, finished rows skipped, bad values and duplicates reported, --only');
 
 // ---------- config and reading the sheet ----------

@@ -1410,6 +1410,7 @@ Resources:
         Variables:
           DATA_TABLE: !Ref StudentDataTable
           LEADS_TABLE: !If [UseLeads, !Ref LeadsTable, ''] # "delete my account" in a student app removes that visitor's leads on that site
+          LEADS_FUNCTION: !If [UseLeads, !Ref LeadsFunction, ''] # an entry of a site's own form becomes a lead (lead_intake.py): the leads function checks and keeps it
       Policies:
         - Statement:
             # EU3: a visitor's "delete my account" removes their leads on that one site (the code takes the site from the app's key)
@@ -1438,6 +1439,12 @@ Resources:
                 Condition:
                   ForAllValues:StringLike:
                     dynamodb:LeadingKeys: ['gone#*']
+              - !Ref AWS::NoValue
+            - !If # a site's own form (POST /v1/leads): ask the leads function to keep the entry; this function never writes a lead itself
+              - UseLeads
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt LeadsFunction.Arn
               - !Ref AWS::NoValue
             - Effect: Allow # the key lookup and the counters live in the tokens table
               Action: [dynamodb:GetItem, dynamodb:UpdateItem]
@@ -2793,14 +2800,14 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
                 Resource: !GetAtt LeadsTable.Arn
               - !Ref AWS::NoValue
-            - !If # lead clients: the owner's client records and who belongs to them (lead_clients.py); writes only those two kinds of item
+            - !If # lead clients (lead_clients.py): the owner's client records, who belongs to them, and the leads a business adds or merges by hand in the client app (lead#, person#); no other kind of item
               - UseLeads
               - Effect: Allow
                 Action: dynamodb:PutItem
                 Resource: !GetAtt LeadsTable.Arn
                 Condition:
                   ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*']
+                    dynamodb:LeadingKeys: ['leadbiz#*', 'leadmember#*', 'lead#*', 'person#*']
               - !Ref AWS::NoValue
             - !If # next-step bots: ask the leads function (that one function, nothing else) to make the job; this function never touches the job queue
               - UseLeadsSync
@@ -2940,6 +2947,14 @@ Resources:
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['extras#*', 'ra#*']
+            # Taking a site offline reads the project's public name, so that the name's copy goes too (app.py alias_of): slug#<name> gives the
+            # project, tok#<id> holds the name. The playground hook after it reads tok#<id> again (playground.py on_closed). Read only.
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt TokensTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['slug#*', 'tok#*']
             - Effect: Allow # granted AWS extras: this month's use of each app's own resources (read-only metrics)
               Action: cloudwatch:GetMetricData
               Resource: '*'
@@ -3448,6 +3463,10 @@ Outputs:
     Condition: UseLeads
     Description: Lead analytics API (the lead card on student sites loads its script, its texts and sends the form here)
     Value: !Sub 'https://${LeadsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  LeadsFunctionName:
+    Condition: UseLeads
+    Description: The leads function (node admin.mjs leads-import asks it to import old enquiries)
+    Value: !Ref LeadsFunction
   SiteChatApiUrl:
     Condition: UseChatwoot
     Description: Studio chat on client sites (the bubble loads its script and sends visitors' messages here)

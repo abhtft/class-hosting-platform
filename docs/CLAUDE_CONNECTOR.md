@@ -51,7 +51,7 @@ The lengths and the file limits are settings (`docs/SETTINGS.md`, group "Claude 
 | `site_status` | Live and preview addresses, token state and expiry, last publish, the saved draft, the limits, and Python backend state |
 | `list_files`, `read_file` | The saved draft: the student's personal project in project sync (`docs/PROJECT_SYNC.md`) |
 | `save_files` | Adds, replaces or deletes text files in the draft (including `backend/app.py` and `backend/schemas/*.json` when Backend is switched on). Commit by `connector`, labelled "Saved from Claude". Nothing is published |
-| `publish` | Zips the frontend draft and publishes to preview (when previews are on, leaving a Make live candidate) or directly live (when previews are off). If `backend/app.py` is present and Backend is on, bundles platform helpers (`class_*.py`) and deploys the Python backend too. Needs `student_said_yes: true` |
+| `publish` | Zips the frontend draft and publishes to preview (when previews are on, leaving a Make live candidate) or directly live (when previews are off). If `backend/app.py` is present and Backend is on, bundles platform helpers (`class_*.py`) and deploys the Python backend too, then waits up to 8 seconds for it and says whether it is ready. Needs `student_said_yes: true` |
 | `undo` | Puts back what the previous chat publish showed, on the preview/live site and in the draft. One step. Needs `student_said_yes: true` |
 | `backend_logs` | Reads recent masked CloudWatch log lines or errors from the student's Python backend function (`backends.logs`) |
 

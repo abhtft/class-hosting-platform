@@ -75,17 +75,19 @@ def handler(event, context):
         import portal  # the same kind of direct call: node setup.mjs save-live
         import releases
         portal.pack_site = pack_site
+        portal.seed_preview = seed_preview
         return releases.owner_command(event["releases"], int(time.time()))
     path = event.get("rawPath", "")
     if path.startswith("/api/"):
         import portal
         portal.legacy_names = lambda: set(load_keys())
         portal.restore_site, portal.archive_site = restore_site, archive_site
-        portal.apply_leads = apply_leads
+        portal.apply_leads, portal.contact_links = apply_leads, contact_links
         portal.apply_site_chat = apply_site_chat
         portal.mirror_alias, portal.drop_alias = mirror_site, drop_alias_files
         portal.publish_live = live_publish  # Make live (releases.py) publishes through the same live path as a token publish
         portal.pack_site = pack_site
+        portal.seed_preview = seed_preview
         if path in ("/api/student/upload-url", "/api/student/publish") and event["requestContext"]["http"]["method"] == "POST":
             return portal_deploy(portal, event, publish_now=path.endswith("/publish"))
         if path in ("/api/student/preview/upload-url", "/api/student/preview/publish") and event["requestContext"]["http"]["method"] == "POST":
@@ -174,7 +176,12 @@ def live_publish(item):
     """The live publish of a project: its lead card, chat bubble and public name, from uploads/<slug>.zip. Used by a token publish and by Make live."""
     import leads
     import site_chat_switch
-    result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item))
+    links = {}
+    result = publish(item["slug"], tenant_id=item.get("tenant_id"), leads_tag=leads.tag_for(item), alias=item.get("alias"), chat_tag=site_chat_switch.tag_for(item), links=links,
+                     numbers=leads.settings(item)["numbers"])
+    if links and leads.available():  # how many call, WhatsApp and e-mail links the site has now, for the Coverage list (never fails the publish)
+        import lead_taps
+        lead_taps.save_links(item, links, int(time.time()))
     return _move_signin(item, result)
 
 
@@ -224,14 +231,22 @@ def upload_url(name, preview=False):
     return reply(200, uploadUrl=url, maxBytes=MAX_ZIP_BYTES)
 
 
-def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, preview=False):
+def seed_preview(name, site_zip_key):
+    """Copy a saved live website zip into previews/<name>/ without touching releases/<name>/candidate/."""
+    s3.copy_object(Bucket=BUCKET, Key=preview_mod.upload_key(name), CopySource={"Bucket": BUCKET, "Key": site_zip_key})
+    return publish(name, preview=True, keep=False)
+
+
+def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, preview=False, keep=True, links=None, numbers=()):
     """Unzip the upload into sites/<name>/. With `leads_tag` (lead analytics switched on for the project, leads.tag_for), every HTML page gets
     the one script line of the lead card (leads.inject); without it, a line left from an earlier publish is removed. `chat_tag` does the same for
     the Studio chat bubble (site_chat_switch.tag_for and .inject).
     With `alias` (the project's public name, alias.py) the finished folder is also copied to sites/<alias>/, and the share tags and the answer
     carry the public address.
     With `preview` the zip comes from uploads/preview/<name>.zip and goes to previews/<name>/ (preview.py): no lead card, no chat bubble, no
-    public-name copy, no share tags or sitemap; every page gets the noindex line and the Preview label, and the live site is never touched."""
+    public-name copy, no share tags or sitemap; every page gets the noindex line and the Preview label, and the live site is never touched.
+    `links`, when given, is filled with the number of contact links in the published files (lead_taps.count_links); `numbers` are the site's own
+    phone numbers, so links to other numbers are left out."""
     if preview:
         tenant_id = leads_tag = alias = chat_tag = None
     public = alias or name
@@ -253,6 +268,10 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
         raise DeployError("Upload is not a valid zip file.")
 
     entries = site_entries(archive)
+    if links is not None and not preview:
+        import lead_taps
+        pages = [i for p, i in entries.items() if lead_taps.has_links(p)][:lead_taps.MAX_LINK_FILES]
+        links.update(lead_taps.count_links((archive.read(info) for info in pages), numbers))
     prefix = preview_mod.folder(name) if preview else f"sites/{name}/"
     # share tags, robots.txt, sitemap.xml for apps that asked for the baseline (never on a preview); never fails a publish
     overrides, added = ({}, {}) if preview else baseline_touches(public, archive, entries)
@@ -275,7 +294,7 @@ def publish(name, tenant_id=None, leads_tag=None, alias=None, chat_tag=None, pre
             print(f"public name copy failed for {name} -> {alias}: {e}")
             alias_note = f"Your site is published at {site_url(name)}, but the copy for {site_url(alias)} could not be refreshed. Publish again in a few minutes."
     kept = False
-    if preview:  # keep what the preview shows, so Make live publishes exactly this (releases.py); never fails the preview publish
+    if preview and keep:  # keep what the preview shows, so Make live publishes exactly this (releases.py); never fails the preview publish
         import releases
         kept = releases.keep_candidate(name, "site", zip_key)
     s3.delete_object(Bucket=BUCKET, Key=zip_key)
@@ -357,6 +376,17 @@ def apply_site_chat(name, tenant_id, on):
     return rewrite_pages(name, tenant_id, lambda data: site_chat_switch.inject(data, site_chat_switch.script_tag(name) if on else None))
 
 
+def contact_links(name, numbers=()):
+    """How many call, WhatsApp and e-mail links the live files of sites/<name>/ hold (HTML and built scripts), or None when nothing is published.
+    With the site's own `numbers`, links to other numbers are left out."""
+    import lead_taps
+    keys = [key for key in list_keys(f"sites/{name}/") if lead_taps.has_links(key)][:lead_taps.MAX_LINK_FILES]
+    if not keys:
+        return None
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        return lead_taps.count_links(pool.map(lambda key: s3.get_object(Bucket=BUCKET, Key=key)["Body"].read(), keys), numbers)
+
+
 def rewrite_pages(name, tenant_id, change):
     """Run `change(bytes) -> bytes` over the live HTML pages of sites/<name>/, write the ones that changed, clear the cache and refresh the public
     name's copy. Returns how many pages changed."""
@@ -434,14 +464,22 @@ def invalidate_preview(name):
 
 
 def move_folder(src, dst):
-    """Copy every file under src to dst, remove what dst had beyond that, then delete src. Returns how many files moved."""
+    """Move every file under src to dst. Returns how many files moved. Safe to run again after a run that stopped halfway.
+
+    Files of an older move that src no longer has are removed from dst only on a fresh move: one whose source still has its index.html (every
+    published site has one). index.html leaves the source first, in its own call, so what is left of a half-done move never looks fresh, and the
+    next run only adds to dst."""
     keys = list_keys(src)
     if not keys:  # nothing to move: dst is left exactly as it is
         return 0
     for key in keys:
         s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
-    delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])
-    delete_keys(keys)
+    index = src + "index.html"
+    if index in keys:
+        moved = set(keys)
+        delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in moved])
+        delete_keys([index])
+    delete_keys([k for k in keys if k != index])
     return len(keys)
 
 
@@ -467,12 +505,7 @@ def restore_site(name, tenant_id=None):
 
 def archive_site(name, tenant_id=None):
     """Take a site offline by moving sites/<name>/ to archive/<name>/ (CloudFront only serves sites/*)."""
-    src, dst = f"sites/{name}/", f"archive/{name}/"
-    keys = list_keys(src)
-    for key in keys:
-        s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
-    delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])  # leftovers of an older archive
-    delete_keys(keys)
+    move_folder(f"sites/{name}/", f"archive/{name}/")
     invalidate(name, tenant_id)
     if move_folder(preview_mod.folder(name), preview_mod.archive_folder(name)):  # the preview goes offline with the site
         invalidate_preview(name)

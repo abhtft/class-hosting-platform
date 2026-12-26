@@ -4,7 +4,7 @@
 
 Checks, in order (each failure is a small JSON error, and only a run that passes all of them is counted):
   1 origin secret (direct calls to the API URL are refused)      2 path and slug            3 body size
-  4 student backend exists and the token's lifecycle allows it   5 teacher toggle (ON/OFF)  6 per-visitor-IP rate limit
+  4 student backend exists (ready, or being updated) and the token's lifecycle allows it   5 teacher toggle (ON/OFF)  6 per-visitor-IP rate limit
   7 in-flight limiter (protects the rest of the AWS account; waits briefly for a free slot when INFLIGHT_WAIT_MS is set)      8 run allowance (atomic)    9 invoke
 Then the response is validated and shaped. See docs/TECHNICAL_SPECIFICATION.md (the backend gateway).
 The reserved path /_jobs (background jobs, see jobs.py) is answered after check 6 and never reaches the student's function.
@@ -40,6 +40,9 @@ LEAK_SECONDS = platform_settings.value("gateway.leakSeconds")  # an in-flight co
 STRIP_REQUEST_HEADERS = {"x-origin-secret", "x-viewer-ip", "x-class-side"}
 DROP_RESPONSE_HEADERS = {"transfer-encoding", "connection", "content-length", "keep-alive"}
 
+# A backend that is being updated keeps answering in AWS (the old code until the new code is in place), so "creating" is served too: only a status check
+# moves it to "ready", and after a publish from a chat or a Make live nobody may ask for one. AWS itself says when a new function can't run yet (invoke).
+SERVED_STATES = ("ready", "creating")
 _cache = {}
 
 
@@ -66,6 +69,10 @@ def signin_bounce(item, label, side, event, rest):
 def reply(status, headers=None, **body):
     return {"statusCode": status, "headers": {"content-type": "application/json", "cache-control": "no-store", **(headers or {})},
             "body": json.dumps(body)}
+
+
+def starting():
+    return reply(503, {"retry-after": "3"}, error="backend_starting", message="The backend is starting. Please try again in a few seconds.")
 
 
 def handler(event, context=None, now=None):
@@ -103,7 +110,7 @@ def handler(event, context=None, now=None):
         return site_feedback.handle(item, event, rest, ip, now)
     b = backends.settings(item) if item else {}
     target = (b.get("preview") or {}) if side == "preview" else b
-    if not item or not target.get("function_name") or target.get("state") != "ready":
+    if not item or not target.get("function_name") or target.get("state") not in SERVED_STATES:
         if side == "preview":
             return reply(404, error="no_backend", message="This preview has no backend. Publish one to the preview side.")
         return reply(404, error="no_backend", message="This site has no backend.")
@@ -116,6 +123,8 @@ def handler(event, context=None, now=None):
         return reply(403, error="token_expired", message="This site's token has expired.")
     if not b.get("enabled"):
         return reply(503, error="backend_off", message="This backend is turned off by the site owner.")
+    if side == "preview" and target.get("state") == "creating" and target.get("env_pending"):
+        return starting()  # new code without its variables yet (preview_backend.advance writes them): not something to run
 
     ip = trusted_ip.client_ip(event)
     ip_key = f"ip#{slug}#{hashlib.sha1(ip.encode()).hexdigest()[:12]}#{now // 60}"
@@ -207,6 +216,8 @@ def invoke(function, payload):
         code = e.response["Error"].get("Code", "")
         if code == "TooManyRequestsException":
             return reply(429, {"retry-after": "1"}, error="busy", message="The backend is busy. Please retry in a moment.")
+        if code == "ResourceConflictException":  # a function that is still being made can't be run yet
+            return starting()
         if code == "ResourceNotFoundException":
             return reply(404, error="no_backend", message="This site has no backend.")
         print(f"invoke failed for {function}: {e}")

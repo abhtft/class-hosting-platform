@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what was decided, why, and what it costs us.
 
+## 2026-12-25: A tap is a number, and every other way in goes through the leads function
+
+- **Taps are counted, never made into leads.** A browser gives no phone number, so the card asks once when the visitor is back. Asking before the call opens would lose callers.
+- **Only the leads function writes leads.** A site's own form goes through the storage API with the site's key, and the storage function asks the leads function, as the chat worker does. The price: one new permission (invoke that one function), and class storage must be on for the site.
+- **The WhatsApp code is taken out in the worker**, before the bot, its memory and its trace. The price: only the site the bot's Save lead tool names can match a code, because a code of another business must do nothing.
+- **An app for people under 18 sends nothing from its Contact form**, even with the card on: those messages stay in the app.
+- **The import never reaches back more than 180 days**, even if leads are kept for longer, and prints counts only.
+
 ## 2026-12-24: One client address, clients.<domain>, published by the platform
 
 - **One address for everything a client gets**, instead of a link per feature: the owner asked for it. `leads.<domain>` said "leads only".

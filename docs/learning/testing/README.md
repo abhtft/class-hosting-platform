@@ -16,6 +16,8 @@
 | [SECURITY_POLICY_TESTING.md](SECURITY_POLICY_TESTING.md) | End user plan phase 1: the enforced security policy for student apps (EU16) | Built, waiting for `apply` and the kit release |
 | [SITE_CHAT_TESTING.md](SITE_CHAT_TESTING.md) | Studio chat on client sites: the bubble, the switches, limits, nothing kept | Built, waiting for the AWS move and `apply` |
 | [CHATWOOT_TRACES_TESTING.md](CHATWOOT_TRACES_TESTING.md) | Chatwoot traces ([../../TRACE_SCHEMA.md](../../TRACE_SCHEMA.md)) | Reference for the Chatwoot agents |
+| [LEAD_CAPTURE_TESTING.md](LEAD_CAPTURE_TESTING.md) | Every enquiry reaches the Leads tab: calls, WhatsApp, e-mail, own forms ([plan](../../plans/F-lead-capture.md)) | Not built yet |
+| [RELEASE_3_3_0_TESTING.md](RELEASE_3_3_0_TESTING.md) | What is new in 3.3.0: dev results, choices, known gaps, and the live test | Dev tested and live applied 2026-12-26; live test to run |
 | [RELEASE_3_1_0_TESTING.md](RELEASE_3_1_0_TESTING.md) | What is new in 3.1.0, on the dev platform, before promotion | Dev applied 2026-12-24; to run |
 | [LIVE_UPGRADE_3_0_1_TESTING.md](LIVE_UPGRADE_3_0_1_TESTING.md) | The whole live platform after the upgrade from 2.22.0 to 3.0.1 | Applied 2026-12-20; to run |
 

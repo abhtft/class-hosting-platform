@@ -113,7 +113,7 @@ def message(event, origin, ip, now, deps):
         return reply(404, {"error": "Unknown site."}), (slug if item else ""), problem
     allowed = origin
     if problem:  # off, not active or no bot: the page may still carry the bubble for a moment (a cached page)
-        return reply(200, {"reply": rules.LINES["off"], "route": "off"}, allowed), slug, problem
+        return reply(200, {"reply": rules.LINES["off"], "route": "off", "lead": True}, allowed), slug, problem
     try:
         site, text, history, page = rules.clean_request(body, lim)
     except rules.Bad as bad:
@@ -139,7 +139,7 @@ def handler(event, context=None, now=None, deps=None):
     origin = str(headers.get("origin") or "")
     if (method, path) == ("GET", "/v1/chat.js"):
         return {"statusCode": 200, "body": widget(),
-                "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*",
+                "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*",
                             "x-content-type-options": "nosniff"}}
     if method == "OPTIONS":
         return {"statusCode": 204, "body": "", "headers": {"access-control-allow-origin": origin or "*", "access-control-allow-methods": "GET, POST",

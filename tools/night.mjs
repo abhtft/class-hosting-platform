@@ -3,14 +3,14 @@
  * Night runs: build the features Ani picked in the night sheet with Claude Code, one at a time, while the laptop is free.
  *
  *   npm run night -- --dry-run          # read the sheet, show which rows would run and the exact command; changes nothing
- *   npm run night                       # run the picked rows: numbered ones first, then in sheet order
+ *   npm run night                       # run every picked row: numbered ones first, then by Priority, then in sheet order
  *   npm run night -- --only F-error-pages --max-rows 1   # one row, for a watched first run
  *   npm run night -- --sheet rows.csv --dry-run          # read a downloaded CSV in place of the published link
  *
  * The sheet: a Google Sheet ("Night runs") published to the web as CSV, one link per tab. It tracks all work; its columns are
- *   Date | Order | Model | Effort | Repo | Label | Feature | State | Plan | Next for Ani
+ *   Date | Order | Model | Effort | Repo | Label | Feature | State | Plan | Next for Ani | Priority | Who
  *   - A row runs when Model (dropdown: Opus 5.6, Sonnet 5.6, Haiku 5.5) and Effort (low, medium, high, xhigh, max) are both filled.
- *   - Order (1, 2, 3...) is optional: numbered rows go first, the rest follow in sheet order.
+ *   - Order (1, 2, 3...) is optional: numbered rows go first. The rest go by Priority (Critical, High, Medium, Low), then in sheet order.
  *   - A row whose State says nothing is left to build (Released, Deployed, PR open...) is skipped and reported.
  *   - Repo is platform or studio (blank means platform). Plan is the plan's path in that repo,
  *     blank means docs/plans/<Label>.md.
@@ -19,7 +19,8 @@
  * the sheet's published CSV link and where each repo is on this laptop. The night folder is ../night beside this repo,
  * or --dir, or NIGHT_DIR.
  *
- * For each row: a fresh worktree from the repo's base branch on a new branch, one headless Claude Code run that builds
+ * Rows run one after another, and each one is built on top of the last one that finished well in the same repo, so the night's pull requests do not
+ * collide. For each row: a fresh worktree on a new branch, one headless Claude Code run that builds
  * what is still unbuilt of the whole plan, the repo's tests, a push of that one branch and a draft PR to the base
  * branch. Nothing is pushed to the base branch and nothing is merged. Guide: docs/NIGHT_RUNS.md.
  */
@@ -42,8 +43,9 @@ export const MODELS = {
   haiku: 'haiku',
 };
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const PRIORITIES = ['critical', 'high', 'medium', 'low']; // most urgent first; a blank or unknown one goes last
 export const DEFAULTS = {
-  maxRows: 4, // rows per night
+  maxRows: Infinity, // rows per night: every picked row, unless --max-rows says otherwise
   stopAt: '06:00', // no new row starts after this local time
   maxTurns: 80, // per row
   maxUsd: 6, // per row; Claude Code's own estimate, a size guard on a plan login
@@ -119,6 +121,7 @@ export function rowsFromTable(table) {
     rows.push({
       line: i + 1, // the sheet's row number
       order: get('order'),
+      priority: get('priority').toLowerCase(),
       model: get('model').toLowerCase(),
       effort: get('effort').toLowerCase(),
       repo: (get('repo') || 'platform').toLowerCase(),
@@ -162,7 +165,8 @@ export function selectRows(rows, { only, repos = REPO_DEFAULTS } = {}) {
     }
   }
   const rank = (r) => (r.order ? Number(r.order) : Number.MAX_SAFE_INTEGER);
-  selected.sort((a, b) => rank(a) - rank(b)); // stable: equal rows keep the sheet's order
+  const urgency = (r) => { const at = PRIORITIES.indexOf(r.priority); return at < 0 ? PRIORITIES.length : at; };
+  selected.sort((a, b) => rank(a) - rank(b) || urgency(a) - urgency(b)); // stable: equal rows keep the sheet's order
   if (only) {
     for (const r of selected.filter((x) => x.label !== only)) skipped.push({ ...r, why: `--only ${only}` });
     return { selected: selected.filter((x) => x.label === only), skipped };
@@ -207,14 +211,14 @@ export async function readRows(sources, opts) {
 // ---------- one run ----------
 
 /** The per-row instructions, appended to Claude Code's system prompt after tools/night/rules.md. */
-export function buildBrief(row, rules, repo) {
+export function buildBrief(row, rules, repo, before = '') {
   return `${rules.trim()}
 
 ## Tonight's row
 
 - Feature label: ${row.label}
 - Feature: ${row.gist || '(not described in the sheet)'}
-- Repo: ${row.repo}; this branch starts from origin/${repo.base}
+- Repo: ${row.repo}; this branch starts from ${before ? `${before}, tonight's feature before this one. Its work is already here: build on it, and do not change or undo it` : `origin/${repo.base}`}
 - Plan: ${row.plan}
 - Tests to run before you finish: \`${repo.test}\`
 
@@ -307,7 +311,7 @@ export function parseArgs(argv) {
     else if (a === '--help' || a === '-h') flags.help = true;
     else throw new Error(`Unknown option ${a}. Try --help.`);
   }
-  if (!Number.isInteger(flags.maxRows) || flags.maxRows < 1) throw new Error('--max-rows wants a whole number from 1.');
+  if (flags.maxRows !== Infinity && (!Number.isInteger(flags.maxRows) || flags.maxRows < 1)) throw new Error('--max-rows wants a whole number from 1.');
   stopTime(new Date(), flags.stopAt); // validates
   return flags;
 }
@@ -413,7 +417,7 @@ function freeBranchName(label, date, dir) {
   throw new Error(`No free branch name for ${label} tonight.`);
 }
 
-function prBody(row, repo, s, result, tests) {
+function prBody(row, repo, s, result, tests, before = '') {
   const cost = typeof result?.total_cost_usd === 'number' ? `about $${result.total_cost_usd.toFixed(2)} (Claude Code's own estimate)` : 'not reported';
   return `## Feature
 
@@ -421,7 +425,7 @@ function prBody(row, repo, s, result, tests) {
 - **State this PR leaves it in:** In progress
 - **What comes next:** ${s.questions ? 'answer the questions below in the plan, then leave the row picked for another night' : 'test it with "How to test" in the plan, then merge to keep it or close this PR to drop it'}
 
-## What and why
+${before ? `**Built on \`${before}\`**, so this PR also shows that work until it is merged. Merge the night's PRs in the order they were built; merging the last one brings in all of them.\n\n` : ''}## What and why
 
 Night run of \`tools/night.mjs\` on **${row.model}**${row.effort ? `, effort **${row.effort}**` : ''}, from the plan \`${row.plan}\`.
 
@@ -474,7 +478,9 @@ async function runRow(row, ctx) {
 
   const branch = freeBranchName(row.label, date, dir);
   const wt = join(night, 'worktrees', branch.replace(/[\\/]/g, '_'));
-  git(['worktree', 'add', '-b', branch, wt, `origin/${repo.base}`], dir);
+  const before = ctx.lastGood[row.repo] ?? ''; // the last feature that finished well tonight in this repo
+  const startRef = before || `origin/${repo.base}`;
+  git(['worktree', 'add', '-b', branch, wt, startRef], dir);
 
   for (const sub of ['portal', 'frontend']) {
     if (!existsSync(join(wt, sub, 'package-lock.json'))) continue;
@@ -487,7 +493,7 @@ async function runRow(row, ctx) {
   const settingsFile = join(runDir, 'settings.json');
   const briefFile = join(runDir, 'brief.md');
   writeFileSync(settingsFile, JSON.stringify(buildSettings(), null, 2));
-  writeFileSync(briefFile, buildBrief(row, rules, repo));
+  writeFileSync(briefFile, buildBrief(row, rules, repo, before));
 
   const args = buildClaudeArgs(row, { settingsFile, briefFile });
   const env = buildEnv(process.env, { useApiKey: flags.useApiKey });
@@ -509,7 +515,7 @@ async function runRow(row, ctx) {
     git(['add', '-A'], wt);
     git(['commit', '-m', `[${row.label}] Night run: changes the run left uncommitted`], wt);
   }
-  const ahead = Number(git(['rev-list', '--count', `origin/${repo.base}..HEAD`], wt));
+  const ahead = Number(git(['rev-list', '--count', `${startRef}..HEAD`], wt));
   if (!ahead) {
     git(['worktree', 'remove', '--force', wt], dir);
     git(['branch', '-D', branch], dir);
@@ -524,25 +530,28 @@ async function runRow(row, ctx) {
   git(['push', '-u', 'origin', branch], wt);
   const title = `[${row.label}] Night run: ${s.checkpoint || 'next checkpoint'}`.slice(0, 120);
   const bodyFile = join(runDir, 'pr.md');
-  writeFileSync(bodyFile, prBody(row, repo, s, result, tests));
+  writeFileSync(bodyFile, prBody(row, repo, s, result, tests, before));
   let where = `https://github.com/${repoSlug(dir)}/compare/${repo.base}...${branch}?expand=1 (open the draft PR there)`;
   if (gh) {
     const pr = run('gh', ['pr', 'create', '--draft', '--base', repo.base, '--head', branch, '--title', title, '--body-file', bodyFile], { cwd: wt });
     if (pr.code === 0) where = pr.out.trim().split('\n').pop();
   }
   git(['worktree', 'remove', '--force', wt], dir);
+  if (tests.ok && s.status === 'built') ctx.lastGood[row.repo] = branch; // an unfinished or failing feature is never built upon
   line(`${s.status}, ${s.checkpoint || 'checkpoint not stated'}; tests ${tests.ok ? 'passed' : 'FAILED'}; ${minutes} min. ${where}${s.questions ? `\n  - questions: ${s.questions.replace(/\n/g, ' ')}` : ''}`);
   return { started: true };
 }
 
+const capText = (flags) => (Number.isFinite(flags.maxRows) ? `Up to ${flags.maxRows} row(s)` : 'Every picked row, one after another');
+
 /** What tonight would do, as text. */
 export function dryRunText({ selected, skipped, repos, flags, planExists = () => true }) {
-  const out = [`Night plan (dry run). Up to ${flags.maxRows} row(s); no new row after ${flags.stopAt}.`, ''];
+  const out = [`Night plan (dry run). ${capText(flags)}; no new row after ${flags.stopAt}.`, ''];
   if (!selected.length) out.push('No row is ready to run (Model and Effort both filled, work left), so nothing would run.');
   selected.forEach((r, i) => {
     const plan = planExists(r) ? r.plan : `${r.plan} (NOT FOUND on ${repos[r.repo].base}: the row would be skipped)`;
     const over = i >= flags.maxRows ? '  (over the row cap: waits for another night)' : '';
-    out.push(`${i + 1}. ${r.label} (${r.repo}) on ${r.model}${r.effort ? `, effort ${r.effort}` : ', default effort'}${over}`);
+    out.push(`${i + 1}. ${r.label} (${r.repo}${r.priority ? `, ${r.priority}` : ''}) on ${r.model}${r.effort ? `, effort ${r.effort}` : ', default effort'}${over}`);
     out.push(`   plan: ${plan}`);
     const args = buildClaudeArgs(r, { settingsFile: '<night>/runs/<row>/settings.json', briefFile: '<night>/runs/<row>/brief.md' });
     out.push(`   claude ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}`, '');
@@ -585,11 +594,11 @@ export async function main(argv) {
   writeFileSync(lock, String(process.pid));
 
   const date = today(start);
-  const report = [`# Night run ${date}`, '', `Started ${clock(start)}. Up to ${flags.maxRows} row(s), no new row after ${flags.stopAt}.`, ''];
+  const report = [`# Night run ${date}`, '', `Started ${clock(start)}. ${capText(flags)}, no new row after ${flags.stopAt}.`, ''];
   const reportFile = join(night, 'reports', `${date}.md`);
   const save = () => writeFileSync(reportFile, `${report.join('\n')}\n`);
   try {
-    const ctx = { night, date, gh: hasGh(), flags, rules: readFileSync(join(REPO, 'tools', 'night', 'rules.md'), 'utf8'), report, repos: config.repos };
+    const ctx = { night, date, gh: hasGh(), flags, rules: readFileSync(join(REPO, 'tools', 'night', 'rules.md'), 'utf8'), report, repos: config.repos, lastGood: {} };
     const skipModels = new Set();
     let ran = 0;
     for (const row of selected) {

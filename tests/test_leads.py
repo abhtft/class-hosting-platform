@@ -83,7 +83,8 @@ status, body, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": 
 assert status == 200, body
 assert body["pages"] == 3 and applied == [("asha", True)]
 assert body["token"]["leads"] == {"available": True, "enabled": True, "business": "Asha Coaching", "heading": "Join our next batch",
-                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False, "sync": False, "next_step": None}
+                                  "intro": leads.DEFAULTS["intro"], "interests": ["Admission", "Demo class"], "trigger": "scroll", "delay": 30, "button": "right", "lift": 0, "unmask": False, "sync": False, "next_step": None,
+                                  "numbers": [], "followup": None, "origins": [], "script": '<script src="https://leads.example.com/v1/lead.js" data-site="asha" defer></script>'}
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "Changed"}, admin)
 assert applied == [("asha", True)], "texts alone do not rewrite the pages"
 status, _, _, _ = call("POST", f"/api/admin/tokens/{pid}/leads", {"heading": "see http://x"}, admin)
@@ -186,6 +187,9 @@ assert data["available"] and data["total"] == count() and data["leads"][0]["crea
 site = next(r for r in data["sites"] if r["slug"] == slug)
 assert site["enabled"] and site["total"] == count() and site["new"] == count()
 assert data["sources"]["meta"] == count()
+assert site["id"] == pid, "the Sites table opens the project"
+status, one, _, _ = call("GET", "/api/admin/leads", session=admin, query={"slug": "nosuch"})
+assert one["total"] == 0 and next(r for r in one["sites"] if r["slug"] == slug)["total"] == count(), "choosing one site does not zero the others"
 riya = next(lead for lead in data["leads"] if lead["phone"] == "+919876543210")
 assert riya["name"] == "Riya Sharma" and riya["marketing"] is True
 status, body, _, _ = call("POST", f"/api/admin/leads/{riya['id']}", {"status": "contacted", "tags": "Hot, evening", "notes": "Called, wants a demo"}, admin)
@@ -314,6 +318,7 @@ print("  ok  the script line: added before </body>, once, removed cleanly, a pag
 # ---- the script itself ----
 status, text, headers, _ = public("GET", "/v1/lead.js")
 assert status == 200 and headers["content-type"].startswith("text/javascript") and "data-lead" in text and "document.cookie" not in text
+assert headers["cache-control"] == "public, max-age=300"  # five minutes, so a new release reaches returning visitors quickly
 assert public("GET", "/nothing")[0] == 404
 
 
@@ -341,4 +346,27 @@ assert all(ct.startswith("text/html") for _, ct in fake.puts)
 assert app.apply_leads("asha", None, True) == 0 and cleared == ["asha"], "nothing to change, no cache clear"
 assert app.apply_leads("asha", None, False) == 2 and fake.files["sites/asha/index.html"] == page
 print("  ok  switching rewrites the live pages (HTML only) and clears the cache once")
+# ---- every message stays in the history; the chat's lead form keeps the page's campaign and shows chat as the channel; one export ----
+when = T0 + 3 * 86400
+assert call("POST", f"/api/admin/tokens/{pid}/leads", {"enabled": True}, admin)[0] == 200
+version = public("GET", "/v1/config", query={"site": slug})[1]["version"]
+person = {**form, "version": version, "phone": "91111 22222", "name": "Meena", "note": "Morning batch?", "utm_source": "instagram", "utm_campaign": "diwali"}
+assert public("POST", "/v1/lead", person, ip="7.7.7.1", now=when)[0] == 201
+assert public("POST", "/v1/lead", {**person, "note": "What are the fees?", "via": "chat"}, ip="7.7.7.2", now=when + 60)[0] == 200
+meena = next(lead for lead in call("GET", "/api/admin/leads", session=admin, now=T0 + 90)[1]["leads"] if lead["name"] == "Meena")
+assert [(m["note"], m["channel"], m["at"]) for m in meena["history"]] == [("Morning batch?", "form", when), ("What are the fees?", "web_chat", when + 60)]
+assert meena["note"] == "What are the fees?" and meena["channels"] == ["form", "web_chat"] and meena["visits"] == 2 and meena["utm"]["utm_campaign"] == "diwali"
+assert public("POST", "/v1/lead", {**person, "phone": "91111 33333", "name": "Ravi", "via": "chat", "note": ""}, ip="7.7.7.3", now=when + 70)[0] == 201
+ravi = next(lead for lead in call("GET", "/api/admin/leads", session=admin, now=T0 + 90)[1]["leads"] if lead["name"] == "Ravi")
+assert ravi["channel"] == "web_chat" and ravi["utm"] == {"utm_source": "instagram", "utm_campaign": "diwali"} and ravi["history"] == []
+old = {"created_at": T0, "note": "An old message", "channel": "meta_ad"}
+assert leads.history_of(old) == [{"at": T0, "note": "An old message", "channel": "meta_ad"}] and leads.history_of({}) == [], "leads kept before the history stay readable"
+import csv as _csv  # noqa: E402
+sheet = call("GET", "/api/admin/leads/export", session=admin, now=T0 + 90)[1]["csv"]
+rows = list(_csv.DictReader(io.StringIO(sheet)))
+assert list(rows[0]) == list(leads.CSV_COLUMNS)
+row = next(r for r in rows if r["name"] == "Meena")
+assert row["message"] == "What are the fees?" and row["utm_campaign"] == "diwali" and row["level"] and row["created"].endswith(" IST")
+assert leads.india_time(T0) == __import__("time").strftime("%Y-%m-%d %H:%M IST", __import__("time").gmtime(T0 + 19800)) and leads.india_time(0) == ""
+print("  ok  message history, chat lead form (channel and campaign) and the export columns in India time")
 print("test_leads.py: lead analytics (switch, notice, form checks, teacher tab, student view, publish hook) behaves as documented")

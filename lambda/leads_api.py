@@ -3,9 +3,11 @@
   GET  /v1/lead.js           the lead card script (lead_widget.js), cached by the browser for an hour
   GET  /v1/config?site=<s>   the card's texts and trigger for one site; {"enabled": false} when the teacher has not switched it on
   POST /v1/lead              one form (JSON sent as text/plain, so the browser needs no preflight); checked by leads.accept
+  POST /v1/tap               one tap on a call, WhatsApp or e-mail link (lead_taps.count); always answered 204, counted or not
   GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
   POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
-  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); not reachable over HTTP
+  (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); an entry of a site's own form, sent by the
+                             storage function; the owner's import of old enquiries (lead_intake.py). Not reachable over HTTP
 
 Its own API with a low throttle (template LeadsApi), so a flood of fake forms cannot slow the portal. It reads the tokens table and writes only
 to the leads table. A form's contents are never logged: one line per form with the site and an outcome code.
@@ -15,6 +17,8 @@ import json
 import os
 import time
 
+import lead_intake
+import lead_taps
 import leads
 import leads_chat
 import leads_meta
@@ -45,6 +49,12 @@ def handler(event, context=None, now=None):
         except Exception:  # noqa: BLE001 -- the worker only needs to know it was not kept
             portal.log("lead_chat", outcome="error")
             return {"outcome": "error"}
+    if lead_intake.is_intake_event(event):  # a direct invoke from the storage function (a site's own form) or the owner's import command
+        try:
+            return lead_intake.handle(event, now)
+        except Exception as error:  # noqa: BLE001 -- the site keeps its own entry; the import command says it failed
+            portal.log("lead_intake", outcome="error", error=type(error).__name__)
+            return {"ok": False, "outcome": "error", "error": "The leads function could not do it. Its log has the reason."}
     import lead_sync
     if lead_sync.is_next_step_event(event):  # a direct invoke from the portal: a lead reached its site's next-step status (Studio 2.0 Phase 3b)
         try:
@@ -59,7 +69,7 @@ def handler(event, context=None, now=None):
     try:
         if (method, path) == ("GET", "/v1/lead.js"):
             return {"statusCode": 200, "body": widget(),
-                    "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600",
+                    "headers": {"content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300",
                                 "access-control-allow-origin": "*", "x-content-type-options": "nosniff"}}
         if method == "OPTIONS":
             return {"statusCode": 204, "body": "", "headers": {"access-control-allow-origin": origin or "*", "access-control-allow-methods": "GET, POST",
@@ -69,6 +79,8 @@ def handler(event, context=None, now=None):
             if not item or origin.lower() not in leads.allowed_origins(item):
                 return reply(200, {"enabled": False})
             return reply(200, leads.public_config(item, now), origin, cache="public, max-age=300")
+        if (method, path) == ("POST", "/v1/tap"):
+            return tap(event, origin, http.get("sourceIp", ""), now)
         if path == "/v1/meta" and method in ("GET", "POST"):
             return meta(method, event, headers, now)
         if (method, path) == ("POST", "/v1/lead"):
@@ -90,6 +102,25 @@ def handler(event, context=None, now=None):
         return reply(404, {"error": "Not found."})
     except portal.PortalError as e:
         return reply(e.status, {"error": str(e)})
+
+
+def tap(event, origin, ip, now):
+    """One tap. A refused, unknown or broken one is answered like a counted one, so a script learns nothing and the page never waits for a reason."""
+    outcome, slug = "shape", ""
+    try:
+        raw = event.get("body") or ""
+        raw = base64.b64decode(raw).decode("utf8", "replace") if event.get("isBase64Encoded") else raw
+        body = json.loads(raw) if len(raw.encode("utf8")) <= leads.MAX_BODY_BYTES else None
+        if isinstance(body, dict):
+            item = leads.site_item(body.get("site"))
+            slug = item["slug"] if item else ""
+            outcome = lead_taps.count(item, body, origin, ip, now)
+    except ValueError:
+        pass
+    except Exception as error:  # noqa: BLE001 -- a tap is a number: losing one must not raise the alarm for lost enquiries
+        outcome = f"error_{type(error).__name__}"
+    portal.log("lead_tap", slug=slug, outcome=outcome)
+    return {"statusCode": 204, "body": "", "headers": {"cache-control": "no-store", "access-control-allow-origin": origin or "*", "vary": "Origin"}}
 
 
 def meta(method, event, headers, now):

@@ -133,8 +133,9 @@ class DynamoStore:
         import boto3
         self.table = boto3.resource("dynamodb").Table(table_name)
 
-    def get(self, pk):
-        item = self.table.get_item(Key={"pk": pk}).get("Item")
+    def get(self, pk, consistent=False):
+        """consistent: see a write made a moment ago for certain (DynamoDB's usual read may still show the record before it)."""
+        item = self.table.get_item(Key={"pk": pk}, **({"ConsistentRead": True} if consistent else {})).get("Item")
         return _plain(item) if item else None
 
     def put(self, item, if_absent=False):
@@ -246,7 +247,7 @@ class MemoryStore:
         self.items = {}
         self.lock = threading.Lock()
 
-    def get(self, pk):
+    def get(self, pk, consistent=False):
         return json.loads(json.dumps(self.items[pk])) if pk in self.items else None
 
     def put(self, item, if_absent=False):
@@ -325,8 +326,10 @@ legacy_names = lambda: set()  # noqa: E731
 # Brings archive/<slug>/ back to sites/<slug>/ (set by app.py).
 restore_site = lambda slug, tenant_id=None: None  # noqa: E731
 pack_site = lambda slug, alias=None: None  # noqa: E731  (app.py: the live site as a zip, for releases.save_live)
+seed_preview = lambda slug, site_zip_key: None  # noqa: E731  (app.py: seeds previews/<slug>/ from a saved live site zip)
 archive_site = lambda slug, tenant_id=None: None  # noqa: E731  (moves sites/<slug>/ to archive/<slug>/)
 apply_leads = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the lead card's script line in sites/<slug>/*.html)
+contact_links = lambda slug, numbers=(): None  # noqa: E731  (app.py: how many call, WhatsApp and e-mail links sites/<slug>/ holds, for the leads Coverage list)
 apply_site_chat = lambda slug, tenant_id, on: 0  # noqa: E731  (app.py: adds or removes the Studio chat bubble's script line in sites/<slug>/*.html)
 # A public name (alias.py): its folder sites/<alias>/ is a copy of sites/<slug>/, made and removed by these two (set by app.py).
 mirror_alias = lambda slug, alias, fresh=False: 0  # noqa: E731  (copies sites/<slug>/ to sites/<alias>/; fresh=True refuses a folder that already has files)
@@ -856,6 +859,9 @@ def dispatch(method, path, body, event, now, site_url):
             result = reply(404, error="Unknown route.") if routed is None else reply(routed[0], **routed[1])
         except PortalError as e:
             result = reply(e.status, error=str(e))
+        except Exception as e:  # noqa: BLE001 -- thrown on, the answer has no CORS headers and the client app shows only "Failed to fetch"
+            log("client_route_error", route=f"{method} {path[:80]}", error=type(e).__name__)  # never the message or the body: they can hold the person's details
+            result = reply(500, error="Something went wrong. Please try again.")
         result["headers"].update({"cache-control": "no-store", **cors})  # names and phone numbers
         return result
     if path.startswith("/api/student/google/"):  # the student's sign-in with Google (identity.py, docs/STUDENT_IDENTITY_PLAN.md)
@@ -1037,7 +1043,9 @@ def dispatch(method, path, body, event, now, site_url):
         leads_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/leads", path)
         if method == "POST" and leads_set:  # the project's lead analytics switch and card texts
             import leads
-            item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads)
+            if "origins" in body and actor["role"] != "owner":  # another site's address: the owner's own decision
+                raise PortalError(403, "Only the owner can let an outside site use the lead card.")
+            item, pages = leads.set_settings(get_token(leads_set.group(1)), body, now, apply_site=apply_leads, links_of=contact_links)
             return reply(200, token=view(item, now, site_url), pages=pages)
         chat_set = re.fullmatch(r"/api/admin/tokens/([0-9a-f]{64})/studio-chat", path)
         if chat_set and method in ("GET", "POST"):  # Studio chat on client sites: the switch, the linked bot and the site's audience (site_chat_switch.py)

@@ -1,6 +1,6 @@
 // The student workspace (decision 6): what the student's own page loads (GET /api/student/me) and the pure helpers its screens use.
 // The same calls as the classic page (web/student.js), so nothing changes on the server.
-import type { Lead } from './lead-model';
+import type { Lead, Taps } from './lead-model';
 import { createContext, useContext } from 'react';
 import { api } from './api';
 import { nowSeconds } from './format';
@@ -11,7 +11,8 @@ import type { Token } from './teacher-data';
 /** One kept version of the live site, newest first (lambda/releases.py). `from`: the version it copies; `saved`: kept as it was, before the first Make live. */
 export type ReleaseVersion = { id: string; version: number; at: number; who?: string; approved_by?: string; parts?: string[]; live?: boolean; from?: number; saved?: boolean; copied?: boolean };
 export type Release = {
-  available?: boolean; preview_url?: string; candidate?: Record<string, number>; preview_is_newer?: boolean;
+  available?: boolean; preview_url?: string; has_live?: boolean; has_preview?: boolean;
+  candidate?: Record<string, number>; preview_is_newer?: boolean;
   can_make_live?: boolean; approval_required?: boolean; request?: { at?: number } | null; declined?: { at?: number; note?: string } | null;
   history?: ReleaseVersion[]; keeps?: number; save_first?: boolean;
 };
@@ -24,7 +25,7 @@ export type StudentToken = Token & {
 export type StudentLeads = {
   enabled: boolean; total: number; statuses: Record<string, number>; last14: number[]; sources: Record<string, number>; unmasked?: boolean;
   channels: Record<string, number>; overview: { total: number; week: number; week_before: number; created: number[] };
-  leads: Lead[];
+  leads: Lead[]; taps?: Taps;
 };
 
 const call = <T,>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}) => api<T>(path, { role: 'student', ...opts });

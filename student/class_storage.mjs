@@ -21,7 +21,7 @@
 //   unavailable    the storage service did not answer (try again)           bad_key         the platform key was refused (tell your teacher)
 //
 // The key and your data are never logged by this helper.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -139,6 +139,15 @@ export async function del(collection, id) {
   return true;
 }
 export { del as remove };
+
+/** An entry of the app's own form becomes a lead of this site (class_leads calls it; use classLeads.save). Resolves to { saved, outcome }.
+ *  On your computer the entry is added to .class-storage/leads.jsonl instead. */
+export async function saveLead(lead) {
+  if (remote()) return request('POST', '/v1/leads', { body: lead });
+  mkdirSync(folder(), { recursive: true });
+  appendFileSync(join(folder(), 'leads.jsonl'), `${JSON.stringify(lead)}\n`);
+  return { saved: true, outcome: 'new', local: true };
+}
 
 /** A visitor deleted their account: ask the platform to remove this site's lead-card entries with their e-mail (classAccount calls it).
  *  Only this site's leads, never another's. On your computer there is no lead card, so nothing is removed. Resolves to { deleted }. */

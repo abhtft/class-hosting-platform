@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { ask } from '@/lib/ask';
 import { dateTime } from '@/lib/format';
-import { CHANNEL, LEAD_WORDS, LEVEL } from '@/lib/lead-words';
+import { CHANNEL, LEAD_WORDS, LEVEL, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { STATUSES, parseTags, sourceOf, whatsappLink, type Lead, type Status } from '@/lib/leads';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -79,12 +79,19 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
             <dl className="m-0 divide-y divide-border">
               <Fact label={D.contact}>{[lead.phone, lead.email].filter(Boolean).join(' · ')}</Fact>
               {(lead.interests ?? []).length ? <Fact label={D.interests}>{lead.interests!.join(', ')}</Fact> : null}
-              {lead.note ? <Fact label={D.message}>“{lead.note}”</Fact> : null}
+              {(lead.history?.length ?? 0) > 1 ? (
+                <Fact label={D.messages}>
+                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                    {[...lead.history!].reverse().map((m, i) => <li key={`${m.at}-${i}`}>“{m.note}” <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] ?? m.channel}</span></li>)}
+                  </ul>
+                </Fact>
+              ) : lead.note ? <Fact label={D.message}>“{lead.note}”</Fact> : null}
               {lead.level ? <Fact label={LEAD_WORDS.columns.level}>{LEVEL[lead.level] ?? lead.level}</Fact> : null}
               {lead.channel ? <Fact label={LEAD_WORDS.columns.channel}>{CHANNEL[lead.channel] ?? lead.channel}</Fact> : null}
               {lead.needs_reply ? <Fact label={LEAD_WORDS.columns.needsReply}>✓</Fact> : null}
               <Fact label={D.source}>{sourceOf(lead)}</Fact>
               {lead.page ? <Fact label={D.page}>{lead.page}</Fact> : null}
+              {lead.tapped?.length ? <Fact label={TAP_WORDS.tapped}>{tappedWords(lead.tapped)}</Fact> : null}
               <Fact label={D.visits}>{lead.visits ?? 1}</Fact>
               <Fact label={D.received}>{dateTime(lead.created_at)}</Fact>
               {lead.updated_at && lead.updated_at !== lead.created_at ? <Fact label={D.updated}>{dateTime(lead.updated_at)}</Fact> : null}
