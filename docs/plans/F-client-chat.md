@@ -1,6 +1,6 @@
 # F-client-chat: clients test their bot on a phone, by text or voice
 
-> **Checked 25 Dec 2026 (weekly docs run):** built in #181 (both repos), released in 3.1.0, applied on dev on 24 Dec. Google sign-in from a phone not yet tried. Prod still runs 3.0.1 in the old account; the 27 Dec move installs `main` (3.1.0) in the new one.
+> **Checked 25 Dec 2026 (weekly docs run):** built in #181 (both repos), released in 3.1.0, live on prod by 25 Dec (prod runs 3.2.1). Google sign-in from a phone not yet tried.
 
 Status: **approved by the owner and built on 2026-12-24 (both repos), not yet applied or tested with a real Google sign-in.** How it works now: [docs/CLIENT_CHAT.md](../CLIENT_CHAT.md). Written 2026-12-24, version 2 (cut down after the owner's reply: a mobile chat with text and audio input is enough). Platform (`class-hosting-platform`) and Studio (`margdarshak-sites/Studio`).
 

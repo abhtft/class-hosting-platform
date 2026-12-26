@@ -2,7 +2,7 @@
 
 One screen of every plan and feature worked on in parallel since 9 December 2026, newest first. Updated after each batch of work. For **what is built and how well it is proven** by area, see [STATUS.md](STATUS.md); for unbuilt work, [FUTURE.md](FUTURE.md); for the exact laptop steps, [../HANDOFF.md](../HANDOFF.md); for the plans and their status, [future/README.md](future/README.md); for how this page is kept current every week, [DOC_MAINTENANCE.md](DOC_MAINTENANCE.md).
 
-**Last checked:** 2026-12-25 (weekly docs run, `develop` at `887dcf4`). Prod `student-hosting` runs **3.0.1** (applied 20 Dec, old account); `main` is at release **v3.1.0**; `develop` is at **3.2.0-dev** and applied to the dev stack. **Since 16 Dec the live list of features is [../FEATURES.md](../FEATURES.md)** (one row per feature label, kept current by each pull request). This page keeps the rows from before that and the "Waiting on Ani" list below; its rows are not updated any more except their states.
+**Last checked:** 2026-12-25 (weekly docs run, `develop` at `887dcf4`). Prod `student-hosting` runs **3.2.1** (applied 25 Dec, old account); `main` is at release **v3.2.1**; `develop` is at **3.3.0-dev** and applied to the dev stack (updated 26 Dec). **Since 16 Dec the live list of features is [../FEATURES.md](../FEATURES.md)** (one row per feature label, kept current by each pull request). This page keeps the rows from before that and the "Waiting on Ani" list below; its rows are not updated any more except their states.
 
 **States:** Planned (plan doc only) · Built (PR open) · Merged (on `develop`) · Released (on `main`) · Applied (live on AWS) · Tested (checked live).
 
@@ -46,13 +46,12 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 | 9 Dec | Teacher shows a master token again | 13, 17 | Applied (2.20.0) | Run `docs/learning/testing/MASTER_TOKEN_TESTING.md` |
 | 9 to 10 Dec | Teacher-approved AWS extras (R1 to R4) | 9 (plan), 10, 11, 16 | Applied (2.20.0) | Run `docs/learning/testing/ADMIN_APPROVAL_LIVE_TEST.md` |
 
-## Waiting on Ani (checked 2026-12-25)
+## Waiting on Ani (checked 2026-12-26)
 
-- **Sunday 27 Dec, the account move:** `HANDOFF.md` section 7 and [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) section 5. The move installs `main` (3.1.0) in the new account, so the old account needs no 3.1.0 apply first. The old account ends **31 Dec 2026**; empty it by 30 Dec.
-- **Check on the new account:** `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled` (switched on in prod by hand on 20 Dec). The deploy log says to set them again, but `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so they should come across: check them after the move.
-- **Not run on prod:** `node admin.mjs teacher-migrate` (encrypted teacher login, 3.0.0) and the signed-in `verify`. `transfer` asks for the teacher login and sets it in the new account: check sign-in there, and whether `teacher-migrate` is still needed.
-- **Checklists not yet ticked:** the 3.1.0 list in `HANDOFF.md` section 7 (run it on dev or after the move), the 3.0.1 list in `docs/archive/handoff/2026-12-20-applied-3.0.1.md`, and the testing guides in [learning/testing/](learning/testing/README.md).
+- **The account move, 28 to 30 Dec:** `HANDOFF.md` section 7 and [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) section 5. Before it: merge the rehearsal fixes (#208 to #214; #215 after the move), apply them to dev, morning checks green, release with `tools/promote.mjs`, a clean new account, and the fix for the `*.<root>` alias (until it merges, `transfer` fails with `CNAMEAlreadyExists`: do not run it, not even the rehearsal). The move installs whatever `main` holds then. The old account ends **31 Dec 2026**.
+- **Small faults left after testing:** write them in the "Known small faults" table in `HANDOFF.md` (above section 7).
+- **Check on the new account:** `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled`. `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so they should come across.
+- **Not run on prod:** `node admin.mjs teacher-migrate` and the signed-in `verify`. `transfer` asks for the teacher login and sets it in the new account: check sign-in there, and whether `teacher-migrate` is still needed.
+- **Deploy log:** no line of its own for the 2.20.0 and 3.1.0 prod applies or the first dev install; add them if you have the dates.
 - **Console:** the Lambda concurrency limit and the Free plan on the **new** account, require the `test` check on `main` and `develop`, secret scanning.
-- **Deploy log:** still no line for the 2.20.0 prod apply (between 10 and 13 Dec) or the first dev install; add them if you have the dates.
-- **Open pull requests (25 Dec):** #190 one tracker sheet, #192 morning check on dev, #193 design previews plan, #194 lead capture (draft, own steps in its HANDOFF section 8), #125 dependabot.
 - **Open decisions:** the private-repository move (P1 to P4, project files plan), media M2a/M2b, build levels CL-D2/D3/D4/D6 to D9, Docker X1 to X10, beta B1 to B5, Play P1 to P6, Playground AWS mode phase A.

@@ -56,6 +56,7 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
    - Then `### Details by pull request`: each folded section verbatim under `### Was section N: <title>`, so "HANDOFF 24" in older text can still be found. Update references with `git grep -nE "HANDOFF(\.md)?\`? (section )?[0-9]"`.
 2. **Archive** the sections of batches that ani already applied: move them verbatim to `docs/archive/handoff/<apply date>.md` (keep their section numbers inside that file, add the banner) and update references such as "HANDOFF 17" in the tracker and the testing guides to point at that file.
 3. Keep section 1 ("Where things are") pointing at the zones, the tracker and this runbook.
+4. Keep the **Known small faults** table (just above section 7): it is permanent. Remove a line only when its fix is applied to prod; list in the report how many lines it has.
 
 ## 5. Hygiene: list what is wrong (do not silently fix)
 
