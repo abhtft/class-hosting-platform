@@ -858,6 +858,9 @@ def dispatch(method, path, body, event, now, site_url):
             result = reply(404, error="Unknown route.") if routed is None else reply(routed[0], **routed[1])
         except PortalError as e:
             result = reply(e.status, error=str(e))
+        except Exception as e:  # noqa: BLE001 -- thrown on, the answer has no CORS headers and the client app shows only "Failed to fetch"
+            log("client_route_error", route=f"{method} {path[:80]}", error=type(e).__name__)  # never the message or the body: they can hold the person's details
+            result = reply(500, error="Something went wrong. Please try again.")
         result["headers"].update({"cache-control": "no-store", **cors})  # names and phone numbers
         return result
     if path.startswith("/api/student/google/"):  # the student's sign-in with Google (identity.py, docs/STUDENT_IDENTITY_PLAN.md)

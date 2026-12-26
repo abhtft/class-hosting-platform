@@ -113,3 +113,19 @@ Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs
 - [ ] `STACK_NAME=<stack> node admin.mjs leads-import <file> --site <zz site>` without `--write`: counts only, and nothing new in Leads.
 - [ ] An admin (not the owner) gets a refusal when saving **Outside sites**.
 - [ ] Then the full test: [docs/learning/testing/LEAD_CAPTURE_TESTING.md](docs/learning/testing/LEAD_CAPTURE_TESTING.md). Its WhatsApp rows need a connected number on the same platform.
+
+## 9. F-client-add-lead (built 25 Dec 2026, night run)
+
+**Add lead** in the client app failed with "Failed to fetch": the portal function could not write `lead#` and `person#` items. Plan: [docs/plans/F-client-add-lead.md](docs/plans/F-client-add-lead.md).
+
+**New AWS resources:** none. **Permission change:** the portal function's (`DeployFunction`) `dynamodb:PutItem` on the leads table now covers `lead#*` and `person#*` as well as `leadbiz#*` and `leadmember#*`. No new parameter, no kit change.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. **Stop** if it removes or replaces anything that holds data. For this feature it shows one changed policy on the portal function (and new Lambda code).
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Prod later, with the next release. The fault is on live now, so an earlier `hotfix/<name>` to `main` is the owner's choice.
+
+**Check after the apply**
+- [ ] Sign in to the dev client app as a test business. **Add lead** with a new test number: the lead is in the list and in the portal's Leads tab.
+- [ ] Add the same number again with another interest: still one lead, with both interests, and no error.

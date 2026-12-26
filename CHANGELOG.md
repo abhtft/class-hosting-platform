@@ -6,6 +6,8 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 **The bot saves what it says it saved (Lambda only; no AWS resource, permission, parameter or kit change).** While Traces was on, every live answer of a bot was treated as a test chat: its **Save lead** tool told the customer the details were saved and kept nothing, and an answer that uses a tool had 22 seconds instead of 45. Now only a real test (Studio's test chat, a test suite, a teach session, a client's trial chat) keeps nothing. Traces are unchanged. Tests: `tests/test_chatwoot_api.py`, `tests/test_chatwoot_orchestrator.py`, `tests/test_chatwoot_executor.py`.
 - **What you must do:** `plan` and `apply`. Leads lost before that are not rebuilt: a person who wrote on WhatsApp is in the Leads tab with their number, but not with what they told the bot.
+**Add lead works in the client app (one permission change and Lambda; no new AWS resource; no new parameter; no kit change).** Add lead with a new number showed "Failed to fetch" and saved nothing, because the portal function was not allowed to write the new lead; a person already in the list got the same message although the change was saved. Both now save once. An unexpected error on any client app route is now answered with "Something went wrong. Please try again." instead of "Failed to fetch"; the log gets the route and the error's type only. Plan: [docs/plans/F-client-add-lead.md](docs/plans/F-client-add-lead.md). Tests: `tests/test_template_client_leads.py`, `tests/test_lead_clients.py`.
+- **What you must do:** `plan` and `apply`. The plan changes the portal function's permission on the leads table. No `portal-publish` is needed for this.
 
 ## 3.2.1
 

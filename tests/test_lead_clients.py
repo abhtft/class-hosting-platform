@@ -390,3 +390,40 @@ assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": asha, "done": T
 assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": chai, "done": True}, chai_client)[0] == 404, "nor another site's message"
 refused("GET", "/api/client/messages", None, None, 401)
 print("  ok  a business reads and closes only its own visitors' messages")
+
+# ---- add lead: saved once, and a refused write reaches the app as an answer it can read ----
+chai_owner = person("sub-chai", other_mail)
+number = "+91" + "9000012345"
+
+
+def chai_leads():
+    return [x for x in leads._all(chai) if x.get("phone") == number]
+
+
+status, body, _, _ = call("POST", "/api/client/leads", {"phone": number, "interest": "Morning"}, chai_owner, origin=app)
+assert status == 201 and body["outcome"] == "new" and len(chai_leads()) == 1, body
+status, body, _, _ = call("POST", "/api/client/leads", {"phone": number, "interest": "Evening"}, chai_owner, origin=app)
+assert status == 200 and body["outcome"] == "merged" and len(chai_leads()) == 1, body
+assert chai_leads()[0]["interests"] == ["Morning", "Evening"]
+
+
+class Refused(Exception):
+    """Stands for the AccessDeniedException DynamoDB raises; its message quotes the item."""
+
+
+def refuse(item, if_absent=False):
+    raise Refused(f"not allowed to put {item}")
+
+
+real_put, leads._store.put = leads._store.put, refuse
+body_in = {"phone": "+91" + "9000054321", "name": "Private Person"}
+status, body, headers, logs = call("POST", "/api/client/leads", body_in, chai_owner, origin=app)
+assert status == 500 and body == {"error": "Something went wrong. Please try again."}, (status, body)
+assert headers["access-control-allow-origin"] == app and headers["cache-control"] == "no-store"
+assert "client_route_error" in logs and "Refused" in logs and "POST /api/client/leads" in logs, logs
+assert "9000054321" not in logs and "Private" not in logs, "no details of the person in the log"
+status, body, headers, _ = call("POST", "/api/client/leads", body_in, chai_owner, origin="https://evil.example.com")
+assert status == 500 and "access-control-allow-origin" not in headers
+leads._store.put = real_put
+assert not [x for x in leads._all(chai) if x.get("phone") == body_in["phone"]]
+print("  ok  add lead saves a new and a known person once; a refused write is a 500 the client app can read, with no details in the log")
