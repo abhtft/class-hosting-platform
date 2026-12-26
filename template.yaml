@@ -205,6 +205,14 @@ Parameters:
       Page's token, and keeps it on the site named for that Page. Everything Meta-specific (app secret, verify token, Page tokens and sites)
       is in the secret leads-meta/<stack name>, which the owner writes. Needs LeadsEnabled='true'. Off by default; with it off nothing changes.
       See docs/LEADS.md.
+  LeadsCallsEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      Real caller numbers: a rented virtual number's provider tells the public leads API about each call at /v1/call/<key>, and the caller becomes
+      a lead, missed calls first. The keys and the site of each number are in the secret leads-calls/<stack name>, which the owner writes.
+      Needs LeadsEnabled='true'. Off by default; with it off nothing changes. See docs/LEADS.md.
   BedrockKbEnabled:
     Type: String
     Default: 'false'
@@ -413,6 +421,7 @@ Conditions:
   UseTraces: !And [!Condition UseBackend, !Equals [!Ref TracesEnabled, 'true']]
   UseLeads: !Equals [!Ref LeadsEnabled, 'true']
   UseLeadsMeta: !And [!Condition UseLeads, !Equals [!Ref LeadsMetaEnabled, 'true']]
+  UseLeadsCalls: !And [!Condition UseLeads, !Equals [!Ref LeadsCallsEnabled, 'true']]
   UseLeadsAlerts: !And [!Condition UseLeads, !Condition UseAlerts]
   UseLeadsFollowup: !And [!Condition UseLeadsAlerts, !Equals [!Ref LeadsFollowupEnabled, 'true']] # the morning follow-up e-mail (leads_followup.py)
   UseLeadsSync: !And [!Condition UseLeads, !Condition UseWorkflowEngine] # new leads to the workflow engine (lead_sync.py), per site with its sync setting
@@ -1500,6 +1509,7 @@ Resources:
         Variables:
           LEADS_TABLE: !Ref LeadsTable
           META_SECRET_NAME: !If [UseLeadsMeta, !Sub 'leads-meta/${AWS::StackName}', ''] # Meta lead ads (leads_meta.py)
+          CALLS_SECRET_NAME: !If [UseLeadsCalls, !Sub 'leads-calls/${AWS::StackName}', ''] # phone calls (leads_calls.py)
           ALERTS_TOPIC_ARN: !If [UseLeadsAlerts, !Ref AlertsTopic, ''] # an e-mail per new lead when leads.alertPerSiteDay is above 0
           LEAD_SYNC_ENABLED: !If [UseLeadsSync, 'true', 'false'] # a site's new leads to the workflow engine as lead_sync jobs (lead_sync.py), when that site's sync setting is on
           WORKFLOW_ENGINE_QUEUE_URL: !If [UseLeadsSync, !Ref EngineJobsQueue, '']
@@ -1517,6 +1527,12 @@ Resources:
               - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:leads-meta/${AWS::StackName}-*'
+              - !Ref AWS::NoValue
+            - !If # phone calls: reads its one secret, written by the owner
+              - UseLeadsCalls
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:leads-calls/${AWS::StackName}-*'
               - !Ref AWS::NoValue
             - !If # lead alert e-mails: publishes to the alerts topic only
               - UseLeadsAlerts

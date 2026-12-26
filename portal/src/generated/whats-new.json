@@ -2,6 +2,7 @@
   {
     "title": "December 2026",
     "items": [
+      "When the owner connects a rented phone number, each caller becomes a lead with their number. Missed calls come first under Follow up now.",
       "With the lead card on, a site also counts taps on its Call, WhatsApp and e-mail links. When the visitor comes back, the card asks once for a number.",
       "Coverage, on the Leads screen, shows which client sites have contact links that nobody captures.",
       "A message from a site's own Contact form can reach the Leads screen too, while the lead card is on.",
@@ -12,8 +13,7 @@
       "What you type in a lead's notes or in the notice stays while the page reloads, and closing with unsaved text asks first.",
       "Settings, Activity says in plain words who did what. The leads export holds every lead.",
       "The owner can tag a project as Test, Template or Client and tick Show on store. A store site can then show it by itself. Every project starts as Test and hidden.",
-      "Copy to dev, when the owner sets it up, makes a copy of a live project on the dev platform to fix a bug on. Customer data stays on live.",
-      "Each project lists its last 10 live versions, with the date and who pressed Make live. Bring back makes an older one live again."
+      "Copy to dev, when the owner sets it up, makes a copy of a live project on the dev platform to fix a bug on. Customer data stays on live."
     ]
   }
 ]

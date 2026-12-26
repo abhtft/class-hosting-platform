@@ -157,7 +157,7 @@ print("  ok  only the business's owner exports, and the export is logged without
 # ---- levels, Needs reply, the Today list, filters and pages ----
 body = call("GET", "/api/client/leads", session=owner)[1]
 assert body["levels"] == {"interested": 6}, body["levels"]  # a form is Interested unless its message asks for a call or to buy
-assert body["todo"] == {"hot": 0, "reply": 0, "overdue": 0, "new": 5}, body["todo"]  # every new lead is listed; one is already contacted
+assert body["todo"] == {"missed": 0, "hot": 0, "reply": 0, "overdue": 0, "new": 5}, body["todo"]  # every new lead is listed; one is already contacted
 status, got, _, _ = call("POST", f"/api/client/leads/{asha_lead}", {"level": "interested", "needs_reply": True}, staff)
 assert status == 200 and got["lead"]["level"] == "interested" and got["lead"]["needs_reply"] is True
 body = call("GET", "/api/client/leads", session=owner, query={"view": "today"})[1]

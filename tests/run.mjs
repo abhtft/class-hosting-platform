@@ -53,6 +53,13 @@ await step('leads from Meta lead ads and lead alert e-mails: signed notices, Pag
   }
 });
 
+await step('leads from phone calls: a secret address per number, answered and missed calls, repeats, five providers\' shapes, missed calls first, template', () => {
+  for (const test of ['test_leads_calls.py', 'test_template_leads_calls.py']) {
+    const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+  }
+});
+
 await step('lead clients and the client app: a client is a role of its own with its own Google sign-in; it sees only its own sites\' leads, owners export, staff do not, access ends at once; only leads.<domain> may call from another site', () => {
   const r0 = spawnSync('node', [join(here, 'test_lead_app.mjs')], { encoding: 'utf8' });
   assert.equal(r0.status, 0, `test_lead_app.mjs: ${r0.stderr || r0.stdout}`);

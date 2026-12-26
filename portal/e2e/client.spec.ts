@@ -10,12 +10,13 @@ const lead = (n: number, over: Record<string, unknown>) => ({
   status: ['new', 'new', 'contacted', 'qualified', 'won', 'lost'][n % 6], channel: ['whatsapp', 'form', 'meta_ad', 'manual'][n % 4], channels: [['whatsapp', 'form', 'meta_ad', 'manual'][n % 4]],
   level: ['hot', 'interested', 'neutral'][n % 3], needs_reply: n % 4 === 0, returned: n === 2, how: 'call', unanswered: n === 1 ? 2 : 0, bot: '', notes: '', todo: n < 3 ? 'hot' : '', ...over,
 });
-const LEADS = Array.from({ length: 12 }, (_, n) => lead(n, {}));
+const CALLS = [{ at: now - 90000, note: 'What are the fees?', channel: 'form' }, { at: now - 3000, note: 'Missed call', channel: 'call' }];
+const LEADS = Array.from({ length: 12 }, (_, n) => lead(n, n === 1 ? { missed_call: true, channels: ['form', 'call'], history: CALLS, todo: 'missed' } : {}));
 const list = (role: 'owner' | 'staff', today: boolean) => ({
   client: { id: 'bright', name: 'Bright Classes', sites: ['coaching', 'library'], role, site_info: [{ slug: 'coaching', name: 'Coaching', interests: ['Class 10 maths'] }, { slug: 'library', name: 'Library', interests: ['Library seat'] }] },
   clients: [{ id: 'bright', name: 'Bright Classes' }], leads: today ? LEADS.slice(0, 5) : LEADS, total: today ? 5 : 12, cut: false,
   statuses: ['new', 'contacted', 'qualified', 'won', 'lost', 'spam'], counts: { new: 4, contacted: 2, qualified: 2, won: 2, lost: 2, spam: 0 },
-  channels: { whatsapp: 5, form: 4, meta_ad: 2, manual: 1 }, levels: { hot: 4, interested: 4, neutral: 4 }, todo: { hot: 3, reply: 2, overdue: 1, new: 2 },
+  channels: { whatsapp: 5, form: 4, meta_ad: 2, manual: 1 }, levels: { hot: 4, interested: 4, neutral: 4 }, todo: { missed: 1, hot: 3, reply: 2, overdue: 1, new: 2 },
   overview: { total: 12, week: 7, week_before: 3, created: LEADS.map((l, i) => l.created_at - i * 90000) }, retention_days: 180,
 });
 const group = (key: string, leads: number) => ({ key, leads, hot: 1, won: 1 });
@@ -106,6 +107,20 @@ test('open a lead, change it, add one by hand, and see the team', async ({ page,
   await page.getByRole('button', { name: 'Team' }).click();
   await expect(dialog.getByText('staff@example.com')).toBeVisible();
   await expectAccessible(page);
+});
+
+test('a missed call says so, its history is not quoted as a message, and one press settles it', async ({ page, isMobile }) => {
+  const sent = await open(page);
+  await expect(page.getByText('1 missed call ·')).toBeVisible();
+  await page.getByRole('button', { name: /Ravi Kumar.*Phone call.*Missed call/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('“What are the fees?”')).toBeVisible();
+  await expect(dialog.getByText('“Missed call”')).toHaveCount(0);
+  await shot(page, 'missed-call', isMobile);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Mark as replied' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toHaveCount(1);
+  expect(sent.find((s) => s.url.startsWith('/api/client/leads/l1?'))?.body).toEqual({ needs_reply: false });
 });
 
 test('staff see no team and no CSV; the owner does', async ({ page }) => {

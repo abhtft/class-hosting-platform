@@ -13,7 +13,7 @@ export type Lead = {
   id: string; slug: string; created_at: number; updated_at?: number; name: string; phone?: string; email?: string;
   interest?: string; interests?: string[]; note?: string; page?: string; ref?: string;
   utm?: Record<string, string>; click?: Record<string, string>; status: Status; tags?: string[]; notes?: string; visits?: number; marketing?: boolean;
-  level?: string; channel?: string; needs_reply?: boolean; tapped?: string[];
+  level?: string; channel?: string; needs_reply?: boolean; missed_call?: boolean; tapped?: string[];
   /** Every message the person sent, oldest first (`note` is the newest). */
   history?: { at: number; note: string; channel: string }[];
 };

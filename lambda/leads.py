@@ -15,6 +15,7 @@ Leads table items (string key `pk`):
   gone#<slug>#<time, 10 digits>#<8 hex>      a "deleted on request" row: site, date, count, no contact details (kept GONE_KEEP_DAYS)
   consent#<version>                          the exact notice texts of one version (kept, so the teacher can show what a visitor agreed to)
   rl#ip#<ip hash>#<hour> / rl#site#<slug>#<day> / rl#who#<contact hash>#<day>   rate counters (expire)
+  callmark#<hash>                            a phone call already kept, so a repeated notice counts once (leads_calls.py)
   tap#... tapv#... waref#... chatseen#...    contact taps, WhatsApp codes and the bot mark (lead_taps.py)
 Tokens table: the project's `leads` field (switch and card texts) and `leadcfg#class` (the institute's name and the privacy link).
 """
@@ -541,7 +542,7 @@ def merge_lead(existing, now, *, channel, level, interest="", note="", name="", 
     ttl = now + RETENTION_DAYS * DAY
     fields = {"updated_at": now, "last_at": now, "ttl": ttl, "interests": interests[-MAX_INTERESTS:], "channels": channels,
               "level": lead_intent.higher(level_of(existing), level), **more}
-    if form or channel in ("form", "meta_ad", "site_form") or now - last > DAY:  # each form counts; chat messages count once a day
+    if form or channel in ("form", "meta_ad", "site_form", "call") or now - last > DAY:  # each form and each call counts; chat messages count once a day
         fields["visits"] = int(existing.get("visits", 1)) + 1
         if existing.get("status") in ("won", "lost"):
             fields["returned_at"] = now
@@ -554,7 +555,7 @@ def merge_lead(existing, now, *, channel, level, interest="", note="", name="", 
         fields["name"] = name
     if email and not existing.get("email"):
         fields["email"] = email
-    if existing.get("channel") == "chat" and channel not in ("chat", "form", "meta_ad", "site_form"):
+    if existing.get("channel") == "chat" and channel not in ("chat", "form", "meta_ad", "site_form", "call"):
         fields["channel"] = channel  # the chat's own word (WhatsApp...) says more than "chat"
         fields["channels"] = [c for c in channels if c != "chat"]
     if needs_reply:
@@ -573,7 +574,7 @@ def level_of(lead):
 
 
 CHANNEL_WORDS = {"form": "the site's form", "site_form": "the site's own form", "meta_ad": "a Meta lead ad", "chat": "a chat with the business's assistant", "whatsapp": "WhatsApp",
-                 "web_chat": "the website chat", "messenger": "Messenger", "instagram": "Instagram", "manual": "the team's own entry"}
+                 "web_chat": "the website chat", "messenger": "Messenger", "instagram": "Instagram", "call": "a phone call", "manual": "the team's own entry"}
 
 
 def alert_new_lead(item, lead, now):
@@ -672,6 +673,7 @@ def _lead_view(item, masked=False):
     out["level"] = level_of(item)
     out["needs_reply"] = bool(item.get("needs_reply"))
     out["last_at"] = item.get("last_at") or item.get("updated_at") or item.get("created_at")
+    out["missed_call"] = bool(item.get("missed_call"))  # rang and reached nobody, and nobody has called back yet (leads_calls.py)
     out["returned"] = bool(item.get("returned_at"))
     out["how"] = item.get("how", "")
     out["tapped"] = list(item.get("tapped") or [])
@@ -771,6 +773,8 @@ def update_lead(lid, body, now):
         if body["status"] != current.get("status"):
             fields["needs_reply"] = False
             fields["returned_at"] = 0
+            if current.get("missed_call"):
+                fields["missed_call"] = 0
     if "level" in body:
         import lead_intent
         if body["level"] not in lead_intent.LEVELS:
@@ -778,6 +782,8 @@ def update_lead(lid, body, now):
         fields["level"] = body["level"]
     if "needs_reply" in body:
         fields["needs_reply"] = body["needs_reply"] is True
+        if not fields["needs_reply"] and current.get("missed_call"):
+            fields["missed_call"] = 0  # the same button settles a missed call
     if "notes" in body:
         notes = body["notes"]
         if not isinstance(notes, str) or len(notes) > TEXT_MAX["notes"]:

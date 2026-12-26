@@ -4984,6 +4984,21 @@
       "template": "Parameter:LeadsMetaEnabled"
     },
     {
+      "key": "features.leadsCalls",
+      "group": "features",
+      "title": "Leads from phone calls",
+      "help": "The phone provider of a rented number tells the public leads API about each call at /v1/call/<key>, and the caller becomes a lead, missed calls first. The keys and sites are in the secret leads-calls/<stack name>. Needs lead analytics.",
+      "unit": "true or false",
+      "default": "false",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "scope": "deploy",
+      "risk": "careful",
+      "template": "Parameter:LeadsCallsEnabled"
+    },
+    {
       "key": "features.worker",
       "group": "features",
       "title": "Compute worker",
@@ -5560,6 +5575,7 @@
     {"key": "leads.tapsPerIpPerHour", "group": "leads", "title": "Most counted taps from one connection per hour", "help": "At most this many taps on contact links are counted from one visitor connection (IP address) in one clock hour, across all sites. More are not counted; the call or chat still opens.", "unit": "taps", "default": 30, "min": 1, "max": 500, "scope": "runtime", "risk": "low", "code": ["lead_taps.PER_IP_HOUR"]},
     {"key": "leads.tapsPerSiteDay", "group": "leads", "title": "Most counted taps per site per day", "help": "At most this many taps on contact links are counted for one site in one day (UTC). Bounds the damage of a script that fakes taps; they can never make a lead.", "unit": "taps", "default": 1000, "min": 10, "max": 20000, "scope": "runtime", "risk": "low", "code": ["lead_taps.PER_SITE_DAY"]},
     {"key": "leads.metaFetchTimeoutSeconds", "group": "leads", "title": "Wait for a Meta lead's details", "help": "When Meta says a lead ad form was sent, the leads function asks Meta for the lead's answers and waits at most this many seconds. Meta sends the notice again later if this fails.", "unit": "seconds", "default": 5, "min": 1, "max": 8, "scope": "runtime", "risk": "low", "code": ["leads_meta.FETCH_TIMEOUT"]},
+    {"key": "leads.callsPerSiteDay", "group": "leads", "title": "Most phone calls kept per site per day", "help": "At most this many calls to a site's rented number make or update a lead in one day (UTC). The call itself always rings. Bounds the damage when somebody learns the secret address. Only with LeadsCallsEnabled='true'.", "unit": "calls", "default": 500, "min": 10, "max": 5000, "scope": "runtime", "risk": "low", "code": ["leads_calls.PER_SITE_DAY"]},
     {"key": "siteChat.perVisitorHour", "group": "siteChat", "title": "Most chat messages from one visitor per hour", "help": "A visitor connection (IP address) may send at most this many messages to one site's chat in one clock hour. More get one fixed line and the lead form, and no model is asked.", "unit": "messages", "default": 20, "min": 1, "max": 200, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_VISITOR_HOUR", "template": "Env:SITE_CHAT_PER_VISITOR_HOUR"},
     {"key": "siteChat.perSiteDay", "group": "siteChat", "title": "Most chat messages per site per day", "help": "A site's chat answers at most this many messages in one day (UTC). More get one fixed line and the lead form, and no model is asked. Bounds the cost of a spam run; the business's monthly cap still applies.", "unit": "messages", "default": 300, "min": 10, "max": 10000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_PER_SITE_DAY", "template": "Env:SITE_CHAT_PER_SITE_DAY"},
     {"key": "siteChat.maxChars", "group": "siteChat", "title": "Longest chat message", "help": "A visitor's message may have at most this many characters. A longer one is refused with a short note before anything is asked.", "unit": "characters", "default": 1000, "min": 100, "max": 4000, "scope": "deploy", "risk": "low", "env": "SITE_CHAT_MAX_CHARS", "template": "Env:SITE_CHAT_MAX_CHARS"},
@@ -5654,6 +5670,8 @@
     {"code": "lead_clients.URL_MAX", "reason": "Longest address of such a link (500 characters): a bound on one record."},
     {"code": "lead_clients.NAME_MAX", "reason": "Longest business name on a lead client (80 characters), the same as the lead card's business name."},
     {"code": "leads_meta.SECRET_CACHE_SECONDS", "reason": "How long the leads function keeps the Meta secret it read (300 s), so a burst of notices reads it once; not an admin's knob."},
+    {"code": "leads_calls.SECRET_CACHE_SECONDS", "reason": "How long the leads function keeps the phone calls secret it read (300 s), like the Meta one; not an admin's knob."},
+    {"code": "leads_calls.MARK_DAYS", "reason": "How long a phone call's id is remembered (7 days), so a repeated notice counts once; providers repeat within minutes."},
     {"code": "leads_meta.MAX_CHANGES", "reason": "Leads handled from one Meta notice (20); Meta batches only a few, so this only bounds a malformed or hostile body."},
     {"code": "ai.MAX_FALLBACK_MODELS", "reason": "OpenRouter models an OpenRouter user's function gets as fallbacks (3), so a direct call stays short and its cost easy to read."},
     {"code": "ai_health.RED_FAILURES", "reason": "Failures in two minutes that make an AI route red (5, plan D11): part of the router's health rule, not an admin's knob."},

@@ -5,6 +5,7 @@ Write them for the people who use the portal: what they can now do, in plain wor
 
 ## December 2026
 
+- When the owner connects a rented phone number, each caller becomes a lead with their number. Missed calls come first under Follow up now.
 - With the lead card on, a site also counts taps on its Call, WhatsApp and e-mail links. When the visitor comes back, the card asks once for a number.
 - Coverage, on the Leads screen, shows which client sites have contact links that nobody captures.
 - A message from a site's own Contact form can reach the Leads screen too, while the lead card is on.

@@ -86,6 +86,29 @@ People who send a lead ad's instant form on Facebook or Instagram land in the sa
 
 How it is kept safe: a notice is refused unless it carries the app secret's signature (`X-Hub-Signature-256`); each lead is read from Meta with that Page's own token; a repeated notice keeps nothing new (`metalead#` markers); answers, tokens and the secret are never logged; the project's lead card switch must be on. The person agreed to Meta's form and its privacy policy, not to the platform's notice, so the lead's consent says `meta_lead_form`; name the business in the form's privacy policy. When Meta cannot be reached, the platform answers 503 and Meta sends the notice again later.
 
+## Real caller numbers (off by default, costs money)
+
+A website never learns a caller's number; the phone company does. With a rented **virtual number** that forwards to the business's phone, the phone provider tells the platform about each call, and the caller becomes a lead with their real number, channel **Phone call**.
+
+- **A missed call** makes a Hot lead that comes **first** under **Follow up now** in the client app, marked "Missed call", until a later call of that person is answered, somebody presses **Mark as replied**, or the status changes.
+- **An answered call** makes an Interested lead. Its status stays **New** until the team changes it.
+- **The same person** stays one lead: a call joins what they sent by form or WhatsApp, and their last message stays on the list.
+- **Not kept:** withheld numbers, outgoing calls, calls to another number than the line's, and every call while the site's lead card is off. A recording's address is never stored.
+- **Not seen:** calls to the business's own number. Only calls to the rented number are, so that number has to be the one on the site.
+
+**The provider is your choice**; none is built in. The usual notices of Exotel, MyOperator, Tata Smartflo, CallerDesk and Twilio are read as they are, written from their documentation and not yet tried with a real account. For any other, name its fields in the secret.
+
+1. **Rent a number** and forward it to the business's phone. Ask the provider: the monthly rent, the price per forwarded minute, which papers the business must give, and whether a webhook after each call is in the plan.
+2. **One secret** in Secrets Manager, named `leads-calls/<stack name>` (the stack's region), written by you:
+   `{"lines": {"<any short name>": {"key": "<random>", "site": "<site name>", "numbers": ["<the rented number>"]}}}`.
+   Make each key with `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`. One line per rented number, each with its own key (at least 32 letters or digits). `numbers` is optional and recommended. For a provider with other field names add `"fields": {"caller": "...", "called": "...", "status": "...", "id": "...", "direction": "..."}`, only the ones that differ.
+3. **The switch:** `node setup.mjs plan --enable calls` (it needs lead analytics), read it, then `apply`. It adds one environment variable and one secret permission to the leads function. Nothing else changes.
+4. **At the provider,** set the webhook for the end of a call to the `LeadsApiUrl` output + `/v1/call/<key>`, GET or POST. In Exotel this is a Passthru applet, placed **after** the Connect applet.
+5. **Test:** one answered and one missed call. If a call shows "not known if it was answered", name the provider's status field in `fields`.
+6. **Say it in the site's privacy text:** who calls is kept as an enquiry, for how long, and which phone company handles the calls.
+
+**The address is the password.** Anyone who has it can add false callers to that one site, and nothing else. To change a key, write a new one in the secret and at the provider; the old one stops within about five minutes. At most `leads.callsPerSiteDay` calls (500) are kept per site per day.
+
 ## Lead alert e-mails (off by default)
 
 With `leads.alertPerSiteDay` above 0 (a setting, see [SETTINGS.md](SETTINGS.md)) and the alerts e-mail set at install, each new lead sends one e-mail to the alerts address: the site, the channel, a masked name and phone, and what the person was interested in, so someone can call quickly. At most that many per site per day; a merged repeat sends none. Full details stay in the Leads tab.
@@ -214,13 +237,14 @@ It reads only; there is no new table. With the switch off both routes answer `{"
 | Student card | `web/leads_student.js` |
 | Summaries for the new portal (off by default) | `lambda/leads_summary.py` |
 | Meta lead ads: the webhook check, signatures, reading each lead, repeats | `lambda/leads_meta.py` (routes in `lambda/leads_api.py`) |
+| Phone calls: the line's key, the providers' shapes, answered or missed, repeats | `lambda/leads_calls.py` (route in `lambda/leads_api.py`) |
 | Client access: client records, memberships, the client routes | `lambda/lead_clients.py` |
 | Leads from the chat agent: the worker's call and the leads function's checks | `lambda/leads_chat.py`, `lambda/builtin_tools.py` |
 | Taps, WhatsApp codes and Coverage | `lambda/lead_taps.py` |
 | A site's own form and the import | `lambda/lead_intake.py`, `lambda/storage_api.py`, `student/class_leads.py` and `.mjs`, `installer/leads-import.mjs`, `admin.mjs` |
 | New leads to the workflow engine | `lambda/lead_sync.py`, `engine/flows/lead_sync.json` |
 | The morning follow-up e-mail | `lambda/leads_followup.py` (template `LeadsFollowupFunction`) |
-| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py`, `tests/test_leads_followup.py`, `tests/test_lead_taps.py`, `tests/test_lead_intake.py`, `tests/test_leads_import.mjs`, `tests/test_lead_capture.py`, `tests/test_lead_fixture.mjs` |
+| Tests | `tests/test_leads.py`, `tests/test_leads_summary.py`, `tests/test_lead_widget.mjs`, `tests/test_leads_meta.py`, `tests/test_lead_clients.py`, `tests/test_template_leads_meta.py`, `tests/test_builtin_tools.py`, `tests/test_lead_sync.py`, `tests/test_leads_followup.py`, `tests/test_lead_taps.py`, `tests/test_lead_intake.py`, `tests/test_leads_import.mjs`, `tests/test_lead_capture.py`, `tests/test_lead_fixture.mjs`, `tests/test_leads_calls.py`, `tests/test_template_leads_calls.py` |
 
 Routes: [API_REFERENCE.md](API_REFERENCE.md) section 10.
 
