@@ -74,7 +74,11 @@ Faults that testing found and that were judged too small to hold up an apply or 
 
 The old AWS account ends on **31 Dec 2026**. The end-to-end rehearsal on the live platform (25 Dec) found faults that must be fixed first, so the move is planned for **28 to 30 December**, not Sunday 27 Dec. The batches already applied are archived: 3.0.1 in [docs/archive/handoff/2026-12-20-applied-3.0.1.md](docs/archive/handoff/2026-12-20-applied-3.0.1.md), 3.1.0 in [docs/archive/handoff/2026-12-25-applied-3.2.1.md](docs/archive/handoff/2026-12-25-applied-3.2.1.md). Section 8 (lead capture) was applied with 3.2.0.
 
-> **BLOCKED: do not run `transfer` yet, not even the rehearsal.** `template.yaml` puts `*.<root>` on the sites distribution at the first install (the `Aliases` of the sites distribution, about line 1030). While the old account's distribution still holds that name, the new install fails with `CNAMEAlreadyExists`, and the `--finish` step in [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5 does not move the name either. Found by reading the code and the AWS documentation on 26 Dec, not tried live. A fix and the corrected move steps are being prepared separately; this section and section 5 are updated when that fix merges. Until then the steps below that call `transfer` are for reading only.
+> **BLOCKED: do not run `transfer` yet, not even the rehearsal.** `template.yaml` puts `*.<root>` on the sites distribution at the first install (the `Aliases` of the sites distribution, about line 1030). While the old account's distribution still holds that name, the new install fails with `CNAMEAlreadyExists`, and the old `--finish` step does not move the name either. The fix is draft PR 216 (not merged, not tried on real AWS); it rewrites [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) sections 4 and 5. **These steps stay blocked until PR 216 is on `main` and a rehearsal has passed.** With it, the move goes:
+> 1. `node setup.mjs transfer --from <old> --to <new>` builds the new platform **without** `deploy.<root>` and `*.<root>`, copies the data, publishes the portal and runs `verify` on its `cloudfront.net` address.
+> 2. Switch both DNS records (`deploy.<root>` and `*.<root>`; Cloudflare: DNS only).
+> 3. The same command with `--finish` moves both names to the new platform (`aws cloudfront update-domain-association`, so the laptop's AWS CLI must be recent). No new flag.
+> 4. If CloudFront refuses because the old dev stack still holds `*.dev.<root>`, destroy the old dev stack and run `--finish` again (not tried yet).
 
 **Where things stand (26 Dec)**
 - **Prod** `student-hosting`, old account: **3.2.1**, applied 25 Dec ([docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md)). `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled` are on (set by hand on 20 Dec).
@@ -92,10 +96,10 @@ The old AWS account ends on **31 Dec 2026**. The end-to-end rehearsal on the liv
 5. Optional: apply that release to the old prod (`git checkout main && git pull`, `node setup.mjs plan --profile <old> > plan-prod.txt`, read, `apply <plan id>`, `verify`) for one more live check. The move does not need it.
 6. Before the day: extend client projects close to their expiry (until #210 is live, the clean-up can delete an archive), and tell students and clients that publishing pauses for the day.
 7. The new account's clean-up is done and checked.
-8. The `*.<root>` alias fix (note at the top of this section) is merged and released with the rest.
+8. PR 216 (the `*.<root>` alias fix, note at the top of this section) is merged, released with the rest, and a rehearsal with it passed.
 
 **The move (one of 28, 29 or 30 Dec; blocked, see the note at the top of this section)**
-1. [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5, every box, once the alias fix has merged and its corrected steps are in, from `main` at the new release. (Its heading still says Sunday 27 Dec; the boxes are the same.)
+1. [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5, every box, as PR 216 rewrites it, once 216 is on `main` and a rehearsal passed, from `main` at the new release. (Its heading still says Sunday 27 Dec; the boxes are the same.)
 2. `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so the three switches above should come across. Check them in the new stack's parameters.
 3. The section 5 boxes for Google sign-in and the alert e-mail; then the list `transfer` prints at the end (students publish again, `npm run trust`).
 4. One line in [docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md): the date, the version, the result.

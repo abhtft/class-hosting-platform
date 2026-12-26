@@ -48,7 +48,7 @@ One screen of every plan and feature worked on in parallel since 9 December 2026
 
 ## Waiting on Ani (checked 2026-12-26)
 
-- **The account move, 28 to 30 Dec:** `HANDOFF.md` section 7 and [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) section 5. Before it: merge the rehearsal fixes (#208 to #214; #215 after the move), apply them to dev, morning checks green, release with `tools/promote.mjs`, a clean new account, and the fix for the `*.<root>` alias (until it merges, `transfer` fails with `CNAMEAlreadyExists`: do not run it, not even the rehearsal). The move installs whatever `main` holds then. The old account ends **31 Dec 2026**.
+- **The account move, 28 to 30 Dec:** `HANDOFF.md` section 7 and [DEPLOY_CHECKLISTS.md](DEPLOY_CHECKLISTS.md) section 5. Before it: merge the rehearsal fixes (#208 to #214; #215 after the move), apply them to dev, morning checks green, release with `tools/promote.mjs`, a clean new account, and PR 216, the fix for the `*.<root>` alias (until it is on `main` and a rehearsal passed, do not run `transfer`, not even the rehearsal: it fails with `CNAMEAlreadyExists`). The move installs whatever `main` holds then. The old account ends **31 Dec 2026**.
 - **Small faults left after testing:** write them in the "Known small faults" table in `HANDOFF.md` (above section 7).
 - **Check on the new account:** `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled`. `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so they should come across.
 - **Not run on prod:** `node admin.mjs teacher-migrate` and the signed-in `verify`. `transfer` asks for the teacher login and sets it in the new account: check sign-in there, and whether `teacher-migrate` is still needed.
