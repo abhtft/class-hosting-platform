@@ -70,7 +70,7 @@ export function unknownSite(liveUrl, slug) {
  * Run all the checks. `login` is {username, password} or null. `features` are the switched-on feature names. `cleanup(slug)` removes the throwaway
  * student's remaining data (the sample site's files) and is called even when a check failed.
  */
-export async function runVerify({ portal, login = null, features = [], repo, fetchImpl = fetch, publish = publishSample, cleanup = async () => {}, sleep, slug = `zz-verify-${Math.random().toString(36).slice(2, 7)}` }) {
+export async function runVerify({ portal, login = null, features = [], repo, fetchImpl = fetch, publish = publishSample, cleanup = async () => {}, sleep, siteBase = '', slug = `zz-verify-${Math.random().toString(36).slice(2, 7)}` }) {
   const base = String(portal).replace(/\/$/, '');
   const checks = [];
   const add = (name, ok, detail = '') => { checks.push({ name, ok: Boolean(ok), detail: ok ? '' : String(detail) }); return Boolean(ok); };
@@ -145,8 +145,14 @@ export async function runVerify({ portal, login = null, features = [], repo, fet
         add(`The feature "${feature}" is offered to students`, offered, 'it is switched on but the portal does not offer it');
       }
     }
-    const live = publish({ repo, portal: base, token: made.data.token });
+    let live = publish({ repo, portal: base, token: made.data.token });
     if (!add('The student can publish a site', live, 'the publish step failed (run it by hand to see why)')) return summary(checks);
+    // before a move's DNS switch the site's own address still reaches the old platform: read it through the new distribution's path address
+    if (siteBase && new URL(live).hostname.startsWith(`${slug}-preview.`)) {
+      checks.push({ name: 'The published site is live and shows its page', ok: false, warn: true, detail: 'not checked: a preview address cannot be opened before the DNS switch. Run verify after it' });
+      return summary(checks);
+    }
+    if (siteBase) live = `${siteBase.replace(/\/$/, '')}/${slug}/`;
     const page = await get(live);
     const text = page.status === 200 && page.text ? await page.text() : '';
     add('The published site is live and shows its page', page.status === 200 && text.includes(SAMPLE_MARKER), `HTTP ${page.status}${page.status === 200 ? ' but the page is not the sample' : ''} (a new site can take a minute to appear)`);

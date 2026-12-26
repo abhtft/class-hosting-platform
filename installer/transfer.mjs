@@ -17,7 +17,7 @@ export const CSV_COLUMNS = ['who', 'name', 'type', 'old_value', 'new_value', 'no
 // The old platform's settings are copied to the new one, except these: the new account has its own certificate, domain steps, custom-domain ids and
 // alert address; capacity and reserved concurrency are worked out again from the new account's Lambda quota; the names of the keys, the teacher
 // login, the AI secret and the Chatwoot secrets follow the new stack's name. The switches (…Enabled) and the domain are set by the install itself.
-export const NOT_CARRIED = new Set(['RootDomain', 'CertificateArn', 'PortalAlias', 'TenantDistributionId', 'ConnectionGroupId', 'RoutingEndpoint', 'AlertEmailParameter',
+export const NOT_CARRIED = new Set(['RootDomain', 'CertificateArn', 'PortalAlias', 'SiteAlias', 'TenantDistributionId', 'ConnectionGroupId', 'RoutingEndpoint', 'AlertEmailParameter',
   'BackendInflightGlobal', 'BackendInflightPerStudent', 'BackendApiRate', 'BackendApiBurst', 'BackendWaitMs',
   'GatewayReservedConcurrency', 'StorageReservedConcurrency', 'ChatwootAdminReservedConcurrency',
   'KeysParameterName', 'TeacherParameterName', 'AuthGoogleParameterName', 'GitHubParameterName', 'AiSecretName', 'ChatwootSecretPrefix', 'BackendEnvParameterPrefix']);
@@ -59,9 +59,9 @@ export function buildDnsRows({ domain, source, target, certificateRecord = null,
       note: 'Step 1, do this first (any time before the switch): lets AWS issue the new account\'s certificate. Keep it in place afterwards.' });
   }
   rows.push({ who: 'teacher', name: `deploy.${domain}`, type: 'CNAME', old_value: source.outputs.PortalDistributionDomain ?? '', new_value: target.outputs.PortalDistributionDomain ?? '',
-    note: 'Step 2, the switch: the portal address. Change it when the check on the new account has passed.' });
+    note: 'Step 2, the switch: the portal address. Change it when the check on the new account has passed, then run the transfer with --finish: that moves the name to the new account.' });
   rows.push({ who: 'teacher', name: `*.${domain}`, type: 'CNAME', old_value: source.outputs.DistributionDomain ?? '', new_value: target.outputs.DistributionDomain ?? '',
-    note: 'Step 2, the switch: all student sites. Change it at the same time as the portal record.' });
+    note: 'Step 2, the switch: all student sites. Change it at the same time as the portal record. The old platform keeps answering until --finish has moved the name.' });
   for (const d of domains) {
     rows.push({ who: `student ${d.slug}`, name: d.domain, type: 'CNAME', old_value: source.parameters.RoutingEndpoint ?? '', new_value: '',
       note: 'This student\'s own domain. Custom domains are not moved automatically in this release: switch it on again for this student in the new account, then give the student the new value to put here.' });
@@ -148,14 +148,16 @@ export const PLATFORM_ENV_NAMES = new Set(['OPENAI_API_KEY', 'OPENAI_BASE_URL', 
   'CLASS_RES_QUEUE_URL', 'CLASS_RES_SCHEDULE', 'CLASS_RES_TABLE', 'CLASS_RES_BUCKET', 'CLASS_RES_EMAIL_FROM']);
 const AWS_ENV = /^(AWS_|LAMBDA_|_)|^TZ$/;
 
-/** The old platform's web addresses and the new one's, output by output (only https addresses that changed), longest first: [[old origin, new origin]]. */
-export function addressPairs(fromOutputs, toOutputs) {
+/** The old platform's web addresses and the new one's, output by output (only https addresses that changed), longest first: [[old origin, new origin]].
+ *  Addresses on the class's own domain move with it, so they are never rewritten. */
+export function addressPairs(fromOutputs, toOutputs, domain = '') {
+  const moves = (a) => { if (!domain) return false; const host = new URL(a).hostname; return host === domain || host.endsWith(`.${domain}`); };
   const origin = (v) => (typeof v === 'string' ? /^https:\/\/[^/?#\s"']+/.exec(v)?.[0] ?? '' : '');
   const pairs = new Map();
   for (const [key, value] of Object.entries(fromOutputs ?? {})) {
     const a = origin(value);
     const b = origin(toOutputs?.[key]);
-    if (a && b && a !== b) pairs.set(a, b);
+    if (a && b && a !== b && !moves(a)) pairs.set(a, b);
   }
   return [...pairs].sort((x, y) => y[0].length - x[0].length);
 }
@@ -256,7 +258,7 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
   if (state.phase === 'start' || state.phase === 'installing') {
     say('Installing the platform in the target account...');
     writeState(dir, { ...state, phase: 'installing' });
-    const installed = await engine.install(targetCtx, { features, domain, updateNotices: true, carry });
+    const installed = await engine.install(targetCtx, { features, domain, updateNotices: true, carry, deferSiteAlias: Boolean(domain) });
     if (installed.needs === 'certificate') {
       const rows = buildDnsRows({ domain, source: sourceInfo, target: { outputs: {}, parameters: {} }, certificateRecord: installed.record });
       return { ...result, needs: 'certificate', rows, message: 'The target account needs one DNS record to issue the certificate for your domain. Add it (it is in the DNS file), wait a few minutes, then run the transfer again: it continues from here.' };
@@ -286,7 +288,7 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
       const oldItems = backup('tokens.json');
       state.followUps = followUps(oldItems, backup('chatwoot.json'));
       const prefix = targetParams.BackendEnvParameterPrefix || engine.stackNames(targetCtx.stack).BackendEnvParameterPrefix;
-      state.backends = saveBackendEnv(source, targetCtx, oldItems, prefix, addressPairs(sourceInfo.outputs, engine.stackOutputs(targetCtx).outputs), { say });
+      state.backends = saveBackendEnv(source, targetCtx, oldItems, prefix, addressPairs(sourceInfo.outputs, engine.stackOutputs(targetCtx).outputs, domain), { say });
     } finally {
       if (!keepFolder) { try { rmSync(folder, { recursive: true, force: true }); } catch { /* removed with the system's temp clean-up */ } }
     }
@@ -300,8 +302,11 @@ export async function transfer({ source, target, confirm, login = null, csvPath,
   const targetInfo = engine.stackOutputs(targetCtx);
   let verified = null;
   if (state.phase === 'copied' || state.phase === 'verified') {
+    // with a domain the install stops before publishing: put the pages and the kit there, so the new platform can be opened and checked
+    if (domain) engine.adminScript(targetCtx, ['portal-publish'], { env: engine.publishEnv({ updateNotices: true }) });
     say('Checking the new platform (a throwaway student publishes a sample site)...');
-    verified = await engine.verifyInstall(targetCtx, { login });
+    const siteHost = targetInfo.outputs.DistributionDomain;
+    verified = await engine.verifyInstall(targetCtx, { login, siteBase: domain && siteHost ? `https://${siteHost}` : '' });
     state.phase = 'verified';
     state.verified = verified.ok;
     writeState(dir, state);

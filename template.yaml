@@ -29,6 +29,13 @@ Parameters:
       Attach deploy.<RootDomain> to the portal distribution. Keep 'false' on the first deploy: CloudFront refuses the alias while
       DNS (e.g. a *.<RootDomain> wildcard) still points deploy.<RootDomain> at another distribution. Create the DNS record
       deploy -> PortalDistributionDomain, then redeploy with 'true'.
+  SiteAlias:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      Attach *.<RootDomain> to the student sites distribution. 'false' only while a class moves between AWS accounts (the old account still
+      holds the name); `transfer --finish` moves the name and sets 'true'. Leave it alone otherwise.
   CopyToPortal:
     Type: String
     Default: ''
@@ -404,6 +411,12 @@ Rules:
 Conditions:
   UseCustomDomain: !Not [!Equals [!Ref RootDomain, '']]
   UsePortalAlias: !And [!Condition UseCustomDomain, !Equals [!Ref PortalAlias, 'true']]
+  # a move between accounts: the new platform is built without *.<RootDomain> (SiteAlias 'false') while the old one still holds it
+  UseSiteAlias: !And [!Condition UseCustomDomain, !Not [!Equals [!Ref SiteAlias, 'false']]]
+  # the portal needs the certificate before it can take over deploy.<RootDomain> from another distribution
+  UsePortalCertificate: !And
+    - !Condition UseCustomDomain
+    - !Or [!Equals [!Ref PortalAlias, 'true'], !Equals [!Ref SiteAlias, 'false']]
   UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]
   UseBackend: !Equals [!Ref BackendEnabled, 'true']
   UseAi: !Equals [!Ref AiEnabled, 'true']
@@ -1028,7 +1041,7 @@ Resources:
         HttpVersion: http2and3
         PriceClass: PriceClass_200
         Aliases: !If
-          - UseCustomDomain
+          - UseSiteAlias
           - [!Sub '*.${RootDomain}']
           - !Ref AWS::NoValue
         ViewerCertificate: !If
@@ -2546,7 +2559,7 @@ Resources:
           - [!Sub 'deploy.${RootDomain}']
           - !Ref AWS::NoValue
         ViewerCertificate: !If
-          - UsePortalAlias
+          - UsePortalCertificate
           - AcmCertificateArn: !Ref CertificateArn
             SslSupportMethod: sni-only
             MinimumProtocolVersion: TLSv1.2_2021

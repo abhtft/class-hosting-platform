@@ -218,7 +218,7 @@ export function normalise(input) {
   const stack = input.stack || DEFAULT_STACK;
   if (!STACK_RE.test(stack)) throw new InstallError('The stack name must start with a letter and use letters, digits and "-" (up to 41 characters).');
   if (features.has('preview') && !domain) throw new InstallError('Preview addresses need a platform with its own domain.', 'They are <site>-preview.<your domain>.');
-  return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null };
+  return { stack, profile: input.profile || '', domain, features: [...features].sort(), certificateArn: input.certificateArn || '', updateNotices: input.updateNotices !== false, tenant: input.tenant ?? null, alertParam: input.alertParam || '', capacity: input.capacity ?? null, ...(domain && input.deferSiteAlias ? { deferSiteAlias: true } : {}) };
 }
 
 /** The names of the parameters template.yaml declares (read from the text: the template uses CloudFormation tags a plain YAML reader refuses). Empty when it cannot be read. */
@@ -241,6 +241,7 @@ export function templateParameterNames(repo) {
  */
 export function parametersFor(config, { aliasOn = false, carry = {} } = {}) {
   const p = { ...carry, RootDomain: config.domain, CertificateArn: config.domain ? config.certificateArn : '', PortalAlias: config.domain && aliasOn ? 'true' : 'false' };
+  if (config.deferSiteAlias) p.SiteAlias = aliasOn ? 'true' : 'false'; // a move: another account holds *.<domain> until the second step (transfer.mjs)
   for (const [name, parameter] of Object.entries(FEATURES)) p[parameter] = config.features.includes(name) ? 'true' : 'false';
   // the custom-domain ids are carried on EVERY update (an update that left them out would switch custom domains off)
   p.TenantDistributionId = config.tenant?.distributionId ?? '';
@@ -626,15 +627,42 @@ async function finishInstall(ctx, config, outputs) {
   return { portalUrl, checks, steps: ['portal published'], next: `Create your teacher login: ${cli(ctx)} teacher <username>` };
 }
 
+/**
+ * A move between accounts: take deploy.<domain> and *.<domain> from the distributions of the old account. CloudFront allows a name on one
+ * distribution only, and moves it across accounts when its DNS record already points here (or a TXT record says so). Names already here are
+ * left alone, so this is safe to run again. The stack update that follows then records the same names.
+ */
+export function claimDomains(ctx, domain) {
+  const resources = call(ctx, ['cloudformation', 'list-stack-resources', '--stack-name', ctx.stack], { json: true }).StackResourceSummaries ?? [];
+  for (const [name, logical] of [[`deploy.${domain}`, 'PortalDistribution'], [`*.${domain}`, 'Distribution']]) {
+    const id = resources.find((r) => r.LogicalResourceId === logical)?.PhysicalResourceId;
+    if (ctx.dryRun) { ctx.would.push(`aws cloudfront update-domain-association --domain ${name} --target-resource DistributionId=<${logical}>`); continue; }
+    if (!id) throw new InstallError(`The stack "${ctx.stack}" has no ${logical}.`, 'Run the transfer without --finish first.');
+    const found = call(ctx, ['cloudfront', 'get-distribution', '--id', id], { json: true });
+    if (found.Distribution?.DistributionConfig?.Aliases?.Items?.includes(name)) continue;
+    ctx.progress?.(`Moving ${name} to this account...`);
+    try {
+      call(ctx, ['cloudfront', 'update-domain-association', '--domain', name, '--target-resource', `DistributionId=${id}`, '--if-match', found.ETag]);
+    } catch (e) {
+      const to = found.Distribution?.DomainName;
+      throw new InstallError(`CloudFront did not move ${name} to this account: ${String(e.message).split('\n')[0]}`,
+        `Its DNS record must point at ${to} (DNS only, no proxy), or add a TXT record _${name} with the value ${to}. Wait a few minutes and run the same command again. An old AWS CLI does not know this command: update it.`);
+    }
+    call(ctx, ['cloudfront', 'wait', 'distribution-deployed', '--id', id]);
+  }
+}
+
 /** The second step of a domain install: attach deploy.<domain> to the portal now that DNS points at it. */
 export async function finishDomain(ctx) {
   const state = readState(ctx);
   if (!state?.domain || state.phase !== 'dns') throw new InstallError('There is no domain install waiting for DNS.', `Run \`${cli(ctx)} install --domain <name>\` first.`);
   const bucket = ensureArtifactBucket(ctx, state.account);
   const packaged = packageTemplate(ctx, bucket);
+  if (state.deferSiteAlias) claimDomains(ctx, state.domain);
   deployStack(ctx, deployArgs(ctx, packaged, parametersFor(state, { aliasOn: true })));
   const { outputs } = ctx.dryRun ? { outputs: {} } : stackOutputs(ctx);
-  writeState(ctx, { ...state, phase: 'ready', installedVersion: repoVersion(ctx), installedAt: ctx.now() });
+  const { deferSiteAlias: _moved, ...kept } = state;
+  writeState(ctx, { ...kept, phase: 'ready', installedVersion: repoVersion(ctx), installedAt: ctx.now() });
   return { ok: true, ...(await finishInstall(ctx, state, outputs)) };
 }
 
@@ -878,12 +906,12 @@ export function inventory(ctx) {
 }
 
 /** Run the checks against the installed platform. `login` is {username, password} (used once, never stored) or null for the public checks only. */
-export async function verifyInstall(ctx, { login = null, portal } = {}) {
+export async function verifyInstall(ctx, { login = null, portal, siteBase = '' } = {}) {
   const found = stackOutputs(ctx);
   if (!found.status) throw new InstallError(`There is no stack "${ctx.stack}" in this account.`, `Run \`${cli(ctx)} install\` first.`);
   const url = portal ?? found.outputs.PortalUrl;
   const features = [...Object.entries(FEATURES).filter(([, p]) => found.parameters[p] === 'true').map(([f]) => f), ...(tenantFromParameters(found.parameters) ? ['customdomains'] : [])];
-  const result = await runVerify({ portal: url, login, features, repo: ctx.repo, fetchImpl: ctx.fetch ?? fetch, sleep: ctx.sleep, publish: ctx.publish, cleanup: async (slug) => { adminScript(ctx, ['verify-cleanup', slug]); } });
+  const result = await runVerify({ portal: url, siteBase, login, features, repo: ctx.repo, fetchImpl: ctx.fetch ?? fetch, sleep: ctx.sleep, publish: ctx.publish, cleanup: async (slug) => { adminScript(ctx, ['verify-cleanup', slug]); } });
   if (found.parameters.ChatwootEnabled === 'true' && found.outputs.ChatwootWebhookUrl) { // the Chatwoot adapter: its tables, and its two public doors from outside
     const table = found.outputs.ChatwootTableName;
     result.checks.push({ name: 'Chatwoot: its table exists', ok: Boolean(table) && exists(ctx, ['dynamodb', 'describe-table', '--table-name', table]), detail: 'the Chatwoot table is missing (the stack\'s last apply may have failed)' });

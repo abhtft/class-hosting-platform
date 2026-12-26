@@ -153,7 +153,8 @@ template = open(os.path.join(here, "..", "template.yaml"), encoding="utf8").read
 assert re.search(r"\n  PreviewEnabled:\n    Type: String\n    Default: 'true'\n    AllowedValues: \['false', 'true'\]\n", template), "on by default in template"
 assert "UsePreview: !And [!Condition UseCustomDomain, !Equals [!Ref PreviewEnabled, 'true']]" in template, "needs a RootDomain"
 assert "PREVIEW_ENABLED: !If [UsePreview, 'true', 'false']" in template
-assert re.search(r"Aliases: !If\n          - UseCustomDomain\n          - \[!Sub '\*\.\$\{RootDomain\}'\]\n          - !Ref AWS::NoValue", template)
+assert "UseSiteAlias: !And [!Condition UseCustomDomain, !Not [!Equals [!Ref SiteAlias, 'false']]]" in template, "the wildcard is held back only during a move"
+assert re.search(r"Aliases: !If\n          - UseSiteAlias\n          - \[!Sub '\*\.\$\{RootDomain\}'\]\n          - !Ref AWS::NoValue", template)
 policy = template[template.index("\n  SitesBucketPolicy:"):template.index("\n  StudentKeys:")]
 grants = re.findall(r"Resource: !Sub '\$\{SitesBucket\.Arn\}/previews/\*'\n\s+Condition:\n\s+StringEquals:\n\s+AWS:SourceArn: !Sub '([^']+)'", policy)
 assert grants == ["arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"], "only the main distribution reads previews"
