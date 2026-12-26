@@ -1,6 +1,6 @@
 # Media resource folder for student apps: plan
 
-**Status:** Building · M1 built (kit only, released in 2.21.0, not yet applied); M2a and M2b planned, R1 to R10 on recommended defaults. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Building · M1 built (kit only, released in 2.21.0, live since the 3.0.1 apply on 20 Dec); M2a and M2b planned, R1 to R10 on recommended defaults. *(Checked 2026-12-25; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > Plan only (2026-12-13). Nothing built. Put in a PR on the owner's request (2026-12-13, "push this plan to PR"); copy in the project files `plans/MEDIA_RESOURCE_PLAN.md`. Asked by the owner on 2026-12-13: "a resource folder with all the media files for the web app, along with a catalog describing them, that the AI agents use while creating the app. First locally, then through the tools already present in Studio (the Google Drive tool)."
 > Repos read: `abhtft/class-hosting-platform` (main at da030b2) and `margdarshak-sites/Studio` (main at d71f339).

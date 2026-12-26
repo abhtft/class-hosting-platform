@@ -1,5 +1,7 @@
 # Teacher sign-in gap: status, decisions and build order
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #115 (origin secret, account slowdown, encrypted login), released in 3.0.0 and live on prod since 20 Dec. `node admin.mjs teacher-migrate` was not run on prod as of 20 Dec. The text below says "nothing has landed": that was true on 17 Dec only.
+
 Exported from the plan doc on 17 Dec 2026 for night runs.
 
 A plan for Claude Code. No code, branch or PR has been made for it. Checked against `develop` at commit 9e9823a (the PR 106 merge, 17 Dec).

@@ -1,5 +1,7 @@
 # F-env-json: a website's backend keys as editable JSON
 
+> **Checked 25 Dec 2026 (weekly docs run):** plan in #162, built in #165, released in 3.1.0, and live on prod by 25 Dec (prod runs 3.2.1).
+
 Status: decided 22 Dec 2026 (Ani agreed to all 9 points in the main channel). Built by the night run in one checkpoint (CP1). No code, branch or PR for the feature exists yet. Checked against `develop` at commit d5877cb (the PR 161 merge).
 
 ## Request

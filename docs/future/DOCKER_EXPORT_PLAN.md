@@ -1,6 +1,6 @@
 # Take your app with you: export a student project as a standard Docker package
 
-**Status:** Planned · decisions X1 to X10 open. *(Checked 2026-12-18; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
+**Status:** Planned · decisions X1 to X10 open. *(Checked 2026-12-25; statuses: Planned, Building, Built, Dropped. See [README.md](README.md).)*
 
 > **Status: plan only, nothing built.** Written 2026-12-12 after the owner asked: "once a prototype is ready, students may want to ship their work and continue on another platform. Can the platform convert the app into a standard, exportable Docker form and hand it to the student? Is this already implemented?" Section 2 answers the second question from the code; the rest is the plan. Related: [MIGRATION_PLAN.md](MIGRATION_PLAN.md) (the opposite direction: moving an outside app *onto* the platform), [../PROJECT_SYNC.md](../PROJECT_SYNC.md), [PLAYGROUND_PLAN.md](../archive/plans/PLAYGROUND_PLAN.md) (hand-over of a GitHub repo).
 

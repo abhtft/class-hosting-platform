@@ -1,5 +1,7 @@
 # Admin emails for the teacher portal: plan and decisions
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #119, released in 3.0.0 and live on prod since the 3.0.1 apply on 20 Dec (`StaffEnabled` switched on that evening). Reference: [ADMINS.md](../ADMINS.md). The text below is the plan as decided; it is not updated.
+
 Exported from the plan doc on 17 Dec 2026 for night runs.
 
 Your password login stays as the owner, with full control of everything, and up to 5 admin emails sign in with Google. Your owner email sits at the top of the Admins list, above the 5 admins. You add or remove an admin from a new Settings screen, after a confirm step and your password. Admins see and act on every project, request, lead and Inbox item, but a short list of risky actions stays yours. All 18 decisions were settled on 17 Dec: you took every pick, and your owner email can also sign in with Google (decision 18).

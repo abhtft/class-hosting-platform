@@ -1,5 +1,7 @@
 # Workflow engine beside Studio: verdict and plan
 
+> **Checked 25 Dec 2026 (weekly docs run):** the job queue and signed callbacks were built in #114 (3.0.0, live on prod); new leads to the engine in #156 and the next-step bot in #171 (3.1.0). The flows marked "Planned, not built" below are still not built.
+
 Exported from the plan doc on 17 Dec 2026 for night runs.
 
 ## Verdict in short

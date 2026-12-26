@@ -1,5 +1,7 @@
 # F-alias-signin: Google sign-in on a site's public name
 
+> **Checked 25 Dec 2026 (weekly docs run):** plan merged in #163, CP1 built in #187, released in 3.2.0 and live on prod since 25 Dec. The text below is the plan as decided.
+
 Status: decided 22 Dec 2026 (Ani took all 3 picks in the main channel). CP1 built 24 Dec in a Claude thread (the night run did not run it), checked against `develop` at ddb3c35 (3.2.0-dev). Changed from the plan below: since 3.1.0 the deploy role has `cognito-idp:UpdateUserPoolClient` (added with F-preview), so the build updates the app's client in place instead of making a new one: the client id stays, the preview function needs nothing, and no client is deleted.
 
 ## Request

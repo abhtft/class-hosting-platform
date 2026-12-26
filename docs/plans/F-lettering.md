@@ -1,5 +1,7 @@
 # Lettering and font styles for student websites: status and plan
 
+> **Checked 25 Dec 2026 (weekly docs run):** the lettering presets were built in #118, released in 3.0.0 and live on prod since 20 Dec. The rest of phase 2 (recipes per kind of site) is not built.
+
 Exported from the plan doc on 17 Dec 2026 for night runs.
 
 Yes, this is worth doing, as a small kit change after the colleague beta: give every site a heading font and an optional script accent, picked by the AI from a short list of tested type presets that fit the kind of site. Real calligraphy-style script works well for one short hero line, and badly for headings, menus or body text.

@@ -33,6 +33,8 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
 3. **Dropped** (owner said so): same as Built, without the reference page; the banner says why.
 4. A plan in the **project files** `plans/` that got built this week now gets its pull request with the code (owner rule); note it.
 
+**Night-run plans** in [plans/](plans/README.md) (`docs/plans/F-<label>.md`, one per feature label, read by `tools/night.mjs`): do not move or archive them, because a night run looks for its plan there. When a feature's pull requests have merged, put one line under the title: `> **Checked <date> (weekly docs run):** built in #N, released in X, applied on dev / prod.` so a later night run does not build it again. Leave the plan text as it was decided.
+
 ## 3. Reference: make it say what is true today
 
 1. [STATUS.md](STATUS.md): one row per built area; a feature merged and applied this week gets its row or its row updated (release, guide link).
@@ -54,6 +56,7 @@ For every file in [future/](future/README.md) and [notes/](notes/README.md):
    - Then `### Details by pull request`: each folded section verbatim under `### Was section N: <title>`, so "HANDOFF 24" in older text can still be found. Update references with `git grep -nE "HANDOFF(\.md)?\`? (section )?[0-9]"`.
 2. **Archive** the sections of batches that ani already applied: move them verbatim to `docs/archive/handoff/<apply date>.md` (keep their section numbers inside that file, add the banner) and update references such as "HANDOFF 17" in the tracker and the testing guides to point at that file.
 3. Keep section 1 ("Where things are") pointing at the zones, the tracker and this runbook.
+4. Keep the **Known small faults** table (just above section 7): it is permanent. Remove a line only when its fix is applied to prod; list in the report how many lines it has.
 
 ## 5. Hygiene: list what is wrong (do not silently fix)
 

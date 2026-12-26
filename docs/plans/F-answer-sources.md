@@ -1,5 +1,7 @@
 # F-answer-sources: shared corrections and the book list of each version
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #166, released in 3.1.0, and live on prod by 25 Dec (prod runs 3.2.1).
+
 Status: **PR open.** Written 23 Dec 2026. Studio 2.0 Phase 2, the platform part. The Studio part is in the Studio repository (F-studio2-quick-wins,
 F-studio2-answer-sync). The full plan is the "Studio 2.0 build plan" Claude Doc, section "Answer sources".
 

@@ -62,39 +62,66 @@ CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t temp
 
 The owner's AWS account numbers, profile names, domains and DNS records, and the state of the test accounts, are in a git-ignored file in the owner's private repository (`D:\Github_Codes\student-deploy\handoff.local`). Passwords and keys are recorded nowhere: they live in AWS Secrets Manager and in the owner's head.
 
-## 7. Release 3.1.0 (prepared 24 Dec 2026)
+## Known small faults (left after testing)
 
-Everything merged to `develop` since 3.0.1. The batch before this one (old sections 23 to 33) is in [docs/archive/handoff/2026-12-20-applied-3.0.1.md](docs/archive/handoff/2026-12-20-applied-3.0.1.md).
+Faults that testing found and that were judged too small to hold up an apply or the account move. One line each: date found, what a person sees, where (site, portal page, stack), the pull request or plan that will fix it, or "no fix yet". Remove a line when its fix is applied to prod. Critical or medium faults never go here: they get a plan in `docs/plans/` and a fix before the next apply.
 
-**What changed.** The `3.1.0` section of [CHANGELOG.md](CHANGELOG.md) has every item: the client app and lead levels, lead clients, versions of Make live with Bring back, Copy to dev, project tags and the store list, New token, backend keys as JSON, Studio's built-in tools and books check, and the portal clean-up. The student kit's code did not change, only its version number.
+| Found | What a person sees | Where | Fix |
+|---|---|---|---|
+| 26 Dec | `node setup.mjs plan --disable <feature>` answers `Unknown feature "true"` and changes nothing, so a feature cannot be switched off with the setup tool. | `setup.mjs` on `develop` (found by the setup-safety work; not checked on `main`) | No fix yet (PR 214 does not cover it). Until then, do not rely on `--disable` before the move. |
 
-**New AWS resources (template, compared with `v3.0.1`)**
-- Added: `PortalHeadersPolicy` (report-only security policy), `LeadsErrorsAlarm`, and, where that feature is installed, `SiteChatErrorsAlarm`, `AiProxyErrorsAlarm` and `WorkflowEngineErrorsAlarm`. About $0.40 a month for the four alarms.
-- New parameters, all off or empty by default: `CopyToPortal`, `CopyFromPortals`, `LeadsFollowupEnabled` (adds `LeadsFollowupFunction`), `LeadsMetaEnabled`.
-- The rest is Lambda code, narrow permission lines and portal pages.
+## 7. The account move, 28 to 30 December 2026 (updated 26 Dec)
 
-**Order: platform first, then Studio.** Studio's release stops unless the live platform already runs 3.1.
+The old AWS account ends on **31 Dec 2026**. The end-to-end rehearsal on the live platform (25 Dec) found faults that must be fixed first, so the move is planned for **28 to 30 December**, not Sunday 27 Dec. The batches already applied are archived: 3.0.1 in [docs/archive/handoff/2026-12-20-applied-3.0.1.md](docs/archive/handoff/2026-12-20-applied-3.0.1.md), 3.1.0 in [docs/archive/handoff/2026-12-25-applied-3.2.1.md](docs/archive/handoff/2026-12-25-applied-3.2.1.md). Section 8 (lead capture) was applied with 3.2.0.
 
-1. **Platform to `main`:** `node tools/promote.mjs` from a clean, up-to-date `develop`. It sets 3.1.0 everywhere, opens and merges the release pull request, tags `v3.1.0` and starts `3.2.0-dev`. Do not change version numbers by hand.
-2. **Log retention:** the first nightly clean-up after the apply keeps platform logs for 90 days, and AWS deletes older lines. To keep them, set `alerts.platformLogDays` to 0 before the apply.
-3. **Prod plan:** `git checkout main && git pull`, then `node setup.mjs plan --profile <prod> > plan-prod.txt`. Read it. **Stop** if it removes or replaces anything that holds data, or shows anything not listed above.
-4. **Prod apply:** `node setup.mjs apply <plan id> --profile <prod>`, then publish the released kit from the tag: `git switch --detach v3.1.0`, `node admin.mjs portal-publish`, `git switch develop`.
-5. **Client app:** publish `web/leads.html` (as `index.html`), `web/leads-app.js` and `web/leads-app.css` together to the `leads` project ([docs/LEADS.md](docs/LEADS.md)).
-6. **Verify:** `node setup.mjs verify --profile <prod>`, and one line in [docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md).
-7. **Studio:** GitHub, Studio, Actions, **Release Studio (live)**, mode **release**. It takes the 3.1.0 kit, tests, deploys, moves Studio's `main` and tags `v3.1.0`. **Do not merge Studio's `develop` into `main` by hand:** a merge commit on `main` makes this workflow stop.
+> **BLOCKED: do not run `transfer` yet, not even the rehearsal.** `template.yaml` puts `*.<root>` on the sites distribution at the first install (the `Aliases` of the sites distribution, about line 1030). While the old account's distribution still holds that name, the new install fails with `CNAMEAlreadyExists`, and the old `--finish` step does not move the name either. The fix is draft PR 216 (not merged, not tried on real AWS); it rewrites [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) sections 4 and 5. **These steps stay blocked until PR 216 is on `main` and a rehearsal has passed.** With it, the move goes:
+> 1. `node setup.mjs transfer --from <old> --to <new>` builds the new platform **without** `deploy.<root>` and `*.<root>`, copies the data, publishes the portal and runs `verify` on its `cloudfront.net` address.
+> 2. Switch both DNS records (`deploy.<root>` and `*.<root>`; Cloudflare: DNS only).
+> 3. The same command with `--finish` moves both names to the new platform (`aws cloudfront update-domain-association`, so the laptop's AWS CLI must be recent). No new flag.
+> 4. If CloudFront refuses because the old dev stack still holds `*.dev.<root>`, destroy the old dev stack and run `--finish` again (not tried yet).
 
-**Check after the apply**
-- [ ] `verify` is all `ok`; the portal's `version.json` says `3.1.0`.
-- [ ] Access tab: New token on a test project. The old token is refused and the new one signs in. **Test on its own.**
-- [ ] Two user views opened one after the other each show the right project.
-- [ ] Projects: change a tag, filter by it. `/api/store-list` holds only ticked projects.
-- [ ] Leads: level, channel and Needs reply show. The export holds every lead. An admin cannot export or delete.
-- [ ] **I am a client** on the start page opens the client app. A client sees only its own sites' leads. **Test on its own.**
-- [ ] Leads, Clients: a business made earlier with two owners, or a site on two businesses, is put right.
-- [ ] The media clean-up's first log: it may delete files that no version or library lists.
-- [ ] Studio: Media opens, a bot answers from its corrections, Publish and Make live work, What's new says 3.1.0.
+**Where things stand (26 Dec)**
+- **Prod** `student-hosting`, old account: **3.2.1**, applied 25 Dec ([docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md)). `StaffEnabled`, `LeadsSummaryEnabled` and `AiRouterEnabled` are on (set by hand on 20 Dec).
+- **`main`:** v3.2.1. **`develop`:** 3.3.0-dev, dev stack last applied 25 Dec.
+- **Fixes from the rehearsal, open as draft pull requests:** #208 Add lead in the client app, #209 the bot saves the lead it says it saved, #210 the daily clean-up never deletes an archive, #211 fresh lead scripts, #212 a number typed into website chat is kept, #213 a backend answers after a publish, #214 a setup command never reaches live by accident, #215 the other rehearsal faults P1 to P19. The plans say #215 merges **after** the move ([docs/plans/F-rehearsal-fixes.md](docs/plans/F-rehearsal-fixes.md)).
+- **The new account** must be clean before the move (leftover CloudFront and rehearsal parts). Those steps are worked out separately; do not start the move until that side is green too.
 
-## 8. F-lead-capture (built 25 Dec 2026, for the 3.2.0 batch)
+**Which version the move installs.** Whatever `main` holds on the day, after the fixes are released. `transfer` installs from the folder it runs in, so: `git checkout main && git pull`, then `cat VERSION`. It must be the release that carries the fixes (for example 3.3.0), not 3.2.1. Write that version in the deploy log line.
+
+**Before the move (in this order)**
+1. Merge the fixes you want in (#208 to #214), each with CI green, into `develop`.
+2. Dev: `git checkout develop && git pull`, `node setup.mjs plan --stack student-hosting-dev --profile <new> > plan-dev.txt`, read it, `node setup.mjs apply <plan id> --stack student-hosting-dev --profile <new>`, `node setup.mjs verify --stack student-hosting-dev --profile <new>`.
+3. The morning checks on dev, all green. Anything small that remains goes in "Known small faults" above; anything critical stops the move.
+4. Release: `node tools/promote.mjs` from a clean, up-to-date `develop` (it merges the release pull request, tags `main` and bumps `develop`). Do not change version numbers by hand.
+5. Optional: apply that release to the old prod (`git checkout main && git pull`, `node setup.mjs plan --profile <old> > plan-prod.txt`, read, `apply <plan id>`, `verify`) for one more live check. The move does not need it.
+6. Before the day: extend client projects close to their expiry (until #210 is live, the clean-up can delete an archive), and tell students and clients that publishing pauses for the day.
+7. The new account's clean-up is done and checked.
+8. PR 216 (the `*.<root>` alias fix, note at the top of this section) is merged, released with the rest, and a rehearsal with it passed.
+
+**The move (one of 28, 29 or 30 Dec; blocked, see the note at the top of this section)**
+1. [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 5, every box, as PR 216 rewrites it, once 216 is on `main` and a rehearsal passed, from `main` at the new release. (Its heading still says Sunday 27 Dec; the boxes are the same.)
+2. `transfer` copies every parameter that is not an install feature (`carriedParameters` in `installer/transfer.mjs`), so the three switches above should come across. Check them in the new stack's parameters.
+3. The section 5 boxes for Google sign-in and the alert e-mail; then the list `transfer` prints at the end (students publish again, `npm run trust`).
+4. One line in [docs/DEPLOY-LOG.md](docs/DEPLOY-LOG.md): the date, the version, the result.
+
+**After the move**
+- Dev keeps running in the new account; carry on with [docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 7 every week.
+- Merge #215 and any other rehearsal fix that waited, then the next weekly release.
+- **Empty the old account before 31 Dec** ([docs/DEPLOY_CHECKLISTS.md](docs/DEPLOY_CHECKLISTS.md) section 6). Section 6 asks for two days of the new platform working first; with a move on 29 or 30 Dec there is less time, so keep the old account untouched until the last day and copy anything you need from its logs first (they are not moved).
+
+**New AWS resources or permissions:** the new account gets the whole platform from `transfer`. Compared with live 3.2.1, the fixes are Lambda code and narrow permission lines; read each fix's own HANDOFF section (they add sections after section 8) and the plan before each apply.
+
+**Post-move checklist** (one list; *on its own* marks token, login, IAM or money checks)
+- [ ] `verify --profile <new>` all `ok`; the portal's `version.json` shows the release you installed.
+- [ ] Teacher sign-in on the new portal works. *On its own.* Then decide whether `node admin.mjs teacher-migrate` is still needed (it was never run on the old prod).
+- [ ] The three switches are on; an admin signs in with Google. *On its own.*
+- [ ] One test student runs `npm run trust`, publishes, and the site answers on its usual address. *On its own* (new kit-signing key).
+- [ ] Google sign-in on a student app (the new return address is in Google's console). *On its own.*
+- [ ] Alerts: the alert e-mail is confirmed and only one budget is left. *On its own (money).*
+- [ ] A lead from a site's card and a number typed into a site chat both reach the Leads tab (the rehearsal faults).
+- [ ] Small faults still present are written in "Known small faults" above.
+
+## 8. F-lead-capture (built 25 Dec 2026, applied with 3.2.0 on 25 Dec)
 
 Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs/plans/F-lead-capture.md](docs/plans/F-lead-capture.md). Not in it: P4 (real caller numbers), Meta's coexistence setup, switching anything on in a live project, an import of real data.
 

@@ -1,5 +1,7 @@
 # F-portal-polish: portal clean-up before 3.1.0
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #179, released in 3.1.0, and live on prod by 25 Dec (prod runs 3.2.1).
+
 Status: built (24 Dec 2026), in one pull request. Nothing here is left for a night run.
 
 ## Request

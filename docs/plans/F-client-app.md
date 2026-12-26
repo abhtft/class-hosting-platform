@@ -1,5 +1,7 @@
 # F-client-app: one address for everything a client gets
 
+> **Checked 25 Dec 2026 (weekly docs run):** built in #158, #160, #161 and #172, then continued in #181 (client chat); released in 3.1.0, and live on prod by 25 Dec (prod runs 3.2.1).
+
 Status: **approved and built on `claude/F-client-chat` (2026-12-24); local commits, not pushed or applied.** Phases 1 and 2 as below. Of phase 3, visitor messages and bot numbers are built; plan approval and teaching stay as links. Still to do: apply on dev and one real Google sign-in on a phone.
 
 ## 1. Goal

@@ -48,7 +48,7 @@ Start here. Section 1 is a one-page overview of the project. Section 2 says whic
 | Zone | Where | Rule |
 |---|---|---|
 | **Reference** | `docs/*.md` (this folder's top level), [../HANDOFF.md](../HANDOFF.md), [../CHANGELOG.md](../CHANGELOG.md) | Describes only what is **built and applied**, in the present tense. Updated when a feature merges (behaviour) and when it is applied (STATUS, tracker, deploy log) |
-| **Plans** | [future/](future/README.md) (the class platform), [notes/](notes/README.md) (Chatwoot, Studio, the AWS move), [FUTURE.md](FUTURE.md) (the one list of unbuilt items) | Every plan has a one-line status header: Planned, Building, Built or Dropped. Built and Dropped plans leave for the archive |
+| **Plans** | [future/](future/README.md) (the class platform), [notes/](notes/README.md) (Chatwoot, Studio, the AWS move), [FUTURE.md](FUTURE.md) (the one list of unbuilt items), [plans/](plans/README.md) (night-run plans, one per feature label; they stay there after the build, with a "Checked" line) | Every plan has a one-line status header: Planned, Building, Built or Dropped. Built and Dropped plans leave for the archive |
 | **Learning** | [learning/](learning/README.md), [learning/testing/](learning/testing/README.md) | Written for ani to study and to test with; never the source of truth |
 | **Archive** | [archive/](archive/README.md) | Not a delete bin: full text plus a banner with why it was archived and where the truth lives today |
 

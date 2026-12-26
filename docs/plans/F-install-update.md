@@ -1,5 +1,7 @@
 # Update button for teacher and student installs: status and plan
 
+> **Checked 25 Dec 2026 (weekly docs run):** the update cards were built in #116 (version, Home card, Version tab, kit badges), released in 3.0.0 and live on prod since 20 Dec. The in-cloud updater and the kit pin (V4, V5) are still not built.
+
 Exported from the plan doc on 17 Dec 2026 for night runs. Its 12 decisions in section 6 are still open, so a night run stops at CP0 and asks.
 
 ## 1. The short answer
