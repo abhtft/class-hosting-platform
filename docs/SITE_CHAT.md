@@ -13,6 +13,24 @@ A site shows the bubble only when **both** are true:
 
 The bubble starts above a menu or bar fixed to the bottom of the site, so it does not cover its buttons; the open panel may cover it.
 
+## A number typed into the chat
+
+Nobody watches a website chat, so the platform keeps a visitor's mobile number itself (`lambda/website_lead.py`, `website_number` in `lambda/chatwoot_api.py`), before any hand-over and without a model call. It applies to the website channel only (this bubble and Chatwoot's own web widget) and to a bot that collects leads: it, or one of its departments, has a live **Save lead** tool or hands over `warm_lead`.
+
+| The visitor writes | What happens |
+|---|---|
+| a mobile number | A **Hot** lead on this site, source website chat, with the message, the page and the bot as campaign. "Our team will call you soon." The same number again updates the same person. |
+| a number and "do not save it" ("save mat karo", "सेव मत करो") | Nothing is kept. The bot answers and never sees the number. |
+| a number and "delete my number" | No new lead. They are asked to contact the business directly. |
+| "demo chahiye", asks for a person, a complaint, distress, or the bot is stuck | "Please type your name and mobile number here, and our team will call you." If the number was already kept, it says so instead. |
+
+- The agent's own hand-over sentence is not used on the website, because it may promise that someone will write. The sentences are in the bot's language. The model is told the same rule.
+- If this site's lead card is off, the site of the bot's Save lead tool is tried. If neither collects leads, or saving fails, the visitor is told to contact the business directly, never that the number was saved.
+- It works when the business's monthly limit is spent. It does not work past the visitor and site limits below: those messages never reach the bot, and the bubble offers the lead form.
+- In Chatwoot the private note and the `open` status are as before.
+
+## Switching off and opting out
+
 Switching off removes the bubble from the live pages at once. A page can opt out with `<meta name="studio-chat" content="off">`.
 
 ## Where the code is
@@ -49,7 +67,7 @@ The agent's month cap still applies: at the cap the visitor gets the contact lin
 
 ## Privacy
 
-- **Nothing a visitor writes is stored or logged.** The conversation lives in the visitor's tab (`sessionStorage`, gone when the tab closes). The worker posts nothing to Chatwoot for these messages, writes no message item and no memory. Logs carry the site and an outcome code only.
+- **Nothing a visitor writes is stored or logged, except a mobile number they type** (above): the lead keeps the number, the name and that one message, like a form, for `leads.retentionDays`. The conversation lives in the visitor's tab (`sessionStorage`, gone when the tab closes). The worker posts nothing to Chatwoot for these messages, writes no message item and no memory. Logs carry the site and an outcome code only.
 - **Traces** keep ids, route, version, tokens and cost, with `source: site` and the site name; the question and the answer are left out.
 - **Under 18:** a site whose `site.json` says `audience.under18: true` cannot be switched on. Note: the kit keeps `site.json` inside the app's bundle, so today most live sites have none and are treated as for adults. Publishing the audience on the live site is a kit change for later.
 - **No key in the page.** The bubble only knows the site name; the business and agent are found on the server.
@@ -62,4 +80,4 @@ The agent's month cap still applies: at the cap the visitor gets the contact lin
 
 ## Tests
 
-`tests/test_site_chat.py`, `tests/test_site_chat_api.py`, `tests/test_chat_widget.mjs`, `tests/test_chatwoot_site.py`, `tests/test_site_chat_switch.py`, `tests/test_site_chat_page.mjs`, `tests/test_template_site_chat.py`. Live checklist: [learning/testing/SITE_CHAT_TESTING.md](learning/testing/SITE_CHAT_TESTING.md).
+`tests/test_site_chat.py`, `tests/test_site_chat_api.py`, `tests/test_chat_widget.mjs`, `tests/test_chatwoot_site.py`, `tests/test_website_lead.py`, `tests/test_site_chat_switch.py`, `tests/test_site_chat_page.mjs`, `tests/test_template_site_chat.py`. Live checklist: [learning/testing/SITE_CHAT_TESTING.md](learning/testing/SITE_CHAT_TESTING.md).

@@ -309,8 +309,8 @@ def search_query(text, history, now=None):
 CHANNEL_RULES = {
     "whatsapp": ("The customer is writing on WhatsApp, to the business's own WhatsApp number, so they are already talking to the business there. Never suggest that they WhatsApp, message or text "
                  "that number, and never ask for their mobile number: it is already known from this chat. A phone number may be offered only for a phone CALL. The team replies in this same chat."),
-    "web_widget": ("The customer is writing in the chat box on the business's website. The team replies in this same chat. Asking for a name and a phone number or an e-mail so the team can "
-                   "get back to them is fine."),
+    "web_widget": ("The customer is writing in the chat box on the business's website. Nobody from the team reads or writes in this chat: never say that someone will reply, message or "
+                   "write to them here. When a person is needed, ask for their name and mobile number and say the team will call them. Asking for these is fine."),
 }
 GENERIC_CHANNEL_RULE = ("The customer is writing on {name}. Do not suggest that they contact the business again on the same channel, and do not ask for details the chat already has. The team "
                         "replies in this same chat; a phone call or a visit can be offered.")
@@ -634,6 +634,8 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
     if explain:
         metrics["explain"] = [{"title": str(hit["title"])[:80], "page": hit["page"], "section": str(hit.get("section") or "")[:80], "score": round(float(hit["vector"]), 2), "used": False} for hit in found["hits"]]
 
+    website = {"_channel_rule": channel_rule("web_widget")} if (context or {}).get("channel") == "web_widget" else {}  # nobody writes in a website chat: the agent route must know too
+
     def agent_turn(**extra):
         """The agent route for this turn, its time counted from the start of the search (see the budgets above)."""
         budget = TRY_BUDGET_S if dry else CHANNEL_BUDGET_S
@@ -642,7 +644,7 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         if config.get("media"):  # the agent route offers and sends media like the books route
             extra["context"] = context
         turn = {"_dry": dry, "_agent_id": (context or {}).get("agent_id") or (context or {}).get("media_owner") or ""}  # for built-in tools that act (save_lead): a dry run keeps nothing
-        return runtime.agent({**config, "fallback_text": fallback, **turn}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
+        return runtime.agent({**config, "fallback_text": fallback, **turn, **website}, text, tenant_id, metrics, result, deadline=started + budget, **extra)  # the fallback of this turn: later in a conversation the welcome is not repeated
 
     if tool_turn and not facts and not updates and live_tools_attached(config, store, tenant_id):
         # a live tool is attached: the model decides, with the books still open to it as search_books (the books are not answered first, so a live row is not beaten by an old book)
@@ -674,5 +676,5 @@ def respond(config, text, tenant_id, runtime, history=None, context=None, explai
         # books that matched but did not answer are not searched again: the little time left is for the tool
         return agent_turn(**({"books_tried": True} if found["confident"] else {}))
     if config["mode"] == "auto" and runtime.agent is not None:
-        return runtime.agent(config, text, tenant_id, metrics, result, **({"context": context} if config.get("media") else {}))
+        return runtime.agent({**config, **website}, text, tenant_id, metrics, result, **({"context": context} if config.get("media") else {}))
     return result("fallback", fallback)

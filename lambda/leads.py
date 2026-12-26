@@ -449,16 +449,17 @@ def keep_lead(item, *, name, phone, email, interest, note, source, consent, chan
     """Store one checked lead from any source (the site's form, a Meta lead ad, the chat agent): per-contact and per-site limits, one lead
     per person on a site (a repeat updates it), an optional alert e-mail. Returns (http status, reply, outcome)."""
     who = contact_hash(phone, email)
-    if not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
+    if channel != "web_chat" and not _rate(f"rl#who#{who}#{_day(now)}", PER_CONTACT_DAY, now + 2 * DAY, now):
         return 429, {"error": "We already have your details. We will be in touch."}, "rate_contact"
-    # A chat lead is a real conversation: the per-site limit that stops form spam never drops it.
-    if channel != "chat" and not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
+    # A chat lead is a real conversation: the per-site limit that stops form spam never drops it. A number typed into a website chat (web_chat) is never
+    # dropped by either limit: the chat has its own, and the visitor was told that we have it.
+    if channel not in ("chat", "web_chat") and not _rate(f"rl#site#{item['slug']}#{_day(now)}", MAX_PER_SITE_DAY, now + 2 * DAY, now):
         return 429, {"error": "This site cannot take more enquiries today. Please try tomorrow."}, "rate_site"
 
     import lead_intent
     # Hot is for someone who asks for a call or wants to buy or visit. A chat bot saves a lead only when the person agreed to be
     # contacted; a form is Interested unless its message says so (the team's Follow up now list shows every new lead either way).
-    level = "hot" if channel == "chat" or lead_intent.read(note)["level"] == "hot" else "interested"
+    level = "hot" if channel in ("chat", "web_chat") or lead_intent.read(note)["level"] == "hot" else "interested"
     import lead_taps
     tapped = lead_taps.kinds_of(item["slug"], source.get("vid"), now)  # the same visitor id tapped Call, WhatsApp or e-mail before
     existing = find_person(item["slug"], person_key(phone, email), now)
