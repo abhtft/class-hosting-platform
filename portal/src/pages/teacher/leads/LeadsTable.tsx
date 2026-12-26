@@ -38,6 +38,7 @@ export function LeadsTable({ leads, selection, onSelection, onOpen, siteLabel = 
         const inside = (
           <>
             {row.original.name || '—'}
+            {row.original.missed_call ? <span className="ml-2 text-xs font-normal text-danger">{C.missedCall}</span> : null}
             {row.original.needs_reply ? <span className="ml-2 text-xs font-normal text-danger">{C.needsReply}</span> : null}
             {(row.original.tags ?? []).length ? <span className="ml-2 text-xs font-normal text-muted">{row.original.tags!.map((t) => `#${t}`).join(' ')}</span> : null}
           </>

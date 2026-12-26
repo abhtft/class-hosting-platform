@@ -278,7 +278,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
           <LinkCards links={data.client.links ?? []} />
           <section aria-labelledby="follow-up" className="flex flex-col gap-2">
             <h2 id="follow-up" className="m-0 text-base font-semibold">{WORDS.followUp}</h2>
-            <p className="m-0 text-sm"><b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days · <b>{todo.new}</b> other new</p>
+            <p className="m-0 text-sm">{todo.missed ? <><b>{todo.missed}</b> missed {todo.missed === 1 ? 'call' : 'calls'} · </> : null}<b>{todo.hot}</b> hot to call · <b>{todo.reply}</b> need a reply · <b>{todo.overdue}</b> waiting over 2 days · <b>{todo.new}</b> other new</p>
             {data.leads.length ? rows : empty}
             {!every && data.leads.length > FIRST ? <Button size="sm" variant="outline" className="self-center" onClick={() => setEvery(true)}>Show all {data.total}</Button> : null}
           </section>

@@ -190,3 +190,20 @@ Sections 9 to 12 and #209, #211, #214, #215. Tested together on dev on 26 Decemb
 1. `git checkout main && git pull`
 2. `node setup.mjs plan --stack student-hosting --profile <live> > plan-live.txt` and read it. **Stop** if it adds or removes anything, or replaces anything that holds data.
 3. After the owner's yes: `node setup.mjs apply <plan id> --stack student-hosting --profile <live>`, then `verify`. It publishes the portal and the kit too.
+
+## 14. F-lead-capture CP4: real caller numbers (built 26 Dec 2026, night run)
+
+A rented phone number's provider tells the leads API about each call, and the caller becomes a lead, missed calls first. Off by default; no provider is chosen and nothing is bought. Plan and choices: [docs/plans/F-lead-capture.md](docs/plans/F-lead-capture.md), sections 7 and 8.
+
+**New AWS resources:** none. **New parameter:** `LeadsCallsEnabled`, default `false`. **New permission, only when it is on:** `LeadsFunction` may read the one secret `leads-calls/<stack name>`, which you write yourself.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. With the switch off, expect changed function code, the new parameter and an empty `CALLS_SECRET_NAME` on `LeadsFunction`. **Stop** if this feature adds, removes or replaces a resource.
+3. `node setup.mjs apply <plan id> --profile <dev>`, which also publishes the portal pages.
+4. To try it: write the secret ([docs/LEADS.md](docs/LEADS.md), "Real caller numbers"), then `plan --enable calls` and `apply` again.
+5. Prod later, with the release. Leave the switch off there until a number is rented.
+
+**Check after the apply**
+- [ ] Switch off: `<LeadsApiUrl>/v1/call/anything` answers "Not found", and the Leads screen and the client app look as before.
+- [ ] Switch on: the seven rows of "How to test" in the plan.

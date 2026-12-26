@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Label, Select, Textarea } from '@/components/ui/input';
 import { ago, dateTime } from '@/lib/format';
-import { LEAD_WORDS, TAP_WORDS, tappedWords } from '@/lib/lead-words';
+import { historyWords, LEAD_WORDS, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { StatusBadge } from '@/pages/teacher/leads/StatusBadge';
 import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead } from './data';
 import { WORDS } from './words';
@@ -18,6 +18,7 @@ export function Chips({ lead }: { lead: ClientLead }) {
     <span className="flex flex-wrap gap-1">
       <Badge tone={lead.level === 'hot' ? 'warning' : lead.level === 'interested' ? 'success' : 'outline'}>{LEVEL[lead.level]}</Badge>
       <StatusBadge status={lead.status} />
+      {lead.missed_call ? <Badge tone="danger">{LEAD_WORDS.columns.missedCall}</Badge> : null}
       {lead.needs_reply ? <Badge tone="danger">Needs reply</Badge> : null}
       {lead.returned ? <Badge tone="outline">Came back</Badge> : null}
       {lead.unanswered ? <Badge tone="danger">Bot could not answer{lead.unanswered > 1 ? ` × ${lead.unanswered}` : ''}</Badge> : null}
@@ -84,7 +85,7 @@ function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: str
           <h3 className="m-0 text-sm font-semibold">Their messages</h3>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {[...lead.history!].reverse().map((m, i) => (
-              <li key={`${m.at}-${i}`} className="break-words">“{m.note}” <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] || m.channel}</span></li>
+              <li key={`${m.at}-${i}`} className="break-words">{historyWords(m)} <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] || m.channel}</span></li>
             ))}
           </ul>
         </section>
@@ -97,7 +98,7 @@ function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: str
           <Select value={lead.status} onChange={(e) => onChange(lead.id, { status: e.target.value })}>{statuses.map((v) => <option key={v} value={v}>{LEAD_WORDS.statuses[v] ?? v}</option>)}</Select>
         </Label>
       </div>
-      {lead.needs_reply ? <Button variant="outline" onClick={() => onChange(lead.id, { needs_reply: false })}>{WORDS.markReplied}</Button> : null}
+      {lead.needs_reply || lead.missed_call ? <Button variant="outline" onClick={() => onChange(lead.id, { needs_reply: false })}>{WORDS.markReplied}</Button> : null}
       <Label>Notes
         <Textarea value={notes} maxLength={1000} placeholder="Your team and the platform team can see these" onChange={(e) => setNotes(e.target.value)} />
       </Label>

@@ -359,6 +359,8 @@ def _todo(lead, now):
     if status == "spam":
         return None
     waiting = status == "new" or bool(lead.get("returned_at"))  # not contacted yet, or won or lost and back again
+    if lead.get("missed_call"):  # rang and reached nobody: before everyone else
+        return -1, "missed"
     if level == "hot" and waiting:
         return 0, "hot"
     if lead.get("needs_reply"):
@@ -452,7 +454,7 @@ def client_list(user, query, now):
             "cut": offset + len(page) < len(shown), "statuses": list(leads.STATUSES),
             "counts": {**{s: 0 for s in leads.STATUSES}, **_count(rows, lambda r: r.get("status", "new"))},
             "channels": _count(rows, lambda r: r.get("channel") or "form"), "levels": _count(rows, leads.level_of),
-            "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("hot", "reply", "overdue", "new")},
+            "todo": {word: sum(1 for t in todo if t and t[1] == word) for word in ("missed", "hot", "reply", "overdue", "new")},
             "today": sum(1 for r in rows if r.get("created_at", 0) >= now - leads.DAY), "overview": _overview(rows, now),
             "retention_days": leads.RETENTION_DAYS, "taps": lead_taps.summary([query["site"]] if query.get("site") else sites, now)}
 

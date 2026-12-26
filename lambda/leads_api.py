@@ -6,6 +6,7 @@
   POST /v1/tap               one tap on a call, WhatsApp or e-mail link (lead_taps.count); always answered 204, counted or not
   GET  /v1/meta              Meta's webhook setup check (leads_meta.py); 404 unless the stack has LeadsMetaEnabled='true'
   POST /v1/meta              a Meta lead ad notice, signed with the app secret; each lead is read from Meta and kept (leads_meta.py)
+  GET, POST /v1/call/<key>   one phone call, told by the phone provider after it ended (leads_calls.py); 404 unless LeadsCallsEnabled='true' and the key fits
   (direct invoke)            a lead from a business's chat agent, sent by the chat worker (leads_chat.py); an entry of a site's own form, sent by the
                              storage function; the owner's import of old enquiries (lead_intake.py). Not reachable over HTTP
 
@@ -20,6 +21,7 @@ import time
 import lead_intake
 import lead_taps
 import leads
+import leads_calls
 import leads_chat
 import leads_meta
 import portal
@@ -83,6 +85,8 @@ def handler(event, context=None, now=None):
             return tap(event, origin, http.get("sourceIp", ""), now)
         if path == "/v1/meta" and method in ("GET", "POST"):
             return meta(method, event, headers, now)
+        if path.startswith("/v1/call/") and method in ("GET", "POST"):
+            return call(event, path[len("/v1/call/"):], now)
         if (method, path) == ("POST", "/v1/lead"):
             raw = event.get("body") or ""
             if event.get("isBase64Encoded"):
@@ -121,6 +125,27 @@ def tap(event, origin, ip, now):
         outcome = f"error_{type(error).__name__}"
     portal.log("lead_tap", slug=slug, outcome=outcome)
     return {"statusCode": 204, "body": "", "headers": {"cache-control": "no-store", "access-control-allow-origin": origin or "*", "vary": "Origin"}}
+
+
+def call(event, key, now):
+    """One phone call from the provider. A wrong key and a platform without the feature answer alike. The path holds the key, so it is never logged."""
+    if not leads_calls.enabled():
+        return reply(404, {"error": "Not found."})
+    try:
+        line = leads_calls.line_for(key.rstrip("/"), leads_calls.config(now))
+    except Exception as error:  # noqa: BLE001 -- a missing or broken secret: the log says which
+        portal.log("lead_call", outcome="secret", error=type(error).__name__)
+        return reply(503, {"error": "Not ready."})
+    if not line:
+        portal.log("lead_call", outcome="key")
+        return reply(404, {"error": "Not found."})
+    raw = event.get("body") or ""
+    raw = base64.b64decode(raw).decode("utf8", "replace") if event.get("isBase64Encoded") else raw
+    if len(raw.encode("utf8")) > leads.MAX_BODY_BYTES * 8:
+        return reply(413, {"error": "Too large."})
+    slug, outcome = leads_calls.handle(line, leads_calls.read_fields(event.get("queryStringParameters"), raw), now)
+    portal.log("lead_call", slug=slug, outcome=outcome)
+    return reply(200, {"ok": True})
 
 
 def meta(method, event, headers, now):

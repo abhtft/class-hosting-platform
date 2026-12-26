@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { ask } from '@/lib/ask';
 import { dateTime } from '@/lib/format';
-import { CHANNEL, LEAD_WORDS, LEVEL, TAP_WORDS, tappedWords } from '@/lib/lead-words';
+import { CHANNEL, historyWords, LEAD_WORDS, LEVEL, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { STATUSES, parseTags, sourceOf, whatsappLink, type Lead, type Status } from '@/lib/leads';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -82,12 +82,13 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               {(lead.history?.length ?? 0) > 1 ? (
                 <Fact label={D.messages}>
                   <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                    {[...lead.history!].reverse().map((m, i) => <li key={`${m.at}-${i}`}>“{m.note}” <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] ?? m.channel}</span></li>)}
+                    {[...lead.history!].reverse().map((m, i) => <li key={`${m.at}-${i}`}>{historyWords(m)} <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] ?? m.channel}</span></li>)}
                   </ul>
                 </Fact>
               ) : lead.note ? <Fact label={D.message}>“{lead.note}”</Fact> : null}
               {lead.level ? <Fact label={LEAD_WORDS.columns.level}>{LEVEL[lead.level] ?? lead.level}</Fact> : null}
               {lead.channel ? <Fact label={LEAD_WORDS.columns.channel}>{CHANNEL[lead.channel] ?? lead.channel}</Fact> : null}
+              {lead.missed_call ? <Fact label={LEAD_WORDS.columns.missedCall}>✓</Fact> : null}
               {lead.needs_reply ? <Fact label={LEAD_WORDS.columns.needsReply}>✓</Fact> : null}
               <Fact label={D.source}>{sourceOf(lead)}</Fact>
               {lead.page ? <Fact label={D.page}>{lead.page}</Fact> : null}

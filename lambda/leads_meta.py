@@ -51,14 +51,18 @@ def enabled():
     return bool(os.environ.get("META_SECRET_NAME")) and leads.available()
 
 
+def read_secret(name):
+    """One of the leads function's own secrets, as JSON (this one, and leads_calls.py's)."""
+    import boto3
+    return json.loads(boto3.client("secretsmanager").get_secret_value(SecretId=name)["SecretString"])
+
+
 def config(now=None):
     """The Meta secret as a dict, cached for a few minutes so a burst of notices reads it once."""
     now = now if now is not None else time.time()
     if _secret["value"] is not None and now - _secret["at"] < SECRET_CACHE_SECONDS:
         return _secret["value"]
-    import boto3
-    raw = boto3.client("secretsmanager").get_secret_value(SecretId=os.environ["META_SECRET_NAME"])["SecretString"]
-    value = json.loads(raw)
+    value = read_secret(os.environ["META_SECRET_NAME"])
     if not isinstance(value, dict):
         raise MetaError("secret_shape")
     _secret.update(value=value, at=now)
