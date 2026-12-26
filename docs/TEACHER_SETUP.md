@@ -401,6 +401,8 @@ Pages cached by CloudFront show the restored file after the cache expires or an 
 
 `--stack <name>` picks which platform in the account a command works on (default `student-hosting`). A second platform in the same account, such as a test copy `student-hosting-dev`, gets its own keys (`/student-deploy-dev/...` in Systems Manager) and its own AI secret (`openrouter-dev`), and the installer keeps its choices in its own file, so commands for one never touch the other. Its students still share the account's `sd-` names for their backends, so use site names in it that the main platform never uses. A platform installed before this change keeps the names it has.
 
+**How the platform is chosen.** `--stack <name>`, else the `STACK_NAME` variable, else the one this folder knows from its saved install state. When the folder knows two or more and you name none, a command that changes something (`apply`, `upgrade`, `publish`, `alerts`, `teacher`, `secrets`, `import`, `custom-domains`, `finish-domain`, `save-live`, `ai-routes set` and `reset`, `destroy`, and `verify` with your login) and `plan` asks "Which platform?". With `--json` or without a terminal it is refused instead, and `--yes` does not answer. Commands that only read carry on with the default. Every command that talks to AWS prints one line first, for example `Stack: student-hosting-dev, AWS account: 1234, profile: default` (on stderr with `--json`). `--help` or `-h` only prints the help, and a misspelt flag stops the command.
+
 | Command | What it does |
 |---|---|
 | `install [--domain <d>] [--features a,b \| none] [--alert-email <e> --budget <usd> \| --no-alerts]` | guided install (also with flags and no questions); resumes if interrupted |

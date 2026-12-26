@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as engine from '../installer/engine.mjs';
-import { main, parseArgs, versionBanner } from '../setup.mjs';
+import { KNOWN_FLAGS, checkFlags, main, parseArgs, usageText, versionBanner } from '../setup.mjs';
 
 const repo = mkdtempSync(join(tmpdir(), 'installer-'));
 writeFileSync(join(repo, 'template.yaml'), 'Resources: {}\n');
@@ -1001,6 +1001,90 @@ const fails = async (fn, pattern) => { try { await fn(); } catch (e) { assert.ma
     await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: wrong.arn }), /does not cover \*\.apps\.example\.com/);
     await fails(() => engine.featurePlan(ctx, ['preview'], true, { certificateArn: 'arn:aws:acm:ap-south-1:1:certificate/x' }), /not the ARN of a certificate in us-east-1/); }
   console.log('  ok  preview addresses: off by default and after an ordinary plan; reuses the existing wildcard certificate with no extra DNS record');
+}
+
+// ---------- F-setup-safety: help is only help, a slip stops, and the platform is named where there is a choice ----------
+{
+  const said = [];
+  const real = { log: console.log, error: console.error };
+  const stackName = process.env.STACK_NAME;
+  delete process.env.STACK_NAME;
+  const folder = mkdtempSync(join(tmpdir(), 'platforms-'));
+  const saveState = (file, state) => writeFileSync(join(folder, file), JSON.stringify(state));
+  /** Run main() against a fake AWS account; returns what it printed and which AWS calls it made. */
+  const run = async (argv, extra = {}) => {
+    said.length = 0;
+    const fake = fakeAws({ stack: 'CREATE_COMPLETE' });
+    const out = [];
+    const write = process.stdout.write.bind(process.stdout);
+    console.log = (...a) => said.push(a.join(' '));
+    console.error = (...a) => said.push(a.join(' '));
+    process.stdout.write = (chunk) => { out.push(String(chunk)); return true; };
+    process.exitCode = 0;
+    try {
+      const result = await main(argv, { aws: fake.fn, repo, stateDir: folder, isTTY: false, ...extra });
+      return { result, calls: fake.calls, text: [...said, ...out].join('\n'), code: process.exitCode };
+    } finally { Object.assign(console, real); process.stdout.write = write; process.exitCode = 0; }
+  };
+  try {
+    for (const argv of [['plan', '--help'], ['apply', 'abc', '--help'], ['destroy', '-h'], ['upgrade', '--stack', '--help'], ['help'], ['--help']]) {
+      const r = await run(argv);
+      assert.ok(r.calls.length === 0 && r.code === 0 && /node setup\.mjs plan/.test(r.text), `${argv.join(' ')}: ${r.text.slice(0, 200)}`);
+    }
+    const slip = await run(['status', '--stak', 'student-hosting-dev']);
+    assert.ok(slip.calls.length === 0 && slip.code === 1 && /Unknown flag --stak/.test(slip.text) && /Did you mean --stack\?/.test(slip.text), slip.text);
+    for (const argv of [['plan', '--stack'], ['plan', '--stack', '--json'], ['plan', '--stack', ''], ['status', '--profile'], ['status', '--profile', '--json']]) {
+      const r = await run(argv);
+      assert.ok(r.calls.length === 0 && r.code === 1 && /needs a value/.test(r.text), `${argv.join(' ')}: ${r.text}`);
+    }
+    assert.doesNotThrow(() => checkFlags(['plan', '--copy-to', '', '--profile', '']));
+    // every flag in the usage text, and every flag the teacher MCP sends, is known
+    const flagsIn = (text) => [...text.matchAll(/(?<![\w-])--([a-z][a-z-]*)/g)].map((m) => m[1]);
+    const source = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const mcp = [...source('teacher-mcp/server.mjs').matchAll(/'--([a-z-]+)'/g)].map((m) => m[1]).filter((f) => f !== 'repo'); // --repo is the server's own
+    const read = [...source('setup.mjs').matchAll(/flags(?:\.([a-zA-Z]+)|\['([a-z-]+)'\])/g)].map((m) => m[1] ?? m[2]);
+    for (const flag of [...flagsIn(usageText()), ...mcp, ...read]) assert.ok(KNOWN_FLAGS.includes(flag), `--${flag} is not in the list of known flags`);
+    console.log('  ok  help calls nothing; an unknown flag or a missing --stack / --profile value stops before AWS; every used flag is known');
+
+    // one known platform: no question, and the line says stack, four digits and profile
+    saveState('install.json', { stack: 'student-hosting', profile: 'new', domain: '', features: [], phase: 'ready' });
+    assert.deepEqual(engine.knownStacks({ repo, stateDir: folder }), ['student-hosting']);
+    const one = await run(['check']);
+    assert.match(one.text, /Stack: student-hosting, AWS account: 3333, profile: /);
+    const onePlan = await run(['plan', '--json']);
+    assert.ok(!/Which platform/.test(onePlan.text), onePlan.text);
+
+    // two: a command that changes something is refused where it cannot ask; --yes does not answer
+    saveState('install-student-hosting-dev.json', { stack: 'student-hosting-dev', profile: 'new', domain: '', features: [], phase: 'ready' });
+    assert.deepEqual(engine.knownStacks({ repo, stateDir: folder }), ['student-hosting', 'student-hosting-dev']);
+    for (const argv of [['plan', '--json'], ['apply', 'abc', '--json', '--yes'], ['upgrade', '--yes'], ['publish'], ['finish-domain'], ['ai-routes', 'reset'], ['save-live']]) {
+      const r = await run(argv, { isTTY: argv.includes('--json') }); // --json never asks, even in a terminal
+      assert.ok(r.calls.length === 0 && r.code === 1 && /Which platform\?.*student-hosting, student-hosting-dev/.test(r.text) && /--stack student-hosting/.test(r.text), `${argv.join(' ')}: ${r.text}`);
+    }
+    // in a terminal it asks, and takes only a known name
+    const asked = [];
+    const answered = await run(['plan'], { isTTY: true, ask: async (q) => { asked.push(q); return 'student-hosting-dev'; } });
+    assert.equal(asked.length, 1);
+    assert.match(answered.text, /Stack: student-hosting-dev, AWS account: 3333/);
+    for (const answer of ['', 'prod']) {
+      const r = await run(['destroy'], { isTTY: true, ask: async () => answer });
+      assert.ok(r.calls.length === 0 && r.code === 1, r.text);
+    }
+    // named by --stack or STACK_NAME, or a command that only reads: no question
+    const named = await run(['plan', '--stack', 'student-hosting-dev', '--json']);
+    assert.match(named.text, /Stack: student-hosting-dev/);
+    process.env.STACK_NAME = 'student-hosting-dev';
+    const byEnv = await run(['plan', '--json']);
+    assert.ok(!/Which platform/.test(byEnv.text) && /Stack: student-hosting-dev/.test(byEnv.text), byEnv.text);
+    delete process.env.STACK_NAME;
+    const reads = await run(['check', '--json']);
+    assert.ok(/Stack: student-hosting,/.test(reads.text) && !/Which platform/.test(reads.text), reads.text);
+    for (const r of [one, answered, named]) assert.ok(!r.text.split('\n').filter((l) => l.startsWith('Stack: ')).some((l) => /\d{5,}/.test(l)), 'no full account number in the line');
+    console.log('  ok  one platform: no question; two: asked in a terminal, refused otherwise; --stack and STACK_NAME count; four account digits only');
+  } finally {
+    if (stackName !== undefined) process.env.STACK_NAME = stackName;
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 rmSync(repo, { recursive: true, force: true });

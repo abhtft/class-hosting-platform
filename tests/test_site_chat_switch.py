@@ -72,6 +72,8 @@ status, body, _ = call("POST", f"/api/admin/tokens/{pid}/studio-chat", {"enabled
 assert status == 200 and applied[-1] == (slug, False), "off is always allowed"
 SITE_JSON[slug] = b"not json"
 assert chat.audience(slug)[0] is None
+chat.read_link = lambda slug: {"tenant_id": "basera-co", "agent_id": "front-desk", "off": True}
+assert chat.link_of(slug)["off"] is True and chat.status({"slug": slug, "site_chat": {"enabled": True}})["bot"]["off"] is True, "the drawer can say the bot is switched off"
 chat.read_link = lambda slug: (_ for _ in ()).throw(RuntimeError("down"))
 assert chat.link_of(slug) is None, "an unreadable table shows as no bot"
 chat.read_link = lambda slug: LINKS.get(slug)

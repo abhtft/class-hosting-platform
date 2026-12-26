@@ -41,6 +41,11 @@ await step('leads: lead analytics switch, notice, form checks, rate limits, teac
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('a number typed into a website chat: kept as a lead before any hand-over, a refusal respected, repeats one person, a call promised; WhatsApp unchanged', () => {
+  const r = spawnSync(python, [join(here, 'test_website_lead.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('leads from Meta lead ads and lead alert e-mails: signed notices, Page tokens, repeats, channel, masked alerts, template', () => {
   for (const test of ['test_leads_meta.py', 'test_template_leads_meta.py']) {
     const r = spawnSync(python, [join(here, test)], { encoding: 'utf8' });
@@ -52,6 +57,11 @@ await step('lead clients and the client app: a client is a role of its own with 
   const r0 = spawnSync('node', [join(here, 'test_lead_app.mjs')], { encoding: 'utf8' });
   assert.equal(r0.status, 0, `test_lead_app.mjs: ${r0.stderr || r0.stdout}`);
   const r = spawnSync(python, [join(here, 'test_lead_clients.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('template: the portal function may write new leads and person marks in the leads table, and nothing wider', () => {
+  const r = spawnSync(python, [join(here, 'test_template_client_leads.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
@@ -196,6 +206,11 @@ await step('build levels, teacher side: class and per-project lowest and highest
 
 await step('portal deploy: session-bound upload/publish, expiry, revoke', () => {
   const r = spawnSync(python, [join(here, 'test_portal_deploy.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('daily clean-up: it may read the public name of the project it takes offline, and only read it', () => {
+  const r = spawnSync(python, [join(here, 'test_template_sweeper.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 

@@ -215,6 +215,7 @@ class FakeLambda:
         self.invoke_error = None  # (code, message): invoke itself fails (e.g. TooManyRequestsException)
         self.function_error = None  # message: the function "crashes" with this errorMessage
         self.concurrency_error = False
+        self.refuse_pending = False  # True: invoking a function nobody has seen Active yet is refused, as AWS does while it is being made
         self.platform = {}  # name -> callable(event): a PLATFORM function (the job runner) run in-process when it is invoked
 
     @staticmethod
@@ -299,6 +300,8 @@ class FakeLambda:
         function = self._get(FunctionName)
         if function["concurrency"] == 0:
             raise self._error("TooManyRequestsException", "Rate Exceeded.", "Invoke")
+        if self.refuse_pending and function["config"]["State"] == "Pending":  # a new function can't run until AWS has made it
+            raise self._error("ResourceConflictException", "The operation cannot be performed at this time. The function is currently in the following state: Pending", "Invoke")
         event = json.loads(Payload)
         if self.function_error:
             return {"StatusCode": 200, "FunctionError": "Unhandled", "Payload": Body(json.dumps({"errorMessage": self.function_error}).encode())}

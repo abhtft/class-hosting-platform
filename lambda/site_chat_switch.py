@@ -35,7 +35,7 @@ def settings(item):
 
 
 def link_of(slug):
-    """{tenant_id, agent_id, name} of the agent that answers this site's bubble, or None. Never raises: a table that cannot be read shows as no bot."""
+    """{tenant_id, agent_id, name, off} of the agent that answers this site's bubble, or None. Never raises: a table that cannot be read shows as no bot."""
     if not SLUG_RE.match(slug or ""):
         return None
     try:
@@ -45,7 +45,7 @@ def link_of(slug):
         return None
     if not isinstance(raw, dict) or not isinstance(raw.get("tenant_id"), str) or not isinstance(raw.get("agent_id"), str):
         return None
-    return {"tenant_id": raw["tenant_id"], "agent_id": raw["agent_id"], "name": str(raw.get("display_name") or raw["agent_id"])[:60]}
+    return {"tenant_id": raw["tenant_id"], "agent_id": raw["agent_id"], "name": str(raw.get("display_name") or raw["agent_id"])[:60], "off": raw.get("off") is True}
 
 
 def _read_link(slug):
@@ -89,7 +89,7 @@ def status(item):
     """The drawer's card: the switch, the linked bot (read only) and what the site says about its audience."""
     under18, note = audience(item["slug"])
     link = link_of(item["slug"])
-    return {"available": available(), **settings(item), "bot": {"name": link["name"], "business": link["tenant_id"]} if link else None,
+    return {"available": available(), **settings(item), "bot": {"name": link["name"], "business": link["tenant_id"], **({"off": True} if link["off"] else {})} if link else None,
             "under18": under18, "audience_note": note}
 
 

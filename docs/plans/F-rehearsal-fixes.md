@@ -1,6 +1,6 @@
 # F-rehearsal-fixes: the other platform faults from the rehearsal
 
-**PRs:** #205 (plan), (build)
+**PRs:** #205 (plan), #215 (build)
 
 Planned on 2026-12-25 from the end-to-end rehearsal on the live platform (3.2.1). Checked against `develop` at `dd9ba76`. All decisions are taken; do not reopen them.
 
@@ -56,6 +56,30 @@ Tags: **Critical** loses a lead or a file, or breaks a site. **High** someone is
 
 Tell the client about a new lead; set up a client in one place; a place for a client's first request; one change needing four places; a second browser tab asking to sign in again (sign-in code, needs its own look).
 
+## Choices made at night
+
+- **P1:** a bot that was already off gets the new mark only when it is next saved in Studio. Until then the bubble still shows and answers with the "not available" line and the form. A bot with no live version still answers with the error line, as before.
+- **P2:** "not sure" means the words end at the sentence, so "The books do not say much about that, but we open at ten" stays a real answer.
+- **P3:** applied only when a live tool is attached, which is the fault as described. A bot with no live tool behaves as before. With one, a greeting or a question for the customer's phone number now goes through the books and can end in the fallback text. A sum from the calculator is not a source. **Please look at this one before merging.**
+- **P4:** a lead keeps its last 50 messages (`leads.MAX_HISTORY`). Old leads show their one message.
+- **P6:** both files now have the portal's column names plus `level`, `message`, `source` and `last_contact`. `tags` stays empty in the client's file.
+- **P9:** an e-mail link that a script builds counts only when the published files also hold a real e-mail address. No kit page could be built at night (no `node_modules`), so the test uses text shaped like a built page.
+- **P10:** the client app treats a refused list as "access ended".
+- **P14:** the project page now points to Settings, Feedback.
+- **P16:** read as the kit's contact and account boxes, which had no style of their own.
+- **P17:** the add-on copy of the Contact page was changed too, and the `3.3.0-dev` kit hash re-recorded. No version bump.
+
 ## How to test
 
-(the night writes this)
+On dev, after `plan`, `apply` and `portal-publish`:
+
+1. **P1:** in Studio switch "Agent is on" off for a bot with a site. The site shows no bubble within an hour and the project's Studio chat card says why. Switch it on again.
+2. **P2 and P3:** in Studio's test chat of a bot with a live Save lead or schedule tool, ask for a course that is not in the books. You get the fallback text, never an invented course or price. Then say "Hi" and check that the answer is acceptable.
+3. **P4 and P7:** open a site with `?utm_source=instagram&utm_campaign=test`, send the form, then send it again with other words from inside the chat. The lead shows both messages, the chat as channel and the campaign `test`.
+4. **P5 and P9:** on Leads, Coverage, a client or internal site with the card off and never published since the counting began says "not counted yet" with the warning. A kit site with no contact e-mail shows no e-mail link count.
+5. **P6:** export from the portal and from the client app. Same columns, times end in IST, Hindi reads correctly in Excel.
+6. **P8, P15:** change a lead's status in the panel (both apps), and a lead card's heading. Each shows at once.
+7. **P10, P18:** remove a staff address while its client app is open. Within a minute it says access has ended. Sign in with an address that has no business: the message names it.
+8. **P11 to P13, P19:** choose one site on Leads (other counts stay), click a site in the Sites table (its Features tab opens), press Refresh, and see Visits on a lead in the client app.
+9. **P14, P16, P17:** the Feedback card opens Settings, Feedback. In a kit site in the dark theme, the contact form boxes are styled, and with no contact e-mail the Contact page shows one plain sentence.
+

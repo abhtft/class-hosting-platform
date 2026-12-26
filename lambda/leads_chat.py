@@ -16,6 +16,8 @@ import os
 import re
 
 KIND = "chat_lead"
+NUMBER = "chat_number"  # a mobile number typed into a website chat, sent by the platform itself (chatwoot_api.website_number)
+KEPT = ("new", "merged")  # the outcomes that mean the lead is in the Leads tab
 SEEN = "chat_contact"  # one handled customer message: the person is kept as a lead with a level (lead_intent.py)
 TENANT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 AGENT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -43,6 +45,12 @@ def send(*, site, tenant_id, agent_id, name, phone, interest, note):
     """Worker side. Returns the outcome code from the leads function ("new", "merged", "off", "name", "phone", ...), or "error"."""
     return _invoke({"kind": KIND, "site": site, "tenant_id": tenant_id, "agent_id": agent_id,
                     "name": name, "phone": phone, "interest": interest or "", "note": note or "", "consent": True})
+
+
+def send_number(*, site, tenant_id, agent_id, phone, name, email, contact_id, text, page):
+    """Worker side: keep the number a website visitor typed. Waits for the outcome, because the visitor is only told "we have it" when that is true."""
+    return _invoke({"kind": NUMBER, "site": site, "tenant_id": tenant_id, "agent_id": agent_id, "phone": phone, "name": name, "email": email,
+                    "contact_id": contact_id, "text": text[:2000], "page": page})
 
 
 def check(site, tenant_id):
@@ -82,7 +90,7 @@ def _invoke(payload, seconds=INVOKE_TIMEOUT):
 
 def is_chat_event(event):
     """A direct invoke from the worker: our kind and none of the parts an HTTP request carries."""
-    return isinstance(event, dict) and event.get("kind") in (KIND, SEEN) and "requestContext" not in event and "rawPath" not in event
+    return isinstance(event, dict) and event.get("kind") in (KIND, SEEN, NUMBER) and "requestContext" not in event and "rawPath" not in event
 
 
 def handle(event, now):
@@ -99,6 +107,8 @@ def handle(event, now):
         lead_taps.chat_seen(item["slug"], now)
     if event.get("kind") == SEEN:
         return _done(_keep_contact(item, event, tenant, agent, now), site, tenant)
+    if event.get("kind") == NUMBER:
+        return _done(_keep_number(item, event, tenant, agent, now), site, tenant)
     if event.get("check") is True:
         return _done("ready", site, tenant)
     if event.get("consent") is not True:
@@ -119,6 +129,48 @@ def handle(event, now):
     status, _reply, outcome = leads.keep_lead(item, name=name, phone=phone, email="", interest=interest, note=note, source=source,
                                                consent=consent, channel="chat", now=now)
     return _done(outcome if status < 400 else (outcome or "refused"), site, tenant)
+
+
+def _keep_number(item, event, tenant, agent, now):
+    """The number a website visitor typed, as a hot lead with their message. The same number again updates the same person; someone known so far only as a chat
+    contact becomes that person."""
+    import lead_intent
+    import leads
+    phone = leads.normalise_phone(str(event.get("phone") or ""))
+    if not phone:
+        return "phone"
+    email = leads._clean(event.get("email"), leads.FIELD_MAX["email"]).lower()
+    email = email if leads.EMAIL_RE.match(email) else ""
+    name = leads._clean(event.get("name"), leads.FIELD_MAX["name"])
+    name = "" if leads.LINK_RE.search(name) else name
+    page = event.get("page") if isinstance(event.get("page"), str) and event["page"].startswith("/") else ""
+    note = leads._clean(leads.LINK_RE.sub("", str(event.get("text") or "")), leads.FIELD_MAX["note"])
+    read = lead_intent.read(event.get("text"), leads.settings(item)["interests"], "warm_lead")
+    contact_id = event.get("contact_id")
+    contact = f"cw:{tenant}:{contact_id}" if isinstance(contact_id, int) and not isinstance(contact_id, bool) else ""
+    slug, who, joined = item["slug"], leads.person_key(phone, ""), None
+    if (contact or email) and not leads.find_person(slug, who, now):
+        joined = leads.find_person(slug, leads.person_key("", email, contact), now)
+        if joined and not joined.get("phone"):
+            leads.store().update(joined["pk"], {"phone": phone})
+            leads.store().put({"pk": f"person#{slug}#{who}", "lead": joined["pk"], "ttl": joined["ttl"]})
+        else:
+            joined = None
+    source = {"page": page[:leads.FIELD_MAX["page"]], "ref": "", "utm": {"utm_source": "chat", "utm_medium": "studio_agent", "utm_campaign": agent[:leads.FIELD_MAX["utm"]]},
+              "click": {}, "vid": "", "lang": "", "chat": {"business": tenant, "agent": agent}}
+    status, _reply, outcome = leads.keep_lead(item, name=name, phone=phone, email=email, interest=read["interest"], note=note, source=source,
+                                               consent={"version": "chat_number", "adult": None, "marketing": False, "at": now}, channel="web_chat", now=now)
+    lead = leads.find_person(slug, who, now)
+    if status >= 400 or not lead:
+        return outcome or "refused"
+    if contact and outcome == "new":  # what they write next, without the number, is the same person
+        leads.store().update(lead["pk"], {"contact": contact})
+        leads.store().put({"pk": f"person#{slug}#{leads.person_key('', email, contact)}", "lead": lead["pk"], "ttl": lead["ttl"]})
+    if read["needs_reply"]:
+        leads.store().update(lead["pk"], {"needs_reply": True})
+    if joined:
+        leads.alert_new_lead(item, lead, now)
+    return outcome
 
 
 def _keep_contact(item, event, tenant, agent, now):

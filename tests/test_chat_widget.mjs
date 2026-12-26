@@ -38,10 +38,10 @@ function fakeMenu({ height = 67, gap = 12, position = 'fixed' } = {}) {
   };
 }
 
-function browser({ meta = null, config = { enabled: true, title: 'Chat with us', greeting: 'Hi!', lead_form: '', lines: { contact: 'Please contact us directly.' } }, answers = [], leadConfig = null, bar = null, menu = null } = {}) {
+function browser({ meta = null, config = { enabled: true, title: 'Chat with us', greeting: 'Hi!', lead_form: '', lines: { contact: 'Please contact us directly.' } }, answers = [], leadConfig = null, bar = null, menu = null, stored = {} } = {}) {
   const body = new Node('body');
   const calls = [];
-  const storage = {};
+  const storage = { ...stored };
   const script = new Node('script');
   script.src = 'https://chat.example/v1/chat.js';
   script.setAttribute('data-site', 'basera');
@@ -140,7 +140,8 @@ async function send(b, text) {
 {
   const leadConfig = { enabled: true, version: 'v1', consent: 'You agree we may contact you.', adult: 'I am 18 or older.', interests: [], privacy_url: '' };
   const b = browser({ config: { enabled: true, title: 'Chat', greeting: 'Hi!', lead_form: 'https://leads.example', lines: {} }, leadConfig,
-    answers: [{ reply: 'A person will get back to you.', route: 'handover', lead: true }] });
+    answers: [{ reply: 'A person will get back to you.', route: 'handover', lead: true }],
+    stored: { cpl_src: JSON.stringify({ utm_source: 'instagram', utm_campaign: 'diwali' }) } });
   await settle();
   bubbleOf(b).dispatch('click');
   await send(b, 'Talk to a person');
@@ -160,7 +161,9 @@ async function send(b, text) {
   assert.equal(sent.site, 'basera');
   assert.equal(sent.version, 'v1');
   assert.equal(sent.adult, true);
-  assert.equal(sent.utm_source, 'studio-chat');
+  assert.equal(sent.via, 'chat');
+  assert.equal(sent.utm_campaign, 'diwali');
+  assert.equal(sent.utm_source, 'instagram', 'the page\'s own campaign, not the chat');
   assert.ok(textsOf(b, 'note').some((t) => t.startsWith('Thank you!')));
   console.log('  ok  hand-over with the lead card on: the same lead form (notice, age tick, version) inside the panel, sent to the lead API');
 }

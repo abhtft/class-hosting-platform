@@ -1,5 +1,5 @@
 # F-lead-small-fixes: fresh lead scripts and honest link counts
-**PRs:** #206 (plan)
+**PRs:** #206 (plan), #211 (build)
 
 Criticality: **low**. Size: small, two checkpoints. No template or kit change.
 

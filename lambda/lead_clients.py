@@ -276,7 +276,7 @@ def login(body, event, now, post=None, fetch=None, ask=None):
     found = memberships({"email": email})
     if not found and not client_chat.bots(email, ask):  # someone who only tries a bot has no business record
         portal.log("lead_client_login_refused", person=person_id(email) if email else "")
-        raise PortalError(403, "This Google account is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
+        raise PortalError(403, f"The Google account {email} is not linked to a business yet. Ask Margdarshak to add your e-mail address.")
     portal.log("lead_client_login", person=person_id(email), clients=len(found))
     return {"session": portal.sign_session("client", email, CLIENT_SESSION_SECONDS, now), "expires_at": now + CLIENT_SESSION_SECONDS,
             "email": email, "clients": [{"id": c["id"], "name": c.get("name", ""), "role": role} for c, role in found]}
@@ -328,7 +328,7 @@ def memberships(user):
 def _pick(user, query_client):
     found = memberships(user)
     if not found:
-        raise PortalError(403, "This account is not linked to any business's leads. Ask Margdarshak to add your e-mail address.")
+        raise PortalError(403, f"The Google account {user.get('email', '')} is not linked to any business's leads. Ask Margdarshak to add your e-mail address.")
     if query_client:
         match = [m for m in found if m[0]["id"] == query_client]
         if not match:
@@ -589,15 +589,9 @@ def client_export(user, query, now):
     import io
     out = io.StringIO()
     writer = csv.writer(out)
-    columns = ("created", "site", "name", "phone", "email", "interest", "status", "channel", "source", "notes", "level", "last_message")
-    writer.writerow(columns)
-    import datetime
+    writer.writerow(leads.CSV_COLUMNS)
     for lead in rows:
-        when = datetime.datetime.fromtimestamp(lead["created_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        last = datetime.datetime.fromtimestamp(lead["last_at"], datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        source = (lead.get("utm") or {}).get("utm_source") or lead.get("ref") or "direct"
-        writer.writerow([leads._cell(v) for v in (when, lead["slug"], lead["name"], lead["phone"], lead["email"], lead["interest"], lead["status"],
-                                                   lead["channel"], source, lead["notes"], lead["level"], last)])
+        writer.writerow(leads.csv_row(lead))
     portal.log("lead_client_export", client=client["id"], user=user.get("sub", ""), rows=len(rows))
     return {"csv": out.getvalue(), "rows": len(rows)}
 
