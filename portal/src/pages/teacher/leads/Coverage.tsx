@@ -18,7 +18,7 @@ function Row({ s }: { s: CoverageSite }) {
   return (
     <tr className="border-t border-border">
       <td className={cell}>
-        <button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => navigate(`/admin/projects/${s.id}`, { tab: 'features' })}>{s.slug}</button>
+        <button type="button" className="cursor-pointer font-medium hover:underline" onClick={() => navigate(`/admin/projects/${s.id}`)}>{s.slug}</button>
         <div className="text-xs text-muted">{C.tag[s.tag] ?? s.tag}</div>
       </td>
       <td className={cell}>{s.warn ? <Badge tone="warning">{C.warn}</Badge> : s.enabled ? C.on : <span className="text-muted">{C.off}</span>}</td>
