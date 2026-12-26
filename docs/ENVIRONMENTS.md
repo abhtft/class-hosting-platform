@@ -12,7 +12,7 @@ New work lands on `develop` and is tried on a **dev stack**. `main` changes only
 | `main` | The weekly release pull request from `develop`; an emergency `hotfix/<name>` | A pull request, CI green, merged with a merge commit | Prod, by the owner, on Sunday |
 | `hotfix/<name>` | One urgent fix, cut from `main` | A pull request to `main`; afterwards `main` is merged back into `develop` | Prod |
 
-- **Protection (GitHub rules):** on `main` and `develop`, a pull request is required, the CI `test` check must pass, force pushes and deletion are blocked; no approvals are required (one maintainer).
+- **Protection (GitHub rules):** on `main` and `develop`, a pull request is required, the CI `test` check should pass before a merge (on 2026-12-26 neither rule names it as a required check, so GitHub does not enforce it), force pushes and deletion are blocked; no approvals are required (one maintainer).
 - **Versions and releases:** `develop` always carries an `X.Y.Z-dev` version. Tags and GitHub releases are made only from `main`, only on the owner's "release X"; the Release workflow refuses a tag whose commit is not on `main`.
 - **Open pull requests** from before 2026-12-14 were retargeted to `develop`.
 
@@ -37,16 +37,40 @@ The real domain never goes into this repository. One AWS budget (about $15 a mon
 
 **A copy of a live project on dev** (to find a bug): [COPY_TO_DEV.md](COPY_TO_DEV.md). It is always a `zz-` project and brings no customer data.
 
-## 3. The weekly loop
+## 3. The release loop: each step once
 
-1. **Monday to Saturday:** feature branches open pull requests to `develop`; CI runs; they merge.
-2. **Dev apply (owner, laptop, any day a batch is ready):** `git checkout develop && git pull`, then `node setup.mjs plan --stack student-hosting-dev --profile <new account> > plan-dev.txt`, read it, then `node setup.mjs apply <plan id> --stack student-hosting-dev --profile <new account>`, then `node setup.mjs verify --stack student-hosting-dev --profile <new account>` and the week's live checklist on dev.
-3. **Sunday release pull request** from `develop` to `main`, carrying the one folded `HANDOFF.md` section ([DOC_MAINTENANCE.md](DOC_MAINTENANCE.md) section 4). It merges only if: CI is green; dev was applied from `develop` after its last merge; `verify` passes on dev; the week's live checklist is done on dev. For a full release from `develop`, run `node tools/promote.mjs` (strips `-dev` across all manifests, records the kit hash, updates `CHANGELOG.md`, opens and merges the PR to `main`, pushes the `v<version>` tag, and bumps `develop` to the next `-dev`).
-4. **Prod apply (owner, Sunday):** `git checkout main && git pull`, `plan`, read, `apply <plan id>`, `verify`, one line in [DEPLOY-LOG.md](DEPLOY-LOG.md). A tag follows only on "release X".
-5. **Emergency:** `hotfix/<name>` from `main`, pull request to `main`, plan and apply prod, then merge `main` into `develop`.
-6. **Rollback of prod:** revert the release merge on `main`, then plan and apply the previous code. Data is not rolled back; student backends created at run time (`sd-*` functions, outside CloudFormation) are checked by hand.
+Agreed with the owner on 2026-12-26, after a release in which the same work was tested and published several times.
 
-Claude never runs `plan`, `apply`, `destroy` or any `setup.mjs` command against an account; every plan is shown to the owner and approved before its apply.
+| # | Step | Tested by | Once means |
+|---|---|---|---|
+| 1 | **Build** on a feature branch, open a pull request to `develop` | CI, on the pull request | One CI run per push to the pull request. No second run for the branch, the merge or `main` |
+| 2 | **Merge to `develop`, apply dev** (`plan`, read, `apply`, `verify`, each with `--stack student-hosting-dev`) | `verify` | One apply for a whole batch, after its last merge |
+| 3 | **The owner tests on dev** | The owner, with the feature's "How to test" | What the owner tested is not tested again by a session |
+| 4 | **Compare the switches:** `node tools/compare_stacks.mjs` | | The owner decides each difference now, not after the live apply |
+| 5 | **Promote:** `node tools/promote.mjs`, on the owner's "promote" or "release X" | CI, everything, on the release pull request | It merges into `main`, pushes the tag and opens the bump of `develop` |
+| 6 | **Live apply** from `main`: one `plan` with the code and the switches of step 4, the owner's yes, `apply`, `verify` | `verify`, and a two-minute look that the sites answer as before | One apply |
+| 7 | **The owner tests on live**, a short list | The owner | |
+| 8 | **Record:** the line in [DEPLOY-LOG.md](DEPLOY-LOG.md) goes on the branch of the bump pull request of step 5; then merge it | CI, the light checks | No separate pull request for the log |
+
+**A release carries code, never switches or data.** A feature that is on for dev stays off on live until its switch is in a live `plan`.
+
+**How much CI runs** (`tools/ci_scope.mjs`, tested by `tests/test_release_flow.mjs`):
+
+| Pull request | What runs |
+|---|---|
+| Documents only, or the version bump after a release | The light checks: links, diagrams, identifiers, version numbers and the specification's facts |
+| Code, to `develop` | The full suite, the template checks, and the browser jobs whose code changed |
+| Into `main` | Everything, always |
+| The tag | The Release workflow runs the full suite once more before it publishes |
+
+Several pull requests that touch the same files are merged on one branch, and that one pull request is tested. A file CI does not know counts as code.
+
+**Rules that stay:** every live `plan` is shown to the owner and applied only after a yes; a plan that removes something, or replaces something that holds data, stops the release. A tag follows only on the owner's "promote" or "release X".
+
+**Other cases**
+
+- **Emergency:** `hotfix/<name>` from `main`, pull request to `main`, plan and apply prod, then merge `main` into `develop`.
+- **Rollback of prod:** revert the release merge on `main`, then plan and apply the previous code. Data is not rolled back; student backends created at run time (`sd-*` functions, outside CloudFormation) are checked by hand.
 
 ## 4. Order of the first setup
 

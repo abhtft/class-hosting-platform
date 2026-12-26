@@ -8,7 +8,7 @@ import { Label, Select, Textarea } from '@/components/ui/input';
 import { ago, dateTime } from '@/lib/format';
 import { LEAD_WORDS, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { StatusBadge } from '@/pages/teacher/leads/StatusBadge';
-import { LEVEL, LEVELS, sourceName, type ClientLead } from './data';
+import { CHANNEL, LEVEL, LEVELS, sourceName, type ClientLead } from './data';
 import { WORDS } from './words';
 
 export type Change = (id: string, fields: Record<string, unknown>) => Promise<boolean>;
@@ -70,8 +70,8 @@ export function LeadDialog({ lead, site, statuses, message, onChange, onClose }:
 
 function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: string[]; onChange: Change }) {
   const [notes, setNotes] = useState(lead.notes || '');
-  const facts = [['Phone', lead.phone], ['E-mail', lead.email], ['Interested in', (lead.interests ?? []).join(', ')], ['They wrote', lead.note],
-    [TAP_WORDS.tapped, tappedWords(lead.tapped)], ['Page', lead.page], ['Bot', lead.bot], ['Received', dateTime(lead.created_at)], ['Last message', dateTime(lead.last_at)]].filter(([, v]) => v);
+  const facts = [['Phone', lead.phone], ['E-mail', lead.email], ['Interested in', (lead.interests ?? []).join(', ')], ['They wrote', (lead.history?.length ?? 0) > 1 ? '' : lead.note],
+    [TAP_WORDS.tapped, tappedWords(lead.tapped)], ['Page', lead.page], ['Bot', lead.bot], ['Received', dateTime(lead.created_at)], ['Last message', dateTime(lead.last_at)], ['Visits', String(lead.visits ?? 1)]].filter(([, v]) => v);
   return (
     <div className="flex flex-col gap-4">
       <Chips lead={lead} />
@@ -79,6 +79,16 @@ function Details({ lead, statuses, onChange }: { lead: ClientLead; statuses: str
       <dl className="m-0 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
         {facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0 break-words">{v}</dd></div>)}
       </dl>
+      {(lead.history?.length ?? 0) > 1 ? (
+        <section aria-label="Their messages" className="flex flex-col gap-1.5 text-sm">
+          <h3 className="m-0 text-sm font-semibold">Their messages</h3>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {[...lead.history!].reverse().map((m, i) => (
+              <li key={`${m.at}-${i}`} className="break-words">“{m.note}” <span className="block text-xs text-muted">{dateTime(m.at)} · {CHANNEL[m.channel] || m.channel}</span></li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <Label>Level
           <Select value={lead.level} onChange={(e) => onChange(lead.id, { level: e.target.value })}>{LEVELS.map((v) => <option key={v} value={v}>{LEVEL[v]}</option>)}</Select>

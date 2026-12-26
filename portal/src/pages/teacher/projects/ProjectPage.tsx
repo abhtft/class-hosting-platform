@@ -17,6 +17,7 @@ import { setOffline } from './actions';
 import { ExtendDialog, RevokeDialog } from './dialogs';
 import { Features, StateBadge, lifeLine } from './parts';
 import { FeatureList } from './details/features';
+import { useRoute } from '@/lib/router';
 import { useCtx } from './details/parts';
 import { BuildLevelsSection, PeopleSection, PublicNameSection, TokenSection } from './details/sections';
 import { ErrorsSection } from './details/errors';
@@ -81,8 +82,9 @@ export function ProjectPage({ id, onClose }: { id: string; onClose: () => void }
 function Details({ t, facts, owner }: { t: Token; facts: [string, string][]; owner: boolean }) {
   const ctx = useCtx(t);
   const release = t.release as { available?: boolean } | null | undefined;
+  const wanted = useRoute().query.get('tab'); // a link may open one part, such as the Leads screen's link to Features
   return (
-    <Tabs defaultValue="overview">
+    <Tabs defaultValue={wanted === 'features' ? 'features' : 'overview'}>
       <TabsList aria-label={T.label} className="flex-wrap">
         <TabsTrigger value="overview">{T.overview}</TabsTrigger>
         <TabsTrigger value="access">{T.access}</TabsTrigger>

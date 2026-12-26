@@ -139,6 +139,33 @@ app.archive_site("carol")  # nothing to move: the older archive stays as it is
 assert keys("archive/_previews/carol/") == ["archive/_previews/carol/old.html"]
 app.restore_site("carol")
 
+# ---- a preview move that stops halfway and runs again keeps every file in the archive ----
+for key in keys("previews/carol/") + keys("archive/_previews/carol/"):
+    store.pop(key)
+store["previews/carol/index.html"], store["previews/carol/a.js"] = {"Body": b"i"}, {"Body": b"a"}
+real_delete_objects, calls = app.s3.delete_objects, []
+
+
+def flaky(Bucket, Delete):
+    if any(o["Key"].startswith("previews/") for o in Delete["Objects"]):
+        calls.append(1)
+        if len(calls) == 2:  # index.html has gone, the other files have not
+            raise RuntimeError("stopped")
+    real_delete_objects(Bucket=Bucket, Delete=Delete)
+
+
+app.s3.delete_objects = flaky
+try:
+    app.archive_site("carol")
+    raise AssertionError("the move should have stopped")
+except RuntimeError as error:
+    assert str(error) == "stopped"
+app.s3.delete_objects = real_delete_objects
+app.archive_site("carol")
+assert keys("archive/_previews/carol/") == ["archive/_previews/carol/a.js", "archive/_previews/carol/index.html"] and not keys("previews/carol/")
+assert keys("archive/carol/") == ["archive/carol/index.html"]
+app.restore_site("carol")
+
 # ---- reserved names and -preview suffix ----
 for name in ("preview", "previews", "carol-preview"):
     if name != "carol-preview":

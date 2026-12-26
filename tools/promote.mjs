@@ -2,12 +2,15 @@
 /**
  * Promote `develop` to `main` as a release in one command:
  *
- *   node tools/promote.mjs                  # release current X.Y.Z-dev -> X.Y.Z, bump develop to X.(Y+1).0-dev
+ *   node tools/promote.mjs                  # release current X.Y.Z-dev -> X.Y.Z, tag it, and open the bump of develop to X.(Y+1).0-dev
  *   node tools/promote.mjs 2.22.0           # explicit release version
  *   node tools/promote.mjs 2.22.0 --next 2.22.1-dev
  *   node tools/promote.mjs --open-only      # stop after opening the PR into main (do not wait/merge/tag)
  *   node tools/promote.mjs --finish 2.22.0  # after an already-merged release PR: tag main and bump develop
+ *   node tools/promote.mjs --merge-bump     # also merge the bump at once (when there is no live apply to log)
  *   node tools/promote.mjs --dry-run        # show what would change without committing or pushing
+ *
+ * The bump pull request stays open on purpose: the deploy log line of the live apply goes into it, so a release needs two pull requests, not four.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -43,7 +46,7 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { rest.push(a); continue; }
     const key = a.slice(2);
-    if (['dry-run', 'open-only', 'no-wait', 'no-test', 'help'].includes(key)) flags[key] = true;
+    if (['dry-run', 'open-only', 'no-wait', 'no-test', 'merge-bump', 'help'].includes(key)) flags[key] = true;
     else flags[key] = argv[++i];
   }
   return { version: rest[0], flags };
@@ -163,13 +166,14 @@ function usage() {
   console.log([
     'Promote develop -> main as a clean release, tag it, and start the next -dev cycle:',
     '',
-    '  node tools/promote.mjs                  release current X.Y.Z-dev -> X.Y.Z and bump develop',
+    '  node tools/promote.mjs                  release current X.Y.Z-dev -> X.Y.Z, tag it, open the bump of develop',
     '  node tools/promote.mjs 2.22.0           release as 2.22.0 and bump develop to 2.23.0-dev',
     '  node tools/promote.mjs 2.22.0 --next 2.22.1-dev',
     '  node tools/promote.mjs --open-only      only create the release PR into main',
     '  node tools/promote.mjs --finish 2.22.0  after PR merges: push tag v2.22.0 and bump develop',
     '  node tools/promote.mjs --no-wait        create PR without waiting for CI / auto-merging',
     '  node tools/promote.mjs --no-test        skip local fast checks before pushing',
+    '  node tools/promote.mjs --merge-bump     merge the bump at once instead of leaving it open for the deploy log line',
     '  node tools/promote.mjs --dry-run        print actions without changing git or GitHub',
   ].join('\n'));
 }
@@ -180,14 +184,31 @@ function findOpenPr(repo, head, base) {
   return prs[0] ?? null;
 }
 
+/**
+ * 'pending', 'failed' or 'passed' for a pull request's checks. The `test` job only appears once the `scope` job is done (.github/workflows/ci.yml),
+ * so "nothing is running" is not enough: without a finished `test` the answer is still pending. A skipped job is fine, except `test`.
+ */
+export function checksState(rollup) {
+  const checks = (rollup ?? []).map((c) => ({ name: c.name ?? c.context, result: (c.conclusion || c.state || '').toUpperCase() }));
+  if (checks.some((c) => ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(c.result))) return 'failed';
+  const done = checks.every((c) => ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(c.result));
+  return done && checks.some((c) => c.name === 'test' && c.result === 'SUCCESS') ? 'passed' : 'pending';
+}
+
 function waitAndMergePr(repo, prNumber, branch, base) {
   console.log(`Waiting for CI checks on PR #${prNumber} (${branch} -> ${base})...`);
-  runVisible('gh', ['pr', 'checks', String(prNumber), '--watch', '--interval', '10'], { cwd: repo });
+  let state = 'pending';
+  for (let i = 0; i < 180 && state === 'pending'; i += 1) { // at most 30 minutes
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+    const out = run('gh', ['pr', 'view', String(prNumber), '--json', 'statusCheckRollup'], { cwd: repo, allowFail: true });
+    if (out) state = checksState(JSON.parse(out).statusCheckRollup);
+  }
+  if (state !== 'passed') throw new Error(`The checks of PR #${prNumber} ${state === 'failed' ? 'failed' : 'did not finish in 30 minutes'}. Nothing was merged.`);
   console.log(`Merging PR #${prNumber} into ${base}...`);
   runVisible('gh', ['pr', 'merge', String(prNumber), '--merge', '--delete-branch'], { cwd: repo });
 }
 
-function finishRelease(repo, version, nextDev, { wait = true, dryRun = false } = {}) {
+function finishRelease(repo, version, nextDev, { mergeBump = false, dryRun = false } = {}) {
   const tag = `v${version}`;
   if (dryRun) {
     console.log(`[dry-run] Would tag ${tag} on origin/main and open/merge bump PR (${nextDev}) into develop.`);
@@ -223,12 +244,12 @@ function finishRelease(repo, version, nextDev, { wait = true, dryRun = false } =
     const url = run('gh', ['pr', 'create', '--base', 'develop', '--head', bumpBranch, '--title', `chore: bump develop to ${nextDev} after ${tag}`, '--body', `Syncs \`main\` (${tag}) back into \`develop\` and starts \`${nextDev}\`.`], { cwd: repo });
     pr = findOpenPr(repo, bumpBranch, 'develop') ?? { number: url.split('/').pop(), url };
   }
-  if (wait) waitAndMergePr(repo, pr.number, bumpBranch, 'develop');
-  else console.log(`Opened develop bump PR: ${pr.url}`);
+  if (mergeBump) waitAndMergePr(repo, pr.number, bumpBranch, 'develop');
+  else console.log(`Opened develop bump PR: ${pr.url}\nAfter the live apply, add its line to docs/DEPLOY-LOG.md on the branch ${bumpBranch}, push, and merge that one pull request.`);
 
   runVisible('git', ['checkout', 'develop'], { cwd: repo });
   runVisible('git', ['pull', 'origin', 'develop'], { cwd: repo });
-  console.log(`\nRelease ${tag} promoted and develop synced to ${nextDev}.`);
+  console.log(`\nRelease ${tag} promoted.${mergeBump ? ` develop is at ${nextDev}.` : ''}`);
   console.log(`Next on laptop: publish the release kit (git switch --detach ${tag}; node admin.mjs portal-publish; git switch develop), then refresh the site template: node tools/template-release.mjs ${version}, merge its pull request, node tools/template-release.mjs --tag ${version}.`);
   console.log(`Next on laptop (when ready for prod):\n  git checkout main && git pull\n  node setup.mjs plan --profile default > plan-prod.txt\n  node setup.mjs apply <plan-id> --profile default`);
 }
@@ -253,7 +274,7 @@ export async function main(argv, repo = DEFAULT_REPO) {
   }
 
   if (flags.finish) {
-    finishRelease(repo, targetVersion, nextDev, { wait: !flags['no-wait'], dryRun: Boolean(flags['dry-run']) });
+    finishRelease(repo, targetVersion, nextDev, { mergeBump: Boolean(flags['merge-bump']), dryRun: Boolean(flags['dry-run']) });
     return;
   }
 
@@ -300,7 +321,7 @@ export async function main(argv, repo = DEFAULT_REPO) {
   if (flags['open-only'] || flags['no-wait']) return;
 
   waitAndMergePr(repo, pr.number, releaseBranch, 'main');
-  finishRelease(repo, targetVersion, nextDev, { wait: true, dryRun: false });
+  finishRelease(repo, targetVersion, nextDev, { mergeBump: Boolean(flags['merge-bump']) });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

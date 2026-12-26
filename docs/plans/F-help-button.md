@@ -1,6 +1,6 @@
 # F-help-button: one help button for chat, enquiry, WhatsApp, call and feedback
 
-Status: **planned on 2026-12-25 for the night of 29 December 2026, not built.** Checked against `develop` at `dd9ba76` (3.3.0-dev). All decisions are taken (Ani, 25 Dec); do not reopen them.
+Status: **planned on 2026-12-25 for the night of 29 December 2026, not built.** Checked again on 26 December against `develop` at `e0732a7` (3.4.0-dev). All decisions are taken (Ani, 25 Dec); do not reopen them.
 Size: one night, three checkpoints. No kit change, no new AWS resource, permission or template parameter.
 
 ## Goal
@@ -31,7 +31,7 @@ A client's site shows one floating button instead of several. It opens a small c
 | New version bar | bottom left | the kit's `app-update.js` | the site's own build |
 | Feedback | in the header, not floating (kit 2.21 and later) | the kit's `SiteFeedback.tsx` | the site's own build |
 
-Both scripts read their settings when a page opens, so **a site with the lead card or Studio chat on needs no publish or rebuild**: browsers keep the scripts for an hour and the settings for 5 minutes.
+Both scripts read their settings when a page opens, so **a site with the lead card or Studio chat on needs no publish or rebuild**: browsers keep the scripts and the settings for 5 minutes.
 
 ## Decisions
 
@@ -49,7 +49,7 @@ Both scripts read their settings when a page opens, so **a site with the lead ca
 
 Ani left the picks to Claude's suggestion (25 Dec).
 
-**What this means on the day:** the build only makes a pull request. Internal sites change when Ani applies it to that stack, all of them at once, within an hour and without a publish.
+**What this means on the day:** the build only makes a pull request. Internal sites change when Ani applies it to that stack, all of them at once, within about 10 minutes and without a publish.
 
 ## Rules for the night
 
@@ -67,8 +67,8 @@ Ani left the picks to Claude's suggestion (25 Dec).
 2. **Record** on the project: `help_button: {mode, whatsapp, call, on_at}`, `mode` being `auto` (also when missing), `on` or `off`. The two numbers are checked like the lead card's `numbers`; empty means no row.
 3. **Routes** for the owner and admins, like the Feedback switch: `POST /api/admin/tokens/{id}/help-button` with `{mode, whatsapp, call}`, and `GET` for the settings and the count in step 6. `portal.view()` gains `help_button` with `mode`, `on` and why (`tag` or `project`). The tag stays the owner's to change. The "All features" switch leaves this alone.
 4. **Both settings answers** (`leads.public_config` and `site_chat.public_config`) gain `help: {side, lift, whatsapp, call}`, only while `on(item)`. `side` is left when the lead card's `button` is left, else right; `lift` is the lead card's. `sitechat/` imports nothing from `lambda/`, so the rule and these few lines are written twice, and a test runs both over the same projects.
-5. **How a form was opened:** a lead from the card may carry `via`: `auto`, `return`, `page`, `button` or `help`. Any other value is dropped.
-6. **The count:** `on_at` is the day it came on. A change of mode or tag sets or clears it; for projects that were Internal already, the daily `portal.sweep` sets it on its first run after the apply. `GET` answers how many form leads (spam left out) the site got in the 14 days before `on_at` and in the up to 14 days since, with `via` for the second. Read only when asked.
+5. **How a form was opened:** a lead from the card may carry a new field, `opened`: `auto`, `return`, `page`, `button` or `help`. Any other value is dropped. Do not use `via` for this: the chat's own form already sends `via: "chat"`, which files the lead under website chat, and that stays as it is.
+6. **The count:** `on_at` is the day it came on. A change of mode or tag sets or clears it; for projects that were Internal already, the daily `portal.sweep` sets it on its first run after the apply. `GET` answers how many form leads (channel `form`, spam left out) the site got in the 14 days before `on_at` and in the up to 14 days since, with `opened` for the second. Website chat leads (`web_chat`) are answered as a separate number, because the card may move people from the form to the chat. Read only when asked.
 
 **Tests:** new `tests/test_help_button.py`, `test_leads.py`, `test_site_chat.py`, `test_staff.py`.
 
@@ -78,8 +78,8 @@ Ani left the picks to Claude's suggestion (25 Dec).
 
 1. **One block of code, in both scripts, word for word** (a test compares them). Whichever script runs first makes `window.classHelp`; the other finds it and adds its option. So either script works alone, and neither needs the other.
 2. **When it draws:** once every lead and chat script on the page has reported "here" or "not here", or after 2.5 seconds. A late one joins the card. So a tap never opens the wrong thing because one script was slow.
-3. **With `help` in its settings,** the lead script does not draw its Enquire button and the chat script does not draw its bubble. Each hands over a function that opens its card or panel, on the help button's side. The enquiry form, its notice, its checks and the chat are unchanged.
-4. **An old copy in a visitor's browser** draws its own button as today. For up to an hour a visitor may see two buttons; nothing breaks.
+3. **With `help` in its settings,** the lead script does not draw its Enquire button and the chat script does not draw its bubble. Each hands over a function that opens its card or panel, on the help button's side. The enquiry form, its notice, its checks and the chat are unchanged, and both forms keep sending the page and campaign they send today.
+4. **An old copy in a visitor's browser** draws its own button as today. For a few minutes a visitor may see two buttons; nothing breaks.
 5. **Existing switches and tags:**
 
    | Today | With the help button on |
@@ -88,6 +88,7 @@ Ani left the picks to Claude's suggestion (25 Dec).
    | `button: off`, or `lead-widget` = `button-off` on a page | no enquiry row; the other rows stay |
    | The page has its own Enquire button (`data-class-enquire`, `<InquiryCta>`) | it opens the card as today. The help button stays if it has another option besides enquiry and feedback, and then lists enquiry too; else it steps aside, as Enquire does |
    | `lead-widget` = `off`, `studio-chat` = `off` | that script is not on the page, so its row is missing |
+   | The agent is switched off in Studio (`bot_off`), or chat is not enabled for the site | no chat row; the other rows stay |
    | Feedback switched off, or no Feedback button on the page | no feedback row |
 
 6. **WhatsApp and Call are real links** (`https://wa.me/...`, `tel:...`). The card sits in a shadow root, where the page's click listener sees only the host, so the tap counter must use `event.composedPath()`. Both numbers always count as the site's own. The Ref code and the ask on return then work from the card too. On a site with chat only, the links work and nothing is counted.
@@ -107,7 +108,7 @@ Ani left the picks to Claude's suggestion (25 Dec).
 
 **Files:** `portal/src/pages/teacher/projects/details/features.tsx`, `portal/src/lib/strings.ts`, `portal/whats-new.md`, then the build in `web/app/`.
 
-1. A **Help button** feature under Studio chat: **By tag / On / Off** with what By tag means now ("On, because this project is Internal"), the WhatsApp and call numbers, and the count: "Form enquiries: 12 in the 14 days before, 11 in the 14 days since".
+1. A **Help button** feature under Studio chat: **By tag / On / Off** with what By tag means now ("On, because this project is Internal"), the WhatsApp and call numbers, and the count: "Form enquiries: 12 in the 14 days before, 11 in the 14 days since", and the website chat leads beside it.
 2. While neither the lead card nor Studio chat is on, it says that the button needs one of them, because their script draws it.
 3. While it is on: "Keep an Enquire button in the page itself", with the `data-class-enquire` example to copy.
 4. Docs: `docs/LEADS.md`, `docs/SITE_CHAT.md`, `docs/SITE_FEEDBACK.md`, `docs/API_REFERENCE.md`, `docs/DECISIONS.md`, `CHANGELOG.md`, the `FEATURES.md` row, and "How to test" below completed.
@@ -120,7 +121,7 @@ Enquire moves one tap further away, so a fall is the main risk.
 
 - **Before the apply on live:** each Internal site that depends on enquiries has a clear Enquire button in its page. One without it can be set to Off right after the apply.
 - **Unchanged:** the card that opens by itself, the ask after a call, and one tap when enquiry is the only option.
-- **Measure:** 14 days before against 14 days after, for each Internal site. If there were at least 10 form enquiries before and they fall by more than a fifth, set that site to Off and look at `via`. With fewer than 10, wait a month before judging.
+- **Measure:** 14 days before against 14 days after, for each Internal site. If there were at least 10 form enquiries before and they fall by more than a fifth, look at the website chat leads and at `opened`: if chat did not make up for the fall, set that site to Off. With fewer than 10, wait a month before judging.
 
 ## Going back
 
@@ -130,14 +131,14 @@ Enquire moves one tap further away, so a fall is the main risk.
 ## Depends on
 
 - **`F-lead-capture` (#194) and `F-floating-buttons` (#199)** changed the same two scripts. Both are merged and live, so nothing has to wait for them.
-- **#190 (night rules), before the night.** Without it a night builds one checkpoint and needs Order filled, so this plan would take three nights.
+- **The night rules (#222)** are merged: a night builds the whole plan, on top of the features built before it that night. If one of those changed the same files, build on its version and keep what it added.
 - **`F-design-previews` (#193)** will change the same portal files and `web/app/` when it is built. Whichever merges second rebuilds the portal.
 - No other open pull request touches the files above, apart from `FEATURES.md` and `CHANGELOG.md`.
 
 ## Hard limits
 
 - Nothing changes on a site that is neither Internal nor set to On.
-- The enquiry form's notice, age tick, limits and address stay as they are. No new data about a visitor is kept, apart from `via` on a lead.
+- The enquiry form's notice, age tick, limits and address stay as they are. No new data about a visitor is kept, apart from `opened` on a lead.
 - No change to the kit, `template.yaml`, IAM or `VERSION`. No client name, number or domain in the repo.
 
 ## How to test

@@ -150,7 +150,7 @@ print("  ok  owners and staff set status and notes; other fields are refused; th
 # ---- export: owners only ----
 assert call("GET", "/api/client/leads/export", session=staff)[0] == 403
 status, body, _, logs = call("GET", "/api/client/leads/export", session=owner)
-assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,channel,source,notes,level,last_message"
+assert status == 200 and body["rows"] == 6 and body["csv"].splitlines()[0] == "created,site,name,phone,email,interest,status,level,message,channel,source,utm_source,utm_medium,utm_campaign,page,ref,visits,last_contact,marketing_ok,notes,tags"
 assert "lead_client_export" in logs and "+91" not in logs
 print("  ok  only the business's owner exports, and the export is logged without contents")
 
@@ -227,7 +227,9 @@ print("  ok  totals, this week, the week before and the days cover every lead, w
 
 # ---- members change; a disabled account is out at once; a deleted client is gone ----
 call("POST", "/api/admin/leads/clients/shop", {"members": [{"email": owner_mail, "role": "owner"}]}, admin)
-assert call("GET", "/api/client/leads", session=staff)[0] == 403, "removed from the business"
+status, body, _, _ = call("GET", "/api/client/leads", session=staff)
+assert status == 403, "removed from the business"
+assert "The Google account " + lead_clients.current_client({"headers": {"authorization": "Bearer " + staff}}, T0)["email"] in body["error"], "the refusal names the account"
 assert call("GET", "/api/client/leads", session=owner, now=T0 + lead_clients.CLIENT_SESSION_SECONDS + 1)[0] == 401, "a client session lasts 12 hours"
 status, body, _, _ = call("DELETE", "/api/admin/leads/clients/shop", session=admin)
 assert status == 200 and call("GET", "/api/client/leads", session=owner)[0] == 403
@@ -269,7 +271,9 @@ assert other_mail not in logs and lead_clients.person_id(other_mail) in logs
 assert call("GET", "/api/client/leads", session=body["session"])[0] == 200
 assert identity.get_user("g-1") is None, "no portal user is made for a client"
 claims.update(email=addr("stranger", "nowhere.org"))
-assert call("POST", "/api/client/login", good)[0] == 403, "an address on no client is refused"
+status, body, _, logs = call("POST", "/api/client/login", good)
+assert status == 403, "an address on no client is refused"
+assert claims["email"] in body["error"] and claims["email"] not in logs, "the refusal names the Google account that was used, and the log does not"
 claims.update(email=other_mail, email_verified=False)
 assert call("POST", "/api/client/login", good)[0] == 403, "an unconfirmed address is refused"
 assert call("POST", "/api/client/login", {"code": "x", "verifier": "short"})[0] == 400
@@ -390,3 +394,40 @@ assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": asha, "done": T
 assert call("POST", "/api/client/messages/" + "cd" * 8, {"site": chai, "done": True}, chai_client)[0] == 404, "nor another site's message"
 refused("GET", "/api/client/messages", None, None, 401)
 print("  ok  a business reads and closes only its own visitors' messages")
+
+# ---- add lead: saved once, and a refused write reaches the app as an answer it can read ----
+chai_owner = person("sub-chai", other_mail)
+number = "+91" + "9000012345"
+
+
+def chai_leads():
+    return [x for x in leads._all(chai) if x.get("phone") == number]
+
+
+status, body, _, _ = call("POST", "/api/client/leads", {"phone": number, "interest": "Morning"}, chai_owner, origin=app)
+assert status == 201 and body["outcome"] == "new" and len(chai_leads()) == 1, body
+status, body, _, _ = call("POST", "/api/client/leads", {"phone": number, "interest": "Evening"}, chai_owner, origin=app)
+assert status == 200 and body["outcome"] == "merged" and len(chai_leads()) == 1, body
+assert chai_leads()[0]["interests"] == ["Morning", "Evening"]
+
+
+class Refused(Exception):
+    """Stands for the AccessDeniedException DynamoDB raises; its message quotes the item."""
+
+
+def refuse(item, if_absent=False):
+    raise Refused(f"not allowed to put {item}")
+
+
+real_put, leads._store.put = leads._store.put, refuse
+body_in = {"phone": "+91" + "9000054321", "name": "Private Person"}
+status, body, headers, logs = call("POST", "/api/client/leads", body_in, chai_owner, origin=app)
+assert status == 500 and body == {"error": "Something went wrong. Please try again."}, (status, body)
+assert headers["access-control-allow-origin"] == app and headers["cache-control"] == "no-store"
+assert "client_route_error" in logs and "Refused" in logs and "POST /api/client/leads" in logs, logs
+assert "9000054321" not in logs and "Private" not in logs, "no details of the person in the log"
+status, body, headers, _ = call("POST", "/api/client/leads", body_in, chai_owner, origin="https://evil.example.com")
+assert status == 500 and "access-control-allow-origin" not in headers
+leads._store.put = real_put
+assert not [x for x in leads._all(chai) if x.get("phone") == body_in["phone"]]
+print("  ok  add lead saves a new and a known person once; a refused write is a 500 the client app can read, with no details in the log")

@@ -85,3 +85,5 @@ label.shell-fb-type:has(input:focus-visible) { outline: 3px solid var(--ui-focus
   .shell-fb-foot > .ui-button { flex: 1 1 0; min-height: 44px; }
   @keyframes shell-fb-in { from { transform: translateY(100%); } to { transform: none; } }
 }
+/* The kit's own forms (contact, account): the boxes follow the site's colours in light and dark. */
+.account-form input:where(:not([type=checkbox], [type=radio])), .account-form select, .account-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: var(--ui-space-2); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface); color: var(--ui-text); }
