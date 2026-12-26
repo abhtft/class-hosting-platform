@@ -41,7 +41,7 @@ Kept: counts per day, page and campaign (`leads.tapKeepDays`), and what a random
 
 ## Coverage: is every enquiry captured?
 
-The Leads screen lists each site that collects leads, has contact links, or is tagged **client** or **internal**: card on or off, contact links in its published files, whether a bot's Save lead tool has been heard, taps, leads and the last lead. It warns: "2 sites have contact links that nobody captures." Links are counted when a site is published and when the card is switched, so a site published before this version shows no number until then. Tagging a project client or internal offers to switch its card on; nothing is switched on without a click.
+The Leads screen lists each site that collects leads, has contact links, or is tagged **client** or **internal**: card on or off, contact links in its published files, whether a bot's Save lead tool has been heard, taps, leads and the last lead. It warns: "2 sites have contact links that nobody captures." Links are counted when a site is published, when the card is switched and when the site's own numbers change, so a site published before this version shows no number until then. When the site's own numbers are given on the card, a **Call** or **WhatsApp** link to another number (a "made by" number in a footer) is not counted, because the card ignores its taps; a link whose number cannot be read in the published files (a script builds it) is counted. Tagging a project client or internal offers to switch its card on; nothing is switched on without a click.
 
 ## A site's own forms
 

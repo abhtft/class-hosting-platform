@@ -235,19 +235,20 @@ def follow_up(s):
 
 def set_settings(item, body, now, apply_site=None, links_of=None):
     """Save the project's switch and card texts. When the switch changes, `apply_site(slug, tenant_id, on)` (app.py) adds or removes the script
-    line in the published pages at once, so the switch takes effect without a new publish. `links_of(slug)` (app.py) then counts the contact links in
-    the published files for Coverage. Returns (item, pages changed)."""
+    line in the published pages at once, so the switch takes effect without a new publish. After that, or when the site's own numbers change,
+    `links_of(slug, numbers)` (app.py) counts the contact links in the published files again for Coverage. Returns (item, pages changed)."""
     if not available():
         raise PortalError(409, "Lead analytics is not installed on this platform. Update it with  plan --enable leads  and  apply <id>.")
     before = settings(item)
     merged = {**before, **validate_settings(body)}
     item = portal.db().update(item["pk"], {"leads": merged})
-    changed = 0
-    if apply_site and merged["enabled"] != before["enabled"]:
+    changed, switched = 0, bool(apply_site) and merged["enabled"] != before["enabled"]
+    if switched:
         changed = apply_site(item["slug"], item.get("tenant_id"), merged["enabled"])
+    if switched or merged["numbers"] != before["numbers"]:
         try:
-            found = links_of(item["slug"]) if links_of else None
-        except Exception as error:  # noqa: BLE001 -- the switch is already done; Coverage keeps the last count
+            found = links_of(item["slug"], merged["numbers"]) if links_of else None
+        except Exception as error:  # noqa: BLE001 -- the settings are already saved; Coverage keeps the last count
             log("contact_links", slug=item["slug"], outcome="error", error=type(error).__name__)
             found = None
         if found is not None:

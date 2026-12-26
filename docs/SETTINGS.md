@@ -865,6 +865,7 @@ These numbers are not settings: they are units, facts from a provider, or values
 | `lead_taps.REF_DAYS` | Days a WhatsApp code waits for its message (7): the plan's fixed choice; an older chat is not the same visit. |
 | `lead_taps.MAX_LINK_FILE_BYTES` | Published files larger than this (5 MB) are not searched for contact links, so a huge file never slows a publish. |
 | `lead_taps.MAX_LINK_FILES` | The most published files searched for contact links (300): the switch must answer inside the portal's 29 seconds. |
+| `lead_taps.MIN_NUMBER_DIGITS` | A published link with fewer digits (8, the shortest phone number the card takes) is counted as it is: it is the start of a number a script completes, or too short to compare. |
 | `leads.MAX_TAGS` | The most tags on one lead (10): bounds item size. |
 | `leads.MAX_BODY_BYTES` | The largest form the public API reads (8 KB): a real form is under 2 KB. |
 | `leads.MAX_HTML_BYTES` | HTML pages larger than this (5 MB) are left without the script line, so a huge generated page never slows a publish. |
