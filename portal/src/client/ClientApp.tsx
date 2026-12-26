@@ -2,7 +2,7 @@
 // shares its charts, board and table; its data comes only from /api/client/*, which the server limits to the signed-in person's business.
 import { Bot as BotIcon, Download, Globe, House, LogOut, Plus, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
+import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
@@ -261,6 +261,7 @@ function Dashboard({ section, onSection, nav }: { section: 'home' | 'leads' | 'w
             {data.leads.length ? rows : empty}
             {!every && data.leads.length > FIRST ? <Button size="sm" variant="outline" className="self-center" onClick={() => setEvery(true)}>Show all {data.total}</Button> : null}
           </section>
+          <LeadTaps taps={data.taps} />
           <LeadGraphs counts={counts} points={trend(overview.created.map((created_at) => ({ created_at })))} channels={data.channels}
             onStatus={(status) => { setFilters((f) => ({ ...f, status })); setShowFilters(true); setScreen('all'); onSection('leads'); }} />
         </div>

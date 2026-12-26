@@ -156,6 +156,7 @@ traces.record(_alice, None, "llm", "llm", {"model": "gemini-3.5-flash-lite", "pr
 # Lead analytics with demo leads, so the Leads screens have something to show (any lead seen here is made up)
 import leads  # noqa: E402
 os.environ["LEADS_TABLE"] = "leads"
+os.environ["LEADS_URL"] = "https://leads.example.com"  # the script line of the lead card
 leads._store = portal.MemoryStore()
 
 
@@ -178,6 +179,12 @@ def seed_leads():
                           "note": "Is there a weekend batch?" if n % 7 == 0 else "", "page": "/courses", "ref": "", "utm": sources[n % len(sources)], "click": {},
                           "consent": {"version": "demo", "adult": True, "marketing": n % 4 == 0, "at": created}, "status": statuses[n % len(statuses)],
                           "tags": ["hot"] if n % 9 == 0 else [], "notes": "", "visits": 1 + (n % 5 == 0), "ttl": created + 180 * DAY})
+    # taps on contact links, and a business site whose links nobody captures yet (Coverage warns about it)
+    for i, (slug, page, campaign, kinds) in enumerate((("alice", "/", "dec-batch", {"call": 9, "whatsapp": 14, "email": 2}), ("alice", "/courses", "", {"call": 4, "whatsapp": 3}), ("bob", "/", "", {"call": 5}))):
+        leads._store.put({"pk": f"tap#{slug}#{t0 // DAY:05d}#{i:08x}", "slug": slug, "day": t0 // DAY, "page": page, "campaign": campaign, "ttl": t0 + 30 * DAY, **kinds})
+    for slug, tag, links in (("alice", None, {"call": 2, "whatsapp": 1, "email": 1}), ("frank", "internal", {"call": 1, "whatsapp": 1, "email": 0})):
+        tid = next(k for k, v in portal.db().items.items() if k.startswith("tok#") and v.get("slug") == slug)
+        portal.db().update(tid, {"contact_links": {**links, "at": t0}, **({"store": {"tag": tag}} if tag else {})})
     import lead_clients  # noqa: E402
     lead_clients.save_client("alice-studio", {"name": "Alice Studio", "sites": ["alice"], "members": [{"email": "owner" + "@" + "example.com", "role": "owner"}]}, t0)
 

@@ -10,6 +10,8 @@
   GET    /v1/files                       names and sizes
   GET    /v1/files/{name}                -> a short-lived download link
   DELETE /v1/files/{name}
+  POST   /v1/leads                       body {"phone" or "email", "name"?, "interest"?, "note"?, "page"?, utm...}  an entry of the site's own form
+                                     becomes a lead of this site (lead_intake.py)  -> {"saved": true or false, "outcome": "<code>"}
   POST   /v1/visitor/forget-leads    body {"email"}  a visitor deleted their account: remove this site's leads with that e-mail (leads.py)
 
 Every call: key check, token must be active, teacher switch must be on, then one operation off the allowance. Every error is JSON:
@@ -71,6 +73,18 @@ def forget_leads(item, body, now):
         raise ApiError(error.status, "bad_request", str(error))
 
 
+def save_lead(item, body):
+    """An entry of the site's own form becomes a lead (kit helper class_leads). The site comes from the key: a "site" in the body is ignored.
+
+    Always 200 with an outcome unless the body itself is wrong, so a site whose lead card is off, or a repeat, is not an error in the app."""
+    import lead_intake
+    try:
+        outcome = lead_intake.send(item["slug"], body)
+    except ValueError as error:
+        raise ApiError(400, "bad_request", str(error))
+    return {"saved": outcome in ("new", "merged"), "outcome": outcome}
+
+
 def handler(event, context=None, now=None):
     now = int(now if now is not None else time.time())
     method = event["requestContext"]["http"]["method"]
@@ -92,6 +106,8 @@ def handler(event, context=None, now=None):
             return reply(200, **storage.delete_value(item, one.group(1), one.group(2), now))
         if many and method == "GET":
             return reply(200, **storage.list_values(item, many.group(1), query.get("after"), query.get("limit")))
+        if (method, path) == ("POST", "/v1/leads"):
+            return reply(200, **save_lead(item, parse_body(event)))
         if (method, path) == ("POST", "/v1/visitor/forget-leads"):
             return reply(200, **forget_leads(item, parse_body(event), now))
         if (method, path) == ("POST", "/v1/files/upload-url"):

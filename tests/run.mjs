@@ -60,6 +60,20 @@ await step('lead card script: the Enquire button anywhere (data-class-enquire), 
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('contact taps and Coverage: what is counted and what is not, rate limits, nothing about the person kept, contact links in published files, the warning', () => {
+  const r = spawnSync(python, [join(here, 'test_lead_taps.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+await step('leads from a site\'s own form, the import of old enquiries, outside sites: the site from the key, a dry run by default, the same person once, only counts printed', () => {
+  let r = spawnSync(python, [join(here, 'test_lead_intake.py')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const test of ['test_leads_import.mjs', 'test_lead_fixture.mjs']) {
+    r = spawnSync('node', [join(here, test)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${test}\n${r.stderr || r.stdout}`);
+  }
+});
+
 await step('leads summary: off by default, status times, exact counts, site chat counters', () => {
   const r = spawnSync(python, [join(here, 'test_leads_summary.py')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);

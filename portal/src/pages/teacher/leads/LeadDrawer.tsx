@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { ask } from '@/lib/ask';
 import { dateTime } from '@/lib/format';
-import { CHANNEL, LEAD_WORDS, LEVEL } from '@/lib/lead-words';
+import { CHANNEL, LEAD_WORDS, LEVEL, TAP_WORDS, tappedWords } from '@/lib/lead-words';
 import { STATUSES, parseTags, sourceOf, whatsappLink, type Lead, type Status } from '@/lib/leads';
 import { S, VERBS } from '@/lib/strings';
 import { toast } from '@/lib/toast';
@@ -85,6 +85,7 @@ export function LeadDrawer({ lead, open, onClose, onStatus, onDelete, onSave }: 
               {lead.needs_reply ? <Fact label={LEAD_WORDS.columns.needsReply}>✓</Fact> : null}
               <Fact label={D.source}>{sourceOf(lead)}</Fact>
               {lead.page ? <Fact label={D.page}>{lead.page}</Fact> : null}
+              {lead.tapped?.length ? <Fact label={TAP_WORDS.tapped}>{tappedWords(lead.tapped)}</Fact> : null}
               <Fact label={D.visits}>{lead.visits ?? 1}</Fact>
               <Fact label={D.received}>{dateTime(lead.created_at)}</Fact>
               {lead.updated_at && lead.updated_at !== lead.created_at ? <Fact label={D.updated}>{dateTime(lead.updated_at)}</Fact> : null}

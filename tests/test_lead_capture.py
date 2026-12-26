@@ -21,6 +21,7 @@ import chatwoot_core  # noqa: E402
 import chatwoot_registry as registry  # noqa: E402
 import chatwoot_store as cs  # noqa: E402
 import lead_intent  # noqa: E402
+import lead_taps  # noqa: E402
 import leads  # noqa: E402
 import leads_chat  # noqa: E402
 import portal  # noqa: E402
@@ -112,4 +113,56 @@ assert chatwoot_api.lead_site({"agent_id": "plain"}, deps) is None, "a bot with 
 assert chatwoot_core.contact_of({"sender": {"type": "contact", "name": "A", "phone_number": "+91999"}}) == {"name": "A", "phone": "+91999"}
 assert chatwoot_core.contact_of({"sender": {"type": "agent_bot", "name": "B"}}) == {}
 print("  ok  the Save lead tool names the site; without it, or without lead analytics, nothing is captured")
+
+# ---- a WhatsApp message that came from a tap on the site (CP3) ----
+assert leads_chat.take_code("Hi, the fees? (Ref ABC234)") == ("Hi, the fees?", "ABC234") and leads_chat.take_code("(Ref ABC234)") == ("Hello", "ABC234")
+assert leads_chat.take_code("I am (Ref abc) (Ref ABCDEFG) fine") == ("I am (Ref abc) (Ref ABCDEFG) fine", "") and leads_chat.take_code(None) == (None, "")
+TAP = {"kind": "whatsapp", "page": "/fees", "utm_campaign": "diwali", "utm_source": "meta", "vid": "a1b2"}
+shop = leads.site_item("shop")
+portal._store.put({"pk": "slug#other", "token": "b" * 64})
+portal._store.put({"pk": "tok#" + "b" * 64, "slug": "other", "expires_at": T0 + 999 * DAY, "leads": {"enabled": True}})
+tapped = lambda code, item=shop, now=T0: lead_taps.count(item, {**TAP, "code": code}, f"https://{item['slug']}.example.com", "2.2.2.2", now)  # noqa: E731
+leads._store = portal.MemoryStore()
+assert tapped("ABC234") == "counted" and seen("Hi zzq", T0 + 60, code="ABC234") == "new"
+(lead,) = kept()
+assert (lead["page"], lead["utm"], lead["vid"], lead["tapped"], lead["channel"]) == ("/fees", {"utm_source": "meta", "utm_campaign": "diwali"}, "a1b2", ["whatsapp"], "whatsapp")
+assert set(leads._store.get("waref#ABC234")) <= {"pk", "count", "ttl", "updated_at"}, "a used code is emptied"
+assert leads._store.get("chatseen#shop")["at"] == T0 + 60, "Coverage sees that the bot's Save lead works"
+other = lambda **more: seen("hi", T0 + 90, phone="", **more)  # noqa: E731
+other(contact_id=1, code="ABC234")
+assert tapped("QQQ222", leads.site_item("other")) == "counted"
+other(contact_id=2, code="QQQ222")
+other(contact_id=3, code="ZZZ999")
+tapped("DDD444", now=T0 - 8 * DAY)
+other(contact_id=4, code="DDD444")
+assert all(x["page"] == "" and x["utm"]["utm_source"] == "chat" and "tapped" not in x for x in kept() if x["contact"] != "cw:mds:9"), "used, another business's, unknown and old codes"
+assert leads._store.get("waref#QQQ222")["slug"] == "other", "another business's code is left for its own chat"
+tapped("EEE555")
+seen("again", T0 + 95, phone="", contact_id=1, code="EEE555")
+assert [(x["page"], x["utm"]["utm_campaign"], x["tapped"]) for x in kept() if x["contact"] == "cw:mds:1"] == [("/fees", "diwali", ["whatsapp"])], "someone who wrote before gets it too"
+lead_taps.count(shop, {**TAP, "page": "/new", "utm_campaign": "later", "code": "FFF666"}, "https://shop.example.com", "2.2.2.2", T0)
+seen("more", T0 + 96, code="FFF666")
+assert [(x["page"], x["utm"]["utm_campaign"]) for x in kept() if x["contact"] == "cw:mds:9"] == [("/fees", "diwali")], "the first source stays"
+print("  ok  the WhatsApp code gives the lead its page and campaign, once; used, old, unknown and other businesses' codes do nothing")
+
+heard, asked = [], []
+nothing = lambda *a, **k: None  # noqa: E731
+plain = types.SimpleNamespace(begin=lambda *a: True, finish=nothing, get=nothing, put=nothing)
+real = {name: getattr(chatwoot_api, name) for name in ("answer", "write_trace", "lead_site")}
+chatwoot_api.answer = lambda event, deps, now: heard.append(event["text"]) or {"status": "failed", "reason": "test", "metrics": {}}
+chatwoot_api.write_trace = lambda event, *a: heard.append(event["text"]) or {}
+chatwoot_api.lead_site = lambda *a: {"site": "shop", "tenant_id": "mds"}
+leads_chat._client["c"] = types.SimpleNamespace(invoke=lambda **k: asked.append(json.loads(k["Payload"])))
+job = {"agent_id": "desk", "message_id": 5, "conversation_id": 6, "account_id": 1, "inbox_id": 2, "contact_id": 9, "channel": "whatsapp"}
+for text in ("Hi, the fees? (Ref ABC234)", "Hi"):
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            chatwoot_api.worker({**job, "text": text}, now=T0, deps=types.SimpleNamespace(store=plain))
+    except chatwoot_api.ReplyFailed:
+        pass
+for name, fn in real.items():
+    setattr(chatwoot_api, name, fn)
+assert heard == ["Hi, the fees?"] * 2 + ["Hi"] * 2, heard
+assert [(a["text"], a.get("code")) for a in asked] == [("Hi, the fees?", "ABC234"), ("Hi", None)]
+print("  ok  the bot and its trace never see the code; only the leads function gets it")
 print("lead capture: all checks passed")

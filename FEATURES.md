@@ -4,7 +4,7 @@ Every feature and plan, newest first, whichever tool did the work (Claude, Antig
 
 Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features) mirrors this table, newest first. For what is built and how well it is proven by area, see [docs/STATUS.md](docs/STATUS.md). Work started before 13 December 2026 is in [docs/WORK_TRACKER.md](docs/WORK_TRACKER.md).
 
-**Last checked:** 24 Dec 2026, through PR #189 plus `F-preview` (seed preview from live) (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
+**Last checked:** 25 Dec 2026, through PR #189 plus `F-preview` (seed preview from live) and `F-lead-capture` (`main` is at release `v3.1.0`, `develop` is at `3.2.0-dev`). Newer rows come with their own PRs.
 
 **Night runs:** Ani picks what Claude Code builds at night in the Google Sheet "Night runs - features for Claude Code", not here. A row runs only when its Order and Model are both filled. How it works: [docs/NIGHT_RUNS.md](docs/NIGHT_RUNS.md).
 
@@ -12,6 +12,8 @@ Ani's tracker sheet in Drive ("Teacher platform - feature tracker", tab Features
 
 | Date | Feature | State | PRs (tool) | Next for Ani |
 |---|---|---|---|---|
+| 25 Dec | **F-floating-buttons** The Enquire button and the chat bubble start above a site's own bottom menu, so they no longer cover it on a phone | Live (3.2.1) | #199 (Claude) | Look at it on a real phone |
+| 24 Dec | **F-lead-capture** Every enquiry reaches the Leads tab: taps on call, WhatsApp and e-mail links, a card that asks on return, Coverage, a site's own forms, an import, outside sites, and WhatsApp chats with their page and campaign (CP1 to CP3; plan: [docs/plans/F-lead-capture.md](docs/plans/F-lead-capture.md)) | PR open | this PR (Claude) | Review and merge, dev `plan`/`apply`, `portal-publish`, then the [test](docs/learning/testing/LEAD_CAPTURE_TESTING.md). P4 (call numbers) is not built |
 | 24 Dec | **F-preview** `save-live` and clicking the Preview link on an unpreviewed live project seed its preview from live (with Version 1), and `verify` checks `-preview` hosts cleanly | PR open | this PR (Antigravity) | Merge, dev `plan`/`apply`, `save-live`, test on dev, then release 3.2.0 |
 | 24 Dec | **F-preview** `PreviewEnabled` defaults to `true` for platforms with a domain (template, new installs, and account transfers; inactive without `RootDomain`) | Merged (`develop`, on dev) | #189 (Antigravity) | Test on dev, then release 3.2.0 |
 | 24 Dec | **F-preview** Preview addresses use `<slug>-preview.<domain>` so the existing `*.<domain>` certificate and DNS record cover them with no second wildcard (`*-preview` slugs and public names refused) | Merged | #188 (Antigravity) | Release 3.2.0 |

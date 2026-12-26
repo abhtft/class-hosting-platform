@@ -1,7 +1,7 @@
 // Leads and feedback: the user's own site's numbers, graphs and leads in the same parts as the owner's and a client's screens, read only
 // (masked contacts unless an admin chose otherwise), then the visitor feedback card.
 import { Inbox } from 'lucide-react';
-import { LeadGraphs, LeadKpis } from '@/components/leads/LeadSummary';
+import { LeadGraphs, LeadKpis, LeadTaps } from '@/components/leads/LeadSummary';
 import { PageHeader } from '@/components/shell/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,6 +33,7 @@ function Leads() {
     <>
       <LeadKpis total={overview.total} totalSub={L.followUp} fresh={st.new ?? 0} week={overview.week} weekBefore={overview.week_before}
         won={st.won ?? 0} closed={(st.won ?? 0) + (st.lost ?? 0)} />
+      <LeadTaps taps={d.taps} />
       <div className="mb-6">
         <LeadGraphs counts={st as Partial<Record<Status, number>>} points={trend(overview.created.map((created_at) => ({ created_at })))} channels={d.channels ?? {}} links={links} />
       </div>

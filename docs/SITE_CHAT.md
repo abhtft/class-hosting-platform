@@ -11,6 +11,8 @@ A site shows the bubble only when **both** are true:
 1. In **Studio**, the business's agent lists the site under **Show on websites** (agent field `websites`, up to 10 site names). The first business to list a site keeps it; another business gets "site taken".
 2. In the **teacher portal**, the project's drawer has **Studio chat** switched on. The switch is refused when no agent lists the site, and when the site's `site.json` says `audience.under18: true`. A site with no `site.json` on the live site is treated as for adults and the drawer says "No audience information found".
 
+The bubble starts above a menu or bar fixed to the bottom of the site, so it does not cover its buttons; the open panel may cover it.
+
 Switching off removes the bubble from the live pages at once. A page can opt out with `<meta name="studio-chat" content="off">`.
 
 ## Where the code is

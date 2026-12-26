@@ -10,6 +10,7 @@
     storage.files.put("photo.png", image_bytes, "image/png")  # save a file (up to 5 MB) from your function
     storage.files.upload_url("photo.png", 20000, "image/png") # or let the BROWSER send it: returns {"url", "fields"} for a form POST
     storage.files.list(); storage.files.url("photo.png"); storage.files.delete("photo.png")
+    storage.save_lead({"phone": phone})                       # used by class_leads: an entry of the app's own form becomes a lead
     storage.forget_visitor_leads(email)                       # used by class_account's "delete my account": this site's lead-card entries
 
 On the platform it talks to the class storage with the key the platform gives your function (CLASS_STORAGE_URL, CLASS_STORAGE_KEY): your
@@ -159,7 +160,18 @@ def delete(collection, key):
     return False
 
 
-# ---------- files ----------
+# ---------- leads ----------
+def save_lead(lead):
+    """An entry of the app's own form becomes a lead of this site (class_leads calls it; use class_leads.save). Returns {"saved", "outcome"}.
+
+    On your computer the entry is added to .class-storage/leads.jsonl instead."""
+    if _remote():
+        return _request("POST", "/v1/leads", lead)
+    with open(os.path.join(_folder(), "leads.jsonl"), "a", encoding="utf8") as f:
+        f.write(json.dumps(lead, ensure_ascii=False) + "\n")
+    return {"saved": True, "outcome": "new", "local": True}
+
+
 def forget_visitor_leads(email):
     """A visitor deleted their account: ask the platform to remove this site's lead-card entries with their e-mail (class_account calls it).
 
@@ -171,6 +183,7 @@ def forget_visitor_leads(email):
     return {"deleted": 0, "local": True}
 
 
+# ---------- files ----------
 class _Files:
     def upload_url(self, name, size, content_type="application/octet-stream"):
         """A one-time upload form target. The browser (or your function) POSTs a multipart form to url with every field in `fields`, file last."""

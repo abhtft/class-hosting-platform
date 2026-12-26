@@ -274,6 +274,8 @@ for method, path in (
 ):
     status, data = call(method, path, {}, admin)
     assert status == 403 and data["error"] == "Only the owner can do this.", (method, path, status, data)
+assert call("POST", f"/api/admin/tokens/{TID}/leads", {"heading": "Hi", "origins": ["https://a.example"]}, admin)[0] == 403, "only the owner lets an outside site in"
+assert "a.example" not in json.dumps(db().get("tok#" + TID))
 assert db().get("tok#" + TID).get("revoked") is False, "nothing happened"
 assert call("POST", "/api/admin/staff/pass", {"password": "correct horse", "action": "add", "target": addr("gus")}, admin)[0] == 403, "an admin cannot add admins"
 print("  ok  admins work projects, requests and feedback; every owner-only action answers 403 and changes nothing; admins cannot add admins")

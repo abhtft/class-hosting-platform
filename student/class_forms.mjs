@@ -10,7 +10,8 @@
 //
 // What it does for you (AGENTS.md, "The app baseline"): a form name is 1 to 30 letters, digits and hyphens; up to 12 fields of up to 2000 characters, 6000 in all; at most
 // 5 entries an hour from one visitor (signed in, or the same internet address); the entry is saved in the class-storage collection "forms-<name>" with the time, and
-// the visitor's id only when signed in. Reading the entries is for the owner only. Class storage must be switched on (else 403 not_enabled).
+// the visitor's id only when signed in. An entry of the form named "contact" with a phone number or an e-mail address also becomes a lead in the team's list of
+// enquiries when the lead card is on for this site (class_leads; not for an app that says people under 18 use it). Reading the entries is for the owner only. Class storage must be switched on (else 403 not_enabled).
 import { createHash, randomBytes } from 'node:crypto';
 import * as classAuth from './class_auth.mjs';
 import * as storage from './class_storage.mjs';
@@ -59,6 +60,25 @@ async function registerEntry(user, collection, entryId) {
   }
 }
 
+// A contact entry also reaches the team's list of enquiries (class_leads). An extra: the entry is already saved, and a failure is only logged.
+async function sendLead(event, fields) {
+  try {
+    const under18 = await import('./class_account.mjs').then((m) => m.isUnder18?.() ?? false, () => false);
+    if (under18) return; // an app for people under 18 keeps the least: their messages stay in the app
+    const classLeads = await import('./class_leads.mjs');
+    const reply = fields.reply || '';
+    const referer = Object.entries(event.headers || {}).find(([k]) => k.toLowerCase() === 'referer')?.[1];
+    const page = URL.canParse(String(referer)) ? new URL(referer) : null;
+    await classLeads.save({
+      ...Object.fromEntries(page?.searchParams ?? []),
+      name: fields.name, phone: fields.phone || (reply.includes('@') ? '' : reply), email: fields.email || (reply.includes('@') ? reply : ''),
+      interest: fields.interest, message: fields.message, page: page?.pathname,
+    });
+  } catch (error) {
+    console.log(`class_forms: lead not sent (${error?.name ?? 'error'})`);
+  }
+}
+
 /** Serve the form routes. Resolves to an answer for /forms/..., or null for every other path. */
 export async function handle(event) {
   const path = event.rawPath || '';
@@ -94,6 +114,7 @@ export async function handle(event) {
       const entryId = `${String(Date.now()).padStart(13, '0')}-${randomBytes(4).toString('hex')}`;
       await storage.put(collection, entryId, record);
       if (user) await registerEntry(user, collection, entryId);
+      if (name === 'contact') await sendLead(event, cleaned);
       return answer(201, { ok: true });
     }
     if (method === 'GET' && parts.length === 2 && parts[1] === 'entries') {
