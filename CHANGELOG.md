@@ -4,6 +4,9 @@ For teachers who run their own copy. Each release lists what is new, what (if an
 
 ## Unreleased (3.4.0-dev)
 
+**A simpler release flow (maintainer tools and CI only; no AWS, portal or kit change).** CI runs once per pull request, not twice, and not again after the merge; documents and version bumps get light checks; a pull request into `main` still gets everything. `tools/promote.mjs` leaves the version bump open for the deploy log line, so a release needs two pull requests. `tools/compare_stacks.mjs` lists the switches that differ between two platforms. Guide: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md) section 3.
+- **What you must do:** nothing.
+
 ## 3.3.0
 
 **The bot saves what it says it saved (Lambda only; no AWS resource, permission, parameter or kit change).** While Traces was on, every live answer of a bot was treated as a test chat: its **Save lead** tool told the customer the details were saved and kept nothing, and an answer that uses a tool had 22 seconds instead of 45. Now only a real test (Studio's test chat, a test suite, a teach session, a client's trial chat) keeps nothing. Traces are unchanged. Tests: `tests/test_chatwoot_api.py`, `tests/test_chatwoot_orchestrator.py`, `tests/test_chatwoot_executor.py`.

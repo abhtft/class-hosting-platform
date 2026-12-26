@@ -1,16 +1,43 @@
 name: CI
 
-# Platform checks on every push and pull request. No AWS credentials are used or needed:
+# Platform checks, once per pull request (a push trigger would run everything a second time). Documents and version bumps get the light checks,
+# a release pull request into main gets everything (tools/ci_scope.mjs), and the Release workflow runs the suite again on the tag. No AWS credentials are used or needed:
 # the suite runs against in-memory fakes, and the template is only linted, never deployed.
 on:
-  push:
   pull_request:
+  workflow_dispatch: # by hand, on any branch: the full run
+
+# a newer push to the same pull request replaces the run in progress
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.scope.outputs.test }}
+      portal: ${{ steps.scope.outputs.portal }}
+      visit: ${{ steps.scope.outputs.visit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: scope
+        shell: bash # with pipefail: a failure here fails CI instead of skipping jobs quietly
+        env:
+          BASE: ${{ github.base_ref }}
+          FROM: ${{ github.event.pull_request.base.sha }}
+          TO: ${{ github.event.pull_request.head.sha }}
+        run: node tools/ci_scope.mjs --base "$BASE" --from "$FROM" --to "$TO" | tee -a "$GITHUB_OUTPUT"
+
+  # Always reports, light or full, so it can be the required check of a branch rule
   test:
+    needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,22 +51,30 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install boto3 cfn-lint
+      - name: Light checks (documents and version numbers only)
+        if: needs.scope.outputs.test == 'light'
+        run: node tools/ci_scope.mjs --run-light
       # W1030 and W2506 are ignored because CertificateArn and WorkerAmiId are plain string parameters on purpose
       - name: Template lint
+        if: needs.scope.outputs.test != 'light'
         run: cfn-lint -i W1030 W2506 -t template.yaml
       # Security scan of the infrastructure; the documented exceptions are in .checkov.yaml
       - name: Template security scan
+        if: needs.scope.outputs.test != 'light'
         run: pip install checkov && checkov -f template.yaml --config-file .checkov.yaml
       - name: Local test suite
+        if: needs.scope.outputs.test != 'light'
         run: node tests/run.mjs 2>&1 | tee test-output.txt; exit ${PIPESTATUS[0]}
       - name: Show failing checks as an annotation
-        if: failure()
+        if: failure() && needs.scope.outputs.test != 'light'
         run: |
           grep -A14 '✖' test-output.txt | head -60 | python -c "import sys; print('::error title=Failing checks::' + sys.stdin.read().replace('%', '%25').replace(chr(10), '%0A'))"
 
   # The visit test on the starter app (student app quality plan, phase 1): builds the template's frontend and opens it in a real browser
   # (Playwright, axe-core, Lighthouse). Warn-only: it never fails CI. The scores show on the run's summary page and in visit-report.json.
   visit:
+    needs: scope
+    if: needs.scope.outputs.visit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -75,6 +110,8 @@ jobs:
   # then the browser tests (sign-in and navigation, axe accessibility, screenshots) against tests/dev_server.py. Screenshots missing from
   # the repository are created on this run and uploaded with the report, so they can be looked at and committed.
   portal:
+    needs: scope
+    if: needs.scope.outputs.portal == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
