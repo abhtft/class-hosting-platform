@@ -82,6 +82,7 @@ function startJob(name, repo, command, flags) {
 
 const PATH = { type: 'string', description: 'The platform repository folder (absolute path). Leave out to use the folder open in the editor.' };
 const PROFILE = { type: 'string', description: 'The AWS CLI profile (the account to use). Leave out to use the one chosen at install or the default.' };
+const STACK = { type: 'string', description: 'Which platform (CloudFormation stack), for example student-hosting. Needed when the folder knows more than one: ask the teacher which, never guess.' };
 const CONFIRM = { type: 'boolean', description: 'true only after the teacher agreed' };
 const TOOLS = [
   { name: 'platform_check_environment', description: 'Check that this computer and the AWS account are ready: Node, the AWS CLI, which account, CloudFront access. Changes nothing. Run it before install.',
@@ -97,7 +98,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH }, required: ['confirm'], additionalProperties: false },
     run: async (a) => (a.confirm === true ? show(await runSetup(repoFor(a.path), 'editor-update', ['--yes'], { timeoutMs: 60000 })) : { ok: false, text: 'Not updated. Tell the teacher which version the editor tools will move to, ask, then call again with confirm=true.' }) },
   { name: 'platform_install', description: 'Install the platform into the teacher\'s AWS account (CloudFront, S3, Lambda, DynamoDB; costs are small and idle cost is near zero). IMPORTANT: first run platform_check_environment, tell the teacher which AWS account it will use (this tool also reports the account number when you call it without confirm), and call this with confirm=true only after they say yes. With no domain it uses free cloudfront.net addresses (best for a first try). With a domain it first returns a DNS record for the certificate, then the DNS records for the sites; the teacher adds them at their DNS host. Runs in the background: use platform_job_status.',
-    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE, stack: { type: 'string', description: 'Stack name (default student-hosting)' },
+    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE, stack: STACK,
       domain: { type: 'string', description: 'Optional domain for student sites, for example apps.example.com' }, features: { type: 'array', items: { type: 'string', enum: FEATURES }, description: 'Which features to install (default: all of them; each stays off for every student until the teacher switches it on for that student)' }, dry_run: { type: 'boolean', description: 'only list what would run' } }, required: ['confirm'], additionalProperties: false },
     run: async (a) => {
       const where = await accountNote(repoFor(a.path), a);
@@ -108,7 +109,7 @@ const TOOLS = [
       return { ...started, text: `${where}. ${started.text}` };
     } },
   { name: 'platform_finish_domain', description: 'Step two of a domain install: attach the portal address once the DNS records returned by install have been added. IMPORTANT: ask the teacher whether the records are added; confirm=true only after they say yes. Runs in the background: use platform_job_status.',
-    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE }, required: ['confirm'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE, stack: STACK }, required: ['confirm'], additionalProperties: false },
     run: async (a) => {
       const where = await accountNote(repoFor(a.path), a);
       if (a.confirm !== true) return { ok: false, text: `Not done. This would go to: ${where}. Ask the teacher whether the DNS records are added, then call again with confirm=true.` };
@@ -116,10 +117,10 @@ const TOOLS = [
       return { ...started, text: `${where}. ${started.text}` };
     } },
   { name: 'platform_plan_update', description: 'Show, in plain words, what updating the account to the version in the repository (after `git pull`) would change, or what switching one feature on or off would change. Changes nothing. Returns a plan_id. Tell the teacher the summary; if "blocked" is true explain nothing was changed and why.',
-    inputSchema: { type: 'object', properties: { path: PATH, profile: PROFILE, enable: { type: 'string', enum: FEATURES }, disable: { type: 'string', enum: FEATURES } }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { path: PATH, profile: PROFILE, stack: STACK, enable: { type: 'string', enum: FEATURES }, disable: { type: 'string', enum: FEATURES } }, additionalProperties: false },
     run: async (a) => show(await runSetup(repoFor(a.path), 'plan', [...flagsFor(a), ...(a.enable ? ['--enable', a.enable] : []), ...(a.disable ? ['--disable', a.disable] : [])], { timeoutMs: 600000 })) },
   { name: 'platform_apply_update', description: 'Run exactly the plan that platform_plan_update showed (give its plan_id), then publish the portal pages, student kit and MCP package. IMPORTANT: read the plan to the teacher and call this with confirm=true only after they say yes. A changed or old plan is refused; data-holding resources are never replaced. Runs in the background: use platform_job_status. When it has finished, tell the teacher the `editorCommand` from the result (if any): they run it in their terminal and restart the editor so these tools use the new version.',
-    inputSchema: { type: 'object', properties: { confirm: CONFIRM, plan_id: { type: 'string', description: 'The plan_id from platform_plan_update' }, path: PATH, profile: PROFILE }, required: ['confirm', 'plan_id'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { confirm: CONFIRM, plan_id: { type: 'string', description: 'The plan_id from platform_plan_update' }, path: PATH, profile: PROFILE, stack: STACK }, required: ['confirm', 'plan_id'], additionalProperties: false },
     run: async (a) => {
       if (!/^[0-9a-f]{8,64}$/.test(String(a.plan_id))) return { ok: false, text: 'plan_id must be the id that platform_plan_update returned.' };
       const where = await accountNote(repoFor(a.path), a);
@@ -128,7 +129,7 @@ const TOOLS = [
       return { ...started, text: `${where}. ${started.text}` };
     } },
   { name: 'platform_publish_portal', description: 'Publish the portal pages, the student kit and the MCP package from the repository again (no AWS stack change). IMPORTANT: ask first; confirm=true only after they say yes.',
-    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE }, required: ['confirm'], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { confirm: CONFIRM, path: PATH, profile: PROFILE, stack: STACK }, required: ['confirm'], additionalProperties: false },
     run: async (a) => {
       const where = await accountNote(repoFor(a.path), a);
       if (a.confirm !== true) return { ok: false, text: `Not published. This would go to: ${where}. Tell the teacher this account number, ask, then call again with confirm=true.` };
