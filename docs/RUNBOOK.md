@@ -11,6 +11,9 @@ node tests/run.mjs
 One adapter test file alone: `python tests/test_chatwoot_runtime.py` (also `_api`, `_admin`, `_media`, `_teach`, `_suite`, `_handover`, `_core`, `_ctl`, `test_template_chatwoot.py`, `test_settings.py`).
 After editing `config/settings.json` run `python tools/gen_settings.py` (it rewrites `lambda/platform_settings_data.py` and `docs/SETTINGS.md`).
 
+## Which platform a command reaches
+`setup.mjs` and `admin.mjs` take `--stack <name>` (or `STACK_NAME`). When this folder knows two or more platforms and none is named, a command that changes something, and `plan`, asks which one (or is refused where it cannot ask). Read the first line, `Stack: ..., AWS account: ....`, before answering any later question. Details: `docs/TEACHER_SETUP.md`, section 14.
+
 ## Before every deploy
 
 1. Work from a clean committed tree: `git worktree add --detach <folder> HEAD` and package from there, never from a dirty working folder.
@@ -43,6 +46,12 @@ python tools/chatwoot_ctl.py --table <ChatwootTableName> --worker <ChatwootWorke
 
 - A bad version: `set-live` an earlier version number (versions never change). Retire a version only when it is not live and not the last one.
 - A stuck message: the sweeper hands it to a person every 10 minutes.
+
+## Expired sites: the daily clean-up
+
+- Every night (03:00 UTC) the clean-up function moves each project past expiry and grace from `sites/<slug>/` (and `previews/<slug>/`) to `archive/`, takes the public name's copy offline and never deletes an archive. A failed run is safe to repeat.
+- Bring a site back: **Extend** the project in the admin console; the files return from the archive.
+- If a run stopped halfway and the project was extended before the next run, the files are split between `sites/<slug>/` and `archive/<slug>/`: publish the site again, or copy the archive back by hand.
 
 ## A person's project token (card tokens)
 - Logs of the portal function, one JSON line per event with key `access`: `card_token_made`, `card_token_shown`, `card_token_replaced`, `project_opened`, `card_refused` (not a member), `card_token_unshowable` (the signing secret changed), `card_token_busy`. Each has `site_id` and `user_id` (the account id, not an address); no line holds a token.
@@ -197,6 +206,13 @@ Logs (CloudWatch, the portal function): one line per event, JSON, with `"portal"
 ## Claude connector
 
 Switch: `node setup.mjs plan --enable connector`, then `apply <plan id>`. Check: `https://<portal>/.well-known/oauth-authorization-server` shows JSON (it says "Not found" while off). Logs: the portal function, lines `connector_*`. Full guide: `docs/CLAUDE_CONNECTOR.md`.
+
+## A site's `/api` answers `backend_starting` or `no_backend`
+
+- **`503 backend_starting`** (with `retry-after: 3`): AWS is still making a new backend, or a preview's variables are not in place yet. A first backend takes a few seconds and then answers by itself; nobody has to open the project. An update of a running backend never shows this: the old code answers until the new code is in place.
+- **It lasts longer than a minute:** open the project's backend card, or ask `site_status` in the chat. That asks AWS once, writes a preview's variables, and shows the reason if the deployment failed. Then publish again. Lambda itself can leave a new function in `Pending`; publishing again clears it.
+- **`404 no_backend`:** there is no backend on that side, it was removed, or its last deployment failed (the backend card shows the reason).
+- **Logs:** a publish or undo from a chat writes one line of the portal function, `{"portal": "connector_backend", "slug", "side", "state", "ms"}`. `state` is what the wait of at most 8 seconds ended with; `creating` there is not an error. `error` names the kind of AWS or database error of the last look. The publish itself was done before this line.
 
 ## Documentation and feedback (portals and student apps)
 

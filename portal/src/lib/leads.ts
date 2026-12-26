@@ -6,7 +6,7 @@ import { countBy, type Lead, type Status, type Taps } from './lead-model';
 
 export * from './lead-model';
 
-export type LeadSite = { slug: string; total: number; new: number; won: number; week: number; last_at: number; enabled: boolean };
+export type LeadSite = { slug: string; total: number; new: number; won: number; week: number; last_at: number; enabled: boolean; id?: string };
 export type LeadsData = {
   available: boolean; leads: Lead[]; total: number; cut: boolean; sites: LeadSite[]; sources: Record<string, number>;
   class: { institute?: string; privacy_url?: string; marketing?: boolean } | null; retention_days: number;

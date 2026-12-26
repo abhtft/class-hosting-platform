@@ -2,6 +2,7 @@
 export const WORDS = {
   followUp: 'Follow up now',
   markReplied: 'Mark as replied',
+  accessEnded: 'Your access has ended',
   how: 'How they got in touch',
   asked: 'What they asked',
   signInTitle: 'Your leads and your bot',

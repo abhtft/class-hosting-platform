@@ -173,3 +173,56 @@ event = {"routeKey": "POST /upload-url", "headers": {"x-deploy-key": "alice.s3cr
 assert app.handler(event, None)["statusCode"] == 200
 
 print("test_portal_deploy.py: all passed")
+
+# ---- a clean-up that stops halfway and runs again never deletes from the archive ----
+def under(prefix):
+    return sorted(k[len(prefix):] for k in store if k.startswith(prefix))
+
+
+# the move finishes, the next step fails (here: the read of the public name, as on the live platform), and the job runs again
+late, late_id = new_site("late", -9)
+store[f"sites/{late}/assets/a.js"] = {"Body": b"1"}
+real_alias_of = app.alias_of
+app.alias_of = lambda name: (_ for _ in ()).throw(RuntimeError("AccessDenied"))
+assert portal.sweep(now)["failed"] == [f"{late}: AccessDenied"]
+assert not portal.db().get(f"tok#{late_id}").get("archived")
+assert portal.sweep(now)["failed"] == [f"{late}: AccessDenied"]
+app.alias_of = real_alias_of
+assert late in portal.sweep(now)["archived"]
+assert under(f"archive/{late}/") == ["assets/a.js", "index.html"] and not under(f"sites/{late}/")
+
+# more than 1,000 files and a delete call that fails partway: index.html goes first, so the second run never treats the archive as old
+real_delete_objects = app.s3.delete_objects
+for failing_call in (1, 2, 3):
+    store.clear()
+    names = sorted(["index.html"] + [f"assets/{i:04d}.js" for i in range(2100)])
+    store.update({f"sites/big/{n}": {"Body": n.encode()} for n in names})
+    calls = []
+
+    def flaky(Bucket, Delete):
+        calls.append(len(Delete["Objects"]))
+        if len(calls) == failing_call:
+            raise RuntimeError("stopped")
+        real_delete_objects(Bucket=Bucket, Delete=Delete)
+
+    app.s3.delete_objects = flaky
+    try:
+        app.archive_site("big")
+        raise AssertionError("the move should have stopped")
+    except RuntimeError as error:
+        assert str(error) == "stopped"
+    app.s3.delete_objects = real_delete_objects
+    app.archive_site("big")
+    assert under("archive/big/") == names and not under("sites/big/"), failing_call
+    assert all(store[f"archive/big/{n}"]["Body"] == n.encode() for n in names)
+
+# an expired project with a public name loses that copy as well
+store.clear()
+named, named_id = new_site("named", -9)
+portal.db().put({"pk": f"slug#{named}", "token": named_id})
+portal.db().update(f"tok#{named_id}", {"alias": "named-shop"})
+store["sites/named-shop/index.html"] = {"Body": b"named"}
+assert named in portal.sweep(now)["archived"]
+assert not under("sites/named-shop/") and under(f"archive/{named}/") == ["index.html"]
+assert ["/sites/named-shop/*", "/named-shop/*"] in invalidations
+print("  ok  a half-done move never deletes from the archive, and the public name goes offline")

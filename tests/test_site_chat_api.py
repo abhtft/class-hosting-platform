@@ -58,13 +58,13 @@ def data(result):
 # ---------------------------------------------------------------- the script, the preflight, unknown routes
 fake = Fake()
 r, _ = call(fake, "GET", "/v1/chat.js")
-assert r["statusCode"] == 200 and r["headers"]["content-type"].startswith("text/javascript") and "max-age=3600" in r["headers"]["cache-control"]
+assert r["statusCode"] == 200 and r["headers"]["content-type"].startswith("text/javascript") and "max-age=300" in r["headers"]["cache-control"]
 assert "studio-chat" in r["body"] and "sessionStorage" in r["body"]
 r, _ = call(fake, "OPTIONS", "/v1/chat")
 assert r["statusCode"] == 204
 r, _ = call(fake, "GET", "/v1/nope")
 assert r["statusCode"] == 404
-print("  ok  the script (cached an hour), the preflight, unknown routes")
+print("  ok  the script (cached five minutes), the preflight, unknown routes")
 
 # ---------------------------------------------------------------- the config
 r, _ = call(fake, "GET", "/v1/chat/config", query={"site": "basera"})
@@ -132,6 +132,13 @@ r, log = call(fake, "POST", "/v1/chat", msg, ip="10.0.0.4")
 assert data(r)["route"] == "limit" and len(fake.asked) == 3 and '"outcome": "limit_site"' in log
 os.environ.pop("SITE_CHAT_PER_SITE_DAY")
 print("  ok  limits: 20 per visitor connection per hour and the site's day limit; over a limit one fixed line and the lead form, no model")
+
+fake = Fake()
+fake.links["basera"] = {**fake.links["basera"], "off": True}
+r, log = call(fake, "POST", "/v1/chat", msg)
+assert data(r) == {"reply": rules.LINES["off"], "route": "off", "lead": True} and not fake.asked and '"outcome": "bot_off"' in log
+assert data(call(fake, "GET", "/v1/chat/config", query={"site": "basera"})[0])["enabled"] is False, "a bot switched off in Studio: no bubble"
+print("  ok  a bot switched off in Studio: no bubble, and a cached page gets the off line with the enquiry form")
 
 # ---------------------------------------------------------------- the worker's answers
 for answer, route, outcome in (({"result": {"reply": "A person will reply.", "route": "books", "handover": True}}, "handover", "handover"),

@@ -5,7 +5,7 @@ An add-on, **off by default twice over**: the platform part is installed only wi
 ## What it does
 
 - **On the student's site:** a small round **Enquire** button in the corner (a chat symbol; the word shows on hover, on keyboard focus and for a few seconds on a visitor’s first view), and a card (never full-screen) that opens by itself at most once a week per visitor: half-way down the page or after a wait (default 20 s), after a wait only, when the mouse leaves the page (desktop), or never (button only). A card that opens by itself does not take the keyboard, and it waits while the visitor is typing in one of the page’s own fields. It asks for a name, a phone number or e-mail, an optional "interested in" choice and a short message, and shows the notice and the age line (below). Any form the student marks with `data-lead` opens the same card, filled in from the form, so the visitor still sees the notice. In an app built on the kit's shell (kit 2.22.0 and later) the card waits its turn with the app's other floating things, the Enquire button is hidden where the app places its own `<InquiryCta>` button (which opens the card), and the card takes the app's colours, or grey where the app has none.
-- **For you:** a **Leads** tab with every site's leads in one list, newest first: per-site numbers (total, new, this week, won), where leads came from (`utm_source` / `utm_campaign`, a Meta or Google click, the referring site), search, status (`new`, `contacted`, `qualified`, `won`, `lost`, `spam`), tags and notes, call / e-mail / WhatsApp links, **Export CSV**, delete one lead, and **Delete a person…** (every lead of one phone or e-mail on every site, for a "please delete my details" request).
+- **For you:** a **Leads** tab with every site's leads in one list, newest first: per-site numbers (total, new, this week, won), where leads came from (`utm_source` / `utm_campaign`, a Meta or Google click, the referring site), search, status (`new`, `contacted`, `qualified`, `won`, `lost`, `spam`), tags and notes, call / e-mail / WhatsApp links, **Export CSV** (the same columns as the client app's, times in India time), delete one lead, and **Delete a person…** (every lead of one phone or e-mail on every site, for a "please delete my details" request).
 - **For the student:** a **Leads from your site** card on their page: totals, the last 14 days, sources, and the list with **masked** contacts (`Ri*** · +9198xxxxxx10`) unless you choose **Show students full contacts** for that project.
 
 ## Turning it on
@@ -41,7 +41,7 @@ Kept: counts per day, page and campaign (`leads.tapKeepDays`), and what a random
 
 ## Coverage: is every enquiry captured?
 
-The Leads screen lists each site that collects leads, has contact links, or is tagged **client** or **internal**: card on or off, contact links in its published files, whether a bot's Save lead tool has been heard, taps, leads and the last lead. It warns: "2 sites have contact links that nobody captures." Links are counted when a site is published and when the card is switched, so a site published before this version shows no number until then. Tagging a project client or internal offers to switch its card on; nothing is switched on without a click.
+The Leads screen lists each site that collects leads, has contact links, or is tagged **client** or **internal**: card on or off, contact links in its published files, whether a bot's Save lead tool has been heard, taps, leads and the last lead. It warns: "2 sites have contact links that nobody captures." Links are counted when a site is published, when the card is switched and when the site's own numbers change, so a site published before this version shows no number until then. When the site's own numbers are given on the card, a **Call** or **WhatsApp** link to another number (a "made by" number in a footer) is not counted, because the card ignores its taps; a link whose number cannot be read in the published files (a script builds it) is counted. Tagging a project client or internal offers to switch its card on; nothing is switched on without a click.
 
 ## A site's own forms
 
@@ -96,8 +96,10 @@ A business's chat agent can keep a customer as a lead, on WhatsApp, the site cha
 
 1. The model may call the tool only after the customer said yes to sharing their name and number (the tool's `consent` must be true, and the tool says so to the model). Without it the tool keeps nothing and tells the model to ask first.
 2. The chat worker never writes leads itself: it invokes the leads function (one permission, `lambda:InvokeFunction` on that function, only when lead analytics is installed), which checks the site, the name and the number again and keeps the lead with the same limits as a form. The source is `chat / studio_agent` with the agent's name as the campaign, and the consent says `chat_agent`.
-3. A test chat in Studio checks the name and number the same way and keeps nothing.
-4. If the agent hands warm leads to a person (`handover_on` includes `lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves.
+3. A test chat in Studio checks the name and number the same way and keeps nothing. So do a test suite, a teach session and a client's trial chat. Every other message is a real one, with Traces on or off.
+4. If the agent hands warm leads to a person (`handover_on` includes `warm_lead`), the hand-over comes first and the tool is not reached; leave that out for agents that should take details themselves. On a website chat this loses nothing: the platform keeps the number itself (next section).
+
+**A number typed into a website chat** is kept by the platform itself, before any hand-over and whether or not the model calls the tool: Hot, channel **website chat** (`web_chat`), with the message, the page and the bot as campaign, on the chat's own site (else the tool's). The consent says `chat_number`. The daily limits per person and per site do not drop it; the chat has its own. Rules and sentences: [SITE_CHAT.md](SITE_CHAT.md), "A number typed into the chat".
 
 Nothing the customer wrote is logged: one `lead_chat` line with the site, the business and an outcome code.
 
@@ -146,7 +148,7 @@ A bot with a live **Save lead** tool keeps everyone who writes to it as a lead o
 | Interested | price, timing, availability, one of the site's interests is named, or a site form or Meta ad form was sent |
 | Hot | wants to visit, book or buy, asks for a call (in chat or in a form's message), shares a number in chat, or agreed to be contacted by the bot's Save lead tool |
 
-The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: anonymous website-chat visitors (only through Save lead, with consent), messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
+The level only rises by itself; the team may set any level. **Needs reply** marks a complaint, a request for a person or to delete details; changing the status clears it. The interest is matched from the site's own list (Lead card settings; `Sarees / साड़ी` gives two ways to name one). The message is read for these and dropped: no text is stored or logged. The first reply of a conversation from a person with a number or e-mail adds a short line saying it may be kept (`LEAD_NOTICE`, `lambda/chatwoot_api.py`). Not captured: website-chat visitors who leave no number, messages after a person has taken the conversation over, chats from before this was deployed, and phones not connected to the platform. These are word rules, so some messages will be judged wrongly.
 
 ## The client app: clients.<your domain> (a business sees its own leads)
 
@@ -178,7 +180,7 @@ The app is built from `portal/src/client/` (`cd portal && npm run build`), which
 
 How it is kept apart: a client session (`r: "client"`, its own signing key, 12 hours) opens `/api/client/*` and nothing else, and no portal session opens those routes. The business comes from the signed-in address on every request (`leadmember#<address>` lists their clients), never from the address bar or the body; every lead a client route reads or changes is checked against the client's sites; a removed member or a deleted client loses access at once. A change to a business is stored only if nobody changed it in between (otherwise 409, reload). Calls from another site are allowed only from `https://leads.<your domain>`. Every sign-in, view, change and export is logged with the client id and a short hash of the address, never with contacts. Leads stay when a client is deleted.
 
-Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only (one `PutItem` permission limited to those two key prefixes).
+Records: `leadbiz#<id>` (the client) and `leadmember#<address>` in the leads table, written by the portal function only. The portal function's one `PutItem` permission on that table is limited to four key prefixes: those two, plus `lead#` and `person#` for a lead a business adds (or merges) by hand with **Add lead**.
 
 ## Spam and limits
 

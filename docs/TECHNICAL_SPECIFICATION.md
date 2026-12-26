@@ -566,7 +566,8 @@ flowchart TD
 <!-- /diagram -->
 
 - A **run is counted only at step 8**; slots are released in a `finally` block. A slot counter stuck above zero for 60 seconds (a crash between increment and decrement) heals itself.
-- **Settings cache:** a site with a ready backend is cached for 10 s (teacher changes take effect within about 10 s); a site without one for 2 s (a fresh deploy is served within about 2 s).
+- **Settings cache:** a site with a ready backend is cached for 10 s (teacher changes take effect within about 10 s); a site without one, or with one being updated, for 2 s (a fresh deploy is served within about 2 s).
+- **A backend being updated is served.** A publish saves the state `creating`, and only a status check moves it to `ready`. The gateway does not wait for that: AWS keeps running the old code until the new code is in place, and refuses a function that is still being made (`ResourceConflictException`), which the gateway answers as `503 backend_starting`. The gateway only reads the record, it never changes it.
 - **Request to the function:** an API Gateway HTTP API payload v2 event, with `x-origin-secret`, `x-viewer-ip` and `x-class-side` removed from the headers.
 - **Response shaping:** the function's return value becomes an HTTP response as API Gateway would: a dict with `statusCode` (100 to 599), string headers, string `body` (a non-string body is serialized as JSON), optional `isBase64Encoded` and `cookies`; a plain value becomes `200`. Hop-by-hop headers are dropped; `x-content-type-options: nosniff` and `cache-control: no-store` are added if missing; a response over 1 MB is refused (`502 response_too_large`).
 - **Function failures:** a timeout is `504 function_timeout`; a crash is `502 function_error` (the details stay in the student's own logs, never in the response or platform logs); an unreadable reply is `502 bad_response`; AWS throttling is `429 busy`; any other invoke failure is `502 backend_unavailable`.
@@ -1210,9 +1211,9 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "sweeperCron": "cron(0 3 * * ? *)",
   "s3Lifecycle": { "uploadsExpireDays": 1, "noncurrentVersionDays": 30 },
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews", "clients", "leads", "chat"],
-  "kitVersion": "3.2.1",
-  "mcpPackage": { "version": "3.2.1" },
-  "testSteps": 139,
+  "kitVersion": "3.3.0",
+  "mcpPackage": { "version": "3.3.0" },
+  "testSteps": 142,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter", "leads-errors", "site-chat-errors", "ai-proxy-errors", "workflow-engine-errors"]
 }
@@ -1226,7 +1227,8 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
 |---|---|---|---|
 | 403 | `forbidden` | missing or wrong origin secret, or the token is revoked | |
 | 404 | `not_found` | the path is not `/b/<slug>/...` | |
-| 404 | `no_backend` | no backend deployed, still creating, or removed | |
+| 404 | `no_backend` | no backend deployed, its last deployment failed, or removed | |
+| 503 | `backend_starting` | a new backend is still being made, or a preview's variables are not in place yet; an update of a running backend keeps answering | `retry-after: 3` |
 | 404 | `live_only` | `/_jobs` or `/_feedback` asked on a preview address | |
 | 413 | `payload_too_large` | request body over 1 MB | |
 | 403 | `token_expired` | the student's token has expired | |

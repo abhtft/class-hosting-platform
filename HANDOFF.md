@@ -113,3 +113,80 @@ Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs
 - [ ] `STACK_NAME=<stack> node admin.mjs leads-import <file> --site <zz site>` without `--write`: counts only, and nothing new in Leads.
 - [ ] An admin (not the owner) gets a refusal when saving **Outside sites**.
 - [ ] Then the full test: [docs/learning/testing/LEAD_CAPTURE_TESTING.md](docs/learning/testing/LEAD_CAPTURE_TESTING.md). Its WhatsApp rows need a connected number on the same platform.
+
+## 9. F-client-add-lead (built 25 Dec 2026, night run)
+
+**Add lead** in the client app failed with "Failed to fetch": the portal function could not write `lead#` and `person#` items. Plan: [docs/plans/F-client-add-lead.md](docs/plans/F-client-add-lead.md).
+
+**New AWS resources:** none. **Permission change:** the portal function's (`DeployFunction`) `dynamodb:PutItem` on the leads table now covers `lead#*` and `person#*` as well as `leadbiz#*` and `leadmember#*`. No new parameter, no kit change.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. **Stop** if it removes or replaces anything that holds data. For this feature it shows one changed policy on the portal function (and new Lambda code).
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Prod later, with the next release. The fault is on live now, so an earlier `hotfix/<name>` to `main` is the owner's choice.
+
+**Check after the apply**
+- [ ] Sign in to the dev client app as a test business. **Add lead** with a new test number: the lead is in the list and in the portal's Leads tab.
+- [ ] Add the same number again with another interest: still one lead, with both interests, and no error.
+
+## 10. F-expiry-cleanup (built 25 Dec 2026, urgent: it prevents data loss)
+
+The daily clean-up could delete an expired site's archive. Plan: [docs/plans/F-expiry-cleanup.md](docs/plans/F-expiry-cleanup.md). **Until it is applied, extend any real project that is close to its expiry.**
+
+**New AWS resources:** none. **New permission:** `SweeperFunction` may call `dynamodb:GetItem` on the tokens table, for `slug#*` and `tok#*` items only. No new parameter.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. **Stop** if it replaces or removes anything that holds data. For this feature it shows one changed policy on the clean-up function and new Lambda code.
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Run the check below, then the same plan, review and apply on prod. Do not leave prod for the Sunday train if a real project expires before it.
+
+**Check after the apply**
+- [ ] A `zz-` project with a site and a public name, expiry more than three days back. Run the dev clean-up function once by hand: the site is offline, its files are in `archive/`, the public name's copy is gone.
+- [ ] Run it again: the archive is unchanged.
+- [ ] Extend the project: the site comes back with all its files.
+- [ ] The run's log has no `AccessDenied`.
+
+## 11. F-rehearsal-critical (built 25 Dec 2026, for the release before the account move)
+
+**What changed.** A mobile number typed into a website chat is kept as a hot lead by the platform itself, before any hand-over, and the visitor is told that the team will call ([docs/SITE_CHAT.md](docs/SITE_CHAT.md), "A number typed into the chat"). Lambda code only.
+
+**New AWS resources, permissions or parameters:** none. The chat worker already may invoke the leads function.
+
+**Laptop steps (dev first, prod after the release):**
+
+1. `git checkout develop`, `git pull`
+2. `node setup.mjs plan --profile <dev profile> > plan.txt`, read all of it. Expect changed function code only, nothing added or removed.
+3. `node setup.mjs apply <plan id> --profile <dev profile>`
+
+**After the apply:** in a test site's chat, send a name and number (one Hot lead, the reply promises a call), a number with "save mat karo" (no lead), and "demo chahiye" (asks for name and number). Then a number on WhatsApp (as before). All steps: "How to test" in [docs/plans/F-rehearsal-critical.md](docs/plans/F-rehearsal-critical.md).
+
+## 12. F-backend-after-publish (built 25 Dec 2026, for the 3.3.0 batch)
+
+A site's `/api` no longer answers `no_backend` after a publish, an undo or a first Make live until someone opens the project. The gateway serves a backend that is being updated, a new one says `503 backend_starting` for a few seconds, and a publish or undo from a chat waits up to 8 seconds for the backend. Plan: [docs/plans/F-backend-after-publish.md](docs/plans/F-backend-after-publish.md).
+
+**New AWS resources:** none. **New permissions:** none. No new parameter, no portal page and no kit change.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. Expect code changes of the Lambda functions only. **Stop** if this feature seems to add, remove or replace anything else.
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Prod later, with the release.
+
+**Check after the apply**
+- [ ] On a `zz-` project with a backend, publish a small backend change from a chat. Without opening any status, call `/api/health` every two seconds for a minute: never `no_backend`, and the new answer appears.
+- [ ] Undo from the chat and watch the same way.
+- [ ] On a new project, press Make live for the first time and open the site at once: at most a short `backend_starting`, then the backend answers by itself.
+
+## 13. Release 3.3.0, live apply (26 Dec 2026)
+
+Sections 9 to 12 and #209, #211, #214, #215. Tested together on dev on 26 December. Results, choices, known gaps and the live test: [docs/learning/testing/RELEASE_3_3_0_TESTING.md](docs/learning/testing/RELEASE_3_3_0_TESTING.md).
+
+**New AWS resources:** none. **Permission changes:** the two in sections 9 and 10. No new parameter.
+
+**Order the owner set:** apply 3.3.0 on the live stack in the old account, test it there, and only then move to the new account.
+
+1. `git checkout main && git pull`
+2. `node setup.mjs plan --stack student-hosting --profile <live> > plan-live.txt` and read it. **Stop** if it adds or removes anything, or replaces anything that holds data.
+3. After the owner's yes: `node setup.mjs apply <plan id> --stack student-hosting --profile <live>`, then `verify`. It publishes the portal and the kit too.

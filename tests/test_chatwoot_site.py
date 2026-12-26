@@ -66,6 +66,12 @@ assert status == 409 and body["error"] == "site_taken" and "websites" not in sto
 status, shown = admin.put_agent(store, acme, "desk", {"websites": ["sharma-classes", "rao-tuition"]}, NOW + 2)
 assert status == 200 and store.get("site#sharma-classes")["agent_id"] == "desk" and store.get("site#rao-tuition")["agent_id"] == "desk"
 assert store.get(reg.agent_key("shop"))["websites"] == [], "moved off the other agent"
+# switching the agent off marks its links, so the bubble does not show; on again clears the mark
+assert "off" not in store.get("site#rao-tuition")
+status, _ = admin.put_agent(store, acme, "desk", {"enabled": False}, NOW + 3)
+assert status == 200 and store.get("site#rao-tuition")["off"] is True and store.get("site#sharma-classes")["off"] is True
+status, _ = admin.put_agent(store, acme, "desk", {"enabled": True}, NOW + 3)
+assert status == 200 and "off" not in store.get("site#rao-tuition")
 # a new display name travels to the link; dropping a site drops its link
 status, _ = admin.put_agent(store, acme, "desk", {"display_name": "Front desk"}, NOW + 3)
 assert store.get("site#rao-tuition")["display_name"] == "Front desk"

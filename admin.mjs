@@ -14,7 +14,8 @@
 //   node admin.mjs save-live [list]   keep today's live site of every project as a version, right after previews are switched on (releases.py)
 //   node admin.mjs ai-routes list | set <file.json> | test <priority> | reset   the central AI route list (ai_routes.py)
 //
-// STACK_NAME (default "student-hosting") selects the deployed stack.
+// --stack <name> or STACK_NAME selects the deployed stack (default "student-hosting"). When this folder knows two or more platforms (setup.mjs
+// keeps their state), a command that changes something asks which one, and is refused where it cannot ask.
 import { execFileSync } from 'node:child_process';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,15 +23,42 @@ import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_STACK, chooseStack, knownStacks, stackLine } from './installer/engine.mjs';
 
-const STACK = process.env.STACK_NAME || 'student-hosting';
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
 // Names that would clash with internal folders or subdomains you are likely to use yourself.
 // Add your own (e.g. "bs") here; an existing explicit DNS record always wins over the wildcard.
 const RESERVED = new Set(['sites', 'uploads', 'www', 'api', 'admin', 'mail', 'ftp', 'app', 'apps', 'static', 'assets', 'archive', 'deploy', 'bs', 'lenden', 'preview', 'previews']);
-const [command, ...names] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const stackAt = argv.indexOf('--stack');
+const stackFlag = stackAt < 0 ? undefined : argv.splice(stackAt, 2)[1] ?? '';
+const [command, ...names] = argv;
 
 const aws = (...args) => execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8' });
+
+// Which platform (F-setup-safety): named, or asked for when this folder knows more than one and the command changes something.
+const changes = ['add', 'remove', 'owner-setup', 'teacher-setup', 'teacher-migrate', 'portal-publish', 'github-setup', 'verify-cleanup'].includes(command)
+  || (command === 'leads-import' && names.includes('--write')) || (command === 'save-live' && names[0] !== 'list') || (command === 'ai-routes' && ['set', 'reset'].includes(names[0]));
+async function platform() {
+  if (stackFlag !== undefined) {
+    if (!stackFlag || stackFlag.startsWith('-')) throw new Error('--stack needs a value. Nothing was done.');
+    return stackFlag;
+  }
+  if (process.env.STACK_NAME) return process.env.STACK_NAME;
+  const stacks = changes ? knownStacks({ repo: dirname(fileURLToPath(import.meta.url)) }) : [];
+  if (stacks.length < 2) return DEFAULT_STACK;
+  const ask = (question) => new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    rl.question(`${question} `, (answer) => { rl.close(); resolve(answer); });
+  });
+  return chooseStack({ stacks, interactive: Boolean(process.stdin.isTTY), ask, hint: `Add --stack <name> (or set STACK_NAME), for example:  node admin.mjs ${command} --stack ${stacks[0]}` });
+}
+const STACK = await platform().catch((e) => { console.error(`${e.message}${e.hint ? `\n  ${e.hint}` : ''}`); process.exit(1); });
+if (!process.env.CLASS_PLATFORM_STACK_SHOWN) { // setup.mjs has said it already when it runs this script
+  let account = '';
+  try { account = JSON.parse(aws('sts', 'get-caller-identity')).Account; } catch { /* not signed in: the next call says why */ }
+  console.error(stackLine({ stack: STACK, account, profile: process.env.AWS_PROFILE }));
+}
 
 const outputs = Object.fromEntries(
   JSON.parse(aws('cloudformation', 'describe-stacks', '--stack-name', STACK)).Stacks[0].Outputs.map((o) => [
@@ -292,7 +320,7 @@ if (command === 'add') {
   // Old enquiries of one site become leads (lead_intake.py, docs/LEADS.md "Import old enquiries"). A dry run unless --write is given. Only counts are
   // printed. The rows travel in a private temporary file, so no name or number is ever part of a command line.
   const { readRows, importPlan, reportLines, STATUSES } = await import('./installer/leads-import.mjs');
-  const args = process.argv.slice(3);
+  const args = [...names];
   const flag = (name) => { const at = args.indexOf(`--${name}`); return at < 0 ? undefined : args.splice(at, 2)[1]; };
   const site = flag('site'), status = flag('status');
   const write = args.includes('--write');

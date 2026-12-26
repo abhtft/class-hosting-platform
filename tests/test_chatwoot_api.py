@@ -1268,6 +1268,70 @@ quiet = tr_mod.check_drift(day, numbers, {"total": {"answers": 100, "refused": 0
 assert quiet is None, "a business's bot with 100 percent refusals sends no email"
 print("  ok  one trace per answered message: owner cw:<tenant> (never a student slug), masked text, numbers only when switched off, one batch, links from the message item, a broken store never stops a reply, bots stay out of the class numbers and the drift email")
 
+# ---- the Save lead tool: a real message keeps the lead with traces on or off; only what says it is a dry run keeps nothing ----
+import tool_library  # noqa: E402
+
+CALLER = {"name": "Ravi Kumar", "phone": "9876543210", "interest": "ADCA", "consent": True}
+SAVE_LEAD = {"id": "take_details", "title": "Take details", "type": "save_lead", "when_to_use": "When the customer wants a call back or admission details.", "settings": {"site": "shopsite"}}
+real_send, sent_leads = api.leads_chat.send, []
+api.leads_chat.send = lambda **fields: (sent_leads.append(fields), "new")[1]
+
+
+def lead_model(messages, max_tokens):
+    """A model that saves the caller's details once, then answers."""
+    done = '<tool_result name="take_details">' in messages[-1]["content"]
+    return {"text": json.dumps({"final": "Thank you, we will call you."} if done else {"tool": "take_details", "args": CALLER}), "tokens": 10, "cost_micro": 5}
+
+
+def with_lead_tool(traces_on):
+    f, job = accepted()
+    tool_library.create_tool(f.store, "acme", SAVE_LEAD, NOW)
+    tool_library.mark_revision_tested(f.store, "acme", "take_details", 1, NOW, ok=True)
+    tool_library.set_live_revision(f.store, {"tenant_id": "acme", "name": "Acme"}, "take_details", 1, NOW)
+    f.store.items[reg.version_key("shop", 1)]["config"] = {**LIVE_CONFIG, "mode": "auto", "tool_refs": ["take_details"], "handover_on": []}
+    f.store.items[reg.agent_key("shop")].update(websites=["shopsite"], testers=["ravi" + chr(64) + "example.org"])
+    f.wdeps.runtime = rt.make_runtime(f.search_shelves, lead_model)
+    f.wdeps.traces = tr_mod.MemoryTraces() if traces_on else None
+    sent_leads.clear()
+    return f, job
+
+
+ASK_LEAD = "yes, please note Ravi Kumar for ADCA"
+for traces_on in (True, False):
+    f, job = with_lead_tool(traces_on)
+    run_worker(f, {**job, "text": ASK_LEAD})
+    assert f.store.items["msg#shop#501"]["status"] == "replied" and f.store.items["msg#shop#501"]["route"] == "agent"
+    assert [(s["site"], s["tenant_id"], s["agent_id"], s["name"], s["phone"]) for s in sent_leads] == [("shopsite", "acme", "shop", "Ravi Kumar", "9876543210")], f"traces on: {traces_on}, sent: {sent_leads}"
+    if traces_on:
+        found = [r for r in f.wdeps.traces.rows.values() if r.get("name") == "retrieval"]
+        assert len(found) == 1 and found[0]["attrs"]["hits"][0]["score"] == 0.9, "the trace still has its passages"
+    f, _job = with_lead_tool(traces_on)
+    out = api.worker({"kind": "site", "tenant_id": "acme", "agent_id": "shop", "site": "shopsite", "text": ASK_LEAD, "history": []}, None, now=NOW + 2, deps=f.wdeps)
+    assert out["result"]["reply"] == "Thank you, we will call you." and len(sent_leads) == 1, "a visitor in the site chat is a real customer too"
+
+# a customer's message cannot make itself a dry run
+f, job = with_lead_tool(True)
+assert "dry" not in api.context_of({**job, "dry": True, "context": {"dry": True}}, NOW)
+run_worker(f, {**job, "text": ASK_LEAD, "dry": True})
+assert len(sent_leads) == 1, "a dry flag in the message's event is not read"
+
+# every test route keeps nothing, traces on or off
+for traces_on in (True, False):
+    for route in ({"kind": "test", "version": 1}, {"kind": "preview", "email": "ravi" + chr(64) + "example.org"}):
+        f, _job = with_lead_tool(traces_on)
+        out = api.worker({"tenant_id": "acme", "agent_id": "shop", "text": ASK_LEAD, **route}, None, now=NOW + 5, deps=f.wdeps)
+        assert (out["result"].get("text") or out["result"].get("reply")) == "Thank you, we will call you." and not sent_leads, (route, out, sent_leads)
+    f, _job = with_lead_tool(traces_on)
+    queue_run(f, [case("lead", [ASK_LEAD], {"route": "agent"})])
+    assert run_suite(f)["status"] == "done" and f.store.items[f"suiterun#shop#{RUN}"]["passed"] == 1 and not sent_leads, "a suite run"
+    f, _job = with_lead_tool(traces_on)
+    f.store.items[reg.version_key("shop", 2)] = {**f.store.items[reg.version_key("shop", 1)], "version": 2}
+    f.store.items[reg.agent_key("shop")]["versions"] = 2
+    out = api.worker({"kind": "compare", "tenant_id": "acme", "agent_id": "shop", "versions": [1, 2], "questions": [ASK_LEAD]}, None, now=NOW + 5, deps=f.wdeps)
+    assert out["result"]["rows"][0]["a"]["text"] == "Thank you, we will call you." and not sent_leads, "a teach session's before and after"
+api.leads_chat.send = real_send
+print("  ok  the Save lead tool: a WhatsApp or site chat message sends the lead once, traces on or off, and the trace keeps its passages; the test chat, the client trial chat, a suite run and a comparison keep nothing")
+
 # ---- books check: the worker finds the book passages a correction contradicts ----
 f = Fakes()
 CHECK = {"kind": "book_check", "tenant_id": "acme", "agent_id": "shop", "config": {**LIVE_CONFIG, "extras": [{"text": "We open at ten.", "at": 200}, {"text": "Closed Sundays.", "at": 100}]}}

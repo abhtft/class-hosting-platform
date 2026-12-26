@@ -170,7 +170,7 @@ print("  ok  the same person again within a day updates the first lead")
 _, data = call("GET", "/api/admin/leads", None, admin)
 assert all(x["channel"] == "meta_ad" for x in data["leads"]), data["leads"]
 _, exported = call("GET", "/api/admin/leads/export", None, admin)
-assert exported["csv"].splitlines()[0].endswith(",channel") and exported["csv"].splitlines()[1].endswith(",meta_ad")
+assert exported["csv"].splitlines()[0].split(",")[9] == "channel" and exported["csv"].splitlines()[1].split(",")[9] == "meta_ad"
 print("  ok  the Leads tab and the CSV say where each lead came from")
 
 # ---- the alert e-mail: off by default, then masked, capped per site per day ----

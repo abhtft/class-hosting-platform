@@ -424,7 +424,7 @@ function FeedbackFeature({ ctx }: { ctx: Ctx }) {
     <Feature stops={D.stop.feedback} title={F.title} hint={f.enabled ? F.onHint : F.offHint} on={Boolean(f.enabled)} disabled={!live}
       onToggle={() => post(`/api/admin/tokens/${t.id}/site-feedback`, { enabled: !f.enabled }, f.enabled ? F.offDone(t.slug) : F.on(t.slug))}>
       <Small>{F.text}</Small>
-      <Buttons><Act onClick={() => navigate('/admin/inbox', { kind: 'feedback' })}>{F.open}</Act></Buttons>
+      <Buttons><Act onClick={() => navigate('/admin/settings/feedback')}>{F.open}</Act></Buttons>
     </Feature>
   );
 }
@@ -435,7 +435,7 @@ function ChatFeature({ ctx }: { ctx: Ctx }) {
   const c = t.site_chat as Any;
   const status = useOnce(() => teacherCall<Any>(`/api/admin/tokens/${t.id}/studio-chat`), [t.id, c.enabled]);
   const d = status.data;
-  const hint = status.failed ? C.failed : !d ? C.checking : d.under18 === true ? C.under18 : !d.bot ? C.noBot : c.enabled ? C.on(d.bot.name, d.bot.business) : C.bubble(d.bot.name, d.bot.business);
+  const hint = status.failed ? C.failed : !d ? C.checking : d.under18 === true ? C.under18 : !d.bot ? C.noBot : d.bot.off ? C.botOff(d.bot.name, d.bot.business) : c.enabled ? C.on(d.bot.name, d.bot.business) : C.bubble(d.bot.name, d.bot.business);
   const canTurnOn = Boolean(d?.bot) && d?.under18 !== true;
   return (
     <Feature stops={D.stop.chat} title={C.title} hint={hint} on={Boolean(c.enabled)} disabled={!live || (!c.enabled && !canTurnOn)}

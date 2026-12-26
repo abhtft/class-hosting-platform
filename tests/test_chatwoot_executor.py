@@ -32,7 +32,7 @@ class Script:
     def __call__(self, messages, max_tokens):
         self.asked.append(json.loads(json.dumps(messages)))
         reply = self.replies.pop(0) if self.replies else {"final": "script over"}
-        return {"text": json.dumps(reply), "tokens": 50, "cost_micro": 7}
+        return {"text": reply if isinstance(reply, str) else json.dumps(reply), "tokens": 50, "cost_micro": 7}
 
 
 class Sheets:
@@ -104,6 +104,23 @@ def check_tool_less_unchanged():
     print("  ok  a tool-less agent is unchanged: one model call, no step spans, no schedule fields")
 
 
+# 1b. With a live tool attached, a final answer that rests on no book search and no tool result is not sent as it is.
+def check_ungrounded_final():
+    hit = {"doc": "faq-doc", "title": "Faq", "page": 2, "section": "Courses", "text": "We teach Hindi.", "vector": 0.9}
+    found = lambda sure: (lambda *args: {"hits": [hit] if sure else [], "confident": sure, "tokens": 0, "cost_micro": 0, "missing": []})
+    for label, replies, sure, calls, route in (("books answer on the one extra turn", ({"final": "Ten courses at Rs 500."}, "We teach Hindi."), True, 2, "agent"),
+                                               ("books do not answer", ({"final": "Ten courses at Rs 500."},), False, 1, "fallback"),
+                                               ("the extra turn is not sure", ({"final": "Ten courses."}, rt.NOT_SURE), True, 2, "fallback")):
+        fresh_sheets()
+        model, numbers = Script(*replies), metrics()
+        out = ag.answer(config(SCHEDULE), "Which courses?", BUSINESS, numbers, result, found(sure), model, deadline=in_try())
+        assert out["route"] == route and len(model.asked) == calls and numbers["checked_books"] is True, (label, out)
+        assert "Rs 500" not in out["text"], label
+        if calls == 2:
+            assert "We teach Hindi." in json.dumps(model.asked[1]), "the passages reach the model"
+    print("  ok  with a live tool, an answer from the model's own head is checked against the books once, and falls back when they do not answer")
+
+
 # 2. The kill switch: switched off in the live configuration, the tool is not offered and cannot be called.
 def check_kill_switch():
     sheets = fresh_sheets()
@@ -171,7 +188,7 @@ def check_no_time_no_tool():
     sheets = fresh_sheets()
     model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Please ask again in a moment."})
     out, numbers = ask(config(SCHEDULE), model, deadline=time.monotonic() + 6)  # more than a model call, less than a tool
-    assert out["route"] == "agent" and sheets.calls == [] and "schedule" not in numbers
+    assert out["route"] == "fallback" and sheets.calls == [] and "schedule" not in numbers, "no read, and no book answers: nothing to answer from"
     assert "not enough time left" in model.asked[1][-1]["content"]
     print("  ok  with too little time left the tool is refused and nothing is read")
 
@@ -186,17 +203,23 @@ def check_no_time_for_a_model():
     print("  ok  with no time for a model call the turn stops with the fallback text")
 
 
-# 9. The Try route end to end: respond() with explain (Studio's test chat) reaches the agent with the 22 s budget.
+# 9. The Try route end to end: respond() with a dry context (Studio's test chat) reaches the agent with the 22 s budget. `explain` alone (a live answer whose
+#    trace wants the passages) is a real answer: the channel's 45 s, and not a dry run.
 def check_try_route_end_to_end():
-    sheets = fresh_sheets()
-    model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Monday at 10:00."})
+    given = []
 
     def agent(cfg, text, tenant_id, numbers, res, deadline=None):
+        given.append((deadline - time.monotonic(), cfg["_dry"]))
         return ag.answer(cfg, text, tenant_id, numbers, res, no_books, model, deadline=deadline)
-    runtime = rt.Runtime(no_books, model, agent, None, None)
-    reply = rt.respond(config(SCHEDULE), "What time is the Hindi class?", BUSINESS, runtime, explain=True)
-    assert reply["route"] == "agent" and reply["text"] == "Monday at 10:00." and len(sheets.calls) == 1
-    print("  ok  the Try route: respond() hands the agent its 22 second budget and the schedule is read")
+    runtime = rt.Runtime(no_books, None, agent, None, None)
+    for context, explain, seconds, is_dry in (({"dry": True}, True, 22, True), (None, True, 45, False), ({"dry": False}, True, 45, False), ({}, False, 45, False), ({"dry": True}, False, 22, True)):
+        sheets = fresh_sheets()
+        model = Script({"tool": "class_schedule", "args": {"course": "Hindi"}}, {"final": "Monday at 10:00."})
+        reply = rt.respond(config(SCHEDULE), "What time is the Hindi class?", BUSINESS, runtime, context=context, explain=explain)
+        assert reply["route"] == "agent" and reply["text"] == "Monday at 10:00." and len(sheets.calls) == 1
+        assert seconds - 5 < given[-1][0] <= seconds and given[-1][1] is is_dry, (context, explain, given[-1])
+        assert ("explain" in reply["metrics"]) is explain
+    print("  ok  the Try route: a dry run gets 22 seconds, a live answer 45 with or without a trace, and only a dry run is dry")
 
 
 # 10. Settings for the tool are checked: a bad sheet or range is refused when the configuration is saved.
@@ -218,6 +241,7 @@ def check_config_validation():
 
 if __name__ == "__main__":
     check_tool_less_unchanged()
+    check_ungrounded_final()
     check_kill_switch()
     check_schedule_answer_in_try()
     check_one_tool_round()

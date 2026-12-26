@@ -679,3 +679,38 @@ try:
 finally:
     api.SHARE_CORRECTIONS = saved
 print("  ok  with chatwoot.shareCorrections on, a front desk's corrections reach its departments once each; off (the default), nothing changes")
+
+# ---- a department's Save lead tool: a real message keeps the lead with traces on or off, a test chat keeps nothing ----
+import tool_library  # noqa: E402
+import traces  # noqa: E402
+
+real_send, sent_leads = api.leads_chat.send, []
+api.leads_chat.send = lambda **fields: (sent_leads.append(fields), "new")[1]
+
+
+def desk_model(messages, max_tokens):
+    done = '<tool_result name="take_details">' in messages[-1]["content"]
+    call = {"tool": "take_details", "args": {"name": "Ravi Kumar", "phone": "9876543210", "consent": True}}
+    return {"text": json.dumps({"final": "Dhanyavaad, hum call karenge."} if done else call), "tokens": 10, "cost_micro": 5}
+
+
+for traces_on in (True, False):
+    f = Fakes()
+    tool_library.create_tool(f.store, "acme", {"id": "take_details", "title": "Take details", "type": "save_lead", "when_to_use": "When the customer wants a call back about a seat.",
+                                               "settings": {"site": "libsite"}}, NOW)
+    tool_library.mark_revision_tested(f.store, "acme", "take_details", 1, NOW, ok=True)
+    tool_library.set_live_revision(f.store, {"tenant_id": "acme", "name": "Acme"}, "take_details", 1, NOW)
+    f.store.items[reg.version_key("lib", 1)]["config"] = {**LIB, "mode": "auto", "tool_refs": ["take_details"], "handover_on": []}
+    f.deps.runtime = rt.make_runtime(f.search, desk_model, f.score)
+    f.deps.traces = traces.MemoryTraces() if traces_on else None
+    sent_leads.clear()
+    out, item = send(f, "library seat ke liye Ravi Kumar likh lijiye")
+    assert out == {"replied": True} and item["route"] == "agent" and item["department"] == "library", item
+    assert [(s["site"], s["name"], s["phone"]) for s in sent_leads] == [("libsite", "Ravi Kumar", "9876543210")], f"traces on: {traces_on}, sent: {sent_leads}"
+    if traces_on:
+        assert [r["attrs"]["hits"][0]["score"] for r in f.deps.traces.rows.values() if r.get("name") == "retrieval"] == [0.9], "the trace still has its passages"
+    sent_leads.clear()
+    out = api.worker({"kind": "test", "tenant_id": "acme", "agent_id": "front", "version": 1, "text": "library seat ke liye Ravi Kumar likh lijiye"}, None, now=NOW + 5, deps=f.deps)["result"]
+    assert out["text"] == "Dhanyavaad, hum call karenge." and out["department"] == "library" and not sent_leads, "Studio's test chat keeps nothing"
+api.leads_chat.send = real_send
+print("  ok  a department's Save lead tool keeps the lead of a real message, traces on or off; the test chat keeps nothing")
