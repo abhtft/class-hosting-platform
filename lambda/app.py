@@ -460,14 +460,22 @@ def invalidate_preview(name):
 
 
 def move_folder(src, dst):
-    """Copy every file under src to dst, remove what dst had beyond that, then delete src. Returns how many files moved."""
+    """Move every file under src to dst. Returns how many files moved. Safe to run again after a run that stopped halfway.
+
+    Files of an older move that src no longer has are removed from dst only on a fresh move: one whose source still has its index.html (every
+    published site has one). index.html leaves the source first, in its own call, so what is left of a half-done move never looks fresh, and the
+    next run only adds to dst."""
     keys = list_keys(src)
     if not keys:  # nothing to move: dst is left exactly as it is
         return 0
     for key in keys:
         s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
-    delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])
-    delete_keys(keys)
+    index = src + "index.html"
+    if index in keys:
+        moved = set(keys)
+        delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in moved])
+        delete_keys([index])
+    delete_keys([k for k in keys if k != index])
     return len(keys)
 
 
@@ -493,12 +501,7 @@ def restore_site(name, tenant_id=None):
 
 def archive_site(name, tenant_id=None):
     """Take a site offline by moving sites/<name>/ to archive/<name>/ (CloudFront only serves sites/*)."""
-    src, dst = f"sites/{name}/", f"archive/{name}/"
-    keys = list_keys(src)
-    for key in keys:
-        s3.copy_object(Bucket=BUCKET, Key=dst + key[len(src):], CopySource={"Bucket": BUCKET, "Key": key})
-    delete_keys([k for k in list_keys(dst) if src + k[len(dst):] not in keys])  # leftovers of an older archive
-    delete_keys(keys)
+    move_folder(f"sites/{name}/", f"archive/{name}/")
     invalidate(name, tenant_id)
     if move_folder(preview_mod.folder(name), preview_mod.archive_folder(name)):  # the preview goes offline with the site
         invalidate_preview(name)

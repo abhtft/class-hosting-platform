@@ -129,3 +129,20 @@ Every enquiry reaches the Leads tab, or is counted as a tap: CP1 to CP3 of [docs
 **Check after the apply**
 - [ ] Sign in to the dev client app as a test business. **Add lead** with a new test number: the lead is in the list and in the portal's Leads tab.
 - [ ] Add the same number again with another interest: still one lead, with both interests, and no error.
+## 9. F-expiry-cleanup (built 25 Dec 2026, urgent: it prevents data loss)
+
+The daily clean-up could delete an expired site's archive. Plan: [docs/plans/F-expiry-cleanup.md](docs/plans/F-expiry-cleanup.md). **Until it is applied, extend any real project that is close to its expiry.**
+
+**New AWS resources:** none. **New permission:** `SweeperFunction` may call `dynamodb:GetItem` on the tokens table, for `slug#*` and `tok#*` items only. No new parameter.
+
+**Laptop steps, dev first**
+1. `git switch develop && git pull`
+2. `node setup.mjs plan --profile <dev> > plan-dev.txt` and read it. **Stop** if it replaces or removes anything that holds data. For this feature it shows one changed policy on the clean-up function and new Lambda code.
+3. `node setup.mjs apply <plan id> --profile <dev>`
+4. Run the check below, then the same plan, review and apply on prod. Do not leave prod for the Sunday train if a real project expires before it.
+
+**Check after the apply**
+- [ ] A `zz-` project with a site and a public name, expiry more than three days back. Run the dev clean-up function once by hand: the site is offline, its files are in `archive/`, the public name's copy is gone.
+- [ ] Run it again: the archive is unchanged.
+- [ ] Extend the project: the site comes back with all its files.
+- [ ] The run's log has no `AccessDenied`.

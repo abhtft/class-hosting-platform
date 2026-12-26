@@ -44,6 +44,12 @@ python tools/chatwoot_ctl.py --table <ChatwootTableName> --worker <ChatwootWorke
 - A bad version: `set-live` an earlier version number (versions never change). Retire a version only when it is not live and not the last one.
 - A stuck message: the sweeper hands it to a person every 10 minutes.
 
+## Expired sites: the daily clean-up
+
+- Every night (03:00 UTC) the clean-up function moves each project past expiry and grace from `sites/<slug>/` (and `previews/<slug>/`) to `archive/`, takes the public name's copy offline and never deletes an archive. A failed run is safe to repeat.
+- Bring a site back: **Extend** the project in the admin console; the files return from the archive.
+- If a run stopped halfway and the project was extended before the next run, the files are split between `sites/<slug>/` and `archive/<slug>/`: publish the site again, or copy the archive back by hand.
+
 ## A person's project token (card tokens)
 - Logs of the portal function, one JSON line per event with key `access`: `card_token_made`, `card_token_shown`, `card_token_replaced`, `project_opened`, `card_refused` (not a member), `card_token_unshowable` (the signing secret changed), `card_token_busy`. Each has `site_id` and `user_id` (the account id, not an address); no line holds a token.
 - "My token stopped working": the person was removed, pressed New token or Sign out everywhere, was turned off, Google sign-in was turned off, or the project is revoked. They sign in with Google and copy the current one.
