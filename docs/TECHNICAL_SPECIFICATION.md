@@ -960,7 +960,7 @@ Techniques: in-memory fakes for S3, Lambda, CloudWatch Logs, CloudFront tenants 
 
 ### 7.2 Continuous integration
 
-`.github/workflows/ci.yml` on every push and pull request: Node 22, Python 3.12, `cfn-lint -i W1030 W2506 -t template.yaml`, then `node tests/run.mjs`; failing checks are shown as an annotation. No AWS credentials are used.
+`.github/workflows/ci.yml`, once per pull request. `tools/ci_scope.mjs` picks the size: light checks for documents and version bumps, the full run for code, everything for a pull request into `main`. The full run: Node 22, Python 3.12, `cfn-lint -i W1030 W2506 -t template.yaml`, then `node tests/run.mjs`; failing checks are shown as an annotation. No AWS credentials are used.
 
 ### 7.3 Release procedure
 
@@ -1213,7 +1213,7 @@ The open items are the register in [FUTURE.md](FUTURE.md) (one list, with what e
   "reservedSlugs": ["sites", "uploads", "archive", "deploy", "www", "api", "admin", "mail", "ftp", "app", "apps", "static", "assets", "bs", "lenden", "preview", "previews", "clients", "leads", "chat"],
   "kitVersion": "3.4.0-dev",
   "mcpPackage": { "version": "3.4.0-dev" },
-  "testSteps": 142,
+  "testSteps": 143,
   "teacherTools": 11,
   "alarms": ["lambda-concurrency-near-limit", "lambda-throttles", "portal-function-errors", "sweeper-errors", "backend-gateway-errors", "backend-5xx", "storage-errors", "knowledge-errors", "chatwoot-worker-errors", "chatwoot-receiver-errors", "chatwoot-failed-answers", "chatwoot-lead-write-errors", "chatwoot-admin-errors", "chatwoot-books-errors", "background-run-failed", "ai-final-failures", "ai-fallback-answers", "engine-job-dead-letter", "leads-errors", "site-chat-errors", "ai-proxy-errors", "workflow-engine-errors"]
 }

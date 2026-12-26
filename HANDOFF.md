@@ -20,7 +20,7 @@ node tests/run.mjs            # the whole suite, no AWS needed; Node 20+ and Pyt
 node tests/test_<name>.mjs    # one file (Python tests: python tests/test_<name>.py)
 ```
 
-CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t template.yaml` and checkov on Ubuntu.
+CI (`.github/workflows/ci.yml`) runs the suite, `cfn-lint -i W1030 W2506 -t template.yaml` and checkov on Ubuntu, once per pull request; documents and version bumps get light checks (`tools/ci_scope.mjs`, [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md) section 3).
 
 **Every behaviour change updates the documentation.** The specification's facts are machine-checked (`tests/test_spec.py`): changing a count (test steps, tools, alarms) needs the spec updated.
 

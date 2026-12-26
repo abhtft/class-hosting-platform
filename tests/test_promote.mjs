@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   addUnreleasedChangelog,
   applyVersionFiles,
+  checksState,
   computeKitHash,
   nextMinorDev,
   parseArgs,
@@ -28,6 +29,15 @@ assert.deepEqual(parseArgs(['2.22.0', '--next', '2.22.1-dev', '--dry-run']), {
   flags: { next: '2.22.1-dev', 'dry-run': true },
 });
 say('version helpers and CLI flag parsing');
+
+const check = (name, conclusion) => ({ name, conclusion });
+assert.equal(checksState([]), 'pending', 'no checks registered yet');
+assert.equal(checksState([check('scope', 'SUCCESS'), check('CodeQL', 'SUCCESS')]), 'pending', 'the test job has not appeared yet: never merge');
+assert.equal(checksState([check('scope', 'SUCCESS'), check('test', '')]), 'pending');
+assert.equal(checksState([check('test', 'SUCCESS'), check('portal', 'SKIPPED')]), 'passed');
+assert.equal(checksState([check('test', 'SKIPPED')]), 'pending', 'a skipped test is not a pass');
+assert.equal(checksState([check('test', 'SUCCESS'), check('portal', 'FAILURE')]), 'failed');
+say('a release merges only after its test job really passed');
 
 const withNotes = '# Changelog\n\n## Unreleased (2.22.0-dev)\n\n- Added feature A\n\n## 2.21.0\n\n- Old\n';
 const promoted = promoteChangelog(withNotes, '2.22.0');

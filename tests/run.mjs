@@ -731,6 +731,11 @@ await step('release promote: one-command develop -> main release prep, changelog
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
 
+await step('release flow: one CI run per pull request, light checks for documents and version bumps, everything for a release, the switches that differ between dev and live', () => {
+  const r = spawnSync('node', [join(here, 'test_release_flow.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
 await step('night runs: the night sheet picks rows by Order and Model, the claude command, no API key, draft PRs only', () => {
   const r = spawnSync('node', [join(here, 'test_night.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
